@@ -61,7 +61,7 @@ export default defineConfig({
       reportsDirectory: './coverage',
       thresholds: { branches: 74, functions: 84, lines: 84, statements: 84 },
     },
-    environment: 'jsdom',
+    environment: 'node',
     globals: true,
     include: ['src/**/*.spec.ts', 'src/**/*.test.ts'],
     testTimeout: 10000,

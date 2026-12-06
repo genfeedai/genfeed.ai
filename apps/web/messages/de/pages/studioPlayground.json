@@ -89,7 +89,6 @@
       "softwareLead": "Ein Satz zur Suche, ein Satz dazu, ausgewählt zu werden. Kein Produktobjekt."
     }
   },
-  "results": "Ergebnisse",
   "start": {
     "description": "Wählen Sie unten eine Idee oder schreiben Sie Ihren eigenen Prompt.",
     "title": "Mit dem Erstellen beginnen"
@@ -292,8 +291,6 @@
   "startFrameRequired": "Startbild erforderlich",
   "videoReference": "Videoreferenz",
   "title": "Playground",
-  "viewGrid": "Raster",
-  "viewList": "Liste",
   "makeClips": "Clips erstellen",
   "videoBadge": "Video",
   "crun": {

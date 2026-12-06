@@ -3819,13 +3819,18 @@ export async function mockBrandIdentityDefaults(page: Page): Promise<{
   });
 
   await routeApiPattern(page, '/brands/brand-1/agent-config', async (route) => {
-    brand = {
-      ...brand,
-      agentConfig: {
-        ...brand.agentConfig,
-        ...extractRequestPayload(route),
-      },
-    };
+    const patch = extractRequestPayload(route);
+    const current = brand.agentConfig as Record<string, unknown>;
+    // The API merges `voice` and `strategy` key by key; every other key
+    // replaces the stored value.
+    const merged = { ...current, ...patch };
+    for (const key of ['strategy', 'voice']) {
+      merged[key] = {
+        ...(current[key] as Record<string, unknown> | undefined),
+        ...(patch[key] as Record<string, unknown> | undefined),
+      };
+    }
+    brand = { ...brand, agentConfig: merged as typeof brand.agentConfig };
 
     await route.fulfill({
       body: JSON.stringify({ success: true }),
@@ -6085,7 +6090,10 @@ export async function mockDiscoveryDeskFollowingFeed(
  * that beat its creator's typical post, and one whose stored link is not
  * http(s), in the JSON:API shape the serializer returns.
  */
-export async function mockOutlierLibrary(page: Page): Promise<void> {
+export async function mockOutlierLibrary(
+  page: Page,
+): Promise<{ requestedUrls: string[] }> {
+  const requestedUrls: string[] = [];
   const now = new Date().toISOString();
   const body = {
     data: [
@@ -6098,6 +6106,7 @@ export async function mockOutlierLibrary(page: Page): Promise<void> {
             followersCount: null,
             handle: 'buildlog',
             id: 'outlier-creator-1',
+            nicheTags: ['business'],
           },
           externalId: '7300000000000000000',
           format: 'One-take demo',
@@ -6123,6 +6132,7 @@ export async function mockOutlierLibrary(page: Page): Promise<void> {
             followersCount: null,
             handle: 'oddlink',
             id: 'outlier-creator-2',
+            nicheTags: [],
           },
           externalId: '7300000000000000001',
           format: null,
@@ -6144,12 +6154,14 @@ export async function mockOutlierLibrary(page: Page): Promise<void> {
   };
 
   await routeApiPattern(page, '/outlier-library**', async (route) => {
+    requestedUrls.push(route.request().url());
     await route.fulfill({
       body: JSON.stringify(body),
       contentType: 'application/vnd.api+json',
       status: 200,
     });
   });
+  return { requestedUrls };
 }
 
 /**

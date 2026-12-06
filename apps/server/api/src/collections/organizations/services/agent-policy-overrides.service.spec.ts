@@ -72,9 +72,9 @@ describe('AgentPolicyOverridesService', () => {
 
     const settingsWithAllowlist = {
       agentPolicy: { thinkingModelOverride: null },
-      enabledModelIds: [textModelId, imageModelId],
       organizationId,
     } as unknown as OrganizationSettingDocument;
+    const enabledModelIds = [textModelId, imageModelId];
 
     it('rejects an override key that is not an enabled model for its category', async () => {
       modelsService.findAvailableModels.mockResolvedValue([
@@ -82,9 +82,13 @@ describe('AgentPolicyOverridesService', () => {
       ]);
 
       await expect(
-        service.validateOverrides(settingsWithAllowlist, {
-          agentPolicy: { thinkingModelOverride: 'unknown/not-enabled' },
-        } as UpdateOrganizationSettingDto),
+        service.validateOverrides(
+          settingsWithAllowlist,
+          {
+            agentPolicy: { thinkingModelOverride: 'unknown/not-enabled' },
+          } as UpdateOrganizationSettingDto,
+          enabledModelIds,
+        ),
       ).rejects.toMatchObject({ status: 400 });
     });
 
@@ -94,11 +98,15 @@ describe('AgentPolicyOverridesService', () => {
       ]);
 
       await expect(
-        service.validateOverrides(settingsWithAllowlist, {
-          // A real, enabled model — but IMAGE, not TEXT — must not satisfy
-          // the thinking override's category filter.
-          agentPolicy: { thinkingModelOverride: 'provider/image-model' },
-        } as UpdateOrganizationSettingDto),
+        service.validateOverrides(
+          settingsWithAllowlist,
+          {
+            // A real, enabled model — but IMAGE, not TEXT — must not satisfy
+            // the thinking override's category filter.
+            agentPolicy: { thinkingModelOverride: 'provider/image-model' },
+          } as UpdateOrganizationSettingDto,
+          enabledModelIds,
+        ),
       ).rejects.toMatchObject({ status: 400 });
     });
 
@@ -108,9 +116,13 @@ describe('AgentPolicyOverridesService', () => {
       ]);
 
       await expect(
-        service.validateOverrides(settingsWithAllowlist, {
-          agentPolicy: { thinkingModelOverride: 'provider/text-model' },
-        } as UpdateOrganizationSettingDto),
+        service.validateOverrides(
+          settingsWithAllowlist,
+          {
+            agentPolicy: { thinkingModelOverride: 'provider/text-model' },
+          } as UpdateOrganizationSettingDto,
+          enabledModelIds,
+        ),
       ).resolves.toBeUndefined();
     });
 
@@ -120,9 +132,13 @@ describe('AgentPolicyOverridesService', () => {
       ]);
 
       await expect(
-        service.validateOverrides(settingsWithAllowlist, {
-          agentPolicy: { thinkingModelOverride: textModelId },
-        } as UpdateOrganizationSettingDto),
+        service.validateOverrides(
+          settingsWithAllowlist,
+          {
+            agentPolicy: { thinkingModelOverride: textModelId },
+          } as UpdateOrganizationSettingDto,
+          enabledModelIds,
+        ),
       ).resolves.toBeUndefined();
     });
 
@@ -135,35 +151,46 @@ describe('AgentPolicyOverridesService', () => {
       } as unknown as OrganizationSettingDocument;
 
       await expect(
-        service.validateOverrides(settingsWithStaleOverride, {
-          agentPolicy: {
-            thinkingModelOverride: 'stale-cuid-no-longer-in-catalog',
-          },
-        } as UpdateOrganizationSettingDto),
+        service.validateOverrides(
+          settingsWithStaleOverride,
+          {
+            agentPolicy: {
+              thinkingModelOverride: 'stale-cuid-no-longer-in-catalog',
+            },
+          } as UpdateOrganizationSettingDto,
+          enabledModelIds,
+        ),
       ).resolves.toBeUndefined();
       expect(modelsService.findAvailableModels).not.toHaveBeenCalled();
     });
 
     it('does not validate when agentPolicy is not part of the patch', async () => {
       await expect(
-        service.validateOverrides(settingsWithAllowlist, {
-          isWhitelabelEnabled: true,
-        } as UpdateOrganizationSettingDto),
+        service.validateOverrides(
+          settingsWithAllowlist,
+          {
+            isWhitelabelEnabled: true,
+          } as UpdateOrganizationSettingDto,
+          enabledModelIds,
+        ),
       ).resolves.toBeUndefined();
       expect(modelsService.findAvailableModels).not.toHaveBeenCalled();
     });
 
-    it('validates against the enabledModelIds being saved in the same request, not the stored allowlist', async () => {
+    it('validates against the enabled set the caller passes, such as the one being saved in the same request', async () => {
       modelsService.findAvailableModels.mockResolvedValue([
         { category: 'text', id: textModelId, key: 'provider/text-model' },
       ]);
 
       await expect(
-        service.validateOverrides(settingsWithAllowlist, {
-          // The new allowlist no longer includes the text model.
-          agentPolicy: { thinkingModelOverride: 'provider/text-model' },
-          enabledModelIds: [imageModelId],
-        } as UpdateOrganizationSettingDto),
+        service.validateOverrides(
+          settingsWithAllowlist,
+          {
+            agentPolicy: { thinkingModelOverride: 'provider/text-model' },
+          } as UpdateOrganizationSettingDto,
+          // The same request turned the text model off.
+          [imageModelId],
+        ),
       ).rejects.toMatchObject({ status: 400 });
     });
 
@@ -178,7 +205,11 @@ describe('AgentPolicyOverridesService', () => {
       } as UpdateOrganizationSettingDto);
 
       await expect(
-        service.validateOverrides(settingsWithWhitespaceStored, normalized),
+        service.validateOverrides(
+          settingsWithWhitespaceStored,
+          normalized,
+          enabledModelIds,
+        ),
       ).resolves.toBeUndefined();
       expect(modelsService.findAvailableModels).not.toHaveBeenCalled();
     });

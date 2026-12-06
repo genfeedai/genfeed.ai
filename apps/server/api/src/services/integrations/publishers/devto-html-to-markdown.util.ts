@@ -1,3 +1,4 @@
+import { DEVTO_AI_DISCLOSURE_LEVELS } from '@genfeedai/contracts/api-types/contracts/devto-publishing.contract';
 import { sanitizeHtml } from '@genfeedai/helpers';
 import TurndownService from 'turndown';
 
@@ -79,6 +80,48 @@ export function readDevtoCanonicalUrl(
     // falls through to the error below
   }
   return { error: 'Dev.to canonical URL must be a valid https URL' };
+}
+
+/**
+ * The cover image channel setting. Dev.to fetches the image from an absolute
+ * URL, so a value that is not a valid https URL is reported, never dropped:
+ * the author would otherwise publish believing a cover was set.
+ */
+export function readDevtoCoverImageUrl(
+  value: string | undefined,
+): { url: string | undefined } | { error: string } {
+  if (!value?.trim()) {
+    return { url: undefined };
+  }
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol === 'https:') {
+      return { url: parsed.toString() };
+    }
+  } catch {
+    // falls through to the error below
+  }
+  return { error: 'Dev.to cover image URL must be a valid https URL' };
+}
+
+/**
+ * The AI disclosure channel setting. Dev.to accepts three levels; anything
+ * else is reported, never dropped, so an article is not delivered without the
+ * disclosure its author chose.
+ */
+export function readDevtoAiDisclosureLevel(
+  value: string | undefined,
+): { level: string | undefined } | { error: string } {
+  const level = value?.trim();
+  if (!level) {
+    return { level: undefined };
+  }
+  if ((DEVTO_AI_DISCLOSURE_LEVELS as readonly string[]).includes(level)) {
+    return { level };
+  }
+  return {
+    error: `Dev.to AI disclosure must be one of: ${DEVTO_AI_DISCLOSURE_LEVELS.join(', ')}`,
+  };
 }
 
 const WHOLE_NUMBER_PATTERN = /^\d+$/;

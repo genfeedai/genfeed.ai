@@ -44,6 +44,7 @@ describe('ArticlesService cache invalidation', () => {
 
   function buildService(
     options: {
+      config?: Record<string, string>;
       genfeedOrganization?: { id: string } | null;
       publicArticlesOrganizationId?: string;
       storedArticle?: Record<string, unknown> | null;
@@ -116,7 +117,7 @@ describe('ArticlesService cache invalidation', () => {
       get: (key: string) =>
         key === 'PUBLIC_ARTICLES_ORGANIZATION_ID'
           ? options.publicArticlesOrganizationId
-          : undefined,
+          : options.config?.[key],
     } as unknown as ConfigService;
 
     const organizationsService =
@@ -153,6 +154,75 @@ describe('ArticlesService cache invalidation', () => {
       service,
     };
   }
+
+  describe('website revalidation', () => {
+    const config = {
+      GENFEEDAI_PUBLIC_URL: 'https://genfeed.ai',
+      GENFEEDAI_REVALIDATE_TOKEN: 'secret-token',
+    };
+    const publicArticle = {
+      brand: { isDeleted: false, scope: 'PUBLIC', slug: 'mantella' },
+      id: 'article_1',
+      organizationId: organizationId,
+      slug: 'old-title',
+      status: 'PUBLISHED',
+    };
+
+    it('refreshes the public pages when a published article is deleted', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        const { service } = buildService({
+          config,
+          genfeedOrganization: { id: 'org_genfeed' },
+          storedArticle: publicArticle,
+        });
+
+        await service.removeArticle(
+          'article_1',
+          userId,
+          organizationId,
+          brandId,
+        );
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe('https://genfeed.ai/api/revalidate');
+        expect(JSON.parse(init.body)).toEqual({
+          articleSlugs: ['old-title'],
+          handle: 'mantella',
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('leaves the website alone when a draft is deleted', async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+      vi.stubGlobal('fetch', fetchMock);
+      vi.useFakeTimers();
+      try {
+        const { service } = buildService({
+          config,
+          genfeedOrganization: { id: 'org_genfeed' },
+          storedArticle: { ...publicArticle, status: 'DRAFT' },
+        });
+
+        await service.removeArticle(
+          'article_1',
+          userId,
+          organizationId,
+          brandId,
+        );
+        await vi.advanceTimersByTimeAsync(20);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      }
+    });
+  });
 
   it('binds a preview read to the signed article even when slugs collide', async () => {
     const { reads, service } = buildService();

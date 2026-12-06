@@ -1996,7 +1996,10 @@ model OrganizationSetting {
   quotaTiktok                    Int               @default(1)
   quotaTwitter                   Int               @default(15)
   quotaInstagram                 Int               @default(5)
-  enabledModelIds                String[]          @default([])
+  // Model availability is computed: the catalog rule plus the organization's
+  // own models, minus disabledModelKeys, plus enabledModelKeys (#12318).
+  disabledModelKeys              String[]          @default([])
+  enabledModelKeys               String[]          @default([])
   subscriptionTier               String?
   isByokEnabled                  Boolean           @default(false)
   hasEverHadCredits              Boolean           @default(false)
@@ -2661,6 +2664,8 @@ model Ingredient {
   promptTemplate        String?
   templateVersion       Int?
   s3Key                 String?
+  /// Storage key of the upload-time 640px WebP preview thumbnail for image ingredients.
+  thumbnailKey          String?
   personaSlug           String?
   contentRating         ContentRating?
   reviewStatus          FleetReviewStatus?
@@ -9492,6 +9497,12 @@ model OutlierCreator {
   displayName    String?
   followersCount Int?
   nicheTags      String[]      @default([])
+  /// Where nicheTags came from: seed (the hand list) | rules (hashtags) | model.
+  /// A creator with `model` was asked once and is never asked again, even when
+  /// the answer was no niche.
+  nicheSource    String?
+  /// When the one model call for this creator ran; the daily cap counts these.
+  nicheCheckedAt DateTime?
   /// active | unreadable | removed (OutlierCreatorStatus in contracts).
   status         String        @default("active")
   lastReadAt     DateTime?
@@ -9514,6 +9525,7 @@ model OutlierCreator {
   @@unique([platform, externalId])
   @@index([platform, status, lastReadAt])
   @@index([platform, status, lastReadAttemptAt])
+  @@index([nicheSource, nicheCheckedAt])
   @@map("outlier_creators")
 }
 
@@ -9552,6 +9564,8 @@ model OutlierPost {
   medianViews    Float
   sampleSize     Int
   outlierRatio   Float
+  /// The multiple capped at OUTLIER_RANK_RATIO_CAP: what the default list order ranks by.
+  rankRatio      Float          @default(0)
   /// outlier | breakout (OutlierLibraryTier in contracts).
   outlierTier    String
   soundId        String?
@@ -9568,6 +9582,7 @@ model OutlierPost {
   @@index([creatorId, isDeleted])
   @@index([isDeleted, countsReadAt])
   @@index([isDeleted, platform, outlierTier, outlierRatio(sort: Desc), publishedAt(sort: Desc)], map: "outlier_posts_list_idx")
+  @@index([isDeleted, platform, outlierTier, rankRatio(sort: Desc), views(sort: Desc)], map: "outlier_posts_rank_idx")
   @@map("outlier_posts")
 }
 

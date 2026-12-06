@@ -27,6 +27,7 @@ import { HttpService } from '@nestjs/axios';
 import { Inject, Injectable } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
+import { logTokenRefreshFailure } from '../../_shared/token-refresh-failure.util';
 import { normalizeGoogleAdsCustomerId } from './google-ads-customer-id.util';
 
 /**
@@ -274,12 +275,11 @@ export class GoogleAdsService {
         isDeleted: false,
       });
     } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
+      logTokenRefreshFailure(this.loggerService, caller, error);
 
-      // Only a revoked/expired grant needs the user to reconnect. A transient
-      // failure must leave `isConnected` alone, otherwise the hourly refresh
-      // cron (which skips disconnected rows) never retries and one network
-      // blip permanently disconnects the account.
+      // Only a revoked or expired grant needs a reconnect. A transient failure
+      // must leave `isConnected` alone: the hourly refresh cron skips
+      // disconnected rows, so one network blip would disconnect it for good.
       if (isGoogleRefreshTokenRejectedError(error)) {
         await this.credentialsService.patch(credential.id, {
           isConnected: false,

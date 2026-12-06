@@ -410,6 +410,24 @@ describe('MasonryVideo', () => {
     );
   });
 
+  it('sizes the tile from top-level width and height when metadata dimensions are absent', () => {
+    render(
+      <MasonryVideo
+        video={
+          {
+            ...mockVideo,
+            height: 720,
+            metadata: undefined,
+            width: 1280,
+          } as unknown as IVideo
+        }
+      />,
+    );
+
+    const media = screen.getByTestId(`masonry-ingredient-${mockVideo.id}`);
+    expect(media.style.aspectRatio).toBe('1280 / 720');
+  });
+
   it('should make the embedded video player ignore pointer events so the card remains draggable', () => {
     render(<MasonryVideo video={mockVideo} />);
 

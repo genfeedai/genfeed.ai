@@ -88,6 +88,17 @@ describe('OrganizationsSettingsController', () => {
     ensureForOrganization: vi.fn(),
     findOne: vi.fn(),
     patch: vi.fn(),
+    // Like the real one: the plain patch, then the overrides when there are any.
+    patchWithModelOverrides: vi.fn(
+      async (id: string, dto: unknown, overrides: object | null) => ({
+        ...(await mockOrganizationSettingsService.patch(id, dto)),
+        ...overrides,
+      }),
+    ),
+    prepareModelSave: vi.fn().mockResolvedValue({
+      enabledModelIds: ['model_1'],
+      overrides: null,
+    }),
   };
 
   const mockPublishingQuotaTiers = {
@@ -470,6 +481,7 @@ describe('OrganizationsSettingsController', () => {
       expect(result).toEqual({
         ...mockOrganizationSettings,
         ...updateDto,
+        enabledModelIds: ['model_1'],
       });
     });
 
@@ -664,20 +676,65 @@ describe('OrganizationsSettingsController', () => {
       expect(organizationSettingsService.patch).not.toHaveBeenCalled();
     });
 
-    it('rejects an empty model allowlist before creating missing settings', async () => {
-      await expect(
-        controller.updateSettings(mockReq, organizationId, {
-          enabledModelIds: [],
-        }),
-      ).rejects.toThrow(
-        'At least one model must remain enabled for the organization',
-      );
+    describe('model changes', () => {
+      beforeEach(() => {
+        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
+          mockOrganizationSettings,
+        );
+      });
 
-      expect(mockIngredientsService.findAvatarImageById).not.toHaveBeenCalled();
-      expect(
-        organizationSettingsService.ensureForOrganization,
-      ).not.toHaveBeenCalled();
-      expect(organizationSettingsService.patch).not.toHaveBeenCalled();
+      it('saves the overrides a toggle produces and returns the recomputed models', async () => {
+        const overrides = {
+          disabledModelKeys: ['google/veo-3'],
+          enabledModelKeys: [],
+        };
+        mockOrganizationSettingsService.prepareModelSave.mockResolvedValueOnce({
+          enabledModelIds: ['model_2'],
+          overrides,
+        });
+        mockOrganizationSettingsService.patch.mockResolvedValue(
+          mockOrganizationSettings,
+        );
+        const modelChanges = [{ isEnabled: false, modelKey: 'google/veo-3' }];
+
+        const result = await controller.updateSettings(
+          mockReq,
+          organizationId,
+          { modelChanges },
+        );
+
+        expect(
+          organizationSettingsService.prepareModelSave,
+        ).toHaveBeenCalledWith(mockOrganizationSettings, modelChanges);
+        expect(
+          organizationSettingsService.patchWithModelOverrides,
+        ).toHaveBeenCalledWith(mockOrganizationSettings.id, {}, overrides);
+        expect(result).toMatchObject({
+          disabledModelKeys: ['google/veo-3'],
+          enabledModelIds: ['model_2'],
+        });
+      });
+
+      it('saves nothing when a change is refused', async () => {
+        mockOrganizationSettingsService.prepareModelSave.mockRejectedValueOnce(
+          new BadRequestException(
+            'At least one model must remain enabled for the organization',
+          ),
+        );
+
+        await expect(
+          controller.updateSettings(mockReq, organizationId, {
+            modelChanges: [{ isEnabled: false, modelKey: 'google/veo-3' }],
+          }),
+        ).rejects.toThrow(
+          'At least one model must remain enabled for the organization',
+        );
+
+        expect(
+          organizationSettingsService.patchWithModelOverrides,
+        ).not.toHaveBeenCalled();
+        expect(organizationSettingsService.patch).not.toHaveBeenCalled();
+      });
     });
 
     describe('agent policy model override delegation (#5228, #5317)', () => {
@@ -719,7 +776,11 @@ describe('OrganizationsSettingsController', () => {
         ).toHaveBeenCalledWith(rawSettingsDto);
         expect(
           mockAgentPolicyOverridesService.validateOverrides,
-        ).toHaveBeenCalledWith(mockOrganizationSettings, normalizedSettingsDto);
+        ).toHaveBeenCalledWith(
+          mockOrganizationSettings,
+          normalizedSettingsDto,
+          ['model_1'],
+        );
         expect(organizationSettingsService.patch).toHaveBeenCalledWith(
           mockOrganizationSettings.id,
           normalizedSettingsDto,
@@ -928,10 +989,18 @@ describe('OrganizationsSettingsController', () => {
 
     it('keeps the snapshot when the settings save is rejected', async () => {
       await warmBootstrapSnapshots();
+      mockAgentPolicyOverridesService.normalizeOverrides.mockImplementationOnce(
+        (settingsDto) => settingsDto,
+      );
+      mockOrganizationSettingsService.prepareModelSave.mockRejectedValueOnce(
+        new BadRequestException(
+          'At least one model must remain enabled for the organization',
+        ),
+      );
 
       await expect(
         controller.updateSettings(memberRequest(organizationA), organizationA, {
-          enabledModelIds: [],
+          modelChanges: [{ isEnabled: false, modelKey: 'google/veo-3' }],
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 

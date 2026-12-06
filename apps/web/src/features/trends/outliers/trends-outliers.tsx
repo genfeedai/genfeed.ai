@@ -1,7 +1,10 @@
 'use client';
 
 import {
+  OUTLIER_ACCOUNT_SIZES,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
+  OUTLIER_NICHES,
+  OUTLIER_POST_TYPES,
   type OutlierLibraryPostResponse,
   type OutlierLibraryTier,
 } from '@genfeedai/contracts/interfaces';
@@ -31,10 +34,13 @@ import {
   useResearchSearchParamState,
 } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
 import OutlierPostPlayer from '@/features/trends/outliers/outlier-post-player';
+import { useBrandOutlierNiche } from '@/features/trends/outliers/use-brand-outlier-niche';
 import type { TrendsOutliersProps } from '@/features/trends/props/trends-outliers.props';
 
 const PAGE_SIZE = 100;
 const TIERS: readonly OutlierLibraryTier[] = ['outlier', 'breakout'];
+/** The niche param when a person cleared the niche the brand starts on. */
+const NICHE_CLEARED = 'all';
 const GROUP_VALUES = ['none', 'creator'] as const;
 const SOURCE_OPTIONS = ['trends', 'imported', 'following', 'outliers'] as const;
 
@@ -80,6 +86,22 @@ export default function TrendsOutliers({
     key: 'tier',
     maxLength: 400,
   });
+  const [nicheParam, setNicheParam] = useResearchSearchParamState<string>({
+    defaultValue: '',
+    key: 'niche',
+    maxLength: 400,
+  });
+  const [typeParam, setTypeParam] = useResearchSearchParamState<string>({
+    defaultValue: '',
+    key: 'type',
+    maxLength: 400,
+  });
+  const [sizeParam, setSizeParam] = useResearchSearchParamState<string>({
+    defaultValue: '',
+    key: 'size',
+    maxLength: 400,
+  });
+  const brandNiche = useBrandOutlierNiche();
   const [group, setGroup] = useResearchSearchParamState<OutlierGroup>({
     allowedValues: GROUP_VALUES,
     defaultValue: 'none',
@@ -92,8 +114,27 @@ export default function TrendsOutliers({
   const tiers = readList(tierParam, TIERS);
   const platform = onlyOne(platforms, OUTLIER_LIBRARY_LISTED_PLATFORMS);
   const tier = onlyOne(tiers, TIERS);
+  // Starts on the brand's own niche; clearing it is remembered in the URL, so
+  // the start never comes back over the person's choice.
+  const niches =
+    nicheParam === NICHE_CLEARED
+      ? []
+      : nicheParam
+        ? readList(nicheParam, OUTLIER_NICHES)
+        : brandNiche
+          ? [brandNiche]
+          : [];
+  const types = readList(typeParam, OUTLIER_POST_TYPES);
+  const sizes = readList(sizeParam, OUTLIER_ACCOUNT_SIZES);
   const query = search.trim();
-  const filterKey = [platform ?? '', tier ?? '', query].join('|');
+  const filterKey = [
+    platform ?? '',
+    tier ?? '',
+    niches.join(','),
+    types.join(','),
+    sizes.join(','),
+    query,
+  ].join('|');
   const page = pageState.filterKey === filterKey ? pageState.page : 1;
 
   const postsQuery = useAuthedQuery({
@@ -106,6 +147,9 @@ export default function TrendsOutliers({
             ...(platform ? { platform } : {}),
             ...(query ? { search: query } : {}),
             ...(tier ? { tier } : {}),
+            ...(niches.length > 0 ? { niche: niches } : {}),
+            ...(types.length > 0 ? { type: types } : {}),
+            ...(sizes.length > 0 ? { accountSize: sizes } : {}),
           },
           signal,
         );
@@ -114,7 +158,16 @@ export default function TrendsOutliers({
         throw error;
       }
     },
-    queryKey: ['outlier-library', platform ?? null, tier ?? null, query, page],
+    queryKey: [
+      'outlier-library',
+      platform ?? null,
+      tier ?? null,
+      niches.join(','),
+      types.join(','),
+      sizes.join(','),
+      query,
+      page,
+    ],
     service: (token: string) => OutlierLibraryService.getInstance(token),
   });
 
@@ -160,6 +213,42 @@ export default function TrendsOutliers({
       })),
       selection: 'multiple',
       values: platforms,
+    },
+    {
+      key: 'niche',
+      label: translate('filters.niche'),
+      onChange: (values) =>
+        setNicheParam(
+          values.length === 0 && brandNiche ? NICHE_CLEARED : values.join(','),
+        ),
+      options: OUTLIER_NICHES.map((value) => ({
+        label: translate(`niches.${value}`),
+        value,
+      })),
+      selection: 'multiple',
+      values: niches,
+    },
+    {
+      key: 'type',
+      label: translate('filters.type'),
+      onChange: (values) => setTypeParam(values.join(',')),
+      options: OUTLIER_POST_TYPES.map((value) => ({
+        label: translate(`types.${value}`),
+        value,
+      })),
+      selection: 'multiple',
+      values: types,
+    },
+    {
+      key: 'size',
+      label: translate('filters.size'),
+      onChange: (values) => setSizeParam(values.join(',')),
+      options: OUTLIER_ACCOUNT_SIZES.map((value) => ({
+        label: translate(`sizes.${value}`),
+        value,
+      })),
+      selection: 'multiple',
+      values: sizes,
     },
     {
       key: 'tier',
@@ -214,6 +303,18 @@ export default function TrendsOutliers({
             </div>
           </div>
         ),
+        sortable: false,
+      },
+      {
+        header: translate('columns.niche'),
+        key: 'niche',
+        render: (post) => {
+          const niche = readList(
+            post.creator.nicheTags.join(','),
+            OUTLIER_NICHES,
+          )[0];
+          return niche ? translate(`niches.${niche}`) : '–';
+        },
         sortable: false,
       },
       {
@@ -297,6 +398,9 @@ export default function TrendsOutliers({
             onClear={() => {
               setPlatformParam('');
               setTierParam('');
+              setNicheParam(brandNiche ? NICHE_CLEARED : '');
+              setTypeParam('');
+              setSizeParam('');
               setGroup('none');
               onSourceChange('outliers');
             }}

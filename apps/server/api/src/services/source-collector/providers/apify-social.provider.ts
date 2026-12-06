@@ -125,6 +125,7 @@ export class ApifySocialProvider implements SourceTimelineProvider {
         posts: videos.map(
           (video): CollectedSourcePost => ({
             ...normalizeSourcePostFlags(video),
+            authorFollowersCount: video.authorMeta?.fans,
             authorUsername: video.authorMeta?.name || handle,
             contentType: 'video',
             contentUrl: video.webVideoUrl,

@@ -4,11 +4,19 @@ import {
   replacePostUrls,
 } from '@api/collections/tracked-links/utils/post-link-text.util';
 import { getShortLinkBaseUrl } from '@api/collections/tracked-links/utils/short-link-base-url.util';
+import { Platform } from '@genfeedai/contracts';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Logger } from '@nestjs/common';
 
 /** A post shortens at most this many distinct URLs; further ones stay as written. */
 const MAX_SHORT_LINKS_PER_POST = 10;
+
+/**
+ * Platforms that publish an article body, not a caption. A reader and a search
+ * engine see the body's own URLs, so a short link would replace the readable
+ * address (and an image address) with a tracking redirect.
+ */
+const ARTICLE_BODY_PLATFORMS: ReadonlySet<string> = new Set([Platform.DEV_TO]);
 
 export type PostLinkShorteningInput = {
   description: string;
@@ -35,6 +43,7 @@ export class PostLinkShortenerService {
    */
   async shortenPostLinks(input: PostLinkShorteningInput): Promise<string> {
     const { description, organizationId, platform, postId } = input;
+    if (platform && ARTICLE_BODY_PLATFORMS.has(platform)) return description;
     const urls = extractPostUrls(description).slice(
       0,
       MAX_SHORT_LINKS_PER_POST,

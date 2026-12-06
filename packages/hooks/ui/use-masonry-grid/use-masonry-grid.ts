@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { parseAspectRatio } from './masonry-windowing.util';
 import { resolveSettledContainerWidth } from './settled-container-width.util';
 
 function subscribeNever(): () => void {
@@ -51,28 +52,6 @@ interface ILayoutTransition {
 const TRANSITION_SETTLE_MS = 250;
 const WIDTH_TOLERANCE_PX = 1.5;
 const HEIGHT_TOLERANCE_PX = 0.5;
-const ASPECT_RATIO_PAIR_PATTERN =
-  /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/;
-
-function parseAspectRatio(raw: string | null | undefined): number | null {
-  if (!raw) return null;
-  const pair = ASPECT_RATIO_PAIR_PATTERN.exec(raw);
-  if (pair) {
-    const width = Number(pair[1]);
-    const height = Number(pair[2]);
-    if (
-      Number.isFinite(width) &&
-      Number.isFinite(height) &&
-      width > 0 &&
-      height > 0
-    ) {
-      return width / height;
-    }
-    return null;
-  }
-  const numeric = Number(raw.trim());
-  return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
-}
 
 function readPreSizedAspectRatio(item: HTMLElement): number | null {
   const direct =

@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { prepareServerImage } from './prepare-server-image';
+import {
+  prepareServerImage,
+  resolveCpuArchitecture,
+} from './prepare-server-image';
 
 const source = 'ghcr.io/example/server';
 const destination = '123456789012.dkr.ecr.eu-west-1.amazonaws.com/server';
@@ -45,6 +48,29 @@ describe('hosted server image', () => {
         return JSON.stringify(value);
       }),
     ).toThrow('does not match');
+  });
+
+  test('maps single-platform and index image manifests to ECS CPU architecture', () => {
+    expect(
+      resolveCpuArchitecture(`${destination}@${base}`, () =>
+        JSON.stringify({ architecture: 'arm64' }),
+      ),
+    ).toBe('ARM64');
+    expect(
+      resolveCpuArchitecture(`${destination}@${base}`, () =>
+        JSON.stringify({ 'linux/arm64': { architecture: 'arm64' } }),
+      ),
+    ).toBe('ARM64');
+    expect(
+      resolveCpuArchitecture(`${destination}@${base}`, () =>
+        JSON.stringify({ 'linux/amd64': { architecture: 'amd64' } }),
+      ),
+    ).toBe('X86_64');
+    expect(() =>
+      resolveCpuArchitecture(`${destination}@${base}`, () =>
+        JSON.stringify({ architecture: 's390x' }),
+      ),
+    ).toThrow('Unsupported or missing image architecture');
   });
 });
 

@@ -1,4 +1,9 @@
 import { LIBRARY_SHELF_ORDER } from '@genfeedai/contracts';
+import {
+  OUTLIER_ACCOUNT_SIZES,
+  OUTLIER_NICHES,
+  OUTLIER_POST_TYPES,
+} from '@genfeedai/contracts/interfaces';
 import type { SourceTool } from '../../interfaces/source-tool.interface';
 import type { ToolParameterSchema } from '../../interfaces/tool-definition.interface';
 
@@ -79,13 +84,31 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      "Get trending topics and content ideas for the brand's niche (its keywords, hashtags, categories or description), across social media and news. A brand with no niche, or no match, gets an empty list and a note saying what to fill in, never the shared market feed; pass relevance=market for that feed. Also returns the outlier library: public TikTok and Instagram videos that beat their creator's typical post, with the multiple, a link and the date the counts were read. Outliers ignore timeframe.",
+      "Get trending topics and content ideas for the brand's niche (its keywords, hashtags, categories or description), across social media and news. A brand with no niche, or no match, gets an empty list and a note saying what to fill in, never the shared market feed; pass relevance=market for that feed. Also returns the outlier library: public TikTok and Instagram videos that beat their creator's typical post, with the multiple, a link and the date the counts were read. Outliers are posts of the last 45 days, ranked by their multiple up to a cap and then by views, and ignore timeframe; narrow them with outlierNiche, outlierType and outlierAccountSize.",
     name: 'get_trends',
     parameters: {
       properties: {
         brandId: {
           description:
             "Brand whose niche to read. Omit to use the thread's brand, or the organization's only brand; with several brands and no thread brand, the call asks for one.",
+          type: 'string',
+        },
+        outlierAccountSize: {
+          description:
+            'Only outliers from creators in this follower band: nano under 10k, micro 10k to 100k, mid 100k to 1M, macro 1M or more.',
+          enum: [...OUTLIER_ACCOUNT_SIZES],
+          type: 'string',
+        },
+        outlierNiche: {
+          description:
+            'Only outliers from creators in this niche. Creators with no niche yet never match.',
+          enum: [...OUTLIER_NICHES],
+          type: 'string',
+        },
+        outlierType: {
+          description:
+            'Only outliers of this post type: a TikTok video, an Instagram reel or an Instagram post.',
+          enum: [...OUTLIER_POST_TYPES],
           type: 'string',
         },
         platform: {

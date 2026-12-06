@@ -1,8 +1,4 @@
-import {
-  IngredientCategory,
-  IngredientStatus,
-  ViewType,
-} from '@genfeedai/contracts';
+import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type {
   IImage,
   IVideo,
@@ -144,7 +140,6 @@ describe('StudioPlaygroundCard', () => {
         job={generatedJob}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
     expect(masonryMocks.image.mock.calls.at(-1)?.[0].transformActions).toBe(
@@ -165,7 +160,6 @@ describe('StudioPlaygroundCard', () => {
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
         onUseAsReference={onUseAsReference}
-        view={ViewType.GRID}
       />,
     );
     const props = masonryMocks.image.mock.calls.at(-1)?.[0];
@@ -192,7 +186,6 @@ describe('StudioPlaygroundCard', () => {
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
         onUseAsReference={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -218,7 +211,6 @@ describe('StudioPlaygroundCard', () => {
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
         onUseAsReference={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -238,7 +230,6 @@ describe('StudioPlaygroundCard', () => {
         }}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
     expect(masonryMocks.image.mock.calls.at(-1)?.[0].accessibleLabel).toBe(
@@ -258,7 +249,6 @@ describe('StudioPlaygroundCard', () => {
         job={job}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
     expect(masonryMocks.image.mock.calls.at(-1)?.[0].accessibleLabel).toBe(
@@ -275,7 +265,6 @@ describe('StudioPlaygroundCard', () => {
         job={generatedJob}
         onReprompt={vi.fn()}
         onSelect={onSelect}
-        view={ViewType.GRID}
       />,
     );
 
@@ -319,7 +308,6 @@ describe('StudioPlaygroundCard', () => {
         onReprompt={vi.fn()}
         onSelect={onSelect}
         onUseAsReference={onUseAsReference}
-        view={ViewType.GRID}
       />,
     );
 
@@ -342,7 +330,6 @@ describe('StudioPlaygroundCard', () => {
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
         onUseAsReference={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -356,7 +343,6 @@ describe('StudioPlaygroundCard', () => {
         job={generatedJob}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -382,7 +368,6 @@ describe('StudioPlaygroundCard', () => {
       job: generatedJob,
       onReprompt: vi.fn(),
       onSelect: vi.fn(),
-      view: ViewType.GRID,
     } as const;
     const { rerender } = render(<StudioPlaygroundCard {...props} />);
     expect(masonryMocks.image.mock.calls.at(-1)?.[0].previewRetryRevision).toBe(
@@ -450,7 +435,6 @@ describe('StudioPlaygroundCard', () => {
         job,
         onReprompt: vi.fn(),
         onSelect: vi.fn(),
-        view: ViewType.GRID,
       } satisfies ComponentProps<typeof StudioPlaygroundCard>;
       const { rerender } = render(<StudioPlaygroundCard {...props} />);
       expect(screen.getByText('Preview unavailable')).toBeInTheDocument();
@@ -511,7 +495,6 @@ describe('StudioPlaygroundCard', () => {
           onReprompt={vi.fn()}
           onSelect={vi.fn()}
           previewRevision={1}
-          view={ViewType.GRID}
         />,
       );
 
@@ -534,7 +517,6 @@ describe('StudioPlaygroundCard', () => {
         job={{ ...generatedJob, url: undefined }}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -557,7 +539,6 @@ describe('StudioPlaygroundCard', () => {
         job={job}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -604,7 +585,6 @@ describe('StudioPlaygroundCard', () => {
         }}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -639,7 +619,6 @@ describe('StudioPlaygroundCard', () => {
         }}
         onReprompt={vi.fn()}
         onSelect={onSelect}
-        view={ViewType.GRID}
       />,
     );
 
@@ -663,7 +642,6 @@ describe('StudioPlaygroundCard', () => {
         job={job}
         onReprompt={onReprompt}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -702,7 +680,6 @@ describe('StudioPlaygroundCard', () => {
         job={job}
         onReprompt={onReprompt}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -738,7 +715,6 @@ describe('StudioPlaygroundCard', () => {
         job={job}
         onReprompt={onReprompt}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -779,7 +755,6 @@ describe('StudioPlaygroundCard', () => {
         }}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -806,7 +781,6 @@ describe('StudioPlaygroundCard', () => {
         }}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -833,7 +807,6 @@ describe('StudioPlaygroundCard', () => {
         }}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -863,6 +836,7 @@ describe('StudioPlaygroundCard', () => {
         status: IngredientStatus.GENERATED,
       } as IVideo,
       parentId: 'source-1',
+      status: IngredientStatus.FAILED,
       type: 'video' as const,
       url: 'https://cdn.example.com/upscaled.mp4',
     };
@@ -874,7 +848,6 @@ describe('StudioPlaygroundCard', () => {
         onReprompt={vi.fn()}
         onSelect={onSelect}
         parentJob={parentJob}
-        view={ViewType.LIST}
       />,
     );
 
@@ -895,7 +868,6 @@ describe('StudioPlaygroundCard', () => {
         job={{ ...generatedJob, parentId: 'missing-source' }}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.LIST}
       />,
     );
 
@@ -913,7 +885,6 @@ describe('StudioPlaygroundCard', () => {
           job={{ ...generatedJob, type }}
           onReprompt={vi.fn()}
           onSelect={vi.fn()}
-          view={ViewType.GRID}
         />,
       );
       expect(screen.getByTestId(`shared-masonry-${type}`)).toBeInTheDocument();
@@ -937,7 +908,6 @@ describe('StudioPlaygroundCard', () => {
         job={{ ...generatedJob, type: 'video' }}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
     const props = masonryMocks.video.mock.calls.at(-1)?.[0];
@@ -953,7 +923,6 @@ describe('StudioPlaygroundCard', () => {
         job={{ ...generatedJob, type: 'voice' }}
         onReprompt={vi.fn()}
         onSelect={onSelect}
-        view={ViewType.GRID}
       />,
     );
     fireEvent.click(screen.getByTestId('shared-audio-player'));
@@ -966,29 +935,18 @@ describe('StudioPlaygroundCard', () => {
     expect(screen.getByText('Preview unavailable')).toBeInTheDocument();
   });
 
-  it('sizes an audio tile to its content and a list row to its player', () => {
-    const { rerender } = render(
+  it('sizes an audio tile to its content', () => {
+    render(
       <StudioPlaygroundCard
         assetActions={buildAssetActions()}
         job={{ ...generatedJob, height: 1920, type: 'music', width: 1080 }}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
     const card = screen.getByTestId(`studio-asset-${generatedJob.id}`);
     expect(card.querySelector('[style*="aspect-ratio"]')).toBeNull();
-
-    rerender(
-      <StudioPlaygroundCard
-        assetActions={buildAssetActions()}
-        job={{ ...generatedJob, type: 'music' }}
-        onReprompt={vi.fn()}
-        onSelect={vi.fn()}
-        view={ViewType.LIST}
-      />,
-    );
-    expect(masonryMocks.audio.mock.calls.at(-1)?.[0].variant).toBe('row');
+    expect(masonryMocks.audio.mock.calls.at(-1)?.[0].variant).toBe('tile');
   });
 
   it('selects a card so the inspector can open', () => {
@@ -1005,7 +963,6 @@ describe('StudioPlaygroundCard', () => {
         job={job}
         onReprompt={vi.fn()}
         onSelect={onSelect}
-        view={ViewType.GRID}
       />,
     );
 
@@ -1033,7 +990,6 @@ describe('StudioPlaygroundCard', () => {
           }}
           onReprompt={vi.fn()}
           onSelect={vi.fn()}
-          view={ViewType.GRID}
         />,
       );
 
@@ -1046,123 +1002,38 @@ describe('StudioPlaygroundCard', () => {
     expect(screen.queryByText('Not branded')).not.toBeInTheDocument();
     provisional.unmount();
   });
-
-  it('renders readable metadata beside the thumbnail in list view', () => {
-    render(
-      <StudioPlaygroundCard
-        assetActions={buildAssetActions()}
-        job={generatedJob}
-        onReprompt={vi.fn()}
-        onSelect={vi.fn()}
-        view={ViewType.LIST}
-      />,
-    );
-
-    expect(screen.getByText(generatedJob.prompt)).toHaveClass(
-      'text-foreground',
-    );
-    expect(screen.getByText(generatedJob.prompt)).not.toHaveClass(
-      'line-clamp-3',
-    );
-    expect(screen.getByTestId('studio-asset-job-1')).toHaveClass('grid');
-    expect(
-      screen.getByText(generatedJob.prompt).closest('[data-asset-caption]'),
-    ).toBeNull();
-  });
 });
 
 describe('persisted failed Studio recovery', () => {
-  for (const view of [ViewType.LIST, ViewType.GRID] as const) {
-    it.each([
-      ['503 Service unavailable', 'Retry', 'retry', false],
-      ['Missing reference', 'Replace', 'review', false],
-      ['Safety content blocked', 'Edit', 'review', false],
-      ['422 Invalid input', 'Review', 'review', false],
-      ['503 Service unavailable', 'Inspect', 'inspect', true],
-    ])(
-      `uses Library classification in ${view}: %s`,
-      (error, label, action, ambiguous) => {
-        const ingredient = {
-          id: 'saved',
-          brandId: 'brand',
-          category: ambiguous
-            ? IngredientCategory.VIDEO
-            : IngredientCategory.IMAGE,
-          status: IngredientStatus.FAILED,
-          generationError: error,
-          generationPrompt: 'Saved prompt',
-          modelUsed: 'saved-model',
-          ...(ambiguous ? { sources: ['reference'] } : {}),
-        } as IImage | IVideo;
-        const actions = buildAssetActions();
-        actions.failedRecovery = {
-          onRetryFailedIngredient: vi.fn(),
-          onReviewFailedIngredient: vi.fn().mockResolvedValue(undefined),
-          isRecovering: false,
-          retriedIds: [],
-        };
-        render(
-          <StudioPlaygroundCard
-            assetActions={actions}
-            job={{
-              ...generatedJob,
-              id: ingredient.id,
-              ingredientId: ingredient.id,
-              ingredient,
-              status: IngredientStatus.FAILED,
-            }}
-            onReprompt={vi.fn()}
-            onSelect={vi.fn()}
-            view={view}
-          />,
-        );
-        fireEvent.click(screen.getByRole('button', { name: label }));
-        const callback =
-          action === 'retry'
-            ? actions.failedRecovery.onRetryFailedIngredient
-            : action === 'inspect'
-              ? actions.onSeeDetails
-              : actions.failedRecovery.onReviewFailedIngredient;
-        expect(callback).toHaveBeenCalledWith(ingredient);
-        if (action !== 'retry') {
-          expect(
-            actions.failedRecovery.onRetryFailedIngredient,
-          ).not.toHaveBeenCalled();
-        }
-        if (action !== 'review') {
-          expect(
-            actions.failedRecovery.onReviewFailedIngredient,
-          ).not.toHaveBeenCalled();
-        }
-        if (action !== 'inspect') {
-          expect(actions.onSeeDetails).not.toHaveBeenCalled();
-        }
-        expect(
-          screen.getByRole('button', { name: /Remove/ }),
-        ).toBeInTheDocument();
-        expect(
-          screen.getByRole('button', { name: /Reprompt/ }),
-        ).toBeInTheDocument();
-      },
-    );
-    it(`disables Started action and keeps synthetic failures local in ${view}`, () => {
+  it.each([
+    ['503 Service unavailable', 'Retry', 'retry', false],
+    ['Missing reference', 'Replace', 'review', false],
+    ['Safety content blocked', 'Edit', 'review', false],
+    ['422 Invalid input', 'Review', 'review', false],
+    ['503 Service unavailable', 'Inspect', 'inspect', true],
+  ])(
+    'uses Library classification in the grid: %s',
+    (error, label, action, ambiguous) => {
       const ingredient = {
         id: 'saved',
         brandId: 'brand',
-        category: IngredientCategory.IMAGE,
+        category: ambiguous
+          ? IngredientCategory.VIDEO
+          : IngredientCategory.IMAGE,
         status: IngredientStatus.FAILED,
-        generationError: '503 Service unavailable',
+        generationError: error,
         generationPrompt: 'Saved prompt',
         modelUsed: 'saved-model',
-      } as IImage;
+        ...(ambiguous ? { sources: ['reference'] } : {}),
+      } as IImage | IVideo;
       const actions = buildAssetActions();
       actions.failedRecovery = {
         onRetryFailedIngredient: vi.fn(),
         onReviewFailedIngredient: vi.fn().mockResolvedValue(undefined),
-        isRecovering: true,
-        retriedIds: ['saved'],
+        isRecovering: false,
+        retriedIds: [],
       };
-      const { rerender } = render(
+      render(
         <StudioPlaygroundCard
           assetActions={actions}
           job={{
@@ -1174,25 +1045,82 @@ describe('persisted failed Studio recovery', () => {
           }}
           onReprompt={vi.fn()}
           onSelect={vi.fn()}
-          view={view}
         />,
       );
-      expect(screen.getByRole('button', { name: 'Started' })).toBeDisabled();
-      rerender(
-        <StudioPlaygroundCard
-          assetActions={actions}
-          job={{
-            ...generatedJob,
-            id: 'failed-local',
-            status: IngredientStatus.FAILED,
-          }}
-          onReprompt={vi.fn()}
-          onSelect={vi.fn()}
-          view={view}
-        />,
-      );
-      expect(screen.queryByRole('button', { name: 'Started' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-    });
-  }
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      const callback =
+        action === 'retry'
+          ? actions.failedRecovery.onRetryFailedIngredient
+          : action === 'inspect'
+            ? actions.onSeeDetails
+            : actions.failedRecovery.onReviewFailedIngredient;
+      expect(callback).toHaveBeenCalledWith(ingredient);
+      if (action !== 'retry') {
+        expect(
+          actions.failedRecovery.onRetryFailedIngredient,
+        ).not.toHaveBeenCalled();
+      }
+      if (action !== 'review') {
+        expect(
+          actions.failedRecovery.onReviewFailedIngredient,
+        ).not.toHaveBeenCalled();
+      }
+      if (action !== 'inspect') {
+        expect(actions.onSeeDetails).not.toHaveBeenCalled();
+      }
+      expect(
+        screen.getByRole('button', { name: /Remove/ }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /Reprompt/ }),
+      ).toBeInTheDocument();
+    },
+  );
+  it(`disables Started action and keeps synthetic failures local in the grid`, () => {
+    const ingredient = {
+      id: 'saved',
+      brandId: 'brand',
+      category: IngredientCategory.IMAGE,
+      status: IngredientStatus.FAILED,
+      generationError: '503 Service unavailable',
+      generationPrompt: 'Saved prompt',
+      modelUsed: 'saved-model',
+    } as IImage;
+    const actions = buildAssetActions();
+    actions.failedRecovery = {
+      onRetryFailedIngredient: vi.fn(),
+      onReviewFailedIngredient: vi.fn().mockResolvedValue(undefined),
+      isRecovering: true,
+      retriedIds: ['saved'],
+    };
+    const { rerender } = render(
+      <StudioPlaygroundCard
+        assetActions={actions}
+        job={{
+          ...generatedJob,
+          id: ingredient.id,
+          ingredientId: ingredient.id,
+          ingredient,
+          status: IngredientStatus.FAILED,
+        }}
+        onReprompt={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Started' })).toBeDisabled();
+    rerender(
+      <StudioPlaygroundCard
+        assetActions={actions}
+        job={{
+          ...generatedJob,
+          id: 'failed-local',
+          status: IngredientStatus.FAILED,
+        }}
+        onReprompt={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Started' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
 });

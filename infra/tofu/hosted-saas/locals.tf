@@ -170,15 +170,23 @@ locals {
   # ALB. (Tune api/workers cpu up if boot/throughput needs it — these are lean
   # starting points.)
   # Core set (api + its boot-required deps files/mcp/notifications, + workers)
-  # runs at 1. The Discord, Slack and Telegram bots are not deployed here; their
+  # runs at 1. Background/stateless services run on FARGATE_SPOT (~65-70% lower
+  # compute cost; workers/files have 120s SIGTERM drain matching the 120s Spot
+  # interruption notice). Primary public entrypoints (api, mcp) stay on FARGATE
+  # On-Demand. The Discord, Slack and Telegram bots are not deployed here; their
   # code stays in the repository and runs from source or the development compose.
   services = {
-    api           = { filter = "@genfeedai/api", port = 3010, cpu = 2048, mem = 4096, alb = true, health_grace = 600, desired = 1 }
-    workers       = { filter = "@genfeedai/workers", port = 3013, cpu = 512, mem = 2048, alb = false, health_grace = 600, desired = 1 }
-    files         = { filter = "@genfeedai/files", port = 3012, cpu = 512, mem = 2048, alb = false, health_grace = 60, desired = 1 }
-    mcp           = { filter = "@genfeedai/mcp", port = 3014, cpu = 256, mem = 512, alb = true, health_grace = 60, desired = 1 }
-    notifications = { filter = "@genfeedai/notifications", port = 3011, cpu = 256, mem = 512, alb = true, health_grace = 60, desired = 1 }
+    api           = { filter = "@genfeedai/api", port = 3010, cpu = 1024, mem = 3072, capacity_provider = "FARGATE", alb = true, health_grace = 600, desired = 1 }
+    workers       = { filter = "@genfeedai/workers", port = 3013, cpu = 512, mem = 2048, capacity_provider = "FARGATE_SPOT", alb = false, health_grace = 600, desired = 1 }
+    files         = { filter = "@genfeedai/files", port = 3012, cpu = 256, mem = 1024, capacity_provider = "FARGATE_SPOT", alb = false, health_grace = 60, desired = 1 }
+    mcp           = { filter = "@genfeedai/mcp", port = 3014, cpu = 256, mem = 512, capacity_provider = "FARGATE", alb = true, health_grace = 60, desired = 1 }
+    notifications = { filter = "@genfeedai/notifications", port = 3011, cpu = 256, mem = 512, capacity_provider = "FARGATE_SPOT", alb = true, health_grace = 60, desired = 1 }
   }
+
+  # Brief one-off deploy/seed tasks (reference-data-sync, articles-seed) keep
+  # 2 vCPU / 4 GB so large Node heaps never OOM after api is right-sized.
+  one_off_heavy_cpu = 2048
+  one_off_heavy_mem = 4096
 }
 
 check "public_backend_secret_allowlists" {

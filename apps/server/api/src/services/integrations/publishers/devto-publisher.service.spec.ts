@@ -200,6 +200,40 @@ describe('DevtoPublisherService', () => {
     expect(devtoService.createArticle).not.toHaveBeenCalled();
   });
 
+  it('passes the cover image URL and AI disclosure channel settings to Dev.to', async () => {
+    await service.publish(
+      makeContext({
+        settings: {
+          aiDisclosureLevel: 'some_ai',
+          coverImageUrl: 'https://cdn.genfeed.ai/assets/articles/cover.png',
+        },
+      }),
+    );
+
+    expect(devtoService.createArticle).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        aiDisclosureLevel: 'some_ai',
+        coverImageUrl: 'https://cdn.genfeed.ai/assets/articles/cover.png',
+      }),
+    );
+  });
+
+  it.each([
+    [{ coverImageUrl: 'http://cdn.genfeed.ai/cover.png' }, /cover image URL/],
+    [{ aiDisclosureLevel: 'not_disclosed' }, /AI disclosure/],
+  ])(
+    'rejects %p instead of delivering without it',
+    async (settings, message) => {
+      const result = await service.publish(makeContext({ settings }));
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(message);
+      expect(result.errorKind).toBe(PublishErrorKind.CONTENT_REJECTED);
+      expect(devtoService.createArticle).not.toHaveBeenCalled();
+    },
+  );
+
   it('rejects a canonical URL that is not https instead of publishing a Dev.to original', async () => {
     const result = await service.publish(
       makeContext({ settings: { canonicalUrl: 'genfeed.ai/articles/x' } }),

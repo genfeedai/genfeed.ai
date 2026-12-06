@@ -2,7 +2,10 @@ import type { VideoGenerationContext } from '@api/collections/videos/services/vi
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
-import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import {
+  ReplicateProviderError,
+  toReplicateProviderError,
+} from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { AgentFailureReason, IngredientCategory } from '@genfeedai/contracts';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -1182,6 +1185,113 @@ describe('VideoGenerationExecutionService', () => {
       expect(
         state.generationBilling.releaseOutput,
       ).toHaveBeenCalledExactlyOnceWith('ingredient-2', 'org-1');
+    });
+
+    it.each([
+      [429, 'Provider throttled', HttpStatus.SERVICE_UNAVAILABLE],
+      [422, 'Provider rejected the request', HttpStatus.BAD_GATEWAY],
+    ])(
+      'fails the output and releases its credits when Replicate refuses the submission with a %i',
+      async (statusCode, title, httpStatus) => {
+        const state = createHarness();
+        const quote = quoteModelBillablePricing(
+          billableProfile(),
+          {
+            modelKey: 'test/model',
+            provider: 'replicate',
+            outputs: 1,
+            requests: 1,
+          },
+          1,
+          '2026-09-30T00:00:00.000Z',
+        );
+        if (quote.status !== 'priced') throw new Error(quote.reason);
+        state.providerDispatchService.dispatch.mockImplementation(
+          async (params) => {
+            params.onProviderSubmissionStarted();
+            throw toReplicateProviderError({
+              message: 'refused',
+              response: { status: statusCode },
+            });
+          },
+        );
+
+        const context = buildContext({
+          pendingIngredientIds: ['ingredient-1'],
+          request: {
+            creditsConfig: {
+              modelQuote: quote.snapshot,
+              amount: quote.snapshot.credits,
+              settlement: 'completion',
+              reservationId: 'hold-1',
+            },
+          } as never,
+        });
+
+        const thrown: unknown = await state.service
+          .execute(context)
+          .catch((error: unknown) => error);
+
+        expect(thrown).toBeInstanceOf(HttpException);
+        expect((thrown as HttpException).getStatus()).toBe(httpStatus);
+        expect((thrown as HttpException).getResponse()).toEqual(
+          expect.objectContaining({ title }),
+        );
+        expect(state.videosService.patchAll).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 'ingredient-1', status: 'PROCESSING' }),
+          expect.objectContaining({
+            status: 'FAILED',
+            isGenerationFailureConfirmed: true,
+          }),
+        );
+        expect(
+          state.generationBilling.releaseOutput,
+        ).toHaveBeenCalledExactlyOnceWith('ingredient-1', 'org-1');
+      },
+    );
+
+    it('keeps a Replicate 5xx funded and the output pending because the prediction may exist', async () => {
+      const state = createHarness();
+      const quote = quoteModelBillablePricing(
+        billableProfile(),
+        {
+          modelKey: 'test/model',
+          provider: 'replicate',
+          outputs: 1,
+          requests: 1,
+        },
+        1,
+        '2026-09-30T00:00:00.000Z',
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          params.onProviderSubmissionStarted();
+          throw toReplicateProviderError({
+            message: 'upstream',
+            response: { status: 503 },
+          });
+        },
+      );
+
+      await expect(
+        state.service.execute(
+          buildContext({
+            pendingIngredientIds: ['ingredient-1'],
+            request: {
+              creditsConfig: {
+                modelQuote: quote.snapshot,
+                amount: quote.snapshot.credits,
+                settlement: 'completion',
+                reservationId: 'hold-1',
+              },
+            } as never,
+          }),
+        ),
+      ).rejects.toBeDefined();
+
+      expect(state.videosService.patchAll).not.toHaveBeenCalled();
+      expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
     });
 
     it('retains funding when a routed primary submission is unresolved and the fallback returns a definite 402 rejection', async () => {

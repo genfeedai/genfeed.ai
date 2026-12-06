@@ -219,6 +219,16 @@ function world(
         const found = output(where);
         return found ? structuredClone(found) : null;
       },
+      findMany: async ({ where }: { where: Row & { id: { in: string[] } } }) =>
+        outputs
+          .filter(
+            (row) =>
+              where.id.in.includes(row.id) &&
+              row.organizationId === where.organizationId &&
+              (row as Row).status === where.status &&
+              (row as Row).generationError === where.generationError,
+          )
+          .map((row) => structuredClone(row)),
       updateMany: async ({
         data,
         where,
@@ -878,6 +888,49 @@ describe('GenerationQuoteGroupService', () => {
       expect(state.ledger).toEqual([
         expect.objectContaining({ amount: 4, kind: 'settle' }),
       ]);
+    });
+
+    it('releases the hold when the timeout cron failed every output before a provider id existed', async () => {
+      const state = world();
+      state.hold.metadata.failedOutputIds = [];
+      for (const row of state.outputs)
+        Object.assign(row, {
+          generationError: 'Processing timed out',
+          metadata: {},
+          status: 'FAILED',
+        });
+
+      await expect(
+        state.service.reconcile(new Date('2027-01-02')),
+      ).resolves.toBe(1);
+
+      expect(state.hold.metadata.failedOutputIds).toEqual([
+        'image-0',
+        'image-1',
+        'image-2',
+      ]);
+      expect(state.hold.status).toBe(CreditReservationStatus.RELEASED);
+    });
+
+    it('keeps an output funded when the timeout cron failed it after the provider returned an id', async () => {
+      const state = world();
+      state.hold.metadata.failedOutputIds = [];
+      for (const row of state.outputs)
+        Object.assign(row, {
+          generationError: 'Processing timed out',
+          status: 'FAILED',
+        });
+      Object.assign(state.outputs[0], { metadata: {} });
+      Object.assign(state.outputs[1], { metadata: {} });
+
+      await state.service.reconcile(new Date('2027-01-02'));
+
+      expect(state.hold.metadata.failedOutputIds).toEqual([
+        'image-0',
+        'image-1',
+      ]);
+      expect(state.hold.status).toBe(CreditReservationStatus.RESERVED);
+      expect(state.ledger).toEqual([]);
     });
 
     it('logs a hold it cannot settle and keeps sweeping', async () => {

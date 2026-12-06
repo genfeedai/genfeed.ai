@@ -70,27 +70,6 @@ variable "enable_dns_cutover" {
   default = false
 }
 
-# ── Capacity ─────────────────────────────────────────────────────────
-variable "instance_type" {
-  type    = string
-  default = "t3a.medium"
-}
-
-variable "asg_min" {
-  type    = number
-  default = 2
-}
-
-variable "asg_max" {
-  type    = number
-  default = 3
-}
-
-variable "asg_desired" {
-  type    = number
-  default = 2
-}
-
 variable "redis_auth_token_update_strategy" {
   type        = string
   default     = "SET"
@@ -156,6 +135,16 @@ variable "image_digest" {
   validation {
     condition     = can(regex("^sha256:[0-9a-f]{64}$", var.image_digest))
     error_message = "image_digest must be an immutable SHA-256 digest."
+  }
+}
+
+variable "cpu_architecture" {
+  description = "Fargate CPU architecture matching the deployed image manifest (ARM64 for Graviton builds, X86_64 for legacy rollback images)."
+  type        = string
+  default     = "ARM64"
+  validation {
+    condition     = contains(["ARM64", "X86_64"], var.cpu_architecture)
+    error_message = "cpu_architecture must be ARM64 or X86_64."
   }
 }
 

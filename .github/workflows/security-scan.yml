@@ -27,7 +27,7 @@ jobs:
   trivy-container:
     needs: server-image
     name: Trivy Container Scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     permissions:
       contents: read
@@ -76,6 +76,16 @@ jobs:
           sarif_file: "trivy-server.sarif"
           category: "trivy-server"
 
+      - name: Fail on fixable CRITICAL container vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: "genfeedai/server:scan"
+          format: "table"
+          severity: "CRITICAL"
+          ignore-unfixed: true
+          exit-code: "1"
+          vuln-type: "os"
+
   trivy-fs:
     name: Trivy Filesystem Scan
     runs-on: ubuntu-latest
@@ -109,3 +119,14 @@ jobs:
         with:
           sarif_file: "trivy-fs.sarif"
           category: "trivy-filesystem"
+
+      - name: Fail on fixable CRITICAL filesystem vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "table"
+          severity: "CRITICAL"
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-dirs: "**/node_modules"

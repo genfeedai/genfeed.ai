@@ -21,6 +21,7 @@ import {
   readArticleGenerationInput,
   requiredString,
 } from '@api/collections/articles/utils/article-workflow-input.util';
+import { revalidatePublicArticlePages } from '@api/collections/articles/utils/public-article-revalidation.util';
 
 export { buildArticleGenerationWorkflowDefinition } from '@api/collections/articles/services/article-workflow-definitions';
 
@@ -268,6 +269,22 @@ export class ArticlesService
     );
   }
 
+  private revalidatePublicPages(
+    articleId: string,
+    organizationId: string,
+    versions: { slug?: string | null; status?: unknown }[],
+  ): Promise<void> {
+    return revalidatePublicArticlePages(
+      {
+        configService: this.configService,
+        logger: this.logger,
+        resolvePublicHandle: this.publicArticleScope.resolveHandle,
+        source: this.constructorName,
+      },
+      { articleId, organizationId, versions },
+    );
+  }
+
   private async invalidateArticleListCaches(
     context: string,
     options: {
@@ -485,6 +502,11 @@ export class ArticlesService
         id: result.id,
       });
 
+      void this.revalidatePublicPages(result.id, organizationId, [
+        accessible,
+        result,
+      ]);
+
       // Send Discord notification if article was just published
       await sendArticlePublishedNotification(
         {
@@ -525,7 +547,7 @@ export class ArticlesService
       // First verify the article exists and belongs to the user
       const article = await super.findOneSelect(
         scopedWhere(organizationId, { id, brandId, userId }),
-        { id: true },
+        { id: true, slug: true, status: true },
       );
 
       if (!article) {
@@ -540,6 +562,7 @@ export class ArticlesService
         articleId: id,
         organizationId,
       });
+      void this.revalidatePublicPages(id, organizationId, [article]);
 
       this.logger.debug(`${this.constructorName} remove success`, { id });
     } catch (error: unknown) {

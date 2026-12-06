@@ -96,8 +96,22 @@ export function RoutedOrganizationProvider({
   // it must load and confirm the routed organization exactly like the web app;
   // skipping it left the organization switcher empty on desktop.
   const bypassReconciliation = !isBetterAuthEnabled();
-  const getOrganizationsService = useContextAuthedService((token: string) =>
-    OrganizationsService.getInstance(token),
+  const getLatestOrganizationsService = useContextAuthedService(
+    (token: string) => OrganizationsService.getInstance(token),
+  );
+  // `useContextAuthedService` returns a new function whenever the session's
+  // active organization changes. That happens when ANOTHER tab activates its
+  // own organization, and a reconciliation restarted by it would activate this
+  // tab's organization back: two tabs on different organizations then take
+  // turns switching each other, and every request in between is refused with
+  // 'Organization context mismatch'. The controller needs a getter, not a new
+  // reconciliation, so it gets one with a fixed identity that reads the latest.
+  const latestOrganizationsServiceRef = useRef(getLatestOrganizationsService);
+  latestOrganizationsServiceRef.current = getLatestOrganizationsService;
+  const getOrganizationsService = useCallback(
+    (options?: { forceRefresh?: boolean }) =>
+      latestOrganizationsServiceRef.current(options),
+    [],
   );
 
   const [controller] = useState(

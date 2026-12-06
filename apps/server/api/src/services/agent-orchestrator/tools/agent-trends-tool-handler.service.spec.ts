@@ -21,7 +21,7 @@ function trendRow(
 const OUTLIER_ROW = {
   captionExcerpt: 'One-take demo',
   countsReadAt: new Date('2026-11-27T06:00:00.000Z'),
-  creator: { handle: 'buildlog' },
+  creator: { handle: 'buildlog', nicheTags: ['business'] },
   id: 'o1',
   medianViews: 9_800,
   outlierRatio: 6.3,
@@ -109,6 +109,7 @@ describe('AgentTrendsToolHandler', () => {
         creator: 'buildlog',
         id: 'o1',
         multiple: 6.3,
+        niche: 'business',
         platform: 'tiktok',
         publishedAt: '2026-11-20T09:00:00.000Z',
         tier: 'outlier',
@@ -128,6 +129,33 @@ describe('AgentTrendsToolHandler', () => {
 
     await getTrends({}, ctx);
     expect(listOutliers).toHaveBeenCalledWith({
+      limit: 10,
+      platform: undefined,
+    });
+  });
+
+  it('passes the niche, type and account size an agent names, and ignores anything else', async () => {
+    const { getTrends, listOutliers } = handlerWith({}, [OUTLIER_ROW]);
+
+    await getTrends(
+      {
+        outlierAccountSize: 'micro',
+        outlierNiche: 'Pets',
+        outlierType: 'reel',
+        platform: 'instagram',
+      },
+      ctx,
+    );
+    expect(listOutliers).toHaveBeenLastCalledWith({
+      accountSize: ['micro'],
+      limit: 10,
+      niche: ['pets'],
+      platform: 'instagram',
+      type: ['reel'],
+    });
+
+    await getTrends({ outlierNiche: 'astrology', outlierType: 7 }, ctx);
+    expect(listOutliers).toHaveBeenLastCalledWith({
       limit: 10,
       platform: undefined,
     });

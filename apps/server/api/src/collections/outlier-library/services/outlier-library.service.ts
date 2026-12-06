@@ -1,6 +1,7 @@
 import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creator-block.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  OUTLIER_ACCOUNT_SIZE_RANGES,
   OUTLIER_BASELINE_LOOKUP_MAX_HANDLES,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_LIBRARY_PLATFORMS,
@@ -42,13 +43,37 @@ const OUTLIER_CREATOR_MISSED_READS_LIMIT = 2;
 const OUTLIER_DROPPED_POST_PURGE_DAYS = 7;
 const DROP_BATCH = 1_000;
 const MAX_LIST_LIMIT = 100;
+/** `followersCount` is a 32 bit integer. */
+const MAX_FOLLOWERS = 2_147_483_647;
 /** Fewest matured posts a creator's typical post is trusted from. */
 const OUTLIER_BASELINE_MIN_SAMPLE = 5;
 
-function listedWhere(query: OutlierLibraryListQuery) {
+/**
+ * The list answers "what is working now" (#12355): only posts published within
+ * this many days are listed. Older posts still count toward the creator's
+ * typical post, and drop out of the list on their own as they age.
+ */
+const OUTLIER_LISTED_MAX_AGE_DAYS = 45;
+/**
+ * A creator whose typical post is under this many views is not listed: on such
+ * an account one lucky post reads as thousands of times typical. Matches the
+ * floor `isBoughtReach` already uses for a post's own reach.
+ */
+const OUTLIER_LISTED_MIN_MEDIAN_VIEWS = 1_000;
+/**
+ * The default order ranks by the multiple only up to this cap, then by views,
+ * so a post on a very small account never leads by its multiple alone. The
+ * stored multiple, and the Multiple column, stay the real number.
+ */
+const OUTLIER_RANK_RATIO_CAP = 100;
+
+function listedWhere(query: OutlierLibraryListQuery, now: Date) {
   const search = query.search?.trim();
   return {
     isDeleted: false,
+    publishedAt: {
+      gte: new Date(now.getTime() - OUTLIER_LISTED_MAX_AGE_DAYS * DAY_MS),
+    },
     ...(search
       ? {
           OR: [
@@ -72,6 +97,37 @@ function listedWhere(query: OutlierLibraryListQuery) {
       ),
     },
     ...(query.tier ? { outlierTier: query.tier } : {}),
+    ...(query.type?.length ? { format: { in: [...query.type] } } : {}),
+    ...creatorWhere(query),
+  };
+}
+
+/**
+ * What the listed creator must be: one with a real audience, judged by the
+ * creator's current typical post, not the one stored on a post (a post kept
+ * for one missed read still carries the median it was listed under), then the
+ * niche and account size a person asked for.
+ */
+function creatorWhere(query: OutlierLibraryListQuery) {
+  const niches = query.niche?.length ? [...query.niche] : null;
+  const sizes = query.accountSize?.length
+    ? query.accountSize.map((size) => OUTLIER_ACCOUNT_SIZE_RANGES[size])
+    : null;
+  return {
+    creator: {
+      medianViews: { gte: OUTLIER_LISTED_MIN_MEDIAN_VIEWS },
+      ...(niches ? { nicheTags: { hasSome: niches } } : {}),
+      ...(sizes
+        ? {
+            OR: sizes.map(({ max, min }) => ({
+              followersCount: {
+                gte: min,
+                ...(max === null ? {} : { lt: max }),
+              },
+            })),
+          }
+        : {}),
+    },
   };
 }
 
@@ -163,6 +219,7 @@ export class OutlierLibraryService {
           externalId,
           followersCount: input.followersCount ?? null,
           handle,
+          nicheSource: nicheTags.length > 0 ? 'seed' : null,
           nicheTags,
           platform: input.platform,
         },
@@ -170,7 +227,7 @@ export class OutlierLibraryService {
       skipDuplicates: true,
     });
     const creator = await this.prisma.outlierCreator.findUniqueOrThrow({
-      select: { id: true, nicheTags: true, status: true },
+      select: { id: true, nicheSource: true, nicheTags: true, status: true },
       where: { platform_externalId: { externalId, platform: input.platform } },
     });
     if (creator.status === 'removed') {
@@ -186,7 +243,12 @@ export class OutlierLibraryService {
         followersCount: input.followersCount ?? undefined,
         handle,
         ...(missingTags.length > 0
-          ? { nicheTags: [...creator.nicheTags, ...missingTags] }
+          ? {
+              // A hand-listed niche is the first word and is kept over any
+              // niche the hashtags or the model gave.
+              nicheSource: 'seed',
+              nicheTags: [...missingTags, ...creator.nicheTags],
+            }
           : {}),
       },
       where: { id: creator.id },
@@ -245,6 +307,8 @@ export class OutlierLibraryService {
       lastReadAttemptAt: null,
       medianViews: null,
       missedReads: 0,
+      nicheCheckedAt: null,
+      nicheSource: null,
       nicheTags: [],
       readClaimId: null,
       readClaimedUntil: null,
@@ -403,6 +467,12 @@ export class OutlierLibraryService {
     }
 
     const median = baseline.median;
+    const followersCount = posts
+      .map((post) => post.authorFollowersCount)
+      .find(
+        (count): count is number =>
+          typeof count === 'number' && Number.isFinite(count) && count >= 0,
+      );
     const results = new Map(baseline.posts.map((post) => [post.id, post]));
     const listed: Array<{
       input: OutlierLibraryPostInput;
@@ -425,6 +495,7 @@ export class OutlierLibraryService {
       claimId,
       creator,
       creatorId,
+      followersCount,
       listed,
       median,
       now,
@@ -457,6 +528,7 @@ export class OutlierLibraryService {
     claimId,
     creator,
     creatorId,
+    followersCount,
     listed,
     median,
     now,
@@ -466,6 +538,7 @@ export class OutlierLibraryService {
     claimId?: string;
     creator: { platform: string };
     creatorId: string;
+    followersCount?: number;
     listed: ReadonlyArray<{
       input: OutlierLibraryPostInput;
       ratio: number;
@@ -482,6 +555,16 @@ export class OutlierLibraryService {
       // this read and a read that starts after a removal writes nothing.
       const tracked = await transaction.outlierCreator.updateMany({
         data: {
+          // A read that returns the creator's followers keeps the account size
+          // filter current; one that does not leaves the last count alone.
+          ...(followersCount === undefined
+            ? {}
+            : {
+                followersCount: Math.min(
+                  Math.round(followersCount),
+                  MAX_FOLLOWERS,
+                ),
+              }),
           lastReadAt: now,
           medianViews: median,
           sampleSize: baseline.sampleSize,
@@ -542,6 +625,7 @@ export class OutlierLibraryService {
           outlierRatio: ratio,
           outlierTier: tier,
           publishedAt: input.publishedAt,
+          rankRatio: Math.min(ratio, OUTLIER_RANK_RATIO_CAP),
           sampleSize: baseline.sampleSize,
           soundId: input.soundId ?? null,
           url: input.url,
@@ -567,9 +651,13 @@ export class OutlierLibraryService {
     });
   }
 
-  /** Listed posts of readable creators, biggest multiple first. */
+  /**
+   * Recent listed posts of creators with a real audience, biggest multiple
+   * first (the multiple counts up to a cap, then views decide).
+   */
   async listOutliers(
     query: OutlierLibraryListQuery = {},
+    now: Date = new Date(),
   ): Promise<OutlierLibraryPostRecord[]> {
     const limit = Math.min(
       MAX_LIST_LIMIT,
@@ -583,17 +671,14 @@ export class OutlierLibraryService {
             followersCount: true,
             handle: true,
             id: true,
+            nicheTags: true,
           },
         },
       },
-      orderBy: [
-        { outlierRatio: 'desc' },
-        { publishedAt: 'desc' },
-        { id: 'asc' },
-      ],
+      orderBy: [{ rankRatio: 'desc' }, { views: 'desc' }, { id: 'asc' }],
       skip: Math.max(0, query.offset ?? 0),
       take: limit,
-      where: listedWhere(query),
+      where: listedWhere(query, now),
     });
 
     return rows.map((row) => ({
@@ -618,9 +703,32 @@ export class OutlierLibraryService {
     }));
   }
 
+  /**
+   * Creators the list could show that have no niche yet, for the weekly read's
+   * log line: their posts are the "no niche" posts the niche filter leaves out.
+   */
+  async countCreatorsWithoutNiche(): Promise<{
+    withoutNiche: number;
+    withNiche: number;
+  }> {
+    const where = {
+      isDeleted: false,
+      platform: { in: [...OUTLIER_LIBRARY_LISTED_PLATFORMS] },
+      status: 'active',
+    };
+    const [withNiche, total] = await Promise.all([
+      this.prisma.outlierCreator.count({
+        where: { ...where, nicheTags: { isEmpty: false } },
+      }),
+      this.prisma.outlierCreator.count({ where }),
+    ]);
+    return { withNiche, withoutNiche: total - withNiche };
+  }
+
   /** One page of the list with the total behind it, for a screen or a tool. */
   async listOutlierPage(
     query: OutlierLibraryListQuery & { page?: number },
+    now: Date = new Date(),
   ): Promise<{
     docs: OutlierLibraryPostRecord[];
     limit: number;
@@ -633,8 +741,8 @@ export class OutlierLibraryService {
     );
     const page = Math.max(1, query.page ?? 1);
     const [docs, totalDocs] = await Promise.all([
-      this.listOutliers({ ...query, limit, offset: (page - 1) * limit }),
-      this.prisma.outlierPost.count({ where: listedWhere(query) }),
+      this.listOutliers({ ...query, limit, offset: (page - 1) * limit }, now),
+      this.prisma.outlierPost.count({ where: listedWhere(query, now) }),
     ]);
     return { docs, limit, page, totalDocs };
   }

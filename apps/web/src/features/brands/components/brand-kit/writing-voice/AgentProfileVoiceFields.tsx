@@ -24,6 +24,7 @@ export default function AgentProfileVoiceFields({
   voiceCanonicalSource,
   voiceDoNotSoundLike,
   voiceExemplarTexts,
+  voiceHashtags,
   voiceMessagingPillars,
   voiceSampleOutput,
   voiceStyle,
@@ -161,6 +162,18 @@ export default function AgentProfileVoiceFields({
             onSave={(value) => onFieldSave('voiceBannedPhrases', value)}
             placeholder={translate('gameChangingAiUnlockYour')}
             value={voiceBannedPhrases}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="brand-agent-hashtags">{translate('hashtags')}</Label>
+          <EditableText
+            ariaLabel={translate('hashtags')}
+            displayClassName="text-sm"
+            isDisabled={isDisabled}
+            onSave={(value) => onFieldSave('voiceHashtags', value)}
+            placeholder={translate('hashtagsPlaceholder')}
+            value={voiceHashtags}
           />
         </div>
 

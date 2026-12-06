@@ -1,4 +1,4 @@
-import { IngredientStatus, ViewType } from '@genfeedai/contracts';
+import { IngredientStatus } from '@genfeedai/contracts';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import StudioPlaygroundResults from '@/features/studio/playground/components/StudioPlaygroundResults';
@@ -13,9 +13,7 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('@/features/studio/playground/components/StudioPlaygroundCard', () => ({
-  default: ({ job, view }: { job: { id: string }; view: ViewType }) => (
-    <div data-card-view={view}>{job.id}</div>
-  ),
+  default: ({ job }: { job: { id: string } }) => <div>{job.id}</div>,
 }));
 
 const assetActions = {
@@ -46,7 +44,6 @@ describe('StudioPlaygroundResults', () => {
         jobs={[]}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -75,7 +72,6 @@ describe('StudioPlaygroundResults', () => {
         ]}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -85,10 +81,6 @@ describe('StudioPlaygroundResults', () => {
     expect(masonry).toBeInTheDocument();
     expect(masonry).toHaveStyle({ gap: '8px', width: '100%' });
     expect(screen.getByText('asset-1')).toBeInTheDocument();
-    expect(screen.getByText('asset-1')).toHaveAttribute(
-      'data-card-view',
-      'grid',
-    );
   });
 
   it('groups N outputs from one submit under a single run', () => {
@@ -132,7 +124,6 @@ describe('StudioPlaygroundResults', () => {
         ]}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -168,7 +159,6 @@ describe('StudioPlaygroundResults', () => {
         ]}
         onReprompt={vi.fn()}
         onSelect={vi.fn()}
-        view={ViewType.GRID}
       />,
     );
 
@@ -180,37 +170,5 @@ describe('StudioPlaygroundResults', () => {
         (card) => card.textContent,
       ),
     ).toEqual(['asset-1', 'asset-2']);
-  });
-
-  it('offers a readable list of the results sheet', () => {
-    render(
-      <StudioPlaygroundResults
-        assetActions={assetActions}
-        isLoading={false}
-        jobs={[
-          {
-            createdAt: 1,
-            id: 'asset-1',
-            prompt: 'Prompt',
-            status: IngredientStatus.GENERATED,
-            type: 'image',
-          },
-        ]}
-        onReprompt={vi.fn()}
-        onSelect={vi.fn()}
-        view={ViewType.LIST}
-      />,
-    );
-
-    expect(screen.getByTestId('studio-list')).toBeInTheDocument();
-    expect(screen.queryByTestId('studio-grid')).toBeNull();
-    expect(screen.getByTestId('studio-playground-results')).toHaveAttribute(
-      'data-results-view',
-      'list',
-    );
-    expect(screen.getByText('asset-1')).toHaveAttribute(
-      'data-card-view',
-      'list',
-    );
   });
 });

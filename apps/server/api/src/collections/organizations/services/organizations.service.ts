@@ -121,7 +121,6 @@ export class OrganizationsService extends BaseService<
         'quotaTiktok',
         'quotaTwitter',
         'quotaInstagram',
-        'enabledModelIds',
       ],
     },
   ];

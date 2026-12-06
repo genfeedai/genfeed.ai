@@ -3246,15 +3246,18 @@
       "empty": "Aucun outlier ne correspond à ces filtres",
       "filters": {
         "group": "Regrouper par",
+        "niche": "Niche",
         "platform": "Plateforme",
-        "tier": "Ampleur du succès"
+        "size": "Taille du compte",
+        "tier": "Ampleur du succès",
+        "type": "Type"
       },
       "footnote": "Le multiple correspond aux vues d'une vidéo divisées par la publication typique de son créateur : la médiane de ses 20 dernières publications datant de plus de 48 heures (le nombre entre parenthèses). Genfeed le calcule à partir des compteurs publics de la plateforme. YouTube s'ajoutera une fois son étape de conformité terminée.",
       "groups": {
         "creator": "Créateur",
         "none": "Aucun regroupement"
       },
-      "intro": "Vidéos qui dépassent la publication typique de leur créateur, les plus gros succès en premier. Cliquez sur une ligne pour la regarder.",
+      "intro": "Vidéos récentes qui dépassent la publication typique de leur créateur. Cliquez sur une ligne pour la regarder.",
       "loadError": "Impossible de charger la liste des outliers",
       "openOriginal": "Ouvrir l'original",
       "platforms": {
@@ -3268,6 +3271,7 @@
       },
       "columns": {
         "multiple": "Multiple",
+        "niche": "Niche",
         "platform": "Plateforme",
         "posted": "Publié",
         "tier": "Palier",
@@ -3284,7 +3288,36 @@
         "outlier": "Outlier, 3x ou plus"
       },
       "totalLabel": "outliers",
-      "videoBy": "Vidéo de {handle}"
+      "videoBy": "Vidéo de {handle}",
+      "niches": {
+        "ai": "IA",
+        "beauty": "Beauté",
+        "business": "Business",
+        "education": "Éducation",
+        "entertainment": "Divertissement",
+        "fashion": "Mode",
+        "finance": "Finance",
+        "fitness": "Fitness",
+        "food": "Cuisine",
+        "gaming": "Jeux vidéo",
+        "health": "Santé",
+        "home": "Maison",
+        "lifestyle": "Lifestyle",
+        "parenting": "Parentalité",
+        "pets": "Animaux",
+        "travel": "Voyage"
+      },
+      "types": {
+        "post": "Publication",
+        "reel": "Reel",
+        "video": "Vidéo"
+      },
+      "sizes": {
+        "macro": "1 M d’abonnés ou plus",
+        "micro": "De 10 k à 100 k abonnés",
+        "mid": "De 100 k à 1 M d’abonnés",
+        "nano": "Moins de 10 k abonnés"
+      }
     }
   },
   "referrals": {

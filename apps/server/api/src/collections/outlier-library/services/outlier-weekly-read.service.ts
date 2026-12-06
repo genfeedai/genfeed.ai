@@ -5,6 +5,7 @@ import {
   OUTLIER_WEEKLY_READ_CAPS,
 } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
 import { OutlierCreatorReaderService } from '@api/collections/outlier-library/readers/outlier-creator-reader.service';
+import { OutlierCreatorNicheService } from '@api/collections/outlier-library/services/outlier-creator-niche.service';
 import { OutlierCreatorSeedService } from '@api/collections/outlier-library/services/outlier-creator-seed.service';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import {
@@ -45,6 +46,7 @@ export class OutlierWeeklyReadService {
     private readonly library: OutlierLibraryService,
     private readonly readers: OutlierCreatorReaderService,
     private readonly seeds: OutlierCreatorSeedService,
+    private readonly niches: OutlierCreatorNicheService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -101,6 +103,7 @@ export class OutlierWeeklyReadService {
       }
       totals.push(total);
     }
+    await this.logNicheCoverage();
     return totals;
   }
 
@@ -116,6 +119,7 @@ export class OutlierWeeklyReadService {
       if (posts.length > 0) {
         await this.library.recordRead(creator.id, posts, clock(), claimId);
         isRead = true;
+        await this.assignNiche(creator.id, posts, clock());
       }
     } catch (error: unknown) {
       this.logger.warn('Outlier creator read failed', {
@@ -125,5 +129,38 @@ export class OutlierWeeklyReadService {
     }
     await this.claims.complete(creator.id, claimId, { missed: !isRead });
     return isRead;
+  }
+
+  /** A creator without a niche is still read and listed; it just never fails a read. */
+  private async assignNiche(
+    creatorId: string,
+    posts: Parameters<OutlierCreatorNicheService['assign']>[1],
+    now: Date,
+  ): Promise<void> {
+    try {
+      await this.niches.assign(creatorId, posts, now);
+    } catch (error: unknown) {
+      this.logger.warn('Outlier creator niche failed', {
+        creatorId,
+        error: error instanceof Error ? error.message : 'unknown',
+      });
+    }
+  }
+
+  /**
+   * One line per run: how many listed creators have a niche and how many are
+   * counted as "no niche", so a gap in the niche filter is visible (#12356).
+   */
+  private async logNicheCoverage(): Promise<void> {
+    try {
+      this.logger.log(
+        'Outlier library niche coverage',
+        await this.library.countCreatorsWithoutNiche(),
+      );
+    } catch (error: unknown) {
+      this.logger.warn('Outlier niche coverage count failed', {
+        error: error instanceof Error ? error.message : 'unknown',
+      });
+    }
   }
 }

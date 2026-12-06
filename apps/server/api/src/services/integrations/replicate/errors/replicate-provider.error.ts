@@ -46,9 +46,79 @@ function readStatusCode(error: unknown): number | undefined {
 }
 
 /**
+ * HTTP statuses that Replicate answers before it creates a prediction: the
+ * request was refused, so no work started and nothing can be billed. 408 and
+ * 409 are left out because a timeout or a conflict can follow a request that
+ * was in fact accepted.
+ */
+function isDefiniteRejectionStatus(statusCode: number | undefined): boolean {
+  return (
+    statusCode !== undefined &&
+    statusCode >= 400 &&
+    statusCode < 500 &&
+    statusCode !== 408 &&
+    statusCode !== 409
+  );
+}
+
+function classifyRejection(
+  statusCode: number,
+  providerMessage: string | undefined,
+): {
+  isRetryable: boolean;
+  message: string;
+  reason: AgentFailureReason;
+} {
+  switch (statusCode) {
+    case 402:
+      return {
+        isRetryable: false,
+        message: 'Replicate rejected the request due to insufficient credit.',
+        reason: AgentFailureReason.INSUFFICIENT_CREDITS,
+      };
+    case 429:
+      // Replicate throttles an account harder as its balance nears zero, so a
+      // low balance surfaces as a 429, not a 402.
+      return {
+        isRetryable: true,
+        message: 'Replicate throttled the request (rate limit or low credit).',
+        reason: AgentFailureReason.RATE_LIMITED,
+      };
+    case 401:
+      return {
+        isRetryable: false,
+        message: 'Replicate rejected the API key.',
+        reason: AgentFailureReason.PROVIDER_AUTHENTICATION,
+      };
+    case 403:
+      return {
+        isRetryable: false,
+        message: 'Replicate denied access to this model.',
+        reason: AgentFailureReason.PROVIDER_ACCESS_DENIED,
+      };
+    case 404:
+      return {
+        isRetryable: false,
+        message: 'Replicate does not know this model.',
+        reason: AgentFailureReason.MODEL_UNAVAILABLE,
+      };
+    default:
+      return {
+        isRetryable: false,
+        message:
+          providerMessage ??
+          `Replicate rejected the request with status ${statusCode}.`,
+        reason: AgentFailureReason.PROVIDER_CONFIGURATION,
+      };
+  }
+}
+
+/**
  * Maps a raw error thrown by the `replicate` SDK to a typed
- * {@link ReplicateProviderError} when the HTTP status is well-known.
- * Returns the original error unchanged otherwise.
+ * {@link ReplicateProviderError} when Replicate refused the request with a 4xx
+ * status. Returns the original error unchanged otherwise: a 5xx or a dropped
+ * connection can follow a prediction that was created, so its outcome stays
+ * unknown.
  */
 export function toReplicateProviderError(error: unknown): Error {
   if (error instanceof ReplicateProviderError) {
@@ -56,22 +126,27 @@ export function toReplicateProviderError(error: unknown): Error {
   }
 
   const statusCode = readStatusCode(error);
-  if (statusCode === 402) {
-    return new ReplicateProviderError(
-      AgentFailureReason.INSUFFICIENT_CREDITS,
-      'Replicate rejected the request due to insufficient credit.',
-      { isRetryable: false, statusCode },
+  if (statusCode !== undefined && isDefiniteRejectionStatus(statusCode)) {
+    const { isRetryable, message, reason } = classifyRejection(
+      statusCode,
+      error instanceof Error ? error.message : undefined,
     );
+    return new ReplicateProviderError(reason, message, {
+      isRetryable,
+      statusCode,
+    });
   }
 
   return error instanceof Error ? error : new Error(String(error));
 }
 
+/**
+ * True when Replicate refused the submission outright, so no prediction exists
+ * and the credit hold can be released at once.
+ */
 export function isReplicateSubmissionRejected(error: unknown): boolean {
   return (
     error instanceof ReplicateProviderError &&
-    error.reason === AgentFailureReason.INSUFFICIENT_CREDITS &&
-    error.statusCode === 402 &&
-    !error.isRetryable
+    isDefiniteRejectionStatus(error.statusCode)
   );
 }

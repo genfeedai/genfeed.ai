@@ -3246,15 +3246,18 @@
       "empty": "Keine Ausreißer entsprechen diesen Filtern",
       "filters": {
         "group": "Gruppieren nach",
+        "niche": "Nische",
         "platform": "Plattform",
-        "tier": "Größe des Erfolgs"
+        "size": "Kontogröße",
+        "tier": "Größe des Erfolgs",
+        "type": "Typ"
       },
       "footnote": "Der Faktor sind die Aufrufe eines Videos geteilt durch den typischen Beitrag seines Creators: der Median seiner letzten 20 Beiträge, die älter als 48 Stunden sind (die Zahl in Klammern). Genfeed berechnet ihn aus den öffentlichen Zahlen der Plattform. YouTube kommt hinzu, sobald der Richtlinienschritt abgeschlossen ist.",
       "groups": {
         "creator": "Creator",
         "none": "Keine Gruppierung"
       },
-      "intro": "Videos, die den typischen Beitrag ihres Creators übertreffen, größter Erfolg zuerst. Klicken Sie auf eine Zeile, um es anzusehen.",
+      "intro": "Aktuelle Videos, die den typischen Beitrag ihres Creators übertreffen. Klicken Sie auf eine Zeile, um es anzusehen.",
       "loadError": "Die Ausreißer-Liste konnte nicht geladen werden",
       "openOriginal": "Original öffnen",
       "platforms": {
@@ -3268,6 +3271,7 @@
       },
       "columns": {
         "multiple": "Faktor",
+        "niche": "Nische",
         "platform": "Plattform",
         "posted": "Gepostet",
         "tier": "Stufe",
@@ -3284,7 +3288,36 @@
         "outlier": "Ausreißer, 3x oder mehr"
       },
       "totalLabel": "Ausreißer",
-      "videoBy": "Video von {handle}"
+      "videoBy": "Video von {handle}",
+      "niches": {
+        "ai": "KI",
+        "beauty": "Beauty",
+        "business": "Business",
+        "education": "Bildung",
+        "entertainment": "Unterhaltung",
+        "fashion": "Mode",
+        "finance": "Finanzen",
+        "fitness": "Fitness",
+        "food": "Essen",
+        "gaming": "Gaming",
+        "health": "Gesundheit",
+        "home": "Zuhause",
+        "lifestyle": "Lifestyle",
+        "parenting": "Familie",
+        "pets": "Haustiere",
+        "travel": "Reisen"
+      },
+      "types": {
+        "post": "Beitrag",
+        "reel": "Reel",
+        "video": "Video"
+      },
+      "sizes": {
+        "macro": "1 Mio. Follower oder mehr",
+        "micro": "10.000 bis 100.000 Follower",
+        "mid": "100.000 bis 1 Mio. Follower",
+        "nano": "Unter 10.000 Follower"
+      }
     }
   },
   "referrals": {

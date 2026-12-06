@@ -328,7 +328,6 @@ export const ORGANIZATION_SETTINGS_E2E_MOCK = {
   create: () => Promise.resolve(null),
   ensureForOrganization: (organizationId: string) =>
     Promise.resolve({
-      enabledModelIds: [],
       id: 'e2e-organization-settings',
       isGenerateArticlesEnabled: false,
       isGenerateImagesEnabled: true,
@@ -337,7 +336,7 @@ export const ORGANIZATION_SETTINGS_E2E_MOCK = {
       organizationId,
     }),
   findOne: () => Promise.resolve(null),
-  getLatestMajorVersionModelIds: () => Promise.resolve([]),
+  resolveEnabledModelIds: () => Promise.resolve([]),
 };
 
 export const COLLECTION_E2E_MOCK_PROVIDERS = [

@@ -53,6 +53,33 @@ describe('MCP_SCHEDULER_TOOLS', () => {
     });
   });
 
+  it('lets an agent target the built-in Genfeed profile channel', () => {
+    const create = toolsByName.get('create_scheduled_release');
+    const targets = (
+      create?.parameters.properties.release as {
+        properties: {
+          targets: {
+            items: { properties: { platform: { enum: string[] } } };
+          };
+        };
+      }
+    ).properties.targets;
+
+    expect(targets.items.properties.platform.enum).toContain('genfeed');
+    for (const name of [
+      'validate_scheduler_target',
+      'get_scheduler_capabilities',
+    ]) {
+      expect(
+        (
+          toolsByName.get(name)?.parameters.properties.platform as {
+            enum: string[];
+          }
+        ).enum,
+      ).toContain('genfeed');
+    }
+  });
+
   it('accepts audience visibility on create and update targets', () => {
     const audience = {
       description: 'Audience visibility',

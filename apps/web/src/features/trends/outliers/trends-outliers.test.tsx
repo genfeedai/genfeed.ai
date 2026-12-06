@@ -5,6 +5,7 @@ import type { OutlierLibraryPostResponse } from '@genfeedai/contracts/interfaces
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  brandNiche: null as string | null,
   listPosts: vi.fn(),
   openRemix: vi.fn().mockResolvedValue(undefined),
   params: {} as Record<string, string>,
@@ -22,15 +23,26 @@ vi.mock('next-intl', async () => {
   };
 });
 
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({ brandId: 'brand-1' }),
+}));
+
 vi.mock('@hooks/auth/use-authed-query/use-authed-query', () => ({
   useAuthedQuery: (options: {
     queryFn: (
-      service: { listPosts: typeof mocks.listPosts },
+      service: {
+        getPreferences: () => Promise<unknown>;
+        listPosts: typeof mocks.listPosts;
+      },
       signal: AbortSignal,
     ) => Promise<unknown>;
+    queryKey: readonly unknown[];
   }) => {
+    if (options.queryKey[1] === 'brand-niche') {
+      return { data: mocks.brandNiche };
+    }
     void options.queryFn(
-      { listPosts: mocks.listPosts },
+      { getPreferences: vi.fn(), listPosts: mocks.listPosts },
       new AbortController().signal,
     );
     return {
@@ -83,6 +95,7 @@ function post(
       followersCount: null,
       handle: `creator-${id}`,
       id: `creator-${id}`,
+      nicheTags: [],
     },
     externalId: id,
     format: null,
@@ -106,6 +119,7 @@ describe('TrendsOutliers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.params = {};
+    mocks.brandNiche = null;
     mocks.posts = [
       post('a'),
       post('b', {
@@ -171,6 +185,68 @@ describe('TrendsOutliers', () => {
       { limit: 100, page: 1 },
       expect.any(AbortSignal),
     );
+  });
+
+  it('sends the niche, type and account size a person chose, and nothing for an unknown value', () => {
+    mocks.params = {
+      niche: 'pets,food,astrology',
+      size: 'micro',
+      type: 'reel,post',
+    };
+    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+
+    expect(mocks.listPosts).toHaveBeenCalledWith(
+      {
+        accountSize: ['micro'],
+        limit: 100,
+        niche: ['pets', 'food'],
+        page: 1,
+        type: ['reel', 'post'],
+      },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('starts on the brand’s own niche, and a cleared niche stays cleared', () => {
+    mocks.brandNiche = 'beauty';
+    const { unmount } = render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    expect(mocks.listPosts).toHaveBeenLastCalledWith(
+      { limit: 100, niche: ['beauty'], page: 1 },
+      expect.any(AbortSignal),
+    );
+    unmount();
+
+    mocks.params = { niche: 'all' };
+    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    expect(mocks.listPosts).toHaveBeenLastCalledWith(
+      { limit: 100, page: 1 },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('shows each creator’s niche in its own column, and a dash when there is none', () => {
+    mocks.posts = [
+      post('niched', {
+        creator: {
+          displayName: null,
+          followersCount: 12_000,
+          handle: 'dogperson',
+          id: 'c1',
+          nicheTags: ['pets'],
+        },
+      }),
+      post('plain'),
+    ];
+    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+
+    expect(
+      within(screen.getByRole('row', { name: /Caption niched/ })).getByText(
+        'Pets',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('row', { name: /Caption plain/ })).getByText('–'),
+    ).toBeInTheDocument();
   });
 
   it('shows what the server returned and hides the original link when the stored link is not a web page', () => {

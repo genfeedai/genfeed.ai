@@ -37,8 +37,15 @@ export class OutlierLibraryService extends HTTPBaseService {
     params: OutlierLibraryListParams,
     signal?: AbortSignal,
   ): Promise<OutlierLibraryPage> {
+    // A list is sent as `niche=pets,food`: the API reads one comma list.
+    const { accountSize, niche, type, ...rest } = params;
     const response = await this.instance.get<JsonApiResponseDocument>('', {
-      params,
+      params: {
+        ...rest,
+        ...(accountSize?.length ? { accountSize: accountSize.join(',') } : {}),
+        ...(niche?.length ? { niche: niche.join(',') } : {}),
+        ...(type?.length ? { type: type.join(',') } : {}),
+      },
       signal,
     });
     const docs = deserializeCollection<OutlierLibraryPostResponse>(

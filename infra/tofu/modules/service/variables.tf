@@ -6,6 +6,10 @@ variable "image" { type = string }
 variable "command" { type = list(string) }
 variable "cpu" { type = number }
 variable "memory" { type = number }
+variable "cpu_architecture" {
+  type    = string
+  default = "ARM64"
+}
 variable "port" { type = number }
 variable "region" { type = string }
 variable "execution_role_arn" { type = string }

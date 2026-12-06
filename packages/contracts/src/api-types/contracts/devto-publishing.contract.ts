@@ -11,9 +11,18 @@ export const DEVTO_CANONICAL_URL_SETTING_KEY = 'canonicalUrl';
 export const DEVTO_SERIES_SETTING_KEY = 'series';
 export const DEVTO_SAVE_AS_DRAFT_SETTING_KEY = 'saveAsDraft';
 export const DEVTO_ORGANIZATION_ID_SETTING_KEY = 'organizationId';
+export const DEVTO_COVER_IMAGE_URL_SETTING_KEY = 'coverImageUrl';
+export const DEVTO_AI_DISCLOSURE_SETTING_KEY = 'aiDisclosureLevel';
+
+/** Values the Dev.to article API accepts for `ai_disclosure_level`. */
+export const DEVTO_AI_DISCLOSURE_LEVELS = [
+  'no_ai',
+  'some_ai',
+  'fully_autonomous',
+] as const;
 
 /**
- * Tags, canonical URL, series, organization and draft delivery. Without a canonical URL Dev.to is the
+ * Tags, canonical URL, series, organization, cover image, AI disclosure and draft delivery. Without a canonical URL Dev.to is the
  * original, so set it when the article was first published elsewhere.
  */
 export const DEVTO_PUBLISHING_SETTINGS: ChannelSettingDefinition[] = [
@@ -43,6 +52,25 @@ export const DEVTO_PUBLISHING_SETTINGS: ChannelSettingDefinition[] = [
     key: DEVTO_ORGANIZATION_ID_SETTING_KEY,
     label: 'Organization id',
     type: 'number',
+  },
+  {
+    description:
+      'https URL of the cover image. Dev.to fetches it and shows it as the cover; Genfeed does not upload attached media. Leave empty for no cover.',
+    key: DEVTO_COVER_IMAGE_URL_SETTING_KEY,
+    label: 'Cover image URL',
+    type: 'url',
+  },
+  {
+    description:
+      'How much AI helped write the article, shown on Dev.to. Leave empty to send nothing and set it in the Dev.to editor.',
+    key: DEVTO_AI_DISCLOSURE_SETTING_KEY,
+    label: 'AI disclosure',
+    options: [
+      { label: 'No AI', value: 'no_ai' },
+      { label: 'Some AI (AI-assisted)', value: 'some_ai' },
+      { label: 'Fully autonomous', value: 'fully_autonomous' },
+    ],
+    type: 'select',
   },
   {
     defaultValue: false,

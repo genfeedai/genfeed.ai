@@ -20,12 +20,13 @@ export const OPENAI_APPS_CHALLENGE_PATH = '/.well-known/openai-apps-challenge';
 
 /**
  * The plain-text token OpenAI's plugin portal issues to prove this host is ours
- * (Plugins, MCPs, Connect, Domain verification). It is public by design: the
- * portal fetches it unauthenticated and compares it byte for byte, so
- * GitGuardian's high-entropy match is a known false positive (ggignore).
+ * (Plugins, MCPs, Connect, Domain verification). It lives in SSM as
+ * OPENAI_APPS_CHALLENGE_TOKEN, not in source. It is public by design: the
+ * portal fetches it unauthenticated and compares it byte for byte.
  */
-export const OPENAI_APPS_CHALLENGE_TOKEN =
-  'E8yiJAyNwIOFE-OS8b6VJsB8LD1ySqI4uDebIkYFp2Y'; // ggignore
+function getOpenAiAppsChallengeToken(): string | null {
+  return process.env.OPENAI_APPS_CHALLENGE_TOKEN?.trim() || null;
+}
 
 /**
  * Unauthenticated discovery documents, registered directly on the Express
@@ -86,12 +87,17 @@ export function registerWellKnownRoutes(expressApp: Express): void {
   }
 
   expressApp.get(OPENAI_APPS_CHALLENGE_PATH, (_req: Request, res: Response) => {
+    const token = getOpenAiAppsChallengeToken();
+    if (!token) {
+      res.status(404).end();
+      return;
+    }
     res
       .set('Cache-Control', 'public, max-age=300')
       .set('Content-Type', 'text/plain; charset=utf-8')
       .set('X-Content-Type-Options', 'nosniff')
       .status(200)
-      .send(OPENAI_APPS_CHALLENGE_TOKEN);
+      .send(token);
   });
 
   for (const path of MCP_SERVER_CARD_PATHS) {

@@ -542,4 +542,124 @@ describe('MasonryImage', () => {
     render(<MasonryImage image={mockImage} />);
     expect(useIngredientActions).toHaveBeenCalled();
   });
+
+  describe('thumbnailUrl preview with full-res fallback', () => {
+    it('renders thumbnailUrl for the grid tile while preserving full-res url for click/lightbox and quick actions', async () => {
+      const user = userEvent.setup();
+      const onClickIngredient = vi.fn();
+      const imageWithThumb: IImage = {
+        ...mockImage,
+        ingredientUrl: 'https://cdn.example.com/images/full-4k.png',
+        thumbnailUrl: 'https://cdn.example.com/images/full-4k-thumb.webp',
+      };
+
+      render(
+        <MasonryImage
+          image={imageWithThumb}
+          onClickIngredient={onClickIngredient}
+        />,
+      );
+
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'src',
+        'https://cdn.example.com/images/full-4k-thumb.webp',
+      );
+
+      const quickActionsProps = vi
+        .mocked(IngredientQuickActions)
+        .mock.calls.at(-1)?.[0];
+      expect(quickActionsProps?.selectedIngredient.ingredientUrl).toBe(
+        'https://cdn.example.com/images/full-4k.png',
+      );
+
+      await user.click(screen.getByTestId('masonry-ingredient-img-123'));
+      expect(onClickIngredient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'img-123',
+          ingredientUrl: 'https://cdn.example.com/images/full-4k.png',
+        }),
+      );
+    });
+
+    it('falls back seamlessly to full-res url when thumbnailUrl errors, and only reports media error if full-res also fails', () => {
+      const onMediaError = vi.fn();
+      const imageWithThumb: IImage = {
+        ...mockImage,
+        ingredientUrl: 'https://cdn.example.com/images/full-4k.png',
+        thumbnailUrl: 'https://cdn.example.com/images/full-4k-thumb.webp',
+      };
+
+      render(
+        <MasonryImage image={imageWithThumb} onMediaError={onMediaError} />,
+      );
+
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'src',
+        'https://cdn.example.com/images/full-4k-thumb.webp',
+      );
+
+      // Thumbnail fails -> falls back to full-res without error state
+      fireEvent.error(screen.getByRole('img'));
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'src',
+        'https://cdn.example.com/images/full-4k.png',
+      );
+      expect(onMediaError).not.toHaveBeenCalled();
+      expect(
+        screen.queryByTestId('asset-media-fallback-img-123'),
+      ).not.toBeInTheDocument();
+
+      // Full-res also fails -> fallback placeholder and parent notified
+      fireEvent.error(screen.getByRole('img'));
+      expect(onMediaError).toHaveBeenCalledOnce();
+      expect(
+        screen.getByTestId('asset-media-fallback-img-123'),
+      ).toBeInTheDocument();
+    });
+
+    it('uses signed mediaDelivery.thumbnailUrl when ready and never bypasses a pending grant', () => {
+      const readyImage: IImage = {
+        ...mockImage,
+        ingredientUrl: 'https://cdn.example.com/unsigned.png',
+        mediaDelivery: {
+          expiresAt: null,
+          id: 'img-123',
+          purpose: 'preview',
+          state: 'READY',
+          thumbnailUrl:
+            'https://cdn.example.com/signed-thumb.webp?Signature=thumb',
+          url: 'https://cdn.example.com/signed-full.png?Signature=full',
+        },
+      };
+      vi.mocked(useAuthorizedMediaPreview).mockReturnValueOnce(
+        readyImage.mediaDelivery ?? null,
+      );
+
+      const { rerender } = render(<MasonryImage image={readyImage} />);
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'src',
+        'https://cdn.example.com/signed-thumb.webp?Signature=thumb',
+      );
+
+      const pendingImage: IImage = {
+        ...mockImage,
+        thumbnailUrl: 'https://cdn.example.com/unsigned-thumb.webp',
+        mediaDelivery: {
+          expiresAt: null,
+          id: 'img-123',
+          purpose: 'preview',
+          state: 'PENDING',
+          url: null,
+        },
+      };
+      vi.mocked(useAuthorizedMediaPreview).mockReturnValueOnce(
+        pendingImage.mediaDelivery ?? null,
+      );
+      rerender(<MasonryImage image={pendingImage} />);
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'src',
+        'https://assets.test.com/placeholders/portrait.jpg',
+      );
+    });
+  });
 });

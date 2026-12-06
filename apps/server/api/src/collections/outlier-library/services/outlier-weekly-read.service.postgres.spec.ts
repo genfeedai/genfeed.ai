@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { startOfReadWeek } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
+import { OutlierCreatorNicheService } from '@api/collections/outlier-library/services/outlier-creator-niche.service';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import { OutlierReadClaimService } from '@api/collections/outlier-library/services/outlier-read-claim.service';
 import { OutlierWeeklyReadService } from '@api/collections/outlier-library/services/outlier-weekly-read.service';
@@ -80,6 +81,8 @@ describe.skipIf(!connectionString)(
           '20261128000000_outlier_library_store',
           '20261128010000_outlier_library_weekly_read',
           '20261128020000_outlier_library_retention',
+          '20261205200000_outlier_posts_rank_ratio',
+          '20261205210000_outlier_creators_niche_source',
         ]) {
           let sql = readFileSync(
             path.resolve(
@@ -120,6 +123,15 @@ describe.skipIf(!connectionString)(
           seedFromNicheList: async () => 0,
           seedFromTrendingVideos: async () => 0,
         } as never,
+        new OutlierCreatorNicheService(
+          db,
+          {
+            chatCompletion: async () => ({
+              choices: [{ message: { content: 'none' } }],
+            }),
+          } as never,
+          logger as never,
+        ),
         logger as never,
       );
     });
@@ -164,7 +176,10 @@ describe.skipIf(!connectionString)(
       const id = await track('empty-later');
       reads.set('empty-later', () => posts('empty-later', WEDNESDAY, 9_000));
       await weeklyRead.run(WEDNESDAY);
-      const listed = await library.listOutliers({ platform: Platform.TIKTOK });
+      const listed = await library.listOutliers(
+        { platform: Platform.TIKTOK },
+        NEXT_TUESDAY,
+      );
       expect(
         listed.some((row) => row.creator.id === id && row.views === 9_000),
       ).toBe(true);
@@ -173,7 +188,10 @@ describe.skipIf(!connectionString)(
       logger.error.mockClear();
       await weeklyRead.run(NEXT_TUESDAY);
 
-      const still = await library.listOutliers({ platform: Platform.TIKTOK });
+      const still = await library.listOutliers(
+        { platform: Platform.TIKTOK },
+        NEXT_TUESDAY,
+      );
       expect(
         still.some((row) => row.creator.id === id && row.views === 9_000),
       ).toBe(true);

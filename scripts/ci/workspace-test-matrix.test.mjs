@@ -159,6 +159,47 @@ test('rejects malformed or non-package task IDs instead of constructing shell co
     );
 });
 
+test('splits web app filters across legs while keeping web + extension in one pool alone', () => {
+  const fullWeb =
+    '--filter=@genfeedai/marketing --filter=@genfeedai/docs --filter=@genfeedai/mobile';
+  const alone = buildWorkspaceTestMatrix({
+    packageTasks: [],
+    webFilters: fullWeb,
+    browserExtension: true,
+  });
+  assert.equal(alone.length, 1);
+
+  const legs = buildWorkspaceTestMatrix({
+    packageTasks: [
+      '@genfeedai/ui#test',
+      '@genfeedai/agent#test',
+      '@genfeedai/workflows#test',
+      '@genfeedai/hooks#test',
+    ],
+    webFilters: fullWeb,
+    browserExtension: true,
+  });
+  assert.equal(legs.length, 4);
+  const marketingLeg = legs.find((leg) =>
+    leg.filters.includes('--filter=@genfeedai/marketing'),
+  );
+  assert.ok(marketingLeg);
+  // Marketing (~270 test files) should land on its own primary leg rather than
+  // stacking with agent, workflows, or hooks.
+  assert.equal(
+    marketingLeg.filters.includes('--filter=@genfeedai/agent'),
+    false,
+  );
+  assert.equal(
+    marketingLeg.filters.includes('--filter=@genfeedai/workflows'),
+    false,
+  );
+  assert.equal(
+    marketingLeg.filters.includes('--filter=@genfeedai/hooks'),
+    false,
+  );
+});
+
 test('Test Workspaces lets every leg of the widest matrix start at once', () => {
   const workflow = readFileSync(
     new URL('../../.github/workflows/_ci-validation.yml', import.meta.url),

@@ -5,6 +5,7 @@ export interface MediaDeliverySource {
   brandId: string | null;
   metadataId: string | null;
   s3Key: string | null;
+  thumbnailKey?: string | null;
   category: string;
   scope: string;
   version: number;

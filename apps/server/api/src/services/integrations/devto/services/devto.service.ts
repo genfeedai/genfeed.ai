@@ -44,9 +44,13 @@ interface DevtoArticle {
  * from the stored HTML; this method does not load or reshape an Article.
  */
 export interface DevtoCreateArticleInput {
+  /** `no_ai`, `some_ai` or `fully_autonomous`; omitted when not chosen. */
+  aiDisclosureLevel?: string;
   bodyMarkdown: string;
   /** https URL of the original, when the article was first published elsewhere. */
   canonicalUrl?: string;
+  /** https URL Dev.to fetches as the cover image. */
+  coverImageUrl?: string;
   /** Dev.to organization the article is published under, when set. */
   organizationId?: number;
   published: boolean;
@@ -144,7 +148,8 @@ export class DevtoService {
   /**
    * Create a dev.to article for an API key the publisher already decrypted
    * from `PublishContext.credential`. `published: false` stores a draft.
-   * `canonical_url`, `series` and `organization_id` are sent only when the caller supplies them;
+   * `canonical_url`, `series`, `organization_id`, `main_image` and
+   * `ai_disclosure_level` are sent only when the caller supplies them;
    * without a canonical URL dev.to is the original.
    */
   async createArticle(
@@ -168,6 +173,12 @@ export class DevtoService {
     }
     if (input.organizationId) {
       article.organization_id = input.organizationId;
+    }
+    if (input.coverImageUrl) {
+      article.main_image = input.coverImageUrl;
+    }
+    if (input.aiDisclosureLevel) {
+      article.ai_disclosure_level = input.aiDisclosureLevel;
     }
 
     try {

@@ -98,6 +98,8 @@ export interface ApifyTikTokVideo {
     avatar?: string;
     verified?: boolean;
     signature?: string;
+    /** The author's followers, as the scraper's `authorMeta.fans`. */
+    fans?: number;
   };
   musicMeta?: {
     musicId?: string;

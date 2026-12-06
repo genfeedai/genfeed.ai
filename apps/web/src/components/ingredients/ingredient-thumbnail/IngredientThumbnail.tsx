@@ -37,25 +37,27 @@ export default function IngredientThumbnail({
     );
   };
 
-  // Prefer a raster poster image over mounting a <video> element for every
-  // video card in grids/tables, while still honoring pending/revoked media
-  // grants (`grant !== null && !grant.url`).
-  const videoPosterSrc =
-    isVideo &&
-    (!grant || Boolean(grant.url)) &&
-    isRasterPreviewUrl(ingredient?.thumbnailUrl)
-      ? ingredient.thumbnailUrl
-      : undefined;
+  // Prefer a raster thumbnail/poster image (640px WebP for images, poster frame
+  // for videos) over the full-res image or a <video> element, while still
+  // honoring pending/revoked media grants (`grant !== null && !grant.url`).
   const grantUrl = grant?.url ?? undefined;
   const isGrantRaster: boolean = isRasterPreviewUrl(grantUrl);
+  const rawThumbnailCandidate =
+    !grant || grant.url
+      ? (grant?.thumbnailUrl ?? ingredient?.thumbnailUrl)
+      : undefined;
+  const thumbnailSrc = isRasterPreviewUrl(rawThumbnailCandidate)
+    ? rawThumbnailCandidate
+    : undefined;
+  const primarySrc = grant
+    ? isGrantRaster
+      ? grantUrl
+      : undefined
+    : getIngredientPreviewUrl(ingredient);
   const src =
-    videoPosterSrc && !failedSrcs.includes(videoPosterSrc)
-      ? videoPosterSrc
-      : grant
-        ? isGrantRaster
-          ? grantUrl
-          : undefined
-        : getIngredientPreviewUrl(ingredient);
+    thumbnailSrc && !failedSrcs.includes(thumbnailSrc)
+      ? thumbnailSrc
+      : primarySrc;
   // Fall back to the video's first frame only when no usable raster poster
   // exists and the grant points to the playable video file.
   const videoSrc = isVideo && grantUrl && !isGrantRaster ? grantUrl : undefined;

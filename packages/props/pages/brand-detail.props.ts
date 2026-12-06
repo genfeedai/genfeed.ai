@@ -131,8 +131,10 @@ export interface AgentProfileFormState {
   platformOverrides: Record<string, AgentProfilePlatformOverrideFormState>;
   promptingSeeds: IBrandPromptSeed[];
   promptingStarters: IBrandConversationStarter[];
+  strategyCompetitors: string;
   strategyContentTypes: string;
   strategyGoals: string;
+  strategyOffers: string;
   strategyPlatforms: string;
   strategyTopics: string;
   voiceApprovedHooks: string;
@@ -141,6 +143,7 @@ export interface AgentProfileFormState {
   voiceCanonicalSource: 'brand' | 'founder' | 'hybrid';
   voiceDoNotSoundLike: string;
   voiceExemplarTexts: string;
+  voiceHashtags: string;
   voiceMessagingPillars: string;
   voiceSampleOutput: string;
   voiceStyle: string;
@@ -211,6 +214,7 @@ export interface AgentProfileVoiceFieldsProps {
   voiceCanonicalSource: AgentProfileFormState['voiceCanonicalSource'];
   voiceDoNotSoundLike: string;
   voiceExemplarTexts: string;
+  voiceHashtags: string;
   voiceMessagingPillars: string;
   voiceSampleOutput: string;
   voiceStyle: string;

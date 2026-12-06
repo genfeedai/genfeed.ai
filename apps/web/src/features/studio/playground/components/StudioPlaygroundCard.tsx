@@ -4,7 +4,6 @@ import {
   ButtonSize,
   ButtonVariant,
   IngredientStatus,
-  ViewType,
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
@@ -172,7 +171,6 @@ export default function StudioPlaygroundCard({
   onUseAsReference,
   parentJob,
   previewRevision = 0,
-  view,
 }: StudioPlaygroundCardProps): ReactElement {
   const translate = useTranslations('pages.studioPlayground');
   const translateRecovery = useTranslations('pages.library.recovery');
@@ -229,7 +227,6 @@ export default function StudioPlaygroundCard({
   const width = Math.max(1, job.width || 1080);
   const height = Math.max(1, job.height || 1080);
   const masonryIngredient = useMemo(() => buildMasonryIngredient(job), [job]);
-  const isListView = view === ViewType.LIST;
   // Cards flag only a prompt that carried no brand at all. A provisional kit
   // stays in the inspector receipt and the publish hold, not on every card.
   const brandMode = job.ingredient?.generationHarness?.brandMode;
@@ -408,9 +405,7 @@ export default function StudioPlaygroundCard({
 
     return (
       <div
-        className={`flex min-w-0 flex-col gap-3 bg-card p-3 ${
-          isListView ? 'justify-center sm:p-4' : 'border-t border-border'
-        }`}
+        className="flex min-w-0 flex-col gap-3 border-t border-border bg-card p-3"
         data-asset-details
       >
         <div className="flex min-w-0 items-center justify-between gap-2">
@@ -427,11 +422,7 @@ export default function StudioPlaygroundCard({
           </span>
         </div>
 
-        <p
-          className={`break-words text-sm leading-relaxed text-foreground ${
-            isListView ? '' : 'line-clamp-2'
-          }`}
-        >
+        <p className="line-clamp-2 break-words text-sm leading-relaxed text-foreground">
           {job.prompt}
         </p>
 
@@ -559,24 +550,16 @@ export default function StudioPlaygroundCard({
       // ui-guard-allow:clickable-element -- pointer shortcut to select the card; the select toggle and actions inside are the keyboard path
       <article
         aria-label={`${label} generation`}
-        className={`group relative w-full cursor-pointer rounded-card bg-card shadow-border transition-shadow duration-200 hover:shadow-border-strong ${
-          isListView
-            ? 'grid min-h-32 grid-cols-[7rem_minmax(0,1fr)] overflow-hidden sm:min-h-40 sm:grid-cols-[12rem_minmax(0,1fr)]'
-            : 'overflow-hidden'
-        } ${isSelected ? SELECTED_CARD_CLASS : ''}`}
+        className={`group relative w-full cursor-pointer overflow-hidden rounded-card bg-card shadow-border transition-shadow duration-200 hover:shadow-border-strong ${
+          isSelected ? SELECTED_CARD_CLASS : ''
+        }`}
         data-asset-media-state={mediaState}
         data-motion={isSelected ? 'allow' : undefined}
         data-selected={isSelected ? 'true' : 'false'}
         data-testid={`studio-asset-${job.id}`}
         onClick={handleCardActivate}
       >
-        <div
-          className={
-            isListView
-              ? 'relative h-32 overflow-hidden border-r border-border sm:h-40'
-              : 'relative min-w-0 overflow-hidden'
-          }
-        >
+        <div className="relative min-w-0 overflow-hidden">
           {job.type === 'image' || job.type === 'image-edit' ? (
             <LazyMasonryImage
               {...sharedProps}
@@ -600,38 +583,34 @@ export default function StudioPlaygroundCard({
 
         {/* Grid cards share the Library tile overlays; Inspector carries
             reference, clips and source. */}
-        {isListView ? (
-          renderDetails(!job.ingredient)
-        ) : (
-          <>
-            {/* Always visible, so a still poster never reads as an image. */}
-            {isVideo || (job.ingredient && unbrandedMode) ? (
-              <div className="pointer-events-none absolute top-1.5 left-1.5 z-10 flex items-center gap-1">
-                {isVideo ? (
-                  <Badge
-                    icon={<Film aria-hidden="true" className="size-3.5" />}
-                    variant="secondary"
-                  >
-                    <span className="sr-only">{translate('videoBadge')}</span>
-                    {videoDuration ? formatDuration(videoDuration) : null}
-                  </Badge>
-                ) : null}
-                {job.ingredient && unbrandedMode ? (
-                  <BrandModeBadge brandMode={unbrandedMode} />
-                ) : null}
-              </div>
-            ) : null}
-            {job.ingredient ? (
-              <IngredientTileOverlays
-                ingredient={job.ingredient}
-                isReviewEnabled
-                onReviewUpdated={assetActions.onRefresh}
-              />
-            ) : (
-              renderHoverDetails(true)
-            )}
-          </>
-        )}
+        <>
+          {/* Always visible, so a still poster never reads as an image. */}
+          {isVideo || (job.ingredient && unbrandedMode) ? (
+            <div className="pointer-events-none absolute top-1.5 left-1.5 z-10 flex items-center gap-1">
+              {isVideo ? (
+                <Badge
+                  icon={<Film aria-hidden="true" className="size-3.5" />}
+                  variant="secondary"
+                >
+                  <span className="sr-only">{translate('videoBadge')}</span>
+                  {videoDuration ? formatDuration(videoDuration) : null}
+                </Badge>
+              ) : null}
+              {job.ingredient && unbrandedMode ? (
+                <BrandModeBadge brandMode={unbrandedMode} />
+              ) : null}
+            </div>
+          ) : null}
+          {job.ingredient ? (
+            <IngredientTileOverlays
+              ingredient={job.ingredient}
+              isReviewEnabled
+              onReviewUpdated={assetActions.onRefresh}
+            />
+          ) : (
+            renderHoverDetails(true)
+          )}
+        </>
       </article>
     );
   }
@@ -641,10 +620,8 @@ export default function StudioPlaygroundCard({
     <article
       aria-label={`${label} generation`}
       className={`group relative w-full cursor-pointer overflow-hidden rounded-card bg-card shadow-border transition-shadow duration-200 hover:shadow-border-strong ${
-        isListView
-          ? 'grid min-h-32 grid-cols-[7rem_minmax(0,1fr)] sm:min-h-40 sm:grid-cols-[12rem_minmax(0,1fr)]'
-          : ''
-      } ${isSelected ? SELECTED_CARD_CLASS : ''}`}
+        isSelected ? SELECTED_CARD_CLASS : ''
+      }`}
       data-asset-media-state={mediaState}
       data-motion={isSelected ? 'allow' : undefined}
       data-selected={isSelected ? 'true' : 'false'}
@@ -653,19 +630,11 @@ export default function StudioPlaygroundCard({
     >
       <div
         className={`pointer-events-none relative z-0 flex items-center justify-center overflow-hidden bg-foreground/5 ${
-          isListView
-            ? 'h-32 border-r border-border sm:h-40'
-            : isReadyAudio
-              ? 'w-full'
-              : 'w-full min-h-40'
+          isReadyAudio ? 'w-full' : 'w-full min-h-40'
         }`}
         // Audio has no frame of its own: its tile is as tall as its content,
         // not the 1080 x 1080 fallback or a stale media ratio.
-        style={
-          isListView || isAudio
-            ? undefined
-            : { aspectRatio: `${width} / ${height}` }
-        }
+        style={isAudio ? undefined : { aspectRatio: `${width} / ${height}` }}
       >
         {job.referencePreviewUrl ? (
           <GenerationReferencePreview
@@ -745,14 +714,14 @@ export default function StudioPlaygroundCard({
             onError={handleMediaError}
             src={job.url}
             title={job.prompt}
-            variant={isListView ? 'row' : 'tile'}
+            variant="tile"
           />
         ) : null}
       </div>
 
       {/* A failed card carries its reason and a details link in the media area, so
           its actions sit in a footer instead of a hover bar that would cover them. */}
-      {isListView || isFailed ? renderDetails(true) : renderHoverDetails(true)}
+      {isFailed ? renderDetails(true) : renderHoverDetails(true)}
 
       {isFailed ? (
         <StudioPlaygroundFailureDetailsDialog
