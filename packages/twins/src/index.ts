@@ -28,3 +28,7 @@ export {
 } from './twins/llm/index.js';
 export { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 export { createStripeTwin, STRIPE_HOSTS } from './twins/stripe/index.js';
+export {
+  createVoyagerTwin,
+  VOYAGER_HOSTS,
+} from './twins/voyager/index.js';

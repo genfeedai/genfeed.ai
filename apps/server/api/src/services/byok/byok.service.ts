@@ -16,6 +16,7 @@ import {
 } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
 import { OPENROUTER_FIRST_PARTY_PROVIDER_POLICY } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { validateVexqoKey } from '@api/services/integrations/vexqo/vexqo-key-validation';
+import { validateVoyagerKey } from '@api/services/integrations/voyager/voyager-key-validation';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ByokProvider } from '@genfeedai/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
@@ -207,6 +208,11 @@ const BYOK_PROVIDER_LABELS: Record<
     description: '',
     docsUrl: 'https://dev.runwayml.com',
     label: 'Runway',
+  },
+  [ByokProvider.VOYAGER]: {
+    description: '',
+    docsUrl: 'https://api.voyager.so/v1/openapi.json',
+    label: 'Voyager',
   },
 };
 
@@ -605,6 +611,8 @@ export class ByokService {
           return await new BflDirectClient().validateCredential({ apiKey });
         case ByokProvider.RUNWAY:
           return await new RunwayDirectClient().validateCredential({ apiKey });
+        case ByokProvider.VOYAGER:
+          return await validateVoyagerKey(this.httpService, apiKey);
         case ByokProvider.ANTHROPIC:
           return await this.validateAnthropic(apiKey);
         case ByokProvider.OPENAI:

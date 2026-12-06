@@ -4,6 +4,7 @@ import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/video
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
 import { KlingAiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/klingai-video-generation-provider.adapter';
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
+import { VoyagerVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/voyager-video-generation-provider.adapter';
 import type { DispatchVideoGenerationParams } from '@api/collections/videos/services/video-generation.types';
 import { VideoGenerationProviderDispatchService } from '@api/collections/videos/services/video-generation-provider-dispatch.service';
 import { ModelProvider } from '@genfeedai/contracts';
@@ -39,6 +40,7 @@ describe('VideoGenerationProviderDispatchService', () => {
     new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
     new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
     new KieVideoGenerationProviderAdapter({ generateVideo: vi.fn() } as never),
+    new VoyagerVideoGenerationProviderAdapter({ runJob: vi.fn() } as never),
   );
 
   const buildParams = (
