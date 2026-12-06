@@ -2376,6 +2376,7 @@
         "status": "Estado"
       },
       "kind": {
+        "conversation": "Conversación",
         "agent": "Agente",
         "workflow": "Flujo de trabajo"
       },
@@ -2396,6 +2397,7 @@
       "resume": "Reanudar",
       "editSchedule": "Editar horario",
       "open": {
+        "conversation": "Abrir conversación",
         "agent": "Abrir agente",
         "workflow": "Abrir flujo de trabajo"
       },
@@ -2407,8 +2409,8 @@
       },
       "empty": {
         "title": "No hay nada programado",
-        "description": "Programa un flujo de trabajo o contrata un agente y aparecerá aquí con su próxima ejecución.",
-        "action": "Ver flujos de trabajo"
+        "description": "Programa una conversación, un flujo de trabajo o un agente y aparecerá aquí con su próxima ejecución.",
+        "action": "Programar una conversación"
       },
       "emptyFiltered": "Ningún horario coincide con estos filtros",
       "loadError": "No se pudieron cargar los horarios.",
@@ -2416,6 +2418,39 @@
       "errors": {
         "run": "No se pudo iniciar la ejecución.",
         "update": "No se pudo actualizar el horario."
+      },
+      "newConversation": "Programar una conversación",
+      "conversation": {
+        "titleCreate": "Programar una conversación",
+        "titleEdit": "Editar conversación programada",
+        "description": "Un agente inicia una conversación nueva con este mensaje según el horario que elijas.",
+        "label": {
+          "label": "Nombre",
+          "placeholder": "Plan semanal de contenido"
+        },
+        "agent": {
+          "label": "Agente"
+        },
+        "prompt": {
+          "label": "Mensaje",
+          "placeholder": "Planifica el contenido de esta semana para la marca",
+          "description": "Se envía al agente en cada ejecución."
+        },
+        "enabled": {
+          "title": "Ejecutar según el horario",
+          "description": "Desactívalo para guardarla en pausa."
+        },
+        "actions": {
+          "cancel": "Cancelar",
+          "save": "Guardar",
+          "saving": "Guardando…"
+        },
+        "errors": {
+          "labelRequired": "Ponle un nombre a la conversación.",
+          "promptRequired": "Escribe el mensaje que debe recibir el agente.",
+          "cadenceRequired": "Elige una frecuencia antes de guardar.",
+          "save": "No se pudo guardar la conversación."
+        }
       }
     },
     "agentDetail": {

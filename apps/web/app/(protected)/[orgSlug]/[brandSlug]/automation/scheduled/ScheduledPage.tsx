@@ -1,24 +1,27 @@
 'use client';
 
-import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
+import { ButtonVariant } from '@genfeedai/contracts';
+import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import {
   isCollectionFetchReady,
   toBrandListParams,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import SearchField from '@ui/content/search-field/SearchField';
 import { SkeletonTable } from '@ui/display/skeleton/skeleton';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
+import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { RefreshCw } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
+import { ScheduledConversationDialog } from '@/features/automation/components/ScheduledConversationDialog';
 import { WorkflowScheduleDialog } from '@/features/workflows/components/schedule/WorkflowScheduleDialog';
 import ScheduledTable from './ScheduledTable';
 import {
@@ -38,7 +41,6 @@ function readListParam(value: string | null): string[] {
 export default function ScheduledPage() {
   const translate = useTranslations('common.automation.scheduled');
   const collectionScope = useCollectionScope();
-  const { href } = useOrgUrl();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -47,11 +49,27 @@ export default function ScheduledPage() {
     null,
   );
 
-  const { error, isLoading, items, onRunNow, onToggle, refresh } =
-    useScheduledItems({
-      ...toBrandListParams(collectionScope),
-      isReady: isCollectionFetchReady(collectionScope),
-    });
+  // 'new' opens the create dialog; an id opens that conversation for editing.
+  const [conversationDialog, setConversationDialog] = useState<
+    'new' | string | null
+  >(null);
+
+  const listParams = toBrandListParams(collectionScope);
+  const {
+    conversations,
+    error,
+    isLoading,
+    items,
+    onRunNow,
+    onToggle,
+    refresh,
+  } = useScheduledItems({
+    ...listParams,
+    isReady: isCollectionFetchReady(collectionScope),
+  });
+  const editedConversation = conversations.find(
+    (conversation) => conversation.id === conversationDialog,
+  );
 
   // Filters live in the URL so a refresh or a shared link restores them.
   const typeParam = searchParams.get('type');
@@ -142,6 +160,20 @@ export default function ScheduledPage() {
       icon={RefreshCw}
       label={translate('title')}
       leading={searchField}
+      right={
+        isLoading || hasLoadError || isEmpty ? undefined : (
+          <SubbarControls
+            primaryAction={
+              <Button
+                icon={<Plus className="size-4" />}
+                label={translate('newConversation')}
+                onClick={() => setConversationDialog('new')}
+                variant={ButtonVariant.DEFAULT}
+              />
+            }
+          />
+        )
+      }
     >
       {isLoading ? (
         <SkeletonTable columns={4} rows={SKELETON_ROWS} />
@@ -154,7 +186,7 @@ export default function ScheduledPage() {
         <EmptyState
           action={{
             label: translate('empty.action'),
-            onClick: () => router.push(href(APP_ROUTES.AUTOMATION.WORKFLOWS)),
+            onClick: () => setConversationDialog('new'),
           }}
           description={translate('empty.description')}
           icon={RefreshCw}
@@ -166,6 +198,7 @@ export default function ScheduledPage() {
           <ScheduledTable
             isFiltered={isFiltered}
             items={pageItems}
+            onEditConversation={setConversationDialog}
             onEditWorkflowSchedule={setScheduleWorkflowId}
             onRunNow={onRunNow}
             onToggle={onToggle}
@@ -177,6 +210,18 @@ export default function ScheduledPage() {
           />
         </div>
       )}
+
+      {conversationDialog === 'new' || editedConversation ? (
+        <ScheduledConversationDialog
+          brandId={listParams.brandId}
+          conversation={editedConversation}
+          key={conversationDialog}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setConversationDialog(null);
+          }}
+          onSaved={() => void refresh()}
+        />
+      ) : null}
 
       {scheduleWorkflowId ? (
         <WorkflowScheduleDialog

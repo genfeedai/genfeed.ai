@@ -2376,6 +2376,7 @@
         "status": "Statut"
       },
       "kind": {
+        "conversation": "Conversation",
         "agent": "Agent",
         "workflow": "Workflow"
       },
@@ -2396,6 +2397,7 @@
       "resume": "Reprendre",
       "editSchedule": "Modifier la planification",
       "open": {
+        "conversation": "Ouvrir la conversation",
         "agent": "Ouvrir l'agent",
         "workflow": "Ouvrir le workflow"
       },
@@ -2407,8 +2409,8 @@
       },
       "empty": {
         "title": "Rien de planifié",
-        "description": "Planifiez un workflow ou recrutez un agent, et il apparaît ici avec sa prochaine exécution.",
-        "action": "Voir les workflows"
+        "description": "Planifiez une conversation, un workflow ou un agent et il apparaît ici avec sa prochaine exécution.",
+        "action": "Planifier une conversation"
       },
       "emptyFiltered": "Aucune planification ne correspond à ces filtres",
       "loadError": "Les planifications ne se sont pas chargées.",
@@ -2416,6 +2418,39 @@
       "errors": {
         "run": "Impossible de lancer l'exécution.",
         "update": "Impossible de mettre à jour la planification."
+      },
+      "newConversation": "Planifier une conversation",
+      "conversation": {
+        "titleCreate": "Planifier une conversation",
+        "titleEdit": "Modifier la conversation planifiée",
+        "description": "Un agent démarre une nouvelle conversation avec ce message selon le calendrier choisi.",
+        "label": {
+          "label": "Nom",
+          "placeholder": "Plan de contenu hebdomadaire"
+        },
+        "agent": {
+          "label": "Agent"
+        },
+        "prompt": {
+          "label": "Message",
+          "placeholder": "Planifie le contenu de cette semaine pour la marque",
+          "description": "Envoyé à l'agent à chaque exécution."
+        },
+        "enabled": {
+          "title": "Exécuter selon le calendrier",
+          "description": "Désactivez pour l'enregistrer en pause."
+        },
+        "actions": {
+          "cancel": "Annuler",
+          "save": "Enregistrer",
+          "saving": "Enregistrement…"
+        },
+        "errors": {
+          "labelRequired": "Donnez un nom à la conversation.",
+          "promptRequired": "Écrivez le message que l'agent doit recevoir.",
+          "cadenceRequired": "Choisissez une fréquence avant d'enregistrer.",
+          "save": "Impossible d'enregistrer la conversation."
+        }
       }
     },
     "agentDetail": {

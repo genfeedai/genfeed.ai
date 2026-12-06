@@ -1,4 +1,5 @@
 import type { AgentStrategy } from '@genfeedai/services/automation/agent-strategies.service';
+import type { ScheduledConversation } from '@genfeedai/services/automation/scheduled-conversations.service';
 import type {
   ScheduledFilters,
   ScheduledItem,
@@ -7,7 +8,11 @@ import type {
 } from '@/features/automation/props/scheduled.props';
 import type { WorkflowSummary } from '@/features/workflows/services/workflow-api.types';
 
-export const SCHEDULED_KINDS: readonly ScheduledKind[] = ['agent', 'workflow'];
+export const SCHEDULED_KINDS: readonly ScheduledKind[] = [
+  'conversation',
+  'agent',
+  'workflow',
+];
 export const SCHEDULED_STATUSES: readonly ScheduledStatus[] = [
   'active',
   'paused',
@@ -63,6 +68,29 @@ export function toAgentScheduledItem(strategy: AgentStrategy): ScheduledItem {
   };
 }
 
+/** A conversation on a cron; a failed last run shows as failed unless it is paused. */
+export function toConversationScheduledItem(
+  conversation: ScheduledConversation,
+): ScheduledItem {
+  const status: ScheduledStatus = !conversation.isEnabled
+    ? 'paused'
+    : conversation.lastStatus === 'failed'
+      ? 'failed'
+      : 'active';
+
+  return {
+    cadence: { cron: conversation.schedule, kind: 'cron' },
+    id: conversation.id,
+    kind: 'conversation',
+    lastRunAt: conversation.lastRunAt ?? null,
+    name: conversation.label,
+    nextRunAt: conversation.isEnabled ? (conversation.nextRunAt ?? null) : null,
+    status,
+    threadId: conversation.threadId ?? null,
+    timezone: conversation.timezone?.trim() || DEFAULT_TIMEZONE,
+  };
+}
+
 /** A missing or unreadable instant sorts after every real one. */
 function timeOf(value: string | null): number {
   if (!value) {
@@ -82,6 +110,7 @@ export function compareScheduledItems(
 }
 
 export function buildScheduledItems(input: {
+  conversations: readonly ScheduledConversation[];
   strategies: readonly AgentStrategy[];
   workflows: readonly WorkflowSummary[];
 }): ScheduledItem[] {
@@ -90,9 +119,11 @@ export function buildScheduledItems(input: {
     return item ? [item] : [];
   });
 
-  return [...workflowItems, ...input.strategies.map(toAgentScheduledItem)].sort(
-    compareScheduledItems,
-  );
+  return [
+    ...workflowItems,
+    ...input.strategies.map(toAgentScheduledItem),
+    ...input.conversations.map(toConversationScheduledItem),
+  ].sort(compareScheduledItems);
 }
 
 /** No selection in a facet means every value. */

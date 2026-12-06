@@ -14,6 +14,7 @@ export const WORKFLOW_SCHEDULE_PRESETS: readonly WorkflowSchedulePreset[] = [
   { cron: '0 12 * * *', label: 'Every day at noon' },
   { cron: '0 18 * * *', label: 'Every day at 6:00 PM' },
   { cron: '0 9 * * 1', label: 'Mondays at 9:00 AM' },
+  { cron: '0 18 * * 0', label: 'Sundays at 6:00 PM' },
   { cron: '0 9,18 * * *', label: 'Twice daily (9:00 AM and 6:00 PM)' },
   { cron: '0 9 1 * *', label: 'Monthly on the 1st at 9:00 AM' },
 ];

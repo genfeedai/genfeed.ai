@@ -1,5 +1,7 @@
-/** What a schedule runs. Scheduled conversations join once their API exists. */
-export type ScheduledKind = 'agent' | 'workflow';
+import type { ScheduledConversation } from '@genfeedai/services/automation/scheduled-conversations.service';
+
+/** What a schedule runs: an agent, a workflow, or a conversation an agent holds. */
+export type ScheduledKind = 'agent' | 'conversation' | 'workflow';
 
 export type ScheduledStatus = 'active' | 'failed' | 'paused';
 
@@ -15,12 +17,26 @@ export interface ScheduledItem {
   name: string;
   nextRunAt: string | null;
   status: ScheduledStatus;
+  /** A conversation's thread, once it has run; the row opens it. */
+  threadId?: string | null;
+  timezone: string;
+}
+
+/** What the scheduled conversation dialog edits. */
+export interface ScheduledConversationFormState {
+  agentType: string;
+  cronExpression: string;
+  isCustomCadence: boolean;
+  isEnabled: boolean;
+  label: string;
+  prompt: string;
   timezone: string;
 }
 
 export interface ScheduledTableProps {
   isFiltered: boolean;
   items: ScheduledItem[];
+  onEditConversation: (conversationId: string) => void;
   onEditWorkflowSchedule: (workflowId: string) => void;
   onRunNow: (item: ScheduledItem) => Promise<void>;
   onToggle: (item: ScheduledItem) => Promise<void>;
@@ -38,6 +54,8 @@ export interface UseScheduledItemsOptions {
 }
 
 export interface UseScheduledItemsReturn {
+  /** The stored rows behind the conversation items, for the edit dialog. */
+  conversations: ScheduledConversation[];
   error: Error | null;
   isLoading: boolean;
   items: ScheduledItem[];
