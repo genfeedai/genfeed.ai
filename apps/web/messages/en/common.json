@@ -1917,6 +1917,62 @@
         "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}"
       }
     },
+    "scheduled": {
+      "title": "Scheduled",
+      "search": "Search schedules",
+      "columns": {
+        "schedule": "Schedule",
+        "cadence": "Cadence",
+        "status": "Status",
+        "nextRun": "Next run"
+      },
+      "filters": {
+        "type": "Type",
+        "status": "Status"
+      },
+      "kind": {
+        "agent": "Agent",
+        "workflow": "Workflow"
+      },
+      "status": {
+        "active": "Active",
+        "paused": "Paused",
+        "failed": "Last run failed"
+      },
+      "frequency": {
+        "daily": "Every day",
+        "every6Hours": "Every 6 hours",
+        "twiceDaily": "Twice a day"
+      },
+      "lastRun": "Last run {time}",
+      "neverRun": "Not run yet",
+      "runNow": "Run now",
+      "pause": "Pause",
+      "resume": "Resume",
+      "editSchedule": "Edit schedule",
+      "open": {
+        "agent": "Open agent",
+        "workflow": "Open workflow"
+      },
+      "detail": {
+        "type": "Type",
+        "runs": "Runs",
+        "nextRun": "Next run",
+        "lastRun": "Last run"
+      },
+      "empty": {
+        "title": "Nothing is scheduled",
+        "description": "Schedule a workflow or hire an agent and it shows up here with its next run.",
+        "action": "Browse workflows"
+      },
+      "emptyFiltered": "No schedules match these filters",
+      "loadError": "Schedules couldn't load.",
+      "paginationLabel": "schedules",
+      "errors": {
+        "run": "Couldn't start the run.",
+        "update": "Couldn't update the schedule."
+      }
+    },
     "agentDetail": {
       "activate": "Activate",
       "activityDailyReport": "Daily report",
@@ -3502,6 +3558,7 @@
     "agent": "Agent",
     "programs": "Programs",
     "runs": "Runs",
+    "scheduled": "Scheduled",
     "workflows": "Workflows",
     "genfeedApiKeys": "Genfeed API keys",
     "providerKeys": "Provider keys",

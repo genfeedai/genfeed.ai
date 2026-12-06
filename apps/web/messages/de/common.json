@@ -958,6 +958,7 @@
     "agent": "Agent",
     "programs": "Programme",
     "runs": "Läufe",
+    "scheduled": "Geplant",
     "workflows": "Workflows",
     "genfeedApiKeys": "Genfeed-API-Schlüssel",
     "providerKeys": "Anbieter-Schlüssel",
@@ -2359,6 +2360,62 @@
         "lastRunFailed": "Letzter Lauf fehlgeschlagen",
         "paused": "Pausiert",
         "pausedAfterFailures": "Pausiert nach {count, plural, one {# fehlgeschlagenem Lauf} other {# fehlgeschlagenen Läufen}}"
+      }
+    },
+    "scheduled": {
+      "title": "Geplant",
+      "search": "Zeitpläne durchsuchen",
+      "columns": {
+        "schedule": "Zeitplan",
+        "cadence": "Rhythmus",
+        "status": "Status",
+        "nextRun": "Nächster Lauf"
+      },
+      "filters": {
+        "type": "Typ",
+        "status": "Status"
+      },
+      "kind": {
+        "agent": "Agent",
+        "workflow": "Workflow"
+      },
+      "status": {
+        "active": "Aktiv",
+        "paused": "Pausiert",
+        "failed": "Letzter Lauf fehlgeschlagen"
+      },
+      "frequency": {
+        "daily": "Jeden Tag",
+        "every6Hours": "Alle 6 Stunden",
+        "twiceDaily": "Zweimal täglich"
+      },
+      "lastRun": "Letzter Lauf {time}",
+      "neverRun": "Noch nicht gelaufen",
+      "runNow": "Jetzt ausführen",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "editSchedule": "Zeitplan bearbeiten",
+      "open": {
+        "agent": "Agent öffnen",
+        "workflow": "Workflow öffnen"
+      },
+      "detail": {
+        "type": "Typ",
+        "runs": "Läuft",
+        "nextRun": "Nächster Lauf",
+        "lastRun": "Letzter Lauf"
+      },
+      "empty": {
+        "title": "Nichts ist geplant",
+        "description": "Plane einen Workflow oder stelle einen Agenten ein, dann erscheint er hier mit seinem nächsten Lauf.",
+        "action": "Workflows ansehen"
+      },
+      "emptyFiltered": "Keine Zeitpläne passen zu diesen Filtern",
+      "loadError": "Zeitpläne konnten nicht geladen werden.",
+      "paginationLabel": "Zeitpläne",
+      "errors": {
+        "run": "Der Lauf konnte nicht gestartet werden.",
+        "update": "Der Zeitplan konnte nicht aktualisiert werden."
       }
     },
     "agentDetail": {

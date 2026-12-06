@@ -2258,6 +2258,79 @@ function isWorkflowCollectionRead(route: Route): boolean {
   );
 }
 
+/** A workflow with a recurring schedule, as `GET /workflows?scheduled=true` returns it. */
+export interface ScheduledWorkflowMock {
+  id: string;
+  isScheduleEnabled: boolean;
+  label: string;
+  lastExecutedAt?: string;
+  nextRunAt?: string | null;
+  schedule: string;
+  timezone: string;
+}
+
+/**
+ * Mock for the Scheduled page's workflow read (`GET /workflows?scheduled=true`)
+ * and for pausing one (`PATCH /workflows/:id`). Other workflow requests fall
+ * through to whichever mock was registered before this one.
+ */
+export async function mockScheduledWorkflows(
+  page: Page,
+  workflows: ScheduledWorkflowMock[],
+): Promise<void> {
+  const now = new Date().toISOString();
+  const toResource = (workflow: ScheduledWorkflowMock) => ({
+    attributes: {
+      createdAt: now,
+      lifecycle: 'published',
+      nodeCount: 2,
+      updatedAt: now,
+      ...workflow,
+    },
+    id: workflow.id,
+  });
+
+  await routeApiPattern(page, '/workflows**', async (route) => {
+    const request = route.request();
+    const { pathname, searchParams } = new URL(request.url());
+
+    if (
+      request.method() === 'GET' &&
+      searchParams.get('scheduled') === 'true'
+    ) {
+      await route.fulfill({
+        body: JSON.stringify(
+          buildJsonApiCollection('workflows', workflows.map(toResource)),
+        ),
+        contentType: 'application/json',
+        status: 200,
+      });
+      return;
+    }
+
+    const workflow = workflows.find((entry) =>
+      pathname.endsWith(`/workflows/${entry.id}`),
+    );
+    if (request.method() === 'PATCH' && workflow) {
+      Object.assign(workflow, request.postDataJSON());
+      await route.fulfill({
+        body: JSON.stringify(
+          buildJsonApiDocument(
+            'workflows',
+            workflow.id,
+            toResource(workflow).attributes,
+          ),
+        ),
+        contentType: 'application/json',
+        status: 200,
+      });
+      return;
+    }
+
+    await route.fallback();
+  });
+}
+
 /**
  * Mock for workflow CRUD operations
  */

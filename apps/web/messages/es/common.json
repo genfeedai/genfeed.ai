@@ -958,6 +958,7 @@
     "agent": "Agente",
     "programs": "Programas",
     "runs": "Ejecuciones",
+    "scheduled": "Programado",
     "workflows": "Flujos de trabajo",
     "genfeedApiKeys": "Claves de API de Genfeed",
     "providerKeys": "Claves de proveedor",
@@ -2359,6 +2360,62 @@
         "lastRunFailed": "Falló la última ejecución",
         "paused": "En pausa",
         "pausedAfterFailures": "En pausa tras {count, plural, one {# ejecución fallida} other {# ejecuciones fallidas}}"
+      }
+    },
+    "scheduled": {
+      "title": "Programado",
+      "search": "Buscar horarios",
+      "columns": {
+        "schedule": "Horario",
+        "cadence": "Cadencia",
+        "status": "Estado",
+        "nextRun": "Próxima ejecución"
+      },
+      "filters": {
+        "type": "Tipo",
+        "status": "Estado"
+      },
+      "kind": {
+        "agent": "Agente",
+        "workflow": "Flujo de trabajo"
+      },
+      "status": {
+        "active": "Activo",
+        "paused": "En pausa",
+        "failed": "Falló la última ejecución"
+      },
+      "frequency": {
+        "daily": "Todos los días",
+        "every6Hours": "Cada 6 horas",
+        "twiceDaily": "Dos veces al día"
+      },
+      "lastRun": "Última ejecución {time}",
+      "neverRun": "Aún no se ha ejecutado",
+      "runNow": "Ejecutar ahora",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "editSchedule": "Editar horario",
+      "open": {
+        "agent": "Abrir agente",
+        "workflow": "Abrir flujo de trabajo"
+      },
+      "detail": {
+        "type": "Tipo",
+        "runs": "Se ejecuta",
+        "nextRun": "Próxima ejecución",
+        "lastRun": "Última ejecución"
+      },
+      "empty": {
+        "title": "No hay nada programado",
+        "description": "Programa un flujo de trabajo o contrata un agente y aparecerá aquí con su próxima ejecución.",
+        "action": "Ver flujos de trabajo"
+      },
+      "emptyFiltered": "Ningún horario coincide con estos filtros",
+      "loadError": "No se pudieron cargar los horarios.",
+      "paginationLabel": "horarios",
+      "errors": {
+        "run": "No se pudo iniciar la ejecución.",
+        "update": "No se pudo actualizar el horario."
       }
     },
     "agentDetail": {
