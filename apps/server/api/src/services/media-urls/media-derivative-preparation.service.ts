@@ -103,6 +103,7 @@ export class MediaDerivativePreparationService {
     const variants = (
       await Promise.all(
         organizationIds.map((organizationId) =>
+          // sql-risk-audit: ignore unbounded-read -- Bounded by `ingredientId in`: the sources are capped at 50 per call, so at most one row per source and policy version returns.
           this.prisma.mediaDeliveryVariant.findMany({
             select: { ingredientId: true, sourceIdentity: true, state: true },
             where: {

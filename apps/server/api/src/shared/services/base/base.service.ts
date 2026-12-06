@@ -22,6 +22,7 @@ import {
   type PrismaFilter,
   type PrismaUpdate,
 } from '@api/shared/services/base/base-query-normalization.adapter';
+import { logReadFailure } from '@api/shared/services/base/base-read-failure.util';
 import type { TenantScopeAccess } from '@api/shared/services/base/tenant-scope';
 import {
   generateQueryCacheKey,
@@ -472,7 +473,10 @@ export abstract class BaseService<
 
       return result;
     } catch (error: unknown) {
-      this.logReadFailure('Failed to find documents', { error, options });
+      logReadFailure(this.logger, 'Failed to find documents', {
+        error,
+        options,
+      });
       throw error;
     }
   }
@@ -547,24 +551,6 @@ export abstract class BaseService<
   }
 
   /**
-   * A read that failed because the schema is not migrated yet (Prisma P2021,
-   * a missing table, or P2022, a missing column) is a new build booting before
-   * its migration ran: the migration clears it, and the caller still gets the
-   * error. Anything else is a fault.
-   */
-  private logReadFailure(
-    message: string,
-    context: { error: unknown } & Record<string, unknown>,
-  ): void {
-    const code = (context.error as { code?: unknown } | null)?.code;
-    if (code === 'P2021' || code === 'P2022') {
-      this.logger?.warn(message, context);
-      return;
-    }
-    this.logger?.error(message, context);
-  }
-
-  /**
    * Find a single document. Soft-deleted rows are excluded by default (see
    * `withSoftDeleteFilter`); pass `isDeleted` explicitly to opt out.
    */
@@ -610,7 +596,7 @@ export abstract class BaseService<
 
       return result ? this.normalizeDocument(result) : null;
     } catch (error: unknown) {
-      this.logReadFailure('Failed to find document', {
+      logReadFailure(this.logger, 'Failed to find document', {
         error,
         params,
         populate,
