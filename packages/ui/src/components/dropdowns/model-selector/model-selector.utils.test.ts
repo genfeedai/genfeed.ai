@@ -8,10 +8,13 @@ import {
 } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import {
+  formatModelCostLabel,
+  getModelCreditLockReason,
   getModelRowCapabilities,
   getModelSpecCapabilities,
   getQualityTierLevel,
   groupModelOptionsByFamily,
+  isModelCreditLocked,
   MODEL_FILTER_ALL,
   MODEL_FILTER_AUDIO,
   MODEL_FILTER_CHEAP,
@@ -521,5 +524,27 @@ describe('groupModelOptionsByFamily', () => {
     expect(groupModelOptionsByFamily(options)).toEqual([
       { kind: 'model', option: options[0] },
     ]);
+  });
+});
+
+describe('credit lock and cost label helpers', () => {
+  it('locks models whose cost exceeds available credits and formats the reason', () => {
+    expect(isModelCreditLocked(50, 5)).toBe(true);
+    expect(isModelCreditLocked(5, 5)).toBe(false);
+    expect(isModelCreditLocked(50, null)).toBe(false);
+    expect(getModelCreditLockReason(50, 5)).toBe(
+      'Needs 50 credits (you have 5)',
+    );
+    expect(getModelCreditLockReason(5, 5)).toBeUndefined();
+  });
+
+  it('formats free, priced, and unpriced model cost labels', () => {
+    expect(formatModelCostLabel({ cost: 0, isFree: true })).toBe('Free');
+    expect(formatModelCostLabel({ cost: 17, isFree: false })).toBe(
+      '17 credits',
+    );
+    expect(formatModelCostLabel({ cost: 0, isFree: false })).toBe(
+      'Pricing unavailable',
+    );
   });
 });

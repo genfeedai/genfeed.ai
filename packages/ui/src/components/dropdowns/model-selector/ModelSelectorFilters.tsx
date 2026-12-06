@@ -5,11 +5,43 @@ import type {
   ModelSelectorFilter,
   ModelSelectorFiltersProps,
 } from '@genfeedai/props/ui/model-selector/model-selector.props';
-import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
+import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
+import { focusRingInsetClassName } from '@ui/primitives/focus-ring';
 import { useTranslations } from 'next-intl';
 import { memo } from 'react';
 
-/** One row of filters, two axes: one category plus an optional capability shortcut. */
+const filterChipClassName = cn(
+  'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-transparent px-2 text-2xs font-medium text-muted-foreground transition-colors',
+  'hover:bg-hover hover:text-foreground',
+  focusRingInsetClassName,
+  'data-[state=on]:border-primary/40 data-[state=on]:bg-primary/10 data-[state=on]:text-foreground',
+);
+
+function renderFilterChips(filters: readonly ModelSelectorFilter[]) {
+  return filters.map((filter) => {
+    const FilterIcon = filter.icon;
+
+    return (
+      <ToggleGroupPrimitive.Item
+        aria-label={filter.label}
+        className={filterChipClassName}
+        key={filter.id}
+        value={filter.id}
+      >
+        {FilterIcon ? (
+          <FilterIcon aria-hidden className="size-3 shrink-0" />
+        ) : null}
+        <span>{filter.label}</span>
+      </ToggleGroupPrimitive.Item>
+    );
+  });
+}
+
+/**
+ * Compact, wrapping filter bar with two independent axes: source/routing
+ * category (only shown when >= 2 categories exist) and optional capability
+ * shortcuts. Wrapping keeps every chip discoverable inside a 380px popover.
+ */
 const ModelSelectorFilters = memo(function ModelSelectorFilters({
   categoryFilters,
   activeCategoryId,
@@ -19,63 +51,52 @@ const ModelSelectorFilters = memo(function ModelSelectorFilters({
   onCapabilityFilterSelect,
 }: ModelSelectorFiltersProps) {
   const translate = useTranslations('ui.modelSelectorFilters');
-  if (categoryFilters.length < 2 && capabilityFilters.length === 0) {
+  const hasCategories = categoryFilters.length >= 2;
+  const hasCapabilities = capabilityFilters.length > 0;
+
+  if (!hasCategories && !hasCapabilities) {
     return null;
   }
 
-  const renderTiles = (filters: ModelSelectorFilter[]) =>
-    filters.map((filter) => {
-      const FilterIcon = filter.icon;
-
-      return (
-        <OptionTile
-          ariaLabel={filter.label}
-          className="w-auto"
-          icon={FilterIcon ? <FilterIcon aria-hidden /> : undefined}
-          key={filter.id}
-          size="sm"
-          title={filter.label}
-          value={filter.id}
-        />
-      );
-    });
-
   return (
-    <div
-      className={cn(
-        'flex shrink-0 items-center gap-1 overflow-x-auto overflow-y-hidden',
-        'border-b border-border bg-muted px-1.5 py-1',
-        '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-      )}
-    >
-      <OptionTileGroup
-        ariaLabel={translate('categories')}
-        className="shrink-0 flex-nowrap"
-        onValueChange={onCategorySelect}
-        value={activeCategoryId}
-      >
-        {renderTiles(categoryFilters)}
-      </OptionTileGroup>
-
-      {capabilityFilters.length > 0 ? (
-        <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden />
-      ) : null}
-
-      {capabilityFilters.length > 0 ? (
-        <OptionTileGroup
-          ariaLabel={translate('capabilities')}
-          className="shrink-0 flex-nowrap"
-          isDeselectable
-          onValueChange={(filterId) => {
-            const nextId = filterId ?? activeCapabilityFilterId;
-            if (nextId) {
-              onCapabilityFilterSelect(nextId);
+    <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-muted px-2 py-1.5">
+      {hasCategories ? (
+        <ToggleGroupPrimitive.Root
+          aria-label={translate('categories')}
+          className="flex flex-wrap items-center gap-1"
+          onValueChange={(nextValue) => {
+            if (nextValue) {
+              onCategorySelect(nextValue);
             }
           }}
-          value={activeCapabilityFilterId ?? undefined}
+          role="radiogroup"
+          type="single"
+          value={activeCategoryId}
         >
-          {renderTiles(capabilityFilters)}
-        </OptionTileGroup>
+          {renderFilterChips(categoryFilters)}
+        </ToggleGroupPrimitive.Root>
+      ) : null}
+
+      {hasCategories && hasCapabilities ? (
+        <span aria-hidden className="mx-0.5 h-3.5 w-px shrink-0 bg-border" />
+      ) : null}
+
+      {hasCapabilities ? (
+        <ToggleGroupPrimitive.Root
+          aria-label={translate('capabilities')}
+          className="flex flex-wrap items-center gap-1"
+          onValueChange={(nextValue) => {
+            const targetId = nextValue || activeCapabilityFilterId;
+            if (targetId) {
+              onCapabilityFilterSelect(targetId);
+            }
+          }}
+          role="radiogroup"
+          type="single"
+          value={activeCapabilityFilterId ?? ''}
+        >
+          {renderFilterChips(capabilityFilters)}
+        </ToggleGroupPrimitive.Root>
       ) : null}
     </div>
   );

@@ -34,19 +34,11 @@ export interface ModelSelectorCapability {
   icon: IconType;
 }
 
-/** A category or capability chip in the model picker's single filter row. */
+/** A category or capability chip in the model picker's filter bar. */
 export interface ModelSelectorFilter {
   id: string;
   label: string;
   icon?: IconType;
-}
-
-/** Optional generation kind shown inside the same picker as model routing. */
-interface ModelSelectorContextOption {
-  description?: string;
-  icon?: IconType;
-  label: string;
-  value: string;
 }
 
 export interface ModelSelectorPopoverProps {
@@ -79,11 +71,14 @@ export interface ModelSelectorPopoverProps {
    * (credit lock). Null/undefined disables the lock.
    */
   creditsAvailable?: number | null;
-  /** Groups generation kind and model routing behind one composer control. */
-  contextLabel?: string;
-  contextOptions?: readonly ModelSelectorContextOption[];
-  contextValue?: string;
-  onContextChange?: (value: string) => void;
+}
+
+export interface ModelSelectorAutoGroupProps {
+  priorities: readonly RouterPriority[];
+  isAutoSelected: boolean;
+  activePriority: RouterPriority;
+  onSelect: (priority: RouterPriority) => void;
+  isDisabled?: boolean;
 }
 
 export interface ModelSelectorFiltersProps {
@@ -131,11 +126,12 @@ export interface ModelSelectorTriggerProps {
   shouldFlash?: boolean;
   className?: string;
   autoLabel?: string;
-  context?: ModelSelectorContextOption;
 }
 
 export interface ModelSelectorCostBadgeProps {
   costTier?: CostTier;
+  /** Optional human-readable cost label exposed via title / aria-label. */
+  costLabel?: string;
 }
 
 export interface ModelSelectorQualityBarProps {
