@@ -68,6 +68,10 @@ module "service" {
   # and stall the lock. Other services keep the module default of 30s.
   stop_timeout = contains(["files", "workers"], each.key) ? 120 : 30
 
+  # Give files 30 GiB ephemeral disk (+10 GiB over the 20 GiB Fargate default,
+  # ~$0.80/mo) so concurrent FFmpeg/watermark/Remotion temp files have headroom.
+  ephemeral_storage_gib = each.key == "files" ? 30 : null
+
   # Keep internal Cloud Map records present during deployments. Workers verify
   # dependent service DNS at startup, so stop-then-start rolls can race.
   min_healthy = 100
@@ -91,10 +95,10 @@ resource "aws_ecs_task_definition" "migrate" {
     operating_system_family = "LINUX"
     cpu_architecture        = var.cpu_architecture
   }
-  cpu                      = 512
-  memory                   = 1024
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.task.arn
+  cpu                = 512
+  memory             = 1024
+  execution_role_arn = aws_iam_role.execution.arn
+  task_role_arn      = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
     name             = "migrate"
@@ -134,10 +138,10 @@ resource "aws_ecs_task_definition" "reference_data_sync" {
     operating_system_family = "LINUX"
     cpu_architecture        = var.cpu_architecture
   }
-  cpu                      = local.one_off_heavy_cpu
-  memory                   = local.one_off_heavy_mem
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.task.arn
+  cpu                = local.one_off_heavy_cpu
+  memory             = local.one_off_heavy_mem
+  execution_role_arn = aws_iam_role.execution.arn
+  task_role_arn      = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
     name      = "reference-data-sync"
@@ -152,7 +156,7 @@ resource "aws_ecs_task_definition" "reference_data_sync" {
       "apps/server/dist/apps/api-reference-data-sync/main",
       "--live",
     ]
-    secrets   = local.service_task_secrets
+    secrets = local.service_task_secrets
     environment = concat(local.internal_env, [
       { name = "PORT", value = tostring(local.services.api.port) },
       { name = "SERVICE_NAME", value = "reference-data-sync" },
@@ -187,10 +191,10 @@ resource "aws_ecs_task_definition" "credential_backfill" {
     operating_system_family = "LINUX"
     cpu_architecture        = var.cpu_architecture
   }
-  cpu                      = local.services.api.cpu
-  memory                   = local.services.api.mem
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.task.arn
+  cpu                = local.services.api.cpu
+  memory             = local.services.api.mem
+  execution_role_arn = aws_iam_role.execution.arn
+  task_role_arn      = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
     name      = "credential-backfill"
@@ -231,10 +235,10 @@ resource "aws_ecs_task_definition" "articles_seed" {
     operating_system_family = "LINUX"
     cpu_architecture        = var.cpu_architecture
   }
-  cpu                      = local.one_off_heavy_cpu
-  memory                   = local.one_off_heavy_mem
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.task.arn
+  cpu                = local.one_off_heavy_cpu
+  memory             = local.one_off_heavy_mem
+  execution_role_arn = aws_iam_role.execution.arn
+  task_role_arn      = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
     name      = "articles-seed"
@@ -289,10 +293,10 @@ resource "aws_ecs_task_definition" "harness_profile_seed" {
     operating_system_family = "LINUX"
     cpu_architecture        = var.cpu_architecture
   }
-  cpu                      = local.services.api.cpu
-  memory                   = local.services.api.mem
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.task.arn
+  cpu                = local.services.api.cpu
+  memory             = local.services.api.mem
+  execution_role_arn = aws_iam_role.execution.arn
+  task_role_arn      = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
     name      = "harness-profile-seed"
@@ -340,10 +344,10 @@ resource "aws_ecs_task_definition" "boot_smoke" {
     operating_system_family = "LINUX"
     cpu_architecture        = var.cpu_architecture
   }
-  cpu                      = local.services.api.cpu
-  memory                   = local.services.api.mem
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.task.arn
+  cpu                = local.services.api.cpu
+  memory             = local.services.api.mem
+  execution_role_arn = aws_iam_role.execution.arn
+  task_role_arn      = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
     name      = "boot-smoke"
@@ -415,10 +419,10 @@ resource "aws_ecs_task_definition" "worker_boot_smoke" {
     operating_system_family = "LINUX"
     cpu_architecture        = var.cpu_architecture
   }
-  cpu                      = local.services.workers.cpu
-  memory                   = local.services.workers.mem
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.task.arn
+  cpu                = local.services.workers.cpu
+  memory             = local.services.workers.mem
+  execution_role_arn = aws_iam_role.execution.arn
+  task_role_arn      = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
     name      = "worker-boot-smoke"

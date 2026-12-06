@@ -643,7 +643,7 @@ describe('hosted SaaS cost hygiene contract', () => {
       /workers\s*=\s*\{[^}]*cpu = 512[^}]*mem = 2048[^}]*capacity_provider = "FARGATE_SPOT"/,
     );
     expect(locals).toMatch(
-      /files\s*=\s*\{[^}]*cpu = 256[^}]*mem = 1024[^}]*capacity_provider = "FARGATE_SPOT"/,
+      /files\s*=\s*\{[^}]*cpu = 512[^}]*mem = 2048[^}]*capacity_provider = "FARGATE_SPOT"/,
     );
     expect(locals).toMatch(
       /mcp\s*=\s*\{[^}]*cpu = 256[^}]*mem = 512[^}]*capacity_provider = "FARGATE"/,
@@ -651,6 +651,46 @@ describe('hosted SaaS cost hygiene contract', () => {
     expect(locals).toMatch(
       /notifications\s*=\s*\{[^}]*cpu = 256[^}]*mem = 512[^}]*capacity_provider = "FARGATE_SPOT"/,
     );
+  });
+
+  test('keeps files task memory at least 2048 MB to match WatermarkExportService video limits', async () => {
+    const locals = await Bun.file(
+      '../../../infra/tofu/hosted-saas/locals.tf',
+    ).text();
+    const watermarkService = await Bun.file(
+      '../../../apps/server/files/src/services/watermark-export/watermark-export.service.ts',
+    ).text();
+
+    const filesMemMatch = locals.match(/files\s*=\s*\{[^}]*mem = (\d+)/);
+    expect(filesMemMatch).not.toBeNull();
+    const filesMemMb = Number(filesMemMatch?.[1]);
+
+    // WatermarkExportService calibrates 512 MB / 2560x1440 video encoding (#8001)
+    // and Remotion Chromium rendering to a 2 GB container.
+    expect(watermarkService).toContain('MAX_VIDEO_BYTES = 512 * 1024 * 1024');
+    expect(watermarkService).toContain('MAX_VIDEO_PIXELS = 2560 * 1440');
+    expect(filesMemMb).toBeGreaterThanOrEqual(2048);
+  });
+
+  test('enables deletion protection on the shared production ALB', async () => {
+    const alb = await Bun.file('../../../infra/tofu/hosted-saas/alb.tf').text();
+
+    expect(alb).toContain('enable_deletion_protection = true');
+  });
+
+  test('gives files 30 GiB ephemeral disk and preserves autoscaled desired_count across deploys', async () => {
+    const services = await Bun.file(
+      '../../../infra/tofu/hosted-saas/services.tf',
+    ).text();
+    const serviceModule = await Bun.file(
+      '../../../infra/tofu/modules/service/main.tf',
+    ).text();
+
+    expect(services).toContain(
+      'ephemeral_storage_gib = each.key == "files" ? 30 : null',
+    );
+    expect(serviceModule).toContain('dynamic "ephemeral_storage"');
+    expect(serviceModule).toContain('ignore_changes = [desired_count]');
   });
 
   test('routes private subnet egress through fck-nat t4g.nano instead of a Managed NAT Gateway', async () => {
