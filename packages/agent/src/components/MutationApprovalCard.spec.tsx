@@ -85,6 +85,26 @@ describe('MutationApprovalCard', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
   });
 
+  it('shows an Instagram Reel preview without a Blocked badge', () => {
+    const card = approval();
+    card.data = {
+      ...card.data,
+      postPreviews: [
+        {
+          caption: 'This week on the channel.',
+          mediaUrls: ['https://cdn.example.com/reel.mp4'],
+          platform: 'instagram',
+        },
+      ],
+    };
+
+    render(<MutationApprovalCard action={card} onUiAction={vi.fn()} />);
+
+    const previews = screen.getByTestId('mutation-approval-previews');
+    expect(previews).toHaveTextContent('This week on the channel.');
+    expect(within(previews).queryByText('Blocked')).not.toBeInTheDocument();
+  });
+
   it('ignores malformed preview entries', () => {
     const card = approval();
     card.data = {

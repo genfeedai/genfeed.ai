@@ -78,8 +78,8 @@ export function MutationApprovalPostPreviews({
       {previews.map((preview) => (
         <PlatformPreview
           key={`${preview.platform}:${preview.credentialId ?? ''}:${preview.caption}`}
-          className="max-h-[26rem] overflow-y-auto"
           emptyMessage={translate('noPostPreview')}
+          mediaMaxHeight="22rem"
           showValidation={false}
           target={{
             author: resolvePreviewAuthor(brandScope, {

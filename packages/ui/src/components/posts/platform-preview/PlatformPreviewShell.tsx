@@ -25,7 +25,7 @@ export default function PreviewShell({
   className,
 }: PlatformPreviewShellProps) {
   const translate = useTranslations('ui.platformPreview');
-  const { statusLabel, statusTone, headerAction } =
+  const { statusLabel, statusTone, headerAction, showValidation } =
     useContext(PreviewPresentation);
   const status = getPreviewStatus(target);
   return (
@@ -46,7 +46,7 @@ export default function PreviewShell({
                 <Badge aria-hidden="true" isDot variant={statusTone} />
                 {statusLabel}
               </span>
-            ) : (
+            ) : showValidation === false && !statusLabel ? null : (
               <Badge
                 variant="outline"
                 className={statusLabel ? 'status' : status.className}

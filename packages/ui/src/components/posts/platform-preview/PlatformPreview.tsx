@@ -103,6 +103,7 @@ export default function PlatformPreview({
   statusTone,
   headerAction,
   showValidation,
+  mediaMaxHeight,
   presentation = 'full',
 }: PlatformPreviewProps) {
   const translate = useTranslations('ui.platformPreview');
@@ -200,6 +201,7 @@ export default function PlatformPreview({
           statusTone,
           headerAction,
           showValidation,
+          mediaMaxHeight,
           presentation,
         }}
       >
