@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ButtonSize,
   ButtonVariant,
   ModelLifecycle,
   RouterPriority,
@@ -55,6 +56,7 @@ import {
 } from '@ui/primitives/popover';
 import { TooltipProvider } from '@ui/primitives/tooltip';
 import { X } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { memo, useCallback, useMemo, useState } from 'react';
 
 type ModelSelectorSection = {
@@ -98,6 +100,7 @@ const ModelSelectorPopover = memo(function ModelSelectorPopover({
   isDisabled = false,
   creditsAvailable = null,
 }: ModelSelectorPopoverProps) {
+  const translate = useTranslations('ui.modelSelector');
   const values = useMemo(
     () => [
       ...new Set(
@@ -544,7 +547,7 @@ const ModelSelectorPopover = memo(function ModelSelectorPopover({
             {shouldShowManualCatalog ? (
               <div className="relative shrink-0">
                 <CommandInput
-                  placeholder="Search models…"
+                  placeholder={translate('searchPlaceholder')}
                   value={searchTerm}
                   onValueChange={(nextValue) =>
                     setPopoverState((current) => ({
@@ -552,12 +555,13 @@ const ModelSelectorPopover = memo(function ModelSelectorPopover({
                       searchTerm: nextValue,
                     }))
                   }
-                  className="h-9 py-2 pr-7 text-xs"
+                  className="h-9 py-2 pr-8 text-xs"
                 />
                 {searchTerm ? (
                   <Button
-                    ariaLabel="Clear search"
-                    variant={ButtonVariant.UNSTYLED}
+                    ariaLabel={translate('clearSearch')}
+                    variant={ButtonVariant.GHOST}
+                    size={ButtonSize.MICRO}
                     withWrapper={false}
                     onClick={() =>
                       setPopoverState((current) => ({
@@ -565,7 +569,7 @@ const ModelSelectorPopover = memo(function ModelSelectorPopover({
                         searchTerm: '',
                       }))
                     }
-                    className="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                    className="absolute top-1/2 right-1.5 -translate-y-1/2"
                   >
                     <X className="size-3.5" aria-hidden />
                   </Button>
@@ -648,19 +652,19 @@ const ModelSelectorPopover = memo(function ModelSelectorPopover({
                   <div className="flex flex-col items-center gap-2 px-3">
                     <span>
                       {shouldShowManualCatalog
-                        ? 'No models found'
-                        : 'No models available'}
+                        ? translate('noModelsFound')
+                        : translate('noModelsAvailable')}
                     </span>
                     {shouldShowManualCatalog && hasActiveFilters ? (
                       <Button
-                        ariaLabel="Clear filters"
+                        ariaLabel={translate('clearFilters')}
                         variant={ButtonVariant.GHOST}
+                        size={ButtonSize.XS}
                         withWrapper={false}
                         onClick={handleResetFilters}
-                        className="h-control-sm px-2.5 text-xs"
                         textTransform="none"
                       >
-                        Clear filters
+                        {translate('clearFilters')}
                       </Button>
                     ) : null}
                   </div>
@@ -671,17 +675,19 @@ const ModelSelectorPopover = memo(function ModelSelectorPopover({
             {showMultiSelectFooter ? (
               <div className="flex shrink-0 items-center justify-between border-t border-border bg-muted px-2.5 py-1.5 text-2xs">
                 <span className="font-medium text-muted-foreground tabular-nums">
-                  {selectedModels.length} selected
+                  {translate('selectedCount', {
+                    count: selectedModels.length,
+                  })}
                 </span>
                 <Button
-                  ariaLabel="Clear selected models"
-                  variant={ButtonVariant.UNSTYLED}
+                  ariaLabel={translate('clearSelectionAria')}
+                  variant={ButtonVariant.GHOST}
+                  size={ButtonSize.XS}
                   withWrapper={false}
                   onClick={() => onChange(name, [])}
-                  className="rounded-sm px-1.5 py-0.5 text-2xs font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                   textTransform="none"
                 >
-                  Clear
+                  {translate('clear')}
                 </Button>
               </div>
             ) : null}

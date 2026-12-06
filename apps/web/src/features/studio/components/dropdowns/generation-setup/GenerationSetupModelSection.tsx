@@ -1,6 +1,10 @@
 'use client';
 
-import { ButtonVariant, ModelLifecycle } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  ModelLifecycle,
+} from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { ModelSelectorOption } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import ModelSelectorAutoGroup from '@ui/dropdowns/model-selector/ModelSelectorAutoGroup';
@@ -55,6 +59,7 @@ export default function GenerationSetupModelSection({
   setup,
 }: GenerationSetupModelSectionProps) {
   const translate = useTranslations('agent.generationSetup');
+  const translateModelSelector = useTranslations('ui.modelSelector');
   const [search, setSearch] = useState('');
   // The one open flyout: the Legacy row's value or a family row's value.
   const [openFlyoutValue, setOpenFlyoutValue] = useState<string | null>(null);
@@ -163,7 +168,7 @@ export default function GenerationSetupModelSection({
         <div className="relative shrink-0">
           <CommandInput
             aria-label={translate('searchModels')}
-            className="h-9 py-2 pr-7 text-xs"
+            className="h-9 py-2 pr-8 text-xs"
             placeholder={translate('searchModelsPlaceholder')}
             value={search}
             onValueChange={(value) => {
@@ -173,13 +178,14 @@ export default function GenerationSetupModelSection({
           />
           {search ? (
             <Button
-              ariaLabel="Clear search"
-              className="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              ariaLabel={translateModelSelector('clearSearch')}
+              className="absolute top-1/2 right-1.5 -translate-y-1/2"
               onClick={() => {
                 setSearch('');
                 setOpenFlyoutValue(null);
               }}
-              variant={ButtonVariant.UNSTYLED}
+              size={ButtonSize.MICRO}
+              variant={ButtonVariant.GHOST}
               withWrapper={false}
             >
               <X aria-hidden className="size-3.5" />

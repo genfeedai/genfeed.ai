@@ -21,12 +21,7 @@ const ModelSelectorCostBadge = memo(function ModelSelectorCostBadge({
 
   if (costLabel) {
     return (
-      <span
-        aria-label={costLabel}
-        className={badgeClassName}
-        role="img"
-        title={costLabel}
-      >
+      <span aria-label={costLabel} className={badgeClassName} role="img">
         {display.symbol}
       </span>
     );

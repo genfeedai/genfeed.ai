@@ -83,7 +83,6 @@ describe('ModelSelectorTrigger', () => {
     const button = screen.getByRole('button');
     const costBadge = within(button).getByText('$$$');
 
-    expect(costBadge).toHaveAttribute('title', '17 credits');
     expect(costBadge).toHaveAttribute('aria-label', '17 credits');
     expect(button).toHaveAttribute('title', 'Imagen 3 · 17 credits');
   });
