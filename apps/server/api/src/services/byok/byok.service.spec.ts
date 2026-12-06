@@ -315,7 +315,11 @@ describe('ByokService Voyager validation', () => {
     ).resolves.toEqual({ isValid: true });
     expect(httpService.get).toHaveBeenCalledWith(
       'https://api.voyager.so/v1/account',
-      { headers: { Authorization: 'Bearer voyager-key' }, timeout: 15_000 },
+      {
+        headers: { Authorization: 'Bearer voyager-key' },
+        maxRedirects: 0,
+        timeout: 15_000,
+      },
     );
   });
 
