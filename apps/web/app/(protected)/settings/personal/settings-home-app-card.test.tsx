@@ -106,9 +106,7 @@ describe('SettingsHomeAppCard', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
     expect(state.setHomeAppId).toHaveBeenCalledWith('agent');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Default (Agent)' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Default (Agent)' }));
     expect(state.setHomeAppId).toHaveBeenLastCalledWith(null);
   });
 
