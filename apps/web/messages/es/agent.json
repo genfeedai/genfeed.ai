@@ -739,5 +739,63 @@
     "kitRevision": "revisión {revision} del kit de marca",
     "rules": "{count, plural, one {regla} other {reglas}} {list}",
     "referenceUsed": "referencia {id}"
+  },
+  "brandHub": {
+    "activeBrandFallback": "Marca activa",
+    "brandKitDescription": "La voz, la memoria de marca y los canales conectados se adjuntan automáticamente a los turnos locales de ACP y en la nube mediante el servidor MCP de Genfeed.",
+    "brandKitSynced": "Brand Kit sincronizado",
+    "emptyThreads": "Empieza con un prompt a la izquierda: los visuales, reels e hilos generados aparecerán aquí automáticamente.",
+    "localFolderDescription": "Vincula una carpeta local en Genfeed Desktop para que tu agente ACP pueda leer material, editar guiones y guardar renders junto a tus activos en la nube.",
+    "localFolderTitle": "Carpeta local del proyecto",
+    "openFolder": "Abrir carpeta del proyecto",
+    "readWrite": "Lectura / Escritura",
+    "recentThreads": "Hilos recientes",
+    "switchFolder": "Cambiar carpeta",
+    "title": "Proyecto de marca"
+  },
+  "acpPermission": {
+    "allowOnce": "Permitir una vez",
+    "allowedInWorkspace": "Permitido en el espacio: {title}",
+    "allowedOnce": "Permitido una vez: {title}",
+    "alwaysInWorkspace": "Siempre en el espacio",
+    "decline": "Rechazar",
+    "declined": "Rechazado: {title}",
+    "title": "¿Permitir comando local?"
+  },
+  "desktopRuntimeBar": {
+    "defaultModel": "Modelo predeterminado",
+    "localModelAria": "Modelo local",
+    "zeroCredits": "$0 créditos"
+  },
+  "variations": {
+    "board": "Tablero",
+    "copied": "Copiado",
+    "copy": "Copiar",
+    "emptyDescription": "Genera visuales, hilos o clips en el chat para comparar variaciones lado a lado aquí.",
+    "emptyTitle": "El tablero de variaciones está listo",
+    "filterAll": "Todo",
+    "filterAria": "Filtrar resultados por formato",
+    "filterAudio": "Audio",
+    "filterCopy": "Texto",
+    "filterLabelWithCount": "{label} ({count})",
+    "filterVideo": "Video",
+    "filterVisual": "Visuales",
+    "nextOutput": "Siguiente resultado ({current}/{total})",
+    "nextVariation": "Siguiente variación",
+    "pick": "Elegir",
+    "pickWinner": "Elegir ganador",
+    "previousVariation": "Variación anterior",
+    "refine": "Refinar",
+    "refineInChat": "Refinar en el chat",
+    "starVariation": "Destacar variación",
+    "starredCount": "{count} destacadas",
+    "studio": "Studio",
+    "unstarVariation": "Quitar destacado",
+    "variantCount": "{count, plural, one {# variación} other {# variaciones}}",
+    "variantFallback": "Variante {number}",
+    "version": "v{version}",
+    "versionAndCount": "v{version} · {count}",
+    "winner": "Ganador",
+    "winnerPicked": "Ganador elegido"
   }
 }

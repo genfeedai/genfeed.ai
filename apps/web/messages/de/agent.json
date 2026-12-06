@@ -739,5 +739,63 @@
     "kitRevision": "Markenkit-Revision {revision}",
     "rules": "{count, plural, one {Regel} other {Regeln}} {list}",
     "referenceUsed": "Referenz {id}"
+  },
+  "brandHub": {
+    "activeBrandFallback": "Aktive Marke",
+    "brandKitDescription": "Stimme, Markenwissen und verbundene Kanäle werden über den Genfeed-MCP-Server automatisch an lokale ACP- und Cloud-Durchläufe angehängt.",
+    "brandKitSynced": "Brand Kit synchronisiert",
+    "emptyThreads": "Starte links einen Prompt — generierte Bilder, Reels und Threads erscheinen hier automatisch.",
+    "localFolderDescription": "Verknüpfe einen lokalen Ordner in Genfeed Desktop, damit dein ACP-Agent Aufnahmen lesen, Skripte bearbeiten und Renderings neben deinen Cloud-Assets speichern kann.",
+    "localFolderTitle": "Lokaler Projektordner",
+    "openFolder": "Projektordner öffnen",
+    "readWrite": "Lesen / Schreiben",
+    "recentThreads": "Letzte Threads",
+    "switchFolder": "Ordner wechseln",
+    "title": "Markenprojekt"
+  },
+  "acpPermission": {
+    "allowOnce": "Einmal erlauben",
+    "allowedInWorkspace": "Im Arbeitsbereich erlaubt: {title}",
+    "allowedOnce": "Einmal erlaubt: {title}",
+    "alwaysInWorkspace": "Immer im Arbeitsbereich",
+    "decline": "Ablehnen",
+    "declined": "Abgelehnt: {title}",
+    "title": "Lokalen Befehl erlauben?"
+  },
+  "desktopRuntimeBar": {
+    "defaultModel": "Standardmodell",
+    "localModelAria": "Lokales Modell",
+    "zeroCredits": "0 $ Credits"
+  },
+  "variations": {
+    "board": "Board",
+    "copied": "Kopiert",
+    "copy": "Kopieren",
+    "emptyDescription": "Erstelle Bilder, Threads oder Clips im Chat, um Varianten hier nebeneinander zu vergleichen.",
+    "emptyTitle": "Varianten-Board ist bereit",
+    "filterAll": "Alle",
+    "filterAria": "Ausgaben nach Format filtern",
+    "filterAudio": "Audio",
+    "filterCopy": "Text",
+    "filterLabelWithCount": "{label} ({count})",
+    "filterVideo": "Video",
+    "filterVisual": "Bilder",
+    "nextOutput": "Nächste Ausgabe ({current}/{total})",
+    "nextVariation": "Nächste Variante",
+    "pick": "Wählen",
+    "pickWinner": "Favorit wählen",
+    "previousVariation": "Vorherige Variante",
+    "refine": "Verfeinern",
+    "refineInChat": "Im Chat verfeinern",
+    "starVariation": "Variante markieren",
+    "starredCount": "{count} markiert",
+    "studio": "Studio",
+    "unstarVariation": "Markierung entfernen",
+    "variantCount": "{count, plural, one {# Variante} other {# Varianten}}",
+    "variantFallback": "Variante {number}",
+    "version": "v{version}",
+    "versionAndCount": "v{version} · {count}",
+    "winner": "Favorit",
+    "winnerPicked": "Favorit gewählt"
   }
 }

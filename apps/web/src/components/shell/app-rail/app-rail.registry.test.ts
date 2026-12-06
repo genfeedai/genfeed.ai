@@ -31,12 +31,12 @@ describe('app rail registry', () => {
 
   it('keeps the core loop and the launcher apps in the contracted order (#5502)', () => {
     expect(APP_RAIL_REGISTRY.map((app) => app.id)).toEqual([
+      'agent',
       'workspace',
       'discovery',
       'library',
       'publishing',
       'analytics',
-      'agent',
       'playground',
       'storyboard',
       'turbo',

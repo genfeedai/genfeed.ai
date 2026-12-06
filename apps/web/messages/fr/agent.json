@@ -739,5 +739,63 @@
     "kitRevision": "révision {revision} du kit de marque",
     "rules": "{count, plural, one {règle} other {règles}} {list}",
     "referenceUsed": "référence {id}"
+  },
+  "brandHub": {
+    "activeBrandFallback": "Marque active",
+    "brandKitDescription": "La voix, la mémoire de marque et les canaux connectés sont automatiquement joints aux tours ACP locaux et cloud via le serveur MCP Genfeed.",
+    "brandKitSynced": "Brand Kit synchronisé",
+    "emptyThreads": "Lancez un prompt à gauche — les visuels, reels et fils générés apparaîtront ici automatiquement.",
+    "localFolderDescription": "Reliez un dossier local dans Genfeed Desktop afin que votre agent ACP puisse lire vos rushs, éditer des scripts et enregistrer des rendus aux côtés de vos actifs cloud.",
+    "localFolderTitle": "Dossier projet local",
+    "openFolder": "Ouvrir le dossier projet",
+    "readWrite": "Lecture / Écriture",
+    "recentThreads": "Fils récents",
+    "switchFolder": "Changer de dossier",
+    "title": "Projet de marque"
+  },
+  "acpPermission": {
+    "allowOnce": "Autoriser une fois",
+    "allowedInWorkspace": "Autorisé dans l’espace : {title}",
+    "allowedOnce": "Autorisé une fois : {title}",
+    "alwaysInWorkspace": "Toujours dans l’espace",
+    "decline": "Refuser",
+    "declined": "Refusé : {title}",
+    "title": "Autoriser la commande locale ?"
+  },
+  "desktopRuntimeBar": {
+    "defaultModel": "Modèle par défaut",
+    "localModelAria": "Modèle local",
+    "zeroCredits": "0 $ crédits"
+  },
+  "variations": {
+    "board": "Tableau",
+    "copied": "Copié",
+    "copy": "Copier",
+    "emptyDescription": "Générez des visuels, des fils ou des clips dans le chat pour comparer les variantes côte à côte ici.",
+    "emptyTitle": "Le tableau des variantes est prêt",
+    "filterAll": "Tout",
+    "filterAria": "Filtrer les sorties par format",
+    "filterAudio": "Audio",
+    "filterCopy": "Texte",
+    "filterLabelWithCount": "{label} ({count})",
+    "filterVideo": "Vidéo",
+    "filterVisual": "Visuels",
+    "nextOutput": "Sortie suivante ({current}/{total})",
+    "nextVariation": "Variante suivante",
+    "pick": "Choisir",
+    "pickWinner": "Choisir gagnant",
+    "previousVariation": "Variante précédente",
+    "refine": "Affiner",
+    "refineInChat": "Affiner dans le chat",
+    "starVariation": "Mettre en favori",
+    "starredCount": "{count} en favoris",
+    "studio": "Studio",
+    "unstarVariation": "Retirer des favoris",
+    "variantCount": "{count, plural, one {# variante} other {# variantes}}",
+    "variantFallback": "Variante {number}",
+    "version": "v{version}",
+    "versionAndCount": "v{version} · {count}",
+    "winner": "Gagnant",
+    "winnerPicked": "Gagnant choisi"
   }
 }

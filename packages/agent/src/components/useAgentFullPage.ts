@@ -31,7 +31,14 @@ import {
 } from '@genfeedai/agent/utils/plan-thread-switch-fetches';
 import { isRenderableThreadId } from '@genfeedai/agent/utils/thread-id.util';
 import { AgentThreadStatus, type MemberRole } from '@genfeedai/contracts';
-import { Calendar, ChartColumn, ClipboardCheck } from 'lucide-react';
+import {
+  BarChart3,
+  Calendar,
+  Clapperboard,
+  ImagePlus,
+  PenLine,
+  Repeat2,
+} from 'lucide-react';
 import {
   createElement,
   useCallback,
@@ -44,23 +51,54 @@ import {
 
 const DEFAULT_AGENT_ACTIONS: SuggestedAction[] = [
   {
-    icon: createElement(Calendar, { className: 'size-5 text-foreground/50' }),
+    description:
+      'Turn an idea, release, or trend into a hook-led thread in your brand voice.',
+    icon: createElement(PenLine, { className: 'size-5 text-foreground/60' }),
+    label: 'Draft launch thread',
+    prompt:
+      'Draft a high-performing 4-part thread in my brand voice with 2 hook variations',
+  },
+  {
+    description:
+      'Generate on-brand campaign images, thumbnails, or carousels alongside copy.',
+    icon: createElement(ImagePlus, { className: 'size-5 text-foreground/60' }),
+    label: 'Create hero visuals',
+    prompt:
+      'Generate 2 distinct campaign visual concepts and draft matching copy for my brand',
+  },
+  {
+    description:
+      'Clip footage from your workspace or script a 30s vertical 9:16 reel with hooks.',
+    icon: createElement(Clapperboard, {
+      className: 'size-5 text-foreground/60',
+    }),
+    label: 'Cut 9:16 reel',
+    prompt:
+      'Help me script or clip a 30-second 9:16 vertical launch reel with punchy captions',
+  },
+  {
+    description:
+      'Build a 5-day cross-channel schedule from recent drafts and trending angles.',
+    icon: createElement(Calendar, { className: 'size-5 text-foreground/60' }),
     label: 'Plan this week',
-    prompt: 'Help me plan this week of content',
+    prompt:
+      'Help me plan this week of content and review what drafts need attention',
   },
   {
-    icon: createElement(ClipboardCheck, {
-      className: 'size-5 text-foreground/50',
-    }),
-    label: 'Review queue',
-    prompt: 'Show me what needs review',
+    description:
+      'Turn a YouTube video, article, or URL into 3 hooks, a LinkedIn post, and visuals.',
+    icon: createElement(Repeat2, { className: 'size-5 text-foreground/60' }),
+    label: 'Repurpose a URL',
+    prompt:
+      'Repurpose a link or video into 3 social variations across X, LinkedIn, and short-form video',
   },
   {
-    icon: createElement(ChartColumn, {
-      className: 'size-5 text-foreground/50',
-    }),
-    label: 'Check performance',
-    prompt: 'Summarize my recent content performance',
+    description:
+      'Compare top performers from the last 14 days and propose 3 winning follow-up angles.',
+    icon: createElement(BarChart3, { className: 'size-5 text-foreground/60' }),
+    label: 'Audit recent posts',
+    prompt:
+      'Review our recent top-performing posts and propose 3 high-leverage follow-up angles',
   },
 ];
 
@@ -560,6 +598,12 @@ export function useAgentFullPage({
               contextVersion: thread.contextVersion,
               id: threadId,
               organizationId: thread.organizationId,
+              ...(thread.requestedModel !== undefined
+                ? { requestedModel: thread.requestedModel }
+                : {}),
+              ...(thread.runtimeKey !== undefined
+                ? { runtimeKey: thread.runtimeKey }
+                : {}),
               source: thread.source,
               status: thread.status,
               title:
@@ -590,6 +634,43 @@ export function useAgentFullPage({
               parseWorkspacePlanningTaskId(thread.source),
             );
             setThreadPrompt(threadId, thread.systemPrompt ?? undefined);
+            if (
+              thread.runtimeKey !== undefined ||
+              thread.requestedModel !== undefined
+            ) {
+              const now = new Date().toISOString();
+              const listedThread = useAgentChatStore
+                .getState()
+                .threads.find((item) => item.id === threadId);
+              if (listedThread) {
+                updateThread(threadId, {
+                  ...(thread.requestedModel !== undefined
+                    ? { requestedModel: thread.requestedModel }
+                    : {}),
+                  ...(thread.runtimeKey !== undefined
+                    ? { runtimeKey: thread.runtimeKey }
+                    : {}),
+                });
+              } else {
+                upsertThread({
+                  brandId: thread.brandId,
+                  contextVersion: thread.contextVersion,
+                  createdAt: thread.createdAt ?? now,
+                  id: threadId,
+                  organizationId: thread.organizationId,
+                  ...(thread.requestedModel !== undefined
+                    ? { requestedModel: thread.requestedModel }
+                    : {}),
+                  ...(thread.runtimeKey !== undefined
+                    ? { runtimeKey: thread.runtimeKey }
+                    : {}),
+                  source: thread.source,
+                  status: thread.status,
+                  title: thread.title ?? 'Current chat',
+                  updatedAt: thread.updatedAt ?? thread.createdAt ?? now,
+                });
+              }
+            }
           })
           .catch(reportLoadFailure);
       }
@@ -626,6 +707,7 @@ export function useAgentFullPage({
     setRunStartedAt,
     setThreadPrompt,
     setWorkEvents,
+    updateThread,
     upsertThread,
     resetStreamState,
     resetActiveConversationState,

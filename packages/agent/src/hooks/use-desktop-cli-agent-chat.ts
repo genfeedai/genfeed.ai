@@ -1,6 +1,7 @@
 'use client';
 
 import type { SendStreamMessageOptions } from '@genfeedai/agent/hooks/agent-chat-stream.types';
+import { resolveDefaultDesktopRuntimeKey } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useDesktopLocalTools } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
@@ -13,6 +14,7 @@ import {
 } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import {
+  cancelDesktopCliAgentTurnForRun,
   type DesktopCliAgentTurnHandleRef,
   runDesktopCliAgentTurn,
 } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
@@ -65,9 +67,14 @@ export function useDesktopCliAgentChat(): DesktopCliAgentChat {
 
   const translate = useTranslations('agent.localCliRuntime');
   const hasDesktopBridge = getGenfeedDesktopBridge() !== null;
+  const effectiveDraftRuntimeKey =
+    draftRuntimeKey ??
+    (hasDesktopBridge && !activeThreadId
+      ? resolveDefaultDesktopRuntimeKey(desktopTools, isDetectionResolved)
+      : null);
   const bindingParams = {
     activeThreadId,
-    draftRuntimeKey,
+    draftRuntimeKey: effectiveDraftRuntimeKey,
     hasDesktopBridge,
     thread: { runtimeKey: activeThreadRuntimeKey },
   };
@@ -119,18 +126,19 @@ export function useDesktopCliAgentChat(): DesktopCliAgentChat {
   );
 
   const cancelActiveTurn = useCallback((): boolean => {
+    const visibleState = useAgentChatStore.getState();
+    const visibleRunId = selectActiveRun(visibleState).runId;
     const activeTurn = activeTurnRef.current;
     if (!activeTurn) {
-      return false;
+      return cancelDesktopCliAgentTurnForRun(visibleRunId);
     }
 
-    const visibleState = useAgentChatStore.getState();
     const visibleThreadId = visibleState.activeThreadId;
     if (
-      selectActiveRun(visibleState).runId !== activeTurn.runId &&
+      visibleRunId !== activeTurn.runId &&
       visibleThreadId !== activeTurn.threadId
     ) {
-      return false;
+      return cancelDesktopCliAgentTurnForRun(visibleRunId);
     }
 
     void activeTurn.bridge.agentRuntime

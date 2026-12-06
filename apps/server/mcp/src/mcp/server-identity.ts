@@ -1,5 +1,6 @@
 import {
   BRIEF_AGENT_INSTRUCTION,
+  GENFEED_CONTENT_AGENT_MISSION,
   WHAT_WORKED_AGENT_INSTRUCTION,
 } from '@genfeedai/contracts/constants';
 import type { McpAccessMode } from '@genfeedai/mcp-kit';
@@ -21,6 +22,7 @@ export const MCP_SERVER_DESCRIPTION =
 export const MCP_SERVER_INSTRUCTIONS = [
   'Genfeed is an AI content OS for brands.',
   "Before you write or save copy, call get_context(action=brand_context) with brandId, contentType and platform and follow the brand's writing rules for that copy, or let generate_text(action=content) write it.",
+  GENFEED_CONTENT_AGENT_MISSION,
   'Call get_context(action=account) first: if profile.isOnboardingCompleted is false, the user just signed up, so run setup_brand(action=onboard) with them before generating anything.',
   'Call get_context(action=brands) and work inside the brand the user means.',
   "When get_context(action=organizations) lists several organizations with ids, the user connected all of them: every other tool call must pass organization (name, slug or id) with that organization's brandId, and a call that names none is refused with the list. A connection that lists one organization stays in it.",
