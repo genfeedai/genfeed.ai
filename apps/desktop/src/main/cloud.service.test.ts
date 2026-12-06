@@ -437,6 +437,40 @@ describe('DesktopCloudService agent threads', () => {
     globalThis.fetch = originalFetch;
   });
 
+  it('reads the cards the server kept for a local turn', async () => {
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return new Response(
+        JSON.stringify({
+          uiActions: [{ id: 'card-1', type: 'ingredient_card' }],
+        }),
+        { headers: { 'content-type': 'application/json' }, status: 200 },
+      );
+    }) as typeof fetch;
+
+    const service = new DesktopCloudService(environment, () => session);
+
+    expect(await service.getLocalTurnCards('thread-1', 'turn-1')).toEqual([
+      { id: 'card-1', type: 'ingredient_card' },
+    ]);
+    expect(urls).toEqual([
+      'https://api.genfeed.ai/v1/agent-tools/local-turns/thread-1/turn-1/cards',
+    ]);
+  });
+
+  it('reads no cards when the answer has none', async () => {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({}), {
+        headers: { 'content-type': 'application/json' },
+        status: 200,
+      })) as typeof fetch;
+
+    const service = new DesktopCloudService(environment, () => session);
+
+    expect(await service.getLocalTurnCards('thread-1', 'turn-1')).toEqual([]);
+  });
+
   it('creates CLI runtime threads and appends external turns', async () => {
     const requests: Array<{ body?: unknown; method?: string; url: string }> =
       [];

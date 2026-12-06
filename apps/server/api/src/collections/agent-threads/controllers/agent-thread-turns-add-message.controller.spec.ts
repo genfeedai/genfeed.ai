@@ -50,6 +50,7 @@ function buildController(accessLevel: AgentThreadAccessLevel) {
     } as unknown as AgentMessagesService,
     {} as UsersService,
     { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    {} as never,
   );
 }
 

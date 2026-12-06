@@ -4,6 +4,7 @@ import { PlatformSettingsService } from '@api/collections/platform-settings/serv
 import { UsersService } from '@api/collections/users/services/users.service';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { AgentScopeContextService } from '@api/index';
+import { AgentLocalTurnService } from '@api/services/agent-orchestrator/agent-local-turn.service';
 import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
 import { AgentToolsController } from '@api/services/agent-orchestrator/agent-tools.controller';
 import { AgentUntrustedContentGateService } from '@api/services/agent-orchestrator/agent-untrusted-content-gate.service';
@@ -60,6 +61,7 @@ describe('authenticated MCP result classification with actual gate and audit map
       providers: [
         AgentUntrustedContentGateService,
         AgentUntrustedContentAuditsService,
+        { provide: AgentLocalTurnService, useValue: {} },
         { provide: AgentToolExecutorService, useValue: { executeTool } },
         { provide: UsersService, useValue: { findOne: vi.fn() } },
         {

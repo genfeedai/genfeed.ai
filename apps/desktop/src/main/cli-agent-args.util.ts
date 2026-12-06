@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  AGENT_LOCAL_TURN_THREAD_HEADER,
+  AGENT_LOCAL_TURN_TURN_HEADER,
+} from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import {
   CODEX_IGNORE_USER_CONFIG_FLAG,
   GENFEED_MCP_SERVER_NAME,
   GENFEED_MCP_TOKEN_ENV_VAR,
@@ -40,7 +44,21 @@ export function buildClaudeCliArgs(input: ClaudeCliArgsInput): string[] {
   ];
 }
 
+/** The thread and turn the Genfeed MCP calls of one local turn belong to. */
+export interface LocalTurnIds {
+  threadId: string;
+  turnId: string;
+}
+
+function localTurnHeaders(localTurn: LocalTurnIds): Record<string, string> {
+  return {
+    [AGENT_LOCAL_TURN_THREAD_HEADER]: localTurn.threadId,
+    [AGENT_LOCAL_TURN_TURN_HEADER]: localTurn.turnId,
+  };
+}
+
 export interface CodexCliArgsInput {
+  localTurn: LocalTurnIds;
   mcpEndpoint: string;
   /** A model the user's Codex can run; omitted, the CLI decides. */
   model?: string | null;
@@ -104,6 +122,11 @@ export function buildCodexCliArgs(input: CodexCliArgsInput): string[] {
     `${server}.url=${toTomlString(input.mcpEndpoint)}`,
     '-c',
     `${server}.bearer_token_env_var=${toTomlString(GENFEED_MCP_TOKEN_ENV_VAR)}`,
+    // The server keeps the cards of each tool call for this thread and turn.
+    '-c',
+    `${server}.http_headers={${Object.entries(localTurnHeaders(input.localTurn))
+      .map(([name, value]) => `${toTomlString(name)}=${toTomlString(value)}`)
+      .join(',')}}`,
     // Codex releases before native Streamable HTTP support need the rmcp client.
     '-c',
     'experimental_use_rmcp_client=true',
@@ -126,6 +149,7 @@ export interface ClaudeMcpConfigFile {
  */
 export async function writeClaudeMcpConfig(params: {
   directory: string;
+  localTurn: LocalTurnIds;
   mcpEndpoint: string;
   token: string;
   turnId: string;
@@ -137,7 +161,10 @@ export async function writeClaudeMcpConfig(params: {
   const config = {
     mcpServers: {
       [GENFEED_MCP_SERVER_NAME]: {
-        headers: { Authorization: `Bearer ${params.token}` },
+        headers: {
+          Authorization: `Bearer ${params.token}`,
+          ...localTurnHeaders(params.localTurn),
+        },
         type: 'http',
         url: params.mcpEndpoint,
       },
