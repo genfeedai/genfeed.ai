@@ -162,11 +162,13 @@ describe('Pagination', () => {
     );
   });
 
-  it('removes disabled previous and next controls from keyboard tab order and link navigation', () => {
+  it('removes disabled previous and next controls from keyboard tab order while keeping link semantics', () => {
     const { rerender } = render(<Pagination currentPage={1} totalPages={3} />);
 
-    const prevOnFirst = screen.getByLabelText('Go to previous page');
-    const nextOnFirst = screen.getByLabelText('Go to next page');
+    const prevOnFirst = screen.getByRole('link', {
+      name: 'Go to previous page',
+    });
+    const nextOnFirst = screen.getByRole('link', { name: 'Go to next page' });
     expect(prevOnFirst).toHaveAttribute('aria-disabled', 'true');
     expect(prevOnFirst).toHaveAttribute('tabindex', '-1');
     expect(prevOnFirst).not.toHaveAttribute('href');
@@ -174,8 +176,10 @@ describe('Pagination', () => {
     expect(nextOnFirst).not.toHaveAttribute('aria-disabled');
 
     rerender(<Pagination currentPage={3} totalPages={3} />);
-    const prevOnLast = screen.getByLabelText('Go to previous page');
-    const nextOnLast = screen.getByLabelText('Go to next page');
+    const prevOnLast = screen.getByRole('link', {
+      name: 'Go to previous page',
+    });
+    const nextOnLast = screen.getByRole('link', { name: 'Go to next page' });
     expect(prevOnLast).toHaveAttribute('href', '?page=2');
     expect(nextOnLast).toHaveAttribute('aria-disabled', 'true');
     expect(nextOnLast).toHaveAttribute('tabindex', '-1');

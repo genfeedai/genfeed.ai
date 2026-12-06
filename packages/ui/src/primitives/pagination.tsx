@@ -34,7 +34,9 @@ type PaginationLinkProps = {
 
 const PaginationLink = ({
   className,
+  href,
   isActive,
+  role,
   size = ButtonSize.ICON,
   ...props
 }: PaginationLinkProps) => (
@@ -47,6 +49,8 @@ const PaginationLink = ({
       }),
       className,
     )}
+    href={href}
+    role={role ?? (href === undefined ? 'link' : undefined)}
     {...props}
   />
 );
