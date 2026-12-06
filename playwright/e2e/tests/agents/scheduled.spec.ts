@@ -2,7 +2,9 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
   mockAutomationData,
+  mockScheduledConversations,
   mockScheduledWorkflows,
+  type ScheduledConversationMock,
   type ScheduledWorkflowMock,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
@@ -36,6 +38,24 @@ function scheduledWorkflows(): ScheduledWorkflowMock[] {
   ];
 }
 
+function scheduledConversations(): ScheduledConversationMock[] {
+  return [
+    {
+      agentType: 'general',
+      id: 'conversation-plan',
+      isEnabled: true,
+      label: 'Weekly content plan',
+      lastRunAt: new Date(Date.now() - 24 * HOUR_MS).toISOString(),
+      lastStatus: 'completed',
+      nextRunAt: new Date(Date.now() + 48 * HOUR_MS).toISOString(),
+      prompt: "Plan this week's content",
+      schedule: '0 18 * * 0',
+      threadId: 'thread-plan',
+      timezone: 'UTC',
+    },
+  ];
+}
+
 test.describe('Scheduled', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
@@ -44,6 +64,10 @@ test.describe('Scheduled', () => {
     });
     await mockAutomationData(authenticatedPage);
     await mockScheduledWorkflows(authenticatedPage, scheduledWorkflows());
+    await mockScheduledConversations(
+      authenticatedPage,
+      scheduledConversations(),
+    );
   });
 
   test('lists scheduled workflows and agents with their cadence and status', async ({
@@ -72,6 +96,55 @@ test.describe('Scheduled', () => {
       .getByRole('row')
       .filter({ hasText: 'Growth Autopilot' });
     await expect(agent).toContainText('Every day');
+  });
+
+  test('lists a scheduled conversation and opens its thread from the side panel', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.SCHEDULED));
+
+    const row = authenticatedPage
+      .getByRole('row')
+      .filter({ hasText: 'Weekly content plan' });
+    await expect(row).toContainText('Sundays at 6:00 PM');
+    await expect(row).toContainText('Conversation');
+
+    await row.getByRole('cell').first().click();
+    const sidebar = authenticatedPage.getByRole('complementary', {
+      name: 'Side panel',
+    });
+    await expect(
+      sidebar.getByRole('link', { exact: true, name: 'Open conversation' }),
+    ).toHaveAttribute('href', brandPath('/agent/thread-plan'));
+  });
+
+  test('schedules a new conversation from the header', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.SCHEDULED));
+
+    await authenticatedPage
+      .getByRole('button', { name: 'Schedule a conversation' })
+      .click();
+    const dialog = authenticatedPage.getByRole('dialog');
+    await dialog.getByLabel('Name').fill('Friday recap');
+    await dialog.getByLabel('Message').fill('Recap the week for the brand');
+
+    const create = authenticatedPage.waitForRequest(
+      (request) =>
+        request.method() === 'POST' &&
+        request.url().includes('/scheduled-conversations'),
+    );
+    await dialog.getByRole('button', { name: 'Save' }).click();
+
+    expect((await create).postDataJSON()).toMatchObject({
+      label: 'Friday recap',
+      prompt: 'Recap the week for the brand',
+      schedule: '0 18 * * 0',
+    });
+    await expect(
+      authenticatedPage.getByRole('row').filter({ hasText: 'Friday recap' }),
+    ).toBeVisible();
   });
 
   test('opens a schedule in the side panel with a link to the workflow', async ({

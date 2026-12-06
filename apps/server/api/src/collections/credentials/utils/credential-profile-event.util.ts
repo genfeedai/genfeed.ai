@@ -1,5 +1,9 @@
-import { CREDENTIAL_PROFILE_SYNCED_EVENT } from '@api/collections/credentials/constants/credential-events.constants';
+import {
+  CREDENTIAL_CONNECTED_EVENT,
+  CREDENTIAL_PROFILE_SYNCED_EVENT,
+} from '@api/collections/credentials/constants/credential-events.constants';
 import type {
+  CredentialConnectedEvent,
   CredentialDocument,
   CredentialProfileSyncedEvent,
   ExternalCredentialProfile,
@@ -15,7 +19,7 @@ import type { EventEmitter2 } from '@nestjs/event-emitter';
  * the S3 upload off the OAuth callback. Credentials without a brand, owner, or
  * any profile media have nothing to offer and emit nothing.
  */
-export function emitCredentialProfileSynced(
+function emitCredentialProfileSynced(
   eventEmitter: EventEmitter2,
   credential: CredentialDocument,
   profile: ExternalCredentialProfile,
@@ -39,4 +43,37 @@ export function emitCredentialProfileSynced(
   };
 
   eventEmitter.emit(CREDENTIAL_PROFILE_SYNCED_EVENT, event);
+}
+
+/**
+ * Tell the rest of the API a brand now has a connected account, so work that
+ * only makes sense with a channel (analytics sync, winner promotion) can start
+ * on its own. Listeners are not awaited, so the OAuth callback never waits on
+ * them. A credential without a brand, organization or owner emits nothing.
+ */
+function emitCredentialConnected(
+  eventEmitter: EventEmitter2,
+  credential: CredentialDocument,
+): void {
+  const { brandId, organizationId, platform, userId } = credential;
+  if (!brandId || !organizationId || !userId) return;
+
+  const event: CredentialConnectedEvent = {
+    brandId,
+    credentialId: credential.id,
+    organizationId,
+    platform: fromPrismaCredentialPlatform(platform) ?? String(platform),
+    userId,
+  };
+  eventEmitter.emit(CREDENTIAL_CONNECTED_EVENT, event);
+}
+
+/** Everything the rest of the API hears when a connect settles an account. */
+export function emitCredentialConnectionSettled(
+  eventEmitter: EventEmitter2,
+  credential: CredentialDocument,
+  profile: ExternalCredentialProfile,
+): void {
+  emitCredentialConnected(eventEmitter, credential);
+  emitCredentialProfileSynced(eventEmitter, credential, profile);
 }

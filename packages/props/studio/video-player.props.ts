@@ -1,5 +1,14 @@
 import type { RefObject, VideoHTMLAttributes } from 'react';
 
+export interface VideoPlayerConfig {
+  controls?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+  playsInline?: boolean;
+  autoPlay?: boolean;
+  preload?: 'none' | 'metadata' | 'auto';
+}
+
 export interface VideoPlayerProps {
   ariaLabel?: string;
   isActive?: boolean;
@@ -12,24 +21,20 @@ export interface VideoPlayerProps {
   src?: string;
   thumbnail?: string;
   className?: string;
-  priority?: boolean;
   onLoad?: () => void;
   onPlaybackError?: (error: unknown) => void;
-  config?: {
-    controls: boolean;
-    muted: boolean;
-    loop: boolean;
-    playsInline: boolean;
-    autoPlay?: boolean;
-    preload: 'none' | 'metadata' | 'auto';
-  };
+  config?: VideoPlayerConfig;
 }
 
 export interface VideoPlayerControlsProps {
-  videoRef: RefObject<HTMLVideoElement | null>;
-  isPlaying: boolean;
-  isMuted: boolean;
   currentTime: number;
   duration: number;
-  onPlaybackError: (error: unknown) => void;
+  isDisabled?: boolean;
+  isFullscreen: boolean;
+  isMuted: boolean;
+  isPlaying: boolean;
+  onSeek: (time: number) => void;
+  onToggleFullscreen: () => void;
+  onToggleMute: () => void;
+  onTogglePlay: () => void;
 }

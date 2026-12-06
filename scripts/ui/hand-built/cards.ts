@@ -14,7 +14,7 @@
  *    that is missing becomes a prop on Card, not a class at the call site.
  *  - `hand-built-stat`: a big bold dynamic number (text-2xl and up) sitting
  *    next to a small label (a `dt`, a text-xs/2xs/sm element or a small
- *    `Text`). Use `@ui/cards/metric-card/MetricCard`, which renders the value
+ *    `Text`). Use `@ui/card/metric-card/MetricCard`, which renders the value
  *    first and the label under it (`appearance="inset"` inside a card).
  *    Marketing and mobile apps own their own display type and are skipped.
  *

@@ -91,6 +91,7 @@ const ANALYSIS_REQUEST_PROPERTIES = {
   highlightModel: STRING_SCHEMA,
   language: STRING_SCHEMA,
   maxClips: INTEGER_SCHEMA,
+  maxSourceDurationSeconds: NUMBER_SCHEMA,
   minViralityScore: NUMBER_SCHEMA,
   mode: enumSchema(['avatar', 'raw-cut'] as const),
   orgId: STRING_SCHEMA,

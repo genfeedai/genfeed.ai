@@ -60,6 +60,7 @@ export default function GenerationSetupModelFlyout({
   const isPhoneViewport = usePhoneViewport();
   const rowRef = useRef<HTMLDivElement>(null);
   const flyoutRef = useRef<HTMLDivElement>(null);
+  const didToggleOnPointerDownRef = useRef(false);
 
   function handleFlyoutKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     // The flyout is portaled but still inside the model list's React tree, so
@@ -88,14 +89,24 @@ export default function GenerationSetupModelFlyout({
               : 'min-h-9 text-foreground',
           )}
           onPointerDown={(event) => {
-            if (event.button !== 0) return;
-            // Same as the Auto rows: cmdk can swallow the first pointer click
-            // inside a Radix popover before onSelect fires.
+            if (event.pointerType === 'touch' || event.button !== 0) return;
+            // Same as Auto rows: cmdk can swallow the first mouse click inside
+            // a Radix popover before onSelect fires; ignore touch so scrolling
+            // does not accidentally open a flyout.
             event.preventDefault();
-            if (isOpen) onOpenChange(false);
-            else onOpenChange(true);
+            didToggleOnPointerDownRef.current = true;
+            onOpenChange(!isOpen);
+            queueMicrotask(() => {
+              didToggleOnPointerDownRef.current = false;
+            });
           }}
-          onSelect={() => onOpenChange(true)}
+          onSelect={() => {
+            if (didToggleOnPointerDownRef.current) {
+              didToggleOnPointerDownRef.current = false;
+              return;
+            }
+            onOpenChange(true);
+          }}
           ref={rowRef}
           value={value}
         >

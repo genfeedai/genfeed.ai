@@ -115,6 +115,7 @@ const ANALYSIS_JOB = closedObjectSchema(
     highlightModel: STRING_SCHEMA,
     language: STRING_SCHEMA,
     maxClips: NUMBER_SCHEMA,
+    maxSourceDurationSeconds: NUMBER_SCHEMA,
     minViralityScore: NUMBER_SCHEMA,
     orgId: STRING_SCHEMA,
     projectId: STRING_SCHEMA,

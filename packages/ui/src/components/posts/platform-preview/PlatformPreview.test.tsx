@@ -61,6 +61,30 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('PlatformPreview', () => {
+  it('keeps the TikTok frame at its full width instead of shrinking it to its caption', () => {
+    render(
+      <PlatformPreview
+        target={{
+          platform: CredentialPlatform.TIKTOK,
+          caption: 'A saved TikTok post',
+          media: [
+            {
+              id: 'slide',
+              kind: 'image',
+              url: '/vertical.png',
+              alt: 'Vertical slide',
+            },
+          ],
+        }}
+      />,
+    );
+    // The preview card lays its children out as a flex column, where an
+    // auto-margin child shrinks to its content. The frame holds only the
+    // image (absolutely sized) and an overlay, so it collapsed to a sliver.
+    const frame = screen.getByTestId('preview-media').parentElement;
+    expect(frame).toHaveClass('mx-auto', 'w-full', 'max-w-72');
+  });
+
   it('groups the X account and platform without repeating its identity', () => {
     render(
       <PlatformPreview

@@ -18,6 +18,7 @@ import {
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { WhisperService } from '@api/services/whisper/whisper.service';
@@ -38,6 +39,7 @@ import {
   PUBLIC_TOOL_SOURCE_MAX_DURATION_SECONDS,
 } from '@genfeedai/contracts/constants';
 import { Prisma } from '@genfeedai/prisma';
+import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
@@ -116,7 +118,9 @@ const SUBMIT_LONG_FORM_TOOL = 'submit_long_form_document';
 @Injectable()
 export class YoutubeLongFormWorkflowService implements OnModuleInit {
   constructor(
+    private readonly configService: ConfigService,
     private readonly fileQueueService: FileQueueService,
+    private readonly filesClientService: FilesClientService,
     private readonly httpService: HttpService,
     private readonly openRouterService: OpenRouterService,
     private readonly prisma: PrismaService,
@@ -320,12 +324,29 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
     };
   }
 
+  /**
+   * Transcription downloads the extracted audio. Under authorized media
+   * delivery its canonical CDN URL answers 403, so sign the exact object key
+   * the extraction job just wrote instead (the Clipper analysis does the same,
+   * #11135). The signed URL is built here and never stored in workflow output.
+   */
+  private async resolveAudioReadUrl(
+    media: ExtractedYoutubeMedia,
+  ): Promise<string> {
+    if (!this.configService.isAuthorizedMediaDeliveryEnabled) {
+      return media.audioUrl;
+    }
+    return this.filesClientService.getPresignedDownloadUrlForObjectKey(
+      media.audioStorageKey,
+    );
+  }
+
   private async transcribeAudio(
     request: SystemWorkflowActionRequest,
   ): Promise<TranscriptOutput> {
     const media = this.readExtractedMedia(request.input.media);
     const transcription = await this.whisperService.transcribeUrl(
-      media.audioUrl,
+      await this.resolveAudioReadUrl(media),
     );
     if (!transcription.text.trim()) {
       throw new Error('No transcript was available for this YouTube video');

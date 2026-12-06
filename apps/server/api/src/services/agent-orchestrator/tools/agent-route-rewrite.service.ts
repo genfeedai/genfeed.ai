@@ -6,6 +6,7 @@ import {
   createBrandAppRoute,
   createOrganizationAppRoute,
   createPublishingPostsFilterRoute,
+  isBrandOnlyConnectorsPath,
   isPersonalSettingsPath,
   parseScopedAppPath,
 } from '@genfeedai/contracts/constants';
@@ -231,6 +232,11 @@ export class AgentRouteRewriteService {
     }
     if (isAlreadyScoped) {
       return `${existingScope.brandSlug ? createBrandAppRoute(slugs.orgSlug, existingScope.brandSlug, path) : createOrganizationAppRoute(slugs.orgSlug, path)}${suffix}`;
+    }
+
+    // Socials is one brand's page; the org route falls back to the brands hub.
+    if (isBrandOnlyConnectorsPath(path) && slugs.brandSlug) {
+      return `${createBrandAppRoute(slugs.orgSlug, slugs.brandSlug, path)}${suffix}`;
     }
 
     if (ORG_LEVEL_ROUTE_PREFIXES.has(firstSegment)) {

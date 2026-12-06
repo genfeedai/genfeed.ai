@@ -3346,6 +3346,65 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-10-29T13:20:00.000Z',
   },
   {
+    endpoint: 'kwaivgi/kling-v4-flash',
+    provider: 'replicate',
+    // Replicate bills $0.094/s for text, first-frame or reference-image input,
+    // at 720p only (read 2026-12-06). Video input is a separate tier that the
+    // request builder never reaches, so it has no rate here.
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.094,
+        when: {
+          model_variant: 'no-video-input',
+        },
+        isPerOutput: true,
+      },
+    ],
+    variantRules: [
+      {
+        criterionTitle: 'model variant',
+        selectorKey: 'model_variant',
+        derive: {
+          kind: 'composite',
+          parts: [
+            {
+              field: 'reference_videos',
+              mode: 'presence',
+              fieldType: 'array',
+            },
+            {
+              field: 'base_video',
+              mode: 'presence',
+              fieldType: 'string',
+            },
+          ],
+          cases: [
+            {
+              when: [false, false],
+              selector: 'no-video-input',
+            },
+            {
+              when: [true, false],
+              selector: 'video-input',
+            },
+            {
+              when: [false, true],
+              selector: 'video-input',
+            },
+            {
+              when: [true, true],
+              selector: 'video-input',
+            },
+          ],
+        },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/kwaivgi/kling-v4-flash',
+    verifiedAt: '2026-12-06T22:30:00.000Z',
+  },
+  {
     endpoint: 'bytedance/video-upscaler',
     provider: 'replicate',
     rates: [

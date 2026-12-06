@@ -13,6 +13,7 @@ import {
   quoteModelBillablePricing,
   setRuntimeMarginMultiplier,
 } from '@genfeedai/pricing';
+import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ctx = {
@@ -41,8 +42,10 @@ function configuredProviderRow(overrides: Record<string, unknown> = {}) {
 
 function setup(options?: {
   balance?: number | Error;
+  estimateSpeech?: ReturnType<typeof vi.fn>;
   resolveModelKey?: ReturnType<typeof vi.fn>;
   row?: unknown;
+  selectModel?: ReturnType<typeof vi.fn>;
 }) {
   const balance = options?.balance ?? 42;
   const row =
@@ -54,7 +57,8 @@ function setup(options?: {
     }),
   };
   const validateModelForOrg = vi.fn(async () => row);
-  const selectModel = vi.fn();
+  const selectModel = options?.selectModel ?? vi.fn();
+  const estimateSpeech = options?.estimateSpeech ?? vi.fn();
   const resolveModelKey = options?.resolveModelKey ?? vi.fn();
   const logger = { error: vi.fn(), warn: vi.fn() };
   const estimateService = new AgentGenerationEstimateService(
@@ -69,7 +73,9 @@ function setup(options?: {
     handler: new AgentGenerationCostToolHandler(
       creditsUtilsService as never,
       estimateService,
+      { estimateSpeech } as never,
     ),
+    estimateSpeech,
     logger,
     resolveModelKey,
     selectModel,
@@ -116,10 +122,13 @@ describe('AgentGenerationCostToolHandler', () => {
 
   it('keeps a numeric zero balance', async () => {
     const { handler } = setup({ balance: 0 });
-    const result = await handler.execute({ type: 'image' }, ctx);
+    const result = await handler.execute(
+      { modelKey: NANO_BANANA_2_LITE, type: 'image' },
+      ctx,
+    );
     expect(result).toMatchObject({
       creditsUsed: 0,
-      data: { balance: 0, estimate: { credits: null, status: 'auto' } },
+      data: { balance: 0, estimate: { credits: 4, status: 'estimated' } },
       success: true,
     });
   });
@@ -135,18 +144,218 @@ describe('AgentGenerationCostToolHandler', () => {
     expect(result.data?.balance).not.toBe(0);
   });
 
-  it('does not quote Auto and reports status auto', async () => {
-    const { handler, selectModel, validateModelForOrg } = setup();
-    for (const params of [
-      { type: 'video' },
-      { modelKey: 'auto', type: 'image' },
-      { modelKey: '   ', type: 'image' },
-    ]) {
-      const result = await handler.execute(params, ctx);
-      expect(result.data?.estimate).toEqual({ credits: null, status: 'auto' });
+  describe('Auto model', () => {
+    function routeTo(key: string) {
+      return vi.fn(async () => ({ modelDetails: { key } }));
     }
-    expect(selectModel).not.toHaveBeenCalled();
-    expect(validateModelForOrg).not.toHaveBeenCalled();
+
+    it('prices the model the router picks for the prompt, as it prices that model named', async () => {
+      const selectModel = routeTo(NANO_BANANA_2_LITE);
+      const { handler } = setup({ selectModel });
+      const named = await handler.execute(
+        { modelKey: NANO_BANANA_2_LITE, type: 'image' },
+        ctx,
+      );
+      for (const modelKey of [undefined, 'auto', 'Auto']) {
+        const result = await handler.execute(
+          { modelKey, prompt: 'a red bicycle', type: 'image' },
+          ctx,
+        );
+        expect(result.data?.estimate).toEqual({
+          ...(named.data?.estimate as object),
+          isAutoPick: true,
+          modelKey: NANO_BANANA_2_LITE,
+        });
+      }
+      expect(selectModel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          category: ModelCategory.IMAGE,
+          organizationId: 'org-1',
+          prompt: 'a red bicycle',
+        }),
+      );
+    });
+
+    it('names the model it priced', async () => {
+      const { handler } = setup({ selectModel: routeTo(NANO_BANANA_2_LITE) });
+      const result = await handler.execute(
+        { prompt: 'a red bicycle', type: 'image' },
+        ctx,
+      );
+      expect(result.data?.estimate).toMatchObject({
+        credits: 4,
+        isAutoPick: true,
+        modelKey: NANO_BANANA_2_LITE,
+        status: 'estimated',
+      });
+    });
+
+    it('prices an Auto image edit from the editing default without a prompt', async () => {
+      const key = MODEL_KEYS.FAL_MAI_IMAGE_2_7_EDIT;
+      const resolveModelKey = vi.fn(async () => ({ key }));
+      const { handler, selectModel } = setup({
+        resolveModelKey,
+        row: {
+          category: ModelCategory.IMAGE_EDIT,
+          cost: 1,
+          costPerUnit: 4,
+          isActive: true,
+          isDeleted: false,
+          key,
+          organizationId: null,
+          pricingType: 'per-megapixel',
+          provider: 'fal',
+        },
+      });
+      const named = await handler.execute(
+        { modelKey: key, type: 'image-edit' },
+        ctx,
+      );
+      const auto = await handler.execute({ type: 'image-edit' }, ctx);
+      expect(selectModel).not.toHaveBeenCalled();
+      expect(resolveModelKey).toHaveBeenCalledWith({
+        category: ModelCategory.IMAGE_EDIT,
+        organizationId: 'org-1',
+      });
+      expect(named.data?.estimate).toMatchObject({ status: 'estimated' });
+      expect(auto.data?.estimate).toEqual({
+        ...(named.data?.estimate as object),
+        isAutoPick: true,
+        modelKey: key,
+      });
+    });
+
+    it('asks for a prompt instead of routing without one', async () => {
+      const selectModel = routeTo(NANO_BANANA_2_LITE);
+      const { handler, validateModelForOrg } = setup({ selectModel });
+      for (const params of [
+        { type: 'video' },
+        { modelKey: 'auto', type: 'image' },
+        { prompt: '   ', type: 'image' },
+      ]) {
+        const result = await handler.execute(params, ctx);
+        expect(result.data?.estimate).toEqual({
+          credits: null,
+          status: 'unavailable',
+          unavailableDetail:
+            'Pass prompt so the router can pick the model to price, or pass modelKey.',
+          unavailableReason:
+            AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT,
+        });
+      }
+      expect(selectModel).not.toHaveBeenCalled();
+      expect(validateModelForOrg).not.toHaveBeenCalled();
+    });
+
+    it('does not guess a price when the router pick has none', async () => {
+      const { handler } = setup({
+        row: configuredProviderRow({ cost: 0, providerCostUsd: null }),
+        selectModel: routeTo(NANO_BANANA_2_LITE),
+      });
+      const result = await handler.execute(
+        { prompt: 'a red bicycle', type: 'image' },
+        ctx,
+      );
+      expect(result.data?.estimate).toMatchObject({
+        credits: null,
+        status: 'unavailable',
+        unavailableReason:
+          AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
+      });
+    });
+
+    it('does not use the prompt when a model is named', async () => {
+      const { handler, selectModel } = setup();
+      const result = await handler.execute(
+        {
+          modelKey: NANO_BANANA_2_LITE,
+          prompt: 'a red bicycle',
+          type: 'image',
+        },
+        ctx,
+      );
+      expect(selectModel).not.toHaveBeenCalled();
+      expect(result.data?.estimate).not.toHaveProperty('isAutoPick');
+    });
+  });
+
+  describe('voice', () => {
+    const voiceParams = { text: 'Hello there', type: 'voice', voiceId: 'v-1' };
+
+    it('prices speech from the same path generation admits with', async () => {
+      const estimateSpeech = vi.fn(async () => ({
+        billingMode: 'platform',
+        characters: 11,
+        credits: 3,
+        modelKey: 'elevenlabs/flash',
+      }));
+      const { handler } = setup({ estimateSpeech });
+      const result = await handler.execute(voiceParams, ctx);
+      expect(estimateSpeech).toHaveBeenCalledWith('org-1', {
+        text: 'Hello there',
+        voiceId: 'v-1',
+      });
+      expect(result.data).toEqual({
+        balance: 42,
+        estimate: {
+          billingMode: 'platform',
+          credits: 3,
+          isAutoPick: true,
+          modelKey: 'elevenlabs/flash',
+          status: 'estimated',
+        },
+      });
+    });
+
+    it('reports zero credits when the organization own provider key pays', async () => {
+      const estimateSpeech = vi.fn(async () => ({
+        billingMode: 'byok',
+        characters: 11,
+        credits: 0,
+        modelKey: 'elevenlabs/flash',
+      }));
+      const { handler } = setup({ estimateSpeech });
+      const result = await handler.execute(voiceParams, ctx);
+      expect(result.data?.estimate).toMatchObject({
+        billingMode: 'byok',
+        credits: 0,
+        status: 'estimated',
+      });
+    });
+
+    it.each([
+      { text: 'Hello there', type: 'voice' },
+      { type: 'voice', voiceId: 'v-1' },
+      { text: '  ', type: 'voice', voiceId: 'v-1' },
+    ])('asks for text and voiceId when one is missing', async (params) => {
+      const { estimateSpeech, handler } = setup();
+      const result = await handler.execute(params, ctx);
+      expect(estimateSpeech).not.toHaveBeenCalled();
+      expect(result.data?.estimate).toMatchObject({
+        credits: null,
+        status: 'unavailable',
+        unavailableReason:
+          AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT,
+      });
+    });
+
+    it('names the setting that blocked the quote', async () => {
+      const estimateSpeech = vi.fn(async () => {
+        throw new BadRequestException(
+          'Choose a voice from your Library, or import it from your ElevenLabs account first.',
+        );
+      });
+      const { handler } = setup({ estimateSpeech });
+      const result = await handler.execute(voiceParams, ctx);
+      expect(result.data?.estimate).toEqual({
+        credits: null,
+        status: 'unavailable',
+        unavailableDetail:
+          'Choose a voice from your Library, or import it from your ElevenLabs account first.',
+        unavailableReason:
+          AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+      });
+    });
   });
 
   it('returns unavailable with a reason for a bad request and still returns the balance', async () => {
@@ -192,11 +401,15 @@ describe('AgentGenerationCostToolHandler', () => {
       category: ModelCategory.MUSIC,
       organizationId: 'org-1',
     });
-    expect(auto.data?.estimate).toEqual({
+    expect(explicit.data?.estimate).toEqual({
       credits: applyMargin(0.08, 1),
       status: 'estimated',
     });
-    expect(explicit.data?.estimate).toEqual(auto.data?.estimate);
+    expect(auto.data?.estimate).toEqual({
+      ...(explicit.data?.estimate as object),
+      isAutoPick: true,
+      modelKey: MODEL_KEYS.FAL_LYRIA3_PRO,
+    });
   });
 
   it('reports MODEL_UNAVAILABLE when the model is missing', async () => {

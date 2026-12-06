@@ -41,6 +41,9 @@ describe('YoutubeLongFormWorkflowService', () => {
     }),
     runWorkflow: vi.fn(),
   };
+  const config = { isAuthorizedMediaDeliveryEnabled: false };
+  const filesClient = { getPresignedDownloadUrlForObjectKey: vi.fn() };
+  const whisper = { transcribeUrl: vi.fn() };
   const http = { get: vi.fn() };
   const fileQueue = { processVideo: vi.fn(), waitForJob: vi.fn() };
   const prisma = {
@@ -66,13 +69,16 @@ describe('YoutubeLongFormWorkflowService', () => {
         operation(prisma),
     );
     prisma.brand.findFirst.mockResolvedValue({ id: 'brand-1' });
+    config.isAuthorizedMediaDeliveryEnabled = false;
     service = new YoutubeLongFormWorkflowService(
+      config as never,
       fileQueue as never,
+      filesClient as never,
       http as never,
       { chatCompletion: vi.fn() } as never,
       prisma as never,
       runner as never,
-      { transcribeUrl: vi.fn() } as never,
+      whisper as never,
     );
     service.onModuleInit();
   });
@@ -299,6 +305,59 @@ describe('YoutubeLongFormWorkflowService', () => {
       expect(await extract('account')).toEqual({
         inputPath: SOURCE.youtubeUrl,
       });
+    });
+  });
+
+  describe('transcribing audio', () => {
+    const MEDIA = {
+      audioStorageKey: 'workflow-audio/audio.mp3',
+      audioUrl: 'https://cdn.example/workflow-audio/audio.mp3',
+      sourceArtifactMetadata: {
+        resolvedUrl: 'https://cdn.example/source.mp4',
+        sourceTitle: 'A talk',
+        videoId: 'abc123',
+        youtubeUrl: 'https://www.youtube.com/watch?v=abc123',
+      },
+      sourceStorageKey: 'workflow-source/source.mp4',
+      title: 'A talk',
+      videoId: 'abc123',
+      youtubeUrl: 'https://www.youtube.com/watch?v=abc123',
+    };
+
+    async function transcribe() {
+      whisper.transcribeUrl.mockResolvedValue({
+        language: 'en',
+        text: 'Hello there',
+      });
+      const transcribeAudio = actions.get(
+        YOUTUBE_LONG_FORM_ACTION_IDS.TRANSCRIBE_AUDIO,
+      );
+      await transcribeAudio?.(actionRequest({ media: MEDIA }));
+    }
+
+    it('reads the audio from the CDN when media delivery is not authorized', async () => {
+      await transcribe();
+
+      expect(whisper.transcribeUrl).toHaveBeenCalledWith(MEDIA.audioUrl);
+      expect(
+        filesClient.getPresignedDownloadUrlForObjectKey,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('signs the extracted audio key under authorized media delivery, where the CDN URL answers 403', async () => {
+      config.isAuthorizedMediaDeliveryEnabled = true;
+      filesClient.getPresignedDownloadUrlForObjectKey.mockResolvedValue(
+        'https://bucket.s3.example/signed',
+      );
+
+      await transcribe();
+
+      expect(
+        filesClient.getPresignedDownloadUrlForObjectKey,
+      ).toHaveBeenCalledWith(MEDIA.audioStorageKey);
+      expect(whisper.transcribeUrl).toHaveBeenCalledWith(
+        'https://bucket.s3.example/signed',
+      );
     });
   });
 

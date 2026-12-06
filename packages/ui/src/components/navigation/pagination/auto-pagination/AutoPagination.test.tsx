@@ -83,4 +83,27 @@ describe('AutoPagination', () => {
       { scroll: false },
     );
   });
+
+  it('preserves active filters in page link hrefs and clamps invalid page params to page 1', () => {
+    render(<AutoPagination totals={{ totalDocs: 50, totalPages: 5 }} />);
+    expect(screen.getByRole('link', { name: '3' })).toHaveAttribute(
+      'href',
+      '?q=launch&folder=assets&page=3',
+    );
+
+    const previousParams = mocks.searchParams;
+    mocks.searchParams = new URLSearchParams('page=-4&q=launch');
+    try {
+      const { unmount } = render(
+        <AutoPagination totals={{ totalDocs: 50, totalPages: 5 }} />,
+      );
+      expect(screen.getAllByRole('link', { name: '1' }).at(-1)).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      unmount();
+    } finally {
+      mocks.searchParams = previousParams;
+    }
+  });
 });

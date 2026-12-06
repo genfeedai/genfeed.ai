@@ -87,22 +87,47 @@ export class MediaDerivativePreparationService {
     purpose: 'public-share' | 'public-og',
   ): Promise<void> {
     if (!this.isEnabled()) return;
-    const sources = await this.issuer.readPublicSources(
-      ingredientIds.slice(0, 50),
+    const sources = (
+      await this.issuer.readPublicSources(ingredientIds.slice(0, 50))
+    ).flatMap((source) =>
+      source.organizationId && protectedPreviewCategory(source)
+        ? [{ ...source, organizationId: source.organizationId }]
+        : [],
     );
+    if (sources.length === 0) return;
+    // One read per organization, not one per media item: a public listing
+    // carries up to 50 items, and a query each is an N+1 on every page view.
+    const organizationIds = [
+      ...new Set(sources.map((source) => source.organizationId)),
+    ];
+    const variants = (
+      await Promise.all(
+        organizationIds.map((organizationId) =>
+          // sql-risk-audit: ignore unbounded-read -- Bounded by `ingredientId in`: the sources are capped at 50 per call, so at most one row per source and policy version returns.
+          this.prisma.mediaDeliveryVariant.findMany({
+            select: { ingredientId: true, sourceIdentity: true, state: true },
+            where: {
+              ingredientId: {
+                in: sources
+                  .filter((source) => source.organizationId === organizationId)
+                  .map((source) => source.id),
+              },
+              isDeleted: false,
+              organizationId,
+              policyVersion: MEDIA_DELIVERY_POLICY_VERSION,
+              purpose,
+            },
+          }),
+        ),
+      )
+    ).flat();
     for (const source of sources) {
-      if (!source.organizationId || !protectedPreviewCategory(source)) continue;
-      const existing = await this.prisma.mediaDeliveryVariant.findFirst({
-        where: {
-          organizationId: source.organizationId,
-          ingredientId: source.id,
-          isDeleted: false,
-          sourceIdentity: mediaSourceIdentity(source),
-          policyVersion: MEDIA_DELIVERY_POLICY_VERSION,
-          purpose,
-        },
-        select: { state: true },
-      });
+      const identity = mediaSourceIdentity(source);
+      const existing = variants.find(
+        (variant) =>
+          variant.ingredientId === source.id &&
+          variant.sourceIdentity === identity,
+      );
       // A failed render needs explicit authenticated recovery, not perpetual public polling.
       if (!existing || existing.state === 'PENDING')
         await this.enqueue(source.organizationId, source.id, purpose);

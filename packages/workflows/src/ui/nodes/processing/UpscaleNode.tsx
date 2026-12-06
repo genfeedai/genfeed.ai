@@ -26,7 +26,7 @@ import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import type { NodeProps } from '@xyflow/react';
 import { Expand, RefreshCw, SquareSplitHorizontal } from 'lucide-react';
 import Image from 'next/image';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { useExecutionStore } from '../../stores/execution';
 import { useUIStore } from '../../stores/uiStore';
 import { useWorkflowStore } from '../../stores/workflow';
@@ -380,19 +380,6 @@ function UpscaleVideoOutput({
   onComparisonToggle,
   onProcess,
 }: UpscaleVideoOutputProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-
-  const togglePlayback = useCallback(() => {
-    if (!videoRef.current) return;
-    if (isPlaying) {
-      videoRef.current.pause();
-    } else {
-      videoRef.current.play();
-    }
-    setIsPlaying(!isPlaying);
-  }, [isPlaying]);
-
   if (!nodeData.outputVideo) return null;
 
   return (
@@ -430,18 +417,13 @@ function UpscaleVideoOutput({
             src={nodeData.outputVideo}
             ariaLabel="Upscaled video output"
             className="nodrag nowheel h-32 w-full rounded-md overflow-hidden"
-            videoRef={videoRef}
             config={{
               autoPlay: false,
-              controls: false,
+              controls: true,
               loop: true,
               muted: true,
               playsInline: true,
               preload: 'metadata',
-            }}
-            mediaProps={{
-              onClick: togglePlayback,
-              onEnded: () => setIsPlaying(false),
             }}
           />
           <RefreshOutputButton onProcess={onProcess} status={nodeData.status} />

@@ -6,7 +6,6 @@ import {
   CardPadding,
   ComponentSize,
 } from '@genfeedai/contracts';
-import { TIMEZONES } from '@helpers/formatting/timezone/timezone.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { logger } from '@services/core/logger.service';
@@ -23,34 +22,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import { Input } from '@ui/primitives/input';
-import { Label } from '@ui/primitives/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@ui/primitives/select';
 import Spinner from '@ui/primitives/spinner';
 import { Switch } from '@ui/primitives/switch';
 import { CalendarClock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import {
   type CloudWorkflowData,
   createWorkflowApiService,
   type WorkflowApiService,
 } from '@/features/workflows/services/workflow-api';
+import { ScheduleCadenceFields } from './ScheduleCadenceFields';
 import {
   CUSTOM_CADENCE_VALUE,
-  DEFAULT_CUSTOM_CRON,
   describeCadence,
   extractScheduleErrorMessage,
   formatNextRunAt,
   resolveCadencePresetValue,
-  WORKFLOW_SCHEDULE_PRESETS,
 } from './schedule-cadence';
 
 interface WorkflowScheduleDialogProps {
@@ -182,17 +171,6 @@ export function WorkflowScheduleDialog({
     [onOpenChange, onSaved, queryClient, workflowId],
   );
 
-  const cadenceSelectValue = isCustomCadence
-    ? CUSTOM_CADENCE_VALUE
-    : resolveCadencePresetValue(cronExpression) || undefined;
-
-  const timezoneOptions = useMemo(() => {
-    if (!timezone || TIMEZONES.some((entry) => entry.value === timezone)) {
-      return TIMEZONES;
-    }
-    return [{ label: timezone, offset: 0, value: timezone }, ...TIMEZONES];
-  }, [timezone]);
-
   const handleSave = useCallback(async () => {
     const trimmedCron = cronExpression.trim();
     if (!trimmedCron) {
@@ -306,109 +284,12 @@ export function WorkflowScheduleDialog({
                 />
               </Card>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label
-                    className="text-foreground"
-                    htmlFor="workflow-schedule-cadence"
-                  >
-                    {translate('cadence.label')}
-                  </Label>
-                  <Select
-                    disabled={isSaving}
-                    value={cadenceSelectValue}
-                    onValueChange={(value) => {
-                      if (value === CUSTOM_CADENCE_VALUE) {
-                        updateForm(
-                          cronExpression.trim()
-                            ? { isCustomCadence: true }
-                            : {
-                                cronExpression: DEFAULT_CUSTOM_CRON,
-                                isCustomCadence: true,
-                              },
-                        );
-                        return;
-                      }
-                      updateForm({
-                        cronExpression: value,
-                        isCustomCadence: false,
-                      });
-                    }}
-                  >
-                    <SelectTrigger
-                      aria-label={translate('cadence.label')}
-                      id="workflow-schedule-cadence"
-                    >
-                      <SelectValue
-                        placeholder={translate('cadence.placeholder')}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {WORKFLOW_SCHEDULE_PRESETS.map((preset) => (
-                        <SelectItem key={preset.cron} value={preset.cron}>
-                          {preset.label}
-                        </SelectItem>
-                      ))}
-                      <SelectItem value={CUSTOM_CADENCE_VALUE}>
-                        {translate('cadence.custom')}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  {isCustomCadence ? (
-                    <div className="space-y-1.5 pt-2">
-                      <Label
-                        className="text-xs text-muted-foreground"
-                        htmlFor="workflow-schedule-custom-cron"
-                      >
-                        {translate('custom.title')}
-                      </Label>
-                      <Input
-                        aria-label={translate('custom.title')}
-                        disabled={isSaving}
-                        id="workflow-schedule-custom-cron"
-                        placeholder={translate('custom.placeholder')}
-                        value={cronExpression}
-                        onChange={(event) =>
-                          updateForm({ cronExpression: event.target.value })
-                        }
-                      />
-                      <p className="text-xs leading-5 text-muted-foreground">
-                        {translate('custom.description')}
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label
-                    className="text-foreground"
-                    htmlFor="workflow-schedule-timezone"
-                  >
-                    {translate('timezone.label')}
-                  </Label>
-                  <Select
-                    disabled={isSaving}
-                    value={timezone || 'UTC'}
-                    onValueChange={(value) => updateForm({ timezone: value })}
-                  >
-                    <SelectTrigger
-                      aria-label={translate('timezone.label')}
-                      id="workflow-schedule-timezone"
-                    >
-                      <SelectValue
-                        placeholder={translate('timezone.placeholder')}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {timezoneOptions.map((entry) => (
-                        <SelectItem key={entry.value} value={entry.value}>
-                          {entry.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+              <ScheduleCadenceFields
+                idPrefix="workflow-schedule"
+                isDisabled={isSaving}
+                onChange={updateForm}
+                value={{ cronExpression, isCustomCadence, timezone }}
+              />
 
               {cadenceSummary ? (
                 <p className="text-xs text-muted-foreground">

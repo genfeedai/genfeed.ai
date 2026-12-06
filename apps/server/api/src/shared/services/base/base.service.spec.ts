@@ -1118,6 +1118,35 @@ describe('BaseService', () => {
       ).rejects.toThrow(ValidationException);
     });
 
+    it('warns, not errors, when a column is not migrated yet, and still throws', async () => {
+      // A new build booting before its migration ran (Prisma P2022).
+      const notMigrated = Object.assign(
+        new Error('The column `adminRecapRecipientEmail` does not exist'),
+        { code: 'P2022' },
+      );
+      delegate.findFirst.mockRejectedValue(notMigrated);
+
+      await expect(service.findOne({ key: 'platform' })).rejects.toBe(
+        notMigrated,
+      );
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Failed to find document',
+        expect.objectContaining({ error: notMigrated }),
+      );
+    });
+
+    it('still errors on any other failed read', async () => {
+      const dbError = Object.assign(new Error('boom'), { code: 'P2010' });
+      delegate.findFirst.mockRejectedValue(dbError);
+
+      await expect(service.findOne({ key: 'platform' })).rejects.toBe(dbError);
+      expect(logger.error).toHaveBeenCalledWith(
+        'Failed to find document',
+        expect.objectContaining({ error: dbError }),
+      );
+    });
+
     it('returns null without querying when id is undefined', async () => {
       const result = await service.findOne({
         id: undefined,

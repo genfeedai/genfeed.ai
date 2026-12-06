@@ -888,7 +888,11 @@ export class InstagramPublishingService {
         // `status` carries Instagram's own reason once the container is in
         // ERROR (the error subcode), so the stored failure says why.
         const reason = statusRes.data.status;
-        throw new Error(
+        // Instagram read the media and refused it: nothing was published and
+        // this container never will be. A typed failure is the provider's
+        // answer, so it is logged once as a warning, not as a fault.
+        throw new PublishError(
+          PublishErrorKind.CONTENT_REJECTED,
           typeof reason === 'string' && reason
             ? `Media processing failed: ${reason}`
             : 'Media processing failed',

@@ -50,7 +50,7 @@ const LABEL_CLASS = 'text-xs font-medium text-muted-foreground';
 const VALUE_CLASS = 'font-semibold tracking-[-0.02em] tabular-nums';
 
 const VALUE_TONE: Record<MetricCardTone, string> = {
-  accent: 'text-accent',
+  accent: 'text-accent-foreground',
   default: 'text-foreground',
   destructive: 'text-destructive',
   info: 'text-info',
@@ -61,8 +61,8 @@ const VALUE_TONE: Record<MetricCardTone, string> = {
 };
 
 const ICON_TONE: Record<MetricCardTone, string> = {
-  accent: 'bg-accent/10 text-accent',
-  default: 'bg-muted text-foreground/50',
+  accent: 'bg-accent text-accent-foreground',
+  default: 'bg-muted text-muted-foreground',
   destructive: 'bg-destructive/10 text-destructive',
   info: 'bg-info/10 text-info',
   muted: 'bg-muted text-muted-foreground',
@@ -145,9 +145,11 @@ const MetricCard = memo(function MetricCard({
   trendLabel,
   value,
 }: MetricCardProps): ReactElement {
-  const hasTrend = typeof trend === 'number';
-  const isPositiveTrend = hasTrend && trend > 0;
-  const isNegativeTrend = hasTrend && trend < 0;
+  const hasTrend = typeof trend === 'number' && Number.isFinite(trend);
+  const roundedTrend = hasTrend ? Math.round(trend * 10) / 10 : 0;
+  const normalizedTrend = roundedTrend === 0 ? 0 : roundedTrend;
+  const isPositiveTrend = hasTrend && normalizedTrend > 0;
+  const isNegativeTrend = hasTrend && normalizedTrend < 0;
   const TrendIcon = isPositiveTrend
     ? TrendingUp
     : isNegativeTrend
@@ -166,7 +168,12 @@ const MetricCard = memo(function MetricCard({
   );
 
   const valueNode = (
-    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+    <div
+      className={cn(
+        'flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1',
+        align === 'center' && 'justify-center',
+      )}
+    >
       <p className={cn(VALUE_CLASS, VALUE_SIZE[size], VALUE_TONE[tone])}>
         {resolveValueContent(value, isLoading, size)}
       </p>
@@ -180,9 +187,11 @@ const MetricCard = memo(function MetricCard({
             !isPositiveTrend && !isNegativeTrend && 'text-muted-foreground',
           )}
         >
-          {TrendIcon ? <TrendIcon className="size-3.5" aria-hidden /> : null}
+          {TrendIcon ? (
+            <TrendIcon className="size-3.5" aria-hidden="true" />
+          ) : null}
           {isPositiveTrend ? '+' : ''}
-          {Math.round(trend * 10) / 10}%
+          {normalizedTrend}%
           {trendLabel ? (
             <span className="font-normal text-muted-foreground">
               {trendLabel}
@@ -196,6 +205,7 @@ const MetricCard = memo(function MetricCard({
   if (appearance === 'inline') {
     return (
       <span
+        aria-busy={isLoading || undefined}
         className={cn('inline-flex items-baseline gap-1.5', className)}
         data-testid="metric-card"
         data-appearance="inline"
@@ -203,7 +213,7 @@ const MetricCard = memo(function MetricCard({
         <span className={cn('font-medium tabular-nums', VALUE_TONE[tone])}>
           {resolveValueContent(value, isLoading, 'sm')}
         </span>
-        <span className="text-foreground/60">{labelNode}</span>
+        <span className="text-muted-foreground">{labelNode}</span>
       </span>
     );
   }
@@ -263,16 +273,20 @@ export function MetricSummary({
   className,
   items,
   'data-testid': dataTestId = 'metric-summary',
-}: MetricSummaryProps): ReactElement {
+}: MetricSummaryProps): ReactElement | null {
+  if (items.length === 0) {
+    return null;
+  }
+
   return (
     <p
-      className={cn('text-xs tabular-nums text-foreground/60', className)}
+      className={cn('text-xs tabular-nums text-muted-foreground', className)}
       data-testid={dataTestId}
     >
       {keyListItems(items, (item) => item.label).map(({ item, key }, index) => (
         <span key={key}>
           {index > 0 ? (
-            <span className="mx-1.5 text-foreground/40" aria-hidden>
+            <span className="mx-1.5 text-foreground/40" aria-hidden="true">
               ·
             </span>
           ) : null}

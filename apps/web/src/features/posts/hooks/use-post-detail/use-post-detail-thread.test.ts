@@ -1,7 +1,9 @@
 import { Status } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import type { PostsService } from '@genfeedai/services/content/posts.service';
+import { logger } from '@genfeedai/services/core/logger.service';
 import type { NotificationsService } from '@genfeedai/services/core/notifications.service';
+import { normalizeOperationError } from '@genfeedai/services/core/operation-error';
 import { WebSocketPaths } from '@genfeedai/utils/network/websocket.util';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -716,6 +718,41 @@ describe('usePostDetailThread', () => {
         await result.current.handleToggleFirstComment(false);
       });
 
+      expect(notificationsService.error).toHaveBeenCalledWith(
+        'Failed to update first comment',
+      );
+      expect(logger.error).toHaveBeenCalledWith(
+        'Failed to toggle first comment',
+        expect.any(Error),
+      );
+    });
+
+    it('does not report a refusal by the API as a fault', async () => {
+      // A post whose publishing account was deleted: the API answers 400.
+      mockServiceDelete.mockRejectedValue(
+        normalizeOperationError('POST /v1/posts', {
+          response: {
+            data: {
+              errors: [{ detail: 'Credential not found', status: '400' }],
+            },
+            status: 400,
+          },
+        }),
+      );
+      const firstComment = createChild('comment-1', 3, 'First comment text');
+      const { result } = renderHook(() =>
+        usePostDetailThread(buildOptions({ firstCommentPost: firstComment })),
+      );
+
+      await act(async () => {
+        await result.current.handleToggleFirstComment(false);
+      });
+
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        'First comment was refused',
+        expect.objectContaining({ reportToSentry: false, status: 400 }),
+      );
       expect(notificationsService.error).toHaveBeenCalledWith(
         'Failed to update first comment',
       );

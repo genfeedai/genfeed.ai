@@ -386,6 +386,14 @@ export interface KlingV4VideoInput extends BaseVideoInput {
   reference_images?: string[];
 }
 
+/** Kwaivgi Kling 4.0 Flash */
+export interface KlingV4FlashVideoInput extends BaseVideoInput {
+  aspect_ratio: string;
+  duration: number;
+  start_image?: string;
+  reference_images?: string[];
+}
+
 /** Kwaivgi Kling V3 Omni Video */
 export interface KlingV3OmniVideoInput extends BaseVideoInput {
   aspect_ratio: string;
@@ -560,6 +568,7 @@ export type ReplicateVideoInput =
   | PVideo2ProInput
   | KlingV3VideoInput
   | KlingV4VideoInput
+  | KlingV4FlashVideoInput
   | KlingV3OmniVideoInput
   | KlingAvatarV2Input
   | Seedance2Input

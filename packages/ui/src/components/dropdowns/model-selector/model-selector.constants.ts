@@ -65,16 +65,10 @@ export const MODEL_FILTER_ALL_OPTION: ModelSelectorFilter = {
 };
 
 export const MODEL_CATEGORY_AUTO = 'category:auto';
-export const MODEL_CATEGORY_CATALOG = 'category:catalog';
 
 export const MODEL_CATEGORY_AUTO_OPTION: ModelSelectorFilter = {
   id: MODEL_CATEGORY_AUTO,
   label: 'Auto',
-};
-
-export const MODEL_CATEGORY_CATALOG_OPTION: ModelSelectorFilter = {
-  id: MODEL_CATEGORY_CATALOG,
-  label: 'Catalog',
 };
 
 /**

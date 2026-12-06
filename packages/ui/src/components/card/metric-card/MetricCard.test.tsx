@@ -4,7 +4,7 @@ import { Users } from 'lucide-react';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import pages from '../../../../../../apps/web/messages/en/pages';
-import MetricCard from './MetricCard';
+import MetricCard, { MetricSummary } from './MetricCard';
 
 describe('MetricCard', () => {
   it('renders label and value with consistent type', () => {
@@ -25,13 +25,25 @@ describe('MetricCard', () => {
   });
 
   it.each([
+    ['accent', 'text-accent-foreground'],
     ['destructive', 'text-destructive'],
     ['success', 'text-success'],
     ['default', 'text-foreground'],
-  ] as const)('paints the %s tone on the value', (tone, className) => {
-    render(<MetricCard label="Failed" tone={tone} value="2" />);
+  ] as const)('paints a legible %s tone on the value', (tone, className) => {
+    render(<MetricCard label="Metric" tone={tone} value="2" />);
 
     expect(screen.getByText('2').closest('p')).toHaveClass(className);
+    expect(screen.getByText('2').closest('p')).not.toHaveClass('text-accent');
+  });
+
+  it('paints a legible accent icon chip using accent-foreground', () => {
+    const { container } = render(
+      <MetricCard icon={Users} label="Engagement" tone="accent" value="4.2%" />,
+    );
+    const chip = container.querySelector('[aria-hidden="true"]');
+
+    expect(chip).toHaveClass('bg-accent', 'text-accent-foreground');
+    expect(chip).not.toHaveClass('text-accent');
   });
 
   it('renders the inset appearance as a recessed tile', () => {
@@ -44,15 +56,27 @@ describe('MetricCard', () => {
     expect(screen.getByText('Total tags')).toBeInTheDocument();
   });
 
-  it('hides trend when the prop is omitted', () => {
-    const { container } = render(
+  it('hides trend when the prop is omitted or non-finite', () => {
+    const { container, rerender } = render(
       <MetricCard label="Pending posts" value="9" />,
     );
 
     expect(container.textContent).not.toMatch(/%/);
+
+    rerender(<MetricCard label="Pending posts" trend={Number.NaN} value="9" />);
+    expect(container.textContent).not.toMatch(/NaN|%/);
+
+    rerender(
+      <MetricCard
+        label="Pending posts"
+        trend={Number.POSITIVE_INFINITY}
+        value="9"
+      />,
+    );
+    expect(container.textContent).not.toMatch(/Infinity|%/);
   });
 
-  it('shows trend when a number is provided (including zero)', () => {
+  it('shows trend when a finite number is provided and normalizes negative zero', () => {
     const { rerender } = render(
       <MetricCard label="Users" value="6" trend={-5} />,
     );
@@ -60,6 +84,10 @@ describe('MetricCard', () => {
 
     rerender(<MetricCard label="Users" value="6" trend={0} />);
     expect(screen.getByText('0%')).toBeInTheDocument();
+
+    rerender(<MetricCard label="Users" value="6" trend={-0.01} />);
+    expect(screen.getByText('0%')).toHaveClass('text-muted-foreground');
+    expect(screen.queryByText('-0%')).not.toBeInTheDocument();
 
     rerender(<MetricCard label="Users" value="6" trend={12} />);
     expect(screen.getByText('+12%')).toBeInTheDocument();
@@ -116,19 +144,29 @@ describe('MetricCard', () => {
     counter.mockRestore();
   });
 
-  it('renders inline appearance without a framed tile', () => {
-    render(<MetricCard appearance="inline" label="accounts" value="4" />);
+  it('renders inline appearance without a framed tile and announces loading state', () => {
+    const { rerender } = render(
+      <MetricCard appearance="inline" label="accounts" value="4" />,
+    );
 
     const card = screen.getByTestId('metric-card');
     expect(card).toHaveAttribute('data-appearance', 'inline');
+    expect(card).not.toHaveAttribute('aria-busy');
     expect(screen.getByText('4')).toBeInTheDocument();
-    expect(screen.getByText('accounts')).toBeInTheDocument();
+    expect(screen.getByText('accounts')).toHaveClass('text-muted-foreground');
+
+    rerender(
+      <MetricCard appearance="inline" isLoading label="accounts" value="4" />,
+    );
+    expect(screen.getByTestId('metric-card')).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
   });
 });
 
 describe('MetricSummary', () => {
-  it('joins metrics with separators', async () => {
-    const { MetricSummary } = await import('./MetricCard');
+  it('joins metrics with separators', () => {
     render(
       <MetricSummary
         items={[
@@ -143,6 +181,12 @@ describe('MetricSummary', () => {
     expect(screen.getByTestId('metric-summary')).toHaveTextContent(
       /4\s*accounts\s*·\s*2\s*healthy/,
     );
+  });
+
+  it('renders nothing when there are no items', () => {
+    const { container } = render(<MetricSummary items={[]} />);
+
+    expect(container).toBeEmptyDOMElement();
   });
 });
 
@@ -186,15 +230,21 @@ it('preserves canonical metric identity through zero, loading and inline renderi
     screen.getByRole('button', { name: 'About Likes' }),
   ).toBeInTheDocument();
 });
+
 it('does not require an intl provider for generic unannotated cards', () => {
   render(<MetricCard label="Runs" value="0" />);
   expect(screen.queryByRole('button')).toBeNull();
 });
+
 it('scales the value down for the xs size', () => {
   render(<MetricCard label="Runs" size="xs" value="3" />);
   expect(screen.getByText('3').closest('p')).toHaveClass('text-lg');
 });
-it('centres the value and label when align is center', () => {
+
+it('centres the value row and label when align is center', () => {
   render(<MetricCard align="center" label="Runs" value="3" />);
   expect(screen.getByText('Runs')).toHaveClass('text-center');
+  expect(screen.getByText('3').closest('p')?.parentElement).toHaveClass(
+    'justify-center',
+  );
 });

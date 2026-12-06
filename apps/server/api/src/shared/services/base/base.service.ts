@@ -22,6 +22,7 @@ import {
   type PrismaFilter,
   type PrismaUpdate,
 } from '@api/shared/services/base/base-query-normalization.adapter';
+import { logReadFailure } from '@api/shared/services/base/base-read-failure.util';
 import type { TenantScopeAccess } from '@api/shared/services/base/tenant-scope';
 import {
   generateQueryCacheKey,
@@ -472,7 +473,10 @@ export abstract class BaseService<
 
       return result;
     } catch (error: unknown) {
-      this.logger?.error('Failed to find documents', { error, options });
+      logReadFailure(this.logger, 'Failed to find documents', {
+        error,
+        options,
+      });
       throw error;
     }
   }
@@ -592,7 +596,7 @@ export abstract class BaseService<
 
       return result ? this.normalizeDocument(result) : null;
     } catch (error: unknown) {
-      this.logger?.error('Failed to find document', {
+      logReadFailure(this.logger, 'Failed to find document', {
         error,
         params,
         populate,

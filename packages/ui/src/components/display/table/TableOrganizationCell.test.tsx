@@ -26,8 +26,13 @@ describe('TableOrganizationCell', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('link', { name: 'Open organization Acme Studio' }),
-    ).toHaveAttribute('href', '/admin/customers/organizations/org-1');
+    const link = screen.getByRole('link', {
+      name: 'Open organization Acme Studio',
+    });
+    expect(link).toHaveAttribute(
+      'href',
+      '/admin/customers/organizations/org-1',
+    );
+    expect(link).toHaveClass('focus-visible:ring-2');
   });
 });

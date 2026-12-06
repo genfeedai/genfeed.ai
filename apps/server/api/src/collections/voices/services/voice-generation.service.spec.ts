@@ -997,6 +997,96 @@ describe('VoiceGenerationService', () => {
     expect(credits.settleSpeechCredits).not.toHaveBeenCalled();
   });
 
+  describe('estimateSpeech', () => {
+    const quote = {
+      costSource: 'reviewed-provider',
+      credits: 27,
+      rateVersion: 'rate-v1',
+    };
+
+    it('prices HeyGen speech on the platform key without creating or holding anything', async () => {
+      router.selectModel.mockResolvedValue({
+        selectedModel: MODEL_KEYS.HEYGEN_VOICE,
+      });
+      credits.quoteSpeech.mockResolvedValue(quote);
+
+      const estimate = await service.estimateSpeech(organizationId, {
+        text: 'Hello',
+        voiceId: 'public-voice',
+        voiceProvider: VoiceProvider.HEYGEN,
+      });
+
+      expect(estimate).toEqual({
+        billingMode: 'platform',
+        characters: 5,
+        credits: 27,
+        modelKey: MODEL_KEYS.HEYGEN_VOICE,
+      });
+      expect(shared.createMediaDocuments).not.toHaveBeenCalled();
+      expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
+      expect(credits.assertOrganizationCanAfford).not.toHaveBeenCalled();
+    });
+
+    it('quotes the same characters, model and provider generate admits with', async () => {
+      credits.quoteSpeech.mockResolvedValue(quote);
+      const text = 'Hi 👋!';
+
+      await service.estimateSpeech(organizationId, {
+        text,
+        voiceId: 'voice-1',
+      });
+      await service.generate(user, { text, voiceId: 'voice-1' });
+
+      const [estimated, admitted] = credits.quoteSpeech.mock.calls;
+      expect(estimated).toEqual(admitted);
+    });
+
+    it('is free when the organization own provider key pays, and still needs a priced model', async () => {
+      credits.quoteSpeech.mockResolvedValue(quote);
+
+      const estimate = await service.estimateSpeech(organizationId, {
+        text: 'Hello',
+        voiceId: 'voice-1',
+      });
+
+      expect(estimate).toMatchObject({ billingMode: 'byok', credits: 0 });
+      credits.quoteSpeech.mockRejectedValue(
+        new ServiceUnavailableException('Speech pricing is unavailable'),
+      );
+      await expect(
+        service.estimateSpeech(organizationId, {
+          text: 'Hello',
+          voiceId: 'voice-1',
+        }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+
+    it('refuses text over the chosen model limit and a voice it cannot bind', async () => {
+      router.selectModel.mockResolvedValue({
+        selectedModel: MODEL_KEYS.HEYGEN_VOICE,
+      });
+      await expect(
+        service.estimateSpeech(organizationId, {
+          text: 'a'.repeat(5_001),
+          voiceId: 'heygen-voice',
+          voiceProvider: VoiceProvider.HEYGEN,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      router.selectModel.mockResolvedValue({ selectedModel: elevenLabsModel });
+      accountVoices.resolveSpeechVoice.mockRejectedValue(
+        new BadRequestException('Import it first.'),
+      );
+      await expect(
+        service.estimateSpeech(organizationId, {
+          text: 'Hello',
+          voiceId: 'unknown-voice',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(credits.quoteSpeech).not.toHaveBeenCalled();
+    });
+  });
+
   describe('ElevenLabs account binding', () => {
     it('binds a personal voice to the owning connection at submission', async () => {
       accountVoices.resolveSpeechVoice.mockResolvedValue({

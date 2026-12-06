@@ -1,7 +1,6 @@
 import { CostTier, ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import ModelSelectorTrigger from '@ui/dropdowns/model-selector/ModelSelectorTrigger';
 import { describe, expect, it } from 'vitest';
 
@@ -66,10 +65,9 @@ describe('ModelSelectorTrigger', () => {
     expect(label).toHaveClass('truncate', 'min-w-0');
   });
 
-  it('exposes the credit cost for a contextual picker selection', async () => {
+  it('exposes the credit cost on the cost badge and trigger title without nesting interactive controls', () => {
     render(
       <ModelSelectorTrigger
-        context={{ label: 'Image', value: 'image' }}
         isOpen={false}
         selectedModels={[
           createModel({
@@ -82,16 +80,16 @@ describe('ModelSelectorTrigger', () => {
       />,
     );
 
-    await userEvent.hover(screen.getByText('$$$'));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('17 credits');
-    expect(screen.getByRole('img', { name: 'Google' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Image' })).toBeInTheDocument();
+    const button = screen.getByRole('button');
+    const costBadge = within(button).getByText('$$$');
+
+    expect(costBadge).toHaveAttribute('aria-label', '17 credits');
+    expect(button).toHaveAttribute('title', 'Imagen 3 · 17 credits');
   });
 
-  it('drops a residual model price when contextual Auto is selected', () => {
+  it('drops residual model price and icon when Auto is selected', () => {
     render(
       <ModelSelectorTrigger
-        context={{ label: 'Image', value: 'image' }}
         isAutoSelected
         isOpen={false}
         selectedModels={[
@@ -107,15 +105,29 @@ describe('ModelSelectorTrigger', () => {
 
     const button = screen.getByRole('button');
 
-    expect(within(button).getByText('Image · Auto')).toBeInTheDocument();
+    expect(within(button).getByText('Auto')).toBeInTheDocument();
     expect(within(button).queryByText('Imagen 3')).not.toBeInTheDocument();
     expect(within(button).queryByText('$$$')).not.toBeInTheDocument();
     expect(
-      within(button).queryByRole('img', { name: 'Replicate' }),
-    ).not.toBeInTheDocument();
-    expect(
       within(button).queryByTestId('model-trigger-provider-icon'),
     ).not.toBeInTheDocument();
-    expect(within(button).queryByText('$$$')).not.toBeInTheDocument();
+  });
+
+  it('reflects open state and summarizes multi-model selections', () => {
+    render(
+      <ModelSelectorTrigger
+        isOpen
+        selectedModels={[
+          createModel({ key: 'google/imagen-3', label: 'Imagen 3' }),
+          createModel({ key: 'openai/gpt-image-1', label: 'GPT Image 1' }),
+        ]}
+      />,
+    );
+
+    const button = screen.getByRole('button');
+
+    expect(button).toHaveAttribute('data-state', 'open');
+    expect(within(button).getByText('2 models')).toBeInTheDocument();
+    expect(button).toHaveAttribute('title', 'Imagen 3, GPT Image 1');
   });
 });

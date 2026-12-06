@@ -200,7 +200,7 @@ export default function AdsResearchPageClient() {
   const discoveryTiles = currentPage === 1 ? discoveryWall.tiles : [];
 
   const hasCredentials = credentialOptions.length > 0;
-  const credentialsHref = activeHref(APP_ROUTES.SETTINGS.SOCIALS);
+  const credentialsHref = activeHref(APP_ROUTES.CONNECTORS.SOCIALS);
   const showConnectStrip =
     source === 'my_accounts' &&
     !isLoading &&

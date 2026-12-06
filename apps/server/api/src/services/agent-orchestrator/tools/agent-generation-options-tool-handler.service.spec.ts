@@ -198,6 +198,7 @@ describe('AgentGenerationOptionsToolHandler', () => {
       new AgentGenerationCostToolHandler(
         { getOrganizationCreditsBalance: vi.fn(async () => 42) } as never,
         estimate,
+        { estimateSpeech: vi.fn() } as never,
       ),
       { listCallableGenerationModels: vi.fn(async () => []) } as never,
       { summarize: vi.fn() } as never,

@@ -45,6 +45,7 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
         'collections/content-intelligence/services/pattern-analyzer.service.ts',
         'collections/insights/services/insights.service.ts',
         'collections/outlier-library/services/outlier-creator-niche.service.ts',
+        'services/agent-orchestrator/tools/reference-scene-read.service.ts',
       ],
     ),
     ...entries(

@@ -49,6 +49,8 @@ type MicroserviceUrlKey =
 export class MicroservicesService implements OnModuleInit, HealthContributor {
   private readonly constructorName: string = String(this.constructor.name);
   private static readonly REDIS_CONNECT_TIMEOUT_MS = 5_000;
+  /** How often a peer marked degraded is probed again until it answers. */
+  private static readonly DEGRADED_RECHECK_INTERVAL_MS = 60_000;
   private redisClient: Redis | null = null;
   private servicesConfig!: Map<string, { url: string; required: boolean }>;
   /**
@@ -57,6 +59,9 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
    * read by the readiness probe, which must not do I/O of its own.
    */
   private readonly degradedDependencies = new Map<string, DegradedDependency>();
+  private degradedRecheckTimer: ReturnType<typeof setInterval> | null = null;
+  private isRecheckingDegraded = false;
+  private isDestroyed = false;
 
   constructor(
     private readonly configService: ConfigService,
@@ -231,7 +236,16 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
     }
   }
 
-  async checkServiceHealth(name: string, url: string): Promise<ServiceHealth> {
+  /**
+   * `failureLevel` is how a failed check is logged. Boot verification retries,
+   * so a peer that is still starting is a warning there; any other caller
+   * means a peer that was expected to answer.
+   */
+  async checkServiceHealth(
+    name: string,
+    url: string,
+    failureLevel: 'error' | 'warn' = 'error',
+  ): Promise<ServiceHealth> {
     const startTime = Date.now();
     const healthUrl = `${url}/v1/health`;
 
@@ -276,7 +290,7 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
         statusText: err?.response?.statusText,
       };
 
-      this.loggerService.error(
+      this.loggerService[failureLevel](
         `${this.constructorName} checkServiceHealth: ${name} is unhealthy at ${healthUrl} (${responseTime}ms)`,
         errorDetails,
       );
@@ -306,6 +320,9 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
           `${this.constructorName} recordDependencyState: ${health.name} recovered — clearing degraded mark`,
         );
       }
+      if (this.degradedDependencies.size === 0) {
+        this.stopDegradedRecheck();
+      }
       return;
     }
 
@@ -319,6 +336,52 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
       since: existing?.since ?? new Date().toISOString(),
       url: health.url,
     });
+    this.startDegradedRecheck();
+  }
+
+  /**
+   * The readiness probe only reads the registry, so a peer that was down while
+   * this task booted (a deploy that scales files or notifications to zero, a
+   * Spot replacement) would stay `degraded` forever once it is back. While any
+   * peer is marked, probe the marked peers on a timer; the timer stops itself
+   * as soon as the registry is empty, so a healthy task never runs it.
+   */
+  private startDegradedRecheck(): void {
+    // A probe still pending at shutdown can fail after teardown; it must not
+    // start the timer again.
+    if (this.isDestroyed || this.degradedRecheckTimer) {
+      return;
+    }
+
+    this.degradedRecheckTimer = setInterval(() => {
+      void this.recheckDegradedDependencies();
+    }, MicroservicesService.DEGRADED_RECHECK_INTERVAL_MS);
+    // A pending probe must never keep the process alive on shutdown.
+    this.degradedRecheckTimer.unref();
+  }
+
+  private stopDegradedRecheck(): void {
+    if (this.degradedRecheckTimer) {
+      clearInterval(this.degradedRecheckTimer);
+      this.degradedRecheckTimer = null;
+    }
+  }
+
+  private async recheckDegradedDependencies(): Promise<void> {
+    if (this.isRecheckingDegraded || this.degradedDependencies.size === 0) {
+      return;
+    }
+
+    this.isRecheckingDegraded = true;
+    try {
+      await Promise.all(
+        Array.from(this.degradedDependencies.values()).map(({ name, url }) =>
+          this.checkServiceHealth(name, url),
+        ),
+      );
+    } finally {
+      this.isRecheckingDegraded = false;
+    }
   }
 
   getDegradedDependencies(): DegradedDependency[] {
@@ -349,10 +412,12 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
     };
   }
 
-  async checkAllServices(): Promise<ServiceHealth[]> {
+  async checkAllServices(
+    failureLevel: 'error' | 'warn' = 'error',
+  ): Promise<ServiceHealth[]> {
     const healthChecks = await Promise.all(
       Array.from(this.servicesConfig.entries()).map(([name, config]) =>
-        this.checkServiceHealth(name, config.url),
+        this.checkServiceHealth(name, config.url, failureLevel),
       ),
     );
 
@@ -402,7 +467,9 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
     const baseDelay = 2000; // 2 seconds
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      const healthChecks = await this.checkAllServices();
+      // A peer that is still starting is expected during a rollout; the last
+      // attempt reports the outcome as one warning below.
+      const healthChecks = await this.checkAllServices('warn');
       const unhealthyServices = healthChecks.filter(
         (service) => service.status === 'unhealthy',
       );
@@ -416,7 +483,7 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
 
       // Log detailed information about each unhealthy service
       unhealthyServices.forEach((service) => {
-        this.loggerService.error(
+        this.loggerService.warn(
           `${url} Unhealthy service details: ${service.name} at ${service.url}`,
           {
             attempt,
@@ -632,6 +699,8 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
   }
 
   async onModuleDestroy() {
+    this.isDestroyed = true;
+    this.stopDegradedRecheck();
     if (this.redisClient) {
       // Remove all event listeners to prevent memory leaks
       this.redisClient.removeAllListeners();
