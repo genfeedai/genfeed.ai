@@ -27,6 +27,7 @@ import type {
   IAgentExternalTurnInput,
   IAgentThreadExternalRuntime,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
 
 const AGENT_RUN_STATUSES = new Set<IDesktopAgentRun['status']>([
   'completed',
@@ -199,6 +200,20 @@ export class DesktopCloudService implements IDesktopDataService {
         `/agent/threads/${encodeURIComponent(threadId)}`,
       ),
     );
+  }
+
+  /**
+   * The cards the server kept for the tools a local CLI turn has run so far,
+   * in the order they ran.
+   */
+  async getLocalTurnCards(
+    threadId: string,
+    turnId: string,
+  ): Promise<AgentUiAction[]> {
+    const response = await this.fetchJson<{ uiActions?: AgentUiAction[] }>(
+      `/agent-tools/local-turns/${encodeURIComponent(threadId)}/${encodeURIComponent(turnId)}/cards`,
+    );
+    return Array.isArray(response.uiActions) ? response.uiActions : [];
   }
 
   async createAgentThread(input: {

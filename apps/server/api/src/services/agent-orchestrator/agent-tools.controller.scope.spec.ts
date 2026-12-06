@@ -4,8 +4,10 @@ import { OnboardingCreditGrantsService } from '@api/collections/credits/services
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { UsersService } from '@api/collections/users/services/users.service';
+import { TENANT_READ_POLICY } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { AgentScopeContextService } from '@api/index';
+import { AgentLocalTurnService } from '@api/services/agent-orchestrator/agent-local-turn.service';
 import { AgentToolsController } from '@api/services/agent-orchestrator/agent-tools.controller';
 import { AgentUntrustedContentGateService } from '@api/services/agent-orchestrator/agent-untrusted-content-gate.service';
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
@@ -42,6 +44,11 @@ const apiKeyUser = (scopes: string[]): User =>
 describe('AgentToolsController publishing scopes', () => {
   const executor = { executeTool: vi.fn() };
   const agentScopeContextService = { assertBrandAuthorized: vi.fn() };
+  const localTurn = {
+    assertOwner: vi.fn(),
+    keep: vi.fn(),
+    read: vi.fn(),
+  };
   const controller = new AgentToolsController(
     executor as unknown as AgentToolExecutorService,
     {} as UsersService,
@@ -53,7 +60,116 @@ describe('AgentToolsController publishing scopes', () => {
       })),
     } as unknown as AgentUntrustedContentGateService,
     agentScopeContextService as unknown as AgentScopeContextService,
+    localTurn as unknown as AgentLocalTurnService,
   );
+
+  describe("a call made for a turn on the member's own CLI", () => {
+    const card = { id: 'card-1', title: 'Image', type: 'ingredient_card' };
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      localTurn.assertOwner.mockResolvedValue(undefined);
+      executor.executeTool.mockResolvedValue({
+        creditsUsed: 0,
+        data: {},
+        nextActions: [card],
+        success: true,
+      });
+    });
+
+    it('keeps the cards the executor returned for the thread and turn', async () => {
+      await controller.execute(
+        'get_posts',
+        { context: { threadId: 'thread-1', turnId: 'turn-1' }, parameters: {} },
+        apiKeyUser(MCP_SCOPES),
+        request,
+      );
+
+      expect(localTurn.keep).toHaveBeenCalledWith(
+        {
+          organizationId: 'org-1',
+          threadId: 'thread-1',
+          turnId: 'turn-1',
+          userId: 'user-1',
+        },
+        [card],
+        undefined,
+      );
+    });
+
+    it('keeps each card with the brand the tool ran under', async () => {
+      await controller.execute(
+        'get_posts',
+        {
+          context: {
+            brandId: 'brand-1',
+            threadId: 'thread-1',
+            turnId: 'turn-1',
+          },
+          parameters: {},
+        },
+        apiKeyUser(MCP_SCOPES),
+        request,
+      );
+
+      expect(localTurn.keep).toHaveBeenCalledWith(
+        expect.objectContaining({ threadId: 'thread-1' }),
+        [card],
+        'brand-1',
+      );
+    });
+
+    it("runs nothing when the thread is not the caller's", async () => {
+      localTurn.assertOwner.mockRejectedValue(new ForbiddenException());
+
+      await expect(
+        controller.execute(
+          'get_posts',
+          {
+            context: { threadId: 'thread-9', turnId: 'turn-1' },
+            parameters: {},
+          },
+          apiKeyUser(MCP_SCOPES),
+          request,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(executor.executeTool).not.toHaveBeenCalled();
+      expect(localTurn.keep).not.toHaveBeenCalled();
+    });
+
+    it('refuses a thread without a turn', async () => {
+      await expect(
+        controller.execute(
+          'get_posts',
+          { context: { threadId: 'thread-1' }, parameters: {} },
+          apiKeyUser(MCP_SCOPES),
+          request,
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(executor.executeTool).not.toHaveBeenCalled();
+    });
+
+    it('keeps nothing for a call that names no turn', async () => {
+      await controller.execute(
+        'get_posts',
+        { parameters: {} },
+        apiKeyUser(MCP_SCOPES),
+        request,
+      );
+
+      expect(localTurn.assertOwner).not.toHaveBeenCalled();
+      expect(localTurn.keep).not.toHaveBeenCalled();
+    });
+
+    it("reads the cards only inside the caller's own organization, never a superadmin override", () => {
+      expect(
+        Reflect.getMetadata(
+          TENANT_READ_POLICY,
+          AgentToolsController.prototype.localTurnCards,
+        ),
+      ).toBe('owner');
+    });
+  });
 
   it('rejects confirmed direct publishing with only the legacy draft scope', async () => {
     await expect(
@@ -623,6 +739,7 @@ describe('AgentToolsController reported publication contract', () => {
         })),
       } as unknown as AgentUntrustedContentGateService,
       module.get(AgentScopeContextService),
+      {} as AgentLocalTurnService,
     );
     return { posts, executor, controller };
   }
@@ -725,6 +842,7 @@ describe('POST /agent-tools/record_external_publication/execute', () => {
       providers: [
         AgentPublishToolHandler,
         PostsService,
+        { provide: AgentLocalTurnService, useValue: {} },
         {
           provide: AgentScopeContextService,
           useValue: {

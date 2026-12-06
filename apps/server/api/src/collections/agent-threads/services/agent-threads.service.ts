@@ -31,6 +31,7 @@ import { AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE } from '@genfeedai/contracts/const
 import type {
   AgentThreadRunState,
   AgentThreadRunStatus,
+  AgentUiAction,
   IAgentExternalTurnInput,
   IAgentRunProjection,
   IAgentThreadExternalRuntime,
@@ -264,6 +265,8 @@ export class AgentThreadsService extends BaseService<
     organizationId: string,
     userId: string,
     input: IAgentExternalTurnInput,
+    /** Cards the shared executor returned for this turn, saved with the reply. */
+    uiActions: readonly AgentUiAction[] = [],
   ): Promise<AgentExternalTurnAppendResult> {
     const thread = await this.findOne(
       scopedWhere(organizationId, { id: threadId, userId }),
@@ -318,6 +321,7 @@ export class AgentThreadsService extends BaseService<
         },
         source: AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
         toolCalls: toolCalls.map(toExternalToolCallMetadata),
+        ...(uiActions.length > 0 ? { uiActions: [...uiActions] } : {}),
       },
       organizationId,
       role: AgentMessageRole.ASSISTANT,
