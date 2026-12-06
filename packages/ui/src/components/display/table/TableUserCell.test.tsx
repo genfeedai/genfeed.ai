@@ -34,14 +34,32 @@ describe('TableUserCell', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('link', { name: 'Open user Ada Lovelace' }),
-    ).toHaveAttribute('href', '/admin/customers/users/user-1');
+    const link = screen.getByRole('link', { name: 'Open user Ada Lovelace' });
+    expect(link).toHaveAttribute('href', '/admin/customers/users/user-1');
+    expect(link).toHaveClass('focus-visible:ring-2');
   });
 
-  it('reads as empty with neither name nor email', () => {
+  it('reads as empty with accessible muted contrast when neither name nor email exists', () => {
     render(<TableUserCell emptyLabel="No owner" />);
 
-    expect(screen.getByText('No owner')).toBeVisible();
+    const empty = screen.getByText('No owner');
+    expect(empty).toBeVisible();
+    expect(empty).toHaveClass('text-muted-foreground');
+  });
+
+  it('treats the avatar as decorative so the name is not announced twice', () => {
+    const { container } = render(
+      <TableUserCell
+        avatar="https://example.com/ada.png"
+        email="ada@example.com"
+        name="Ada Lovelace"
+      />,
+    );
+
+    const img = container.querySelector('img');
+    if (img) {
+      expect(img).toHaveAttribute('alt', '');
+    }
+    expect(screen.queryByRole('img', { name: 'Ada Lovelace' })).toBeNull();
   });
 });

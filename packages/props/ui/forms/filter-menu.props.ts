@@ -58,20 +58,10 @@ export interface FilterMenuProps {
   onClear: () => void;
   /** Shown beside a facet that has nothing selected. Defaults to "All". */
   allLabel?: string;
+  /** Shown when a facet search matches no options and the facet has no `emptyLabel`. */
+  noResultsLabel?: string;
   align?: 'start' | 'center' | 'end';
   className?: string;
   /** Sits inside a `SearchField`'s trailing edge: a compact trigger. */
   isAttached?: boolean;
-}
-
-/** `FilterMenuProps` with every text filled in; what the menu renders. */
-export interface SharedFilterMenuProps
-  extends Omit<
-    FilterMenuProps,
-    'allLabel' | 'clearLabel' | 'getActiveCountLabel' | 'label'
-  > {
-  allLabel: string;
-  clearLabel: string;
-  getActiveCountLabel: (count: number) => string;
-  label: string;
 }

@@ -62,7 +62,7 @@ const PaginationPrevious = ({
     size={ButtonSize.DEFAULT}
     {...props}
   >
-    <ChevronLeft className="size-4" />
+    <ChevronLeft aria-hidden="true" className="size-4" />
     <span>Previous</span>
   </PaginationLink>
 );
@@ -79,7 +79,7 @@ const PaginationNext = ({
     {...props}
   >
     <span>Next</span>
-    <ChevronRight className="size-4" />
+    <ChevronRight aria-hidden="true" className="size-4" />
   </PaginationLink>
 );
 PaginationNext.displayName = 'PaginationNext';
@@ -89,11 +89,10 @@ const PaginationEllipsis = ({
   ...props
 }: ComponentProps<'span'>) => (
   <span
-    aria-hidden
     className={cn('flex size-9 items-center justify-center', className)}
     {...props}
   >
-    <Ellipsis className="size-4" />
+    <Ellipsis aria-hidden="true" className="size-4" />
     <span className="sr-only">More pages</span>
   </span>
 );

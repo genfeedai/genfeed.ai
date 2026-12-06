@@ -1,5 +1,7 @@
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { TableUserCellProps } from '@genfeedai/props/ui/display/table-user-cell.props';
 import { Avatar } from '@ui/primitives/avatar';
+import { focusRingClassName } from '@ui/primitives/focus-ring';
 import Link from 'next/link';
 
 const EMPTY_CELL = '-';
@@ -21,19 +23,14 @@ export default function TableUserCell({
   const primary = name?.trim() || email?.trim();
 
   if (!primary) {
-    return <span className="text-foreground/40">{emptyLabel}</span>;
+    return <span className="text-muted-foreground">{emptyLabel}</span>;
   }
 
   const secondary = email?.trim() && email.trim() !== primary ? email : null;
 
   const content = (
     <>
-      <Avatar
-        alt={primary}
-        name={primary}
-        size="sm"
-        src={avatar ?? undefined}
-      />
+      <Avatar alt="" name={primary} size="sm" src={avatar ?? undefined} />
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{primary}</span>
         {secondary ? (
@@ -48,7 +45,10 @@ export default function TableUserCell({
   return href ? (
     <Link
       aria-label={linkLabel}
-      className="flex min-w-0 items-center gap-2 hover:text-primary"
+      className={cn(
+        'flex min-w-0 items-center gap-2 rounded-sm hover:text-primary',
+        focusRingClassName,
+      )}
       href={href}
     >
       {content}

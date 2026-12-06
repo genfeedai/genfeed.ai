@@ -3,7 +3,15 @@
 import type { AutoPaginationProps } from '@genfeedai/props/ui/navigation/pagination.props';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback } from 'react';
+import { Suspense, useCallback, useMemo } from 'react';
+
+function parsePageParam(rawPage: string | null): number {
+  const parsed = Number(rawPage);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return 1;
+  }
+  return Math.floor(parsed);
+}
 
 /** URL-driven page navigation using the displayed list's own response totals. */
 function AutoPaginationContent({
@@ -16,10 +24,16 @@ function AutoPaginationContent({
   const searchParams = useSearchParams();
   const searchParamsString = searchParams.toString();
 
-  // Read from URL (defaults to page 1)
-  const currentPage = Number(searchParams.get('page')) || 1;
-
+  const currentPage = parsePageParam(searchParams.get('page'));
   const { totalDocs, totalPages } = totals;
+
+  // Preserve active filters on every link href (for hover previews & cmd-click).
+  const hrefParams = useMemo(() => {
+    const params = new URLSearchParams(searchParamsString);
+    params.delete('page');
+    const entries = Array.from(params.entries());
+    return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+  }, [searchParamsString]);
 
   // Handle page change while preserving all query parameters
   const handlePageChange = useCallback(
@@ -44,10 +58,11 @@ function AutoPaginationContent({
   return (
     <Pagination
       currentPage={currentPage}
-      totalPages={totalPages}
+      hrefParams={hrefParams}
+      onPageChange={handlePageChange}
       totalItems={showTotal ? totalDocs : undefined}
       totalLabel={totalLabel}
-      onPageChange={handlePageChange}
+      totalPages={totalPages}
     />
   );
 }

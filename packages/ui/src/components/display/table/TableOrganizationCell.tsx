@@ -1,5 +1,7 @@
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { TableOrganizationCellProps } from '@genfeedai/props/ui/display/table-organization-cell.props';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
+import { focusRingClassName } from '@ui/primitives/focus-ring';
 import Link from 'next/link';
 
 /**
@@ -27,7 +29,10 @@ export default function TableOrganizationCell({
   return href ? (
     <Link
       aria-label={linkLabel}
-      className="flex min-w-0 items-center gap-2 hover:text-primary"
+      className={cn(
+        'flex min-w-0 items-center gap-2 rounded-sm hover:text-primary',
+        focusRingClassName,
+      )}
       href={href}
     >
       {content}

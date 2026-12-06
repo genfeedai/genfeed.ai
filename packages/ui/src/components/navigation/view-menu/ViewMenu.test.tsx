@@ -106,8 +106,9 @@ describe('ViewMenu', () => {
 
     await user.click(trigger);
 
-    expect(
-      await screen.findByRole('menuitemradio', { name: 'Week' }),
-    ).toBeChecked();
+    const weekItem = await screen.findByRole('menuitemradio', { name: 'Week' });
+    expect(weekItem).toBeChecked();
+    // Label-only options must not render an empty icon spacer span.
+    expect(weekItem.querySelector('[aria-hidden="true"]:empty')).toBeNull();
   });
 });

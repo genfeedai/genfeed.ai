@@ -1,11 +1,11 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { EMPTY_STATES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type {
   FilterMenuFacet,
   FilterMenuProps,
-  SharedFilterMenuProps,
 } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -32,6 +32,20 @@ import { type KeyboardEvent, useRef, useState } from 'react';
 /** A search box earns its place once a list is longer than a glance. */
 const SEARCH_THRESHOLD = 8;
 
+const MENU_ITEM_SELECTOR =
+  '[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"]';
+
+interface ResolvedFilterMenuProps
+  extends Omit<
+    FilterMenuProps,
+    'allLabel' | 'clearLabel' | 'getActiveCountLabel' | 'label'
+  > {
+  allLabel: string;
+  clearLabel: string;
+  getActiveCountLabel: (count: number) => string;
+  label: string;
+}
+
 function getActiveCount(facet: FilterMenuFacet): number {
   if (facet.selection === 'multiple') {
     return facet.values.length;
@@ -50,8 +64,20 @@ function getActiveCount(facet: FilterMenuFacet): number {
   return facet.value !== facet.defaultValue ? 1 : 0;
 }
 
-const MENU_ITEM_SELECTOR =
-  '[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"]';
+function getFacetSummary(facet: FilterMenuFacet, allLabel: string): string {
+  if (facet.selection === 'single') {
+    // The option the value points at names itself, so a default that is a real
+    // choice ("Last 30 days") reads as that choice, not as "All".
+    return (
+      facet.options.find((option) => option.value === facet.value)?.label ??
+      allLabel
+    );
+  }
+  if (facet.values.length > 0) {
+    return String(facet.values.length);
+  }
+  return allLabel;
+}
 
 function getMenuItems(root: HTMLElement | null): HTMLElement[] {
   return root
@@ -64,9 +90,11 @@ function getMenuItems(root: HTMLElement | null): HTMLElement[] {
 function FilterMenuFacetItem({
   allLabel,
   facet,
+  noResultsLabel,
 }: {
   allLabel: string;
   facet: FilterMenuFacet;
+  noResultsLabel?: string;
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -86,27 +114,29 @@ function FilterMenuFacetItem({
         )
       : facet.options;
 
-  let summary = allLabel;
-  if (facet.selection === 'single') {
-    // The option the value points at names itself, so a default that is a real
-    // choice ("Last 30 days") reads as that choice, not as "All".
-    summary =
-      facet.options.find((option) => option.value === facet.value)?.label ??
-      allLabel;
-  } else if (facet.values.length > 0) {
-    summary = String(facet.values.length);
-  }
+  const isFacetActive = getActiveCount(facet) > 0;
+  const summary = getFacetSummary(facet, allLabel);
 
   // The search box is not a menu item, so the arrow keys never reach it. Down
   // leaves it for the first option; Up on the first option comes back to it.
+  // Escape is handled on `DropdownMenuSubContent` (`onEscapeKeyDown`) so it
+  // clears a non-empty query first and then lets Radix close the menu cleanly.
   const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
+      return;
+    }
     // Menu typeahead would otherwise swallow every keystroke.
     event.stopPropagation();
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       getMenuItems(listRef.current)[0]?.focus();
     }
   };
+
   const handleListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowUp' || !hasSearch) {
       return;
@@ -123,24 +153,51 @@ function FilterMenuFacetItem({
     facet.maxSelected !== undefined &&
     facet.values.length >= facet.maxSelected;
 
+  const emptyText =
+    facet.emptyLabel ?? noResultsLabel ?? EMPTY_STATES.RESULTS_FOUND;
+
   return (
-    <DropdownMenuSub>
+    <DropdownMenuSub
+      onOpenChange={(open) => {
+        if (!open) {
+          setSearchTerm('');
+        }
+      }}
+    >
       <DropdownMenuSubTrigger className="[&>svg]:ml-0">
-        {facet.label}
-        <span className="ml-auto max-w-24 truncate text-xs text-muted-foreground">
+        <span className="min-w-0 truncate">{facet.label}</span>
+        <span
+          className={cn(
+            'ml-auto max-w-24 shrink-0 truncate text-xs tabular-nums',
+            isFacetActive
+              ? 'font-medium text-foreground'
+              : 'text-muted-foreground',
+          )}
+        >
           {summary}
         </span>
       </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="min-w-52 p-0">
+      <DropdownMenuSubContent
+        className="min-w-52 max-w-[calc(100vw-2rem)] p-0"
+        onEscapeKeyDown={(event) => {
+          if (
+            searchTerm.length > 0 &&
+            document.activeElement === searchRef.current
+          ) {
+            event.preventDefault();
+            setSearchTerm('');
+          }
+        }}
+      >
         {hasSearch ? (
           <div className="p-1.5">
             <Input
               aria-label={facet.searchPlaceholder}
               className="h-control-sm text-xs"
-              ref={searchRef}
-              onKeyDown={handleSearchKeyDown}
               onChange={(event) => setSearchTerm(event.target.value)}
+              onKeyDown={handleSearchKeyDown}
               placeholder={facet.searchPlaceholder}
+              ref={searchRef}
               value={searchTerm}
             />
           </div>
@@ -150,8 +207,8 @@ function FilterMenuFacetItem({
           onKeyDown={handleListKeyDown}
           ref={listRef}
         >
-          {facet.options.length === 0 ? (
-            <DropdownMenuItem disabled>{facet.emptyLabel}</DropdownMenuItem>
+          {visibleOptions.length === 0 ? (
+            <DropdownMenuItem disabled>{emptyText}</DropdownMenuItem>
           ) : facet.selection === 'single' ? (
             <DropdownMenuRadioGroup
               onValueChange={facet.onChange}
@@ -179,15 +236,19 @@ function FilterMenuFacetItem({
                   count={option.count}
                   disabled={isLimitReached && !isChecked}
                   key={option.value}
-                  onCheckedChange={(checked) =>
-                    facet.onChange(
-                      checked
-                        ? [...facet.values, option.value]
-                        : facet.values.filter(
-                            (value) => value !== option.value,
-                          ),
-                    )
-                  }
+                  onCheckedChange={(checked) => {
+                    if (checked) {
+                      facet.onChange(
+                        facet.values.includes(option.value)
+                          ? [...facet.values]
+                          : [...facet.values, option.value],
+                      );
+                    } else {
+                      facet.onChange(
+                        facet.values.filter((value) => value !== option.value),
+                      );
+                    }
+                  }}
                   // Keep the menu open so several values can be picked in a row.
                   onSelect={(event) => event.preventDefault()}
                 >
@@ -198,7 +259,9 @@ function FilterMenuFacetItem({
             })
           )}
         </div>
-        {isLimitReached && facet.selection === 'multiple' ? (
+        {isLimitReached &&
+        facet.selection === 'multiple' &&
+        facet.maxSelectedMessage ? (
           <DropdownMenuLabel className="border-t border-border normal-case tracking-normal">
             {facet.maxSelectedMessage}
           </DropdownMenuLabel>
@@ -227,8 +290,13 @@ function FilterMenuView({
   getActiveCountLabel,
   isAttached = false,
   label,
+  noResultsLabel,
   onClear,
-}: SharedFilterMenuProps) {
+}: ResolvedFilterMenuProps) {
+  if (facets.length === 0) {
+    return null;
+  }
+
   const activeCount = facets.reduce(
     (count, facet) => count + getActiveCount(facet),
     0,
@@ -244,7 +312,7 @@ function FilterMenuView({
             activeCount > 0 && 'text-foreground',
             className,
           )}
-          icon={<ListFilter className={SHELL_ICON_CLASS} />}
+          icon={<ListFilter aria-hidden="true" className={SHELL_ICON_CLASS} />}
           size={ButtonSize.SM}
           variant={ButtonVariant.GHOST}
           withWrapper={false}
@@ -265,12 +333,16 @@ function FilterMenuView({
           ) : null}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="w-56">
+      <DropdownMenuContent
+        align={align}
+        className="w-56 max-w-[calc(100vw-2rem)]"
+      >
         {facets.map((facet) => (
           <FilterMenuFacetItem
             allLabel={allLabel}
             facet={facet}
             key={facet.key}
+            noResultsLabel={noResultsLabel}
           />
         ))}
         {activeCount > 0 ? (

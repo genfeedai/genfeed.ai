@@ -2,6 +2,7 @@
 
 import type { IFieldOption } from '@genfeedai/contracts/interfaces';
 import type { IFilters } from '@genfeedai/contracts/interfaces/utils/filters.interface';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
@@ -134,16 +135,18 @@ export default function FiltersButton({
     });
   }
 
+  if (facets.length === 0 && !hasAdminScope) {
+    return null;
+  }
+
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
-      {facets.length > 0 || hasAdminScope ? (
-        <ScopedFilterMenu
-          facets={facets}
-          hasAdminScope={hasAdminScope}
-          isAttached={isAttached}
-          onClear={() => notifyFilterChange({ ...filters, ...EMPTY_FILTERS })}
-        />
-      ) : null}
+    <div className={cn('flex items-center gap-2', className)}>
+      <ScopedFilterMenu
+        facets={facets}
+        hasAdminScope={hasAdminScope}
+        isAttached={isAttached}
+        onClear={() => notifyFilterChange({ ...filters, ...EMPTY_FILTERS })}
+      />
     </div>
   );
 }
