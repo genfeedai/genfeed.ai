@@ -79,8 +79,16 @@ export type PlatformPreviewProps = {
   statusTone?: 'destructive' | 'info' | 'secondary' | 'success' | 'warning';
   /** Controls beside the status badge, such as an open-link button. */
   headerAction?: ReactNode;
-  /** Disable inferred publishing diagnostics on display-only tool previews. */
+  /**
+   * Disable inferred publishing diagnostics on display-only tool previews:
+   * the status badge and the issue list are both left out.
+   */
   showValidation?: boolean;
+  /**
+   * Tallest a single picture or video may be (a CSS length). A portrait file is
+   * shown whole, narrower, instead of filling the width and growing tall.
+   */
+  mediaMaxHeight?: string;
 };
 
 export type CaptionPreviewState = {
@@ -118,6 +126,7 @@ export type PlatformPreviewPresentation = Pick<
   | 'statusTone'
   | 'headerAction'
   | 'showValidation'
+  | 'mediaMaxHeight'
   | 'presentation'
 >;
 export type PlatformPreviewStatus = { messageKey: string; className: string };

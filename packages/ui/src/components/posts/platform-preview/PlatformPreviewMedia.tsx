@@ -31,7 +31,8 @@ export function MediaTile({
   intrinsic = false,
 }: PlatformPreviewMediaTileProps) {
   const translate = useTranslations('ui.platformPreview');
-  const { renderMedia, presentation } = useContext(PreviewPresentation);
+  const { renderMedia, presentation, mediaMaxHeight } =
+    useContext(PreviewPresentation);
   const [isPlaybackRequested, setIsPlaybackRequested] = useState(false);
   const [loadedAspect, setLoadedAspect] = useState<number>();
   const isVideo = item.kind === 'video' || item.kind === 'short_video';
@@ -54,7 +55,20 @@ export function MediaTile({
         consequence ? 'ring-1 ring-warning/50' : undefined,
         className,
       )}
-      style={tileAspect ? { aspectRatio: tileAspect } : undefined}
+      style={
+        tileAspect
+          ? {
+              aspectRatio: tileAspect,
+              ...(intrinsic && mediaMaxHeight
+                ? {
+                    marginInline: 'auto',
+                    maxHeight: mediaMaxHeight,
+                    maxWidth: `calc(${mediaMaxHeight} * ${tileAspect})`,
+                  }
+                : undefined),
+            }
+          : undefined
+      }
       onLoadCapture={(event) => {
         const image = event.target;
         if (
