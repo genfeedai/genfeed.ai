@@ -142,7 +142,7 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
   });
 
   it('defaults to Studio mode showing Brand Hub and switches cleanly to Board and Focus with telemetry', () => {
-    render(<AgentMasterWorkspace />);
+    render(<AgentMasterWorkspace openThreadId={null} />);
 
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
       'data-active-tab',
