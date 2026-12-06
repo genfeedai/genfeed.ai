@@ -61,9 +61,9 @@ export default function ModalPostSimpleActions({
       !isHandoff &&
       !isChannelsStep &&
       isSchedulePickerOpen ? (
-        <div className="w-full space-y-2">
-          <p className="text-sm font-medium">{translate('scheduleAt')}</p>
+        <div className="w-full">
           <FormDateTimePicker
+            label={translate('scheduleAt')}
             value={scheduledDate}
             timezone={browserTimezone}
             onChange={(value) =>

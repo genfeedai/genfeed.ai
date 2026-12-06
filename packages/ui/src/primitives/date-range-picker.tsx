@@ -9,24 +9,31 @@ import {
   getPreviousMonthUtc,
   getTrailingUtcDays,
 } from '@genfeedai/helpers/utils/date-range.util';
-import { Calendar as CalendarIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { DateRange as CalendarDateRange } from 'react-day-picker';
+import type {
+  DateRange as CalendarDateRange,
+  Modifiers,
+} from 'react-day-picker';
 import { Button } from './button';
 import { Calendar } from './calendar';
 import {
-  fieldControlClassName,
-  fieldControlPopoverClassName,
-} from './field-control';
-import { Popover, PopoverContent, PopoverTrigger } from './popover';
+  DatePickerPopoverContent,
+  DatePickerTrigger,
+} from './date-picker.shared';
+import {
+  countUtcDaysInclusive,
+  formatDateRangeLabel,
+  parseValidDate,
+  toCalendarDay,
+  toUtcDay,
+} from './date-picker.utils';
+import { Popover, PopoverTrigger } from './popover';
 
 const TRAILING_PRESETS = [Timeframe.D7, Timeframe.D30, Timeframe.D90] as const;
 
 type TrailingPreset = (typeof TRAILING_PRESETS)[number];
 type DateRangePreset = TrailingPreset | 'monthToDate' | 'lastMonth';
-
-const DAY_MS = 86_400_000;
 
 /** A range whose two days are both known. */
 interface UtcRange {
@@ -40,6 +47,7 @@ export interface DateRangePickerProps {
   className?: string;
   /** Let the last day be today, for a report that shows today's partial day. */
   includeToday?: boolean;
+  isDisabled?: boolean;
   value?: AnalyticsDateRange;
 }
 
@@ -57,54 +65,27 @@ const PRESET_DAYS = {
   [Timeframe.D90]: 90,
 } as const;
 
-function formatSelectedDateRange(
-  dateRange: CalendarDateRange | undefined,
-  emptyLabel: string,
-): string {
-  if (!dateRange?.from) {
-    return emptyLabel;
-  }
-
-  if (!dateRange.to) {
-    return formatUtcChipDate(dateRange.from, true);
-  }
-
-  return `${formatUtcChipDate(dateRange.from, false)} - ${formatUtcChipDate(dateRange.to, true)}`;
-}
-
-/** The API reads days by their UTC date, so a picked day is that day at UTC midnight. */
-function toUtcDay(day: Date): Date {
-  return new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()));
-}
-
-/** The calendar draws local days; the picker stores UTC days. */
-function calendarDayOf(date: Date): Date {
-  return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-}
-
-function toCalendarDay(date: Date | undefined): Date | undefined {
-  return date ? calendarDayOf(date) : undefined;
-}
-
 function getRangeForPreset(
   preset: DateRangePreset,
+  now: Date,
   includeToday: boolean,
 ): UtcRange | null {
   if (preset === 'monthToDate') {
-    return getMonthToDateUtc(new Date(), { includeToday });
+    return getMonthToDateUtc(now, { includeToday });
   }
   if (preset === 'lastMonth') {
-    return getPreviousMonthUtc(new Date());
+    return getPreviousMonthUtc(now);
   }
-  return getTrailingUtcDays(PRESET_DAYS[preset], new Date(), { includeToday });
+  return getTrailingUtcDays(PRESET_DAYS[preset], now, { includeToday });
 }
 
 function getPresetForRange(
   range: UtcRange,
+  now: Date,
   includeToday: boolean,
 ): DateRangePreset | 'custom' {
   for (const preset of PRESET_ORDER) {
-    const candidate = getRangeForPreset(preset, includeToday);
+    const candidate = getRangeForPreset(preset, now, includeToday);
     if (
       candidate &&
       candidate.startDate.getTime() === range.startDate.getTime() &&
@@ -116,11 +97,27 @@ function getPresetForRange(
   return 'custom';
 }
 
-function countDays(range: UtcRange): number {
-  return (
-    Math.round((range.endDate.getTime() - range.startDate.getTime()) / DAY_MS) +
-    1
+function resolveOpeningMonth(
+  range: CalendarDateRange | undefined,
+  lastDay: Date,
+): Date {
+  const latestStartMonth = new Date(
+    lastDay.getFullYear(),
+    lastDay.getMonth() - 1,
+    1,
   );
+  if (!range?.from) {
+    return latestStartMonth;
+  }
+
+  const endDay = toCalendarDay(range.to ?? range.from);
+  const endMonth = new Date(endDay.getFullYear(), endDay.getMonth(), 1);
+  if (endMonth >= latestStartMonth) {
+    return latestStartMonth;
+  }
+
+  const startDay = toCalendarDay(range.from);
+  return new Date(startDay.getFullYear(), startDay.getMonth(), 1);
 }
 
 export default function DateRangePicker({
@@ -128,27 +125,33 @@ export default function DateRangePicker({
   defaultPreset = Timeframe.D7,
   className = '',
   includeToday = false,
+  isDisabled = false,
   value,
 }: DateRangePickerProps) {
   const translate = useTranslations('ui.dateRangePicker');
-  const valueStartTime = value?.startDate?.getTime() ?? null;
-  const valueEndTime = value?.endDate?.getTime() ?? null;
+  const now = new Date();
+  const valueStartDate = parseValidDate(value?.startDate);
+  const valueEndDate = parseValidDate(value?.endDate);
+  const valueStartTime = valueStartDate?.getTime() ?? null;
+  const valueEndTime = valueEndDate?.getTime() ?? null;
+
   const [open, setOpen] = useState(false);
   // The first day of a custom range, while the second is still to be picked.
   const [rangeAnchor, setRangeAnchor] = useState<Date | null>(null);
-  // The day under the pointer while the second day is being picked.
+  // The day under the pointer or keyboard focus while the second day is picked.
   const [hoveredDay, setHoveredDay] = useState<Date | null>(null);
 
   // The last pickable day (yesterday, or today) by its UTC date, drawn as a calendar day.
-  const lastDay = calendarDayOf(
-    getTrailingUtcDays(1, new Date(), { includeToday }).endDate,
+  const lastDay = toCalendarDay(
+    getTrailingUtcDays(1, now, { includeToday }).endDate,
   );
+
   const [dateRange, setDateRange] = useState<CalendarDateRange | undefined>(
     () => {
       if (valueStartTime !== null && valueEndTime !== null) {
         return { from: new Date(valueStartTime), to: new Date(valueEndTime) };
       }
-      const range = getTrailingUtcDays(PRESET_DAYS[defaultPreset], new Date(), {
+      const range = getTrailingUtcDays(PRESET_DAYS[defaultPreset], now, {
         includeToday,
       });
       return { from: range.startDate, to: range.endDate };
@@ -178,13 +181,26 @@ export default function DateRangePicker({
     }
   }
 
-  const committedRange: UtcRange | null =
-    dateRange?.from && dateRange.to
-      ? { endDate: dateRange.to, startDate: dateRange.from }
+  const activeRange: UtcRange | null = rangeAnchor
+    ? null
+    : draftRange?.from && draftRange.to
+      ? { endDate: draftRange.to, startDate: draftRange.from }
       : null;
-  const selectedPreset = committedRange
-    ? getPresetForRange(committedRange, includeToday)
-    : defaultPreset;
+  const activePreset = activeRange
+    ? getPresetForRange(activeRange, now, includeToday)
+    : 'custom';
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (isDisabled && nextOpen) {
+      return;
+    }
+    setOpen(nextOpen);
+    setRangeAnchor(null);
+    setHoveredDay(null);
+    if (nextOpen) {
+      setDraftRange(dateRange);
+    }
+  };
 
   const commitRange = (range: UtcRange) => {
     setDateRange({ from: range.startDate, to: range.endDate });
@@ -194,7 +210,7 @@ export default function DateRangePicker({
   };
 
   const handlePresetChange = (preset: DateRangePreset) => {
-    const range = getRangeForPreset(preset, includeToday);
+    const range = getRangeForPreset(preset, now, includeToday);
     if (range) {
       commitRange(range);
     }
@@ -203,7 +219,11 @@ export default function DateRangePicker({
   // A range is two clicks. The calendar's own range logic extends the previous
   // range on the first click, so the clicks are counted here and the
   // calendar only draws what this picker hands it.
-  const handleDayClick = (day: Date) => {
+  const handleDayClick = (day: Date, modifiers: Modifiers) => {
+    if (modifiers.disabled) {
+      return;
+    }
+
     const picked = toUtcDay(day);
 
     if (!rangeAnchor) {
@@ -219,15 +239,6 @@ export default function DateRangePicker({
     setDraftRange({ from, to });
   };
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    setOpen(nextOpen);
-    setRangeAnchor(null);
-    setHoveredDay(null);
-    if (nextOpen) {
-      setDraftRange(dateRange);
-    }
-  };
-
   const handleApply = () => {
     if (draftRange?.from && draftRange.to) {
       commitRange({ endDate: draftRange.to, startDate: draftRange.from });
@@ -236,13 +247,13 @@ export default function DateRangePicker({
 
   const calendarSelection: CalendarDateRange | undefined = rangeAnchor
     ? {
-        from: calendarDayOf(rangeAnchor),
-        to: calendarDayOf(rangeAnchor),
+        from: toCalendarDay(rangeAnchor),
+        to: toCalendarDay(rangeAnchor),
       }
     : draftRange?.from
       ? {
           from: toCalendarDay(draftRange.from),
-          to: toCalendarDay(draftRange.to),
+          to: draftRange.to ? toCalendarDay(draftRange.to) : undefined,
         }
       : undefined;
 
@@ -250,7 +261,7 @@ export default function DateRangePicker({
     if (!rangeAnchor || !hoveredDay) {
       return false;
     }
-    const anchorTime = calendarDayOf(rangeAnchor).getTime();
+    const anchorTime = toCalendarDay(rangeAnchor).getTime();
     const hoveredTime = hoveredDay.getTime();
     return (
       day.getTime() >= Math.min(anchorTime, hoveredTime) &&
@@ -271,10 +282,10 @@ export default function DateRangePicker({
       : '-';
   const draftDays =
     draftRange?.from && draftRange.to
-      ? countDays({ endDate: draftRange.to, startDate: draftRange.from })
+      ? countUtcDaysInclusive(draftRange.from, draftRange.to)
       : 0;
   const monthToDateAvailable =
-    getMonthToDateUtc(new Date(), { includeToday }) !== null;
+    getMonthToDateUtc(now, { includeToday }) !== null;
 
   const presetItems: { id: DateRangePreset; label: string }[] = [
     ...TRAILING_PRESETS.map((preset) => ({
@@ -287,43 +298,42 @@ export default function DateRangePicker({
     { id: 'lastMonth' as const, label: translate('lastMonth') },
   ];
 
+  const openingMonth = resolveOpeningMonth(draftRange ?? dateRange, lastDay);
+
   return (
     <div className={cn('flex items-center', className)}>
-      <Popover open={open} onOpenChange={handleOpenChange}>
+      <Popover open={isDisabled ? false : open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
-          <Button
-            variant={ButtonVariant.UNSTYLED}
-            className={cn(
-              fieldControlClassName,
-              'w-60 justify-start font-normal text-left',
-              !dateRange && 'text-muted-foreground',
+          <DatePickerTrigger
+            className="w-60 max-w-full"
+            disabled={isDisabled}
+            displayValue={formatDateRangeLabel(
+              dateRange,
+              translate('selectDates'),
             )}
-          >
-            <CalendarIcon className="mr-2 size-4 shrink-0 text-muted-foreground" />
-            {formatSelectedDateRange(dateRange, translate('selectDates'))}
-          </Button>
+            isPlaceholder={!dateRange}
+          />
         </PopoverTrigger>
-        <PopoverContent
-          className={cn(
-            'w-auto max-w-[calc(100vw-1rem)] p-0',
-            fieldControlPopoverClassName,
-          )}
+        <DatePickerPopoverContent
           align="end"
+          className="max-h-[calc(100dvh-4rem)] overflow-y-auto"
         >
-          <div className="flex">
-            <fieldset className="m-0 flex w-40 shrink-0 flex-col gap-1 border-0 border-r border-border p-2">
+          <div className="flex flex-col sm:flex-row">
+            <fieldset className="m-0 flex flex-wrap gap-1 border-0 border-b border-border p-2 sm:w-40 sm:shrink-0 sm:flex-col sm:flex-nowrap sm:border-r sm:border-b-0">
               <legend className="sr-only">{translate('quickRanges')}</legend>
               {presetItems.map((preset) => (
                 <Button
                   key={preset.id}
+                  aria-pressed={activePreset === preset.id}
                   ariaLabel={preset.label}
                   className={cn(
-                    'h-8 w-full justify-start px-3 text-xs',
-                    selectedPreset === preset.id
+                    'h-8 justify-start px-3 text-xs sm:w-full',
+                    activePreset === preset.id
                       ? 'bg-accent text-accent-foreground'
                       : 'text-muted-foreground',
                   )}
                   onClick={() => handlePresetChange(preset.id)}
+                  textTransform="none"
                   variant={ButtonVariant.GHOST}
                   withWrapper={false}
                 >
@@ -331,14 +341,14 @@ export default function DateRangePicker({
                 </Button>
               ))}
             </fieldset>
-            <div>
+            <div className="min-w-0">
               <div className="grid grid-cols-2 gap-2 border-b border-border p-2">
-                <RangeField
+                <RangeSummaryField
                   active={!rangeAnchor}
                   label={translate('startField')}
                   value={startLabel}
                 />
-                <RangeField
+                <RangeSummaryField
                   active={Boolean(rangeAnchor)}
                   label={translate('endField')}
                   value={endLabel}
@@ -351,16 +361,22 @@ export default function DateRangePicker({
                 // selection and ignores `selected` after the first render.
                 onSelect={() => undefined}
                 onDayClick={handleDayClick}
+                onDayFocus={setHoveredDay}
+                onDayBlur={() => setHoveredDay(null)}
                 onDayMouseEnter={setHoveredDay}
                 onDayMouseLeave={() => setHoveredDay(null)}
                 modifiers={{ preview: isPreviewDay }}
                 modifiersClassNames={{ preview: 'bg-accent/50 rounded-none' }}
+                defaultMonth={openingMonth}
                 endMonth={lastDay}
                 disabled={{ after: lastDay }}
                 numberOfMonths={2}
               />
-              <div className="flex items-center justify-between border-t border-border p-2">
-                <span className="px-1 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between gap-2 border-t border-border p-2">
+                <span
+                  aria-live="polite"
+                  className="px-1 text-xs text-muted-foreground tabular-nums"
+                >
                   {rangeAnchor
                     ? translate('pickLastDay')
                     : translate('dayCount', { count: draftDays })}
@@ -387,13 +403,13 @@ export default function DateRangePicker({
               </div>
             </div>
           </div>
-        </PopoverContent>
+        </DatePickerPopoverContent>
       </Popover>
     </div>
   );
 }
 
-function RangeField({
+function RangeSummaryField({
   active,
   label,
   value,
@@ -405,13 +421,16 @@ function RangeField({
   return (
     <div
       className={cn(
-        fieldControlClassName,
-        'items-center justify-between',
-        active && 'border-foreground/50',
+        'flex h-8 min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 text-sm transition-colors',
+        active
+          ? 'border-foreground/50 bg-tertiary text-foreground'
+          : 'border-border bg-tertiary/60 text-muted-foreground',
       )}
     >
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span>{value}</span>
+      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
+      <span className="truncate font-medium text-foreground tabular-nums">
+        {value}
+      </span>
     </div>
   );
 }

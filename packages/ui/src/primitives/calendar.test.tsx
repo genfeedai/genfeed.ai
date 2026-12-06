@@ -123,4 +123,55 @@ describe('Calendar', () => {
     const svgs = container.querySelectorAll('[aria-hidden="true"] svg');
     expect(svgs.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('gives keyboard focus rings to month navigation buttons and dropdown containers', () => {
+    const { container } = render(
+      <Calendar
+        mode="single"
+        captionLayout="dropdown"
+        defaultMonth={new Date(2026, 7, 9)}
+        startMonth={new Date(2020, 0, 1)}
+        endMonth={new Date(2030, 11, 31)}
+      />,
+    );
+
+    const prevButton = screen.getByRole('button', {
+      name: /previous month/i,
+    });
+    const nextButton = screen.getByRole('button', {
+      name: /next month/i,
+    });
+    expect(prevButton).toHaveClass(
+      'focus-visible:ring-2',
+      'focus-visible:ring-ring',
+    );
+    expect(nextButton).toHaveClass(
+      'focus-visible:ring-2',
+      'focus-visible:ring-ring',
+    );
+
+    const dropdownSelect = container.querySelector('select');
+    expect(dropdownSelect?.parentElement).toHaveClass(
+      'focus-within:ring-2',
+      'focus-within:ring-ring',
+    );
+  });
+
+  it('keeps single-selected day buttons styled with primary fill on hover', () => {
+    render(
+      <Calendar
+        mode="single"
+        defaultMonth={new Date(2026, 7, 9)}
+        selected={new Date(2026, 7, 9)}
+      />,
+    );
+
+    const selectedCell = screen
+      .getByRole('button', { name: /August 9th, 2026/ })
+      .closest('td');
+    expect(selectedCell).toHaveClass(
+      '[&>button]:bg-primary',
+      '[&>button]:hover:bg-primary/90',
+    );
+  });
 });

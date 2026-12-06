@@ -362,6 +362,12 @@
     "selectDates": "Seleccionar fechas",
     "startField": "Inicio"
   },
+  "dateTimePicker": {
+    "dateLabel": "Fecha",
+    "selectDate": "Seleccionar fecha",
+    "selectTime": "Seleccionar hora",
+    "timeLabel": "Hora"
+  },
   "modelForm": {
     "cancel": "Cancelar",
     "category": {
