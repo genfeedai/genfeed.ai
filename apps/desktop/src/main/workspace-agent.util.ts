@@ -19,7 +19,7 @@ const SUPPORTED_PLATFORMS: readonly NodeJS.Platform[] = ['darwin', 'linux'];
 const HOME_RESERVED_NAMES = new Set(['Library', 'AppData', 'Applications']);
 
 /** Genfeed's own CLI install (`~/.genfeedai/cli`): binaries only, no credentials. */
-export const WORKSPACE_AGENT_CLI_PREFIX_SEGMENTS = ['.genfeedai', 'cli'];
+const WORKSPACE_AGENT_CLI_PREFIX_SEGMENTS = ['.genfeedai', 'cli'];
 
 /** Variables that carry no credential and that a shell tool needs to work. */
 const ENV_ALLOWLIST = new Set([

@@ -7,7 +7,7 @@ import {
 } from './cli-agent-runtime.constants';
 
 /** The only built-in Claude Code tool a workspace session gets. */
-export const CLAUDE_WORKSPACE_TOOL = 'Bash';
+const CLAUDE_WORKSPACE_TOOL = 'Bash';
 
 export interface ClaudeCliArgsInput {
   mcpConfigPath: string;
