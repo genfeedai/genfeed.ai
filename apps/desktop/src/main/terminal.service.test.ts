@@ -235,7 +235,9 @@ describe('DesktopTerminalService', () => {
 
     const call = ptyState.spawnCalls[0];
     expect(call?.command).not.toBe('gf');
-    expect(call?.args.join(' ')).toContain('npm install -g @genfeedai/cli');
+    expect(call?.args.join(' ')).toContain(
+      'npm install -g --prefix ~/.genfeedai/cli @genfeedai/cli',
+    );
   });
 
   it('gives only a Genfeed CLI session the Desktop sign-in', async () => {

@@ -73,6 +73,8 @@ export interface DesktopCliAgentPromptContext {
   organizationId: string | null;
   runtimeLabel: string;
   threadId: string;
+  /** Replaces the "no files or shell" rule for a workspace session. */
+  workspaceRule?: string;
 }
 
 /**
@@ -98,7 +100,9 @@ export function buildDesktopCliAgentSystemPrompt(
     'Rules:',
     `1. At the start of a new conversation, and whenever the brand changes, call the \`${GENFEED_BRAND_CONTEXT_TOOL}\` tool with its brand-context action on the \`${GENFEED_MCP_SERVER_NAME}\` MCP server for the active brand before drafting anything. It returns the brand voice, knowledge, and memory you must follow.`,
     `2. Use the \`${GENFEED_MCP_SERVER_NAME}\` MCP tools for every Genfeed action (content, media generation, scheduling, publishing, knowledge, memory). Never claim an action happened unless a genfeed tool confirmed it.`,
-    '3. You have no access to files or shell commands on this computer in this conversation. Do not ask for them.',
+    context.workspaceRule
+      ? `3. ${context.workspaceRule}`
+      : '3. You have no access to files or shell commands on this computer in this conversation. Do not ask for them.',
     "4. Your own replies run on the user's subscription and cost no Genfeed credits, but Genfeed tools that generate media or publish still spend Genfeed credits. Say so before calling them.",
     `5. ${WHAT_WORKED_AGENT_INSTRUCTION}`,
     `6. ${BRIEF_AGENT_INSTRUCTION}`,

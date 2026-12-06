@@ -434,6 +434,13 @@ export interface IDesktopCliAgentTurnRequest {
   threadId?: string | null;
   /** Renderer-generated id used to correlate streamed events. */
   turnId: string;
+  /**
+   * Absolute path of one project folder the agent may work in (shell commands
+   * confined to it by the operating system). Claude Code only. Desktop asks
+   * the user to confirm each folder the first time it is used. Omitted, the
+   * turn has no access to this computer.
+   */
+  workspaceFolder?: string | null;
 }
 
 export interface IDesktopCliAgentTurnHandle {
@@ -722,7 +729,10 @@ export interface IGenfeedDesktopBridge {
     onDidChangeRuntimeContext: (
       callback: (context: IDesktopRuntimeContext) => void,
     ) => () => void;
-    detectEditingTools: () => Promise<IDesktopEditingToolsReadiness>;
+    /** `forceRefresh` looks again; without it a result from this launch is reused. */
+    detectEditingTools: (
+      forceRefresh?: boolean,
+    ) => Promise<IDesktopEditingToolsReadiness>;
     detectLocalTools: () => Promise<IDesktopLocalToolReadiness>;
     getDiagnostics: () => Promise<{
       isPackaged: boolean;
