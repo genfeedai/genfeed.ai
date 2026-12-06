@@ -296,6 +296,79 @@ describe('runDesktopCliAgentTurn', () => {
     expect(activeTurnRef.current).toBeNull();
   });
 
+  it('puts the cards of a local turn on its reply, before and after the text arrives', async () => {
+    useAgentChatStore.setState({ activeThreadId: 'thread-1' });
+    const { bridge, emit } = createBridge();
+    const card = {
+      id: 'card-1',
+      title: 'Image',
+      type: 'ingredient_card',
+    } as never;
+    const secondCard = {
+      id: 'card-2',
+      title: 'Post',
+      type: 'post_card',
+    } as never;
+
+    const done = runDesktopCliAgentTurn({
+      activeTurnRef,
+      bridge,
+      content: 'Make an image',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    // A card can arrive while the CLI has said nothing yet.
+    emit({ type: 'cards', uiActions: [card] });
+    const assistantOf = () =>
+      useAgentChatStore
+        .getState()
+        .messages.find((message) => message.role === 'assistant');
+    expect(assistantOf()?.metadata?.uiActions).toEqual([card]);
+
+    emit({ type: 'cards', uiActions: [card, secondCard] });
+    emit({ text: 'Here you go.', type: 'text-delta' });
+    await flushAnimationFrame();
+    emit({
+      isPersisted: true,
+      sessionId: 'sess-1',
+      text: 'Here you go.',
+      toolCalls: [],
+      type: 'completed',
+    });
+    await done;
+
+    expect(assistantOf()?.content).toBe('Here you go.');
+    expect(assistantOf()?.metadata?.uiActions).toEqual([card, secondCard]);
+  });
+
+  it('adds no card list to a reply that had no cards', async () => {
+    useAgentChatStore.setState({ activeThreadId: 'thread-1' });
+    const { bridge, emit } = createBridge();
+
+    const done = runDesktopCliAgentTurn({
+      activeTurnRef,
+      bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+    emit({
+      isPersisted: true,
+      sessionId: null,
+      text: 'Hello',
+      toolCalls: [],
+      type: 'completed',
+    });
+    await done;
+
+    expect(
+      useAgentChatStore
+        .getState()
+        .messages.find((message) => message.role === 'assistant')?.metadata,
+    ).not.toHaveProperty('uiActions');
+  });
+
   it('adopts the thread Desktop created for a new conversation', async () => {
     const { bridge, emit } = createBridge({ threadId: 'thread-created' });
 

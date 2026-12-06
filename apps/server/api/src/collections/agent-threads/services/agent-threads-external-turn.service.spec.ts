@@ -164,6 +164,33 @@ describe('AgentThreadsService.appendExternalTurn', () => {
     });
   });
 
+  it('saves the cards of the turn on the assistant message only', async () => {
+    const uiActions = [
+      { id: 'card-1', title: 'Image', type: 'ingredient_card' },
+    ] as never;
+
+    await service.appendExternalTurn(
+      'thread-1',
+      'org-1',
+      'user-1',
+      baseInput,
+      uiActions,
+    );
+
+    expect(addMessage.mock.calls[0]?.[0].metadata).not.toHaveProperty(
+      'uiActions',
+    );
+    expect(addMessage.mock.calls[1]?.[0].metadata.uiActions).toEqual(uiActions);
+  });
+
+  it('adds no card list to a turn that had no cards', async () => {
+    await service.appendExternalTurn('thread-1', 'org-1', 'user-1', baseInput);
+
+    expect(addMessage.mock.calls[1]?.[0].metadata).not.toHaveProperty(
+      'uiActions',
+    );
+  });
+
   it('stores the CLI session for resume without dropping other config', async () => {
     const result = await service.appendExternalTurn(
       'thread-1',

@@ -34,6 +34,11 @@ export interface IAgentExternalTurnInput {
   sessionId?: string;
   startedAt?: string;
   toolCalls?: IAgentExternalTurnToolCall[];
+  /**
+   * The local turn these tool calls ran under. The cards the server kept for
+   * `(thread, turn)` are saved on the assistant message.
+   */
+  turnId?: string;
   usage?: IAgentExternalTurnUsage;
   userMessage: string;
 }

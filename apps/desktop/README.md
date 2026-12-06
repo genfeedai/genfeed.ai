@@ -250,8 +250,30 @@ GENFEED_WORKSPACE_AGENT_INTEGRATION=1 bun test --tsconfig-override ./tsconfig.js
 edit calls (`src/main/editing-tools.util.ts`): ffmpeg, ffprobe, Chrome or
 Chromium, Bun, Python 3, a speech-to-text tool (`whisper-cli` or `whisper`),
 yt-dlp and the Genfeed CLI. Each is `found`, `missing` or `too-old`, with the
-version, its path and the one command that installs it. Desktop looks, never
-installs, and bundles none of them (150 MiB app-shell budget, #11060).
+version, its path and the one command that installs it. The panel only looks,
+never installs, and Desktop bundles none of them (150 MiB app-shell budget,
+#11060). "Check again" looks again; the first look of a launch may reuse the
+result of an earlier one.
+
+A skill that runs in the terminal stops before its session opens when its
+instructions name a program this computer lacks or has too old (ffmpeg, ffprobe,
+yt-dlp, Bun, a headless browser, whisper). The dialog names each program with
+its install command and a "Check again" button; nothing has started. A failed
+check does not block.
+
+### Genfeed CLI: guided install, not bundled (decision, #11253)
+
+The CLI stays out of the app. Bundling it would mean a compiled binary for each
+architecture, or the package with its nine runtime packages and a Node 24
+runtime, inside a 150 MiB budget that is not raised; a guided install costs the
+app nothing. (Sizes not measured.) Instead the Genfeed CLI session asks first: when `gf` is missing and `npm` is there, it shows the
+command and asks "Install it now? [y/N]". Only a yes runs
+`npm install -g --prefix ~/.genfeedai/cli @genfeedai/cli`; the folder is the
+member's own, so no administrator rights are needed, and Desktop adds
+`~/.genfeedai/cli/bin` to the PATH of its own CLI sessions and looks there when
+it checks for `gf`. Without npm the session says Node.js and npm are needed and
+opens a shell. Nothing is installed without the yes. Sign-in is the Desktop
+session's, passed as `GENFEED_API_KEY`, as above.
 
 ## Platform admin
 

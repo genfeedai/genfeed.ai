@@ -67,6 +67,7 @@ import {
   validateMcpCatalogDispatchCoverage,
 } from '@mcp/services/mcp-catalog-call.util';
 import { unavailableInConnectorMessage } from '@mcp/services/mcp-connector-message.util';
+import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
@@ -238,6 +239,9 @@ export class ToolRegistryService implements OnModuleInit {
     // Proofs that a click came from the approval card (#9754); absent where
     // there is no card or no member to bind them to.
     @Optional() private readonly cardApprovalProofs?: CardApprovalProofs,
+    // The thread and turn of a conversation on the caller's own CLI: the API
+    // keeps the cards of each agent tool call for them.
+    @Optional() private readonly localTurn?: McpLocalTurn,
   ) {}
 
   /**
@@ -509,7 +513,12 @@ export class ToolRegistryService implements OnModuleInit {
           name === 'get_brands' || name === 'get_account'
             ? { ...args, includeLogo: true }
             : args,
-          approvedApprovalId ? { approvedApprovalId } : undefined,
+          approvedApprovalId || this.localTurn
+            ? {
+                ...(approvedApprovalId ? { approvedApprovalId } : {}),
+                ...this.localTurn,
+              }
+            : undefined,
           ...(timeoutMs === undefined ? [] : [timeoutMs]),
         );
         return this.toMcpResult(
