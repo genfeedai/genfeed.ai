@@ -111,6 +111,7 @@ import { AgentBrandContentToolHandler } from '@api/services/agent-orchestrator/t
 import { AgentBrandContextAskService } from '@api/services/agent-orchestrator/tools/agent-brand-context-ask.service';
 import { AgentBrandContextToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-context-tool-handler.service';
 import { AgentBrandInterviewToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-interview-tool-handler.service';
+import { AgentBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-brief-tool-handler.service';
 import { AgentCampaignToolHandler } from '@api/services/agent-orchestrator/tools/agent-campaign-tool-handler.service';
 import { AgentClipperToolHandler } from '@api/services/agent-orchestrator/tools/agent-clipper-tool-handler.service';
 import { AgentConnectionRequestService } from '@api/services/agent-orchestrator/tools/agent-connection-request.service';
@@ -318,6 +319,7 @@ import { Module } from '@nestjs/common';
     AgentWorkflowToolOfficialResolverService,
     AgentBrandContentToolHandler,
     AgentBrandContextToolHandler,
+    AgentBriefToolHandler,
     AgentKnowledgeToolHandler,
     AgentBrandInterviewToolHandler,
     RolesGuard,

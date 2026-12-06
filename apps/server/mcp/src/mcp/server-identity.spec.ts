@@ -1,4 +1,7 @@
-import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants';
+import {
+  BRIEF_AGENT_INSTRUCTION,
+  WHAT_WORKED_AGENT_INSTRUCTION,
+} from '@genfeedai/contracts/constants';
 import {
   buildClaudeMcpServerInstructions,
   buildMcpServerInstructions,
@@ -17,6 +20,7 @@ describe('MCP server instructions', () => {
 
   it('asks for what worked before creating, in the shared words', () => {
     expect(MCP_SERVER_INSTRUCTIONS).toContain(WHAT_WORKED_AGENT_INSTRUCTION);
+    expect(MCP_SERVER_INSTRUCTIONS).toContain(BRIEF_AGENT_INSTRUCTION);
   });
 
   describe.each([

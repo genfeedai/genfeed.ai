@@ -1627,6 +1627,15 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'ui',
   },
   {
+    category: 'generation',
+    isReadOnly: true,
+    mcpCardKind: 'summary',
+    name: 'propose_brief',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'generation',
+    uiActionType: 'brief_card',
+  },
+  {
     category: 'other',
     isReadOnly: true,
     name: 'propose_page_changes',
@@ -1995,6 +2004,15 @@ export const CURATED_ACTION_CATALOG = [
     name: 'setup_brand',
     surfaces: ['mcp'],
     toolset: 'core',
+  },
+  {
+    category: 'generation',
+    isReadOnly: true,
+    mcpCardKind: 'summary',
+    name: 'show_versions',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'generation',
+    uiActionType: 'versions_card',
   },
   {
     actionClass: 'brand-context',

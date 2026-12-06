@@ -52,6 +52,8 @@ const SHARED_READ_TOOLS: CuratedActionName[] = [
   'get_dashboard_layout',
   'get_trends',
   'get_what_worked',
+  'propose_brief',
+  'show_versions',
   'get_brands',
   'get_assets',
   'get_outlier_posts',

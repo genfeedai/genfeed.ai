@@ -662,5 +662,33 @@
     "emptyTitle": "Nothing to learn from yet",
     "emptyBody": "None of your posts in the last {days} days match, and the outlier library has nothing for it.",
     "continueWithout": "Continue without a reference"
+  },
+  "briefCard": {
+    "title": "Brief",
+    "scenes": "Scenes",
+    "formatVideo": "Video",
+    "formatImage": "Image",
+    "seconds": "{count}s",
+    "reference": "Reference",
+    "ownPost": "Your post",
+    "outlierPost": "Outlier post",
+    "brandKit": "Brand kit",
+    "noKit": "No approved kit yet",
+    "kitRevision": "Revision {revision}",
+    "generateVersions": "Generate {count} versions",
+    "generateOne": "Generate one",
+    "editBrief": "Edit brief",
+    "sentGenerate": "Generating",
+    "sentEdit": "Waiting for your changes"
+  },
+  "versionsCard": {
+    "title": "Versions",
+    "titleRound": "Versions · round {round}",
+    "generateMore": "Generate more",
+    "onBrand": "On brand: {parts}.",
+    "rawMode": "Made without the brand kit.",
+    "kitRevision": "brand kit revision {revision}",
+    "rules": "{count, plural, one {rule} other {rules}} {list}",
+    "referenceUsed": "reference {id}"
   }
 }

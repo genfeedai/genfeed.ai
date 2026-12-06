@@ -49,6 +49,8 @@ export const TOOL_LABELS: Record<string, string> = {
   get_assets: 'Library Assets',
   get_outlier_posts: 'Outlier Posts',
   get_what_worked: 'What Worked',
+  propose_brief: 'Brief',
+  show_versions: 'Versions',
   get_review_queue: 'Review Queue',
   get_workflows: 'List Workflows',
   fetch_x_account_activity: 'X Account Activity',

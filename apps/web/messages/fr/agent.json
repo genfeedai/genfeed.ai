@@ -662,5 +662,33 @@
     "emptyTitle": "Rien à en tirer pour l'instant",
     "emptyBody": "Aucune de vos publications des {days} derniers jours ne correspond, et la bibliothèque des publications hors norme n'a rien à ce sujet.",
     "continueWithout": "Continuer sans référence"
+  },
+  "briefCard": {
+    "title": "Brief",
+    "scenes": "Scènes",
+    "formatVideo": "Vidéo",
+    "formatImage": "Image",
+    "seconds": "{count} s",
+    "reference": "Référence",
+    "ownPost": "Votre publication",
+    "outlierPost": "Publication hors norme",
+    "brandKit": "Kit de marque",
+    "noKit": "Pas encore de kit approuvé",
+    "kitRevision": "Révision {revision}",
+    "generateVersions": "Générer {count} versions",
+    "generateOne": "En générer une",
+    "editBrief": "Modifier le brief",
+    "sentGenerate": "Génération en cours",
+    "sentEdit": "En attente de vos modifications"
+  },
+  "versionsCard": {
+    "title": "Versions",
+    "titleRound": "Versions · tour {round}",
+    "generateMore": "Générer plus",
+    "onBrand": "Conforme à la marque : {parts}.",
+    "rawMode": "Créé sans le kit de marque.",
+    "kitRevision": "révision {revision} du kit de marque",
+    "rules": "{count, plural, one {règle} other {règles}} {list}",
+    "referenceUsed": "référence {id}"
   }
 }

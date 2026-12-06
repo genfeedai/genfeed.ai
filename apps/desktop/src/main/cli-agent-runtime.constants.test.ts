@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { BRIEF_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/brief-versions.constant';
 import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/what-worked.constant';
 import { buildDesktopCliAgentSystemPrompt } from './cli-agent-runtime.constants';
 
@@ -14,10 +15,14 @@ describe('buildDesktopCliAgentSystemPrompt', () => {
     expect(prompt).toContain(WHAT_WORKED_AGENT_INSTRUCTION);
   });
 
+  it('asks for a brief before generating, in the shared words', () => {
+    expect(prompt).toContain(BRIEF_AGENT_INSTRUCTION);
+  });
+
   it('keeps the rules numbered in order', () => {
     const numbers = [...prompt.matchAll(/^(\d+)\. /gm)].map((match) =>
       Number(match[1]),
     );
-    expect(numbers).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 });

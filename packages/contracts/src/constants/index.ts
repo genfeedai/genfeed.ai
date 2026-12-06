@@ -20,6 +20,7 @@ export * from './brand-kit-slots.constant';
 export * from './brand-logo-download.constant';
 export * from './brand-media.constant';
 export * from './brand-vision-models.constant';
+export * from './brief-versions.constant';
 export * from './character-references.constant';
 export * from './context-embedding.constant';
 export * from './creator-paths.constant';

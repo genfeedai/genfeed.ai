@@ -886,6 +886,73 @@ export interface AgentWhatWorkedCardAction
   platform?: string;
 }
 
+/** One scene of a brief: what it shows and for how long. */
+export interface AgentBriefScene {
+  description?: string;
+  durationSeconds?: number;
+  id: string;
+  title: string;
+}
+
+/**
+ * The brief shown before anything generates: the hook, the scenes with their
+ * timing, the length, the format, the reference if there is one and the rules
+ * the brand kit sets. Its three buttons send prompts back to the thread:
+ * generate versions, generate one, edit the brief. Nothing is generated until
+ * one of the generate buttons is pressed, and the card quotes no price.
+ */
+export interface AgentBriefCardAction extends AgentUiActionBase<'brief_card'> {
+  aspect?: string;
+  brandRules: string[];
+  briefId: string;
+  format: 'video' | 'image';
+  hook: string;
+  /** The brand kit revision the rules come from. Absent when the brand has no approved kit. */
+  kitRevision?: number;
+  lengthSeconds?: number;
+  reference?: { id: string; source: 'own' | 'outlier'; title?: string };
+  scenes: AgentBriefScene[];
+  versionCount: number;
+}
+
+/** Why a version is on brand, read from its generation receipt. */
+export interface AgentVersionOnBrand {
+  /** How the brand was applied: an approved kit, a provisional one or none. */
+  brandMode?: string;
+  kitRevision?: number;
+  /** The rules or packs that were applied. */
+  rulesApplied: string[];
+  /** The reference the version was made from, when there was one. */
+  referenceId?: string;
+}
+
+/** One tile of the versions card: a version with its own progress. */
+export interface AgentVersionTile {
+  assetId: string;
+  assetKind: 'video' | 'image';
+  id: string;
+  label: string;
+  onBrand?: AgentVersionOnBrand;
+  /** Why the tile failed, in words the person can act on. */
+  reason?: string;
+  round: number;
+  status: 'processing' | 'ready' | 'failed';
+  /** Playable or viewable address once the version is ready. */
+  url?: string;
+}
+
+/**
+ * The versions of a brief, one tile each. Each tile reconciles its own asset
+ * until it is ready, shows a preview and carries the follow-up buttons of a
+ * result card. "Generate more" adds a round to this card.
+ */
+export interface AgentVersionsCardAction
+  extends AgentUiActionBase<'versions_card'> {
+  briefId: string;
+  rounds: number;
+  versions: AgentVersionTile[];
+}
+
 export interface AgentBrandCreateCardAction
   extends AgentUiActionBase<'brand_create_card'> {
   brandDescription?: string;
@@ -1060,6 +1127,8 @@ export type AgentUiAction =
   | AgentStudioHandoffCardAction
   | AgentStudioProjectCardAction
   | AgentWhatWorkedCardAction
+  | AgentBriefCardAction
+  | AgentVersionsCardAction
   | AgentBrandCreateCardAction
   | AgentBrandIdentityConfirmationCardAction
   | AgentWorkflowExecuteCardAction

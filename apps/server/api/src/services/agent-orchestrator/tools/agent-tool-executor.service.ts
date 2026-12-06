@@ -25,6 +25,7 @@ import { AgentBrandContentToolHandler } from '@api/services/agent-orchestrator/t
 import { AgentBrandContextToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-context-tool-handler.service';
 import { AgentBrandInterviewToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-interview-tool-handler.service';
 import { applyAgentBriefTargets } from '@api/services/agent-orchestrator/tools/agent-brief-targets.util';
+import { AgentBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-brief-tool-handler.service';
 import { AgentCampaignToolHandler } from '@api/services/agent-orchestrator/tools/agent-campaign-tool-handler.service';
 import { AgentClipperToolHandler } from '@api/services/agent-orchestrator/tools/agent-clipper-tool-handler.service';
 import { AgentConnectionToolHandler } from '@api/services/agent-orchestrator/tools/agent-connection-tool-handler.service';
@@ -295,6 +296,8 @@ const BRANDLESS_AGENT_TOOLS = new Set<CuratedActionName>([
   'render_dashboard',
   'request_input',
   'present_work_object',
+  'propose_brief',
+  'show_versions',
   'update_task_list',
   'ingest_source_media',
   'initiate_oauth_connect',
@@ -353,6 +356,9 @@ export class AgentToolExecutorService implements OnModuleInit {
 
   @Inject(AgentBrandContextToolHandler)
   private readonly brandContextHandler!: AgentBrandContextToolHandler;
+
+  @Inject(AgentBriefToolHandler)
+  private readonly briefHandler!: AgentBriefToolHandler;
 
   @Inject(AgentPrepBriefToolHandler)
   private readonly prepBriefHandler!: AgentPrepBriefToolHandler;
@@ -939,6 +945,7 @@ export class AgentToolExecutorService implements OnModuleInit {
         brandContentHandler: this.brandContentHandler,
         brandContextHandler: this.brandContextHandler,
         brandInterviewHandler: this.brandInterviewHandler,
+        briefHandler: this.briefHandler,
         campaignHandler: this.campaignHandler,
         catalogHandler: this.catalogHandler,
         clipperHandler: this.clipperHandler,

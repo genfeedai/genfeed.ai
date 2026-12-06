@@ -59,6 +59,82 @@ const WHAT_WORKED_CARD = {
   type: 'what_worked_card',
 };
 
+const BRIEF_CARD = {
+  brandRules: ['Open on the product', 'Pacing: fast'],
+  briefId: 'brief_e2e01',
+  format: 'video',
+  hook: 'Stop scrolling: this takes ten seconds',
+  id: 'local-turn-brief',
+  kitRevision: 7,
+  lengthSeconds: 8,
+  reference: {
+    id: 'post-what-worked-1',
+    source: 'own',
+    title: 'Skincare reel',
+  },
+  scenes: [
+    { durationSeconds: 3, id: 'scene-1', title: 'Open' },
+    {
+      description: 'Hands show the result',
+      durationSeconds: 5,
+      id: 'scene-2',
+      title: 'Show',
+    },
+  ],
+  title: 'Brief',
+  type: 'brief_card',
+  versionCount: 3,
+};
+
+const ON_BRAND = {
+  brandMode: 'approved_brand',
+  kitRevision: 7,
+  referenceId: 'post-what-worked-1',
+  rulesApplied: ['short-video'],
+};
+
+const VERSIONS_CARD = {
+  briefId: 'brief_e2e01',
+  id: 'local-turn-versions',
+  rounds: 1,
+  title: 'Versions',
+  type: 'versions_card',
+  versions: ['version-a', 'version-b', 'version-c'].map((assetId, index) => ({
+    assetId,
+    assetKind: 'video',
+    id: `brief_e2e01-r1-${index + 1}`,
+    label: `Version ${index + 1}`,
+    onBrand: ON_BRAND,
+    round: 1,
+    status: index === 1 ? 'processing' : 'ready',
+  })),
+};
+
+// Each tile follows its own asset: two are finished, one is still rendering.
+async function mockVersionAssets(page: Page): Promise<void> {
+  await page.route('**/ingredients/batch?**', async (route) => {
+    const id = new URL(route.request().url()).searchParams.get('ids') ?? '';
+    const isReady = id !== 'version-b';
+    await fulfillJson(route, {
+      data: [
+        {
+          attributes: {
+            category: 'VIDEO',
+            ...(isReady
+              ? { cdnUrl: `https://cdn.genfeed.ai/e2e/${id}.mp4` }
+              : {}),
+            organizationId: 'mock-org-id-e2e-test',
+            scope: 'USER',
+            status: isReady ? 'GENERATED' : 'PROCESSING',
+          },
+          id,
+          type: 'ingredients',
+        },
+      ],
+    });
+  });
+}
+
 const FOLLOW_UPS = [
   'Use this',
   'Make variations',
@@ -292,6 +368,108 @@ test.describe('Cards on a local runtime turn', () => {
       .click();
     await expect(
       page.getByText(/Carry on without a reference/u).first(),
+    ).toBeVisible();
+  });
+
+  test('a video request shows the brief first and generates nothing until a button is pressed', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockAgentSocketHandshake(page);
+    await mockLocalThread(page, [BRIEF_CARD]);
+
+    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await assertNoErrorBoundaryFallback(page);
+
+    const card = page.getByTestId('brief-card');
+    await expect(card).toBeVisible();
+    await expect(
+      card.getByText('Stop scrolling: this takes ten seconds'),
+    ).toBeVisible();
+    await expect(card.getByTestId('brief-scenes')).toContainText('Open');
+    await expect(card.getByTestId('brief-scenes')).toContainText('5s');
+    await expect(card.getByTestId('brief-reference')).toContainText(
+      'Skincare reel',
+    );
+    await expect(card.getByTestId('brief-kit')).toContainText('Revision 7');
+    await expect(card.getByTestId('brief-kit')).toContainText(
+      'Open on the product',
+    );
+    // No price anywhere on the card.
+    await expect(card).not.toContainText(/credit|price/iu);
+    // Nothing was sent: no prompt has reached the conversation yet.
+    await expect(page.getByText(/versions of brief brief_e2e01/u)).toHaveCount(
+      0,
+    );
+
+    await card.getByRole('button', { name: 'Generate 3 versions' }).click();
+    await expect(
+      page.getByText(/Generate 3 versions of brief brief_e2e01/u).first(),
+    ).toBeVisible();
+    await expect(
+      card.getByRole('button', { name: 'Generate one' }),
+    ).toBeDisabled();
+  });
+
+  test('three versions share one card, each with its own progress, and a pick carries on with that version', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockAgentSocketHandshake(page);
+    await mockVersionAssets(page);
+    await mockLocalThread(page, [VERSIONS_CARD]);
+
+    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await assertNoErrorBoundaryFallback(page);
+
+    const card = page.getByTestId('versions-card');
+    await expect(card).toBeVisible();
+    const tiles = card.getByTestId('version-tile');
+    await expect(tiles).toHaveCount(3);
+
+    // Why it is on brand: the kit revision, the rule and the reference.
+    await expect(tiles.first().getByTestId('version-on-brand')).toHaveText(
+      'On brand: brand kit revision 7; rule short-video; reference post-what-worked-1.',
+    );
+
+    // The finished versions carry the result buttons; the one still rendering does not yet.
+    await expect(
+      tiles.nth(0).getByRole('button', { name: 'Make variations' }),
+    ).toBeVisible();
+    await expect(
+      tiles.nth(2).getByRole('button', { name: 'Make variations' }),
+    ).toBeVisible();
+    await expect(
+      tiles.nth(1).getByRole('button', { name: 'Make variations' }),
+    ).toHaveCount(0);
+
+    await tiles.nth(2).getByRole('button', { name: 'Use this' }).click();
+    await expect(
+      page.getByText(/Use this video \(asset version-c\)/u).first(),
+    ).toBeVisible();
+  });
+
+  test('Generate more asks for another round of the same brief', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockAgentSocketHandshake(page);
+    await mockVersionAssets(page);
+    await mockLocalThread(page, [VERSIONS_CARD]);
+
+    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await assertNoErrorBoundaryFallback(page);
+
+    await page
+      .getByTestId('versions-card')
+      .getByRole('button', { name: 'Generate more' })
+      .click();
+    await expect(
+      page
+        .getByText(
+          /more versions of brief brief_e2e01 exactly as shown, as round 2/u,
+        )
+        .first(),
     ).toBeVisible();
   });
 });

@@ -21,6 +21,8 @@ export type ToolUiActionType = Extract<
   | 'credits_balance_card'
   | 'trending_topics_card'
   | 'what_worked_card'
+  | 'brief_card'
+  | 'versions_card'
   | 'review_gate_card'
   | 'studio_handoff_card'
   | 'studio_project_card'

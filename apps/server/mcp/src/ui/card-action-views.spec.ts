@@ -298,4 +298,109 @@ describe('cards the app already builds, shown over MCP', () => {
       });
     });
   });
+  describe('brief and versions', () => {
+    const brief: AgentUiAction = {
+      brandRules: ['Open on the product', 'Pacing: fast'],
+      briefId: 'brief_ab12',
+      format: 'video',
+      hook: 'Stop scrolling',
+      id: 'brief-brief_ab12',
+      kitRevision: 7,
+      lengthSeconds: 8,
+      reference: { id: 'post_9', source: 'own' },
+      scenes: [
+        { durationSeconds: 3, id: 'scene-1', title: 'Open' },
+        { durationSeconds: 5, id: 'scene-2', title: 'Show' },
+      ],
+      title: 'Brief',
+      type: 'brief_card',
+      versionCount: 3,
+    };
+
+    it('shows the brief with its three buttons and no price', () => {
+      const view = buildCardView('propose_brief', {}, [brief]);
+
+      expect(view?.title).toBe('Brief');
+      const card = view?.cards[0];
+      expect(card?.facts).toContainEqual({
+        label: 'Hook',
+        value: 'Stop scrolling',
+      });
+      expect(card?.facts).toContainEqual({
+        label: 'Scene 1',
+        value: 'Open · 3s',
+      });
+      expect(card?.facts).toContainEqual({
+        label: 'Brand kit',
+        value: 'Revision 7',
+      });
+      expect(card?.actions?.map((action) => action.label)).toEqual([
+        'Generate versions (3)',
+        'Generate one',
+        'Edit brief',
+      ]);
+      expect(JSON.stringify(card)).not.toMatch(/credit|price/i);
+    });
+
+    const versions: AgentUiAction = {
+      briefId: 'brief_ab12',
+      id: 'versions-brief_ab12-r1',
+      rounds: 1,
+      title: 'Versions',
+      type: 'versions_card',
+      versions: [
+        {
+          assetId: 'a1',
+          assetKind: 'video',
+          id: 'v1',
+          label: 'Version 1',
+          onBrand: {
+            brandMode: 'approved_brand',
+            kitRevision: 7,
+            referenceId: 'post_9',
+            rulesApplied: ['short-video'],
+          },
+          round: 1,
+          status: 'ready',
+        },
+        {
+          assetId: 'a2',
+          assetKind: 'video',
+          id: 'v2',
+          label: 'Version 2',
+          round: 1,
+          status: 'processing',
+        },
+      ],
+    };
+
+    it('shows a card per version, why it is on brand, and a button for more', () => {
+      const view = buildCardView('show_versions', {}, [versions]);
+
+      expect(view?.cards).toHaveLength(3);
+      const [ready, processing, more] = view?.cards ?? [];
+      expect(ready.facts).toContainEqual({
+        label: 'On brand',
+        value:
+          'On brand: brand kit revision 7; rule short-video; reference post_9.',
+      });
+      expect(ready.actions?.map((action) => action.label)).toEqual([
+        'Use this',
+        'Make variations',
+        'Save as draft',
+        'Schedule',
+      ]);
+      expect(processing.facts).toContainEqual({
+        label: 'Status',
+        value: 'Generating',
+      });
+      expect(processing.actions?.map((action) => action.label)).toEqual([
+        'Use this',
+      ]);
+      expect(more.actions?.[0]).toMatchObject({
+        label: 'Generate more',
+        prompt: expect.stringContaining('as round 2'),
+      });
+    });
+  });
 });

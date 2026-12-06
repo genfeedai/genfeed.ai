@@ -1,4 +1,7 @@
-import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants';
+import {
+  BRIEF_AGENT_INSTRUCTION,
+  WHAT_WORKED_AGENT_INSTRUCTION,
+} from '@genfeedai/contracts/constants';
 import type { McpAccessMode } from '@genfeedai/mcp-kit';
 import type { Implementation } from '@modelcontextprotocol/server';
 import { MCP_BRAND_ICON_FILES } from './brand-icons';
@@ -23,6 +26,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   "When get_context(action=organizations) lists several organizations with ids, the user connected all of them: every other tool call must pass organization (name, slug or id) with that organization's brandId, and a call that names none is refused with the list. A connection that lists one organization stays in it.",
   'Use generate_text(action=content) for post copy. It saves a social draft and returns postId and receiptId. To add Library media, call save_post(action=post) with its postId, the same brandId, and mediaUrls. Use get_content(action=posts) to read back the draft.',
   WHAT_WORKED_AGENT_INSTRUCTION,
+  BRIEF_AGENT_INSTRUCTION,
   'Use get_assets to find Library media or generate_media(action=media) for images, video and audio. Media generation is asynchronous, so poll check_job(action=job) until the job finishes.',
   'Before setting model on generate_media (actions media and transform), call get_generation_catalog(action=options) and pass a returned models key. Omit model to let the router choose. Do not invent model aliases.',
   'Use save_post(action=post) without postId to save a new draft from supplied text or media. Never publish or schedule a post unless the user explicitly asks for it.',

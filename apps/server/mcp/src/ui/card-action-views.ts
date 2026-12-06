@@ -1,16 +1,28 @@
 import {
   APP_ROUTES,
+  BRIEF_EDIT_LABEL,
+  BRIEF_GENERATE_ONE_LABEL,
+  BRIEF_GENERATE_VERSIONS_LABEL,
+  buildBriefEditPrompt,
+  buildBriefGenerateOnePrompt,
+  buildBriefGenerateVersionsPrompt,
+  buildOnBrandLine,
+  buildResultFollowUps,
+  buildVersionsMorePrompt,
   buildWhatWorkedReferencePrompt,
+  VERSIONS_MORE_LABEL,
   WHAT_WORKED_CONTINUE_WITHOUT_LABEL,
   WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
   WHAT_WORKED_REFERENCE_LABEL,
 } from '@genfeedai/contracts/constants';
 import type {
+  AgentBriefCardAction,
   AgentCompletionSummaryCardAction,
   AgentOAuthConnectCardAction,
   AgentStudioProjectCardAction,
   AgentUiAction,
   AgentUiActionCta,
+  AgentVersionsCardAction,
   AgentWhatWorkedCardAction,
 } from '@genfeedai/contracts/interfaces';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
@@ -50,7 +62,9 @@ const ACTION_CARD_TOOLS: ReadonlySet<string> = new Set([
   'get_what_worked',
   'initiate_oauth_connect',
   'open_in_editor',
+  'propose_brief',
   'run_clipper',
+  'show_versions',
   'start_editor_render',
   'start_storyboard_long_form',
   'start_storyboard_slideshow',
@@ -325,6 +339,152 @@ function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
   });
 }
 
+/**
+ * The brief before anything generates. Its three buttons send the prompts the
+ * app's card sends: generate versions, generate one, edit the brief.
+ */
+function briefCards(action: AgentBriefCardAction): McpCard[] {
+  const generate = buildBriefGenerateVersionsPrompt(
+    action.briefId,
+    action.versionCount,
+  );
+  const one = buildBriefGenerateOnePrompt(action.briefId);
+  const edit = buildBriefEditPrompt(action.briefId);
+  const actions = [
+    ...(generate
+      ? [
+          {
+            kind: 'follow_up' as const,
+            label: `${BRIEF_GENERATE_VERSIONS_LABEL} (${action.versionCount})`,
+            prompt: generate,
+          },
+        ]
+      : []),
+    ...(one
+      ? [
+          {
+            kind: 'follow_up' as const,
+            label: BRIEF_GENERATE_ONE_LABEL,
+            prompt: one,
+          },
+        ]
+      : []),
+    ...(edit
+      ? [
+          {
+            kind: 'follow_up' as const,
+            label: BRIEF_EDIT_LABEL,
+            prompt: edit,
+          },
+        ]
+      : []),
+  ];
+  return [
+    summaryCard(
+      action.title,
+      [
+        ...fact('Hook', action.hook),
+        ...fact('Format', action.format),
+        ...fact(
+          'Length',
+          action.lengthSeconds === undefined ? '' : `${action.lengthSeconds}s`,
+        ),
+        ...fact('Aspect ratio', action.aspect),
+        ...action.scenes.flatMap((scene, index) =>
+          fact(
+            `Scene ${index + 1}`,
+            [
+              scene.title,
+              scene.durationSeconds === undefined
+                ? ''
+                : `${scene.durationSeconds}s`,
+              scene.description ?? '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          ),
+        ),
+        ...fact(
+          'Reference',
+          action.reference
+            ? `${action.reference.title ?? action.reference.id} (${action.reference.source === 'own' ? 'your post' : 'outlier'})`
+            : '',
+        ),
+        ...fact(
+          'Brand kit',
+          action.kitRevision === undefined
+            ? 'No approved kit yet'
+            : `Revision ${action.kitRevision}`,
+        ),
+        ...fact('Brand rules', action.brandRules.join('; ')),
+      ],
+      {
+        actions,
+        description: 'Nothing is generated until you pick a button.',
+        id: action.id,
+      },
+    ),
+  ];
+}
+
+/**
+ * One card per version, each with the follow-ups of a result card (only "Use
+ * this" while it is still rendering), and one card to generate more.
+ */
+function versionsCards(action: AgentVersionsCardAction): McpCard[] {
+  const tiles = action.versions.map((version) => {
+    const followUps = buildResultFollowUps(version.assetKind, version.assetId);
+    const shown =
+      version.status === 'ready'
+        ? followUps
+        : followUps.filter((followUp) => followUp.id === 'use');
+    return summaryCard(
+      version.label,
+      [
+        ...fact(
+          'Status',
+          version.status === 'ready'
+            ? 'Ready'
+            : version.status === 'failed'
+              ? (version.reason ?? 'Failed')
+              : 'Generating',
+        ),
+        ...fact('Round', String(version.round)),
+        ...fact('On brand', buildOnBrandLine(version.onBrand)),
+      ],
+      {
+        actions: shown.map((followUp) => ({
+          kind: 'follow_up' as const,
+          label: followUp.label,
+          prompt: followUp.prompt,
+        })),
+        id: `${action.id}-${version.id}`,
+        ...(version.url && safeCardUrl(version.url)
+          ? { linkLabel: 'Open', url: safeCardUrl(version.url) }
+          : {}),
+      },
+    );
+  });
+  const more = buildVersionsMorePrompt(action.briefId, action.rounds + 1);
+  return [
+    ...tiles,
+    ...(more
+      ? [
+          summaryCard('More versions', [], {
+            actions: [
+              {
+                kind: 'follow_up' as const,
+                label: VERSIONS_MORE_LABEL,
+                prompt: more,
+              },
+            ],
+            id: `${action.id}-more`,
+          }),
+        ]
+      : []),
+  ];
+}
+
 function cardOf(action: AgentUiAction): McpCard[] {
   switch (action.type) {
     case 'analytics_snapshot_card':
@@ -344,6 +504,10 @@ function cardOf(action: AgentUiAction): McpCard[] {
       return [projectCard(action)];
     case 'what_worked_card':
       return whatWorkedCards(action);
+    case 'brief_card':
+      return briefCards(action);
+    case 'versions_card':
+      return versionsCards(action);
     default:
       return [];
   }
@@ -357,6 +521,8 @@ const VIEW_TITLES: Readonly<Record<string, string>> = {
   get_trends: 'Trends',
   get_what_worked: 'What worked',
   initiate_oauth_connect: 'Connect an account',
+  propose_brief: 'Brief',
+  show_versions: 'Versions',
 };
 
 /** Runs of a workflow, read from the run the API returned. */

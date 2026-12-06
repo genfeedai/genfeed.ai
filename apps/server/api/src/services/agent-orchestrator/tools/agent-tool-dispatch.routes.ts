@@ -4,6 +4,7 @@ import type { AgentAnalyticsToolHandler } from '@api/services/agent-orchestrator
 import type { AgentBrandContentToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-content-tool-handler.service';
 import type { AgentBrandContextToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-context-tool-handler.service';
 import type { AgentBrandInterviewToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-interview-tool-handler.service';
+import type { AgentBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-brief-tool-handler.service';
 import type { AgentCampaignToolHandler } from '@api/services/agent-orchestrator/tools/agent-campaign-tool-handler.service';
 import type { AgentClipperToolHandler } from '@api/services/agent-orchestrator/tools/agent-clipper-tool-handler.service';
 import type { AgentConnectionToolHandler } from '@api/services/agent-orchestrator/tools/agent-connection-tool-handler.service';
@@ -38,6 +39,7 @@ export type AgentToolDispatchHandlers = {
   brandContentHandler: AgentBrandContentToolHandler;
   brandContextHandler: AgentBrandContextToolHandler;
   brandInterviewHandler: AgentBrandInterviewToolHandler;
+  briefHandler: AgentBriefToolHandler;
   campaignHandler: AgentCampaignToolHandler;
   catalogHandler: AgentToolCatalogHandler;
   clipperHandler: AgentClipperToolHandler;
@@ -330,6 +332,10 @@ function dispatchMediaFamily(
       return handlers.mediaGenerationHandler.generateReplyVariants(params, ctx);
     case 'generate':
       return handlers.mediaGenerationHandler.generate(params, ctx);
+    case 'propose_brief':
+      return handlers.briefHandler.proposeBrief(params, ctx);
+    case 'show_versions':
+      return handlers.briefHandler.showVersions(params, ctx);
     case 'transform_media':
       return handlers.mediaGenerationHandler.transformMedia(params, ctx);
     case 'generate_turbo_content':
