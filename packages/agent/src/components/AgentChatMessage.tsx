@@ -12,6 +12,8 @@ import type {
   AgentUiActionHandler,
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
+import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
+import { buildLocalRunCard } from '@genfeedai/agent/utils/local-run-card.util';
 import { shouldCollapseUserMessage } from '@genfeedai/agent/utils/should-collapse-user-message';
 import {
   hasProductResultCard,
@@ -35,6 +37,7 @@ import { Button } from '@ui/primitives/button';
 import { SCROLL_FOCUS_SURFACE_CLASS } from '@ui/styles/scroll-focus';
 import DateText from '@ui/time/DateText';
 import Image from 'next/image';
+import { useTranslations } from 'next-intl';
 import {
   memo,
   type ReactElement,
@@ -106,8 +109,26 @@ function AgentChatMessageInner({
   const generatedContentType = message.metadata?.contentType;
   const toolCalls = message.metadata?.toolCalls;
   const metadataTransfer = message.metadata?.agentTransfer?.transfer;
+  const translateLocalRun = useTranslations('agent.localRunCard');
+  // Work a workspace turn did on this computer. Desktop only: the web has no
+  // such turns and shows no card for a thread that has them.
+  const localRunCard = useMemo(
+    () =>
+      isUser || getGenfeedDesktopBridge() === null
+        ? null
+        : buildLocalRunCard({
+            messageId: message.id,
+            text: message.content ?? '',
+            title: translateLocalRun('title'),
+            toolCalls,
+          }),
+    [isUser, message.content, message.id, toolCalls, translateLocalRun],
+  );
   const uiActions = useMemo(() => {
-    const actions = message.metadata?.uiActions ?? [];
+    const actions = [
+      ...(message.metadata?.uiActions ?? []),
+      ...(localRunCard ? [localRunCard] : []),
+    ];
     if (!metadataTransfer) {
       return actions;
     }
@@ -120,7 +141,7 @@ function AgentChatMessageInner({
         type: 'agent_transfer_card' as const,
       },
     ];
-  }, [message.metadata?.uiActions, metadataTransfer]);
+  }, [localRunCard, message.metadata?.uiActions, metadataTransfer]);
   const normalizedUiActions = useMemo(() => {
     if (!uiActions?.length) {
       return [];

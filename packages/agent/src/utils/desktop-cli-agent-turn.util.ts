@@ -10,6 +10,7 @@ import {
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
 import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
+import { readDesktopWorkspaceFolder } from '@genfeedai/agent/utils/desktop-workspace-folder.util';
 import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-thread-from-turn';
 import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
 import type {
@@ -197,6 +198,9 @@ export function runDesktopCliAgentTurn(params: {
   const brandId = options?.brandId ?? thread?.brandId ?? null;
   const requestedModel = thread?.requestedModel?.trim() || null;
   const pageContext = toDesktopCliPageContext(initialState.pageContext);
+  // Only Claude Code can work in a folder; Desktop asks the user to confirm it.
+  const workspaceFolder =
+    runtimeKey === 'local/claude-cli' ? readDesktopWorkspaceFolder() : null;
   const turnId = createTurnId();
   const runId = `${DESKTOP_CLI_RUN_ID_PREFIX}${turnId}`;
   const startedAt = new Date().toISOString();
@@ -499,6 +503,7 @@ export function runDesktopCliAgentTurn(params: {
         runtimeKey,
         threadId,
         turnId,
+        ...(workspaceFolder ? { workspaceFolder } : {}),
       })
       .then((handle) => {
         if (threadId || isSettled) {

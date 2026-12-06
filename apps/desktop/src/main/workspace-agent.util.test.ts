@@ -8,6 +8,7 @@ import {
   buildWorkspaceAgentSettings,
   isWorkspaceAgentPlatformSupported,
   resolveWorkspaceAgentFolder,
+  resolveWorkspaceAgentPath,
   WorkspaceAgentError,
 } from './workspace-agent.util';
 
@@ -280,5 +281,35 @@ describe('workspace agent platform and prompt', () => {
     expect(rule).toContain('/Users/me/launch');
     expect(rule).toContain('Writes outside it fail');
     expect(rule).toContain('reads of the home folder outside it fail');
+    expect(rule).toContain('full path');
+    expect(rule).toContain('short description');
+  });
+});
+
+describe('resolveWorkspaceAgentPath', () => {
+  it('accepts a file inside an approved folder and refuses everything else', () => {
+    const home = makeHome();
+    const project = path.join(home, 'launch');
+    fs.mkdirSync(project);
+    const file = path.join(project, 'final.mp4');
+    fs.writeFileSync(file, 'x');
+    const secret = path.join(home, 'secret.txt');
+    fs.writeFileSync(secret, 'x');
+    const link = path.join(project, 'sneaky');
+    fs.symlinkSync(secret, link);
+
+    expect(resolveWorkspaceAgentPath(file, [project])).toBe(file);
+    expect(() => resolveWorkspaceAgentPath(secret, [project])).toThrow(
+      'approved project folder',
+    );
+    expect(() => resolveWorkspaceAgentPath(link, [project])).toThrow(
+      'approved project folder',
+    );
+    expect(() => resolveWorkspaceAgentPath('final.mp4', [project])).toThrow(
+      'not a path',
+    );
+    expect(() => resolveWorkspaceAgentPath(file, [])).toThrow(
+      'approved project folder',
+    );
   });
 });

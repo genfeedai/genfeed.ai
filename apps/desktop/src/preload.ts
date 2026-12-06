@@ -10,6 +10,10 @@ const desktopBridge: IGenfeedDesktopBridge = {
   agentRuntime: {
     cancelTurn: async (turnId) =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.agentRuntimeCancelTurn, turnId),
+    chooseWorkspaceFolder: async () =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.agentRuntimeChooseWorkspaceFolder,
+      ),
     listCapabilities: async (runtimeKey, forceRefresh) =>
       ipcRenderer.invoke(
         DESKTOP_IPC_CHANNELS.agentRuntimeListCapabilities,
@@ -30,6 +34,11 @@ const desktopBridge: IGenfeedDesktopBridge = {
       ipcRenderer.invoke(
         DESKTOP_IPC_CHANNELS.agentRuntimeRespondPermission,
         response,
+      ),
+    revealWorkspacePath: async (filePath) =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.agentRuntimeRevealWorkspacePath,
+        filePath,
       ),
     startTurn: async (request) =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.agentRuntimeStartTurn, request),

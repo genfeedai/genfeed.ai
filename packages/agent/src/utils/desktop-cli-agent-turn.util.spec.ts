@@ -4,6 +4,7 @@ import {
   type DesktopCliAgentTurnHandleRef,
   runDesktopCliAgentTurn,
 } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
+import { writeDesktopWorkspaceFolder } from '@genfeedai/agent/utils/desktop-workspace-folder.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import type {
   DesktopCliAgentEvent,
@@ -151,6 +152,52 @@ describe('runDesktopCliAgentTurn', () => {
     await flush();
 
     expect(requests[0]).not.toHaveProperty('pageContext');
+  });
+
+  it('sends the chosen project folder for Claude Code and never for Codex', async () => {
+    useAgentChatStore.setState({ activeThreadId: null });
+    writeDesktopWorkspaceFolder('/Users/me/Genfeed/Koro');
+    try {
+      const claude = createBridge();
+      void runDesktopCliAgentTurn({
+        activeTurnRef,
+        bridge: claude.bridge,
+        content: 'Cut the intro',
+        runtimeKey: 'local/claude-cli',
+      });
+      await flush();
+
+      const codex = createBridge();
+      void runDesktopCliAgentTurn({
+        activeTurnRef: { current: null },
+        bridge: codex.bridge,
+        content: 'Cut the intro',
+        runtimeKey: 'local/codex-cli',
+      });
+      await flush();
+
+      expect(claude.requests[0]?.workspaceFolder).toBe(
+        '/Users/me/Genfeed/Koro',
+      );
+      expect(codex.requests[0]).not.toHaveProperty('workspaceFolder');
+    } finally {
+      writeDesktopWorkspaceFolder(null);
+    }
+  });
+
+  it('sends no folder when none was chosen', async () => {
+    useAgentChatStore.setState({ activeThreadId: null });
+    const { bridge, requests } = createBridge();
+
+    void runDesktopCliAgentTurn({
+      activeTurnRef,
+      bridge,
+      content: 'Hi',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(requests[0]).not.toHaveProperty('workspaceFolder');
   });
 
   it('streams a local CLI turn into the transcript with tool calls', async () => {
