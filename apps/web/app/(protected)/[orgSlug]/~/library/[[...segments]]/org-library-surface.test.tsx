@@ -79,6 +79,10 @@ vi.mock('@/features/library/browser/library-browser', () => ({
   ),
 }));
 
+vi.mock('@/features/library/prompts/library-prompts-page', () => ({
+  default: () => <div data-testid="library-prompts-page" />,
+}));
+
 vi.mock('../../../[brandSlug]/library/assets/asset-deep-link', () => ({
   default: () => null,
 }));
@@ -201,6 +205,20 @@ describe('OrgLibrarySurface', () => {
     render(element);
 
     expect(screen.getByTestId('library-captions-page')).toBeInTheDocument();
+  });
+
+  it('renders the prompt gallery without a brand selected', async () => {
+    const element = await OrgLibrarySurface({
+      params: Promise.resolve({
+        orgSlug: 'acme',
+        segments: ['prompts'],
+      }),
+    });
+
+    render(element);
+
+    expect(screen.getByTestId('library-prompts-page')).toBeInTheDocument();
+    expect(notFoundMock).not.toHaveBeenCalled();
   });
 
   it('redirects the org Library root to the Library Overview (#5502)', async () => {
