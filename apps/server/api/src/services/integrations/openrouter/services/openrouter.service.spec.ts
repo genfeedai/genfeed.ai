@@ -452,6 +452,31 @@ describe('OpenRouterService', () => {
       );
     });
 
+    it('warns, not errors, when the provider refuses a call as a client error', async () => {
+      const err = Object.assign(new Error('400 Bad Request'), {
+        response: {
+          data: {
+            error: {
+              code: 400,
+              message: 'Request contains an invalid argument.',
+            },
+          },
+          status: 400,
+          statusText: 'Bad Request',
+        },
+      });
+      httpService.post.mockReturnValue(throwError(() => err));
+
+      await expect(service.chatCompletion(defaultParams)).rejects.toThrow(
+        '400 Bad Request',
+      );
+      expect(loggerService.error).not.toHaveBeenCalled();
+      expect(loggerService.warn).toHaveBeenCalledWith(
+        expect.stringContaining('chatCompletion failed'),
+        expect.objectContaining({ status: 400 }),
+      );
+    });
+
     it('does not retry after an upstream rate limit', async () => {
       const rateLimitError = Object.assign(new Error('Provider rate limited'), {
         response: { status: 429, statusText: 'Too Many Requests' },

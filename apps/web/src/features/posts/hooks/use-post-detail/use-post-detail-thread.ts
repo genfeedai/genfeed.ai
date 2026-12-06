@@ -10,6 +10,7 @@ import type { IPost } from '@genfeedai/contracts/interfaces';
 import type { PostsService } from '@genfeedai/services/content/posts.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import type { NotificationsService } from '@genfeedai/services/core/notifications.service';
+import { isServiceOperationError } from '@genfeedai/services/core/operation-error';
 import { WebSocketPaths } from '@genfeedai/utils/network/websocket.util';
 import { useSocketSubscriptions } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -58,6 +59,16 @@ export interface UsePostDetailThreadReturn {
     question?: string,
   ) => Promise<void>;
   handleToggleFirstComment: (checked: boolean) => Promise<void>;
+}
+
+/** The API answered with a 4xx: it refused the request, nothing broke. */
+function isRefusedByApi(error: unknown): error is Error & { status: number } {
+  return (
+    isServiceOperationError(error) &&
+    typeof error.status === 'number' &&
+    error.status >= 400 &&
+    error.status < 500
+  );
 }
 
 function requireCredentialId(post: IPost): string {
@@ -555,7 +566,17 @@ export function usePostDetailThread({
           }
         }
       } catch (err) {
-        logger.error('Failed to toggle first comment', err);
+        if (isRefusedByApi(err)) {
+          // The API said no (the post's publishing account was deleted, say).
+          // That is a state of the post the toast explains, not a fault.
+          logger.warn('First comment was refused', {
+            error: err.message,
+            reportToSentry: false,
+            status: err.status,
+          });
+        } else {
+          logger.error('Failed to toggle first comment', err);
+        }
         notificationsService.error('Failed to update first comment');
       } finally {
         setIsTogglingFirstComment(false);
