@@ -31,6 +31,6 @@ ALTER TABLE "scheduled_conversations" ADD CONSTRAINT "scheduled_conversations_or
 ALTER TABLE "scheduled_conversations" ADD CONSTRAINT "scheduled_conversations_userId_fkey"
   FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "scheduled_conversations" ADD CONSTRAINT "scheduled_conversations_brandId_organizationId_fkey"
-  FOREIGN KEY ("brandId", "organizationId") REFERENCES "brands"("id", "organizationId") ON DELETE RESTRICT ON UPDATE CASCADE;
+  FOREIGN KEY ("brandId", "organizationId") REFERENCES "brands"("id", "organizationId") ON DELETE RESTRICT ON UPDATE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 ALTER TABLE "scheduled_conversations" ADD CONSTRAINT "scheduled_conversations_threadId_organizationId_fkey"
-  FOREIGN KEY ("threadId", "organizationId") REFERENCES "agent_threads"("id", "organizationId") ON DELETE RESTRICT ON UPDATE CASCADE;
+  FOREIGN KEY ("threadId", "organizationId") REFERENCES "agent_threads"("id", "organizationId") ON DELETE RESTRICT ON UPDATE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
