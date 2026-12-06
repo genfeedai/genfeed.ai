@@ -320,7 +320,7 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
     );
     expect(result).toEqual({
       creditsUsed: 0,
-      data: { id: 'exec-1', status: 'RUNNING' },
+      data: { id: 'exec-1', status: 'RUNNING', workflowId: 'wf-1' },
       success: true,
     });
   });
@@ -389,6 +389,7 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
         id: 'execution-1',
         result: longFormResult,
         status: 'COMPLETED',
+        workflowId: 'youtube-to-long-form-text',
       },
       success: true,
     });

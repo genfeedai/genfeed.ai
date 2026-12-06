@@ -1,0 +1,406 @@
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import { buildCardView } from '@mcp/ui/card-data';
+import { describe, expect, it } from 'vitest';
+
+const project: AgentUiAction = {
+  app: 'clipper',
+  ctas: [],
+  facts: ['2 clips', '0:42'],
+  id: 'studio-project-clipper-p1',
+  openHref: '/clipper/p1',
+  previewAspect: 'portrait',
+  previews: [
+    { caption: 'Hook', durationSeconds: 21, id: 'a' },
+    {
+      caption: 'Payoff',
+      durationSeconds: 21,
+      id: 'b',
+      media: { ingredientId: 'ing-1', kind: 'video' },
+    },
+  ],
+  projectId: 'p1',
+  projectState: 'running',
+  progress: 40,
+  title: 'Launch clips',
+  type: 'studio_project_card',
+};
+
+describe('cards the app already builds, shown over MCP', () => {
+  it('shows a clip project with its previews and the link that opens it', () => {
+    const view = buildCardView('run_clipper', { projectId: 'p1' }, [project]);
+
+    expect(view?.title).toBe('Project');
+    expect(view?.cards).toHaveLength(1);
+    const [card] = view?.cards ?? [];
+    expect(card).toMatchObject({
+      id: 'studio-project-clipper-p1',
+      linkLabel: 'Open in Clipper',
+      status: 'Running',
+      title: 'Launch clips',
+      url: 'https://app.genfeed.ai/clipper/p1',
+    });
+    expect(card.facts).toEqual([
+      { label: 'Contains', value: '2 clips · 0:42' },
+      { label: 'Progress', value: '40%' },
+      {
+        items: [
+          { label: 'Hook · 21s' },
+          { label: 'Payoff · 21s', status: 'completed' },
+        ],
+        label: 'Clips',
+        value: '2',
+      },
+    ]);
+  });
+
+  it('shows no card for a storyboard call the app shows no card for', () => {
+    expect(buildCardView('storyboard_video', { quote: 1 }, [])).toBeUndefined();
+  });
+
+  it('shows the analytics snapshot with its figures and changes', () => {
+    const view = buildCardView('get_analytics', {}, [
+      {
+        ctas: [{ href: '/analytics/overview', label: 'Open analytics' }],
+        id: 'analytics-snapshot:org:30d',
+        metrics: {
+          items: [
+            { change: 12.5, label: 'Views', value: 12000 },
+            { change: -3, label: 'Posts', value: 9 },
+            { decimals: 1, label: 'Avg engagement', suffix: '%', value: 4.26 },
+          ],
+        },
+        title: 'Analytics summary (30d)',
+        type: 'analytics_snapshot_card',
+      },
+    ]);
+
+    const [card] = view?.cards ?? [];
+    expect(card.title).toBe('Analytics summary (30d)');
+    expect(card.metrics).toEqual([
+      {
+        isPrimary: true,
+        label: 'Views',
+        trend: { direction: 'up', label: '12.5%' },
+        value: '12,000',
+      },
+      {
+        isPrimary: false,
+        label: 'Posts',
+        trend: { direction: 'down', label: '3%' },
+        value: '9',
+      },
+      { isPrimary: false, label: 'Avg engagement', value: '4.3%' },
+    ]);
+    expect(card.url).toBe('https://app.genfeed.ai/analytics/overview');
+  });
+
+  it('shows the trends summary with its lines and link', () => {
+    const view = buildCardView('get_trends', { count: 2 }, [
+      {
+        id: 'trends-all-1',
+        outcomeBullets: ['Hooks · score 90', 'Duets · score 70'],
+        primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+        status: 'completed',
+        summaryText: 'Loaded 2 trends from the cached corpus.',
+        title: 'Trends loaded',
+        type: 'completion_summary_card',
+      },
+    ]);
+
+    expect(view?.title).toBe('Trends');
+    expect(view?.cards[0]).toMatchObject({
+      description:
+        'Loaded 2 trends from the cached corpus.\n• Hooks · score 90\n• Duets · score 70',
+      linkLabel: 'Open trends',
+      url: 'https://app.genfeed.ai/discovery/trends',
+    });
+  });
+
+  it('shows the connect card with the authorization link, not a relative path', () => {
+    const view = buildCardView('initiate_oauth_connect', {}, [
+      {
+        ctas: [
+          {
+            href: 'https://www.instagram.com/oauth/authorize?state=abc',
+            label: 'Connect instagram',
+          },
+        ],
+        id: 'oauth-instagram',
+        platform: 'instagram',
+        title: 'Connect Instagram',
+        type: 'oauth_connect_card',
+      },
+    ]);
+
+    expect(view?.cards[0]).toMatchObject({
+      linkLabel: 'Connect instagram',
+      platform: 'instagram',
+      url: 'https://www.instagram.com/oauth/authorize?state=abc',
+    });
+  });
+
+  it('offers several platforms on one connect card', () => {
+    const view = buildCardView('connect_social_account', {}, [
+      {
+        id: 'oauth-all',
+        platforms: ['instagram', 'tiktok'],
+        title: 'Connect an account',
+        type: 'oauth_connect_card',
+      },
+    ]);
+
+    expect(view?.cards[0].facts?.[0]).toMatchObject({
+      items: [
+        { label: 'Instagram', platform: 'instagram' },
+        { label: 'TikTok', platform: 'tiktok' },
+      ],
+      label: 'Channels',
+    });
+  });
+
+  it('drops a link that is not http or https', () => {
+    const view = buildCardView('get_trends', {}, [
+      {
+        id: 'x',
+        primaryCta: { href: 'javascript:alert(1)', label: 'Open' },
+        summaryText: 'Loaded',
+        title: 'Trends loaded',
+        type: 'completion_summary_card',
+      },
+    ]);
+
+    expect(view?.cards[0].url).toBeUndefined();
+  });
+
+  it('shows a workflow run with its status and the workflow it belongs to', () => {
+    const view = buildCardView('execute_workflow', {
+      id: 'run-1',
+      status: 'RUNNING',
+      workflowId: 'wf-1',
+    });
+
+    expect(view?.cards[0]).toMatchObject({
+      id: 'run-1',
+      linkLabel: 'Open workflow',
+      status: 'Running',
+      title: 'Workflow run',
+      url: 'https://app.genfeed.ai/automation/workflows/wf-1',
+    });
+  });
+
+  it('reads a finished run from the run record', () => {
+    const view = buildCardView('get_workflow_run', {
+      completedAt: '2026-12-06T10:00:00.000Z',
+      durationMs: 12_400,
+      error: 'Node 3 failed',
+      id: 'run-2',
+      status: 'failed',
+      trigger: 'manual',
+      workflowId: 'wf-2',
+    });
+
+    const [card] = view?.cards ?? [];
+    expect(card).toMatchObject({
+      date: '2026-12-06T10:00:00.000Z',
+      description: 'Node 3 failed',
+      status: 'Failed',
+    });
+    expect(card.facts).toContainEqual({ label: 'Took', value: '12s' });
+  });
+
+  describe('what worked', () => {
+    const whatWorked: AgentUiAction = {
+      id: 'what-worked-1',
+      items: [
+        {
+          averageWatchSeconds: 11,
+          id: 'post-1',
+          platform: 'instagram',
+          postedAt: '2026-11-20T10:00:00.000Z',
+          saves: 1200,
+          source: 'own',
+          title: 'Three-step skincare reel',
+          url: 'https://www.instagram.com/reel/abc',
+          views: 48_200,
+        },
+        {
+          id: 'out-7',
+          multiple: 8.4,
+          platform: 'tiktok',
+          source: 'outlier',
+          title: 'Morning routine in 15 seconds',
+          views: 910_000,
+        },
+      ],
+      periodDays: 30,
+      title: 'What worked',
+      type: 'what_worked_card',
+    };
+
+    it('shows one card per post, each with its numbers and a button that picks it', () => {
+      const view = buildCardView('get_what_worked', {}, [whatWorked]);
+
+      expect(view?.title).toBe('What worked');
+      expect(view?.cards).toHaveLength(2);
+      const [own, outlier] = view?.cards ?? [];
+      expect(own).toMatchObject({
+        linkLabel: 'Open post',
+        platform: 'instagram',
+        title: 'Three-step skincare reel',
+        url: 'https://www.instagram.com/reel/abc',
+      });
+      expect(own.facts).toContainEqual({
+        label: 'Avg. watch time',
+        value: '11s',
+      });
+      expect(own.actions).toEqual([
+        {
+          kind: 'follow_up',
+          label: 'Use as reference',
+          prompt: expect.stringContaining('my post post-1'),
+        },
+      ]);
+      expect(outlier.facts).toContainEqual({
+        label: 'Vs. typical post',
+        value: '8.4×',
+      });
+      expect(outlier.actions?.[0]).toMatchObject({
+        prompt: expect.stringContaining('the outlier post out-7'),
+      });
+    });
+
+    it('never puts a caption into the prompt a button sends', () => {
+      const view = buildCardView('get_what_worked', {}, [whatWorked]);
+
+      for (const card of view?.cards ?? []) {
+        for (const action of card.actions ?? []) {
+          expect(JSON.stringify(action)).not.toContain('skincare');
+          expect(JSON.stringify(action)).not.toContain('Morning routine');
+        }
+      }
+    });
+
+    it('says there is nothing to learn from and offers to carry on', () => {
+      const view = buildCardView('get_what_worked', {}, [
+        { ...whatWorked, items: [] } as AgentUiAction,
+      ]);
+
+      expect(view?.cards).toHaveLength(1);
+      expect(view?.cards[0]).toMatchObject({
+        actions: [
+          {
+            kind: 'follow_up',
+            label: 'Continue without a reference',
+            prompt: expect.stringContaining('without a reference'),
+          },
+        ],
+        title: 'Nothing to learn from yet',
+      });
+    });
+  });
+  describe('brief and versions', () => {
+    const brief: AgentUiAction = {
+      brandRules: ['Open on the product', 'Pacing: fast'],
+      briefId: 'brief_ab12',
+      format: 'video',
+      hook: 'Stop scrolling',
+      id: 'brief-brief_ab12',
+      kitRevision: 7,
+      lengthSeconds: 8,
+      reference: { id: 'post_9', source: 'own' },
+      scenes: [
+        { durationSeconds: 3, id: 'scene-1', title: 'Open' },
+        { durationSeconds: 5, id: 'scene-2', title: 'Show' },
+      ],
+      title: 'Brief',
+      type: 'brief_card',
+      versionCount: 3,
+    };
+
+    it('shows the brief with its three buttons and no price', () => {
+      const view = buildCardView('propose_brief', {}, [brief]);
+
+      expect(view?.title).toBe('Brief');
+      const card = view?.cards[0];
+      expect(card?.facts).toContainEqual({
+        label: 'Hook',
+        value: 'Stop scrolling',
+      });
+      expect(card?.facts).toContainEqual({
+        label: 'Scene 1',
+        value: 'Open · 3s',
+      });
+      expect(card?.facts).toContainEqual({
+        label: 'Brand kit',
+        value: 'Revision 7',
+      });
+      expect(card?.actions?.map((action) => action.label)).toEqual([
+        'Generate versions (3)',
+        'Generate one',
+        'Edit brief',
+      ]);
+      expect(JSON.stringify(card)).not.toMatch(/credit|price/i);
+    });
+
+    const versions: AgentUiAction = {
+      briefId: 'brief_ab12',
+      id: 'versions-brief_ab12-r1',
+      rounds: 1,
+      title: 'Versions',
+      type: 'versions_card',
+      versions: [
+        {
+          assetId: 'a1',
+          assetKind: 'video',
+          id: 'v1',
+          label: 'Version 1',
+          onBrand: {
+            brandMode: 'approved_brand',
+            kitRevision: 7,
+            referenceId: 'post_9',
+            rulesApplied: ['short-video'],
+          },
+          round: 1,
+          status: 'ready',
+        },
+        {
+          assetId: 'a2',
+          assetKind: 'video',
+          id: 'v2',
+          label: 'Version 2',
+          round: 1,
+          status: 'processing',
+        },
+      ],
+    };
+
+    it('shows a card per version, why it is on brand, and a button for more', () => {
+      const view = buildCardView('show_versions', {}, [versions]);
+
+      expect(view?.cards).toHaveLength(3);
+      const [ready, processing, more] = view?.cards ?? [];
+      expect(ready.facts).toContainEqual({
+        label: 'On brand',
+        value:
+          'On brand: brand kit revision 7; rule short-video; reference post_9.',
+      });
+      expect(ready.actions?.map((action) => action.label)).toEqual([
+        'Use this',
+        'Make variations',
+        'Save as draft',
+        'Schedule',
+      ]);
+      expect(processing.facts).toContainEqual({
+        label: 'Status',
+        value: 'Generating',
+      });
+      expect(processing.actions?.map((action) => action.label)).toEqual([
+        'Use this',
+      ]);
+      expect(more.actions?.[0]).toMatchObject({
+        label: 'Generate more',
+        prompt: expect.stringContaining('as round 2'),
+      });
+    });
+  });
+});

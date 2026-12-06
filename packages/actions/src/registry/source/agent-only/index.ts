@@ -3,6 +3,7 @@ import { AGENT_ADS_TOOLS } from './ads.tools';
 import { AGENT_AGENT_CONTROL_TOOLS } from './agent-control.tools';
 import { AGENT_ANALYTICS_TOOLS } from './analytics.tools';
 import { AGENT_BRAND_PROFILE_TOOLS } from './brand-profile.tools';
+import { AGENT_BRIEF_TOOLS } from './brief.tools';
 import { AGENT_CAMPAIGN_TOOLS } from './campaign.tools';
 import { AGENT_CONTENT_TOOLS } from './content.tools';
 import { AGENT_CONVERSATION_TRANSFER_TOOLS } from './conversation-transfer.tools';
@@ -41,4 +42,5 @@ export const AGENT_ONLY_TOOLS: SourceTool[] = [
   ...AGENT_WORKFLOW_TOOLS,
   ...AGENT_ADS_TOOLS,
   ...AGENT_BRAND_PROFILE_TOOLS,
+  ...AGENT_BRIEF_TOOLS,
 ];

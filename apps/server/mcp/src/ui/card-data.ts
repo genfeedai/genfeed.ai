@@ -2,6 +2,11 @@ import { createHash } from 'node:crypto';
 import { getMcpCardKind, type McpToolOutput } from '@genfeedai/actions';
 import { TIKTOK_INBOX_DELIVERY_LABEL } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
+  buildResultFollowUps,
+  isResultAssetId,
+} from '@genfeedai/contracts/constants';
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import {
   SATOSHI_FONT_RESOURCE_PATH,
   staticSurfaceFontCss,
 } from '@genfeedai/ui/static/font';
@@ -16,6 +21,10 @@ import type {
   McpCardView,
   McpMediaKind,
 } from '@mcp/shared/interfaces/mcp-app.interface';
+import {
+  buildActionCardView,
+  hasActionCardView,
+} from '@mcp/ui/card-action-views';
 import {
   buildCapabilitiesView,
   buildReadinessView,
@@ -79,6 +88,34 @@ const PENDING_STATUSES = new Set([
 ]);
 
 const CALENDAR_MAX_DAYS = 31;
+
+/** Tools whose result is a fresh image or video the person decides what to do with. */
+const FOLLOW_UP_TOOLS: ReadonlySet<string> = new Set([
+  'generate',
+  'get_job_status',
+  'transform_media',
+]);
+
+/** A finished image or video carries the buttons that continue the work from it. */
+function withFollowUps(item: McpCard): McpCard {
+  if (
+    (item.kind !== 'image' && item.kind !== 'video') ||
+    item.isPending ||
+    !item.url ||
+    !isResultAssetId(item.id) ||
+    FAILED_STATUS_PATTERN.test(item.status)
+  ) {
+    return item;
+  }
+  const actions = buildResultFollowUps(item.kind, item.id).map((followUp) => ({
+    kind: 'follow_up' as const,
+    label: followUp.label,
+    prompt: followUp.prompt,
+  }));
+  return actions.length ? { ...item, actions } : item;
+}
+
+const FAILED_STATUS_PATTERN = /cancel|error|fail|reject/i;
 
 /** Short host status lines shown while a tool runs and once it returns. */
 const INVOCATION_STATUS: Readonly<
@@ -717,10 +754,13 @@ export function withApprovalCard<
 export function buildCardView(
   name: string,
   payload: unknown,
+  actions: readonly AgentUiAction[] = [],
 ): McpCardView | undefined {
   const baseKind = getMcpCardKind(name);
   if (!baseKind) return undefined;
   const data = record(payload);
+  // The app's own card of the same call, or nothing: never the release view.
+  if (hasActionCardView(name)) return buildActionCardView(name, data, actions);
   if (name === 'get_account') return buildAccountView(data);
   if (name === 'get_brands') return buildBrandsView(data);
   if (name === 'get_orgs') {
@@ -798,7 +838,10 @@ export function buildCardView(
   const rows =
     collection ??
     (Object.keys(data).length ? [data.post ?? data.article ?? data] : []);
-  const cards = rows.slice(0, 24).map((value) => card(record(value), kind));
+  const cards = rows
+    .slice(0, 24)
+    .map((value) => card(record(value), kind))
+    .map((item) => (FOLLOW_UP_TOOLS.has(name) ? withFollowUps(item) : item));
   const count =
     typeof data.total === 'number' && Number.isFinite(data.total)
       ? data.total
@@ -814,13 +857,14 @@ export function buildCardView(
 export function withCardResult<T extends McpAppResult>(
   name: string,
   result: T,
+  actions: readonly AgentUiAction[] = [],
 ) {
   if (result.isError || !result.structuredContent) return result;
   // Discovery answers without a `data` envelope.
   const view =
     name === 'find_tools'
       ? buildToolDiscoveryView(record(result.structuredContent))
-      : buildCardView(name, result.structuredContent.data);
+      : buildCardView(name, result.structuredContent.data, actions);
   if (!view) return result;
   return {
     ...result,

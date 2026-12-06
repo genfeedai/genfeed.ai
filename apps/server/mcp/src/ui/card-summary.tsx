@@ -319,9 +319,11 @@ export function SummaryCard({
                 // ui-guard-allow:selection-button -- action button showing a state, not a choice group
                 <Button
                   key={
-                    isBrand
+                    action.kind === 'select_brand'
                       ? `${action.kind}-${action.brandId}`
-                      : `${action.kind}-${action.approvalId}-${action.decision}`
+                      : action.kind === 'resolve_approval'
+                        ? `${action.kind}-${action.approvalId}-${action.decision}`
+                        : `${action.kind}-${action.label}`
                   }
                   variant={
                     (isBrand && isSelected) || isDecline
