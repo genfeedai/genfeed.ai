@@ -58,6 +58,7 @@ import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/video
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
 import { KlingAiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/klingai-video-generation-provider.adapter';
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
+import { VoyagerVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/voyager-video-generation-provider.adapter';
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
@@ -78,6 +79,7 @@ import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfi
 import { KieService } from '@api/services/integrations/kie/kie.service';
 import { KlingAIService } from '@api/services/integrations/klingai/services/klingai.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { VoyagerService } from '@api/services/integrations/voyager/voyager.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { RouterService } from '@api/services/router/router.service';
@@ -553,7 +555,9 @@ describe('VideosController', () => {
             new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService),
         },
         { provide: KieService, useValue: { generateVideo: vi.fn() } },
+        { provide: VoyagerService, useValue: { runJob: vi.fn() } },
         KieVideoGenerationProviderAdapter,
+        VoyagerVideoGenerationProviderAdapter,
         KlingAiVideoGenerationProviderAdapter,
         ReplicateVideoGenerationProviderAdapter,
         VideoGenerationCompletionService,

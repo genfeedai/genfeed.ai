@@ -53,6 +53,19 @@ describe('byok-provider-map.util', () => {
     expect(modelKeyToByokProvider(model)).toBeUndefined();
   });
 
+  it('routes voyager/ models through the org Voyager key, never a platform route', () => {
+    expect(modelProviderToByokProvider(ModelProvider.VOYAGER)).toBe(
+      ByokProvider.VOYAGER,
+    );
+    expect(resolveModelByokProvider('voyager/seedance-2-0')).toBe(
+      ByokProvider.VOYAGER,
+    );
+    // A catalog row that still says Replicate must not steal the Voyager key.
+    expect(
+      resolveModelByokProvider('voyager/seedance-2-0', ModelProvider.REPLICATE),
+    ).toBe(ByokProvider.VOYAGER);
+  });
+
   it('routes both exact Crun launch keys through Crun credentials', () => {
     expect(modelProviderToByokProvider(ModelProvider.CRUN)).toBe(
       ByokProvider.CRUN,

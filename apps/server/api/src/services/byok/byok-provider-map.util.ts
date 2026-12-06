@@ -67,6 +67,13 @@ export const BYOK_MODEL_ROUTES: readonly ByokModelRoute[] = [
     authoritativeModelKeyPrefixes: ['higgsfield-ai/', 'higgsfield/'],
     byokProvider: ByokProvider.HIGGSFIELD,
   },
+  // Voyager models run only on the org's own key: Voyager's terms forbid
+  // reselling access, so there is no platform key and no credit charge.
+  {
+    authoritativeModelKeyPrefixes: ['voyager/'],
+    byokProvider: ByokProvider.VOYAGER,
+    modelProvider: ModelProvider.VOYAGER,
+  },
 ];
 
 /** BYOK credentials that no model route uses, with the reason. */

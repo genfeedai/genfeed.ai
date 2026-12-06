@@ -208,6 +208,11 @@ const BYOK_PROVIDER_LABELS: Record<
     docsUrl: 'https://dev.runwayml.com',
     label: 'Runway',
   },
+  [ByokProvider.VOYAGER]: {
+    description: '',
+    docsUrl: 'https://docs.voyager.so/api/authentication',
+    label: 'Voyager',
+  },
 };
 
 /**
@@ -605,6 +610,8 @@ export class ByokService {
           return await new BflDirectClient().validateCredential({ apiKey });
         case ByokProvider.RUNWAY:
           return await new RunwayDirectClient().validateCredential({ apiKey });
+        case ByokProvider.VOYAGER:
+          return await this.validateVoyager(apiKey);
         case ByokProvider.ANTHROPIC:
           return await this.validateAnthropic(apiKey);
         case ByokProvider.OPENAI:
@@ -809,6 +816,22 @@ export class ByokService {
       return { isValid: true };
     } catch {
       return { error: 'Invalid fal.ai API key', isValid: false };
+    }
+  }
+
+  private async validateVoyager(
+    apiKey: string,
+  ): Promise<{ isValid: boolean; error?: string }> {
+    try {
+      await firstValueFrom(
+        this.httpService.get('https://api.voyager.so/v1/account', {
+          headers: { Authorization: `Bearer ${apiKey}` },
+          timeout: 15_000,
+        }),
+      );
+      return { isValid: true };
+    } catch {
+      return { error: 'Invalid Voyager API key', isValid: false };
     }
   }
 

@@ -3,8 +3,8 @@ import { ByokProvider } from '../../src/enums/byok-provider.enum';
 
 describe('byok-provider.enum', () => {
   describe('ByokProvider', () => {
-    it('should have 19 members', () => {
-      expect(Object.values(ByokProvider)).toHaveLength(19);
+    it('should have 20 members', () => {
+      expect(Object.values(ByokProvider)).toHaveLength(20);
     });
 
     it('should have correct values', () => {
@@ -27,6 +27,7 @@ describe('byok-provider.enum', () => {
       expect(ByokProvider.XAI).toBe('xai');
       expect(ByokProvider.BFL).toBe('bfl');
       expect(ByokProvider.RUNWAY).toBe('runway');
+      expect(ByokProvider.VOYAGER).toBe('voyager');
     });
   });
 });

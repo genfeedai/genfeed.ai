@@ -291,6 +291,45 @@ describe('ByokService Argil validation', () => {
   });
 });
 
+describe('ByokService Voyager validation', () => {
+  const httpService = { get: vi.fn() };
+  const logger = { error: vi.fn() };
+  const service = new ByokService(
+    {} as never,
+    {} as never,
+    httpService as never,
+    logger as never,
+    {} as never,
+    crunCache as never,
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('validates a Voyager key against the account endpoint', async () => {
+    httpService.get.mockReturnValue(of({ data: {} }));
+
+    await expect(
+      service.validateKey(ByokProvider.VOYAGER, 'voyager-key'),
+    ).resolves.toEqual({ isValid: true });
+    expect(httpService.get).toHaveBeenCalledWith(
+      'https://api.voyager.so/v1/account',
+      { headers: { Authorization: 'Bearer voyager-key' }, timeout: 15_000 },
+    );
+  });
+
+  it('rejects an invalid Voyager key', async () => {
+    httpService.get.mockReturnValue(
+      throwError(() => new Error('unauthorized')),
+    );
+
+    await expect(
+      service.validateKey(ByokProvider.VOYAGER, 'bad-key'),
+    ).resolves.toEqual({ error: 'Invalid Voyager API key', isValid: false });
+  });
+});
+
 describe('ByokService OpenRouter validation', () => {
   const httpService = { post: vi.fn() };
   const logger = { error: vi.fn() };
@@ -801,7 +840,7 @@ describe('ByokService explicit direct-provider credentials', () => {
         },
       });
       const statuses = await service.getStatus('org-direct');
-      expect(statuses).toHaveLength(19);
+      expect(statuses).toHaveLength(20);
       expect(
         statuses.find((status) => status.provider === provider),
       ).toMatchObject({

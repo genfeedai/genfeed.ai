@@ -7,6 +7,7 @@ import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/video
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
 import { KlingAiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/klingai-video-generation-provider.adapter';
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
+import { VoyagerVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/voyager-video-generation-provider.adapter';
 import type {
   DispatchVideoGenerationParams,
   VideoGenerationProviderAdapter,
@@ -27,8 +28,10 @@ export class VideoGenerationProviderDispatchService {
     higgsFieldAdapter: HiggsFieldVideoGenerationProviderAdapter,
     heyGenAdapter: HeyGenVideoGenerationProviderAdapter,
     kieAdapter: KieVideoGenerationProviderAdapter,
+    voyagerAdapter: VoyagerVideoGenerationProviderAdapter,
   ) {
     this.adapters = [
+      voyagerAdapter,
       kieAdapter,
       klingAiAdapter,
       higgsFieldAdapter,

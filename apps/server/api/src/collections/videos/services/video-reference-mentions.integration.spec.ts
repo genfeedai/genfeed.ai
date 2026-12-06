@@ -19,6 +19,7 @@ import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/video
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
 import { KlingAiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/klingai-video-generation-provider.adapter';
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
+import { VoyagerVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/voyager-video-generation-provider.adapter';
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
@@ -263,6 +264,10 @@ async function fixture(preparedText: string) {
       },
       {
         provide: KieVideoGenerationProviderAdapter,
+        useValue: unavailableProvider,
+      },
+      {
+        provide: VoyagerVideoGenerationProviderAdapter,
         useValue: unavailableProvider,
       },
       {

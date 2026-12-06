@@ -48,6 +48,7 @@ const MODEL_PROVIDER_BADGE_COLORS: Record<ModelProvider, ModelBadgeColors> = {
   [ModelProvider.BFL]: tint('#FB923C'),
   [ModelProvider.RUNWAY]: tint('#FACC15'),
   [ModelProvider.OPENAI]: tint('#10A37F'),
+  [ModelProvider.VOYAGER]: FALLBACK_BADGE_COLORS,
 };
 
 const MODEL_PROVIDER_LABELS: Record<ModelProvider, string> = {
@@ -65,6 +66,7 @@ const MODEL_PROVIDER_LABELS: Record<ModelProvider, string> = {
   [ModelProvider.BFL]: 'Black Forest Labs',
   [ModelProvider.RUNWAY]: 'Runway',
   [ModelProvider.OPENAI]: 'OpenAI',
+  [ModelProvider.VOYAGER]: 'Voyager',
 };
 
 /** Colours for `<Badge variant="custom" colors={...}>`. */
