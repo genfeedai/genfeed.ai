@@ -3,7 +3,13 @@
 import { AgentRuntimeSelector } from '@genfeedai/agent/components/AgentRuntimeSelector';
 import type { AgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
-import type { ReactElement } from 'react';
+import { Badge } from '@ui/primitives/badge';
+import {
+  OptionSelect,
+  type OptionSelectOption,
+} from '@ui/primitives/option-select';
+import { useTranslations } from 'next-intl';
+import { type ReactElement, useMemo } from 'react';
 
 interface AgentDesktopRuntimeBarProps {
   selection: AgentRuntimeSelection;
@@ -16,6 +22,7 @@ interface AgentDesktopRuntimeBarProps {
 export function AgentDesktopRuntimeBar({
   selection,
 }: AgentDesktopRuntimeBarProps): ReactElement {
+  const translate = useTranslations('agent.desktopRuntimeBar');
   const {
     capabilities,
     catalog,
@@ -37,6 +44,20 @@ export function AgentDesktopRuntimeBar({
   const hasLiveModels = (capabilities?.models.length ?? 0) > 0;
   const liveConfigOptions = capabilities?.configOptions ?? [];
 
+  const modelOptions = useMemo<OptionSelectOption[]>(() => {
+    if (!capabilities) {
+      return [];
+    }
+    return [
+      { label: translate('defaultModel'), value: '' },
+      ...capabilities.models.map((model) => ({
+        isLiteral: true,
+        label: model.label,
+        value: model.id,
+      })),
+    ];
+  }, [capabilities, translate]);
+
   return (
     <div
       className="flex min-w-0 flex-col items-start gap-1"
@@ -53,53 +74,46 @@ export function AgentDesktopRuntimeBar({
         />
 
         {hasLiveModels && capabilities ? (
-          <select
-            aria-label="Local model"
-            className="h-7 max-w-[170px] truncate rounded-md border border-border bg-secondary/70 px-2 text-xs text-foreground outline-none focus:border-primary"
-            data-testid="acp-live-model-select"
-            onChange={(event) =>
+          <OptionSelect
+            ariaLabel={translate('localModelAria')}
+            className="h-7 max-w-[170px] text-xs"
+            onValueChange={(value) =>
               onRuntimeChange({
                 ...selectedRuntime,
-                requestedModel: event.target.value,
+                requestedModel: value,
               })
             }
+            options={modelOptions}
+            testId="acp-live-model-select"
             value={currentModel}
-          >
-            <option value="">Default model</option>
-            {capabilities.models.map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.label}
-              </option>
-            ))}
-          </select>
+          />
         ) : null}
 
         {liveConfigOptions.map((option) => (
-          <select
-            aria-label={option.label}
-            className="h-7 max-w-[140px] truncate rounded-md border border-border bg-secondary/70 px-2 text-xs text-foreground outline-none focus:border-primary"
-            data-testid={`acp-config-select-${option.id}`}
+          <OptionSelect
+            ariaLabel={option.label}
+            className="h-7 max-w-[140px] text-xs"
             key={option.id}
-            onChange={(event) =>
-              setAcpConfigValue(option.id, event.target.value)
-            }
+            onValueChange={(value) => setAcpConfigValue(option.id, value)}
+            options={option.options.map((choice) => ({
+              label: `${option.label}: ${choice.label}`,
+              value: choice.value,
+            }))}
+            testId={`acp-config-select-${option.id}`}
             value={acpConfigValues[option.id] ?? option.currentValue ?? ''}
-          >
-            {option.options.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {option.label}: {choice.label}
-              </option>
-            ))}
-          </select>
+          />
         ))}
 
         {selectedRuntime.category === 'local' ? (
-          <span
-            className="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-[10px] font-medium text-success"
+          <Badge
+            casing="normal"
             data-testid="acp-zero-credits-badge"
+            shape="pill"
+            size="sm"
+            variant="success"
           >
-            $0 credits
-          </span>
+            {translate('zeroCredits')}
+          </Badge>
         ) : null}
       </div>
 

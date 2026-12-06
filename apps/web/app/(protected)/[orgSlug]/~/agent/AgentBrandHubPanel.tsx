@@ -2,14 +2,86 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useAgentChatStore } from '@genfeedai/agent';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+} from '@genfeedai/contracts';
 import type { IDesktopWorkspace } from '@genfeedai/contracts/desktop';
+import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { FolderOpen, Layers, MessageSquare, Sparkles } from 'lucide-react';
-import { type ReactElement, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { type ReactElement, useSyncExternalStore } from 'react';
+import type {
+  AgentBrandHubPanelProps,
+  DesktopWorkspaceBridge,
+} from '@/features/agents/props/agent-brand-hub-panel.props';
 
-interface AgentBrandHubPanelProps {
-  onOpenThread: (threadId: string) => void;
+function getDesktopWorkspaceBridge(): DesktopWorkspaceBridge | undefined {
+  if (typeof window === 'undefined') {
+    return undefined;
+  }
+  return (window as unknown as { genfeedDesktop?: DesktopWorkspaceBridge })
+    .genfeedDesktop;
+}
+
+const workspaceListeners = new Set<() => void>();
+let activeWorkspaceSnapshot: IDesktopWorkspace | null = null;
+let hasLoadedWorkspace = false;
+let workspaceLoadInFlight = false;
+
+function notifyWorkspaceListeners(): void {
+  for (const listener of workspaceListeners) {
+    listener();
+  }
+}
+
+function refreshDesktopWorkspace(): void {
+  const getState = getDesktopWorkspaceBridge()?.workspace?.getState;
+  if (!getState || workspaceLoadInFlight) {
+    return;
+  }
+
+  workspaceLoadInFlight = true;
+  void getState()
+    .then((state) => {
+      hasLoadedWorkspace = true;
+      const next =
+        state.workspaces.find((ws) => ws.id === state.activeWorkspaceId) ??
+        null;
+      if (
+        next?.id !== activeWorkspaceSnapshot?.id ||
+        next?.path !== activeWorkspaceSnapshot?.path
+      ) {
+        activeWorkspaceSnapshot = next;
+        notifyWorkspaceListeners();
+      }
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      workspaceLoadInFlight = false;
+    });
+}
+
+function subscribeDesktopWorkspace(listener: () => void): () => void {
+  workspaceListeners.add(listener);
+  if (!hasLoadedWorkspace) {
+    refreshDesktopWorkspace();
+  }
+  return () => {
+    workspaceListeners.delete(listener);
+  };
+}
+
+function getDesktopWorkspaceSnapshot(): IDesktopWorkspace | null {
+  return activeWorkspaceSnapshot;
+}
+
+function getServerDesktopWorkspaceSnapshot(): IDesktopWorkspace | null {
+  return null;
 }
 
 /**
@@ -20,67 +92,26 @@ interface AgentBrandHubPanelProps {
 export function AgentBrandHubPanel({
   onOpenThread,
 }: AgentBrandHubPanelProps): ReactElement {
+  const translate = useTranslations('agent.brandHub');
   const { selectedBrand } = useBrand();
   const threads = useAgentChatStore((s) => s.threads);
-  const [activeWorkspace, setActiveWorkspace] =
-    useState<IDesktopWorkspace | null>(null);
-
-  // use-effect-audit: ignore reads active Desktop workspace folder metadata
-  useEffect(() => {
-    const desktop =
-      typeof window !== 'undefined'
-        ? (
-            window as unknown as {
-              genfeedDesktop?: {
-                workspace?: {
-                  getState?: () => Promise<{
-                    activeWorkspaceId: string | null;
-                    workspaces: IDesktopWorkspace[];
-                  }>;
-                };
-              };
-            }
-          ).genfeedDesktop
-        : undefined;
-    if (!desktop?.workspace?.getState) {
-      return;
-    }
-
-    let cancelled = false;
-    void desktop.workspace
-      .getState()
-      .then((state) => {
-        if (cancelled) {
-          return;
-        }
-        const active =
-          state.workspaces.find((ws) => ws.id === state.activeWorkspaceId) ??
-          null;
-        setActiveWorkspace(active);
-      })
-      .catch(() => undefined);
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const activeWorkspace = useSyncExternalStore(
+    subscribeDesktopWorkspace,
+    getDesktopWorkspaceSnapshot,
+    getServerDesktopWorkspaceSnapshot,
+  );
 
   const recentThreads = threads.slice(0, 5);
+  const hasDesktopBridge = getDesktopWorkspaceBridge() !== undefined;
 
   const handleOpenFolder = (): void => {
-    const desktop =
-      typeof window !== 'undefined'
-        ? (
-            window as unknown as {
-              genfeedDesktop?: {
-                workspace?: {
-                  openFolder?: () => Promise<unknown>;
-                };
-              };
-            }
-          ).genfeedDesktop
-        : undefined;
-    void desktop?.workspace?.openFolder?.().catch(() => undefined);
+    void getDesktopWorkspaceBridge()
+      ?.workspace?.openFolder?.()
+      .then(() => {
+        hasLoadedWorkspace = false;
+        refreshDesktopWorkspace();
+      })
+      .catch(() => undefined);
   };
 
   return (
@@ -90,55 +121,52 @@ export function AgentBrandHubPanel({
     >
       <div className="flex items-center justify-between">
         <span className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-          Brand Project
+          {translate('title')}
         </span>
         {selectedBrand ? (
-          <span className="rounded border border-border bg-secondary px-2 py-0.5 font-mono text-[11px] text-foreground">
+          <Badge isMono variant="secondary">
             @{selectedBrand.slug}
-          </span>
+          </Badge>
         ) : null}
       </div>
 
-      <section className="space-y-1.5 rounded-card border border-border bg-card p-3.5">
+      <Card as="section" gap={CardGap.SM} padding={CardPadding.SM}>
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <Sparkles className="size-3.5 text-primary" />
-            {selectedBrand?.label ?? 'Active Brand'}
+            {selectedBrand?.label ?? translate('activeBrandFallback')}
           </span>
-          <span className="text-[11px] text-muted-foreground">
-            Brand Kit synced
+          <span className="text-2xs text-muted-foreground">
+            {translate('brandKitSynced')}
           </span>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Voice, brand memory, and connected channels are automatically attached
-          to local ACP and cloud turns via the Genfeed MCP server.
+          {translate('brandKitDescription')}
         </p>
-      </section>
+      </Card>
 
-      <section className="space-y-2 rounded-card border border-border bg-card p-3.5">
+      <Card as="section" gap={CardGap.SM} padding={CardPadding.SM}>
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <FolderOpen className="size-3.5 text-primary" />
-            Local Project Folder
+            {translate('localFolderTitle')}
           </span>
           {activeWorkspace ? (
-            <span className="text-[11px] font-medium text-success">
-              Read / Write
+            <span className="text-2xs font-medium text-success">
+              {translate('readWrite')}
             </span>
           ) : null}
         </div>
         {activeWorkspace ? (
-          <p className="truncate font-mono text-[11px] text-muted-foreground">
+          <p className="truncate font-mono text-2xs text-muted-foreground">
             {activeWorkspace.path}
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Link a local folder in Genfeed Desktop so your ACP agent can read
-            footage, edit scripts, and save renders alongside your cloud assets.
+            {translate('localFolderDescription')}
           </p>
         )}
-        {typeof window !== 'undefined' &&
-        (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop ? (
+        {hasDesktopBridge ? (
           <Button
             onClick={handleOpenFolder}
             size={ButtonSize.SM}
@@ -146,45 +174,46 @@ export function AgentBrandHubPanel({
             withWrapper={false}
           >
             <FolderOpen className="size-3.5" />
-            {activeWorkspace ? 'Switch folder' : 'Open project folder'}
+            {activeWorkspace
+              ? translate('switchFolder')
+              : translate('openFolder')}
           </Button>
         ) : null}
-      </section>
+      </Card>
 
-      <section className="space-y-2 rounded-card border border-border bg-card p-3.5">
+      <Card as="section" gap={CardGap.SM} padding={CardPadding.SM}>
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <Layers className="size-3.5 text-primary" />
-            Recent Threads
+            {translate('recentThreads')}
           </span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-2xs text-muted-foreground">
             {recentThreads.length}
           </span>
         </div>
         {recentThreads.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            Start a prompt on the left — generated visuals, reels, and threads
-            will appear here automatically.
+            {translate('emptyThreads')}
           </p>
         ) : (
           <ul className="space-y-1">
             {recentThreads.map((thread) => (
               <li key={thread.id}>
-                <button
-                  className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-secondary"
+                <Button
+                  className="w-full justify-start"
                   onClick={() => onOpenThread(thread.id)}
-                  type="button"
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
                 >
-                  <span className="flex min-w-0 items-center gap-1.5 truncate">
-                    <MessageSquare className="size-3 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{thread.title}</span>
-                  </span>
-                </button>
+                  <MessageSquare className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{thread.title}</span>
+                </Button>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </Card>
     </aside>
   );
 }

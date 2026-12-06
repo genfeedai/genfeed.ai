@@ -32,16 +32,7 @@ export interface AcpJsonRpcResponse {
   result?: unknown;
 }
 
-export interface AcpInitializeParams {
-  clientCapabilities: Record<string, unknown>;
-  clientInfo: {
-    name: string;
-    version: string;
-  };
-  protocolVersion: number;
-}
-
-export interface AcpAntigravityCapabilitiesMeta {
+interface AcpAntigravityCapabilitiesMeta {
   autoReview?: boolean;
   systemPrompt?: {
     append?: boolean;
@@ -101,19 +92,19 @@ export interface AcpSessionNewParams {
   mcpServers: AcpHttpMcpServerConfig[];
 }
 
-export interface AcpSessionModelInfo {
+interface AcpSessionModelInfo {
   description?: string;
   modelId: string;
   name?: string;
 }
 
-export interface AcpSessionConfigOptionValue {
+interface AcpSessionConfigOptionValue {
   description?: string;
   name?: string;
   value: string;
 }
 
-export interface AcpSessionConfigOption {
+interface AcpSessionConfigOption {
   category?: string;
   currentValue?: string;
   description?: string;
@@ -158,19 +149,19 @@ export interface AcpSessionSetModelParams {
   sessionId: string;
 }
 
-export interface AcpTextContentBlock {
+interface AcpTextContentBlock {
   text: string;
   type: 'text';
 }
 
-export type AcpPromptContentBlock = AcpTextContentBlock;
+type AcpPromptContentBlock = AcpTextContentBlock;
 
 export interface AcpSessionPromptParams {
   prompt: AcpPromptContentBlock[];
   sessionId: string;
 }
 
-export interface AcpSessionUsage {
+interface AcpSessionUsage {
   cachedInputTokens?: number;
   costUsd?: number;
   inputTokens?: number;

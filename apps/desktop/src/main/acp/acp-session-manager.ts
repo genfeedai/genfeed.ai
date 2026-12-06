@@ -45,7 +45,7 @@ export interface AcpSessionManagerOptions {
   now?: () => number;
 }
 
-export function extractCapabilitiesFromSessionResult(
+function extractCapabilitiesFromSessionResult(
   runtimeKey: AgentExternalRuntimeKey,
   result: AcpSessionNewResult,
 ): IDesktopCliAgentRuntimeCapabilities {

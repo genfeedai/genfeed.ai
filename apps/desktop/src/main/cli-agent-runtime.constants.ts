@@ -36,7 +36,7 @@ export const DESKTOP_CLI_AGENT_MODEL_PATTERN =
   /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{0,63}$/;
 
 export type DesktopCliStreamProvider = 'claude' | 'codex';
-export type DesktopCliAgentProvider =
+type DesktopCliAgentProvider =
   | 'antigravity'
   | DesktopCliStreamProvider
   | 'opencode';

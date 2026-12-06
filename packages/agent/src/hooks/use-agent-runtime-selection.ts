@@ -182,15 +182,24 @@ export function useAgentRuntimeSelection(params: {
     [activeThreadId, threads],
   );
 
+  const hasDesktopBridge = getGenfeedDesktopBridge() !== null;
+  const effectiveDraftRuntimeKey =
+    draftRuntimeKey ??
+    (hasDesktopBridge && !activeThreadId
+      ? resolveDefaultDesktopRuntimeKey(desktopTools)
+      : null);
+
   const draftRuntime = useMemo(
     () =>
-      draftRuntimeKey
-        ? (catalog.options.find((option) => option.key === draftRuntimeKey) ??
-          (isDesktopCliRuntimeKey(draftRuntimeKey)
-            ? getDesktopCliRuntimeOption(draftRuntimeKey)
+      effectiveDraftRuntimeKey
+        ? (catalog.options.find(
+            (option) => option.key === effectiveDraftRuntimeKey,
+          ) ??
+          (isDesktopCliRuntimeKey(effectiveDraftRuntimeKey)
+            ? getDesktopCliRuntimeOption(effectiveDraftRuntimeKey)
             : null))
         : null,
-    [catalog, draftRuntimeKey],
+    [catalog, effectiveDraftRuntimeKey],
   );
 
   const selectedRuntime = useMemo(() => {
@@ -255,28 +264,6 @@ export function useAgentRuntimeSelection(params: {
     setDraftRuntimeKey,
     updateFailure,
     updateThread,
-  ]);
-
-  const hasDesktopBridge = getGenfeedDesktopBridge() !== null;
-
-  // In Genfeed Desktop, auto-select the user's preferred or best detected local
-  // ACP/CLI runtime for new threads so turns never burn hosted credits by mistake.
-  // use-effect-audit: ignore syncs initial Desktop local CLI default into draft store
-  useEffect(() => {
-    if (!hasDesktopBridge || activeThreadId || draftRuntimeKey !== null) {
-      return;
-    }
-
-    const defaultKey = resolveDefaultDesktopRuntimeKey(desktopTools);
-    if (defaultKey) {
-      setDraftRuntimeKey(defaultKey);
-    }
-  }, [
-    activeThreadId,
-    desktopTools,
-    draftRuntimeKey,
-    hasDesktopBridge,
-    setDraftRuntimeKey,
   ]);
 
   const onRuntimeChange = useCallback(

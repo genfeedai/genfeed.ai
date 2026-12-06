@@ -6,8 +6,16 @@ import {
 } from '@genfeedai/agent/stores/agent-chat.store';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  Alert,
+  AlertActions,
+  AlertDescription,
+  AlertTitle,
+} from '@ui/primitives/alert';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { CheckCircle2, ShieldAlert, XCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 
 const EMPTY_PERMISSIONS: PendingAcpPermission[] = [];
@@ -19,6 +27,7 @@ interface AgentAcpPermissionCardProps {
 export function AgentAcpPermissionCard({
   permission,
 }: AgentAcpPermissionCardProps): ReactElement {
+  const translate = useTranslations('agent.acpPermission');
   const resolvePendingAcpPermission = useAgentChatStore(
     (s) => s.resolvePendingAcpPermission,
   );
@@ -63,14 +72,14 @@ export function AgentAcpPermissionCard({
           )}
           <span className="truncate font-medium text-foreground">
             {isDenied
-              ? `Declined: ${permission.title}`
+              ? translate('declined', { title: permission.title })
               : permission.resolution === 'allow-always-workspace'
-                ? `Allowed in workspace: ${permission.title}`
-                : `Allowed once: ${permission.title}`}
+                ? translate('allowedInWorkspace', { title: permission.title })
+                : translate('allowedOnce', { title: permission.title })}
           </span>
         </div>
         {permission.commandPreview ? (
-          <code className="max-w-[260px] truncate rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+          <code className="max-w-[260px] truncate rounded bg-card px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
             {permission.commandPreview}
           </code>
         ) : null}
@@ -79,37 +88,36 @@ export function AgentAcpPermissionCard({
   }
 
   return (
-    <div
-      className="flex flex-col gap-2.5 rounded-lg border border-warning/50 bg-warning/10 px-3.5 py-3 text-xs"
+    <Alert
       data-testid={`acp-permission-card-${permission.requestId}`}
-      role="alert"
+      icon={<ShieldAlert className="size-4 shrink-0" />}
+      size="sm"
+      variant="warning"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-semibold text-foreground">
-          <ShieldAlert className="size-4 shrink-0 text-warning" />
-          <span>Allow local command?</span>
-        </div>
-        <span className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+      <AlertTitle className="flex items-center justify-between gap-2 text-xs text-foreground">
+        <span>{translate('title')}</span>
+        <Badge isMono size="sm" variant="outline">
           {permission.kind}
-        </span>
-      </div>
+        </Badge>
+      </AlertTitle>
 
-      <p className="text-foreground/80">{permission.title}</p>
+      <AlertDescription className="space-y-2 text-xs">
+        <p>{permission.title}</p>
+        {permission.commandPreview ? (
+          <pre className="overflow-x-auto rounded-md border border-border bg-card px-2.5 py-1.5 font-mono text-2xs text-foreground">
+            {permission.commandPreview}
+          </pre>
+        ) : null}
+      </AlertDescription>
 
-      {permission.commandPreview ? (
-        <pre className="overflow-x-auto rounded-md border border-border bg-card px-2.5 py-1.5 font-mono text-[11px] text-foreground">
-          {permission.commandPreview}
-        </pre>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+      <AlertActions>
         <Button
           onClick={() => handleDecision('allow-once')}
           size={ButtonSize.SM}
           variant={ButtonVariant.DEFAULT}
           withWrapper={false}
         >
-          Allow once
+          {translate('allowOnce')}
         </Button>
         <Button
           onClick={() => handleDecision('allow-always-workspace')}
@@ -117,7 +125,7 @@ export function AgentAcpPermissionCard({
           variant={ButtonVariant.SECONDARY}
           withWrapper={false}
         >
-          Always in workspace
+          {translate('alwaysInWorkspace')}
         </Button>
         <Button
           onClick={() => handleDecision('deny')}
@@ -125,10 +133,10 @@ export function AgentAcpPermissionCard({
           variant={ButtonVariant.GHOST}
           withWrapper={false}
         >
-          Decline
+          {translate('decline')}
         </Button>
-      </div>
-    </div>
+      </AlertActions>
+    </Alert>
   );
 }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import type { SendStreamMessageOptions } from '@genfeedai/agent/hooks/agent-chat-stream.types';
+import { resolveDefaultDesktopRuntimeKey } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useDesktopLocalTools } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
@@ -65,9 +66,14 @@ export function useDesktopCliAgentChat(): DesktopCliAgentChat {
 
   const translate = useTranslations('agent.localCliRuntime');
   const hasDesktopBridge = getGenfeedDesktopBridge() !== null;
+  const effectiveDraftRuntimeKey =
+    draftRuntimeKey ??
+    (hasDesktopBridge && !activeThreadId
+      ? resolveDefaultDesktopRuntimeKey(desktopTools)
+      : null);
   const bindingParams = {
     activeThreadId,
-    draftRuntimeKey,
+    draftRuntimeKey: effectiveDraftRuntimeKey,
     hasDesktopBridge,
     thread: { runtimeKey: activeThreadRuntimeKey },
   };

@@ -10,8 +10,15 @@ import {
   extractThreadOutputs,
   type ThreadOutputGroup,
 } from '@genfeedai/agent/utils/extract-thread-outputs';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+} from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
   ChevronLeft,
@@ -21,6 +28,7 @@ import {
   MessageSquare,
   Star,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 
 export interface AgentInlineVariationStripProps {
@@ -40,6 +48,7 @@ const EMPTY_PINNED_VARIANTS: Record<string, string> = {};
 export function AgentInlineVariationStrip({
   onExpandMode,
 }: AgentInlineVariationStripProps): ReactElement | null {
+  const translate = useTranslations('agent.variations');
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
   const messages = useAgentChatStore((s) => s.messages ?? EMPTY_MESSAGES);
   const outputLayoutMode = useAgentChatStore(
@@ -76,22 +85,23 @@ export function AgentInlineVariationStrip({
         {outputs.map((group) => {
           const isFocused = focusedOutputId === group.id;
           return (
-            <button
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                isFocused
-                  ? 'border-primary bg-primary/10 text-foreground'
-                  : 'border-border bg-secondary/70 text-muted-foreground hover:text-foreground',
-              )}
+            <Button
               key={group.id}
               onClick={() => setFocusedOutputId(group.id)}
-              type="button"
+              size={ButtonSize.SM}
+              variant={
+                isFocused ? ButtonVariant.SECONDARY : ButtonVariant.GHOST
+              }
+              withWrapper={false}
             >
               <span>{group.title}</span>
-              <span className="font-mono text-[10px] opacity-75">
-                v{group.versionNumber ?? 1} · {group.variants.length}
+              <span className="font-mono text-2xs opacity-75">
+                {translate('versionAndCount', {
+                  count: group.variants.length,
+                  version: group.versionNumber ?? 1,
+                })}
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -108,18 +118,20 @@ export function AgentInlineVariationStrip({
   const isPinned = pinnedVariantIds[activeGroup.id] === activeVariant.id;
 
   return (
-    <div
-      className="mx-4 mb-2 rounded-card border border-border bg-card p-3"
+    <Card
+      className="mx-4 mb-2"
       data-testid="agent-inline-variation-carousel"
+      gap={CardGap.SM}
+      padding={CardPadding.SM}
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-foreground">
             {activeGroup.title}
           </span>
-          <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-            v{activeGroup.versionNumber ?? 1}
-          </span>
+          <Badge isMono size="sm" variant="secondary">
+            {translate('version', { version: activeGroup.versionNumber ?? 1 })}
+          </Badge>
           <span className="text-xs text-muted-foreground">
             {safeVariantIdx + 1} / {activeGroup.variants.length}
           </span>
@@ -129,7 +141,7 @@ export function AgentInlineVariationStrip({
           {activeGroup.variants.length > 1 ? (
             <>
               <Button
-                ariaLabel="Previous variation"
+                ariaLabel={translate('previousVariation')}
                 onClick={() =>
                   setVariantIndex(
                     (safeVariantIdx - 1 + activeGroup.variants.length) %
@@ -143,7 +155,7 @@ export function AgentInlineVariationStrip({
                 <ChevronLeft className="size-3.5" />
               </Button>
               <Button
-                ariaLabel="Next variation"
+                ariaLabel={translate('nextVariation')}
                 onClick={() =>
                   setVariantIndex(
                     (safeVariantIdx + 1) % activeGroup.variants.length,
@@ -167,7 +179,10 @@ export function AgentInlineVariationStrip({
               variant={ButtonVariant.GHOST}
               withWrapper={false}
             >
-              Next output ({safeGroupIdx + 1}/{outputs.length})
+              {translate('nextOutput', {
+                current: safeGroupIdx + 1,
+                total: outputs.length,
+              })}
             </Button>
           ) : null}
           <Button
@@ -177,7 +192,7 @@ export function AgentInlineVariationStrip({
             withWrapper={false}
           >
             <Columns2 className="size-3.5" />
-            Studio
+            {translate('studio')}
           </Button>
           <Button
             onClick={() => expandTo('board')}
@@ -186,7 +201,7 @@ export function AgentInlineVariationStrip({
             withWrapper={false}
           >
             <LayoutGrid className="size-3.5" />
-            Board
+            {translate('board')}
           </Button>
         </div>
       </div>
@@ -219,7 +234,7 @@ export function AgentInlineVariationStrip({
         />
       ) : null}
 
-      <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
         <Button
           onClick={() => togglePinnedVariant(activeGroup.id, activeVariant.id)}
           size={ButtonSize.SM}
@@ -227,7 +242,7 @@ export function AgentInlineVariationStrip({
           withWrapper={false}
         >
           <Star className={cn('size-3.5', isPinned && 'fill-current')} />
-          {isPinned ? 'Winner picked' : 'Pick winner'}
+          {isPinned ? translate('winnerPicked') : translate('pickWinner')}
         </Button>
         <Button
           onClick={() =>
@@ -241,9 +256,9 @@ export function AgentInlineVariationStrip({
           withWrapper={false}
         >
           <MessageSquare className="size-3.5" />
-          Refine in chat
+          {translate('refineInChat')}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

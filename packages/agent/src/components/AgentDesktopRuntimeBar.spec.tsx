@@ -5,7 +5,8 @@ import {
   buildAgentRuntimeCatalog,
   DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
 } from '@genfeedai/agent/utils/agent-runtime-options.util';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 const UPGRADE_MESSAGE =
@@ -69,7 +70,8 @@ describe('AgentDesktopRuntimeBar', () => {
     expect(screen.queryByText(/uses Genfeed credits/)).toBeNull();
   });
 
-  it('renders live ACP model and thinking-level selectors plus a $0 credits badge for local runtimes', () => {
+  it('renders live ACP model and thinking-level selectors plus a $0 credits badge for local runtimes', async () => {
+    const user = userEvent.setup();
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     const onRuntimeChange = vi.fn();
     const selection: AgentRuntimeSelection = {
@@ -105,17 +107,15 @@ describe('AgentDesktopRuntimeBar', () => {
       '$0 credits',
     );
 
-    fireEvent.change(screen.getByTestId('acp-live-model-select'), {
-      target: { value: 'gemini-3-flash' },
-    });
+    await user.click(screen.getByTestId('acp-live-model-select'));
+    await user.click(screen.getByRole('option', { name: 'Gemini 3 Flash' }));
     expect(onRuntimeChange).toHaveBeenCalledWith({
       ...DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
       requestedModel: 'gemini-3-flash',
     });
 
-    fireEvent.change(screen.getByTestId('acp-config-select-thought_level'), {
-      target: { value: 'high' },
-    });
+    await user.click(screen.getByTestId('acp-config-select-thought_level'));
+    await user.click(screen.getByRole('option', { name: 'Thinking: High' }));
     expect(useAgentChatStore.getState().acpConfigValues.thought_level).toBe(
       'high',
     );

@@ -11,11 +11,14 @@ import {
   useAgentChatStore,
 } from '@genfeedai/agent';
 import { useAgentThreadPrefetch } from '@genfeedai/agent/components/useAgentThreadPrefetch';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { AgentOutputTabDefinition } from '@props/ui/agent-output-shell.props';
+import type { ViewMenuProps } from '@props/ui/navigation/view-menu.props';
 import AgentOutputLayout from '@ui/layout/agent-output-layout/AgentOutputLayout';
+import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
+import { Button } from '@ui/primitives/button';
 import { Columns2, LayoutGrid, MessageSquare, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -34,15 +37,6 @@ const THREADS_TAB_ID = 'threads';
 const CONTEXT_TAB_ID = 'context';
 const BRAND_HUB_TAB_ID = 'brand-hub';
 const BOARD_TAB_ID = 'board';
-
-const LAYOUT_MODES: ReadonlyArray<{
-  id: AgentOutputLayoutMode;
-  label: string;
-}> = [
-  { id: 'studio', label: 'Studio' },
-  { id: 'board', label: 'Board' },
-  { id: 'focus', label: 'Focus' },
-];
 
 /**
  * `/agent`, `/agent/threads` and `/agent/[id]`: the master conversation on the
@@ -171,63 +165,63 @@ export default function AgentMasterWorkspace({
     [activeHref, openThreadInPanel, push],
   );
 
+  const layoutModeOptions = useMemo<
+    ViewMenuProps<AgentOutputLayoutMode>['options']
+  >(
+    () => [
+      {
+        ariaLabel: translateWorkspace('layoutStudio'),
+        icon: <Columns2 className="size-3.5" />,
+        label: translateWorkspace('layoutStudio'),
+        type: 'studio',
+      },
+      {
+        ariaLabel: translateWorkspace('layoutBoard'),
+        icon: <LayoutGrid className="size-3.5" />,
+        label: translateWorkspace('layoutBoard'),
+        type: 'board',
+      },
+      {
+        ariaLabel: translateWorkspace('layoutFocus'),
+        icon: <Sparkles className="size-3.5" />,
+        label: translateWorkspace('layoutFocus'),
+        type: 'focus',
+      },
+    ],
+    [translateWorkspace],
+  );
+
   const modeSwitcher = useMemo(
     () => (
-      <div className="flex items-center gap-2">
-        <div
-          aria-label="Agent workspace layout"
-          className="inline-flex items-center rounded-md border border-border bg-secondary/70 p-0.5"
-          data-testid="agent-layout-mode-switcher"
-          role="tablist"
-        >
-          {LAYOUT_MODES.map((mode) => {
-            const isSelected = outputLayoutMode === mode.id;
-            return (
-              <button
-                aria-selected={isSelected}
-                className={cn(
-                  'inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium transition-colors',
-                  isSelected
-                    ? 'bg-card text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-                data-testid={`agent-layout-mode-${mode.id}`}
-                key={mode.id}
-                onClick={() => handleLayoutModeChange(mode.id)}
-                role="tab"
-                type="button"
-              >
-                {mode.id === 'studio' ? (
-                  <Columns2 className="size-3" />
-                ) : mode.id === 'board' ? (
-                  <LayoutGrid className="size-3" />
-                ) : (
-                  <Sparkles className="size-3" />
-                )}
-                {mode.label}
-              </button>
-            );
-          })}
-        </div>
+      <div
+        className="flex items-center gap-2"
+        data-testid="agent-layout-mode-switcher"
+      >
+        <ViewMenu
+          activeView={outputLayoutMode}
+          onChange={handleLayoutModeChange}
+          options={layoutModeOptions}
+          trigger="label"
+        />
         {outputLayoutMode !== 'focus' ? (
-          <button
+          <Button
             aria-pressed={isThreadsDrawerOpen}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors',
-              isThreadsDrawerOpen
-                ? 'border-primary bg-primary/10 text-foreground'
-                : 'border-border bg-card text-muted-foreground hover:text-foreground',
-            )}
             data-testid="agent-threads-toggle"
             onClick={() => {
               host?.onCloseContext();
               setIsThreadsDrawerOpen((open) => !open);
             }}
-            type="button"
+            size={ButtonSize.SM}
+            variant={
+              isThreadsDrawerOpen
+                ? ButtonVariant.SECONDARY
+                : ButtonVariant.GHOST
+            }
+            withWrapper={false}
           >
-            <MessageSquare className="size-3" />
+            <MessageSquare className="size-3.5" />
             {translate('threads')}
-          </button>
+          </Button>
         ) : null}
       </div>
     ),
@@ -235,6 +229,7 @@ export default function AgentMasterWorkspace({
       handleLayoutModeChange,
       host,
       isThreadsDrawerOpen,
+      layoutModeOptions,
       outputLayoutMode,
       translate,
     ],
@@ -245,14 +240,14 @@ export default function AgentMasterWorkspace({
       {
         content: <AgentBrandHubPanel onOpenThread={openThreadInPanel} />,
         id: BRAND_HUB_TAB_ID,
-        label: 'Brand',
+        label: translate('brand'),
       },
       {
         content: (
           <AgentOutputsBoardView onOutputAction={handleBoardOutputAction} />
         ),
         id: BOARD_TAB_ID,
-        label: 'Board',
+        label: translate('board'),
       },
       {
         content: (

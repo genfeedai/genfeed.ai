@@ -141,7 +141,7 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     useAgentChatStore.setState({ outputLayoutMode: 'studio' });
   });
 
-  it('defaults to Studio mode showing Brand Hub and switches cleanly to Board and Focus with telemetry', () => {
+  it('defaults to Studio mode showing Brand Hub and switches cleanly to Board and Focus with telemetry', async () => {
     render(<AgentMasterWorkspace openThreadId={null} />);
 
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
@@ -150,8 +150,13 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     );
     expect(screen.getByTestId('agent-brand-hub-panel')).toBeInTheDocument();
 
-    // Switch to Board mode
-    fireEvent.click(screen.getByTestId('agent-layout-mode-board'));
+    // Switch to Board mode via ViewMenu
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'label: layoutStudio' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'layoutBoard' }),
+    );
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
       'data-active-tab',
       'board',
@@ -162,7 +167,12 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     );
 
     // Switch to Focus mode (full-width conversation, no split output layout)
-    fireEvent.click(screen.getByTestId('agent-layout-mode-focus'));
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'label: layoutBoard' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'layoutFocus' }),
+    );
     expect(screen.getByTestId('agent-focus-workspace')).toBeInTheDocument();
     expect(screen.queryByTestId('agent-output-layout')).toBeNull();
     expect(mocks.captureAnalyticsEvent).toHaveBeenLastCalledWith(

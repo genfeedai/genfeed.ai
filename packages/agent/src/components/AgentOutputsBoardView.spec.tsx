@@ -1,6 +1,7 @@
 import { AgentOutputsBoardView } from '@genfeedai/agent/components/AgentOutputsBoardView';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@genfeedai/agent/components/AgentMediaArtifactPreview', () => ({
@@ -20,7 +21,8 @@ describe('AgentOutputsBoardView', () => {
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
   });
 
-  it('filters variations by format, stars a winner, and seeds refinement in chat', () => {
+  it('filters variations by format, stars a winner, and seeds refinement in chat', async () => {
+    const user = userEvent.setup();
     const onOutputAction = vi.fn();
     useAgentChatStore.setState({
       activeThreadId: 'thread-1',
@@ -61,7 +63,8 @@ describe('AgentOutputsBoardView', () => {
     ).toBeInTheDocument();
 
     // Filter to Copy only
-    fireEvent.click(screen.getByRole('tab', { name: 'Copy (1)' }));
+    await user.click(screen.getByTestId('board-format-filter'));
+    await user.click(screen.getByRole('option', { name: 'Copy (1)' }));
     expect(
       screen.queryByRole('heading', { name: 'Hero visuals' }),
     ).not.toBeInTheDocument();

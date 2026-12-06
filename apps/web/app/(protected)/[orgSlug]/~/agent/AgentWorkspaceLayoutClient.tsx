@@ -10,6 +10,7 @@ import {
   useAgentChatStore,
   useAgentChatStream,
 } from '@genfeedai/agent';
+import { resolveDefaultDesktopRuntimeKey } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useDesktopLocalTools } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import {
   resolveDesktopCliRuntimeBlocker,
@@ -146,9 +147,15 @@ function AgentWorkspaceLayoutClientContent({
     }
 
     const desktopBridge = getGenfeedDesktopBridge();
+    if (desktopBridge && !isLocalToolsResolved) {
+      return () => controller.abort();
+    }
+    const effectiveDraftRuntimeKey =
+      draftRuntimeKey ??
+      (desktopBridge ? resolveDefaultDesktopRuntimeKey(desktopTools) : null);
     const bindingParams = {
       activeThreadId: null,
-      draftRuntimeKey,
+      draftRuntimeKey: effectiveDraftRuntimeKey,
       hasDesktopBridge: desktopBridge !== null,
       thread: null,
     };

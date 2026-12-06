@@ -9,21 +9,35 @@ import {
   type ThreadOutputGroup,
   type ThreadOutputVariant,
 } from '@genfeedai/agent/utils/extract-thread-outputs';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardTone,
+  CardVariant,
+} from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import {
+  OptionSelect,
+  type OptionSelectOption,
+} from '@ui/primitives/option-select';
 import { Check, Copy, MessageSquare, Star } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 
 type BoardFilter = 'all' | ThreadOutputFormatCategory;
 
-const BOARD_FILTERS: ReadonlyArray<{ id: BoardFilter; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'visual', label: 'Visuals' },
-  { id: 'copy', label: 'Copy' },
-  { id: 'video', label: 'Video' },
-  { id: 'audio', label: 'Audio' },
+const BOARD_FILTER_IDS: readonly BoardFilter[] = [
+  'all',
+  'visual',
+  'copy',
+  'video',
+  'audio',
 ];
 
 export interface AgentOutputsBoardViewProps {
@@ -48,6 +62,7 @@ export function AgentOutputsBoardView({
   className,
   onOutputAction,
 }: AgentOutputsBoardViewProps): ReactElement {
+  const translate = useTranslations('agent.variations');
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
   const messages = useAgentChatStore((s) => s.messages);
   const focusedOutputId = useAgentChatStore((s) => s.focusedOutputId);
@@ -67,6 +82,35 @@ export function AgentOutputsBoardView({
         : outputs.filter((group) => group.formatCategory === filter),
     [filter, outputs],
   );
+
+  const filterOptions = useMemo<readonly OptionSelectOption[]>(() => {
+    const labelByFilter: Record<BoardFilter, string> = {
+      all: translate('filterAll'),
+      audio: translate('filterAudio'),
+      copy: translate('filterCopy'),
+      video: translate('filterVideo'),
+      visual: translate('filterVisual'),
+    };
+
+    return BOARD_FILTER_IDS.flatMap((id) => {
+      const count =
+        id === 'all'
+          ? outputs.length
+          : outputs.filter((group) => group.formatCategory === id).length;
+      if (id !== 'all' && count === 0) {
+        return [];
+      }
+      return [
+        {
+          label: translate('filterLabelWithCount', {
+            count,
+            label: labelByFilter[id],
+          }),
+          value: id,
+        },
+      ];
+    });
+  }, [outputs, translate]);
 
   const handleCopy = (variant: ThreadOutputVariant): void => {
     const payload =
@@ -92,8 +136,8 @@ export function AgentOutputsBoardView({
         data-testid="agent-outputs-board-empty"
       >
         <EmptyState
-          description="Generate visuals, threads, or clips in chat to compare variations side by side here."
-          title="Variations Board is ready"
+          description={translate('emptyDescription')}
+          title={translate('emptyTitle')}
         />
       </section>
     );
@@ -105,37 +149,18 @@ export function AgentOutputsBoardView({
       data-testid="agent-outputs-board"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-1" role="tablist">
-          {BOARD_FILTERS.map((item) => {
-            const count =
-              item.id === 'all'
-                ? outputs.length
-                : outputs.filter((g) => g.formatCategory === item.id).length;
-            if (item.id !== 'all' && count === 0) {
-              return null;
-            }
-            const isActive = filter === item.id;
-            return (
-              <button
-                aria-selected={isActive}
-                className={cn(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                  isActive
-                    ? 'bg-secondary text-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-                key={item.id}
-                onClick={() => setFilter(item.id)}
-                role="tab"
-                type="button"
-              >
-                {item.label} ({count})
-              </button>
-            );
-          })}
-        </div>
+        <OptionSelect
+          ariaLabel={translate('filterAria')}
+          className="h-7 text-xs"
+          onValueChange={(value) => setFilter(value as BoardFilter)}
+          options={filterOptions}
+          testId="board-format-filter"
+          value={filter}
+        />
         <span className="text-xs text-muted-foreground">
-          {Object.keys(pinnedVariantIds).length} starred
+          {translate('starredCount', {
+            count: Object.keys(pinnedVariantIds).length,
+          })}
         </span>
       </div>
 
@@ -143,11 +168,8 @@ export function AgentOutputsBoardView({
         {filteredGroups.map((group) => {
           const pinnedId = pinnedVariantIds[group.id];
           return (
-            <div
-              className={cn(
-                'space-y-2.5 rounded-card border border-border bg-card/40 p-3',
-                focusedOutputId === group.id && 'ring-1 ring-primary',
-              )}
+            <section
+              className="space-y-2.5"
               data-testid={`board-group-${group.id}`}
               key={group.id}
             >
@@ -156,13 +178,14 @@ export function AgentOutputsBoardView({
                   <h3 className="truncate text-sm font-semibold text-foreground">
                     {group.title}
                   </h3>
-                  <span className="rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                    v{group.versionNumber ?? 1}
-                  </span>
+                  <Badge isMono size="sm" variant="secondary">
+                    {translate('version', {
+                      version: group.versionNumber ?? 1,
+                    })}
+                  </Badge>
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {group.variants.length}{' '}
-                  {group.variants.length === 1 ? 'variation' : 'variations'}
+                  {translate('variantCount', { count: group.variants.length })}
                 </span>
               </div>
 
@@ -170,38 +193,48 @@ export function AgentOutputsBoardView({
                 {group.variants.map((variant, index) => {
                   const isPinned = pinnedId === variant.id;
                   const isFocused = focusedOutputId === variant.id;
+                  const variantLabel =
+                    variant.title ??
+                    translate('variantFallback', { number: index + 1 });
                   return (
-                    <article
-                      className={cn(
-                        'flex flex-col justify-between gap-2 rounded-lg border border-border bg-card p-2.5 transition-colors',
-                        isPinned && 'border-primary/70',
-                        isFocused && 'ring-1 ring-primary',
-                      )}
+                    <Card
+                      as="article"
                       data-testid={`board-variant-${variant.id}`}
+                      gap={CardGap.SM}
+                      isSelected={isFocused}
                       key={variant.id}
-                      onClick={() => setFocusedOutputId(variant.id)}
+                      padding={CardPadding.SM}
+                      tone={isPinned ? CardTone.SUCCESS : undefined}
+                      variant={CardVariant.BORDERED}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-medium text-foreground">
-                          {variant.title ?? `Variant ${index + 1}`}
-                        </span>
-                        <button
-                          aria-label={
-                            isPinned ? 'Unstar variation' : 'Star variation'
+                        <Button
+                          className="min-w-0 justify-start text-left"
+                          onClick={() => setFocusedOutputId(variant.id)}
+                          size={ButtonSize.SM}
+                          variant={ButtonVariant.GHOST}
+                          withWrapper={false}
+                        >
+                          <span className="truncate">{variantLabel}</span>
+                        </Button>
+                        <Button
+                          ariaLabel={
+                            isPinned
+                              ? translate('unstarVariation')
+                              : translate('starVariation')
                           }
                           aria-pressed={isPinned}
-                          className={cn(
-                            'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition-colors',
-                            isPinned
-                              ? 'bg-primary/15 text-primary'
-                              : 'text-muted-foreground hover:text-foreground',
-                          )}
-                          onClick={(event) => {
-                            event.stopPropagation();
+                          onClick={() => {
                             togglePinnedVariant(group.id, variant.id);
                             onOutputAction?.('pin', variant.id);
                           }}
-                          type="button"
+                          size={ButtonSize.SM}
+                          variant={
+                            isPinned
+                              ? ButtonVariant.SECONDARY
+                              : ButtonVariant.GHOST
+                          }
+                          withWrapper={false}
                         >
                           <Star
                             className={cn(
@@ -209,8 +242,8 @@ export function AgentOutputsBoardView({
                               isPinned && 'fill-current',
                             )}
                           />
-                          {isPinned ? 'Winner' : 'Pick'}
-                        </button>
+                          {isPinned ? translate('winner') : translate('pick')}
+                        </Button>
                       </div>
 
                       <div className="min-h-0">
@@ -245,8 +278,7 @@ export function AgentOutputsBoardView({
 
                       <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
                         <Button
-                          onClick={(event) => {
-                            event.stopPropagation();
+                          onClick={() => {
                             seedComposer(
                               buildRefinePrompt(group, variant),
                               activeThreadId,
@@ -258,13 +290,10 @@ export function AgentOutputsBoardView({
                           withWrapper={false}
                         >
                           <MessageSquare className="size-3.5" />
-                          Refine
+                          {translate('refine')}
                         </Button>
                         <Button
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            handleCopy(variant);
-                          }}
+                          onClick={() => handleCopy(variant)}
                           size={ButtonSize.SM}
                           variant={ButtonVariant.GHOST}
                           withWrapper={false}
@@ -274,14 +303,16 @@ export function AgentOutputsBoardView({
                           ) : (
                             <Copy className="size-3.5" />
                           )}
-                          {copiedId === variant.id ? 'Copied' : 'Copy'}
+                          {copiedId === variant.id
+                            ? translate('copied')
+                            : translate('copy')}
                         </Button>
                       </div>
-                    </article>
+                    </Card>
                   );
                 })}
               </div>
-            </div>
+            </section>
           );
         })}
       </div>
