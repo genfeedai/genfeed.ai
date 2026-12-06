@@ -8,6 +8,9 @@ const APPROVED_FOLDERS_KEY = 'workspaceAgentFolders';
  * the renderer can name a folder but cannot approve one.
  */
 export class DesktopWorkspaceAgentApprovalService {
+  /** Every read-modify-write runs here, so two folders never overwrite each other. */
+  private writes: Promise<unknown> = Promise.resolve();
+
   constructor(
     private readonly store: DesktopKeyValueStore,
     private readonly ask: (folder: string) => Promise<boolean>,
@@ -15,8 +18,7 @@ export class DesktopWorkspaceAgentApprovalService {
 
   /** `folder` is already a real path (see `resolveWorkspaceAgentFolder`). */
   async confirm(folder: string): Promise<boolean> {
-    const approved = await this.readApproved();
-    if (approved.includes(folder)) {
+    if ((await this.readApproved()).includes(folder)) {
       return true;
     }
 
@@ -24,23 +26,32 @@ export class DesktopWorkspaceAgentApprovalService {
       return false;
     }
 
-    await this.store.setValue(
-      APPROVED_FOLDERS_KEY,
-      JSON.stringify([...approved, folder]),
+    await this.update((approved) =>
+      approved.includes(folder) ? approved : [...approved, folder],
     );
     return true;
   }
 
   async revoke(folder: string): Promise<void> {
-    const approved = await this.readApproved();
-    await this.store.setValue(
-      APPROVED_FOLDERS_KEY,
-      JSON.stringify(approved.filter((entry) => entry !== folder)),
+    await this.update((approved) =>
+      approved.filter((entry) => entry !== folder),
     );
   }
 
   async list(): Promise<string[]> {
     return this.readApproved();
+  }
+
+  private update(change: (approved: string[]) => string[]): Promise<void> {
+    const run = this.writes.then(async () => {
+      const approved = await this.readApproved();
+      await this.store.setValue(
+        APPROVED_FOLDERS_KEY,
+        JSON.stringify(change(approved)),
+      );
+    });
+    this.writes = run.catch(() => undefined);
+    return run;
   }
 
   private async readApproved(): Promise<string[]> {

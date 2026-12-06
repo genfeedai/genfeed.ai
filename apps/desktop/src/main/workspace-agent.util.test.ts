@@ -104,6 +104,69 @@ describe('resolveWorkspaceAgentFolder', () => {
     }
   });
 
+  it('refuses a folder outside the home directory, which the sandbox does not hide', () => {
+    const outer = makeHome();
+    const home = path.join(outer, 'me');
+    const elsewhere = path.join(outer, 'volume', 'project');
+    fs.mkdirSync(home);
+    fs.mkdirSync(elsewhere, { recursive: true });
+
+    expect(() =>
+      resolveWorkspaceAgentFolder(elsewhere, { homeDir: home }),
+    ).toThrow('inside your home folder');
+  });
+
+  it.each(['launch*', 'launch?', 'launch[1]'])(
+    'refuses %s, because the sandbox would read it as a pattern',
+    (name) => {
+      const home = makeHome();
+      const project = path.join(home, name);
+      fs.mkdirSync(project);
+
+      expect(() =>
+        resolveWorkspaceAgentFolder(project, { homeDir: home }),
+      ).toThrow('contains *, ?, [ or ]');
+    },
+  );
+
+  it('refuses a pattern character in a parent folder too', () => {
+    const home = makeHome();
+    const project = path.join(home, 'clients*', 'launch');
+    fs.mkdirSync(project, { recursive: true });
+
+    expect(() =>
+      resolveWorkspaceAgentFolder(project, { homeDir: home }),
+    ).toThrow('contains *, ?, [ or ]');
+  });
+
+  it('refuses a hidden folder whose name starts with two dots', () => {
+    const home = makeHome();
+    const hidden = path.join(home, '..credentials');
+    fs.mkdirSync(hidden);
+
+    expect(() =>
+      resolveWorkspaceAgentFolder(hidden, { homeDir: home }),
+    ).toThrow('settings or credentials');
+  });
+
+  it('accepts a project inside Desktop projects, but not its root or the CLI folder', () => {
+    const home = makeHome();
+    const projects = path.join(home, '.genfeedai', 'projects');
+    const project = path.join(projects, 'demo');
+    const cli = path.join(home, '.genfeedai', 'cli');
+    fs.mkdirSync(project, { recursive: true });
+    fs.mkdirSync(cli, { recursive: true });
+
+    expect(resolveWorkspaceAgentFolder(project, { homeDir: home })).toBe(
+      project,
+    );
+    for (const folder of [projects, cli]) {
+      expect(() =>
+        resolveWorkspaceAgentFolder(folder, { homeDir: home }),
+      ).toThrow('settings or credentials');
+    }
+  });
+
   it('refuses a link that leads to the home directory', () => {
     const outer = makeHome();
     const home = path.join(outer, 'me');
@@ -182,6 +245,17 @@ describe('buildWorkspaceAgentEnvironment', () => {
     });
   });
 
+  it('drops a proxy address with a password and no scheme', () => {
+    const proxyWithPassword = ['user', 'pass@proxy.corp:8080'].join(':');
+    const environment = buildWorkspaceAgentEnvironment(
+      { HTTPS_PROXY: proxyWithPassword, https_proxy: 'proxy.corp:8080' },
+      '/usr/bin',
+    );
+
+    expect(environment.HTTPS_PROXY).toBeUndefined();
+    expect(environment.https_proxy).toBe('proxy.corp:8080');
+  });
+
   it('drops a proxy address that carries a password', () => {
     const proxyWithPassword = ['http://user', 'pass@proxy.corp:8080'].join(':');
     const environment = buildWorkspaceAgentEnvironment(
@@ -205,7 +279,8 @@ describe('workspace agent platform and prompt', () => {
     const rule = buildWorkspaceAgentPromptRule({ folder: '/Users/me/launch' });
 
     expect(rule).toContain('/Users/me/launch');
-    expect(rule).toContain('Everything outside it');
+    expect(rule).toContain('Writes outside it fail');
+    expect(rule).toContain('reads of the home folder outside it fail');
     expect(rule).toContain('full path');
     expect(rule).toContain('short description');
   });

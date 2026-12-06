@@ -1384,7 +1384,7 @@ const askWorkspaceAgentFolder = async (folder: string): Promise<boolean> => {
     cancelId: 1,
     defaultId: 1,
     detail:
-      'The agent can read, create, and change files in this folder and run commands in it, using your Claude Code. It cannot reach the rest of your computer. Allow only a folder you chose for this work.',
+      'The agent can read, create, and change files in this folder and run commands in it, using your Claude Code. It cannot change files outside this folder (apart from temporary files) or read your home folder outside it. Allow only a folder you chose for this work.',
     message: `Allow Genfeed to work in "${folder}"?`,
     type: 'question' as const,
   };
