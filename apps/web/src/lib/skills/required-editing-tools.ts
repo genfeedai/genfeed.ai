@@ -6,10 +6,9 @@ import type {
 import type { Skill } from '@services/content/skills.service';
 
 type SkillToolSource = {
-  [Key in
-    | 'defaultInstructions'
-    | 'description'
-    | 'systemPromptTemplate']?: Skill[Key] | undefined;
+  [Key in 'defaultInstructions' | 'description' | 'systemPromptTemplate']?:
+    | Skill[Key]
+    | undefined;
 };
 
 /**
