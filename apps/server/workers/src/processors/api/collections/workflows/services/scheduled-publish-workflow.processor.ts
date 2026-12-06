@@ -1,3 +1,4 @@
+import { ScheduledConversationRunnerService } from '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import {
   type WorkflowExecutionJobData,
@@ -58,6 +59,7 @@ export class ScheduledPublishWorkflowProcessor extends WorkflowExecutionProcesso
     schedulerService: WorkflowSchedulerService,
     systemWorkflowRunner: SystemWorkflowRunnerService,
     workflowExecutions: WorkflowExecutionsService,
+    scheduledConversationRunner: ScheduledConversationRunnerService,
     private readonly providerGate: PublishProviderGateService,
   ) {
     super(
@@ -67,6 +69,7 @@ export class ScheduledPublishWorkflowProcessor extends WorkflowExecutionProcesso
       schedulerService,
       systemWorkflowRunner,
       workflowExecutions,
+      scheduledConversationRunner,
     );
   }
 

@@ -781,6 +781,7 @@ contentLearningOperations ContentLearningOperation[]
   agentThreads              AgentThread[]
   agentMessages             AgentMessage[]
   agentTransfers            AgentTransfer[]
+  scheduledConversations    ScheduledConversation[]
   agentThreadSharesTargeted AgentThreadShare[] @relation("agent_thread_share_target_user")
   agentThreadSharesGranted  AgentThreadShare[] @relation("agent_thread_share_granted_by")
   avatarTwins               AvatarTwin[]
@@ -964,6 +965,7 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   agentThreads                  AgentThread[]
   agentMessages                 AgentMessage[]
   agentTransfers                AgentTransfer[]
+  scheduledConversations        ScheduledConversation[]
   agentThreadShares             AgentThreadShare[]
   avatarTwins                   AvatarTwin[]
   socialConversations           SocialConversation[]
@@ -1266,6 +1268,7 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   outboundAgentTransfers     AgentTransfer[]            @relation("agent_transfer_source_brand")
   agentThreadShares          AgentThreadShare[]         @relation("agent_thread_share_target_brand")
   inboundAgentTransfers      AgentTransfer[]            @relation("agent_transfer_destination_brand")
+  scheduledConversations     ScheduledConversation[]
   socialConversations        SocialConversation[]
   socialMessages             SocialMessage[]
   agentStrategyOpportunities AgentStrategyOpportunity[]
@@ -5398,6 +5401,7 @@ model AgentThread {
   snapshots         AgentThreadSnapshot[]
   contextStates     ThreadContextState[]
   tasks             Task[]                @relation("task_planning_thread")
+  scheduledConversations ScheduledConversation[]
 
   @@index([organizationId, isDeleted, updatedAt(sort: Desc)])
   @@index([organizationId, brandId, isDeleted, updatedAt(sort: Desc)], map: "agent_threads_org_brand_deleted_updated_at_idx")
@@ -5810,6 +5814,44 @@ model AgentStrategy {
   @@map("agent_strategies")
   executionReadScopes WorkflowExecutionReadScope[]
   @@unique([id, organizationId], map: "agent_strategies_id_organizationId_key")
+}
+
+/// A conversation an agent holds on a cron: on every fire the stored prompt is
+/// sent as a new turn into the schedule's one persistent thread (for example
+/// "plan this week's content" every Sunday at 6 PM). The fire is a BullMQ job
+/// scheduler on the workflow-execution queue, keyed on the row id.
+model ScheduledConversation {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  brandId        String
+  brand          Brand        @relation(fields: [brandId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
+  /// The thread every run posts into. Null until the first run creates it.
+  threadId       String?
+  thread         AgentThread? @relation(fields: [threadId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade)
+  label          String
+  agentType      String       @default("general")
+  prompt         String
+  schedule       String
+  timezone       String       @default("UTC")
+  isEnabled      Boolean      @default(true)
+  // Server-written authenticated actor (WorkflowInitiatingActor JSON) the runs act as. Bound
+  // when an authenticated user or API key saves the schedule enabled; cleared when it is paused.
+  scheduleInitiatingActor Json?
+  lastRunAt       DateTime?
+  /// The agent-turn execution of the last run; its status is the run's status.
+  lastExecutionId String?
+  /// Why the last run could not be started; cleared by the next started run.
+  lastError       String?
+  isDeleted      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, brandId, isDeleted, createdAt(sort: Desc)], map: "scheduled_conversations_org_brand_deleted_created_idx")
+  @@index([isEnabled, isDeleted], map: "scheduled_conversations_enabled_idx")
+  @@map("scheduled_conversations")
 }
 
 model AgentStrategyOpportunity {

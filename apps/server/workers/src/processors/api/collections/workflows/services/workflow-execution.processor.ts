@@ -1,3 +1,4 @@
+import { ScheduledConversationRunnerService } from '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import {
   WorkflowExecutionJobData,
@@ -37,6 +38,9 @@ import { Job, UnrecoverableError } from 'bullmq';
  * - `delay-resume` jobs: delegates to WorkflowExecutorService.resumeAfterDelay
  * - `scheduled-fire` jobs (produced by BullMQ Job Schedulers): delegates to
  *   WorkflowSchedulerService.executeScheduledWorkflow
+ * - `scheduled-conversation-fire` jobs (one Job Scheduler per scheduled agent
+ *   conversation): delegates to
+ *   ScheduledConversationRunnerService.executeScheduledFire
  * - `system-run` jobs: executes one code-owned graph through the same engine
  *
  * When a workflow execution encounters a delay node, the executor returns
@@ -67,6 +71,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     private readonly schedulerService: WorkflowSchedulerService,
     private readonly systemWorkflowRunner: SystemWorkflowRunnerService,
     private readonly workflowExecutions: WorkflowExecutionsService,
+    private readonly scheduledConversationRunner: ScheduledConversationRunnerService,
   ) {
     super();
   }
@@ -108,6 +113,9 @@ export class WorkflowExecutionProcessor extends WorkerHost {
             job.data,
             () => this.processScheduledFire(job),
           );
+
+        case 'scheduled-conversation-fire':
+          return await this.processScheduledConversationFire(job);
 
         case 'system-run':
           return await this.processSystemRun(job);
@@ -736,6 +744,25 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     });
 
     return { workflowId };
+  }
+
+  private async processScheduledConversationFire(
+    job: Job<WorkflowExecutionJobData>,
+  ): Promise<unknown> {
+    const { organizationId, scheduledConversationId } = job.data;
+    if (!scheduledConversationId || !organizationId) {
+      throw new Error(
+        'Scheduled conversation fire job missing scheduledConversationId or organizationId data',
+      );
+    }
+
+    await this.scheduledConversationRunner.executeScheduledFire(
+      scheduledConversationId,
+      organizationId,
+      job.id,
+    );
+
+    return { scheduledConversationId };
   }
 
   /**

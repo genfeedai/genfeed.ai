@@ -13,6 +13,7 @@ export * from '@serializers/attributes/automation/marketplace-workflow.attribute
 export * from '@serializers/attributes/automation/monitored-account.attributes';
 export * from '@serializers/attributes/automation/outreach-campaign.attributes';
 export * from '@serializers/attributes/automation/reply-bot-config.attributes';
+export * from '@serializers/attributes/automation/scheduled-conversation.attributes';
 export * from '@serializers/attributes/automation/task.attributes';
 export * from '@serializers/attributes/automation/workflow.attributes';
 export * from '@serializers/attributes/automation/workflow-execution.attributes';

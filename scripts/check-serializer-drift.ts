@@ -76,7 +76,7 @@ const SERIALIZER_ROOT = 'packages/serializers/src';
 // Removing the dead Schedule serializer triplet (the bulk-schedule table that
 // nothing published from) drops one more pair.
 // Deleting the Goal and Watchlist API features (#11702) drops their two pairs.
-const SERIALIZER_MATCH_FLOOR = 94;
+const SERIALIZER_MATCH_FLOOR = 95;
 
 const SCHEMA_TO_SERIALIZER_BASENAME_OVERRIDES: Record<string, string> = {
   analytic: 'analytics',
@@ -412,6 +412,8 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
   ],
   'prompt:Prompt': ['modelSettings', 'systemPromptKey', 'tokens', 'version'],
   'reply-bot-config:ReplyBotConfig': ['platform', 'schedule', 'templateId'],
+  // Derived at read time from the last run's execution and from the cron.
+  'scheduled-conversation:ScheduledConversation': ['lastStatus', 'nextRunAt'],
   'subscription-attribution:SubscriptionAttribution': [
     'amount',
     'currency',

@@ -1,3 +1,4 @@
+import { ScheduledConversationRunnerService } from '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
@@ -39,6 +40,7 @@ export class AgentTurnWorkflowProcessor extends WorkflowExecutionProcessor {
     schedulerService: WorkflowSchedulerService,
     systemWorkflowRunner: SystemWorkflowRunnerService,
     workflowExecutions: WorkflowExecutionsService,
+    scheduledConversationRunner: ScheduledConversationRunnerService,
   ) {
     super(
       logger,
@@ -47,6 +49,7 @@ export class AgentTurnWorkflowProcessor extends WorkflowExecutionProcessor {
       schedulerService,
       systemWorkflowRunner,
       workflowExecutions,
+      scheduledConversationRunner,
     );
   }
 }

@@ -134,6 +134,9 @@ describe('WorkflowExecutionProcessor', () => {
   let mockExecutor: ReturnType<typeof createMockExecutorService>;
   let mockQueue: ReturnType<typeof createMockQueueService>;
   let mockScheduler: ReturnType<typeof createMockSchedulerService>;
+  let mockScheduledConversationRunner: {
+    executeScheduledFire: ReturnType<typeof vi.fn>;
+  };
   let mockSystemWorkflowRunner: ReturnType<
     typeof createMockSystemWorkflowRunner
   >;
@@ -144,6 +147,9 @@ describe('WorkflowExecutionProcessor', () => {
     mockExecutor = createMockExecutorService();
     mockQueue = createMockQueueService();
     mockScheduler = createMockSchedulerService();
+    mockScheduledConversationRunner = {
+      executeScheduledFire: vi.fn().mockResolvedValue(undefined),
+    };
     mockSystemWorkflowRunner = createMockSystemWorkflowRunner();
     mockWorkflowExecutions = createMockWorkflowExecutions();
 
@@ -158,6 +164,7 @@ describe('WorkflowExecutionProcessor', () => {
       mockScheduler,
       mockSystemWorkflowRunner,
       mockWorkflowExecutions,
+      mockScheduledConversationRunner,
     );
   });
 
@@ -1740,6 +1747,34 @@ describe('WorkflowExecutionProcessor', () => {
         'missing workflowId',
       );
       expect(mockScheduler.executeScheduledWorkflow).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('process - scheduled-conversation-fire jobs', () => {
+    it('runs the scheduled conversation keyed on the tick job id', async () => {
+      const job = createMockJob({
+        organizationId: 'org-1',
+        scheduledConversationId: 'sc-1',
+        type: 'scheduled-conversation-fire',
+      });
+
+      const result = await processor.process(job as never);
+
+      expect(
+        mockScheduledConversationRunner.executeScheduledFire,
+      ).toHaveBeenCalledWith('sc-1', 'org-1', 'job-1');
+      expect(result).toEqual({ scheduledConversationId: 'sc-1' });
+    });
+
+    it('rejects a fire with no scheduled conversation id', async () => {
+      const job = createMockJob({ type: 'scheduled-conversation-fire' });
+
+      await expect(processor.process(job as never)).rejects.toThrow(
+        'missing scheduledConversationId',
+      );
+      expect(
+        mockScheduledConversationRunner.executeScheduledFire,
+      ).not.toHaveBeenCalled();
     });
   });
 
