@@ -101,7 +101,7 @@ interface McpResolveApprovalAction {
 }
 
 /** Sends a follow-up in the conversation about this result: vary it, animate it, schedule it. */
-export interface McpFollowUpAction {
+interface McpFollowUpAction {
   kind: 'follow_up';
   label: string;
   /** The message the button sends as the person; built by the server from fixed text and the asset id. */

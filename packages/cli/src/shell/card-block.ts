@@ -1,3 +1,4 @@
+import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import chalk from 'chalk';
 import { formatLabel } from '@/ui/theme';
 
@@ -11,10 +12,6 @@ const MAX_TEXT_LENGTH = 280;
 const MAX_LIST_ITEMS = 5;
 
 type CardRecord = Record<string, unknown>;
-
-function isRecord(value: unknown): value is CardRecord {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function readText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';

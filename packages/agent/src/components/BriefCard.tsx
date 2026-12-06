@@ -58,7 +58,7 @@ export function BriefCard({
       data-testid="brief-card"
     >
       <div className="space-y-1 px-3 py-2.5">
-        <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
           {translate('title')}
         </p>
         <h3 className="text-sm font-medium text-foreground">{action.hook}</h3>

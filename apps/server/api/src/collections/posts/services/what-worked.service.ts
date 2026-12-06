@@ -121,6 +121,7 @@ export class WhatWorkedService {
   ): Promise<
     Map<string, { category: IngredientCategory; ingredientId: string }>
   > {
+    // sql-risk-audit: ignore unbounded-read -- Bounded by `postIds`, at most CANDIDATE_LIMIT top posts, each with a handful of media rows.
     const rows = await this.prisma.postIngredient.findMany({
       orderBy: { position: 'asc' },
       select: {

@@ -3,6 +3,12 @@ import type { ClientService } from '@mcp/services/client.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// A tool result is a union of several shapes; read the two fields these specs
+// look at without asserting a type.
+const structuredOf = (result: object): { genfeedCards?: unknown } | undefined =>
+  Reflect.get(result, 'structuredContent');
+const metaOf = (result: object): unknown => Reflect.get(result, '_meta');
+
 describe('ToolRegistryService cards from the app', () => {
   const client = {
     evaluateMcpToolResult: vi.fn(),
@@ -51,7 +57,7 @@ describe('ToolRegistryService cards from the app', () => {
       name: 'run_video_project',
     });
 
-    expect(result.structuredContent?.genfeedCards).toMatchObject({
+    expect(structuredOf(result)?.genfeedCards).toMatchObject({
       cards: [
         {
           linkLabel: 'Open in Clipper',
@@ -60,7 +66,7 @@ describe('ToolRegistryService cards from the app', () => {
         },
       ],
     });
-    expect(result._meta).toBeUndefined();
+    expect(metaOf(result)).toBeUndefined();
   });
 
   it('returns the trends card for the insights tool', async () => {
@@ -85,7 +91,7 @@ describe('ToolRegistryService cards from the app', () => {
       name: 'get_insights',
     });
 
-    expect(result.structuredContent?.genfeedCards).toMatchObject({
+    expect(structuredOf(result)?.genfeedCards).toMatchObject({
       title: 'Trends',
       cards: [{ title: 'Trends loaded' }],
     });

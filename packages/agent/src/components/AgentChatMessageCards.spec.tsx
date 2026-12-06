@@ -454,7 +454,7 @@ describe('ContentPreviewCard', () => {
   });
 
   describe('follow-ups on a finished result', () => {
-    const imageResult = {
+    const imageResult: AgentUiActionOf<'content_preview_card'> = {
       assetId: IMAGE_ID,
       assetKind: 'image',
       id: 'image-result',
@@ -462,7 +462,7 @@ describe('ContentPreviewCard', () => {
       status: 'completed',
       title: 'Image generated',
       type: 'content_preview_card',
-    } as const;
+    };
 
     it('offers the five follow-ups under a finished image and sends one in the conversation', async () => {
       const user = userEvent.setup();

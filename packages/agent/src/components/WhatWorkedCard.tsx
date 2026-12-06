@@ -179,7 +179,7 @@ function ItemRow({
             rel="noopener noreferrer"
             target="_blank"
           >
-            <ExternalLink aria-hidden="true" className="size-3" />
+            <ExternalLink aria-hidden="true" className="size-3.5" />
             {translate('openPost', { platform })}
           </a>
         ) : null}

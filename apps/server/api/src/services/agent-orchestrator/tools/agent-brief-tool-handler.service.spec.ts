@@ -69,7 +69,7 @@ describe('AgentBriefToolHandler.proposeBrief', () => {
     expect(result.success).toBe(true);
     expect(result.creditsUsed).toBe(0);
     expect(findApproved).toHaveBeenCalledWith('org-1', 'brand-1');
-    const card = result.nextActions?.[0] as Record<string, unknown>;
+    const card = result.nextActions?.[0];
     expect(card).toMatchObject({
       format: 'video',
       kitRevision: 7,
@@ -78,13 +78,15 @@ describe('AgentBriefToolHandler.proposeBrief', () => {
       type: 'brief_card',
       versionCount: 3,
     });
-    expect(String(card.briefId)).toMatch(/^brief_[0-9a-f]{12}$/);
-    expect(card.brandRules).toEqual([
-      'Open on the product',
-      'Avoid: stock footage',
-      'Pacing: fast',
-      'Captions: bold_word, bottom',
-    ]);
+    expect(card).toMatchObject({
+      briefId: expect.stringMatching(/^brief_[0-9a-f]{12}$/),
+      brandRules: [
+        'Open on the product',
+        'Avoid: stock footage',
+        'Pacing: fast',
+        'Captions: bold_word, bottom',
+      ],
+    });
     expect(JSON.stringify(result.nextActions)).not.toMatch(/credit|price/i);
   });
 
@@ -98,10 +100,10 @@ describe('AgentBriefToolHandler.proposeBrief', () => {
       },
       ctx,
     );
-    const card = result.nextActions?.[0] as Record<string, unknown>;
-    expect(card.kitRevision).toBeUndefined();
-    expect(card.brandRules).toEqual([]);
-    expect(card.reference).toBeUndefined();
+    const card = result.nextActions?.[0];
+    expect(card).toMatchObject({ brandRules: [] });
+    expect(card).not.toHaveProperty('kitRevision');
+    expect(card).not.toHaveProperty('reference');
   });
 
   it('refuses a brief with no hook or no scene', async () => {

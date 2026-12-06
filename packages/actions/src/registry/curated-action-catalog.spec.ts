@@ -564,12 +564,14 @@ describe('curated action catalog policy fields', () => {
   });
 
   it('gives every MCP tool the card of the in-app card it names', () => {
-    const missing = CURATED_ACTION_CATALOG.filter(
+    const missing = CURATED_ACTION_CATALOG.flatMap(
       (entry: CuratedActionCatalogEntry) =>
         entry.uiActionType !== undefined &&
         surfaceNames(entry).includes('mcp') &&
-        entry.mcpCardKind === undefined,
-    ).map((entry) => `${entry.name} (${entry.uiActionType})`);
+        entry.mcpCardKind === undefined
+          ? [`${entry.name} (${entry.uiActionType})`]
+          : [],
+    );
 
     expect(missing).toEqual([]);
   });
