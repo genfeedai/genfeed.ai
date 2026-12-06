@@ -4,17 +4,19 @@ const QUERY_OR_HASH_PATTERN = /[?#]/u;
 export const APP_ROUTES = {
   ROOT: '/',
   /**
-   * What an organization connects: agents, AI providers, API keys and
-   * webhooks. Each section is its own page in the Connectors sidebar; the bare
-   * root opens Agents. A brand's social accounts are connected from its Profile
-   * (`SETTINGS.PROFILE`), not here. The sections are per organization and open
-   * at both scopes.
+   * What a workspace connects: a brand's social accounts, agents, AI
+   * providers, API keys and webhooks. Each section is its own page in the
+   * Connectors sidebar; the bare root opens Agents. Every section is per
+   * organization and opens at both scopes, except Socials: a brand's accounts
+   * only exist under `/:org/:brand/connectors/socials`.
    */
   CONNECTORS: {
     AGENTS: '/connectors/agents',
     API_KEYS: '/connectors/api-keys',
     PROVIDERS: '/connectors/providers',
     ROOT: '/connectors',
+    /** A brand's connected accounts, as a table. Brand scope only. */
+    SOCIALS: '/connectors/socials',
     WEBHOOKS: '/connectors/webhooks',
   },
   /** Organization page an external client opens to finish connecting an account. */
@@ -344,8 +346,6 @@ export const APP_ROUTES = {
     PERSONAL: '/settings/personal',
     /** A brand's own profile: the public page, its accounts and its posts. */
     PROFILE: '/settings/profile',
-    /** A brand's connected accounts, as a table. */
-    SOCIALS: '/settings/socials',
     /** A brand's website links, as a table. */
     LINKS: '/settings/links',
     /**
@@ -700,7 +700,6 @@ export function createOrganizationAppRoute(
  */
 const BRAND_ONLY_SETTINGS_PREFIXES = [
   APP_ROUTES.SETTINGS.PROFILE,
-  APP_ROUTES.SETTINGS.SOCIALS,
   APP_ROUTES.SETTINGS.LINKS,
   APP_ROUTES.SETTINGS.AGENT,
   APP_ROUTES.SETTINGS.PUBLISHING,
@@ -732,12 +731,27 @@ function workspaceSurfacePath(pathname: string): string {
   return `/${parts.slice(2).join('/')}`;
 }
 
+/**
+ * Connectors pages that only exist under `/:org/:brand/connectors/*`: the other
+ * sections are per organization and open at both scopes.
+ */
+export function isBrandOnlyConnectorsPath(pathname: string): boolean {
+  const path = pathname.split(QUERY_OR_HASH_PATTERN)[0] ?? pathname;
+
+  return (
+    path === APP_ROUTES.CONNECTORS.SOCIALS ||
+    path.startsWith(`${APP_ROUTES.CONNECTORS.SOCIALS}/`)
+  );
+}
+
 function toOrganizationScopePath(brandScopedPath: string): string {
   const path = brandScopedPath.startsWith('/')
     ? brandScopedPath
     : `/${brandScopedPath}`;
 
-  return isBrandOnlySettingsPath(path) ? APP_ROUTES.SETTINGS.BRANDS : path;
+  return isBrandOnlySettingsPath(path) || isBrandOnlyConnectorsPath(path)
+    ? APP_ROUTES.SETTINGS.BRANDS
+    : path;
 }
 
 /**

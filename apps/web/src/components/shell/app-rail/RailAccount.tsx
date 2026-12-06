@@ -95,8 +95,9 @@ function RailLink({
 /**
  * Bottom of the app rail, Codex-style: Apps, Connectors, Settings, Help and
  * the signed-in avatar. Apps is the page that lists every app the organization
- * has, shown once there is any beyond the dashboard. Connectors is where everything an organization connects
- * lives (agents, channels, AI providers, API keys, webhooks). The avatar opens
+ * has, shown once there is any beyond the dashboard. Connectors is where
+ * everything a workspace connects lives (a brand's social accounts, agents, AI
+ * providers, API keys, webhooks). The avatar opens
  * the account menu.
  */
 export default function RailAccount() {
@@ -106,6 +107,11 @@ export default function RailAccount() {
   const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
   const isAppsActive = APPS_PATH_PATTERN.test(pathname ?? '');
   const isConnectorsActive = CONNECTORS_PATH_PATTERN.test(pathname ?? '');
+  // Socials are a brand's own accounts: Connectors opens on them once a brand is
+  // in scope, and on Agents at organization scope, where Socials has no page.
+  const hasBrandScope =
+    activeHref(APP_ROUTES.CONNECTORS.ROOT) !==
+    orgHref(APP_ROUTES.CONNECTORS.ROOT);
   const { isSignedIn } = useAuthIdentity();
   const { user } = useAuthUser();
   const isSettingsActive = SETTINGS_PATH_PATTERN.test(pathname ?? '');
@@ -127,7 +133,11 @@ export default function RailAccount() {
         />
       ) : null}
       <RailLink
-        href={activeHref(APP_ROUTES.CONNECTORS.AGENTS)}
+        href={activeHref(
+          hasBrandScope
+            ? APP_ROUTES.CONNECTORS.SOCIALS
+            : APP_ROUTES.CONNECTORS.AGENTS,
+        )}
         icon={Plug}
         isActive={isConnectorsActive}
         label={translate('connectors')}
