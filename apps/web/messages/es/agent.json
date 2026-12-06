@@ -193,7 +193,16 @@
     "stop": "Detener",
     "stopAria": "Detener la generación",
     "videoReference": "Referencia de vídeo",
-    "videoReferenceRoleAria": "Función de la referencia de vídeo"
+    "videoReferenceRoleAria": "Función de la referencia de vídeo",
+    "generate": "Generar",
+    "references": "Referencias",
+    "referencesAria": "Mostrar u ocultar las referencias",
+    "replaced": "Sustituida por una revisión actualizada",
+    "dock": {
+      "commentPlaceholder": "Dile al agente qué cambiar",
+      "updating": "Actualizando",
+      "waiting": "Esperándote"
+    }
   },
   "generationSetup": {
     "lookPreviewAria": "Vista previa de {field}",
@@ -516,7 +525,8 @@
     "placeholder": "Escribe tu respuesta",
     "useAnswer": "Usar esta respuesta",
     "submit": "Enviar respuestas",
-    "failed": "No se guardó tu respuesta. Inténtalo de nuevo."
+    "failed": "No se guardó tu respuesta. Inténtalo de nuevo.",
+    "answerPlaceholder": "Escribe tu propia respuesta"
   },
   "turboRunResultCard": {
     "noDraftPreview": "No hay vista previa disponible para este borrador.",

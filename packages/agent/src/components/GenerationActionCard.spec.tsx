@@ -53,8 +53,14 @@ vi.mock('next-intl', () => ({
           durationSeconds: '{seconds}s',
           estimateUnavailable: 'Estimate unavailable',
           estimatedCredits: '~{credits} credits',
+          generate: 'Generate',
           generateAria: 'Generate image',
           generateTooltip: 'Generate',
+          references: 'References',
+          referencesAria: 'Show or hide reference assets',
+          replaced: 'Replaced by an updated review',
+          updating: 'Updating',
+          waiting: 'Waiting for you',
           generateVideoAria: 'Generate video',
           loadingModels: 'Loading Genfeed models…',
           noModelsEnabled: 'No models enabled',
@@ -323,6 +329,7 @@ import {
   useGenerationSetupStore,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
 import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
+import { AgentGenerationReviewDockContext } from './AgentGenerationReviewDockContext';
 import { GenerationActionCard } from './GenerationActionCard';
 
 /**
@@ -3065,5 +3072,167 @@ describe('GenerationActionCard', () => {
       // The result joins the references, so Generate waits for a fresh quote.
       await waitFor(() => expect(generate).toBeEnabled());
     });
+  });
+});
+
+describe('GenerationActionCard on the prompt bar', () => {
+  const dockedAction = {
+    generationParams: {
+      model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+      prompt: 'A tangerine microphone on deep navy.',
+    },
+    generationType: 'image' as const,
+    id: 'action-docked',
+    title: 'Generate image',
+    type: 'generation_action_card' as const,
+  };
+
+  function renderDocked({
+    activeActionId = 'action-docked',
+    isInert = false,
+    onUiAction = acceptingUiAction(),
+  }: {
+    activeActionId?: string | null;
+    isInert?: boolean;
+    onUiAction?: ReturnType<typeof acceptingUiAction>;
+  } = {}) {
+    const dockElement = document.createElement('div');
+    dockElement.setAttribute('data-testid', 'review-dock-slot');
+    document.body.appendChild(dockElement);
+    const view = renderGenerationActionCard(
+      <AgentGenerationReviewDockContext.Provider
+        value={{ activeActionId, dockElement }}
+      >
+        <div data-testid="conversation">
+          <GenerationActionCard
+            action={dockedAction}
+            apiService={createApiServiceMock({
+              models: [
+                createModel({
+                  key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+                  label: 'Nano Banana',
+                }),
+              ],
+            })}
+            isInert={isInert}
+            onUiAction={onUiAction}
+          />
+        </div>
+      </AgentGenerationReviewDockContext.Provider>,
+    );
+    return { ...view, dockElement, onUiAction };
+  }
+
+  beforeEach(() => {
+    brandState.organizationId = '';
+    brandState.selectedBrand = {
+      agentConfig: undefined,
+      slug: 'test-brand',
+    };
+    brandState.settings = null;
+    brandState.settingsLoading = false;
+    storeState.activeThreadId = 'thread-1';
+    storeState.uiActionStatesByThread = {};
+    useAgentWorkObjectGateStore.setState({ threads: {} });
+    useAgentWorkObjectGateStore.getState().setObjects('thread-1', []);
+    window.localStorage.clear();
+    act(() => {
+      useGenerationSetupStore.setState({
+        reasonsByScope: {},
+        setupByScope: {},
+      });
+    });
+  });
+
+  afterEach(() => {
+    document.querySelector('[data-testid="review-dock-slot"]')?.remove();
+  });
+
+  it('renders the waiting review in the dock slot and not in the conversation', async () => {
+    const { dockElement } = renderDocked();
+
+    expect(
+      await screen.findByTestId('generation-review-dock'),
+    ).toBeInTheDocument();
+    expect(dockElement).toContainElement(
+      screen.getByTestId('generation-review-dock'),
+    );
+    expect(screen.getByTestId('conversation')).toBeEmptyDOMElement();
+    expect(screen.getByText('Waiting for you')).toBeInTheDocument();
+    // The prompt reads as text: the prompt bar is where a change is asked for.
+    expect(screen.getByTestId('generation-review-prompt')).toHaveTextContent(
+      'A tangerine microphone on deep navy.',
+    );
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('sends the docked review to the thread on Generate and hands it to the conversation', async () => {
+    const { onUiAction } = renderDocked();
+
+    const generate = await screen.findByRole('button', {
+      name: 'Generate image',
+    });
+    await waitFor(() => expect(generate).toBeEnabled());
+    fireEvent.click(generate);
+
+    await waitFor(() =>
+      expect(onUiAction).toHaveBeenCalledWith(
+        'confirm_generate_media',
+        expect.objectContaining({ sourceActionId: 'action-docked' }),
+      ),
+    );
+    // Started: the dock slot empties and the card shows in the conversation.
+    await waitFor(() =>
+      expect(screen.queryByTestId('generation-review-dock')).toBeNull(),
+    );
+    expect(screen.getByTestId('conversation')).not.toBeEmptyDOMElement();
+  });
+
+  it('declines from the dock', async () => {
+    const { onUiAction } = renderDocked();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Decline this generation' }),
+    );
+
+    await waitFor(() =>
+      expect(onUiAction).toHaveBeenCalledWith('decline_generate_media', {
+        sourceActionId: 'action-docked',
+      }),
+    );
+  });
+
+  it('shows Updating and disables Generate while another action holds the thread', async () => {
+    renderDocked({ isInert: true });
+
+    expect(await screen.findByText('Updating')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Generate image' }),
+    ).toBeDisabled();
+  });
+
+  it('collapses an older review once a newer one waits on the prompt bar', async () => {
+    renderDocked({ activeActionId: 'action-newer' });
+
+    expect(
+      await screen.findByText('Replaced by an updated review'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('generation-review-dock')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Generate image' })).toBeNull();
+  });
+
+  it('keeps the review in the conversation when no prompt bar hosts it', async () => {
+    renderGenerationActionCard(
+      <div data-testid="conversation">
+        <GenerationActionCard
+          action={dockedAction}
+          apiService={createApiServiceMock()}
+          onUiAction={acceptingUiAction()}
+        />
+      </div>,
+    );
+
+    expect(await screen.findByRole('textbox')).toBeInTheDocument();
+    expect(screen.queryByTestId('generation-review-dock')).toBeNull();
   });
 });

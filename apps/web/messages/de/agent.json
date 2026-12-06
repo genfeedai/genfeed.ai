@@ -193,7 +193,16 @@
     "stop": "Stopp",
     "stopAria": "Generierung stoppen",
     "videoReference": "Videoreferenz",
-    "videoReferenceRoleAria": "Rolle der Videoreferenz"
+    "videoReferenceRoleAria": "Rolle der Videoreferenz",
+    "generate": "Erzeugen",
+    "references": "Referenzen",
+    "referencesAria": "Referenzen ein- oder ausblenden",
+    "replaced": "Durch eine aktualisierte Prüfung ersetzt",
+    "dock": {
+      "commentPlaceholder": "Sagen Sie dem Agenten, was sich ändern soll",
+      "updating": "Wird aktualisiert",
+      "waiting": "Wartet auf Sie"
+    }
   },
   "generationSetup": {
     "lookPreviewAria": "Vorschau für {field}",
@@ -516,7 +525,8 @@
     "placeholder": "Geben Sie Ihre Antwort ein",
     "useAnswer": "Diese Antwort verwenden",
     "submit": "Antworten senden",
-    "failed": "Ihre Antwort wurde nicht gespeichert. Versuchen Sie es erneut."
+    "failed": "Ihre Antwort wurde nicht gespeichert. Versuchen Sie es erneut.",
+    "answerPlaceholder": "Geben Sie Ihre eigene Antwort ein"
   },
   "turboRunResultCard": {
     "noDraftPreview": "Für diesen Entwurf ist keine Vorschau verfügbar.",

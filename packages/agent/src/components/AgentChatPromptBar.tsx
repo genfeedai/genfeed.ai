@@ -6,6 +6,7 @@ import {
   AgentComposerStatusStack,
   hasRenderableComposerTasks,
 } from '@genfeedai/agent/components/AgentComposerStatusStack';
+import { useAgentGenerationReviewDock } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import { ComposerFollowUpQueue } from '@genfeedai/agent/components/ComposerFollowUpQueue';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
 import { AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
@@ -84,6 +85,8 @@ type AgentChatPromptBarProps = {
   socketConnectionState: AgentSocketConnectionState;
   creditsAvailable?: number | null;
   onOverlayElement?: (node: HTMLElement | null) => void;
+  /** The slot a waiting generation review renders into above the prompt. */
+  onReviewDockElement?: (node: HTMLElement | null) => void;
 };
 
 export function AgentChatPromptBar({
@@ -130,8 +133,10 @@ export function AgentChatPromptBar({
   socketConnectionState,
   creditsAvailable = null,
   onOverlayElement,
+  onReviewDockElement,
 }: AgentChatPromptBarProps): ReactElement {
   const composerShell = useConversationComposerShell();
+  const reviewDock = useAgentGenerationReviewDock();
   const isDockComposer = composerShell?.placement === 'dock';
   const isPortaled = Boolean(composerShell?.portalTarget);
   // Full-page agent threads render the bar as a column footer. Absolute
@@ -169,7 +174,8 @@ export function AgentChatPromptBar({
     hasRunningTasks ||
     latestProposedPlan?.status === 'awaiting_approval' ||
     (isTurnStalled && isRunActive) ||
-    Boolean(pendingInputRequest);
+    Boolean(pendingInputRequest) ||
+    Boolean(reviewDock.activeActionId && reviewDock.dockElement);
   const hasFollowUpChips =
     showSuggestedActionsWhenNotEmpty &&
     Boolean(promptBarSuggestions) &&
@@ -192,6 +198,12 @@ export function AgentChatPromptBar({
         />
       ) : null}
       {statusStack}
+      {/* A waiting generation review renders here (see GenerationActionCard). */}
+      <div
+        className="empty:hidden"
+        data-testid="generation-review-dock-slot"
+        ref={onReviewDockElement}
+      />
       {hasFollowUpChips ? (
         // The row owns no surface or shadow. Each action button owns its own
         // elevation, and the padding keeps it visually separate from composer.
