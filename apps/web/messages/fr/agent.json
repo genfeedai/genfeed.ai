@@ -193,7 +193,16 @@
     "stop": "Arrêter",
     "stopAria": "Arrêter la génération",
     "videoReference": "Référence vidéo",
-    "videoReferenceRoleAria": "Rôle de la référence vidéo"
+    "videoReferenceRoleAria": "Rôle de la référence vidéo",
+    "generate": "Générer",
+    "references": "Références",
+    "referencesAria": "Afficher ou masquer les références",
+    "replaced": "Remplacée par une version mise à jour",
+    "dock": {
+      "commentPlaceholder": "Dites à l'agent quoi modifier",
+      "updating": "Mise à jour",
+      "waiting": "En attente de vous"
+    }
   },
   "generationSetup": {
     "lookPreviewAria": "Aperçu de {field}",
@@ -516,7 +525,8 @@
     "placeholder": "Saisissez votre réponse",
     "useAnswer": "Utiliser cette réponse",
     "submit": "Envoyer les réponses",
-    "failed": "Votre réponse n’a pas été enregistrée. Réessayez."
+    "failed": "Votre réponse n’a pas été enregistrée. Réessayez.",
+    "answerPlaceholder": "Saisissez votre propre réponse"
   },
   "turboRunResultCard": {
     "noDraftPreview": "Aucun aperçu disponible pour ce brouillon.",

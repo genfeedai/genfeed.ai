@@ -8,6 +8,7 @@ import { AgentChatPromptBar } from '@genfeedai/agent/components/AgentChatPromptB
 import { AgentChatSuggestionsBar } from '@genfeedai/agent/components/AgentChatSuggestionsBar';
 import { AgentConversationSkeleton } from '@genfeedai/agent/components/AgentConversationSkeleton';
 import { AgentDesktopRuntimeBar } from '@genfeedai/agent/components/AgentDesktopRuntimeBar';
+import { AgentGenerationReviewDockContext } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import { AgentWebLocalCliNotice } from '@genfeedai/agent/components/AgentWebLocalCliNotice';
 import type { AgentChatContainerProps } from '@genfeedai/agent/components/agent-chat-container.types';
@@ -21,6 +22,7 @@ import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { resolveComposerTranscriptPaddingPx } from '@genfeedai/agent/utils/resolve-composer-transcript-padding.util';
+import { selectActiveGenerationReviewId } from '@genfeedai/agent/utils/select-active-generation-review.util';
 import { Alert } from '@ui/primitives/alert';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
@@ -53,7 +55,13 @@ export function AgentChatContainer({
   workspacePlanningTaskId = null,
 }: AgentChatContainerProps): ReactElement {
   const translate = useTranslations('agent.conversationError');
+  const translateReviewDock = useTranslations(
+    'agent.generationActionCard.dock',
+  );
+  const translateInputRequest = useTranslations('agent.inputRequest');
   const composerShell = useConversationComposerShell();
+  const [reviewDockElement, setReviewDockElement] =
+    useState<HTMLElement | null>(null);
   const [composerOverlayElement, setComposerOverlayElement] =
     useState<HTMLElement | null>(null);
   // The surface portal target contains the prompt stack, while its parent owns
@@ -147,6 +155,37 @@ export function AgentChatContainer({
     (action) => action.type === 'generation_action_card',
   );
 
+  const uiActionStates = useAgentChatStore((state) =>
+    state.activeThreadId
+      ? state.uiActionStatesByThread[state.activeThreadId]
+      : undefined,
+  );
+  // The latest generation review waits on the prompt bar, which is its
+  // comment field; the card renders there for as long as nothing has acted on
+  // it.
+  const activeReviewActionId = useMemo(
+    () =>
+      isReadOnly
+        ? null
+        : selectActiveGenerationReviewId({
+            pendingUiActions: container.streamState.pendingUiActions,
+            timeline: container.timeline,
+            uiActionStates,
+          }),
+    [
+      container.streamState.pendingUiActions,
+      container.timeline,
+      isReadOnly,
+      uiActionStates,
+    ],
+  );
+  const reviewDock = useMemo(
+    () => ({
+      activeActionId: activeReviewActionId,
+      dockElement: reviewDockElement,
+    }),
+    [activeReviewActionId, reviewDockElement],
+  );
   const sendConversationMessage = useCallback(
     (
       content: string,
@@ -206,6 +245,17 @@ export function AgentChatContainer({
     (composerShell?.isComposerVisible ?? true) &&
     (!container.isEmpty || isShellHostedComposer);
   const shouldRenderInlineComposerFeedback = !isComposerDocked;
+  // The prompt bar answers a question that offers options and takes free text,
+  // and comments on a waiting review. A question with no options is a plain
+  // text request and keeps its own prompt as the placeholder.
+  const pendingRequest = container.pendingInputRequest;
+  const composerPlaceholder = pendingRequest
+    ? pendingRequest.allowFreeText !== false && pendingRequest.options?.length
+      ? translateInputRequest('answerPlaceholder')
+      : (pendingRequest.prompt ?? placeholder)
+    : activeReviewActionId && reviewDockElement
+      ? translateReviewDock('commentPlaceholder')
+      : placeholder;
   // Archived threads replace the prompt bar with restore chrome — always dock it
   // so empty archived threads still get Unarchive instead of a dead input.
   const isArchivedThread = Boolean(isReadOnly && archivedNotice);
@@ -291,7 +341,8 @@ export function AgentChatContainer({
         onStop={container.handleStopRun}
         onSubmitInputRequest={container.handleSubmitInputRequest}
         pendingInputRequest={container.pendingInputRequest}
-        placeholder={container.pendingInputRequest?.prompt ?? placeholder}
+        placeholder={composerPlaceholder}
+        onReviewDockElement={setReviewDockElement}
         promptBarSuggestions={promptBarSuggestions}
         removeAttachment={container.removeAttachment}
         showSuggestedActionsWhenNotEmpty={showSuggestedActionsWhenNotEmpty}
@@ -301,130 +352,134 @@ export function AgentChatContainer({
   ) : null;
 
   return (
-    <div className="relative flex h-full min-h-0 min-w-0 flex-col">
-      {/*
+    <AgentGenerationReviewDockContext.Provider value={reviewDock}>
+      <div className="relative flex h-full min-h-0 min-w-0 flex-col">
+        {/*
         One column: the transcript scrolls, and the prompt bar is its footer,
         outside the scroll, so it never moves with the messages.
         A shell portal (dock or overlay) is the only case that lifts the bar
         out of this column.
       */}
-      <div
-        className={conversationColumnClass}
-        data-testid="agent-conversation-column"
-      >
-        {formattedError && shouldRenderInlineComposerFeedback ? (
-          <div className={AGENT_CONVERSATION_TRACK_CLASS}>
-            <Alert
-              className="mt-3 w-full"
-              closeLabel={translate('dismissAriaLabel')}
-              onClose={() => container.setError(null)}
-              variant="destructive"
-            >
-              <span className="font-medium">{formattedError.title}</span>
-              <span className="mt-0.5 block text-xs opacity-90">
-                {formattedError.summary}
-                {formattedError.recovery ? ` ${formattedError.recovery}` : null}
-              </span>
-            </Alert>
-          </div>
-        ) : null}
+        <div
+          className={conversationColumnClass}
+          data-testid="agent-conversation-column"
+        >
+          {formattedError && shouldRenderInlineComposerFeedback ? (
+            <div className={AGENT_CONVERSATION_TRACK_CLASS}>
+              <Alert
+                className="mt-3 w-full"
+                closeLabel={translate('dismissAriaLabel')}
+                onClose={() => container.setError(null)}
+                variant="destructive"
+              >
+                <span className="font-medium">{formattedError.title}</span>
+                <span className="mt-0.5 block text-xs opacity-90">
+                  {formattedError.summary}
+                  {formattedError.recovery
+                    ? ` ${formattedError.recovery}`
+                    : null}
+                </span>
+              </Alert>
+            </div>
+          ) : null}
 
-        {isLoadingThread && container.isEmpty ? (
-          <div className="relative flex min-h-0 flex-1 overflow-hidden">
-            <AgentConversationSkeleton
+          {isLoadingThread && container.isEmpty ? (
+            <div className="relative flex min-h-0 flex-1 overflow-hidden">
+              <AgentConversationSkeleton
+                isWideLayout={isWideLayout}
+                title={container.activeThreadTitle}
+              />
+            </div>
+          ) : container.isEmpty ? (
+            <AgentChatEmptyState
+              addFiles={container.addFiles}
+              apiService={apiService}
+              knowledgeSelection={knowledgeSelection}
+              knowledgeSection={knowledgeSection}
+              chatAttachments={container.chatAttachments}
+              clearAllAttachments={container.clearAllAttachments}
+              composerBanner={runtimeBanner}
+              dragHandlers={container.dragHandlers}
+              dragState={container.dragState}
+              emptyStateTitle={emptyStateTitle}
+              emptyStateDescription={emptyStateDescription}
+              followUps={container.followUpQueue.queue}
+              getCompletedAttachments={container.getCompletedAttachments}
+              isAttachmentUploading={container.isAttachmentUploading}
+              isBusy={container.isBusy}
+              // The dock and overlays host the composer in a shell slot;
+              // full-page empty keeps it inline and centered under the hero.
+              // Archived threads use the docked restore bar instead of a dead
+              // input.
+              isComposerVisible={!isArchivedThread && !isShellHostedComposer}
+              isReadOnly={isReadOnly}
+              isRunActive={container.isRunActive}
               isWideLayout={isWideLayout}
-              title={container.activeThreadTitle}
+              variant={composerShell?.placement === 'dock' ? 'dock' : 'default'}
+              onMoveFollowUp={container.followUpQueue.move}
+              onPromoteQueuedFollowUp={container.promoteQueuedFollowUp}
+              onRemoveFollowUp={container.followUpQueue.remove}
+              onRetryFollowUp={container.retryFollowUp}
+              onSend={sendConversationMessage}
+              onSendFollowUpNow={container.sendFollowUpNow}
+              isInterruptingFollowUps={container.followUpQueue.isInterrupting}
+              onStop={container.handleStopRun}
+              placeholder={container.pendingInputRequest?.prompt ?? placeholder}
+              promptBarSuggestions={emptyStatePromptBarSuggestions}
+              removeAttachment={container.removeAttachment}
+              creditsAvailable={creditsRemaining}
             />
-          </div>
-        ) : container.isEmpty ? (
-          <AgentChatEmptyState
-            addFiles={container.addFiles}
-            apiService={apiService}
-            knowledgeSelection={knowledgeSelection}
-            knowledgeSection={knowledgeSection}
-            chatAttachments={container.chatAttachments}
-            clearAllAttachments={container.clearAllAttachments}
-            composerBanner={runtimeBanner}
-            dragHandlers={container.dragHandlers}
-            dragState={container.dragState}
-            emptyStateTitle={emptyStateTitle}
-            emptyStateDescription={emptyStateDescription}
-            followUps={container.followUpQueue.queue}
-            getCompletedAttachments={container.getCompletedAttachments}
-            isAttachmentUploading={container.isAttachmentUploading}
-            isBusy={container.isBusy}
-            // The dock and overlays host the composer in a shell slot;
-            // full-page empty keeps it inline and centered under the hero.
-            // Archived threads use the docked restore bar instead of a dead
-            // input.
-            isComposerVisible={!isArchivedThread && !isShellHostedComposer}
-            isReadOnly={isReadOnly}
-            isRunActive={container.isRunActive}
-            isWideLayout={isWideLayout}
-            variant={composerShell?.placement === 'dock' ? 'dock' : 'default'}
-            onMoveFollowUp={container.followUpQueue.move}
-            onPromoteQueuedFollowUp={container.promoteQueuedFollowUp}
-            onRemoveFollowUp={container.followUpQueue.remove}
-            onRetryFollowUp={container.retryFollowUp}
-            onSend={sendConversationMessage}
-            onSendFollowUpNow={container.sendFollowUpNow}
-            isInterruptingFollowUps={container.followUpQueue.isInterrupting}
-            onStop={container.handleStopRun}
-            placeholder={container.pendingInputRequest?.prompt ?? placeholder}
-            promptBarSuggestions={emptyStatePromptBarSuggestions}
-            removeAttachment={container.removeAttachment}
-            creditsAvailable={creditsRemaining}
-          />
-        ) : (
-          <AgentChatContainerThreadView
-            activeThreadTitle={container.activeThreadTitle}
-            activeUiAction={container.activeUiAction}
-            apiService={apiService}
-            followUpTaskMessage={container.followUpTaskMessage}
-            highlightedMessageId={highlightedMessageId}
-            isAtBottom={container.isAtBottom}
-            isBusy={container.isBusy}
-            isCreatingFollowUpTasks={container.isCreatingFollowUpTasks}
-            isGenerating={container.isGenerating}
-            isReadOnly={isReadOnly}
-            isStreamingActive={container.isStreamingActive}
-            isSubmittingInputRequest={container.isSubmittingInputRequest}
-            latestProposedPlan={container.latestProposedPlan}
-            messagesEndRef={container.messagesEndRef}
-            onBrandCreate={onBrandCreate}
-            onCopy={container.handleCopy}
-            onCreateFollowUpTasks={container.handleCreateFollowUpTasks}
-            onIngredientSelect={container.handleIngredientSelect}
-            onOAuthConnect={onOAuthConnect}
-            onOpenInStudio={onOpenInStudio}
-            planDecision={planDecision}
-            onRegenerate={onRegenerate}
-            onRetry={container.handleRetry}
-            onRetryLastFailedRun={handleRetryLastFailedRun}
-            onSubmitInputRequest={container.handleSubmitInputRequest}
-            onUiAction={container.handleUiAction}
-            padBottomForComposer={
-              shouldShowDockedComposer && !shouldShowArchivedComposer
-            }
-            composerTranscriptPaddingPx={composerTranscriptPaddingPx}
-            pendingInputRequest={container.pendingInputRequest}
-            pendingUiActions={container.streamState.pendingUiActions}
-            hasDockedGenerationCard={hasDockedGenerationCard}
-            scrollContainerRef={container.scrollContainerRef}
-            scrollToBottom={container.scrollToBottom}
-            shouldShowInputRequestOverlay={shouldRenderInlineComposerFeedback}
-            showFollowUpButton={
-              Boolean(workspacePlanningTaskId) &&
-              Boolean(onCreateFollowUpTasks) &&
-              container.latestProposedPlan?.status === 'approved'
-            }
-            timeline={container.timeline}
-            columnFooter={placeComposerInColumn ? dockedComposer : undefined}
-          />
-        )}
+          ) : (
+            <AgentChatContainerThreadView
+              activeThreadTitle={container.activeThreadTitle}
+              activeUiAction={container.activeUiAction}
+              apiService={apiService}
+              followUpTaskMessage={container.followUpTaskMessage}
+              highlightedMessageId={highlightedMessageId}
+              isAtBottom={container.isAtBottom}
+              isBusy={container.isBusy}
+              isCreatingFollowUpTasks={container.isCreatingFollowUpTasks}
+              isGenerating={container.isGenerating}
+              isReadOnly={isReadOnly}
+              isStreamingActive={container.isStreamingActive}
+              isSubmittingInputRequest={container.isSubmittingInputRequest}
+              latestProposedPlan={container.latestProposedPlan}
+              messagesEndRef={container.messagesEndRef}
+              onBrandCreate={onBrandCreate}
+              onCopy={container.handleCopy}
+              onCreateFollowUpTasks={container.handleCreateFollowUpTasks}
+              onIngredientSelect={container.handleIngredientSelect}
+              onOAuthConnect={onOAuthConnect}
+              onOpenInStudio={onOpenInStudio}
+              planDecision={planDecision}
+              onRegenerate={onRegenerate}
+              onRetry={container.handleRetry}
+              onRetryLastFailedRun={handleRetryLastFailedRun}
+              onSubmitInputRequest={container.handleSubmitInputRequest}
+              onUiAction={container.handleUiAction}
+              padBottomForComposer={
+                shouldShowDockedComposer && !shouldShowArchivedComposer
+              }
+              composerTranscriptPaddingPx={composerTranscriptPaddingPx}
+              pendingInputRequest={container.pendingInputRequest}
+              pendingUiActions={container.streamState.pendingUiActions}
+              hasDockedGenerationCard={hasDockedGenerationCard}
+              scrollContainerRef={container.scrollContainerRef}
+              scrollToBottom={container.scrollToBottom}
+              shouldShowInputRequestOverlay={shouldRenderInlineComposerFeedback}
+              showFollowUpButton={
+                Boolean(workspacePlanningTaskId) &&
+                Boolean(onCreateFollowUpTasks) &&
+                container.latestProposedPlan?.status === 'approved'
+              }
+              timeline={container.timeline}
+              columnFooter={placeComposerInColumn ? dockedComposer : undefined}
+            />
+          )}
 
-        {placeComposerInColumn ? null : dockedComposer}
+          {placeComposerInColumn ? null : dockedComposer}
+        </div>
       </div>
-    </div>
+    </AgentGenerationReviewDockContext.Provider>
   );
 }

@@ -46,6 +46,9 @@ export function AgentInputRequestOverlay({
   const requestIdRef = useRef(request.inputRequestId);
   requestIdRef.current = request.inputRequestId;
   const isComposer = variant === 'composer';
+  // Docked above the prompt bar, the bar is the free-text answer; the card
+  // has no field of its own.
+  const hasFreeTextField = request.allowFreeText !== false && !isComposer;
 
   useResetOnChange([request.inputRequestId], () => {
     setFreeTextAnswer('');
@@ -216,7 +219,7 @@ export function AgentInputRequestOverlay({
             {submissionError}
           </p>
         ) : null}
-        {request.allowFreeText !== false ? (
+        {hasFreeTextField ? (
           <div className="mt-3">
             <p className="mb-1 text-2xs font-medium uppercase tracking-label text-muted-foreground">
               {translate('other')}
@@ -242,11 +245,11 @@ export function AgentInputRequestOverlay({
           </div>
         ) : null}
 
-        {request.isMultiSelect || request.allowFreeText !== false ? (
+        {request.isMultiSelect || hasFreeTextField ? (
           <div className="mt-3 flex justify-end">
             <Button
               onClick={() => {
-                if (freeTextAnswer.trim() && request.allowFreeText !== false) {
+                if (freeTextAnswer.trim() && hasFreeTextField) {
                   void submitAnswer(freeTextAnswer.trim());
                 } else if (request.isMultiSelect) {
                   void submitAnswer(
@@ -264,7 +267,7 @@ export function AgentInputRequestOverlay({
               }}
               isDisabled={
                 isSubmitting ||
-                (!(request.allowFreeText !== false && freeTextAnswer.trim()) &&
+                (!(hasFreeTextField && freeTextAnswer.trim()) &&
                   (request.isMultiSelect
                     ? !selectedOptions.length
                     : !visibleOptions.length))

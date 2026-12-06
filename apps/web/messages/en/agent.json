@@ -193,7 +193,16 @@
     "stop": "Stop",
     "stopAria": "Stop generation",
     "videoReference": "Video Reference",
-    "videoReferenceRoleAria": "Video reference role"
+    "videoReferenceRoleAria": "Video reference role",
+    "generate": "Generate",
+    "references": "References",
+    "referencesAria": "Show or hide reference assets",
+    "replaced": "Replaced by an updated review",
+    "dock": {
+      "commentPlaceholder": "Tell the agent what to change",
+      "updating": "Updating",
+      "waiting": "Waiting for you"
+    }
   },
   "generationSetup": {
     "lookPreviewAria": "{field} preview",
@@ -516,7 +525,8 @@
     "placeholder": "Type your answer",
     "useAnswer": "Use this answer",
     "submit": "Submit answers",
-    "failed": "Your answer was not saved. Try again."
+    "failed": "Your answer was not saved. Try again.",
+    "answerPlaceholder": "Type your own answer"
   },
   "turboRunResultCard": {
     "noDraftPreview": "No preview available for this draft.",

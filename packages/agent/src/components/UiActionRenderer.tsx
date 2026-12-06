@@ -153,6 +153,7 @@ export function UiActionRenderer({
         <GenerationActionCard
           action={action}
           apiService={liveApiService}
+          isInert={isDisabled}
           onOpenInStudio={liveOnOpenInStudio}
           onUiAction={liveOnUiAction}
         />

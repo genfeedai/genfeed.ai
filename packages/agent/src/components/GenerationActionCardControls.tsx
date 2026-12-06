@@ -89,6 +89,11 @@ type GenerationActionCardControlsProps = {
   onStop?: () => void;
   /** Inert extension slot for #4670 — renders only when provided. */
   onOpenInStudio?: () => void;
+  /**
+   * `docked` is the review above the prompt bar: the prompt reads as text (the
+   * prompt bar is where changes are asked for) and Generate carries a label.
+   */
+  variant?: 'card' | 'docked';
 };
 
 export function GenerationActionCardControls({
@@ -134,6 +139,7 @@ export function GenerationActionCardControls({
   onDecline,
   onStop,
   onOpenInStudio,
+  variant = 'card',
 }: GenerationActionCardControlsProps): ReactElement {
   const translate = useTranslations('agent.generationActionCard');
   const { favoriteModelKeys, onFavoriteToggle } = useModelFavorites();
@@ -142,56 +148,80 @@ export function GenerationActionCardControls({
   // both render a control the user can open but never select anything from.
   // Treat them as one explicit, recoverable state instead.
   const hasNoSelectableModels = !modelsLoading && filteredModels.length === 0;
-  const canPreviewPrompt = shouldOfferGenerationPromptPreview(prompt);
+  const isDocked = variant === 'docked';
+  const canPreviewPrompt =
+    isDocked || shouldOfferGenerationPromptPreview(prompt);
   const trailingControlClass = 'size-8 shrink-0 min-h-0 min-w-0 p-0';
 
   return (
     <>
-      <div>
-        <Label htmlFor="gen-action-prompt" className="sr-only font-normal">
-          {translate('promptLabel')}
-        </Label>
-        <div className="flex items-center gap-1.5">
-          <Textarea
-            id="gen-action-prompt"
-            ref={textareaRef}
-            value={prompt}
-            onChange={(e) => onPromptChange(e.target.value)}
-            onKeyDown={(event) => {
-              if (
-                event.key !== 'Enter' ||
-                event.shiftKey ||
-                event.nativeEvent.isComposing ||
-                isDisabled ||
-                isPromptEmpty ||
-                !isEstimateAvailable ||
-                !showGenerate
-              ) {
-                return;
-              }
-              event.preventDefault();
-              onGenerate();
-            }}
-            disabled={isDisabled}
-            maxHeight={GENERATION_PROMPT_COMPACT_MAX_HEIGHT}
-            rows={GENERATION_PROMPT_COMPACT_ROWS}
-            className="min-h-8 h-8 max-h-8 w-full resize-none overflow-hidden py-1.5"
-            placeholder="Describe what you want to generate…"
+      {isDocked ? (
+        <div className="flex items-start gap-2">
+          <p
+            className="line-clamp-2 min-w-0 flex-1 text-sm text-muted-foreground"
+            data-testid="generation-review-prompt"
+          >
+            {prompt}
+          </p>
+          <Button
+            ariaLabel={translate('readFullAria')}
+            className={cn('shrink-0', SHELL_CONTROL_HEIGHT_CLASS)}
+            icon={<Expand className="size-3.5" />}
+            isDisabled={isDisabled}
+            label={translate('readFull')}
+            onClick={() => setIsPromptPreviewOpen(true)}
+            size={ButtonSize.XS}
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
           />
-          {canPreviewPrompt ? (
-            <Button
-              ariaLabel={translate('readFullAria')}
-              className={cn('shrink-0', SHELL_CONTROL_HEIGHT_CLASS)}
-              icon={<Expand className="size-3.5" />}
-              label={translate('readFull')}
-              onClick={() => setIsPromptPreviewOpen(true)}
-              size={ButtonSize.XS}
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            />
-          ) : null}
         </div>
-      </div>
+      ) : (
+        <div>
+          <Label htmlFor="gen-action-prompt" className="sr-only font-normal">
+            {translate('promptLabel')}
+          </Label>
+          <div className="flex items-center gap-1.5">
+            <Textarea
+              id="gen-action-prompt"
+              ref={textareaRef}
+              value={prompt}
+              onChange={(e) => onPromptChange(e.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== 'Enter' ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing ||
+                  isDisabled ||
+                  isPromptEmpty ||
+                  !isEstimateAvailable ||
+                  !showGenerate
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                onGenerate();
+              }}
+              disabled={isDisabled}
+              maxHeight={GENERATION_PROMPT_COMPACT_MAX_HEIGHT}
+              rows={GENERATION_PROMPT_COMPACT_ROWS}
+              className="min-h-8 h-8 max-h-8 w-full resize-none overflow-hidden py-1.5"
+              placeholder="Describe what you want to generate…"
+            />
+            {canPreviewPrompt ? (
+              <Button
+                ariaLabel={translate('readFullAria')}
+                className={cn('shrink-0', SHELL_CONTROL_HEIGHT_CLASS)}
+                icon={<Expand className="size-3.5" />}
+                label={translate('readFull')}
+                onClick={() => setIsPromptPreviewOpen(true)}
+                size={ButtonSize.XS}
+                variant={ButtonVariant.GHOST}
+                withWrapper={false}
+              />
+            ) : null}
+          </div>
+        </div>
+      )}
 
       <Dialog open={isPromptPreviewOpen} onOpenChange={setIsPromptPreviewOpen}>
         <DialogPortal>
@@ -224,13 +254,21 @@ export function GenerationActionCardControls({
         </DialogPortal>
       </Dialog>
 
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {/*
+        Settings stay on one row and the model name truncates first. When the
+        row cannot hold the settings and the price, the price and the buttons
+        move down together, right-aligned.
+      */}
+      <div
+        className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5"
+        data-testid="generation-controls-row"
+      >
+        <div className="flex min-w-0 flex-auto items-center gap-1.5">
           <div className="min-w-0 shrink">
             {modelsLoading ? (
               <Select disabled value="loading-models">
                 <SelectTrigger
-                  className={cn('w-44', SHELL_CONTROL_HEIGHT_CLASS)}
+                  className={cn('w-44 max-w-full', SHELL_CONTROL_HEIGHT_CLASS)}
                 >
                   <SelectValue placeholder={translate('loadingModels')} />
                 </SelectTrigger>
@@ -274,7 +312,7 @@ export function GenerationActionCardControls({
               >
                 <ModelSelectorPopover
                   name="models"
-                  className="w-44 min-w-0 border-0 bg-transparent shadow-none hover:bg-hover"
+                  className="w-44 min-w-0 max-w-full border-0 bg-transparent shadow-none hover:bg-hover"
                   models={filteredModels}
                   values={
                     isAutoMode
@@ -373,7 +411,7 @@ export function GenerationActionCardControls({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {resolvedModelKey ||
           estimatedCredits !== null ||
           !isEstimateAvailable ? (
@@ -449,14 +487,15 @@ export function GenerationActionCardControls({
                   ? translate('generateAria')
                   : translate('generateVideoAria')
               }
-              className={trailingControlClass}
-              icon={<ArrowUp className="size-4" />}
+              className={isDocked ? 'shrink-0' : trailingControlClass}
+              icon={isDocked ? undefined : <ArrowUp className="size-4" />}
               isDisabled={
                 isPromptEmpty || isAllowlistEmpty || !isEstimateAvailable
               }
+              label={isDocked ? translate('generate') : undefined}
               onClick={onGenerate}
-              size={ButtonSize.ICON}
-              tooltip={translate('generateTooltip')}
+              size={isDocked ? ButtonSize.XS : ButtonSize.ICON}
+              tooltip={isDocked ? undefined : translate('generateTooltip')}
               variant={ButtonVariant.DEFAULT}
               withWrapper={false}
             />
