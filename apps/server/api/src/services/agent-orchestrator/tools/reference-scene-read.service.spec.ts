@@ -4,7 +4,7 @@ import {
   ReferenceSceneReadService,
   toReferenceScenes,
 } from '@api/services/agent-orchestrator/tools/reference-scene-read.service';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const scope = { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' };
 
@@ -29,76 +29,110 @@ const analyzerScenes = {
   ],
 };
 
-function build(
-  options: {
-    cached?: unknown;
-    credits?: Record<string, unknown>;
-    duration?: number;
-    post?: unknown;
-    size?: number;
-    video?: unknown;
-  } = {},
-) {
+interface BuildOptions {
+  cached?: unknown;
+  duration?: number;
+  holdFails?: Error;
+  post?: unknown;
+  provider?: () => Promise<unknown>;
+  size?: number;
+  video?: unknown;
+}
+
+/** In-memory stand-ins that keep state, so a test asserts what was left behind. */
+function build(options: BuildOptions = {}) {
   const video =
     'video' in options
       ? options.video
       : { cdnUrl: 'https://cdn.test/ref.mp4', id: 'video-1', s3Key: null };
+  const stored: unknown[] = [];
+  const ledger = {
+    held: [] as number[],
+    released: [] as string[],
+    settled: [] as number[],
+  };
+  const paidCalls: string[] = [];
   const prisma = {
-    ingredient: { findFirst: vi.fn().mockResolvedValue(video) },
+    ingredient: { findFirst: async () => video },
     post: {
-      findFirst: vi.fn().mockResolvedValue(
+      findFirst: async () =>
         'post' in options
           ? options.post
           : {
               entityIngredientId: null,
               ingredientLinks: [{ ingredient: { id: 'video-1' } }],
             },
-      ),
     },
     referenceSceneRead: {
-      findUnique: vi.fn().mockResolvedValue(options.cached ?? null),
-      upsert: vi.fn().mockResolvedValue({}),
+      findUnique: async () => options.cached ?? null,
+      upsert: async (args: { create: unknown }) => {
+        stored.push(args.create);
+        return args.create;
+      },
     },
   };
   const files = {
-    generateThumbnail: vi.fn().mockResolvedValue({
+    generateThumbnail: async () => ({
       ingredientId: 'thumb',
       thumbnailUrl: 'https://cdn.test/thumb.jpg',
     }),
-    probeMediaFromUrl: vi.fn().mockResolvedValue({
-      durationSeconds: options.duration ?? 12.5,
-      sizeBytes: options.size ?? 1_000_000,
-    }),
+    probeMediaFromUrl: async () => {
+      paidCalls.push('probe');
+      return {
+        durationSeconds: options.duration ?? 12.5,
+        sizeBytes: options.size ?? 1_000_000,
+      };
+    },
   };
   const whisper = {
-    transcribeUrl: vi.fn().mockResolvedValue({ text: 'Stop scrolling' }),
+    transcribeUrl: async () => {
+      paidCalls.push('transcribe');
+      return { text: 'Stop scrolling' };
+    },
   };
   const openrouter = {
-    chatCompletion: vi.fn().mockResolvedValue({
-      choices: [{ message: { content: JSON.stringify(analyzerScenes) } }],
-    }),
+    chatCompletion:
+      options.provider ??
+      (async () => ({
+        choices: [{ message: { content: JSON.stringify(analyzerScenes) } }],
+      })),
   };
   const credits = {
-    deductCreditsFromOrganization: vi.fn(),
-    releaseReservation: vi.fn().mockResolvedValue(undefined),
-    reserveCredits: vi.fn().mockResolvedValue({ amount: 2, id: 'res-1' }),
-    settleReservation: vi.fn().mockResolvedValue(undefined),
-    ...options.credits,
+    deductCreditsFromOrganization: async () => undefined,
+    releaseReservation: async (args: { reservationId: string }) => {
+      ledger.released.push(args.reservationId);
+    },
+    reserveCredits: async (args: { amount: number }) => {
+      if (options.holdFails) throw options.holdFails;
+      ledger.held.push(args.amount);
+      return { amount: args.amount, id: 'res-1' };
+    },
+    settleReservation: async (args: { actualAmount: number }) => {
+      ledger.settled.push(args.actualAmount);
+    },
   };
   const service = new ReferenceSceneReadService(
     prisma as never,
-    { buildUrl: vi.fn((key: string) => `https://cdn.test/${key}`) } as never,
+    { buildUrl: (key: string) => `https://cdn.test/${key}` } as never,
     files as never,
     whisper as never,
     openrouter as never,
     credits as never,
   );
-  return { credits, files, openrouter, prisma, service, whisper };
+  return { ledger, paidCalls, service, stored };
 }
+
+const HOOK_SCENE = {
+  description: 'A hand opens a box',
+  durationSeconds: 4,
+  endSeconds: 4,
+  startSeconds: 0,
+  title: 'Hook',
+};
 
 describe('ReferenceSceneReadService.read', () => {
   it('reads the video, stores its scenes and charges 2 workspace credits', async () => {
-    const { credits, prisma, service } = build();
+    const { ledger, service, stored } = build();
 
     const result = await service.read(scope, 'post-1');
 
@@ -107,13 +141,7 @@ describe('ReferenceSceneReadService.read', () => {
       creditsCharged: REFERENCE_SCENE_READ_CREDITS,
       durationSeconds: 12.5,
       scenes: [
-        {
-          description: 'A hand opens a box',
-          durationSeconds: 4,
-          endSeconds: 4,
-          startSeconds: 0,
-          title: 'Hook',
-        },
+        HOOK_SCENE,
         {
           description: 'The product on a table',
           durationSeconds: 8.5,
@@ -124,138 +152,114 @@ describe('ReferenceSceneReadService.read', () => {
       ],
       status: 'read',
     });
-    expect(credits.reserveCredits).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 2, organizationId: 'org-1' }),
-    );
-    expect(credits.settleReservation).toHaveBeenCalledWith(
-      expect.objectContaining({ actualAmount: 2, reservationId: 'res-1' }),
-    );
-    expect(prisma.referenceSceneRead.upsert).toHaveBeenCalledTimes(1);
+    expect(ledger).toEqual({ held: [2], released: [], settled: [2] });
+    expect(stored).toHaveLength(1);
   });
 
   it('serves a stored read without reading or charging again', async () => {
-    const stored = [
-      {
-        description: 'A hand opens a box',
-        durationSeconds: 4,
-        endSeconds: 4,
-        startSeconds: 0,
-        title: 'Hook',
-      },
-    ];
-    const { credits, files, service, whisper } = build({
-      cached: { durationSeconds: 4, scenes: stored },
+    const { ledger, paidCalls, service } = build({
+      cached: { durationSeconds: 4, scenes: [HOOK_SCENE] },
     });
 
-    const result = await service.read(scope, 'post-1');
-
-    expect(result).toEqual({
+    expect(await service.read(scope, 'post-1')).toEqual({
       cached: true,
       creditsCharged: 0,
       durationSeconds: 4,
-      scenes: stored,
+      scenes: [HOOK_SCENE],
       status: 'read',
     });
-    expect(credits.reserveCredits).not.toHaveBeenCalled();
-    expect(whisper.transcribeUrl).not.toHaveBeenCalled();
-    expect(files.probeMediaFromUrl).not.toHaveBeenCalled();
+    expect(ledger).toEqual({ held: [], released: [], settled: [] });
+    expect(paidCalls).toEqual([]);
   });
 
   it('reports a post without a video and charges nothing', async () => {
-    const { credits, service } = build({ video: null });
+    const { ledger, service } = build({ video: null });
 
     expect(await service.read(scope, 'post-1')).toEqual({
       reason: 'no_video',
       status: 'unavailable',
     });
-    expect(credits.reserveCredits).not.toHaveBeenCalled();
+    expect(ledger.held).toEqual([]);
   });
 
   it('reports a post of another organization as having no video', async () => {
-    const { prisma, service } = build({ post: null });
+    const { ledger, paidCalls, service } = build({ post: null });
 
     expect(await service.read(scope, 'post-other')).toEqual({
       reason: 'no_video',
       status: 'unavailable',
     });
-    expect(prisma.ingredient.findFirst).not.toHaveBeenCalled();
+    expect(ledger.held).toEqual([]);
+    expect(paidCalls).toEqual([]);
   });
 
-  it('refuses a video over 60 seconds before holding any credits', async () => {
-    const { credits, service } = build({ duration: 75 });
+  it.each([
+    ['too_long', { duration: 75 }],
+    ['too_large', { size: 104_857_601 }],
+  ] as const)(
+    'refuses a video that is %s before holding any credits',
+    async (reason, options) => {
+      const { ledger, paidCalls, service } = build(options);
 
-    expect(await service.read(scope, 'post-1')).toEqual({
-      reason: 'too_long',
-      status: 'unavailable',
-    });
-    expect(credits.reserveCredits).not.toHaveBeenCalled();
-  });
-
-  it('refuses a video over 100 MiB before holding any credits', async () => {
-    const { credits, service } = build({ size: 104_857_601 });
-
-    expect(await service.read(scope, 'post-1')).toEqual({
-      reason: 'too_large',
-      status: 'unavailable',
-    });
-    expect(credits.reserveCredits).not.toHaveBeenCalled();
-  });
+      expect(await service.read(scope, 'post-1')).toEqual({
+        reason,
+        status: 'unavailable',
+      });
+      expect(ledger.held).toEqual([]);
+      expect(paidCalls).toEqual(['probe']);
+    },
+  );
 
   it('runs nothing when the workspace cannot pay for the read', async () => {
-    const { prisma, service, whisper } = build({
-      credits: {
-        reserveCredits: vi
-          .fn()
-          .mockRejectedValue(
-            new BusinessLogicException(
-              'Insufficient credits',
-              {},
-              'INSUFFICIENT_CREDITS',
-            ),
-          ),
-      },
+    const { paidCalls, service, stored } = build({
+      holdFails: new BusinessLogicException(
+        'Insufficient credits',
+        {},
+        'INSUFFICIENT_CREDITS',
+      ),
     });
 
     expect(await service.read(scope, 'post-1')).toEqual({
       reason: 'insufficient_credits',
       status: 'unavailable',
     });
-    expect(whisper.transcribeUrl).not.toHaveBeenCalled();
-    expect(prisma.referenceSceneRead.upsert).not.toHaveBeenCalled();
+    expect(paidCalls).toEqual(['probe']);
+    expect(stored).toEqual([]);
   });
 
   it('releases the hold and stores nothing when the analysis fails', async () => {
-    const { credits, openrouter, prisma, service } = build();
-    openrouter.chatCompletion.mockRejectedValue(new Error('provider down'));
+    const { ledger, service, stored } = build({
+      provider: async () => {
+        throw new Error('provider down');
+      },
+    });
 
     expect(await service.read(scope, 'post-1')).toEqual({
       reason: 'read_failed',
       status: 'unavailable',
     });
-    expect(credits.releaseReservation).toHaveBeenCalledWith({
-      organizationId: 'org-1',
-      reservationId: 'res-1',
-    });
-    expect(credits.settleReservation).not.toHaveBeenCalled();
-    expect(prisma.referenceSceneRead.upsert).not.toHaveBeenCalled();
+    expect(ledger).toEqual({ held: [2], released: ['res-1'], settled: [] });
+    expect(stored).toEqual([]);
   });
 
   it('releases the hold when the analyzer returns scenes outside the video', async () => {
-    const { credits, openrouter, service } = build();
-    openrouter.chatCompletion.mockResolvedValue({
-      choices: [
-        {
-          message: {
-            content: JSON.stringify({
-              scenes: [{ ...analyzerScenes.scenes[0], endSeconds: 40 }],
-            }),
+    const { ledger, service, stored } = build({
+      provider: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                scenes: [{ ...analyzerScenes.scenes[0], endSeconds: 40 }],
+              }),
+            },
           },
-        },
-      ],
+        ],
+      }),
     });
 
     expect((await service.read(scope, 'post-1')).status).toBe('unavailable');
-    expect(credits.releaseReservation).toHaveBeenCalledTimes(1);
+    expect(ledger).toEqual({ held: [2], released: ['res-1'], settled: [] });
+    expect(stored).toEqual([]);
   });
 });
 
