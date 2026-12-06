@@ -39,6 +39,13 @@ resource "aws_ecs_task_definition" "this" {
     cpu_architecture        = var.cpu_architecture
   }
 
+  dynamic "ephemeral_storage" {
+    for_each = var.ephemeral_storage_gib == null ? [] : [var.ephemeral_storage_gib]
+    content {
+      size_in_gib = ephemeral_storage.value
+    }
+  }
+
   container_definitions = jsonencode([{
     name        = var.name
     image       = var.image
@@ -113,4 +120,9 @@ resource "aws_ecs_service" "this" {
   }
 
   health_check_grace_period_seconds = var.register_alb ? var.health_grace : null
+
+  # Preserve ECS Application Auto Scaling adjustments across OpenTofu applies.
+  lifecycle {
+    ignore_changes = [desired_count]
+  }
 }

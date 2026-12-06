@@ -66,3 +66,10 @@ variable "stop_timeout" {
   type    = number
   default = 30
 }
+
+# Optional Fargate ephemeral storage override in GiB (21–200). Null keeps the
+# platform default of 20 GiB.
+variable "ephemeral_storage_gib" {
+  type    = number
+  default = null
+}
