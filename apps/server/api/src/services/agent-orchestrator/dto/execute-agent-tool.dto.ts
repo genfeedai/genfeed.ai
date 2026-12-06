@@ -1,4 +1,5 @@
 import { FORBID_NON_WHITELISTED } from '@api/helpers/pipes/validation.pipe';
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { AGENT_LOCAL_TURN_ID_PATTERN } from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -53,8 +54,7 @@ export class ExecuteAgentToolContextDto {
     required: false,
   })
   @IsOptional()
-  @IsString()
-  @Matches(AGENT_LOCAL_TURN_ID_PATTERN)
+  @IsEntityId()
   threadId?: string;
 
   @ApiProperty({
@@ -63,7 +63,6 @@ export class ExecuteAgentToolContextDto {
     required: false,
   })
   @IsOptional()
-  @IsString()
   @Matches(AGENT_LOCAL_TURN_ID_PATTERN)
   turnId?: string;
 }

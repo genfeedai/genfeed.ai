@@ -4,6 +4,7 @@ import { OnboardingCreditGrantsService } from '@api/collections/credits/services
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { UsersService } from '@api/collections/users/services/users.service';
+import { TENANT_READ_POLICY } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { AgentScopeContextService } from '@api/index';
 import { AgentLocalTurnService } from '@api/services/agent-orchestrator/agent-local-turn.service';
@@ -135,6 +136,15 @@ describe('AgentToolsController publishing scopes', () => {
 
       expect(localTurn.assertOwner).not.toHaveBeenCalled();
       expect(localTurn.keep).not.toHaveBeenCalled();
+    });
+
+    it("reads the cards only inside the caller's own organization, never a superadmin override", () => {
+      expect(
+        Reflect.getMetadata(
+          TENANT_READ_POLICY,
+          AgentToolsController.prototype.localTurnCards,
+        ),
+      ).toBe('owner');
     });
   });
 

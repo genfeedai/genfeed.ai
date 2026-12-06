@@ -5,6 +5,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { assertApiKeyAgentToolBaselineAccess } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import { assertApiKeyAgentPublishingScope } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
@@ -225,6 +226,8 @@ export class AgentToolsController {
     }
   }
 
+  // The member's own thread: a superadmin's organization override is refused.
+  @TenantReadPolicy('owner')
   @Get('local-turns/:threadId/:turnId/cards')
   @ApiKeyReadAccess()
   @ApiOperation({

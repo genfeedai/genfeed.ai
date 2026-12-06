@@ -5,6 +5,7 @@ import { buildAgentThreadActor } from '@api/collections/agent-threads/utils/agen
 import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
 import { AgentThreadAccessLevel } from '@genfeedai/contracts';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
 export interface AgentLocalTurnRef {
@@ -20,6 +21,7 @@ export interface AgentLocalTurnRef {
  * member owns that thread before it runs anything, then keeps the cards the
  * executor returned so Desktop can show them and the saved turn can carry them.
  */
+@Traced()
 @Injectable()
 export class AgentLocalTurnService {
   constructor(

@@ -1,6 +1,7 @@
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 /** A turn runs for at most 15 minutes; the cards outlive it by a wide margin. */
@@ -23,6 +24,7 @@ interface MemoryEntry {
  * Redis holds them where it exists. A single-process deployment (no Redis
  * connection) keeps them in this process, which is the only process there is.
  */
+@Traced()
 @Injectable()
 export class AgentLocalTurnCardsService {
   private readonly memory = new Map<string, MemoryEntry>();

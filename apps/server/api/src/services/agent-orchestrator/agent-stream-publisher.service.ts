@@ -144,9 +144,9 @@ export class AgentStreamPublisherService {
   }
 
   /** Authorize typed media before both durable events and live transport. */
-  async projectMediaPayload<
-    T extends { threadId: string; userId: string },
-  >(data: T): Promise<T> {
+  async projectMediaPayload<T extends { threadId: string; userId: string }>(
+    data: T,
+  ): Promise<T> {
     if (!this.configService?.isAuthorizedMediaDeliveryEnabled) return data;
     const ids = ingredientResponseIds(data);
     const assetIds = assetResponseIds(data);
