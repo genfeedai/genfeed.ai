@@ -2,11 +2,7 @@
 
 import type { AssetScope, IngredientFormat } from '@genfeedai/contracts';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import type {
-  IIngredient,
-  ITag,
-  IVideo,
-} from '@genfeedai/contracts/interfaces';
+import type { IIngredient, IVideo } from '@genfeedai/contracts/interfaces';
 import type { MasonryActionStates } from '@genfeedai/contracts/interfaces/hooks/hooks.interface';
 import { getMasonryActionsBarClassName } from '@ui/masonry/shared/masonry-actions-visibility';
 import { Button } from '@ui/primitives/button';
@@ -40,15 +36,12 @@ type MasonryVideoActionsBarProps = {
   isHovered: boolean;
   isActionsEnabled: boolean;
   isUnavailable: boolean;
-  isSelected: boolean;
   isPortraiting: boolean;
   isGeneratingCaptions: boolean;
   isMirroring: boolean;
   isReversing: boolean;
   actionStates: MasonryActionStates;
   handlers: VideoActionHandlers;
-  availableTags?: ITag[];
-  isLoadingTags?: boolean;
   handleDownload: (
     ingredient: IIngredient,
   ) => Promise<Window | null | undefined> | undefined;
@@ -77,15 +70,12 @@ export default function MasonryVideoActionsBar({
   isHovered,
   isActionsEnabled,
   isUnavailable,
-  isSelected,
   isPortraiting,
   isGeneratingCaptions,
   isMirroring,
   isReversing,
   actionStates,
   handlers,
-  availableTags,
-  isLoadingTags,
   handleDownload,
   handleQuickActionsMouseEnter,
   handleQuickActionsMouseLeave,
@@ -145,13 +135,10 @@ export default function MasonryVideoActionsBar({
                   {...actionStates}
                   isMasonryCompact
                   selectedIngredient={video}
-                  availableTags={availableTags}
-                  isLoadingTags={isLoadingTags}
                   isPortraiting={isPortraiting}
                   isGeneratingCaptions={isGeneratingCaptions}
                   isMirroring={isMirroring}
                   isReversing={isReversing}
-                  isSelected={isSelected}
                   onPublish={handlers.handlePublish}
                   onShare={onShareIngredient || handlers.handleShare}
                   onUpscale={handlers.handleUpscale}

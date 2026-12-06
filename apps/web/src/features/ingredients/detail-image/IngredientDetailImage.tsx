@@ -71,6 +71,7 @@ const IMAGE_DETAIL_TABS: TabItem[] = [
 
 export default function IngredientDetailImage({
   image,
+  onPublishImage,
   onUpscaleImage,
   onCloneImage,
   onConvertToVideo,
@@ -88,7 +89,6 @@ export default function IngredientDetailImage({
   isCloning = false,
   isConvertingToVideo = false,
   isDownloading = false,
-  isVoting = false,
   isUpdating: propIsUpdating = false,
 }: IngredientDetailImageProps) {
   const [tab, setTab] = useState<ImageDetailTab>('info');
@@ -186,6 +186,7 @@ export default function IngredientDetailImage({
 
         <IngredientQuickActions
           selectedIngredient={currentImage}
+          onPublish={onPublishImage}
           onShare={onShareImage}
           onDownload={onDownloadImage}
           onUpscale={onUpscaleImage}
@@ -207,7 +208,6 @@ export default function IngredientDetailImage({
           isPublishing={isPublishing}
           isUpscaling={isUpscaling}
           isCloning={isCloning}
-          isVoting={isVoting}
           isDownloading={isDownloading}
           isConvertingToVideo={isConvertingToVideo}
         />

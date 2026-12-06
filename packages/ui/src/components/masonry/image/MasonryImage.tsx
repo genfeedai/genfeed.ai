@@ -89,8 +89,6 @@ function MasonryImageTile({
   isPublicGallery = false,
   isPublicProfile = false,
   isContainerHovered = true,
-  availableTags,
-  isLoadingTags,
   onShareIngredient,
   onVoteIngredient,
   onClickIngredient,
@@ -315,7 +313,6 @@ function MasonryImageTile({
           image={image}
           isActionsEnabled={isActionsEnabled}
           isUnavailable={isProcessing || isFailed}
-          isSelected={isSelected}
           showActions={showActions}
           actionStates={
             transformActions
@@ -338,8 +335,6 @@ function MasonryImageTile({
                 }
               : actions.handlers
           }
-          availableTags={availableTags}
-          isLoadingTags={isLoadingTags}
           handleDownload={handleDownload}
           handleQuickActionsMouseEnter={handleQuickActionsMouseEnter}
           handleQuickActionsMouseLeave={handleQuickActionsMouseLeave}
