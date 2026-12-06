@@ -7,6 +7,8 @@ import {
 import {
   COST_TIER_DISPLAY,
   extractBrandFromKey,
+  formatCreditBalanceExact,
+  formatCreditCost,
   getBrandConfig,
 } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
@@ -218,6 +220,45 @@ export function buildPricingLabel(model: IModel): string {
     default:
       return model.cost ? `${model.cost}` : '';
   }
+}
+
+export function formatModelCostLabel(
+  model: Pick<IModel, 'cost' | 'isFree'> | undefined,
+): string {
+  if (model?.isFree) {
+    return 'Free';
+  }
+  if (model && Number.isFinite(model.cost) && model.cost > 0) {
+    return formatCreditCost(model.cost, { unit: 'credits' });
+  }
+  return 'Pricing unavailable';
+}
+
+export function isModelCreditLocked(
+  cost: number | null | undefined,
+  creditsAvailable: number | null | undefined,
+): boolean {
+  if (
+    typeof creditsAvailable !== 'number' ||
+    !Number.isFinite(creditsAvailable)
+  ) {
+    return false;
+  }
+
+  const normalizedCost =
+    typeof cost === 'number' && Number.isFinite(cost) ? cost : 0;
+  return normalizedCost > creditsAvailable;
+}
+
+export function getModelCreditLockReason(
+  cost: number | null | undefined,
+  creditsAvailable: number | null | undefined,
+): string | undefined {
+  if (!isModelCreditLocked(cost, creditsAvailable)) {
+    return undefined;
+  }
+
+  return `Needs ${formatCreditCost(cost as number)} credits (you have ${formatCreditBalanceExact(creditsAvailable as number)})`;
 }
 
 export function getCostTierDisplay(

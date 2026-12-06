@@ -90,9 +90,9 @@ export const COST_TIER_DISPLAY: Record<
   string,
   { symbol: string; colorClass: string }
 > = {
-  high: { colorClass: 'text-orange-400 bg-orange-400/10', symbol: '$$$' },
-  low: { colorClass: 'text-green-400 bg-green-400/10', symbol: '$' },
-  medium: { colorClass: 'text-yellow-400 bg-yellow-400/10', symbol: '$$' },
+  high: { colorClass: 'bg-destructive/10 text-destructive', symbol: '$$$' },
+  low: { colorClass: 'bg-success/10 text-success', symbol: '$' },
+  medium: { colorClass: 'bg-warning/10 text-warning', symbol: '$$' },
 };
 
 /**

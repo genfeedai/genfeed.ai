@@ -1401,6 +1401,16 @@
     "manual": "Test-Reel, ich schalte ihn in Instagram selbst frei",
     "off": "Normales Reel, Followern angezeigt"
   },
+  "modelSelector": {
+    "clear": "Leeren",
+    "clearFilters": "Filter zurücksetzen",
+    "clearSearch": "Suche leeren",
+    "clearSelectionAria": "Ausgewählte Modelle leeren",
+    "noModelsAvailable": "Keine Modelle verfügbar",
+    "noModelsFound": "Keine Modelle gefunden",
+    "searchPlaceholder": "Modelle suchen…",
+    "selectedCount": "{count} ausgewählt"
+  },
   "modelSelectorFilters": {
     "capabilities": "Modellfunktionen",
     "categories": "Modellkategorien"

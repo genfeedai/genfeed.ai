@@ -1,10 +1,10 @@
 'use client';
 
-import { formatCreditCost } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { ModelSelectorModelSpecProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import {
   buildPricingLabel,
+  formatModelCostLabel,
   getModelSpecCapabilities,
 } from '@ui/dropdowns/model-selector/model-selector.utils';
 import ModelAvatar from '@ui/models/ModelAvatar';
@@ -40,11 +40,7 @@ const ModelSelectorModelSpec = memo(function ModelSelectorModelSpec({
   const capabilities = getModelSpecCapabilities(model);
   const pricingLabel = buildPricingLabel(model);
   const costLabel = [
-    typeof model.cost === 'number' && model.cost > 0
-      ? formatCreditCost(model.cost, { unit: 'credits' })
-      : model.isFree
-        ? 'Free'
-        : 'Pricing unavailable',
+    formatModelCostLabel(model),
     pricingLabel && pricingLabel !== String(model.cost) ? pricingLabel : '',
   ]
     .filter(Boolean)

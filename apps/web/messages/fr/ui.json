@@ -1401,6 +1401,16 @@
     "manual": "Reel d’essai, je le passe en diffusion normale dans Instagram",
     "off": "Reel normal, montré aux abonnés"
   },
+  "modelSelector": {
+    "clear": "Effacer",
+    "clearFilters": "Effacer les filtres",
+    "clearSearch": "Effacer la recherche",
+    "clearSelectionAria": "Effacer les modèles sélectionnés",
+    "noModelsAvailable": "Aucun modèle disponible",
+    "noModelsFound": "Aucun modèle trouvé",
+    "searchPlaceholder": "Rechercher des modèles…",
+    "selectedCount": "{count} sélectionnés"
+  },
   "modelSelectorFilters": {
     "capabilities": "Capacités du modèle",
     "categories": "Catégories de modèles"

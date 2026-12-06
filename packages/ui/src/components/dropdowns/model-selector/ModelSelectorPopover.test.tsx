@@ -64,24 +64,31 @@ vi.mock('@ui/primitives/command', async () => {
       />
     ),
     CommandItem: ({
+      'aria-disabled': ariaDisabled,
       'aria-label': ariaLabel,
+      'aria-selected': ariaSelected,
       children,
       disabled,
       onPointerDown,
       onSelect,
       value,
     }: {
+      'aria-disabled'?: boolean;
       'aria-label'?: string;
+      'aria-selected'?: boolean;
       children: React.ReactNode;
       disabled?: boolean;
-      onPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
+      onPointerDown?: React.PointerEventHandler<HTMLDivElement>;
       onSelect?: (value: string) => void;
       value?: string;
     }) => (
-      <button
-        type="button"
+      <div
+        role="option"
+        aria-disabled={ariaDisabled ?? (disabled || undefined)}
         aria-label={ariaLabel}
-        disabled={disabled}
+        aria-selected={ariaSelected ?? false}
+        tabIndex={-1}
+        data-disabled={disabled || undefined}
         onClick={() => {
           if (!disabled) {
             onSelect?.(value ?? '');
@@ -90,7 +97,7 @@ vi.mock('@ui/primitives/command', async () => {
         onPointerDown={onPointerDown}
       >
         {children}
-      </button>
+      </div>
     ),
     CommandList: ({ children }: { children: React.ReactNode }) => (
       <div>{children}</div>
@@ -149,77 +156,6 @@ vi.mock('@ui/primitives/popover', async () => {
       React.cloneElement(children, {
         onClick: () => __setPopoverOpen?.(true),
       }),
-  };
-});
-
-vi.mock('@ui/primitives/select', async () => {
-  const React = await import('react');
-
-  return {
-    Select: ({
-      children,
-      onValueChange,
-      value,
-    }: {
-      children: React.ReactNode;
-      onValueChange?: (value: string) => void;
-      value?: string;
-    }) => (
-      <div data-value={value}>
-        {React.Children.map(children, (child) =>
-          React.isValidElement(child)
-            ? React.cloneElement(
-                child as React.ReactElement<Record<string, unknown>>,
-                {
-                  __onValueChange: onValueChange,
-                  __selectValue: value,
-                },
-              )
-            : child,
-        )}
-      </div>
-    ),
-    SelectContent: ({
-      children,
-      __onValueChange,
-    }: {
-      children: React.ReactNode;
-      __onValueChange?: (value: string) => void;
-    }) => (
-      <div>
-        {React.Children.map(children, (child) =>
-          React.isValidElement(child)
-            ? React.cloneElement(
-                child as React.ReactElement<Record<string, unknown>>,
-                {
-                  __onValueChange,
-                },
-              )
-            : child,
-        )}
-      </div>
-    ),
-    SelectItem: ({
-      children,
-      value,
-      __onValueChange,
-    }: {
-      children: React.ReactNode;
-      value: string;
-      __onValueChange?: (value: string) => void;
-    }) => (
-      <button type="button" onClick={() => __onValueChange?.(value)}>
-        {children}
-      </button>
-    ),
-    SelectTrigger: ({ children, ...props }: { children: React.ReactNode }) => (
-      <button type="button" {...props}>
-        {children}
-      </button>
-    ),
-    SelectValue: ({ placeholder }: { placeholder?: string }) => (
-      <span>{placeholder}</span>
-    ),
   };
 });
 
@@ -293,48 +229,76 @@ function openPicker(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('ModelSelectorPopover', () => {
-  it('keeps generation type and model routing in one open picker', async () => {
+  it('clears search input and resets active filters from the empty state', async () => {
     const user = userEvent.setup();
-    const onContextChange = vi.fn();
 
     render(
       <ModelSelectorPopover
-        contextLabel="Generation type"
-        contextOptions={[
-          { label: 'Image', value: 'image' },
-          { label: 'Video', value: 'video' },
-        ]}
-        contextValue="image"
         favoriteModelKeys={[]}
         models={[
+          createModel({
+            hasSpeech: true,
+            key: 'google/veo-3',
+            label: 'Veo 3',
+          }),
           createModel({
             key: 'google/nano-banana',
             label: 'Nano Banana',
           }),
         ]}
         onChange={vi.fn()}
-        onContextChange={onContextChange}
         onFavoriteToggle={vi.fn()}
-        values={['__auto_model__']}
+        values={[]}
       />,
     );
 
     await openPicker(user);
 
-    const generationType = screen.getByRole('group', {
-      name: 'Generation type',
+    const capabilities = screen.getByRole('radiogroup', {
+      name: 'Model capabilities',
     });
-    expect(
-      within(generationType).getByRole('button', { name: 'Image' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-
     await user.click(
-      within(generationType).getByRole('button', { name: 'Video' }),
+      within(capabilities).getByRole('radio', { name: 'Audio' }),
+    );
+    await user.type(screen.getByPlaceholderText('Search models…'), 'nano');
+
+    expect(screen.getByText('No models found')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Clear search' }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    expect(screen.getByText('Nano Banana')).toBeInTheDocument();
+    expect(screen.getByText('Veo 3')).toBeInTheDocument();
+  });
+
+  it('shows a selection count and clear action in multi-select mode', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    render(
+      <ModelSelectorPopover
+        favoriteModelKeys={[]}
+        models={[
+          createModel({ key: 'google/nano-banana', label: 'Nano Banana' }),
+          createModel({ key: 'openai/gpt-image-1', label: 'GPT Image 1' }),
+        ]}
+        onChange={onChange}
+        onFavoriteToggle={vi.fn()}
+        values={['google/nano-banana', 'openai/gpt-image-1']}
+      />,
     );
 
-    expect(onContextChange).toHaveBeenCalledWith('video');
-    expect(screen.getByTestId('model-selector-popover')).toBeVisible();
-    expect(screen.getByPlaceholderText('Search models…')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /2 models/i }));
+
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Clear selected models' }),
+    );
+
+    expect(onChange).toHaveBeenCalledWith('models', []);
   });
 
   it('uses the elevated overlay surface instead of the canvas card', async () => {
@@ -472,7 +436,7 @@ describe('ModelSelectorPopover', () => {
 
     await openPicker(user);
 
-    const row = screen.getByText('Veo 3').closest('button');
+    const row = screen.getByText('Veo 3').closest('[role="option"]');
     expect(row).not.toBeNull();
     expect(
       within(row as HTMLElement).getByRole('img', { name: 'Audio' }),
@@ -499,6 +463,9 @@ describe('ModelSelectorPopover', () => {
 
     expect(
       screen.queryByRole('radiogroup', { name: 'Model capabilities' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('radiogroup', { name: 'Model categories' }),
     ).not.toBeInTheDocument();
 
     rerender(
@@ -713,7 +680,7 @@ describe('ModelSelectorPopover', () => {
 
     await openPicker(user);
     fireEvent.pointerDown(
-      screen.getByText('Veo 3').closest('button') as Element,
+      screen.getByText('Veo 3').closest('[role="option"]') as Element,
       {
         button: 0,
       },
@@ -771,6 +738,7 @@ describe('ModelSelectorPopover', () => {
 
     expect(screen.queryByText('Lowest Cost')).not.toBeInTheDocument();
     expect(screen.queryByText('Fastest')).not.toBeInTheDocument();
+    expect(screen.getByText('No models available')).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -798,9 +766,19 @@ describe('ModelSelectorPopover', () => {
     );
 
     await openPicker(user);
-    await user.click(screen.getByText('Fastest'));
+    const fastestOption = screen
+      .getByText('Fastest')
+      .closest('[role="option"]') as Element;
 
+    fireEvent.pointerDown(fastestOption, { button: 0, pointerType: 'touch' });
+    expect(onPrioritizeChange).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(fastestOption, { button: 0, pointerType: 'mouse' });
+    fireEvent.click(fastestOption);
+
+    expect(onPrioritizeChange).toHaveBeenCalledOnce();
     expect(onPrioritizeChange).toHaveBeenCalledWith(RouterPriority.SPEED);
+    expect(onChange).toHaveBeenCalledOnce();
     expect(onChange).toHaveBeenCalledWith('models', ['__auto_model__']);
   });
 

@@ -1401,6 +1401,16 @@
     "manual": "Trial Reel, I graduate it in Instagram",
     "off": "Normal Reel, shown to followers"
   },
+  "modelSelector": {
+    "clear": "Clear",
+    "clearFilters": "Clear filters",
+    "clearSearch": "Clear search",
+    "clearSelectionAria": "Clear selected models",
+    "noModelsAvailable": "No models available",
+    "noModelsFound": "No models found",
+    "searchPlaceholder": "Search models…",
+    "selectedCount": "{count} selected"
+  },
   "modelSelectorFilters": {
     "capabilities": "Model capabilities",
     "categories": "Model categories"
