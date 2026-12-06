@@ -166,7 +166,7 @@ describe('SuccessContent behavior', () => {
     expect(screen.queryByText(/100/)).not.toBeInTheDocument();
   });
 
-  it('cleans onboarding storage keys and routes into the workspace after completion', async () => {
+  it('cleans onboarding storage keys and routes into the Agent homepage after completion', async () => {
     render(<SuccessContent />);
 
     await waitFor(() => {
@@ -198,9 +198,7 @@ describe('SuccessContent behavior', () => {
     expect(
       localStorage.getItem(ONBOARDING_STORAGE_KEYS.contentType),
     ).toBeNull();
-    expect(assignMock).toHaveBeenCalledWith(
-      '/acme-org/primary-brand/workspace',
-    );
+    expect(assignMock).toHaveBeenCalledWith('/acme-org/primary-brand/agent');
     expect(patchSettingsMock).not.toHaveBeenCalled();
   });
 
@@ -224,8 +222,6 @@ describe('SuccessContent behavior', () => {
     });
 
     expect(patchMeMock).toHaveBeenCalledWith({ isOnboardingCompleted: true });
-    expect(assignMock).toHaveBeenCalledWith(
-      '/acme-org/primary-brand/workspace',
-    );
+    expect(assignMock).toHaveBeenCalledWith('/acme-org/primary-brand/agent');
   });
 });

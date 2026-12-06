@@ -110,6 +110,9 @@ describe('DesktopTerminalService', () => {
     expect(ptyState.spawnCalls[0]?.options.env.PATH).toContain(
       '/opt/homebrew/bin',
     );
+    expect(ptyState.spawnCalls[0]?.options.env.PATH).toContain(
+      path.posix.join(os.homedir(), '.local', 'bin'),
+    );
 
     const firstEvent = new Promise<IDesktopTerminalDataEvent>((resolve) => {
       const originalPush = dataEvents.push.bind(dataEvents);

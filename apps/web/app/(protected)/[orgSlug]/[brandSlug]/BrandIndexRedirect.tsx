@@ -12,7 +12,7 @@ import { readRouteParam } from '@/lib/route-params';
 
 /**
  * Bare `/:org/:brand` is not a product surface. It lands on the brand's
- * Workspace overview. The redirect runs on the client, so the page is part of
+ * Agent homepage. The redirect runs on the client, so the page is part of
  * the prerendered route shell and a click on the bare address paints at once;
  * a server redirect has no shell to prepare and waits on the server for every
  * click.
@@ -32,9 +32,7 @@ export default function BrandIndexRedirect() {
       return;
     }
 
-    replace(
-      createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.WORKSPACE.OVERVIEW),
-    );
+    replace(createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.AGENT.ROOT));
   }, [brandSlug, orgSlug, replace]);
 
   return <WorkspacePagePending />;

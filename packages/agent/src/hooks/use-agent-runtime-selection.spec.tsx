@@ -3,7 +3,10 @@ import {
   mockFetch,
   mockJsonApiResource,
 } from '@agent-tests/json-api-fetch.mock';
-import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import {
+  resolveDefaultDesktopRuntimeKey,
+  useAgentRuntimeSelection,
+} from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
@@ -232,5 +235,66 @@ describe('runtime thread update request lifecycle', () => {
     expect(result.current.selectedRuntime.key).toBe('hosted/genfeed');
     expect(useAgentChatStore.getState().draftRuntimeKey).toBeNull();
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('resolveDefaultDesktopRuntimeKey', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('auto-selects local CLIs in priority order Antigravity -> Claude -> Codex -> OpenCode', () => {
+    expect(
+      resolveDefaultDesktopRuntimeKey({
+        antigravity: true,
+        anyDetected: true,
+        claude: true,
+        codex: true,
+        detected: ['antigravity', 'claude', 'codex', 'opencode'],
+        grok: false,
+        opencode: true,
+      }),
+    ).toBe('local/antigravity-cli');
+
+    expect(
+      resolveDefaultDesktopRuntimeKey({
+        antigravity: false,
+        anyDetected: true,
+        claude: true,
+        codex: true,
+        detected: ['claude', 'codex'],
+        grok: false,
+        opencode: false,
+      }),
+    ).toBe('local/claude-cli');
+
+    expect(
+      resolveDefaultDesktopRuntimeKey({
+        antigravity: false,
+        anyDetected: true,
+        claude: false,
+        codex: false,
+        detected: ['opencode'],
+        grok: false,
+        opencode: true,
+      }),
+    ).toBe('local/opencode-cli');
+  });
+
+  it('respects an explicitly persisted hosted or local runtime choice', () => {
+    window.localStorage.setItem(
+      'genfeed:desktop:preferred-runtime',
+      'hosted/genfeed',
+    );
+    expect(
+      resolveDefaultDesktopRuntimeKey({
+        antigravity: true,
+        anyDetected: true,
+        claude: true,
+        codex: true,
+        detected: ['antigravity', 'claude', 'codex'],
+        grok: false,
+      }),
+    ).toBe('hosted/genfeed');
   });
 });

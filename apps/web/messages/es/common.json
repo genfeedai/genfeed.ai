@@ -2005,10 +2005,15 @@
   "agentWorkspace": {
     "conversation": "Conversación",
     "exitFullPage": "Volver al maestro y los hilos",
+    "layoutBoard": "Tablero",
+    "layoutFocus": "Enfoque",
+    "layoutStudio": "Studio",
     "master": "Maestro"
   },
   "agentOutput": {
     "agent": "Agente",
+    "board": "Tablero",
+    "brand": "Marca",
     "collapseOutput": "Mostrar agente",
     "context": "Contexto",
     "expandOutput": "Tamaño completo",

@@ -3,6 +3,7 @@ import { preloadButtonTooltip } from '@ui/primitives/button-tooltip';
 import * as React from 'react';
 import { afterAll, beforeAll, vi } from 'vitest';
 import './get-animations.stub';
+import '../../ui/tests/popover.stub';
 
 // The preload is a cold dynamic import of Radix Tooltip through Vite's
 // transform pipeline, once per test file in a fresh module graph. On a loaded CI

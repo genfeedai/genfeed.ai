@@ -1,3 +1,4 @@
+import { resetDesktopLocalToolsCache } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import type { AgentRunRecord } from '@genfeedai/agent/stores/agent-chat.store.run';
 import { act, render, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
@@ -27,6 +28,7 @@ const navigationState = {
 
 const storeState = {
   activeThreadId: 'thread-existing' as string | null,
+  draftRuntimeKey: null as string | null,
   setError: vi.fn(),
   upsertThread: vi.fn(),
   messages: [] as Array<{ content: string }>,
@@ -159,6 +161,7 @@ describe('AgentWorkspaceLayoutClient', () => {
     navigationState.pathname = '/agent/new';
     navigationState.searchParams = new URLSearchParams();
     storeState.activeThreadId = 'thread-existing';
+    storeState.draftRuntimeKey = null;
     storeState.threads = [];
     storeState.messages = [];
     storeState.runsByThread = {};
@@ -445,5 +448,60 @@ describe('AgentWorkspaceLayoutClient', () => {
     });
 
     expect(getThreads).not.toHaveBeenCalled();
+  });
+
+  it('routes a prefilled prompt through the local Desktop CLI when draftRuntimeKey is local', async () => {
+    resetDesktopLocalToolsCache();
+    navigationState.pathname = '/agent/new';
+    navigationState.searchParams = new URLSearchParams('prompt=Draft a hook');
+    storeState.activeThreadId = null;
+    storeState.draftRuntimeKey = 'local/claude-cli';
+
+    const startTurn = vi.fn().mockResolvedValue({
+      threadId: 'thread-local-1',
+      turnId: 'turn-12345678',
+    });
+    (
+      window as Window & {
+        genfeedDesktop?: unknown;
+      }
+    ).genfeedDesktop = {
+      agentRuntime: {
+        cancelTurn: vi.fn().mockResolvedValue(undefined),
+        onEvent: vi.fn(() => () => undefined),
+        startTurn,
+      },
+      app: {
+        detectLocalTools: vi.fn().mockResolvedValue({
+          anyDetected: true,
+          claude: true,
+          codex: false,
+          detected: ['claude'],
+          grok: false,
+        }),
+      },
+    };
+
+    try {
+      render(
+        <AgentWorkspaceLayoutClient>
+          <div>child</div>
+        </AgentWorkspaceLayoutClient>,
+      );
+
+      await waitFor(() => {
+        expect(startTurn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            brandId: 'brand-1',
+            prompt: 'Draft a hook',
+            runtimeKey: 'local/claude-cli',
+          }),
+        );
+      });
+      expect(sendMessage).not.toHaveBeenCalled();
+    } finally {
+      delete (window as Window & { genfeedDesktop?: unknown }).genfeedDesktop;
+      resetDesktopLocalToolsCache();
+    }
   });
 });

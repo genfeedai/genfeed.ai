@@ -2,34 +2,121 @@
 
 import { AgentRuntimeSelector } from '@genfeedai/agent/components/AgentRuntimeSelector';
 import type { AgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
-import type { ReactElement } from 'react';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { Badge } from '@ui/primitives/badge';
+import {
+  OptionSelect,
+  type OptionSelectOption,
+} from '@ui/primitives/option-select';
+import { useTranslations } from 'next-intl';
+import { type ReactElement, useMemo } from 'react';
 
 interface AgentDesktopRuntimeBarProps {
   selection: AgentRuntimeSelection;
 }
 
 /**
- * Shared runtime picker for Desktop, with actionable CLI readiness warnings.
+ * Shared runtime picker for Desktop, with live ACP model & config controls
+ * (e.g. thinking level / mode) and actionable CLI readiness warnings.
  */
 export function AgentDesktopRuntimeBar({
   selection,
 }: AgentDesktopRuntimeBarProps): ReactElement {
-  const { catalog, onRuntimeChange, runtimeNotice, selectedRuntime } =
-    selection;
+  const translate = useTranslations('agent.desktopRuntimeBar');
+  const {
+    capabilities,
+    catalog,
+    onRuntimeChange,
+    runtimeNotice,
+    selectedRuntime,
+  } = selection;
+  const acpConfigValues = useAgentChatStore((s) => s.acpConfigValues);
+  const setAcpConfigValue = useAgentChatStore((s) => s.setAcpConfigValue);
+  const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
+  const threads = useAgentChatStore((s) => s.threads);
+  const activeThread = threads.find((t) => t.id === activeThreadId) ?? null;
+  const currentModel =
+    activeThread?.requestedModel?.trim() ||
+    selectedRuntime.requestedModel ||
+    capabilities?.defaultModelId ||
+    '';
+
+  const hasLiveModels = (capabilities?.models.length ?? 0) > 0;
+  const liveConfigOptions = capabilities?.configOptions ?? [];
+
+  const modelOptions = useMemo<OptionSelectOption[]>(() => {
+    if (!capabilities) {
+      return [];
+    }
+    return [
+      { label: translate('defaultModel'), value: '' },
+      ...capabilities.models.map((model) => ({
+        isLiteral: true,
+        label: model.label,
+        value: model.id,
+      })),
+    ];
+  }, [capabilities, translate]);
 
   return (
     <div
       className="flex min-w-0 flex-col items-start gap-1"
       data-testid="agent-desktop-runtime-bar"
     >
-      <AgentRuntimeSelector
-        environmentLabel={catalog.environmentLabel}
-        localToolSummary={catalog.localToolSummary}
-        options={catalog.options}
-        providerSummary={catalog.providerSummary}
-        selectedRuntime={selectedRuntime}
-        onRuntimeChange={onRuntimeChange}
-      />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <AgentRuntimeSelector
+          environmentLabel={catalog.environmentLabel}
+          localToolSummary={catalog.localToolSummary}
+          options={catalog.options}
+          providerSummary={catalog.providerSummary}
+          selectedRuntime={selectedRuntime}
+          onRuntimeChange={onRuntimeChange}
+        />
+
+        {hasLiveModels && capabilities ? (
+          <OptionSelect
+            ariaLabel={translate('localModelAria')}
+            className="h-7 max-w-[170px] text-xs"
+            onValueChange={(value) =>
+              onRuntimeChange({
+                ...selectedRuntime,
+                requestedModel: value,
+              })
+            }
+            options={modelOptions}
+            testId="acp-live-model-select"
+            value={currentModel}
+          />
+        ) : null}
+
+        {liveConfigOptions.map((option) => (
+          <OptionSelect
+            ariaLabel={option.label}
+            className="h-7 max-w-[140px] text-xs"
+            key={option.id}
+            onValueChange={(value) => setAcpConfigValue(option.id, value)}
+            options={option.options.map((choice) => ({
+              label: `${option.label}: ${choice.label}`,
+              value: choice.value,
+            }))}
+            testId={`acp-config-select-${option.id}`}
+            value={acpConfigValues[option.id] ?? option.currentValue ?? ''}
+          />
+        ))}
+
+        {selectedRuntime.category === 'local' ? (
+          <Badge
+            casing="normal"
+            data-testid="acp-zero-credits-badge"
+            shape="pill"
+            size="sm"
+            variant="success"
+          >
+            {translate('zeroCredits')}
+          </Badge>
+        ) : null}
+      </div>
+
       {runtimeNotice ? (
         <p
           className="min-w-0 text-2xs text-warning"

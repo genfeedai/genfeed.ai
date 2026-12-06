@@ -300,6 +300,7 @@ export function useAgentChatContainer({
     activeRunId,
     messages.length,
     messages.at(-1)?.id,
+    messages.at(-1)?.content.length ?? 0,
     streamState.streamingContent.length,
     streamState.streamingReasoning.length,
     streamState.acceptedReceipt?.runId,

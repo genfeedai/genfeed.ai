@@ -36,12 +36,10 @@ describe('BrandIndexRedirect', () => {
     expect(mocks.replace).not.toHaveBeenCalled();
   });
 
-  it('lands on the Workspace overview of the brand named by the path', () => {
+  it('lands on the Agent homepage of the brand named by the path', () => {
     mocks.params = { brandSlug: 'FUDNEWS', orgSlug: 'demo' };
     render(<BrandIndexRedirect />);
 
-    expect(mocks.replace).toHaveBeenCalledWith(
-      '/demo/FUDNEWS/workspace/overview',
-    );
+    expect(mocks.replace).toHaveBeenCalledWith('/demo/FUDNEWS/agent');
   });
 });

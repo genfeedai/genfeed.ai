@@ -1,7 +1,11 @@
 import type { SendStreamMessageOptions } from '@genfeedai/agent/hooks/agent-chat-stream.types';
-import type {
-  AgentChatMessage,
-  AgentToolCall,
+import {
+  type AgentChatMessage,
+  type AgentToolCall,
+  type AgentUiAction,
+  type AgentWorkEvent,
+  AgentWorkEventStatus,
+  AgentWorkEventType,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
@@ -10,6 +14,7 @@ import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-threa
 import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
 import type {
   DesktopCliAgentEvent,
+  IDesktopCliAgentMcpOutput,
   IDesktopCliAgentPageContext,
   IDesktopCliAgentToolCall,
   IGenfeedDesktopBridge,
@@ -110,6 +115,31 @@ export function toDesktopCliPageContext(
  * store, so the standard message and tool-call UI renders them. Desktop main
  * saves the finished turn to the Genfeed thread (never billed in credits).
  */
+function buildUiActionsFromMcpOutputs(
+  turnId: string,
+  mcpOutputs: readonly IDesktopCliAgentMcpOutput[] | undefined,
+): AgentUiAction[] {
+  if (!mcpOutputs || mcpOutputs.length === 0) {
+    return [];
+  }
+
+  return mcpOutputs.map((output, index) => ({
+    ...(output.assetId ? { assetId: output.assetId } : {}),
+    ...(output.kind === 'audio' && output.url ? { audio: [output.url] } : {}),
+    ...(output.threadSegments && output.threadSegments.length > 1
+      ? { contentFormat: 'thread' as const }
+      : {}),
+    id: `acp-mcp-output:${turnId}:${index}`,
+    ...(output.kind === 'image' && output.url ? { images: [output.url] } : {}),
+    ...(output.platform ? { platform: output.platform } : {}),
+    ...(output.textContent ? { textContent: output.textContent } : {}),
+    title: output.title ?? output.toolName,
+    ...(output.threadSegments ? { tweets: output.threadSegments } : {}),
+    type: 'content_preview_card' as const,
+    ...(output.kind === 'video' && output.url ? { videos: [output.url] } : {}),
+  }));
+}
+
 export function runDesktopCliAgentTurn(params: {
   activeTurnRef: DesktopCliAgentTurnHandleRef;
   bridge: IGenfeedDesktopBridge;
@@ -152,6 +182,7 @@ export function runDesktopCliAgentTurn(params: {
   let visibleThreadId: string | null = threadId;
   let text = '';
   let model: string | undefined;
+  let mcpUiActions: AgentUiAction[] = [];
   const toolCalls = new Map<string, AgentToolCall>();
 
   initialState.addMessage({
@@ -174,8 +205,52 @@ export function runDesktopCliAgentTurn(params: {
 
   const isVisible = () => store.getState().activeThreadId === visibleThreadId;
 
-  const renderAssistant = () => {
-    if (!isVisible() || (!text && toolCalls.size === 0)) {
+  const recordToolWorkEvent = (
+    toolCall: IDesktopCliAgentToolCall,
+    overrideStatus?: AgentWorkEventStatus,
+  ) => {
+    if (!isVisible()) {
+      return;
+    }
+
+    const status =
+      overrideStatus ??
+      (toolCall.status === 'running'
+        ? AgentWorkEventStatus.RUNNING
+        : toolCall.status === 'failed'
+          ? AgentWorkEventStatus.FAILED
+          : AgentWorkEventStatus.COMPLETED);
+    const event =
+      status === AgentWorkEventStatus.RUNNING
+        ? AgentWorkEventType.TOOL_STARTED
+        : status === AgentWorkEventStatus.FAILED
+          ? AgentWorkEventType.FAILED
+          : status === AgentWorkEventStatus.CANCELLED
+            ? AgentWorkEventType.CANCELLED
+            : AgentWorkEventType.TOOL_COMPLETED;
+    const detail =
+      toolCall.error ?? toolCall.resultSummary ?? toolCall.argsSummary;
+    const workEvent: AgentWorkEvent = {
+      createdAt: new Date().toISOString(),
+      ...(detail ? { detail } : {}),
+      event,
+      id: `desktop-cli-tool:${turnId}:${toolCall.id}`,
+      label: toolCall.name,
+      runId,
+      ...(status === AgentWorkEventStatus.RUNNING
+        ? { startedAt: new Date().toISOString() }
+        : {}),
+      status,
+      threadId: visibleThreadId ?? '',
+      toolCallId: toolCall.id,
+      toolName: toolCall.name,
+    };
+
+    store.getState().addWorkEvent(workEvent);
+  };
+
+  const renderAssistant = (allowToolOnly = false) => {
+    if (!isVisible() || (!text && (!allowToolOnly || toolCalls.size === 0))) {
       return;
     }
 
@@ -186,6 +261,7 @@ export function runDesktopCliAgentTurn(params: {
       metadata: {
         ...(model ? { model } : {}),
         toolCalls: [...toolCalls.values()],
+        ...(mcpUiActions.length > 0 ? { uiActions: mcpUiActions } : {}),
       },
       role: 'assistant',
       threadId: visibleThreadId ?? '',
@@ -266,6 +342,7 @@ export function runDesktopCliAgentTurn(params: {
       }
 
       const state = store.getState();
+      state.clearTurnAcpPermissions(turnId);
       if (selectActiveRun(state).runId === runId) {
         state.setActiveRun(null, { startedAt: null, status });
       }
@@ -278,6 +355,17 @@ export function runDesktopCliAgentTurn(params: {
         case 'session':
           model = event.model ?? model;
           return;
+        case 'permission-request':
+          store.getState().addPendingAcpPermission({
+            commandPreview: event.commandPreview,
+            kind: event.kind,
+            options: event.options,
+            requestId: event.requestId,
+            threadId: visibleThreadId,
+            title: event.title,
+            turnId,
+          });
+          return;
         case 'text-delta':
           text += event.text;
           scheduleAssistantRender();
@@ -285,16 +373,19 @@ export function runDesktopCliAgentTurn(params: {
         case 'tool-call-started':
         case 'tool-call-finished':
           toolCalls.set(event.toolCall.id, toAgentToolCall(event.toolCall));
+          recordToolWorkEvent(event.toolCall);
           cancelPendingRender();
           renderAssistant();
           return;
         case 'completed': {
           text = event.text || text;
+          mcpUiActions = buildUiActionsFromMcpOutputs(turnId, event.mcpOutputs);
           for (const toolCall of event.toolCalls) {
             toolCalls.set(toolCall.id, toAgentToolCall(toolCall));
+            recordToolWorkEvent(toolCall);
           }
           cancelPendingRender();
-          renderAssistant();
+          renderAssistant(true);
           if (visibleThreadId) {
             store.getState().updateThread(visibleThreadId, {
               lastActivityAt: new Date().toISOString(),
@@ -312,13 +403,34 @@ export function runDesktopCliAgentTurn(params: {
           }
           return;
         }
-        case 'error':
+        case 'error': {
+          const terminalToolStatus =
+            event.code === 'cancelled'
+              ? AgentWorkEventStatus.CANCELLED
+              : AgentWorkEventStatus.FAILED;
+          for (const toolCall of toolCalls.values()) {
+            if (toolCall.status === 'running') {
+              recordToolWorkEvent(
+                {
+                  argsSummary: toolCall.detail ?? '',
+                  ...(event.code !== 'cancelled'
+                    ? { error: event.message }
+                    : {}),
+                  id: toolCall.id,
+                  name: toolCall.name,
+                  status: 'failed',
+                },
+                terminalToolStatus,
+              );
+            }
+          }
           flushPendingRender();
           settle(event.code === 'cancelled' ? 'cancelled' : 'failed');
           if (event.code !== 'cancelled') {
             store.getState().setError(event.message);
           }
           return;
+        }
         default:
           return;
       }
@@ -335,9 +447,13 @@ export function runDesktopCliAgentTurn(params: {
     };
     options?.signal?.addEventListener('abort', handleAbort, { once: true });
 
+    const acpConfigValues = store.getState().acpConfigValues;
+    const hasConfigValues = Object.keys(acpConfigValues).length > 0;
+
     bridge.agentRuntime
       .startTurn({
         brandId,
+        ...(hasConfigValues ? { configValues: acpConfigValues } : {}),
         // The model the thread was set to for this CLI; empty lets the CLI decide.
         ...(requestedModel ? { model: requestedModel } : {}),
         ...(pageContext ? { pageContext } : {}),
@@ -374,6 +490,11 @@ export function runDesktopCliAgentTurn(params: {
             message.id === userMessageId || message.id === assistantMessageId
               ? { ...message, threadId: handle.threadId }
               : message,
+          ),
+          workEvents: current.workEvents.map((event) =>
+            event.runId === runId
+              ? { ...event, threadId: handle.threadId }
+              : event,
           ),
         }));
       })

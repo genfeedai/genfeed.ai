@@ -90,10 +90,10 @@ describe('SettingsHomeAppCard', () => {
     state.setHomeAppId.mockReset();
   });
 
-  it('shows Workspace as the default', () => {
+  it('shows Agent as the default', () => {
     render(<SettingsHomeAppCard />);
 
-    expect(screen.getByText('Default (Workspace)')).toBeInTheDocument();
+    expect(screen.getByText('Default (Agent)')).toBeInTheDocument();
   });
 
   it('saves the picked app, and clears it with Default', () => {
@@ -106,9 +106,7 @@ describe('SettingsHomeAppCard', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
     expect(state.setHomeAppId).toHaveBeenCalledWith('agent');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Default (Workspace)' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Default (Agent)' }));
     expect(state.setHomeAppId).toHaveBeenLastCalledWith(null);
   });
 

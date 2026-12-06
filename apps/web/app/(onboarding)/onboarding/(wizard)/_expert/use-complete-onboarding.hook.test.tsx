@@ -83,13 +83,13 @@ describe('useCompleteOnboarding', () => {
     expect(assign).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
   });
-  it('lands on the brand workspace by default', async () => {
+  it('lands on the Agent homepage by default', async () => {
     mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
     const { result } = renderHook(() => useCompleteOnboarding());
     await result.current();
-    expect(assign).toHaveBeenCalledWith('/acme/main/workspace');
+    expect(assign).toHaveBeenCalledWith('/acme/main/agent');
     vi.unstubAllGlobals();
   });
   it('lands on the draft posts when asked to', async () => {
@@ -103,12 +103,12 @@ describe('useCompleteOnboarding', () => {
     );
     vi.unstubAllGlobals();
   });
-  it('falls back to the workspace when the brand slugs are not known yet', async () => {
+  it('falls back to the Agent homepage when the brand slugs are not known yet', async () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
     const { result } = renderHook(() => useCompleteOnboarding());
     await result.current({ isLandingOnDrafts: true });
-    expect(assign).toHaveBeenCalledWith(APP_ROUTES.WORKSPACE.OVERVIEW);
+    expect(assign).toHaveBeenCalledWith(APP_ROUTES.AGENT.ROOT);
     vi.unstubAllGlobals();
   });
   it('sends a Cloud organization that never paid to the plan choice', async () => {

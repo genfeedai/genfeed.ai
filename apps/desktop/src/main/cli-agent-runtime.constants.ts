@@ -2,6 +2,7 @@ import {
   AGENT_EXTERNAL_RUNTIME_KEYS,
   type AgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import type { DesktopLocalAgentTransport } from '@genfeedai/contracts/desktop';
 
 /** MCP server name the CLIs see; Claude exposes tools as `mcp__genfeed__*`. */
 export const GENFEED_MCP_SERVER_NAME = 'genfeed';
@@ -34,10 +35,17 @@ export const DESKTOP_CLI_AGENT_MAX_PROMPT_LENGTH = 100_000;
 export const DESKTOP_CLI_AGENT_MODEL_PATTERN =
   /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{0,63}$/;
 
-export type DesktopCliAgentProvider = 'claude' | 'codex';
+export type DesktopCliStreamProvider = 'claude' | 'codex';
+type DesktopCliAgentProvider =
+  | 'antigravity'
+  | DesktopCliStreamProvider
+  | 'opencode';
 
 export interface DesktopCliAgentRuntimeDefinition {
+  acpArgs: readonly string[];
+  acpCommand: string;
   command: string;
+  defaultTransport: DesktopLocalAgentTransport;
   installCommand: string;
   label: string;
   loginCommand: string;
@@ -48,19 +56,45 @@ export const DESKTOP_CLI_AGENT_RUNTIMES: Record<
   AgentExternalRuntimeKey,
   DesktopCliAgentRuntimeDefinition
 > = {
+  [AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI]: {
+    acpArgs: ['acp', '--stdio'],
+    acpCommand: 'agy',
+    command: 'agy',
+    defaultTransport: 'acp',
+    installCommand: 'Install Antigravity CLI (`agy`)',
+    label: 'Antigravity',
+    loginCommand: 'agy acp --login',
+    provider: 'antigravity',
+  },
   [AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI]: {
+    acpArgs: [],
+    acpCommand: 'claude-agent-acp',
     command: 'claude',
+    defaultTransport: 'cli-stream',
     installCommand: 'npm install -g @anthropic-ai/claude-code',
     label: 'Claude Code',
     loginCommand: 'claude auth login',
     provider: 'claude',
   },
   [AGENT_EXTERNAL_RUNTIME_KEYS.CODEX_CLI]: {
+    acpArgs: [],
+    acpCommand: 'codex-acp',
     command: 'codex',
+    defaultTransport: 'cli-stream',
     installCommand: 'npm install -g @openai/codex',
     label: 'Codex',
     loginCommand: 'codex login',
     provider: 'codex',
+  },
+  [AGENT_EXTERNAL_RUNTIME_KEYS.OPENCODE_CLI]: {
+    acpArgs: ['acp'],
+    acpCommand: 'opencode',
+    command: 'opencode',
+    defaultTransport: 'acp',
+    installCommand: 'curl -fsSL https://opencode.ai/install | bash',
+    label: 'OpenCode',
+    loginCommand: 'opencode auth login',
+    provider: 'opencode',
   },
 };
 

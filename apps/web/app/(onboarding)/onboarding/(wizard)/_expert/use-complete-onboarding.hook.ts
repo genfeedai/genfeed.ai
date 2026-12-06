@@ -22,7 +22,7 @@ import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util
 
 /**
  * Where a finished onboarding lands in the brand workspace: its drafts when
- * the onboarding made some, else the workspace overview.
+ * the onboarding made some, else the Agent homepage.
  */
 export function resolveOnboardingExitHref(
   brand: IBrand | null | undefined,
@@ -36,10 +36,10 @@ export function resolveOnboardingExitHref(
   const brandSlug = brand?.slug ?? '';
   const scopedPath = isLandingOnDrafts
     ? createPublishingPostsFilterRoute({ status: PostStatus.DRAFT })
-    : '/workspace';
+    : APP_ROUTES.AGENT.ROOT;
   return orgSlug && brandSlug
     ? createBrandAppRoute(orgSlug, brandSlug, scopedPath)
-    : APP_ROUTES.WORKSPACE.OVERVIEW;
+    : APP_ROUTES.AGENT.ROOT;
 }
 
 /**
