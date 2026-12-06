@@ -360,6 +360,8 @@ type StoreState = {
     source?: string;
     title?: string;
   }>;
+  draftRequestedModel: string | null;
+  setDraftRequestedModel: ReturnType<typeof vi.fn>;
   draftRuntimeKey: string | null;
   setDraftRuntimeKey: ReturnType<typeof vi.fn>;
   conversationCacheByThread: Record<string, unknown>;
@@ -420,6 +422,7 @@ const storeState: StoreState = {
   clearStaleActiveRun: vi.fn(),
   markStreamLive: vi.fn(),
   conversationCacheByThread: {},
+  draftRequestedModel: null,
   draftRuntimeKey: null,
   error: null,
   hasMoreMessages: false,
@@ -457,6 +460,7 @@ const storeState: StoreState = {
   setActiveRunStatus: vi.fn(),
   setActiveThread: vi.fn(),
   setCreditsRemaining: vi.fn(),
+  setDraftRequestedModel: vi.fn(),
   setDraftRuntimeKey: vi.fn(),
   seedComposer: vi.fn(),
   setError: vi.fn(),
@@ -582,6 +586,10 @@ describe('AgentChatContainer', () => {
     storeState.setActiveRun.mockReset();
     storeState.setActiveRunStatus.mockReset();
     storeState.setCreditsRemaining.mockReset();
+    storeState.draftRequestedModel = null;
+    storeState.setDraftRequestedModel.mockReset();
+    storeState.draftRuntimeKey = null;
+    storeState.setDraftRuntimeKey.mockReset();
     storeState.seedComposer.mockReset();
     storeState.setError.mockReset();
     storeState.setLatestProposedPlan.mockReset();
