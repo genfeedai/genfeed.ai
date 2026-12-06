@@ -20,7 +20,7 @@ export const AGENT_BRIEF_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Show the brief for a video or image before anything is generated: the hook, the scenes with their timing, the length, the format, the reference if there is one, and the rules the approved brand kit sets, with the kit revision. It generates nothing. The person presses Generate versions, Generate one or Edit brief on the card, so wait for that. Call it before every video or image request. Read-only.',
+      'Show the brief for a video or image before anything is generated: the hook, the scenes with their timing, the length, the format, the reference if there is one, and the rules the approved brand kit sets, with the kit revision. It generates nothing. The person presses Generate versions, Generate one or Edit brief on the card, so wait for that. Call it before every video or image request. When the reference is one of this organization’s own videos, the scenes are read from that video and replace the ones you pass, so the brief keeps its scene count and timing; that read costs 2 workspace credits once per video and nothing again.',
     name: 'propose_brief',
     parameters: {
       properties: {
@@ -48,7 +48,7 @@ export const AGENT_BRIEF_TOOLS: SourceTool[] = [
         },
         reference: {
           description:
-            'The post picked as the reference, by id. Never pass its caption or words.',
+            'The post picked as the reference, by id. Never pass its caption or words. An own video post is read for its scenes.',
           properties: {
             id: { type: 'string' },
             source: { enum: ['own', 'outlier'], type: 'string' },

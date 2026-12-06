@@ -890,7 +890,13 @@ export interface AgentWhatWorkedCardAction
 export interface AgentBriefScene {
   description?: string;
   durationSeconds?: number;
+  /** Where the scene ends in the reference video, when it was read from one. */
+  endSeconds?: number;
+  /** True when the scene is the reference video's own, not a proposed one. */
+  fromReference?: boolean;
   id: string;
+  /** Where the scene starts in the reference video, when it was read from one. */
+  startSeconds?: number;
   title: string;
 }
 

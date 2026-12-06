@@ -4,6 +4,10 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import {
+  type ReferenceScene,
+  ReferenceSceneReadService,
+} from '@api/services/agent-orchestrator/tools/reference-scene-read.service';
+import {
   BRIEF_DEFAULT_VERSION_COUNT,
   BRIEF_FORMATS,
   BRIEF_MAX_SCENES,
@@ -102,6 +106,18 @@ function readScenes(value: unknown): AgentBriefScene[] {
   return scenes;
 }
 
+function toBriefScenes(read: ReferenceScene[]): AgentBriefScene[] {
+  return read.slice(0, BRIEF_MAX_SCENES).map((scene, index) => ({
+    description: clip(scene.description, MAX_SCENE_TEXT_CHARS),
+    durationSeconds: scene.durationSeconds,
+    endSeconds: scene.endSeconds,
+    fromReference: true,
+    id: `scene-${index + 1}`,
+    startSeconds: scene.startSeconds,
+    title: clip(scene.title, MAX_SCENE_TITLE_CHARS),
+  }));
+}
+
 function readReference(
   value: unknown,
 ): { id: string; source: 'own' | 'outlier'; title?: string } | undefined {
@@ -161,6 +177,7 @@ export class AgentBriefToolHandler {
   constructor(
     private readonly revisions: BrandOsRevisionsService,
     private readonly ingredients: IngredientsService,
+    private readonly referenceScenes: ReferenceSceneReadService,
   ) {}
 
   async proposeBrief(
@@ -171,8 +188,8 @@ export class AgentBriefToolHandler {
     if (!hook) {
       return { creditsUsed: 0, error: 'hook is required', success: false };
     }
-    const scenes = readScenes(params.scenes);
-    if (scenes.length === 0) {
+    const proposedScenes = readScenes(params.scenes);
+    if (proposedScenes.length === 0) {
       return {
         creditsUsed: 0,
         error: 'scenes needs at least one scene with a title',
@@ -181,6 +198,30 @@ export class AgentBriefToolHandler {
     }
     const format =
       BRIEF_FORMATS.find((value) => value === params.format) ?? 'video';
+    const reference = readReference(params.reference);
+    const referenceRead =
+      reference?.source === 'own' && format === 'video'
+        ? await this.referenceScenes.read(
+            {
+              brandId:
+                readOptionalString(params.brandId) ??
+                ctx.validatedScope?.brandId ??
+                ctx.brandId,
+              organizationId: ctx.organizationId,
+              userId: ctx.userId,
+            },
+            reference.id,
+          )
+        : undefined;
+    const referenceScenesRead =
+      referenceRead?.status === 'read' ? referenceRead : undefined;
+    const referenceUnavailable =
+      referenceRead?.status === 'unavailable'
+        ? referenceRead.reason
+        : undefined;
+    const scenes = referenceScenesRead
+      ? toBriefScenes(referenceScenesRead.scenes)
+      : proposedScenes;
     const summedSeconds = scenes.every(
       (scene) => scene.durationSeconds !== undefined,
     )
@@ -192,7 +233,6 @@ export class AgentBriefToolHandler {
           summedSeconds)
         : undefined;
     const aspect = readOptionalString(params.aspectRatio);
-    const reference = readReference(params.reference);
     const versionCount = clampBriefVersionCount(
       params.versionCount ?? BRIEF_DEFAULT_VERSION_COUNT,
     );
@@ -244,6 +284,15 @@ export class AgentBriefToolHandler {
         ...(kitRevision !== undefined ? { kitRevision } : {}),
         ...(lengthSeconds !== undefined ? { lengthSeconds } : {}),
         note: 'Nothing is generated yet. Wait for the person to press Generate versions or Generate one on the brief card.',
+        ...(referenceScenesRead
+          ? {
+              referenceScenes: `The scenes follow the reference video: ${scenes.length} scenes, ${referenceScenesRead.durationSeconds} seconds. Your own scenes were replaced; do not rewrite them.`,
+            }
+          : referenceUnavailable
+            ? {
+                referenceScenes: `The reference video's scenes could not be read (${referenceUnavailable}), so the scenes are your own.`,
+              }
+            : {}),
         ...(reference ? { reference } : {}),
         scenes,
         versionCount,

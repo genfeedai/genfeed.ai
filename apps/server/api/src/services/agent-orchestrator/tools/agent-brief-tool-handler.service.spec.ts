@@ -6,6 +6,10 @@ import {
   summarizeBrandRules,
 } from '@api/services/agent-orchestrator/tools/agent-brief-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import type {
+  ReferenceSceneRead,
+  ReferenceSceneReadService,
+} from '@api/services/agent-orchestrator/tools/reference-scene-read.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/prisma';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +22,7 @@ const ctx = {
 function build(options?: {
   approved?: unknown;
   ingredients?: Record<string, unknown>;
+  referenceRead?: ReferenceSceneRead;
 }) {
   const findApproved = vi.fn().mockResolvedValue(options?.approved ?? null);
   const findOneSelect = vi.fn(
@@ -26,11 +31,18 @@ function build(options?: {
         ? (options?.ingredients?.[where.id] ?? null)
         : null,
   );
+  const read = vi.fn().mockResolvedValue(
+    options?.referenceRead ?? {
+      reason: 'no_video',
+      status: 'unavailable',
+    },
+  );
   const handler = new AgentBriefToolHandler(
     { findApproved } as unknown as BrandOsRevisionsService,
     { findOneSelect } as unknown as IngredientsService,
+    { read } as unknown as ReferenceSceneReadService,
   );
-  return { findApproved, findOneSelect, handler };
+  return { findApproved, findOneSelect, handler, read };
 }
 
 const approved = {
@@ -46,6 +58,121 @@ const approved = {
   },
   version: 7,
 };
+
+const referenceRead: ReferenceSceneRead = {
+  cached: false,
+  creditsCharged: 2,
+  durationSeconds: 12.5,
+  scenes: [
+    {
+      description: 'A hand opens a box',
+      durationSeconds: 4,
+      endSeconds: 4,
+      startSeconds: 0,
+      title: 'Hook',
+    },
+    {
+      description: 'The product on a table',
+      durationSeconds: 8.5,
+      endSeconds: 12.5,
+      startSeconds: 4,
+      title: 'Product close-up',
+    },
+  ],
+  status: 'read',
+};
+
+describe('AgentBriefToolHandler.proposeBrief with a reference video', () => {
+  const proposed = [
+    { durationSeconds: 5, title: 'Anything' },
+    { durationSeconds: 5, title: 'Else' },
+    { durationSeconds: 5, title: 'Entirely' },
+  ];
+
+  it('keeps the reference scene count and timing, not the agent scenes', async () => {
+    const { handler, read } = build({ referenceRead });
+    const result = await handler.proposeBrief(
+      {
+        hook: 'Same story, our product',
+        reference: { id: 'post_9', source: 'own' },
+        scenes: proposed,
+      },
+      ctx,
+    );
+
+    expect(read).toHaveBeenCalledWith(
+      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
+      'post_9',
+    );
+    const card = result.nextActions?.[0] as {
+      lengthSeconds?: number;
+      scenes: unknown[];
+    };
+    expect(card.scenes).toEqual([
+      {
+        description: 'A hand opens a box',
+        durationSeconds: 4,
+        endSeconds: 4,
+        fromReference: true,
+        id: 'scene-1',
+        startSeconds: 0,
+        title: 'Hook',
+      },
+      {
+        description: 'The product on a table',
+        durationSeconds: 8.5,
+        endSeconds: 12.5,
+        fromReference: true,
+        id: 'scene-2',
+        startSeconds: 4,
+        title: 'Product close-up',
+      },
+    ]);
+    expect(card.lengthSeconds).toBe(12.5);
+  });
+
+  it('falls back to the agent scenes and says why when the read is unavailable', async () => {
+    const { handler } = build({
+      referenceRead: { reason: 'too_long', status: 'unavailable' },
+    });
+    const result = await handler.proposeBrief(
+      {
+        hook: 'Same story, our product',
+        reference: { id: 'post_9', source: 'own' },
+        scenes: proposed,
+      },
+      ctx,
+    );
+
+    const card = result.nextActions?.[0] as { scenes: unknown[] };
+    expect(card.scenes).toHaveLength(3);
+    expect(result.success).toBe(true);
+    expect(JSON.stringify(result.data)).toContain('too_long');
+  });
+
+  it('never reads another creator video or an image brief', async () => {
+    const { handler, read } = build({ referenceRead });
+    await handler.proposeBrief(
+      {
+        hook: 'h',
+        reference: { id: 'post_9', source: 'outlier' },
+        scenes: proposed,
+      },
+      ctx,
+    );
+    await handler.proposeBrief(
+      {
+        format: 'image',
+        hook: 'h',
+        reference: { id: 'post_9', source: 'own' },
+        scenes: proposed,
+      },
+      ctx,
+    );
+
+    expect(read).not.toHaveBeenCalled();
+  });
+});
 
 describe('AgentBriefToolHandler.proposeBrief', () => {
   it('shows a brief card and generates nothing', async () => {

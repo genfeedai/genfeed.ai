@@ -69,6 +69,14 @@ export function BriefCard({
         aria-label={translate('scenes')}
         className="border-t border-border/50 px-3 py-2.5"
       >
+        {action.scenes.some((scene) => scene.fromReference) ? (
+          <p
+            className="mb-1.5 text-2xs text-muted-foreground"
+            data-testid="brief-scenes-from-reference"
+          >
+            {translate('scenesFromReference')}
+          </p>
+        ) : null}
         <ol className="space-y-1.5" data-testid="brief-scenes">
           {action.scenes.map((scene, index) => (
             <li className="flex gap-2.5 text-xs" key={scene.id}>
@@ -86,7 +94,18 @@ export function BriefCard({
                   </span>
                 ) : null}
               </span>
-              {scene.durationSeconds !== undefined ? (
+              {scene.startSeconds !== undefined &&
+              scene.endSeconds !== undefined ? (
+                <span
+                  className="shrink-0 tabular-nums text-muted-foreground"
+                  data-testid="brief-scene-span"
+                >
+                  {translate('sceneSpan', {
+                    end: scene.endSeconds,
+                    start: scene.startSeconds,
+                  })}
+                </span>
+              ) : scene.durationSeconds !== undefined ? (
                 <span className="shrink-0 tabular-nums text-muted-foreground">
                   {translate('seconds', { count: scene.durationSeconds })}
                 </span>

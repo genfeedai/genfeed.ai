@@ -59,6 +59,43 @@ describe('BriefCard', () => {
     expect(screen.getByTestId('brief-card').textContent).toContain('8s');
   });
 
+  it('marks scenes taken from the reference video and shows where each sits in it', () => {
+    render(
+      <BriefCard
+        action={card({
+          scenes: [
+            {
+              endSeconds: 4,
+              fromReference: true,
+              id: 'scene-1',
+              startSeconds: 0,
+              title: 'Hook',
+            },
+            {
+              endSeconds: 12.5,
+              fromReference: true,
+              id: 'scene-2',
+              startSeconds: 4,
+              title: 'Close-up',
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('brief-scenes-from-reference')).toBeTruthy();
+    expect(
+      screen.getAllByTestId('brief-scene-span').map((span) => span.textContent),
+    ).toEqual(['0s to 4s', '4s to 12.5s']);
+  });
+
+  it('shows no reference marker for scenes the agent proposed', () => {
+    render(<BriefCard action={card()} />);
+
+    expect(screen.queryByTestId('brief-scenes-from-reference')).toBeNull();
+    expect(screen.queryByTestId('brief-scene-span')).toBeNull();
+  });
+
   it('generates nothing until a button is pressed, then sends the prompt once', () => {
     const onUiAction = vi.fn();
     render(<BriefCard action={card()} onUiAction={onUiAction} />);

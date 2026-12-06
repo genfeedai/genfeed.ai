@@ -932,6 +932,7 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   postProviderPublishReceipts   PostProviderPublishReceipt[]
   postPreparedUploads           PostPreparedUpload[]
   postIngredientLinks           PostIngredient[]
+  referenceSceneReads           ReferenceSceneRead[]
   personaReferences             PersonaReference[]
   libraryElements               LibraryElement[]
   libraryElementReferences      LibraryElementReference[]
@@ -2754,6 +2755,7 @@ model Ingredient {
   brandMusics               Brand[]                    @relation("brand_music")
   postEntities              Post[]                     @relation("post_entity_ingredient")
   postLinks                 PostIngredient[]           @relation("ingredient_post_links")
+  referenceSceneReads       ReferenceSceneRead[]       @relation("ingredient_reference_scene_reads")
   postAnalyticsIngredients  PostAnalytics[]            @relation("post_analytics_ingredients")
   bookmarkExtracted         Bookmark[]                 @relation("bookmark_extracted")
   bookmarkGenerated         Bookmark[]                 @relation("bookmark_generated")
@@ -3390,6 +3392,29 @@ model PostIngredient {
   @@index([ingredientId], map: "post_ingredients_ingredient_idx")
   @@index([organizationId], map: "post_ingredients_organization_idx")
   @@map("post_ingredients")
+}
+
+/// The per-scene read of a video a person picked as reference (#12295): when
+/// each scene starts and ends, what it shows and what is said. It is read once
+/// and kept with the video, so a second brief from the same reference does not
+/// read it again or charge for it again.
+model ReferenceSceneRead {
+  id               String       @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  ingredientId     String
+  ingredient       Ingredient   @relation("ingredient_reference_scene_reads", fields: [ingredientId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
+  /// The video's length in seconds when it was read.
+  durationSeconds  Float
+  /// The scenes in order: start, end, keyframe, transcript slice and intent.
+  scenes           Json
+  /// Credits charged for the read.
+  creditsCharged   Float
+  createdAt        DateTime     @default(now())
+
+  @@unique([ingredientId, organizationId], map: "reference_scene_reads_ingredient_org_key")
+  @@index([organizationId], map: "reference_scene_reads_organization_idx")
+  @@map("reference_scene_reads")
 }
 
 /// Durable, retryable side effects owed after a provider confirms that a post
