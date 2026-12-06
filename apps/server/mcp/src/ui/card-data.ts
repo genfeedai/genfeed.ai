@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { getMcpCardKind, type McpToolOutput } from '@genfeedai/actions';
 import { TIKTOK_INBOX_DELIVERY_LABEL } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
 import {
   SATOSHI_FONT_RESOURCE_PATH,
   staticSurfaceFontCss,
@@ -16,6 +17,10 @@ import type {
   McpCardView,
   McpMediaKind,
 } from '@mcp/shared/interfaces/mcp-app.interface';
+import {
+  buildActionCardView,
+  hasActionCardView,
+} from '@mcp/ui/card-action-views';
 import {
   buildCapabilitiesView,
   buildReadinessView,
@@ -717,10 +722,13 @@ export function withApprovalCard<
 export function buildCardView(
   name: string,
   payload: unknown,
+  actions: readonly AgentUiAction[] = [],
 ): McpCardView | undefined {
   const baseKind = getMcpCardKind(name);
   if (!baseKind) return undefined;
   const data = record(payload);
+  // The app's own card of the same call, or nothing: never the release view.
+  if (hasActionCardView(name)) return buildActionCardView(name, data, actions);
   if (name === 'get_account') return buildAccountView(data);
   if (name === 'get_brands') return buildBrandsView(data);
   if (name === 'get_orgs') {
@@ -814,13 +822,14 @@ export function buildCardView(
 export function withCardResult<T extends McpAppResult>(
   name: string,
   result: T,
+  actions: readonly AgentUiAction[] = [],
 ) {
   if (result.isError || !result.structuredContent) return result;
   // Discovery answers without a `data` envelope.
   const view =
     name === 'find_tools'
       ? buildToolDiscoveryView(record(result.structuredContent))
-      : buildCardView(name, result.structuredContent.data);
+      : buildCardView(name, result.structuredContent.data, actions);
   if (!view) return result;
   return {
     ...result,

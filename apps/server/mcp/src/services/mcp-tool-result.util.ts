@@ -6,6 +6,7 @@ import {
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
+import { takeCardActions } from '@mcp/ui/card-action-views';
 import { withCardResult } from '@mcp/ui/card-data';
 import * as Sentry from '@sentry/nestjs';
 
@@ -88,5 +89,6 @@ export async function finalizeMcpToolResult<T extends McpAppResult>(
       reportAdapterFailOpen(logger, name, contentLength);
     }
   }
-  return withCardResult(name, result);
+  const { actions, result: bare } = takeCardActions(result);
+  return withCardResult(name, bare, actions);
 }

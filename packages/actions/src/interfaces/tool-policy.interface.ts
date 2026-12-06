@@ -22,6 +22,7 @@ export type ToolUiActionType = Extract<
   | 'trending_topics_card'
   | 'review_gate_card'
   | 'studio_handoff_card'
+  | 'studio_project_card'
   | 'clipper_workflow_run_card'
   | 'workflow_trigger_card'
   | 'image_transform_card'

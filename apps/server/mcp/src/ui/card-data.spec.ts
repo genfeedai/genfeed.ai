@@ -31,8 +31,8 @@ describe('MCP Apps card contract', () => {
         _meta: { ...tool._meta, ui: { resourceUri: MCP_CARD_RESOURCE_URI } },
       });
     }
-    const unrelated = tools.find((item) => item.name === 'get_insights');
-    if (!unrelated) throw new Error('Missing get_insights');
+    const unrelated = tools.find((item) => item.name === 'manage_social');
+    if (!unrelated) throw new Error('Missing manage_social');
     expect(withCardMetadata(unrelated)).toBe(unrelated);
     const resource = cardResource();
     expect(resource.mimeType).toBe(MCP_APP_MIME_TYPE);

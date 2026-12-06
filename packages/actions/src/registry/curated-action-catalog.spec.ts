@@ -562,6 +562,17 @@ describe('curated action catalog policy fields', () => {
     expect(cardOffMcp).toEqual([]);
   });
 
+  it('gives every MCP tool the card of the in-app card it names', () => {
+    const missing = CURATED_ACTION_CATALOG.filter(
+      (entry: CuratedActionCatalogEntry) =>
+        entry.uiActionType !== undefined &&
+        surfaceNames(entry).includes('mcp') &&
+        entry.mcpCardKind === undefined,
+    ).map((entry) => `${entry.name} (${entry.uiActionType})`);
+
+    expect(missing).toEqual([]);
+  });
+
   it('reads quote pricing and card kind from the catalog entry', () => {
     expect(getToolByName('start_remix_generation')?.creditPricing).toEqual({
       mode: 'quote',
@@ -569,7 +580,8 @@ describe('curated action catalog policy fields', () => {
     });
     expect(getMcpCardKind('get_posts')).toBe('post');
     expect(getMcpCardKind('create_scheduled_release')).toBe('summary');
-    expect(getMcpCardKind('get_trends')).toBeUndefined();
+    expect(getMcpCardKind('get_trends')).toBe('summary');
+    expect(getMcpCardKind('get_posts')).toBe('post');
   });
 
   it('derives the published tool fields from the one catalog entry', () => {

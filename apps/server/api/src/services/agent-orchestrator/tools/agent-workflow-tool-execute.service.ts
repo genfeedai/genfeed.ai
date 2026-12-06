@@ -415,6 +415,7 @@ export class AgentWorkflowToolExecuteService {
         id: provenance.executionId,
         result,
         status: WorkflowExecutionStatus.COMPLETED,
+        workflowId,
       },
       success: true,
     };
@@ -495,9 +496,10 @@ export class AgentWorkflowToolExecuteService {
         creditsUsed: 0,
         data: {
           id: result.executionId,
-          status: result.status,
           nodeIds,
           respectLocks,
+          status: result.status,
+          workflowId,
         },
         success: String(result.status).toLowerCase() !== 'failed',
         ...(String(result.status).toLowerCase() === 'failed'
@@ -532,6 +534,7 @@ export class AgentWorkflowToolExecuteService {
       data: {
         id: result.executionId,
         status: result.status,
+        workflowId,
       },
       success: true,
     };
