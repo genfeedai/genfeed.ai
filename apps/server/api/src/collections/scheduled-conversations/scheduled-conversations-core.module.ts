@@ -4,7 +4,7 @@ import { ScheduledConversationsService } from '@api/collections/scheduled-conver
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { AgentOrchestratorModule } from '@api/services/agent-orchestrator/agent-orchestrator.module';
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 
 /**
  * Scheduled conversation storage and runs, without the HTTP controller, so the
@@ -13,7 +13,7 @@ import { forwardRef, Module } from '@nestjs/common';
 @Module({
   exports: [ScheduledConversationRunnerService, ScheduledConversationsService],
   imports: [
-    forwardRef(() => AgentOrchestratorModule),
+    AgentOrchestratorModule,
     BrandAccessModule,
     OrganizationModuleAccessModule,
     WorkflowsCoreModule,
