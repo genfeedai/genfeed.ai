@@ -380,6 +380,55 @@ test.describe('Cards on a local runtime turn', () => {
     ).toBeVisible();
   });
 
+  test('a brief on one of your own videos keeps that video scene by scene', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockAgentSocketHandshake(page);
+    await mockLocalThread(page, [
+      {
+        ...BRIEF_CARD,
+        lengthSeconds: 12.5,
+        scenes: [
+          {
+            description: 'A hand opens a box',
+            durationSeconds: 4,
+            endSeconds: 4,
+            fromReference: true,
+            id: 'scene-1',
+            startSeconds: 0,
+            title: 'Hook',
+          },
+          {
+            description: 'The product on a table',
+            durationSeconds: 8.5,
+            endSeconds: 12.5,
+            fromReference: true,
+            id: 'scene-2',
+            startSeconds: 4,
+            title: 'Product close-up',
+          },
+        ],
+      },
+    ]);
+
+    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await assertNoErrorBoundaryFallback(page);
+
+    const card = page.getByTestId('brief-card');
+    await expect(card.getByTestId('brief-scenes-from-reference')).toBeVisible();
+    await expect(card.getByTestId('brief-scenes')).toContainText('Hook');
+    await expect(card.getByTestId('brief-scenes')).toContainText(
+      'Product close-up',
+    );
+    await expect(card.getByTestId('brief-scene-span')).toHaveText([
+      '0s to 4s',
+      '4s to 12.5s',
+    ]);
+    // The reference read is charged like any run, so the card quotes no price.
+    await expect(card).not.toContainText(/credit|price/iu);
+  });
+
   test('a video request shows the brief first and generates nothing until a button is pressed', async ({
     authenticatedPage: page,
   }) => {

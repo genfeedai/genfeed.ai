@@ -160,6 +160,7 @@ import { AgentWorkflowToolInstallService } from '@api/services/agent-orchestrato
 import { AgentWorkflowToolOfficialResolverService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-official-resolver.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
+import { ReferenceSceneReadService } from '@api/services/agent-orchestrator/tools/reference-scene-read.service';
 import { AgentSourceIngestModule } from '@api/services/agent-source-ingest/agent-source-ingest.module';
 import { AgentSpawnModule } from '@api/services/agent-spawn/agent-spawn.module';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
@@ -168,10 +169,12 @@ import { BrandCopyCheckModule } from '@api/services/brand-copy-check/brand-copy-
 import { CacheService } from '@api/services/cache/cache.service';
 import { CollaborationAlertsModule } from '@api/services/collaboration-alerts/collaboration-alerts.module';
 import { ContentQualityModule } from '@api/services/content-quality/content-quality.module';
+import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt-enhancement.module';
 import { InstagramInspirationModule } from '@api/services/instagram-inspiration/instagram-inspiration.module';
 import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatcher.module';
+import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { MediaReadinessModule } from '@api/services/media-readiness/media-readiness.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 import { RouterModule } from '@api/services/router/router.module';
@@ -182,6 +185,7 @@ import { SkillRuntimeModule } from '@api/services/skill-runtime/skill-runtime.mo
 import { TurboRunModule } from '@api/services/turbo-run/turbo-run.module';
 import { TypedDecisionsModule } from '@api/services/typed-decisions/typed-decisions.module';
 import { UploadsModule } from '@api/services/uploads/uploads.module';
+import { WhisperModule } from '@api/services/whisper/whisper.module';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
@@ -203,6 +207,9 @@ import { Module } from '@nestjs/common';
   imports: [
     BrandCopyCheckModule,
     BrandAccessModule,
+    FilesClientModule,
+    OpenRouterModule,
+    WhisperModule,
     CommonModule,
     SignupPrefillModule,
     VisualProjectsCoreModule,
@@ -320,6 +327,7 @@ import { Module } from '@nestjs/common';
     AgentBrandContentToolHandler,
     AgentBrandContextToolHandler,
     AgentBriefToolHandler,
+    ReferenceSceneReadService,
     AgentKnowledgeToolHandler,
     AgentBrandInterviewToolHandler,
     RolesGuard,
