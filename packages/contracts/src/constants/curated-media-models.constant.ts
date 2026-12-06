@@ -486,6 +486,57 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.0819,
   },
   /**
+   * Kling 4.0 on Replicate (read 2026-12-06): $0.157/s at 720p and $0.235/s
+   * at 1080p for text, keyframe or reference-image input. Video input bills
+   * separately and is never sent. Seeded at the 1080p default; the resolution
+   * quote scales the 720p band. Credits are ceil(usd / 0.003): 5 s at 1080p =
+   * $1.175, floor = 3 s at 720p. fal lists no Kling 4 endpoint (sitemap checked
+   * 2026-12-06), so Replicate is the only route.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 392,
+    costPerUnit: 79,
+    costTier: CostTier.HIGH,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.SLOW,
+    description:
+      'Kling 4.0 — 3 to 30 second video at 720p or 1080p from text, a first and last frame, middle keyframes, or up to ten reference images.',
+    isDefault: false,
+    isHighlighted: true,
+    key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    label: 'Kling 4.0',
+    minCost: 157,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.REPLICATE,
+    providerConfig: { name: 'kling-v4.0', owner: 'kwaivgi' },
+    providerCostUsd: 0.235,
+  },
+  /**
+   * Kling 4.0 Flash on Replicate (read 2026-12-06): $0.094/s at 720p for text
+   * or image input, 720p only, 3 to 20 s. Video input bills separately and is
+   * never sent. Credits are ceil(usd / 0.003): 5 s = $0.47, floor = 3 s.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 160,
+    costPerUnit: 32,
+    costTier: CostTier.MEDIUM,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.FAST,
+    description:
+      'Kling 4.0 Flash — the faster, cheaper Kling 4.0: 3 to 20 second 720p video from text, a first frame, or up to ten reference images.',
+    isDefault: false,
+    isHighlighted: false,
+    key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+    label: 'Kling 4.0 Flash',
+    minCost: 94,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.REPLICATE,
+    providerConfig: { name: 'kling-v4-flash', owner: 'kwaivgi' },
+    providerCostUsd: 0.094,
+  },
+  /**
    * Cheapest T2V already wired in the Replicate video builder.
    * providerCostUsd is **per second** at 720p draft-off ($0.02/s).
    * 1080p draft-off is $0.04/s. Draft mode is not dispatched.

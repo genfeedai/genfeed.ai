@@ -340,6 +340,25 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     );
   });
 
+  it('seeds Kling 4.0 and Kling 4.0 Flash active, public and priced', () => {
+    const rows = [
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+    ].map((key) => UNIFIED_MODEL_CATALOG.find((entry) => entry.key === key));
+
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        category: ModelCategory.VIDEO,
+        isActive: true,
+        isPublic: true,
+        pricingType: PricingType.PER_SECOND,
+      });
+      expect(row?.cost).toBeGreaterThan(0);
+      expect(row?.providerCostUsd).toBeGreaterThan(0);
+    }
+    expect(rows[1]?.providerCostUsd).toBe(0.094);
+  });
+
   it('seeds Lyria 3 Pro as the only active music model and the music default', () => {
     const music = UNIFIED_MODEL_CATALOG.filter(
       (entry) => entry.category === ModelCategory.MUSIC,

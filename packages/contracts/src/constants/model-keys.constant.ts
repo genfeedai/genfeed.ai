@@ -76,6 +76,7 @@ export const MODEL_KEYS = {
   REPLICATE_KWAIVGI_KLING_O1: 'kwaivgi/kling-o1',
   REPLICATE_KWAIVGI_KLING_V3_VIDEO: 'kwaivgi/kling-v3-video',
   REPLICATE_KWAIVGI_KLING_V4: 'kwaivgi/kling-v4.0',
+  REPLICATE_KWAIVGI_KLING_V4_FLASH: 'kwaivgi/kling-v4-flash',
   REPLICATE_KWAIVGI_KLING_V3_OMNI_VIDEO: 'kwaivgi/kling-v3-omni-video',
   REPLICATE_KWAIVGI_KLING_AVATAR_V2: 'kwaivgi/kling-avatar-v2',
   REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL: 'kwaivgi/kling-v3-motion-control',

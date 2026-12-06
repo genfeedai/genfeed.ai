@@ -885,6 +885,22 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxOutputs: 4,
       maxReferences: 10,
     },
+    // Kling 4.0 Flash (https://replicate.com/kwaivgi/kling-v4-flash): the
+    // faster, cheaper 4.0 at 720p only, 3-20 s. It takes a first frame and up
+    // to 10 images in total, but no end frame, middle images or resolution.
+    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH]: {
+      aspectRatios: ASPECT_RATIOS.KLING_4,
+      category: ModelCategory.VIDEO,
+      defaultAspectRatio: '16:9',
+      defaultDuration: 5,
+      durations: Array.from({ length: 18 }, (_, index) => index + 3),
+      hasDurationEditing: true,
+      // The page says the first frame or base video sets the aspect ratio.
+      hasSourceDerivedAspect: true,
+      isBatchSupported: false,
+      maxOutputs: 4,
+      maxReferences: 10,
+    },
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_OMNI_VIDEO]: {
       aspectRatios: ASPECT_RATIOS.KLING,
       category: ModelCategory.VIDEO,
