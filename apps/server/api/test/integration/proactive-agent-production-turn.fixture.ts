@@ -436,6 +436,7 @@ export async function createProactiveProductionTurnFixture() {
       { WorkflowContinuationReconcileService },
       { PendingWorkflowExecutionReconcileService },
       { TaskOrchestratorService },
+      { ScheduledConversationRunnerService },
       { AgentTurnWorkflowExecutionService },
       { AgentOrchestratorContextService },
       { AgentOrchestratorStreamLoopService },
@@ -494,6 +495,9 @@ export async function createProactiveProductionTurnFixture() {
         '@workers/scheduling/pending-workflow-execution-reconcile.service'
       ),
       import('@api/services/task-orchestration/task-orchestrator.service'),
+      import(
+        '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service'
+      ),
       import(
         '@api/services/agent-orchestrator/agent-turn-workflow-execution.service'
       ),
@@ -569,6 +573,9 @@ export async function createProactiveProductionTurnFixture() {
           provide: TaskOrchestratorService,
           useValue: { recoverStalledRollups: async () => 0 },
         },
+        // Scheduled conversations are outside this turn's scope; the processor
+        // only needs the dependency to resolve.
+        { provide: ScheduledConversationRunnerService, useValue: {} },
       ],
     });
     // All producers remain real; overrides are real UUID-owned Bull queues.
