@@ -87,6 +87,7 @@ import {
   DesktopWorkspaceService,
   parseDesktopWorkspaceContext,
 } from './main/workspace.service';
+import { DesktopWorkspaceAgentApprovalService } from './main/workspace-agent-approval.service';
 
 const configService = new DesktopConfigService();
 // Re-resolved at startup once the in-app server selection can be read.
@@ -1338,6 +1339,28 @@ const confirmLocalTerminalAccess = async (): Promise<void> => {
   isLocalTerminalApproved = true;
 };
 
+/**
+ * The agent can run shell commands in a project folder (confined to it by the
+ * operating system), so each folder needs a native confirmation, once, that
+ * page script cannot answer.
+ */
+const askWorkspaceAgentFolder = async (folder: string): Promise<boolean> => {
+  const options = {
+    buttons: ['Allow', 'Cancel'],
+    cancelId: 1,
+    defaultId: 1,
+    detail:
+      'The agent can read, create, and change files in this folder and run commands in it, using your Claude Code. It cannot reach the rest of your computer. Allow only a folder you chose for this work.',
+    message: `Allow Genfeed to work in "${folder}"?`,
+    type: 'question' as const,
+  };
+  const { response } = mainWindow
+    ? await dialog.showMessageBox(mainWindow, options)
+    : await dialog.showMessageBox(options);
+
+  return response === 0;
+};
+
 const requireCliAgentRuntime = (): DesktopCliAgentRuntimeService => {
   if (!cliAgentRuntimeService) {
     throw new Error('The local agent runtime is still starting.');
@@ -1525,8 +1548,16 @@ void app
         cloudService = new DesktopCloudService(environment, () =>
           sessionService.getSession(),
         );
+        const workspaceAgentApprovals =
+          new DesktopWorkspaceAgentApprovalService(
+            desktopStore,
+            askWorkspaceAgentFolder,
+          );
         cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
           cloud: cloudService,
+          confirmWorkspaceFolder: (folder) =>
+            workspaceAgentApprovals.confirm(folder),
+          protectedDirs: [app.getPath('userData')],
           getMcpEndpoint: () => environment.mcpEndpoint,
           getSessionToken: () => sessionService.getSession()?.token ?? null,
           log: (level, message) => logService?.write(level, message),

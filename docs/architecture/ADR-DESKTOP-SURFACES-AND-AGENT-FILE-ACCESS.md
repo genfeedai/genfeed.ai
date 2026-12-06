@@ -44,7 +44,7 @@ The web app keeps everything. Nothing is removed from it for Desktop. Desktop is
 | Admin (`/admin`) | yes | no | `apps/desktop/scripts/exclude-desktop-routes.cjs` leaves it out of the Desktop build. There is no separate admin app (decision of 26 November 2026) |
 | Workspace folder and projects home | no | yes | |
 | Terminal (shell, Genfeed CLI, Claude Code, Codex) | no | yes | |
-| Workspace agent (file and shell tools inside one folder) | no | yes | Not built; #11252 |
+| Workspace agent (file and shell tools inside one folder) | no | yes | Built for Claude Code on macOS and Linux (#11252); no screen offers it until the boundary proof has passed (see Until then) |
 | Local renders and skills tagged `runsOn: 'desktop'` | no | yes | On the web such a skill shows Get Desktop and no run action (decisions-desktop-skills-run-in-terminal) |
 
 The open question of the issue (do Timeline, Clipper and Motion stay on the web or become Desktop only) is answered by the owner's "everything" for the web.
@@ -65,9 +65,13 @@ A fixed tool list was rejected: it cannot run a workflow in which the agent writ
 
 Ordinary agent turns (no workspace folder) keep their built-in tools off (`--tools ""` for Claude Code, a read-only sandbox for Codex) and act only through Genfeed MCP tools.
 
+### How it is built (#11252)
+
+A workspace turn is a Claude Code turn whose only built-in tool is `Bash`, started in the folder under Claude Code's sandbox with `failIfUnavailable`, `allowUnsandboxedCommands: false`, writes limited to the folder, the home directory unreadable except the folder and Genfeed's own CLI install, every other settings source off, and an environment allowlist that carries no credentials. Each folder is confirmed in a native dialog the first time and remembered. Codex and Windows are not supported; the turn does not start there. Details and residual risks: [`docs/agent-external-operator-threat-model.md`](../agent-external-operator-threat-model.md).
+
 ### Until then
 
-Today's rule stands: a Desktop agent turn may use only Genfeed MCP tools (`apps/desktop/src/main/cli-agent-args.util.ts`). Skills that need this machine run in a `claude` session in the Desktop terminal, where the permission prompt stays in front of the user. Nothing in this ADR widens what a turn may do before #11252 lands and shows the boundary holds.
+The rule stays off in the product until the real-CLI test `workspace-agent.integration.test.ts` has passed on the macOS release build, and the result is recorded in `RELEASE_QA.md` (#12298). Today's rule stands: a Desktop agent turn may use only Genfeed MCP tools (`apps/desktop/src/main/cli-agent-args.util.ts`). Skills that need this machine run in a `claude` session in the Desktop terminal, where the permission prompt stays in front of the user. Nothing in this ADR widens what a turn may do before #11252 lands and shows the boundary holds.
 
 The path guard already exists for the folder itself: `resolveRealPathInsideRoot` (`packages/desktop-core`) refuses `..`, absolute paths and symlinks that lead out of the folder. It is a guard for Desktop's own file calls, not the operating system fence that #11252 owes for the agent.
 

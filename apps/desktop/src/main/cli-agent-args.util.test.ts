@@ -51,6 +51,39 @@ describe('buildClaudeCliArgs', () => {
     expect(args.join(' ')).not.toContain('gf_');
   });
 
+  it('gives a workspace session one tool, the sandbox settings, and no other settings source', () => {
+    const workspaceSettings = {
+      sandbox: { enabled: true, failIfUnavailable: true },
+    };
+    const args = buildClaudeCliArgs({
+      mcpConfigPath: '/tmp/mcp.json',
+      resumeSessionId: null,
+      systemPrompt: 'x',
+      workspaceSettings,
+    });
+
+    expect(args[args.indexOf('--tools') + 1]).toBe('Bash');
+    expect(args[args.indexOf('--allowedTools') + 1]).toBe('mcp__genfeed,Bash');
+    expect(args[args.indexOf('--setting-sources') + 1]).toBe('');
+    expect(args[args.indexOf('--settings') + 1]).toBe(
+      JSON.stringify(workspaceSettings),
+    );
+    expect(args).not.toContain('--dangerously-skip-permissions');
+    expect(args).not.toContain('--permission-mode');
+  });
+
+  it('keeps ordinary turns free of tools and settings overrides', () => {
+    const args = buildClaudeCliArgs({
+      mcpConfigPath: '/tmp/mcp.json',
+      resumeSessionId: null,
+      systemPrompt: 'x',
+    });
+
+    expect(args[args.indexOf('--tools') + 1]).toBe('');
+    expect(args).not.toContain('--settings');
+    expect(args).not.toContain('--setting-sources');
+  });
+
   it('passes the chosen model to Claude Code and leaves the default alone otherwise', () => {
     const withModel = buildClaudeCliArgs({
       mcpConfigPath: '/tmp/mcp.json',

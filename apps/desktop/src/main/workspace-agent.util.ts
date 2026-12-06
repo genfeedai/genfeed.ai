@@ -1,0 +1,214 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { GENFEED_MCP_SERVER_NAME } from './cli-agent-runtime.constants';
+
+/**
+ * A workspace agent session lets the user's own Claude Code run shell commands
+ * in one project folder. The folder is enforced by the operating system
+ * (Claude Code's Seatbelt / bubblewrap sandbox), never by a prompt or by a
+ * permission rule the model could talk its way around. The session does not
+ * start when the sandbox cannot be enforced.
+ */
+export class WorkspaceAgentError extends Error {}
+
+/** Claude Code's command sandbox exists on macOS and Linux (including WSL2). */
+const SUPPORTED_PLATFORMS: readonly NodeJS.Platform[] = ['darwin', 'linux'];
+
+/** Folders inside the home directory that hold credentials or app state. */
+const HOME_RESERVED_NAMES = new Set(['Library', 'AppData', 'Applications']);
+
+/** Genfeed's own CLI install (`~/.genfeedai/cli`): binaries only, no credentials. */
+export const WORKSPACE_AGENT_CLI_PREFIX_SEGMENTS = ['.genfeedai', 'cli'];
+
+/** Variables that carry no credential and that a shell tool needs to work. */
+const ENV_ALLOWLIST = new Set([
+  'HOME',
+  'LANG',
+  'LOGNAME',
+  'SHELL',
+  'TERM',
+  'TMPDIR',
+  'TZ',
+  'USER',
+  '__CF_USER_TEXT_ENCODING',
+]);
+const ENV_ALLOWLIST_PREFIXES = ['LC_'];
+/** Proxy and CA settings keep a corporate network working. */
+const ENV_NETWORK_ALLOWLIST = new Set([
+  'HTTPS_PROXY',
+  'HTTP_PROXY',
+  'NODE_EXTRA_CA_CERTS',
+  'NO_PROXY',
+  'SSL_CERT_FILE',
+  'https_proxy',
+  'http_proxy',
+  'no_proxy',
+]);
+const URL_USERINFO_PATTERN = /:\/\/[^/?#]*@/;
+
+export function isWorkspaceAgentPlatformSupported(
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return SUPPORTED_PLATFORMS.includes(platform);
+}
+
+export interface ResolveWorkspaceFolderOptions {
+  homeDir?: string;
+  /** Extra directories a workspace may never be (or contain), e.g. userData. */
+  protectedDirs?: readonly string[];
+}
+
+function isSameOrInside(candidate: string, root: string): boolean {
+  const relative = path.relative(root, candidate);
+  return (
+    relative === '' ||
+    (!relative.startsWith('..') && !path.isAbsolute(relative))
+  );
+}
+
+/**
+ * Returns the real path of a folder that is safe to hand to an agent, or
+ * throws. The folder must exist, be a directory, and must not be the file
+ * system root, the home directory, a parent of it, a credential or app-state
+ * directory inside it, or anything Genfeed protects.
+ */
+export function resolveWorkspaceAgentFolder(
+  value: unknown,
+  options: ResolveWorkspaceFolderOptions = {},
+): string {
+  if (typeof value !== 'string' || !value.trim() || value.includes('\0')) {
+    throw new WorkspaceAgentError('Choose a project folder first.');
+  }
+  if (!path.isAbsolute(value)) {
+    throw new WorkspaceAgentError(
+      'The project folder must be an absolute path.',
+    );
+  }
+
+  let folder: string;
+  try {
+    folder = fs.realpathSync(value);
+    if (!fs.statSync(folder).isDirectory()) {
+      throw new Error('not a directory');
+    }
+  } catch {
+    throw new WorkspaceAgentError(
+      'The project folder does not exist or is not a folder.',
+    );
+  }
+
+  const homeDir = fs.realpathSync(options.homeDir ?? os.homedir());
+  const root = path.parse(folder).root;
+
+  if (folder === root || isSameOrInside(homeDir, folder)) {
+    throw new WorkspaceAgentError(
+      'Pick a project folder inside your home folder, not your home folder or a folder that contains it.',
+    );
+  }
+
+  if (isSameOrInside(folder, homeDir)) {
+    const [first = ''] = path.relative(homeDir, folder).split(path.sep);
+    if (first.startsWith('.') || HOME_RESERVED_NAMES.has(first)) {
+      throw new WorkspaceAgentError(
+        'That folder holds settings or credentials. Pick a regular project folder.',
+      );
+    }
+  }
+
+  for (const protectedDir of options.protectedDirs ?? []) {
+    let realProtected: string;
+    try {
+      realProtected = fs.realpathSync(protectedDir);
+    } catch {
+      continue;
+    }
+    if (
+      isSameOrInside(folder, realProtected) ||
+      isSameOrInside(realProtected, folder)
+    ) {
+      throw new WorkspaceAgentError(
+        'That folder is used by Genfeed Desktop itself. Pick a project folder.',
+      );
+    }
+  }
+
+  return folder;
+}
+
+/**
+ * Claude Code settings for a workspace session. They are passed on the
+ * command line with every other settings source switched off, so a project
+ * folder cannot bring its own hooks or permission rules, and a user setting
+ * cannot add commands that run outside the sandbox.
+ *
+ * - `failIfUnavailable`: no sandbox, no session.
+ * - `allowUnsandboxedCommands: false`: the model cannot ask to leave it.
+ * - writes are limited to the folder; the home directory is unreadable except
+ *   for the folder and Genfeed's own CLI install.
+ */
+export function buildWorkspaceAgentSettings(params: {
+  folder: string;
+  homeDir?: string;
+}): Record<string, unknown> {
+  const homeDir = fs.realpathSync(params.homeDir ?? os.homedir());
+
+  return {
+    sandbox: {
+      allowUnsandboxedCommands: false,
+      enabled: true,
+      failIfUnavailable: true,
+      filesystem: {
+        allowRead: [
+          params.folder,
+          path.join(homeDir, ...WORKSPACE_AGENT_CLI_PREFIX_SEGMENTS),
+        ],
+        allowWrite: [params.folder],
+        denyRead: [homeDir],
+      },
+    },
+  };
+}
+
+/**
+ * The environment of a workspace session. Shell tools inherit it, so it holds
+ * no API key, token, or cloud credential: only what a command needs to run.
+ * Claude Code finds its own sign-in in its config directory or the keychain.
+ */
+export function buildWorkspaceAgentEnvironment(
+  source: NodeJS.ProcessEnv,
+  pathValue: string,
+): Record<string, string> {
+  const environment: Record<string, string> = { PATH: pathValue };
+
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value !== 'string' || key === 'PATH') {
+      continue;
+    }
+    const isAllowed =
+      ENV_ALLOWLIST.has(key) ||
+      ENV_ALLOWLIST_PREFIXES.some((prefix) => key.startsWith(prefix));
+    const isNetwork =
+      ENV_NETWORK_ALLOWLIST.has(key) && !URL_USERINFO_PATTERN.test(value);
+    if (isAllowed || isNetwork) {
+      environment[key] = value;
+    }
+  }
+
+  return environment;
+}
+
+export interface WorkspaceAgentPromptContext {
+  folder: string;
+}
+
+/** Replaces the "no files or shell" rule of ordinary turns. */
+export function buildWorkspaceAgentPromptRule(
+  context: WorkspaceAgentPromptContext,
+): string {
+  return [
+    `You can run shell commands in one project folder on this computer: ${context.folder}.`,
+    'Work only inside it, and use it for files you read, edit, or create. Everything outside it, including the home folder, other projects, and credentials, is unavailable, and commands that try to reach it fail. Do not try to get around that, and tell the user plainly when a task needs something outside the folder.',
+    `Use the \`${GENFEED_MCP_SERVER_NAME}\` MCP tools for Genfeed itself; do not look for Genfeed keys or settings on this computer.`,
+  ].join(' ');
+}
