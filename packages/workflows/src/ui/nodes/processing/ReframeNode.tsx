@@ -24,7 +24,7 @@ import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import type { NodeProps } from '@xyflow/react';
 import { RefreshCw } from 'lucide-react';
 import Image from 'next/image';
-import { memo, useCallback, useRef, useState } from 'react';
+import { memo, useCallback } from 'react';
 import { useExecutionStore } from '../../stores/execution';
 import { useWorkflowStore } from '../../stores/workflow';
 import { GridPositionSelector } from '../../ui/grid-position-selector';
@@ -50,8 +50,6 @@ function ReframeNodeComponent(props: NodeProps) {
   const nodeData = data as ReframeNodeData;
   const updateNodeData = useWorkflowStore((state) => state.updateNodeData);
   const executeNode = useExecutionStore((state) => state.executeNode);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
 
   // Determine input type based on what's connected
   const inputType =
@@ -97,16 +95,6 @@ function ReframeNodeComponent(props: NodeProps) {
     updateNodeData(id, { status: NodeStatusEnum.PROCESSING });
     executeNode(id);
   }, [id, executeNode, updateNodeData]);
-
-  const togglePlayback = useCallback(() => {
-    if (!videoRef.current) return;
-    if (isPlaying) {
-      videoRef.current.pause();
-    } else {
-      videoRef.current.play();
-    }
-    setIsPlaying(!isPlaying);
-  }, [isPlaying]);
 
   return (
     <BaseNode {...props}>
@@ -235,18 +223,13 @@ function ReframeNodeComponent(props: NodeProps) {
               src={nodeData.outputVideo}
               ariaLabel="Reframed video output"
               className="nodrag nowheel h-32 w-full rounded-md overflow-hidden"
-              videoRef={videoRef}
               config={{
                 autoPlay: false,
-                controls: false,
+                controls: true,
                 loop: true,
                 muted: true,
                 playsInline: true,
                 preload: 'metadata',
-              }}
-              mediaProps={{
-                onClick: togglePlayback,
-                onEnded: () => setIsPlaying(false),
               }}
             />
             <Button

@@ -18,7 +18,7 @@ import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import type { NodeProps } from '@xyflow/react';
 import Image from 'next/image';
-import { memo, useCallback, useRef, useState } from 'react';
+import { memo, useCallback } from 'react';
 import { useWorkflowStore } from '../../stores/workflow';
 import { BaseNode } from '../BaseNode';
 
@@ -34,8 +34,6 @@ function WorkflowOutputNodeComponent(props: NodeProps) {
   const { id, data } = props;
   const nodeData = data as WorkflowOutputNodeData;
   const updateNodeData = useWorkflowStore((state) => state.updateNodeData);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
 
   const handleNameChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -64,16 +62,6 @@ function WorkflowOutputNodeComponent(props: NodeProps) {
     },
     [id, updateNodeData],
   );
-
-  const togglePlayback = useCallback(() => {
-    if (!videoRef.current) return;
-    if (isPlaying) {
-      videoRef.current.pause();
-    } else {
-      videoRef.current.play();
-    }
-    setIsPlaying(!isPlaying);
-  }, [isPlaying]);
 
   const outputType = nodeData.outputType || 'image';
   const hasValue = !!nodeData.inputValue;
@@ -160,18 +148,13 @@ function WorkflowOutputNodeComponent(props: NodeProps) {
                 src={nodeData.inputValue as string}
                 ariaLabel="Connected video output preview"
                 className="nodrag nowheel mt-1 h-24 w-full rounded-md overflow-hidden"
-                videoRef={videoRef}
                 config={{
                   autoPlay: false,
-                  controls: false,
+                  controls: true,
                   loop: true,
                   muted: true,
                   playsInline: true,
                   preload: 'metadata',
-                }}
-                mediaProps={{
-                  onClick: togglePlayback,
-                  onEnded: () => setIsPlaying(false),
                 }}
               />
             )}

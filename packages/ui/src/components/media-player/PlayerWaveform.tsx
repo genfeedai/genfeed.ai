@@ -2,15 +2,20 @@
 
 import { cn } from '@genfeedai/helpers/formatting/cn';
 import { formatDuration } from '@genfeedai/helpers/video-duration.helper';
+import { focusRingClassName } from '@ui/primitives/focus-ring';
 import {
   type KeyboardEvent,
   type PointerEvent,
   useCallback,
   useMemo,
+  useRef,
 } from 'react';
+import {
+  clampPlaybackTime,
+  PLAYBACK_SEEK_LARGE_STEP_SECONDS,
+  PLAYBACK_SEEK_STEP_SECONDS,
+} from './playback-utils';
 import { createWaveformPeaks } from './waveform-peaks';
-
-const SEEK_STEP_SECONDS = 5;
 
 export interface PlayerWaveformProps {
   /** What the bars are a fingerprint of: the asset URL or id. */
@@ -38,12 +43,13 @@ export default function PlayerWaveform({
   onSeek,
   className,
 }: PlayerWaveformProps) {
+  const isDraggingRef = useRef(false);
   const peaks = useMemo(
     () => createWaveformPeaks(seed, peakCount),
     [seed, peakCount],
   );
   const total = duration > 0 ? duration : 0;
-  const clampedTime = Math.min(currentTime, total);
+  const clampedTime = clampPlaybackTime(currentTime, total);
   const progress = total > 0 ? (clampedTime / total) * 100 : 0;
 
   const seekToPointer = useCallback(
@@ -62,15 +68,23 @@ export default function PlayerWaveform({
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (isDisabled || total <= 0) return;
     const steps: Record<string, number | undefined> = {
-      ArrowLeft: Math.max(0, clampedTime - SEEK_STEP_SECONDS),
-      ArrowRight: Math.min(total, clampedTime + SEEK_STEP_SECONDS),
+      ArrowDown: Math.max(0, clampedTime - PLAYBACK_SEEK_STEP_SECONDS),
+      ArrowLeft: Math.max(0, clampedTime - PLAYBACK_SEEK_STEP_SECONDS),
+      ArrowRight: Math.min(total, clampedTime + PLAYBACK_SEEK_STEP_SECONDS),
+      ArrowUp: Math.min(total, clampedTime + PLAYBACK_SEEK_STEP_SECONDS),
       End: total,
       Home: 0,
+      PageDown: Math.max(0, clampedTime - PLAYBACK_SEEK_LARGE_STEP_SECONDS),
+      PageUp: Math.min(total, clampedTime + PLAYBACK_SEEK_LARGE_STEP_SECONDS),
     };
     const nextTime = steps[event.key];
     if (nextTime === undefined) return;
     event.preventDefault();
     onSeek(nextTime);
+  };
+
+  const stopDragging = () => {
+    isDraggingRef.current = false;
   };
 
   return (
@@ -81,21 +95,34 @@ export default function PlayerWaveform({
       aria-orientation="horizontal"
       aria-valuemax={total || 1}
       aria-valuemin={0}
-      aria-valuenow={clampedTime}
-      aria-valuetext={`${formatDuration(clampedTime)} of ${formatDuration(total)}`}
+      aria-valuenow={Math.round(clampedTime)}
+      aria-valuetext={
+        total > 0
+          ? `${formatDuration(clampedTime)} of ${formatDuration(total)}`
+          : formatDuration(clampedTime)
+      }
       className={cn(
-        'relative min-w-16 flex-1 cursor-pointer rounded-sm touch-none',
+        focusRingClassName,
+        'relative min-w-16 flex-1 cursor-pointer rounded-sm touch-none select-none',
         isDisabled && 'cursor-default opacity-60',
         className,
       )}
       onKeyDown={handleKeyDown}
+      onLostPointerCapture={stopDragging}
+      onPointerCancel={stopDragging}
       onPointerDown={(event) => {
+        if (isDisabled) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        isDraggingRef.current = true;
         event.currentTarget.setPointerCapture?.(event.pointerId);
         seekToPointer(event);
       }}
       onPointerMove={(event) => {
-        if (event.buttons === 1) seekToPointer(event);
+        if (isDraggingRef.current || event.buttons === 1) {
+          seekToPointer(event);
+        }
       }}
+      onPointerUp={stopDragging}
       role="slider"
       tabIndex={isDisabled ? -1 : 0}
     >
