@@ -12,6 +12,10 @@ import { assertMcpAccessModeAllowsTool } from '@api/helpers/utils/auth/mcp-acces
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { AgentScopeContextService } from '@api/index';
 import {
+  type AgentLocalTurnRef,
+  AgentLocalTurnService,
+} from '@api/services/agent-orchestrator/agent-local-turn.service';
+import {
   AgentUntrustedContentGateService,
   UNTRUSTED_CONTENT_WITHHELD_NOTICE,
 } from '@api/services/agent-orchestrator/agent-untrusted-content-gate.service';
@@ -44,6 +48,7 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  Get,
   Param,
   Post,
   Req,
@@ -67,6 +72,7 @@ export class AgentToolsController {
     private readonly loggerService: LoggerService,
     private readonly untrustedContentGate: AgentUntrustedContentGateService,
     private readonly agentScopeContextService: AgentScopeContextService,
+    private readonly localTurn: AgentLocalTurnService,
   ) {}
 
   @Post(':name/execute')
@@ -130,6 +136,15 @@ export class AgentToolsController {
           scopes: user.scopes,
         });
       }
+
+      // A call made for a turn on the member's own CLI names its thread and
+      // turn. The thread is proved theirs before any tool runs.
+      const localTurnRef = await this.resolveLocalTurn(
+        user,
+        organizationId,
+        userId,
+        body.context,
+      );
 
       const context: ToolExecutionContext = {
         generationEntry: getActionOriginContext().generationEntry,
@@ -197,6 +212,9 @@ export class AgentToolsController {
         };
         return withheld;
       }
+      if (localTurnRef && result.nextActions?.length) {
+        await this.localTurn.keep(localTurnRef, result.nextActions);
+      }
       return result;
     } catch (error: unknown) {
       return ErrorResponse.handle(
@@ -205,6 +223,61 @@ export class AgentToolsController {
         'agentToolExecute',
       );
     }
+  }
+
+  @Get('local-turns/:threadId/:turnId/cards')
+  @ApiKeyReadAccess()
+  @ApiOperation({
+    summary:
+      'The cards the tools of a local CLI turn returned so far, in the order they ran',
+  })
+  async localTurnCards(
+    @Param('threadId') threadId: string,
+    @Param('turnId') turnId: string,
+    @CurrentUser() user: User,
+  ) {
+    try {
+      const ref = await this.resolveLocalTurn(
+        user,
+        this.resolveOrganizationId(user),
+        await this.resolveDatabaseUserId(user),
+        { threadId, turnId },
+      );
+      if (!ref) {
+        throw new BadRequestException('threadId and turnId are required');
+      }
+      return { uiActions: await this.localTurn.read(ref) };
+    } catch (error: unknown) {
+      return ErrorResponse.handle(
+        error,
+        this.loggerService,
+        'agentLocalTurnCards',
+      );
+    }
+  }
+
+  private async resolveLocalTurn(
+    user: User,
+    organizationId: string,
+    userId: string,
+    context: { threadId?: string; turnId?: string } | undefined,
+  ): Promise<AgentLocalTurnRef | null> {
+    if (!context?.threadId && !context?.turnId) {
+      return null;
+    }
+    if (!context.threadId || !context.turnId) {
+      throw new BadRequestException(
+        'A local turn names both its thread and its turn.',
+      );
+    }
+    const ref: AgentLocalTurnRef = {
+      organizationId,
+      threadId: context.threadId,
+      turnId: context.turnId,
+      userId,
+    };
+    await this.localTurn.assertOwner(user, ref);
+    return ref;
   }
 
   private async brandRequiredResult(

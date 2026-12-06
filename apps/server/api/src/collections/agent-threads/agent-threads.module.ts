@@ -12,6 +12,7 @@ import { AgentRunsController } from '@api/collections/agent-threads/controllers/
 import { AgentThreadSharesController } from '@api/collections/agent-threads/controllers/agent-thread-shares.controller';
 import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
+import { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
 import { AgentMasterThreadService } from '@api/collections/agent-threads/services/agent-master-thread.service';
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadAudienceService } from '@api/collections/agent-threads/services/agent-thread-audience.service';
@@ -38,6 +39,7 @@ import { Module } from '@nestjs/common';
     AgentThreadTurnsController,
   ],
   exports: [
+    AgentLocalTurnCardsService,
     AgentMasterThreadService,
     AgentScopeContextService,
     AgentThreadAccessService,
@@ -56,6 +58,7 @@ import { Module } from '@nestjs/common';
     CommonModule,
   ],
   providers: [
+    AgentLocalTurnCardsService,
     AgentThreadsService,
     AgentThreadAccessService,
     AgentThreadAudienceService,

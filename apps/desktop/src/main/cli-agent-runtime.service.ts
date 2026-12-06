@@ -23,6 +23,7 @@ import type {
   IAgentExternalTurnInput,
   IAgentExternalTurnToolCall,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
 import {
   buildClaudeCliArgs,
   buildCodexCliArgs,
@@ -84,6 +85,8 @@ export interface DesktopCliAgentCloudClient {
     title: string;
   }): Promise<IDesktopCloudAgentThread>;
   getAgentThread(threadId: string): Promise<IDesktopCloudAgentThread>;
+  /** The cards the server kept for the tools this turn has run so far. */
+  getLocalTurnCards(threadId: string, turnId: string): Promise<AgentUiAction[]>;
 }
 
 export type DesktopCliAgentSpawn = (
@@ -117,6 +120,10 @@ interface PendingCliTurn {
 }
 
 interface ActiveCliTurn {
+  /** Reads of the kept cards run one after another, so the list only grows. */
+  cardsRead: Promise<void>;
+  /** Cards the renderer already has. */
+  cardsSent: number;
   child: ChildProcess;
   emit: (event: DesktopCliAgentEvent) => void;
   idleTimer: NodeJS.Timeout | null;
@@ -470,6 +477,7 @@ export class DesktopCliAgentRuntimeService {
     if (runtime.provider === 'claude') {
       mcpConfig = await writeClaudeMcpConfig({
         directory: this.mcpConfigDir,
+        localTurn: { threadId: params.threadId, turnId: request.turnId },
         mcpEndpoint,
         token: params.token,
         turnId: request.turnId,
@@ -486,6 +494,7 @@ export class DesktopCliAgentRuntimeService {
     } else {
       environment[GENFEED_MCP_TOKEN_ENV_VAR] = params.token;
       args = buildCodexCliArgs({
+        localTurn: { threadId: params.threadId, turnId: request.turnId },
         mcpEndpoint,
         model: request.model,
         resumeSessionId: params.resumeSessionId,
@@ -526,6 +535,8 @@ export class DesktopCliAgentRuntimeService {
     }
 
     const turn: ActiveCliTurn = {
+      cardsRead: Promise.resolve(),
+      cardsSent: 0,
       child,
       emit: params.emit,
       idleTimer: null,
@@ -644,6 +655,39 @@ export class DesktopCliAgentRuntimeService {
       }
 
       turn.emit(event);
+
+      // The server ran the tool and kept its cards before the CLI saw the
+      // result, so the read finds them.
+      if (event.type === 'tool-call-finished') {
+        this.queueCardsRead(turn);
+      }
+    }
+  }
+
+  private queueCardsRead(turn: ActiveCliTurn): Promise<void> {
+    turn.cardsRead = turn.cardsRead.then(() => this.readCards(turn));
+    return turn.cardsRead;
+  }
+
+  private async readCards(turn: ActiveCliTurn): Promise<void> {
+    try {
+      const uiActions = await this.options.cloud.getLocalTurnCards(
+        turn.threadId,
+        turn.request.turnId,
+      );
+      if (uiActions.length > turn.cardsSent) {
+        turn.cardsSent = uiActions.length;
+        turn.emit({ type: 'cards', uiActions });
+      }
+    } catch (error) {
+      // The cards are saved with the reply either way; a missed live read
+      // only delays them.
+      this.options.log?.(
+        'error',
+        `cli agent turn cards could not be read thread=${turn.threadId}: ${
+          error instanceof Error ? redactSecrets(error.message) : 'failed'
+        }`,
+      );
     }
   }
 
@@ -687,6 +731,10 @@ export class DesktopCliAgentRuntimeService {
     let isPersisted = true;
     let persistError: string | undefined;
 
+    // Saving the reply takes the kept cards with it, so read them one last
+    // time before.
+    await this.queueCardsRead(turn);
+
     try {
       await this.options.cloud.appendExternalAgentTurn(turn.threadId, {
         assistantMessage: text,
@@ -696,6 +744,7 @@ export class DesktopCliAgentRuntimeService {
         ...(sessionId ? { sessionId } : {}),
         startedAt: turn.startedAt,
         toolCalls: toolCalls.map(toPersistedToolCall),
+        turnId: turn.request.turnId,
         ...(result.usage ? { usage: result.usage } : {}),
         userMessage: turn.request.prompt,
       });

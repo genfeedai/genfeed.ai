@@ -1,4 +1,5 @@
 import { FORBID_NON_WHITELISTED } from '@api/helpers/pipes/validation.pipe';
+import { AGENT_LOCAL_TURN_ID_PATTERN } from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -6,6 +7,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
@@ -43,6 +45,27 @@ export class ExecuteAgentToolContextDto {
   @IsNotEmpty()
   @MaxLength(128)
   brandId?: string;
+
+  @ApiProperty({
+    description:
+      "Thread of a turn that runs on the caller's own CLI. Needs `turnId`. The caller must be able to write the thread; the cards the tool returns are kept for the turn.",
+    maxLength: 64,
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(AGENT_LOCAL_TURN_ID_PATTERN)
+  threadId?: string;
+
+  @ApiProperty({
+    description: 'The local CLI turn this call belongs to. Needs `threadId`.',
+    maxLength: 64,
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(AGENT_LOCAL_TURN_ID_PATTERN)
+  turnId?: string;
 }
 
 export class ExecuteAgentToolDto {

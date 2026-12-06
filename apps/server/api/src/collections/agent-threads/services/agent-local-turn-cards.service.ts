@@ -1,0 +1,136 @@
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import { LoggerService } from '@libs/logger/logger.service';
+import { RedisService } from '@libs/redis/redis.service';
+import { Injectable } from '@nestjs/common';
+
+/** A turn runs for at most 15 minutes; the cards outlive it by a wide margin. */
+const LOCAL_TURN_CARDS_TTL_SECONDS = 6 * 60 * 60;
+/** More cards than one turn can show are dropped, oldest kept. */
+const MAX_LOCAL_TURN_CARDS = 100;
+
+interface MemoryEntry {
+  cards: string[];
+  expiresAt: number;
+}
+
+/**
+ * The cards the shared tool executor returned during a turn that runs on the
+ * user's own CLI. The model turn happens on the user's machine and is saved
+ * after it ends, so the cards wait here, keyed by `(thread, turn)`, until
+ * Desktop reads them live and the saved turn picks them up. They are only ever
+ * written by the server from an executor result, never taken from a client.
+ *
+ * Redis holds them where it exists. A single-process deployment (no Redis
+ * connection) keeps them in this process, which is the only process there is.
+ */
+@Injectable()
+export class AgentLocalTurnCardsService {
+  private readonly memory = new Map<string, MemoryEntry>();
+
+  constructor(
+    private readonly redisService: RedisService,
+    private readonly loggerService: LoggerService,
+  ) {}
+
+  async append(
+    threadId: string,
+    turnId: string,
+    cards: readonly AgentUiAction[],
+  ): Promise<void> {
+    if (cards.length === 0) {
+      return;
+    }
+    const key = this.keyFor(threadId, turnId);
+    const serialized = cards.map((card) => JSON.stringify(card));
+    const client = this.redisService.getPublisher();
+
+    try {
+      if (client) {
+        await client.rpush(key, ...serialized);
+        await client.ltrim(key, 0, MAX_LOCAL_TURN_CARDS - 1);
+        await client.expire(key, LOCAL_TURN_CARDS_TTL_SECONDS);
+        return;
+      }
+    } catch (error: unknown) {
+      // A turn's text must still be saved when the cards cannot be kept.
+      this.loggerService.error(
+        'AgentLocalTurnCardsService failed to keep local turn cards',
+        error,
+      );
+      return;
+    }
+
+    this.sweepMemory();
+    const entry = this.memory.get(key);
+    this.memory.set(key, {
+      cards: [...(entry?.cards ?? []), ...serialized].slice(
+        0,
+        MAX_LOCAL_TURN_CARDS,
+      ),
+      expiresAt: Date.now() + LOCAL_TURN_CARDS_TTL_SECONDS * 1000,
+    });
+  }
+
+  async list(threadId: string, turnId: string): Promise<AgentUiAction[]> {
+    const key = this.keyFor(threadId, turnId);
+    const client = this.redisService.getPublisher();
+    let raw: string[];
+
+    try {
+      if (client) {
+        raw = await client.lrange(key, 0, -1);
+      } else {
+        this.sweepMemory();
+        raw = this.memory.get(key)?.cards ?? [];
+      }
+    } catch (error: unknown) {
+      this.loggerService.error(
+        'AgentLocalTurnCardsService failed to read local turn cards',
+        error,
+      );
+      return [];
+    }
+
+    return raw.flatMap((entry): AgentUiAction[] => {
+      try {
+        const card: unknown = JSON.parse(entry);
+        return card !== null && typeof card === 'object'
+          ? [card as AgentUiAction]
+          : [];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  async clear(threadId: string, turnId: string): Promise<void> {
+    const key = this.keyFor(threadId, turnId);
+    const client = this.redisService.getPublisher();
+    try {
+      if (client) {
+        await client.del(key);
+        return;
+      }
+    } catch (error: unknown) {
+      this.loggerService.error(
+        'AgentLocalTurnCardsService failed to clear local turn cards',
+        error,
+      );
+      return;
+    }
+    this.memory.delete(key);
+  }
+
+  private keyFor(threadId: string, turnId: string): string {
+    return `agent:local-turn-cards:${threadId}:${turnId}`;
+  }
+
+  private sweepMemory(): void {
+    const now = Date.now();
+    for (const [key, entry] of this.memory) {
+      if (entry.expiresAt <= now) {
+        this.memory.delete(key);
+      }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import {
   AGENT_EXTERNAL_RUNTIME_KEY_VALUES,
   AGENT_EXTERNAL_RUNTIME_SESSION_ID_PATTERN,
+  AGENT_LOCAL_TURN_ID_PATTERN,
   type AgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants';
 import type {
@@ -139,6 +140,15 @@ export class AppendExternalAgentTurnDto implements IAgentExternalTurnInput {
   @ValidateNested({ each: true })
   @Type(() => ExternalAgentTurnToolCallDto)
   readonly toolCalls?: ExternalAgentTurnToolCallDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'The local turn the tool calls ran under; the cards kept for it are saved on the reply.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(AGENT_LOCAL_TURN_ID_PATTERN)
+  readonly turnId?: string;
 
   @ApiPropertyOptional({ type: ExternalAgentTurnUsageDto })
   @IsOptional()

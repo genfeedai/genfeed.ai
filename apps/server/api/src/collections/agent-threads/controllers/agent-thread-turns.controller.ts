@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { AddAgentThreadMessageDto } from '@api/collections/agent-threads/dto/add-agent-thread-message.dto';
 import { AppendExternalAgentTurnDto } from '@api/collections/agent-threads/dto/append-external-agent-turn.dto';
+import { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadMentionsService } from '@api/collections/agent-threads/services/agent-thread-mentions.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
@@ -55,6 +56,7 @@ export class AgentThreadTurnsController {
     private readonly agentMessagesService: AgentMessagesService,
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
+    private readonly localTurnCards: AgentLocalTurnCardsService,
   ) {}
 
   @Post('messages')
@@ -151,12 +153,19 @@ export class AgentThreadTurnsController {
         user,
         this.usersService,
       );
+      const keptCards = body.turnId
+        ? await this.localTurnCards.list(threadId, body.turnId)
+        : [];
       const { thread } = await this.agentThreadsService.appendExternalTurn(
         threadId,
         organizationId,
         userId,
         body,
+        keptCards,
       );
+      if (body.turnId && keptCards.length > 0) {
+        await this.localTurnCards.clear(threadId, body.turnId);
+      }
 
       return serializeSingle(
         req,
