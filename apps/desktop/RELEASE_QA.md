@@ -44,6 +44,20 @@ packaged Electron shell.
   `ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS`).
 - Tools button (agent panel, Claude Code runtime): shows a warning state when a
   tool is missing and lists the one install command for it.
+- Weekly Reel run (the bar for the Desktop agent, #12298): on the packaged
+  build with a local runtime, signed in to a workspace with a connected channel
+  and at least one published video, ask "make this week's Reel from what
+  worked" and follow it from the first message to a scheduled post. Check in
+  order: the What worked card lists the brand's own videos with views, then
+  "Use as reference" carries one into the brief; the brief card keeps the
+  reference video's scene count and timing; three versions appear on the
+  versions card; picking one continues the work; captions and the export are
+  made in the project folder and the run card lists the steps; a draft and its
+  approval card follow, and nothing is scheduled before the person approves.
+  Record the screen, run the same request through the Genfeed MCP connector in
+  a general chat assistant's own app, and note for each step whether Desktop is
+  behind, level or ahead. File an issue for every step where it is behind and
+  link them from the evidence.
 - Packaged artifacts include `Genfeed-*.dmg`, `Genfeed-*.zip`, and
   `genfeed-desktop-release.json`.
 
