@@ -54,6 +54,7 @@ describe('generation quote settings (#8010)', () => {
   const cost = new AgentGenerationCostToolHandler(
     { getOrganizationCreditsBalance: vi.fn(async () => 500) } as never,
     estimate,
+    { estimateSpeech: vi.fn() } as never,
   );
   const pricing = new McpApprovalPricingService(estimate);
   const ctx = {

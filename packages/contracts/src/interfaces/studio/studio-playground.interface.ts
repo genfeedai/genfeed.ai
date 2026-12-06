@@ -388,11 +388,15 @@ export interface StudioSubmitOptions {
 }
 
 export interface StudioGenerationCostEstimate {
-  /** Avatar quotes only: a BYOK render holds no platform credits. */
+  /** Avatar and voice quotes: a BYOK render holds no platform credits. */
   billingMode?: 'byok' | 'platform';
   credits: number | null;
   /** Avatar quotes only: the clip length a per-second hold is estimated at. */
   estimatedSeconds?: number;
+  /** True when the router chose `modelKey` because the caller named none. */
+  isAutoPick?: boolean;
+  /** MCP and CLI estimates: the model the figure prices. */
+  modelKey?: string;
   status: 'auto' | 'loading' | 'unavailable' | 'estimated';
   /** The setting that blocked the quote, when the server names one. */
   unavailableDetail?: string;

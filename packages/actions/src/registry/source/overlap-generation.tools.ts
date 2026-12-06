@@ -47,10 +47,10 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
   },
   {
     mcpDescription:
-      "Free/read-only callable model catalog and effective image/video enhancement settings. Use image/video/music model keys as generate.model, image-edit keys as transform_media.model; voice uses voiceId. With type, return Studio credit estimate and organization balance; never charges, reprices or authorizes generation. Omitted/Auto modelKey leaves image/image-edit/video estimates auto; music quotes registry default. Voice/unsupported/missing/unpriced estimates: unavailable, credits null. Unreadable wallet: balance null; 0 means empty. MCP brandId selects settings scope; threaded Agent brandId must match its validated thread brand. With type voice, voices lists the organization's saved personal voices (id, name, provider, previewUrl, isBrandDefault) and hasConnectedAccount says whether a personal ElevenLabs account is connected; browse that account with get_assets type voice source account.",
+      "Free/read-only callable model catalog and effective image/video enhancement settings. Use image/video/music model keys as generate.model, image-edit keys as transform_media.model; voice uses voiceId. With type, return Studio credit estimate and organization balance; never charges, reprices or authorizes generation. Omitted/Auto modelKey: the router picks the model and the estimate prices it, returning modelKey and isAutoPick; image/video also need prompt, as the router ranks on it. Music quotes the registry default. Voice needs text and voiceId and is priced per character; billingMode byok means your own provider key pays and credits is 0. Unsupported/missing/unpriced estimates: unavailable with a reason, credits null. Unreadable wallet: balance null; 0 means empty. MCP brandId selects settings scope; threaded Agent brandId must match its validated thread brand. With type voice, voices lists the organization's saved personal voices (id, name, provider, previewUrl, isBrandDefault) and hasConnectedAccount says whether a personal ElevenLabs account is connected; browse that account with get_assets type voice source account.",
     name: 'get_generation_options',
     description:
-      "Read what generation can do right now, for free and without paid confirmation. models is always returned: this account's callable catalog. Pass an image, video or music models key as generate.model, and an image-edit key as transform_media.model. Voice rows are not generate.model; voice generation uses voiceId. settings is the effective image/video prompt enhancement with organization or brand overrides, always returned. cost is the Studio credit estimate and organization balance, only when type is given. Returns the same catalog estimate the Generate composer shows and the same Genfeed balance as the credits bar. Does not charge credits, change a price, or authorize a generation. Omit modelKey, or pass Auto, for image, image-edit and video estimate status auto. Music Auto quotes the registry music default. Voice, unsupported, missing or unpriced models return estimate status unavailable with credits null. balance is null when the wallet cannot be read; a numeric 0 is a real empty balance. Threaded Agent calls use the validated current thread brand; brandId must match it. In threadless MCP calls, brandId selects the brand scope for settings. With type voice, voices lists the organization's saved personal voices (id, name, provider, previewUrl, isBrandDefault) and hasConnectedAccount says whether a personal ElevenLabs account is connected; browse that account with get_assets type voice source account.",
+      "Read what generation can do right now, for free and without paid confirmation. models is always returned: this account's callable catalog. Pass an image, video or music models key as generate.model, and an image-edit key as transform_media.model. Voice rows are not generate.model; voice generation uses voiceId. settings is the effective image/video prompt enhancement with organization or brand overrides, always returned. cost is the Studio credit estimate and organization balance, only when type is given. Returns the same catalog estimate the Generate composer shows and the same Genfeed balance as the credits bar. Does not charge credits, change a price, or authorize a generation. Omit modelKey, or pass Auto, and the router picks the model this request would run on and the estimate prices that pick, returning its modelKey and isAutoPick true; image and video also need prompt, because the router ranks models on it (image-edit needs none). Music Auto quotes the registry music default. Voice is priced per character from text and voiceId, with the model the router picks for the voice; billingMode byok means the organization's own provider key pays, so credits is 0. Unsupported, missing or unpriced models return estimate status unavailable with a reason and credits null. balance is null when the wallet cannot be read; a numeric 0 is a real empty balance. Threaded Agent calls use the validated current thread brand; brandId must match it. In threadless MCP calls, brandId selects the brand scope for settings. With type voice, voices lists the organization's saved personal voices (id, name, provider, previewUrl, isBrandDefault) and hasConnectedAccount says whether a personal ElevenLabs account is connected; browse that account with get_assets type voice source account.",
     creditCost: 0,
     requiredRole: 'user',
     parameters: {
@@ -70,7 +70,22 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         modelKey: {
           type: 'string',
           description:
-            'Cost only. Exact models key for this type. Omit or pass Auto: image and video stay unpriced until a model is selected; music quotes the registry default. An unknown alias returns MODEL_UNAVAILABLE.',
+            'Cost only. Exact models key for this type. Omit or pass Auto: the router picks the model and the estimate prices it (image and video need prompt); music quotes the registry default. An unknown alias returns MODEL_UNAVAILABLE.',
+        },
+        prompt: {
+          type: 'string',
+          description:
+            'Cost only, image and video with Auto. The prompt the router picks the model from; ignored when modelKey is named.',
+        },
+        text: {
+          type: 'string',
+          description:
+            'Cost only, voice. The text to speak; speech is priced per character.',
+        },
+        voiceId: {
+          type: 'string',
+          description:
+            'Cost only, voice. The voice to speak with, as generate takes it.',
         },
         aspectRatio: { type: 'string', description: 'Cost only.' },
         resolution: { type: 'string', description: 'Cost only.' },
