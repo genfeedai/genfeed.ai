@@ -19,7 +19,7 @@ import {
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import Card from '@ui/card/Card';
-import MetricCard from '@ui/cards/metric-card/MetricCard';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';

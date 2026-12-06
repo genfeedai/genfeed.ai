@@ -8,7 +8,7 @@ import {
   ONBOARDING_JOURNEY_TOTAL_CREDITS,
 } from '@genfeedai/contracts/types';
 import Card from '@ui/card/Card';
-import MetricCard from '@ui/cards/metric-card/MetricCard';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import { SkeletonList } from '@ui/display/skeleton/skeleton';
 import { Badge } from '@ui/primitives/badge';

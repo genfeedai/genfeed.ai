@@ -9,13 +9,13 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { CardProps } from '@genfeedai/props/ui/ui.props';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
-import { Button } from '@ui/primitives/button';
+import { Button, type ButtonProps } from '@ui/primitives/button';
+import { focusRingClassName } from '@ui/primitives/focus-ring';
 import {
   CARD_SURFACE_BASE_CLASS,
   CARD_SURFACE_VARIANT_CLASSES,
 } from '@ui/styles/card-surface';
-import Image from 'next/image';
-import { createElement, memo } from 'react';
+import { createElement, memo, type ReactNode, type Ref } from 'react';
 
 const INTERACTIVE_VARIANT_CLASSES: Record<CardVariant, string> = {
   [CardVariant.DEFAULT]: 'hover:shadow-border-strong',
@@ -44,6 +44,10 @@ const GAP_CLASSES: Record<CardGap, string> = {
   [CardGap.LG]: 'gap-4',
 };
 
+function hasRenderableContent(node: ReactNode): boolean {
+  return node !== undefined && node !== null && node !== false;
+}
+
 const Card = memo(function Card({
   index = 0,
   variant = CardVariant.DEFAULT,
@@ -57,8 +61,6 @@ const Card = memo(function Card({
   children,
   actions,
   headerAction,
-  figure,
-  overlay,
   className,
   bodyClassName,
   icon,
@@ -75,41 +77,38 @@ const Card = memo(function Card({
   isPressed,
   loadingLabel,
   onClick,
-  onDescriptionClick,
   'data-testid': dataTestId,
   ref,
   ...surfaceProps
 }: CardProps) {
   // A static panel with a title puts the title and its action above the
-  // surface, like a collection section. Tiles (clickable, centered, artwork)
-  // and cards without a body keep their title in the surface, because there it
-  // is the thing the card shows.
-  const hasBody =
-    children !== undefined && children !== null && children !== false;
+  // surface, like a collection section. Tiles (clickable, centered) and cards
+  // without a body keep their title in the surface, because there it is the
+  // thing the card shows.
+  const hasBody = hasRenderableContent(children);
+  const hasLabel = hasRenderableContent(label);
+  const hasHeaderAction = hasRenderableContent(headerAction);
+  const hasIcon =
+    icon !== undefined && icon !== null && typeof icon !== 'boolean';
+  const hasActions = hasRenderableContent(actions);
   const hasOuterHeader =
     !isHeaderInside &&
-    Boolean(label || headerAction) &&
+    (hasLabel || hasHeaderAction) &&
     hasBody &&
     !onClick &&
     !isInteractive &&
-    !isCentered &&
-    !overlay &&
-    !figure;
-  const hasHeader = Boolean(icon || label || description || headerAction);
+    !isCentered;
+  const hasHeader =
+    hasIcon || hasLabel || Boolean(description) || hasHeaderAction;
   const hasInnerHeader = hasHeader && !hasOuterHeader;
 
   const cardClasses = cn(
     CARD_SURFACE_BASE_CLASS,
-    'text-left transition-[border-color,background-color] duration-150 ease-out',
-    // Overlay images clip to the radius. overflow-hidden on every card is a
-    // clipping ancestor for Radix popovers (model picker, select) and shrinks
-    // --radix-popover-content-available-height to the card interior.
-    overlay && 'overflow-hidden',
+    'text-left transition-[border-color,background-color,box-shadow] duration-150 ease-out',
     // With the header above the surface the wrapper is the anchor target.
     id && !hasOuterHeader && 'scroll-mt-20',
     CARD_SURFACE_VARIANT_CLASSES[variant],
-    figure && 'flex flex-row',
-    onClick && 'cursor-pointer',
+    onClick && !isDisabled && !isLoading && 'cursor-pointer',
     isDisabled && 'cursor-not-allowed opacity-60',
     (onClick || isInteractive) && INTERACTIVE_VARIANT_CLASSES[variant],
     isSelected && 'ring-1 ring-inset ring-primary/50',
@@ -121,19 +120,19 @@ const Card = memo(function Card({
 
   const cardHeaderContent = (
     <>
-      {icon && (
+      {hasIcon ? (
         <CardIcon
           icon={icon}
           className={iconWrapperClassName}
           iconClassName={iconClassName}
         />
-      )}
+      ) : null}
 
-      {(label || description || headerAction) && (
+      {(hasLabel || Boolean(description) || hasHeaderAction) && (
         <div className="min-w-0 flex-1">
-          {(label || headerAction) && (
+          {(hasLabel || hasHeaderAction) && (
             <div className="flex items-start justify-between gap-3">
-              {label ? (
+              {hasLabel ? (
                 <LabelTag
                   className={cn(
                     'min-w-0 text-sm font-semibold tracking-[-0.01em]',
@@ -142,27 +141,18 @@ const Card = memo(function Card({
                 >
                   {label}
                 </LabelTag>
-              ) : (
-                <span />
-              )}
-              {headerAction}
+              ) : null}
+              {hasHeaderAction ? (
+                <div className={cn('shrink-0', !hasLabel && 'ml-auto')}>
+                  {headerAction}
+                </div>
+              ) : null}
             </div>
           )}
           {description ? (
-            onDescriptionClick ? (
-              <Button
-                variant={ButtonVariant.UNSTYLED}
-                withWrapper={false}
-                className="mt-0.5 line-clamp-2 min-h-[2lh] w-full text-left text-xs leading-snug text-muted-foreground"
-                onClick={onDescriptionClick}
-              >
-                {description}
-              </Button>
-            ) : (
-              <p className="mt-0.5 line-clamp-2 min-h-[2lh] text-xs leading-snug text-muted-foreground">
-                {description}
-              </p>
-            )
+            <p className="mt-0.5 line-clamp-2 min-h-[2lh] text-xs leading-snug text-muted-foreground">
+              {description}
+            </p>
           ) : null}
         </div>
       )}
@@ -171,20 +161,6 @@ const Card = memo(function Card({
 
   const cardContent = (
     <>
-      {overlay && (
-        <figure className="absolute inset-0 z-0">
-          <Image
-            src={overlay}
-            alt=""
-            fill
-            sizes="100vw"
-            className="object-cover object-center outline-media"
-            priority
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-        </figure>
-      )}
-
       <div
         aria-hidden={isLoading || undefined}
         inert={isLoading || undefined}
@@ -198,14 +174,14 @@ const Card = memo(function Card({
         )}
       >
         {hasInnerHeader && (
-          <div className={cn('flex items-start gap-3', children && 'mb-1')}>
+          <div className={cn('flex items-start gap-3', hasBody && 'mb-1')}>
             {cardHeaderContent}
           </div>
         )}
 
         {children}
 
-        {actions && (
+        {hasActions && (
           <div className="flex items-center gap-2 border-t border-border pt-3">
             {actions}
           </div>
@@ -228,20 +204,29 @@ const Card = memo(function Card({
   );
 
   if (onClick) {
+    const {
+      'aria-label': ariaLabel,
+      'aria-busy': ariaBusy,
+      ...buttonSurfaceProps
+    } = surfaceProps;
     return (
       <Button
-        aria-label={
-          surfaceProps['aria-label'] ??
-          (typeof label === 'string' ? label : undefined)
-        }
+        {...(buttonSurfaceProps as Partial<ButtonProps>)}
+        ref={ref as Ref<HTMLButtonElement> | undefined}
+        ariaLabel={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
         aria-pressed={isPressed}
+        aria-busy={isLoading || ariaBusy || undefined}
         data-card-index={index}
         data-testid={dataTestId}
         id={id}
         onClick={onClick}
         isDisabled={isDisabled || isLoading}
-        aria-busy={isLoading || undefined}
-        className={cardClasses}
+        textTransform="none"
+        className={cn(
+          cardClasses,
+          focusRingClassName,
+          isLoading && !isDisabled && 'cursor-progress opacity-100',
+        )}
         type="button"
         variant={ButtonVariant.UNSTYLED}
         withWrapper={false}

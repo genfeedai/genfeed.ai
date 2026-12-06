@@ -26,7 +26,7 @@ export interface BrandCompletenessResult {
   incompleteFields: BrandCompletenessField[];
 }
 
-interface BrandForCompleteness {
+export interface BrandForCompleteness {
   id?: string;
   slug?: string;
   label?: string;

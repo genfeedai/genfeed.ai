@@ -7,11 +7,8 @@ import {
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Card from '@ui/card/Card';
+import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('next/image', () => ({
-  default: () => null,
-}));
 
 describe('Card', () => {
   it('can wrap a full title at the heading level required by its surface', () => {
@@ -25,6 +22,7 @@ describe('Card', () => {
     expect(heading).not.toHaveClass('truncate');
     expect(heading).toHaveClass('break-words');
   });
+
   it('renders compact surface styling by default', () => {
     render(<Card label="Surface">Body</Card>);
     const surface = screen.getByText('Body').parentElement;
@@ -124,23 +122,14 @@ describe('Card', () => {
     );
   });
 
-  it('opens extra detail from a two-line description', async () => {
-    const user = userEvent.setup();
-    const onDescriptionClick = vi.fn();
+  it('aligns headerAction without rendering an empty placeholder span when label is omitted', () => {
     render(
-      <Card
-        label="Daily Trends Digest"
-        description="Scan the latest social trends daily and email a curated digest."
-        onDescriptionClick={onDescriptionClick}
-      />,
+      <Card headerAction={<button type="button">Filter</button>}>Body</Card>,
     );
 
-    await user.click(
-      screen.getByRole('button', {
-        name: 'Scan the latest social trends daily and email a curated digest.',
-      }),
-    );
-    expect(onDescriptionClick).toHaveBeenCalledTimes(1);
+    const action = screen.getByRole('button', { name: 'Filter' });
+    expect(action.parentElement).toHaveClass('ml-auto', 'shrink-0');
+    expect(action.parentElement?.previousSibling).toBeNull();
   });
 
   it('preserves content and actions slots', () => {
@@ -150,21 +139,58 @@ describe('Card', () => {
     expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
   });
 
-  it('renders keyboard-accessible interactive semantics when onClick is provided', async () => {
+  it('renders keyboard-accessible interactive semantics with focus ring and natural casing', async () => {
     const user = userEvent.setup();
     const activateCard = vi.fn();
-    render(<Card label="Interactive" onClick={activateCard} />);
+    render(
+      <Card label="Interactive" onClick={activateCard}>
+        Lowercase prose stays natural.
+      </Card>,
+    );
 
     const interactiveSurface = screen.getByRole('button', {
       name: 'Interactive',
     });
 
-    expect(interactiveSurface).toHaveClass('hover:shadow-border-strong');
+    expect(interactiveSurface).toHaveClass(
+      'hover:shadow-border-strong',
+      'transition-[border-color,background-color,box-shadow]',
+      'normal-case',
+      'focus-visible:ring-2',
+      'focus-visible:ring-ring',
+    );
+    expect(interactiveSurface).not.toHaveClass('capitalize');
+
     interactiveSurface.focus();
     await user.keyboard('{Enter}');
     await user.keyboard(' ');
 
     expect(activateCard).toHaveBeenCalledTimes(2);
+  });
+
+  it('forwards ref and surface attributes on clickable cards', () => {
+    const ref = createRef<HTMLElement>();
+    render(
+      <Card
+        ref={ref}
+        aria-current="step"
+        aria-describedby="card-hint"
+        aria-label="Custom accessible name"
+        label="Visual title"
+        style={{ minHeight: '96px' }}
+        onClick={() => undefined}
+      >
+        Body
+      </Card>,
+    );
+
+    const button = screen.getByRole('button', {
+      name: 'Custom accessible name',
+    });
+    expect(ref.current).toBe(button);
+    expect(button).toHaveAttribute('aria-current', 'step');
+    expect(button).toHaveAttribute('aria-describedby', 'card-hint');
+    expect(button).toHaveStyle({ minHeight: '96px' });
   });
 
   it('supports disabled interactive cards without firing their action', async () => {
@@ -185,12 +211,25 @@ describe('Card', () => {
     expect(activateCard).not.toHaveBeenCalled();
   });
 
+  it('keeps a loading clickable card full-opacity while disabling clicks', () => {
+    render(
+      <Card isLoading label="Results" onClick={() => undefined}>
+        Body
+      </Card>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Results' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).toHaveClass('opacity-100', 'cursor-progress');
+  });
+
   it('exposes stable ordering metadata when index is provided', () => {
     const { container } = render(<Card index={3}>Body</Card>);
     expect(container.firstChild).toHaveAttribute('data-card-index', '3');
   });
 
-  it('does not clip overlay menus unless an overlay image needs it', () => {
+  it('does not clip overlay menus with overflow-hidden', () => {
     const { container, rerender } = render(<Card label="Surface">Body</Card>);
 
     expect(container.firstChild).not.toHaveClass('overflow-hidden');
@@ -206,16 +245,6 @@ describe('Card', () => {
     expect(container.firstChild).toHaveAttribute('id', 'chat-defaults');
     expect(container.firstChild).toHaveClass('scroll-mt-20');
     expect(container.firstChild).not.toHaveClass('overflow-hidden');
-  });
-
-  it('clips overlay artwork to the card radius', () => {
-    const { container } = render(
-      <Card overlay="/cover.png" label="Cover">
-        Body
-      </Card>,
-    );
-
-    expect(container.firstChild).toHaveClass('overflow-hidden');
   });
 
   it('announces the toggle state of a clickable card', () => {
