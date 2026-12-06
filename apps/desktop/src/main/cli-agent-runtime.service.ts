@@ -31,6 +31,7 @@ import {
   removeStaleClaudeMcpConfigs,
   writeClaudeMcpConfig,
 } from './cli-agent-args.util';
+import { buildCliAgentLaunchEnvironment } from './cli-agent-launch-environment.util';
 import {
   buildDesktopCliAgentPageContextPrompt,
   parseDesktopCliAgentPageContext,
@@ -52,9 +53,7 @@ import {
   type CliAgentStreamParser,
   createCliAgentStreamParser,
 } from './cli-agent-stream-parser';
-import { buildDesktopToolPath } from './local-tools.util';
 import {
-  buildWorkspaceAgentEnvironment,
   buildWorkspaceAgentPromptRule,
   buildWorkspaceAgentSettings,
   isWorkspaceAgentPlatformSupported,
@@ -553,79 +552,12 @@ export class DesktopCliAgentRuntimeService {
       this.workspaceDirPrepared = true;
     }
 
-    // A workspace session hands its environment to shell commands, so it gets
-    // an allowlist, not a copy of ours.
-    const environment: NodeJS.ProcessEnv = {
-      ...process.env,
-      PATH: buildDesktopToolPath(),
-    };
-    if (params.workspaceFolder) {
-      const allowed = buildWorkspaceAgentEnvironment(
-        process.env,
-        buildDesktopToolPath(),
-      );
-      for (const key of Object.keys(environment)) {
-        if (!(key in allowed)) {
-          delete environment[key];
-        }
-      }
-      Object.assign(environment, allowed);
-    }
-    delete environment.ELECTRON_RUN_AS_NODE;
-    delete environment[GENFEED_MCP_TOKEN_ENV_VAR];
-
-    let mcpConfig: ClaudeMcpConfigFile | null = null;
-    let args: string[];
-    let stdinText: string;
-    // The page is read per turn, so a resumed session still sees the page the
-    // user is on now, not the one it started on.
-    const pageContextPrompt = buildDesktopCliAgentPageContextPrompt(
-      request.pageContext,
-    );
-
-    if (runtime.provider === 'claude') {
-      mcpConfig = await writeClaudeMcpConfig({
-        directory: this.mcpConfigDir,
-        localTurn: { threadId: params.threadId, turnId: request.turnId },
-        mcpEndpoint,
-        token: params.token,
-        turnId: request.turnId,
-      });
-      args = buildClaudeCliArgs({
-        mcpConfigPath: mcpConfig.path,
-        model: request.model,
-        resumeSessionId: params.resumeSessionId,
-        systemPrompt: pageContextPrompt
-          ? `${params.systemPrompt}\n\n${pageContextPrompt}`
-          : params.systemPrompt,
-        ...(params.workspaceFolder
-          ? {
-              workspaceSettings: buildWorkspaceAgentSettings({
-                folder: params.workspaceFolder,
-                homeDir: this.options.homeDir,
-              }),
-            }
-          : {}),
-      });
-      stdinText = request.prompt;
-    } else {
-      environment[GENFEED_MCP_TOKEN_ENV_VAR] = params.token;
-      args = buildCodexCliArgs({
-        localTurn: { threadId: params.threadId, turnId: request.turnId },
-        mcpEndpoint,
-        model: request.model,
-        resumeSessionId: params.resumeSessionId,
-      });
-      // Codex has no append-system-prompt flag; the instructions open the
-      // session and persist across `codex exec resume`. The page block is
-      // per turn, so it leads every message instead.
-      const instructions = params.resumeSessionId
-        ? pageContextPrompt
-        : [params.systemPrompt, pageContextPrompt].filter(Boolean).join('\n\n');
-      stdinText = instructions
-        ? `${instructions}\n\n---\n\n${request.prompt}`
-        : request.prompt;
-    }
+    const environment = buildCliAgentLaunchEnvironment(params.workspaceFolder);
+    const { args, mcpConfig, stdinText } = await this.buildLaunchInput({
+      environment,
+      mcpEndpoint,
+      params,
+    });
 
     if (params.isCancelled()) {
       await mcpConfig?.cleanup().catch(() => undefined);
@@ -685,6 +617,81 @@ export class DesktopCliAgentRuntimeService {
     this.touchIdleTimer(turn);
 
     this.wireChildProcess(turn, stdinText);
+  }
+
+  /** The command line and the first message of one turn, per runtime. */
+  private async buildLaunchInput(input: {
+    environment: NodeJS.ProcessEnv;
+    mcpEndpoint: string;
+    params: {
+      request: IDesktopCliAgentTurnRequest;
+      resumeSessionId: string | null;
+      runtime: DesktopCliAgentRuntimeDefinition;
+      systemPrompt: string;
+      threadId: string;
+      token: string;
+      workspaceFolder: string | null;
+    };
+  }): Promise<{
+    args: string[];
+    mcpConfig: ClaudeMcpConfigFile | null;
+    stdinText: string;
+  }> {
+    const { environment, mcpEndpoint, params } = input;
+    const { request, runtime } = params;
+    // The page is read per turn, so a resumed session still sees the page the
+    // user is on now, not the one it started on.
+    const pageContextPrompt = buildDesktopCliAgentPageContextPrompt(
+      request.pageContext,
+    );
+
+    if (runtime.provider === 'claude') {
+      const mcpConfig = await writeClaudeMcpConfig({
+        directory: this.mcpConfigDir,
+        localTurn: { threadId: params.threadId, turnId: request.turnId },
+        mcpEndpoint,
+        token: params.token,
+        turnId: request.turnId,
+      });
+      const args = buildClaudeCliArgs({
+        mcpConfigPath: mcpConfig.path,
+        model: request.model,
+        resumeSessionId: params.resumeSessionId,
+        systemPrompt: pageContextPrompt
+          ? `${params.systemPrompt}\n\n${pageContextPrompt}`
+          : params.systemPrompt,
+        ...(params.workspaceFolder
+          ? {
+              workspaceSettings: buildWorkspaceAgentSettings({
+                folder: params.workspaceFolder,
+                homeDir: this.options.homeDir,
+              }),
+            }
+          : {}),
+      });
+      return { args, mcpConfig, stdinText: request.prompt };
+    }
+
+    environment[GENFEED_MCP_TOKEN_ENV_VAR] = params.token;
+    const args = buildCodexCliArgs({
+      localTurn: { threadId: params.threadId, turnId: request.turnId },
+      mcpEndpoint,
+      model: request.model,
+      resumeSessionId: params.resumeSessionId,
+    });
+    // Codex has no append-system-prompt flag; the instructions open the
+    // session and persist across `codex exec resume`. The page block is
+    // per turn, so it leads every message instead.
+    const instructions = params.resumeSessionId
+      ? pageContextPrompt
+      : [params.systemPrompt, pageContextPrompt].filter(Boolean).join('\n\n');
+    return {
+      args,
+      mcpConfig: null,
+      stdinText: instructions
+        ? `${instructions}\n\n---\n\n${request.prompt}`
+        : request.prompt,
+    };
   }
 
   private wireChildProcess(turn: ActiveCliTurn, stdinText: string): void {

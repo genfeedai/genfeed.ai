@@ -853,6 +853,106 @@ export interface AgentStudioProjectCardAction
   projectState: AgentStudioProjectState;
 }
 
+/** One post on a `what_worked_card`: the brand's own, or an outlier in its niche. */
+export interface AgentWhatWorkedItem {
+  /** Whole-number average watch time. Absent when the platform gave none. */
+  averageWatchSeconds?: number;
+  id: string;
+  /** Finished media of the brand's own post; the card asks for a preview grant. */
+  media?: AgentStudioProjectPreviewMedia;
+  /** How many times its creator's typical post; outliers only. */
+  multiple?: number;
+  platform: string;
+  postedAt?: string;
+  saves?: number;
+  source: 'own' | 'outlier';
+  title: string;
+  /** Link to the post on its platform. */
+  url?: string;
+  views: number;
+}
+
+/**
+ * What worked for this brand: its own best posts for a format over a period,
+ * with their numbers, and the strongest outliers in its niche. Each row's
+ * "Use as reference" sends a prompt back to the thread. With nothing to show the
+ * card says so and offers to carry on without a reference.
+ */
+export interface AgentWhatWorkedCardAction
+  extends AgentUiActionBase<'what_worked_card'> {
+  format?: 'image' | 'video';
+  items: AgentWhatWorkedItem[];
+  periodDays: number;
+  platform?: string;
+}
+
+/** One scene of a brief: what it shows and for how long. */
+export interface AgentBriefScene {
+  description?: string;
+  durationSeconds?: number;
+  id: string;
+  title: string;
+}
+
+/**
+ * The brief shown before anything generates: the hook, the scenes with their
+ * timing, the length, the format, the reference if there is one and the rules
+ * the brand kit sets. Its three buttons send prompts back to the thread:
+ * generate versions, generate one, edit the brief. Nothing is generated until
+ * one of the generate buttons is pressed, and the card quotes no price.
+ */
+export interface AgentBriefCardAction extends AgentUiActionBase<'brief_card'> {
+  aspect?: string;
+  brandRules: string[];
+  briefId: string;
+  format: 'video' | 'image';
+  hook: string;
+  /** The brand kit revision the rules come from. Absent when the brand has no approved kit. */
+  kitRevision?: number;
+  lengthSeconds?: number;
+  reference?: { id: string; source: 'own' | 'outlier'; title?: string };
+  scenes: AgentBriefScene[];
+  versionCount: number;
+}
+
+/** Why a version is on brand, read from its generation receipt. */
+export interface AgentVersionOnBrand {
+  /** How the brand was applied: an approved kit, a provisional one or none. */
+  brandMode?: string;
+  kitRevision?: number;
+  /** The rules or packs that were applied. */
+  rulesApplied: string[];
+  /** The reference the version was made from, when there was one. */
+  referenceId?: string;
+}
+
+/** One tile of the versions card: a version with its own progress. */
+export interface AgentVersionTile {
+  assetId: string;
+  assetKind: 'video' | 'image';
+  id: string;
+  label: string;
+  onBrand?: AgentVersionOnBrand;
+  /** Why the tile failed, in words the person can act on. */
+  reason?: string;
+  round: number;
+  status: 'processing' | 'ready' | 'failed';
+  /** Playable or viewable address once the version is ready. */
+  url?: string;
+}
+
+/**
+ * The versions of a brief, one tile each. Each tile reconciles its own asset
+ * until it is ready, shows a preview and carries the follow-up buttons of a
+ * result card. "Generate more" adds a round to this card.
+ */
+export interface AgentVersionsCardAction
+  extends AgentUiActionBase<'versions_card'> {
+  briefId: string;
+  rounds: number;
+  versions: AgentVersionTile[];
+}
+
 export interface AgentBrandCreateCardAction
   extends AgentUiActionBase<'brand_create_card'> {
   brandDescription?: string;
@@ -1049,6 +1149,9 @@ export type AgentUiAction =
   | AgentCreditsBalanceCardAction
   | AgentStudioHandoffCardAction
   | AgentStudioProjectCardAction
+  | AgentWhatWorkedCardAction
+  | AgentBriefCardAction
+  | AgentVersionsCardAction
   | AgentBrandCreateCardAction
   | AgentBrandIdentityConfirmationCardAction
   | AgentWorkflowExecuteCardAction
