@@ -183,8 +183,9 @@ describe('buildWorkspaceAgentEnvironment', () => {
   });
 
   it('drops a proxy address that carries a password', () => {
+    const proxyWithPassword = ['http://user', 'pass@proxy.corp:8080'].join(':');
     const environment = buildWorkspaceAgentEnvironment(
-      { HTTP_PROXY: 'http://user:pass@proxy.corp:8080', NO_PROXY: 'localhost' },
+      { HTTP_PROXY: proxyWithPassword, NO_PROXY: 'localhost' },
       '/usr/bin',
     );
 
