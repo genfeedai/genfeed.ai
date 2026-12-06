@@ -742,6 +742,11 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/automation/runs', scopes: ['brand'], help: 'automationRuns' },
       { path: '/automation/runs/:id', scopes: ['brand'], title: 'Run' },
       {
+        path: '/automation/scheduled',
+        scopes: ['brand'],
+        help: 'automationScheduled',
+      },
+      {
         path: '/automation/campaigns',
         scopes: ['brand'],
         title: 'Programs',

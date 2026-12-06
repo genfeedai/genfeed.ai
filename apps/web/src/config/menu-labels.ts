@@ -32,6 +32,7 @@ const MENU_LABEL_KEYS: Readonly<Record<string, string>> = {
   Agent: 'agent',
   Programs: 'programs',
   Runs: 'runs',
+  Scheduled: 'scheduled',
   Workflows: 'workflows',
   'Genfeed API keys': 'genfeedApiKeys',
   'Provider keys': 'providerKeys',

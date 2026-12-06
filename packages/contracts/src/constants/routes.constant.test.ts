@@ -132,6 +132,10 @@ describe('routes.constant', () => {
     expect(APP_ROUTES.PUBLISHING).not.toHaveProperty('OUTREACH_CAMPAIGNS_NEW');
   });
 
+  it('lists everything on a schedule under Automation', () => {
+    expect(APP_ROUTES.AUTOMATION.SCHEDULED).toBe('/automation/scheduled');
+  });
+
   it('nests agent detail under the agents list', () => {
     expect(APP_ROUTES.AUTOMATION.AGENTS).toBe('/automation/agents');
     expect(APP_ROUTES.AUTOMATION).not.toHaveProperty('TEMPLATES');

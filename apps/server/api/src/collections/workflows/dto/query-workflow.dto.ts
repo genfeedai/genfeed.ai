@@ -85,6 +85,22 @@ export class WorkflowQueryDto extends BaseQueryDto {
   })
   readonly includeSystem?: boolean;
 
+  @IsBoolean()
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === 'true' || value === true
+      ? true
+      : value === 'false' || value === false
+        ? false
+        : value,
+  )
+  @ApiProperty({
+    description:
+      'When true, return only workflows that have a recurring schedule set (enabled or paused). Feeds the Automation Scheduled page.',
+    required: false,
+  })
+  readonly scheduled?: boolean;
+
   @IsOptional()
   @IsIn(['system-catalog'])
   @ApiProperty({

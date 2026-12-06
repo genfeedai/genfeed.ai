@@ -31,6 +31,10 @@
     "title": "Exécutions",
     "body": "Chaque exécution de workflow avec son statut, sa durée et ses crédits. Ouvrez une exécution pour inspecter chaque nœud et sa sortie."
   },
+  "automationScheduled": {
+    "title": "Planifié",
+    "body": "Tout ce qui s'exécute selon un calendrier : workflows avec une cadence et vos agents. Voyez chaque prochaine exécution, lancez-en une maintenant, mettez en pause ou reprenez, ou modifiez son calendrier."
+  },
   "automationAgents": {
     "title": "Agents",
     "body": "Des rôles d’agent que vous pouvez activer pour le contenu, l’engagement et le support. Ouvrez un agent pour définir sa planification, son budget et son autonomie."

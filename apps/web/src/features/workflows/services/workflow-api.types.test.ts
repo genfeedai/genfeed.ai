@@ -263,6 +263,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
     'id',
     'isScheduleEnabled',
     'label',
+    'lastExecutedAt',
     'lifecycle',
     'metadata',
     'nextRunAt',
@@ -292,7 +293,7 @@ const PUBLIC_WORKFLOW_API_CONTRACT_KEYS: Record<
     'timezone',
     'version',
   ],
-  WorkflowUsageSummary: ['executionCount', 'lastExecutedAt'],
+  WorkflowUsageSummary: ['executionCount'],
 };
 
 const CONTRACT_OWNER_PATH = path.join(

@@ -157,6 +157,49 @@ describe('WorkflowCrudController', () => {
       ]);
     });
 
+    it('should list only workflows with a schedule when query.scheduled is true', async () => {
+      mockWorkflowsService.findAll.mockResolvedValue({
+        docs: [],
+        totalDocs: 0,
+      });
+
+      await controller.findAll(
+        mockRequest,
+        mockUser,
+        tenantReadQuery(WorkflowQueryDto, { scheduled: true }),
+      );
+
+      const [aggregateArg] =
+        mockWorkflowsService.findAll.mock.calls[
+          mockWorkflowsService.findAll.mock.calls.length - 1
+        ];
+      expect(aggregateArg.where.AND).toEqual(
+        expect.arrayContaining([
+          { schedule: { not: null } },
+          { schedule: { not: '' } },
+        ]),
+      );
+    });
+
+    it('should not filter on schedule when query.scheduled is absent', async () => {
+      mockWorkflowsService.findAll.mockResolvedValue({
+        docs: [],
+        totalDocs: 0,
+      });
+
+      await controller.findAll(
+        mockRequest,
+        mockUser,
+        tenantReadQuery(WorkflowQueryDto, {}),
+      );
+
+      const [aggregateArg] =
+        mockWorkflowsService.findAll.mock.calls[
+          mockWorkflowsService.findAll.mock.calls.length - 1
+        ];
+      expect(JSON.stringify(aggregateArg.where)).not.toContain('schedule');
+    });
+
     it('should widen the where clause when query.referencable is truthy', async () => {
       mockWorkflowsService.findAll.mockResolvedValue({
         docs: [],

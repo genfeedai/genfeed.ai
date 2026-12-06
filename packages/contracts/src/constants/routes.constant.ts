@@ -150,6 +150,8 @@ export const APP_ROUTES = {
     OVERVIEW: '/automation/overview',
     ROOT: '/automation',
     RUNS: '/automation/runs',
+    /** Everything that runs on a schedule: workflows, agents and conversations. */
+    SCHEDULED: '/automation/scheduled',
     /**
      * Agent Programs (budget/quota wrappers around strategies).
      * UI label is "Programs"; path kept for deep-link stability.

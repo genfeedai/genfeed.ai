@@ -31,6 +31,10 @@
     "title": "Ejecuciones",
     "body": "Cada ejecución de un flujo de trabajo con su estado, duración y créditos. Abre una ejecución para inspeccionar cada nodo y su salida."
   },
+  "automationScheduled": {
+    "title": "Programado",
+    "body": "Todo lo que se ejecuta con un horario: flujos de trabajo con cadencia y tus agentes. Consulta cada próxima ejecución, lanza una ahora, pausa o reanuda, o edita su horario."
+  },
   "automationAgents": {
     "title": "Agentes",
     "body": "Roles de agente que puedes activar para contenido, interacción y soporte. Abre un agente para definir su programación, su presupuesto y su autonomía."
