@@ -55,7 +55,10 @@ export function parseDesktopThreadLink(rawUrl: string): string | null {
 
 export const DESKTOP_IPC_CHANNELS = {
   agentRuntimeCancelTurn: 'desktop:agentRuntime:cancelTurn',
+  agentRuntimeChooseWorkspaceFolder:
+    'desktop:agentRuntime:chooseWorkspaceFolder',
   agentRuntimeEvent: 'desktop:agentRuntime:event',
+  agentRuntimeRevealWorkspacePath: 'desktop:agentRuntime:revealWorkspacePath',
   agentRuntimeStartTurn: 'desktop:agentRuntime:startTurn',
   appBootstrap: 'desktop:app:bootstrap',
   appRuntimeContext: 'desktop:app:runtimeContext',
@@ -706,9 +709,21 @@ export interface IDesktopEditingToolsReadiness {
 export interface IGenfeedDesktopBridge {
   agentRuntime: {
     cancelTurn: (turnId: string) => Promise<void>;
+    /**
+     * Native folder picker. Resolves to the folder's real path, or null when
+     * the user cancels; rejects for a folder an agent may not work in (home,
+     * a credential folder, ...). Choosing does not approve the folder: the
+     * first turn in it asks for a native confirmation.
+     */
+    chooseWorkspaceFolder: () => Promise<string | null>;
     onEvent: (
       callback: (event: IDesktopCliAgentTurnEvent) => void,
     ) => () => void;
+    /**
+     * Shows a file a workspace turn made in the file manager. Refused for
+     * anything outside a folder the user has approved.
+     */
+    revealWorkspacePath: (filePath: string) => Promise<void>;
     startTurn: (
       request: IDesktopCliAgentTurnRequest,
     ) => Promise<IDesktopCliAgentTurnHandle>;

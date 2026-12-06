@@ -158,6 +158,36 @@ export function resolveWorkspaceAgentFolder(
 }
 
 /**
+ * A file a workspace turn made, as a real path inside one of the approved
+ * folders. Refused for anything else, including a link that leads out.
+ */
+export function resolveWorkspaceAgentPath(
+  value: unknown,
+  approvedFolders: readonly string[],
+): string {
+  if (
+    typeof value !== 'string' ||
+    !path.isAbsolute(value) ||
+    value.includes('\0')
+  ) {
+    throw new WorkspaceAgentError('That is not a path in a project folder.');
+  }
+
+  let real: string;
+  try {
+    real = fs.realpathSync(value);
+  } catch {
+    throw new WorkspaceAgentError('That file no longer exists.');
+  }
+
+  if (!approvedFolders.some((folder) => isSameOrInside(real, folder))) {
+    throw new WorkspaceAgentError('That is not in an approved project folder.');
+  }
+
+  return real;
+}
+
+/**
  * Claude Code settings for a workspace session. They are passed on the
  * command line with every other settings source switched off, so a project
  * folder cannot bring its own hooks or permission rules, and a user setting
@@ -232,6 +262,7 @@ export function buildWorkspaceAgentPromptRule(
   return [
     `You can run shell commands in one project folder on this computer: ${context.folder}.`,
     'Work only inside it, and use it for files you read, edit, or create. Writes outside it fail (apart from temporary files), and reads of the home folder outside it fail. Do not try to get around these limits, and tell the user plainly when a task needs something outside the folder.',
+    'Give every shell command a short description of what it does, in plain words. When you finish a file the user will want, such as an exported video, name its full path in your reply.',
     `Use the \`${GENFEED_MCP_SERVER_NAME}\` MCP tools for Genfeed itself; do not look for Genfeed keys or settings on this computer.`,
   ].join(' ');
 }

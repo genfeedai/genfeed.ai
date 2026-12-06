@@ -643,5 +643,52 @@
     "play": "Reproducir clip {number}",
     "progress": "Progreso de {app}",
     "view": "Ver imagen {number}"
+  },
+  "workspaceFolder": {
+    "none": "Carpeta del proyecto",
+    "chooseTooltip": "Deja que el agente trabaje en una carpeta de este ordenador",
+    "tooltip": "Los archivos del agente se guardan aquí",
+    "choose": "Elegir carpeta…",
+    "clear": "No usar una carpeta",
+    "ariaLabel": "Carpeta del proyecto {folder}",
+    "noneAriaLabel": "Elegir una carpeta del proyecto"
+  },
+  "toolsStatus": {
+    "button": "Herramientas",
+    "tooltipOk": "Herramientas de este ordenador: todas listas",
+    "tooltipMissing": "Herramientas de este ordenador: faltan {count}",
+    "ariaLabelOk": "Herramientas de este ordenador",
+    "ariaLabelMissing": "Herramientas de este ordenador, faltan {count}",
+    "title": "Herramientas de este ordenador",
+    "descriptionOk": "El agente las usa para terminar vídeos aquí. Todas están listas.",
+    "descriptionMissing": "El agente las usa para terminar vídeos aquí. {count, plural, one {Falta una.} other {Faltan #.}}",
+    "ready": "Lista",
+    "missing": "Falta",
+    "tooOld": "Hay que actualizar",
+    "copy": "Copiar comando",
+    "copied": "Copiado",
+    "checkAgain": "Comprobar de nuevo",
+    "loading": "Comprobando herramientas…",
+    "unavailable": "No se pudieron comprobar las herramientas.",
+    "use": {
+      "browser": "Renderizar gráficos animados",
+      "bun": "Ejecutar scripts",
+      "ffmpeg": "Cortar, subtitular y exportar vídeo",
+      "ffprobe": "Leer duración y tamaño del vídeo",
+      "genfeed-cli": "Biblioteca, borradores y programación",
+      "python": "Ejecutar scripts",
+      "speech-to-text": "Subtítulos a partir del audio",
+      "yt-dlp": "Traer un vídeo de referencia desde un enlace"
+    }
+  },
+  "localRunCard": {
+    "title": "En este ordenador",
+    "waiting": "En curso",
+    "failed": "Falló",
+    "done": "Hecho",
+    "showInFolder": "Mostrar en la carpeta",
+    "outputLabel": "Archivo de salida",
+    "stepsLabel": "Pasos ejecutados en este ordenador",
+    "revealFailed": "No se pudo mostrar ese archivo."
   }
 }
