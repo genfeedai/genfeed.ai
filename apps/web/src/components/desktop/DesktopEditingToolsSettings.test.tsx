@@ -102,6 +102,11 @@ describe('DesktopEditingToolsSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
 
     await waitFor(() => expect(detectEditingTools).toHaveBeenCalledTimes(2));
+    // The first look may reuse this launch's result; pressing the button never does.
+    expect(detectEditingTools.mock.calls.map(([force]) => force)).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it('reports a failed check', async () => {
