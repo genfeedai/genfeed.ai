@@ -65,7 +65,7 @@ interface VoyagerRunResult {
 }
 
 /**
- * Voyager media API (https://docs.voyager.so/api), BYOK only. Voyager's terms
+ * Voyager media API (its jobs endpoints), BYOK only. Voyager's terms
  * forbid reselling access without written permission, so every call carries
  * the organization's own key and nothing here reads a platform key.
  */

@@ -211,7 +211,7 @@ const BYOK_PROVIDER_LABELS: Record<
   },
   [ByokProvider.VOYAGER]: {
     description: '',
-    docsUrl: 'https://docs.voyager.so/api/authentication',
+    docsUrl: 'https://api.voyager.so/v1/openapi.json',
     label: 'Voyager',
   },
 };
