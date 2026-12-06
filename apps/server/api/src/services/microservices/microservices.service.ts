@@ -231,7 +231,16 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
     }
   }
 
-  async checkServiceHealth(name: string, url: string): Promise<ServiceHealth> {
+  /**
+   * `failureLevel` is how a failed check is logged. Boot verification retries,
+   * so a peer that is still starting is a warning there; any other caller
+   * means a peer that was expected to answer.
+   */
+  async checkServiceHealth(
+    name: string,
+    url: string,
+    failureLevel: 'error' | 'warn' = 'error',
+  ): Promise<ServiceHealth> {
     const startTime = Date.now();
     const healthUrl = `${url}/v1/health`;
 
@@ -276,7 +285,7 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
         statusText: err?.response?.statusText,
       };
 
-      this.loggerService.error(
+      this.loggerService[failureLevel](
         `${this.constructorName} checkServiceHealth: ${name} is unhealthy at ${healthUrl} (${responseTime}ms)`,
         errorDetails,
       );
@@ -349,10 +358,12 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
     };
   }
 
-  async checkAllServices(): Promise<ServiceHealth[]> {
+  async checkAllServices(
+    failureLevel: 'error' | 'warn' = 'error',
+  ): Promise<ServiceHealth[]> {
     const healthChecks = await Promise.all(
       Array.from(this.servicesConfig.entries()).map(([name, config]) =>
-        this.checkServiceHealth(name, config.url),
+        this.checkServiceHealth(name, config.url, failureLevel),
       ),
     );
 
@@ -402,7 +413,9 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
     const baseDelay = 2000; // 2 seconds
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      const healthChecks = await this.checkAllServices();
+      // A peer that is still starting is expected during a rollout; the last
+      // attempt reports the outcome as one warning below.
+      const healthChecks = await this.checkAllServices('warn');
       const unhealthyServices = healthChecks.filter(
         (service) => service.status === 'unhealthy',
       );
@@ -416,7 +429,7 @@ export class MicroservicesService implements OnModuleInit, HealthContributor {
 
       // Log detailed information about each unhealthy service
       unhealthyServices.forEach((service) => {
-        this.loggerService.error(
+        this.loggerService.warn(
           `${url} Unhealthy service details: ${service.name} at ${service.url}`,
           {
             attempt,

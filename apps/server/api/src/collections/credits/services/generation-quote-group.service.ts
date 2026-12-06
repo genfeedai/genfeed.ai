@@ -20,6 +20,7 @@ import {
 } from '@api/helpers/utils/credits/persist-unsubmitted-crun-abort.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import {
   ActivitySource,
   CreditReservationStatus,
@@ -568,11 +569,16 @@ export class GenerationQuoteGroupService {
             await this.settleGroup(hold.id, hold.organizationId);
           count += 1;
         } catch (error: unknown) {
-          this.logger.error(
-            'Generation quote group reconciliation failed',
-            error,
-            { reservationId: hold.id, organizationId: hold.organizationId },
-          );
+          // A database that could not start a transaction in time (a busy
+          // pool, a serialization abort) says nothing about this hold: the
+          // next sweep reads it again.
+          const log = isTransientDatabaseFailure(error)
+            ? this.logger.warn.bind(this.logger)
+            : this.logger.error.bind(this.logger);
+          log('Generation quote group reconciliation failed', error, {
+            reservationId: hold.id,
+            organizationId: hold.organizationId,
+          });
         }
       }
       if (holds.length < 200) break;

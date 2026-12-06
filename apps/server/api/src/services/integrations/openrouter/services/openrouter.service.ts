@@ -87,6 +87,11 @@ function parseRawProviderError(value: unknown): UnknownRecord | undefined {
   }
 }
 
+/** Provider answers that are a condition of the call, not a fault of ours. */
+const HANDLED_PROVIDER_CLIENT_STATUSES: ReadonlySet<number> = new Set([
+  400, 403, 404, 410, 422, 429,
+]);
+
 @Traced()
 @Injectable()
 export class OpenRouterService {
@@ -191,6 +196,25 @@ export class OpenRouterService {
   }
 
   /**
+   * A request the provider refused as a client error (a bad argument for the
+   * model, a model with no endpoint under the account's data policy, a rate
+   * limit) is a condition of that call, and the caller still gets the error to
+   * handle. The same statuses are not reported when an axios error carries them
+   * (see `buildLoggedErrorReport`); this error is flattened first, so it says
+   * so here. 401, 402 and 5xx stay errors: a revoked key, spent credits and a
+   * provider outage are ours to see.
+   */
+  private logRequestFailure(message: string, error: unknown): void {
+    const details = this.getSafeErrorDetails(error);
+    const status = details.status ?? details.transportStatus;
+    if (status !== undefined && HANDLED_PROVIDER_CLIENT_STATUSES.has(status)) {
+      this.loggerService.warn(message, details);
+      return;
+    }
+    this.loggerService.error(message, details);
+  }
+
+  /**
    * Some models (e.g. the Gemini product-text fallback) reject
    * `reasoning.enabled: false` with a 400 "Reasoning is mandatory". Callers that
    * only want a short answer ask for no reasoning; when the model refuses, retry
@@ -254,9 +278,9 @@ export class OpenRouterService {
 
       return await this.attachExactUsageCost(data, apiKey);
     } catch (error: unknown) {
-      this.loggerService.error(
+      this.logRequestFailure(
         `${this.constructorName}.chatCompletion failed`,
-        this.getSafeErrorDetails(error),
+        error,
       );
       throw error;
     }
@@ -272,9 +296,9 @@ export class OpenRouterService {
     try {
       response = await this.postChatCompletion<unknown>(params, apiKey);
     } catch (error: unknown) {
-      this.loggerService.error(
+      this.logRequestFailure(
         `${this.constructorName}.chatCompletionWithEvidence failed`,
-        this.getSafeErrorDetails(error),
+        error,
       );
       throw error;
     }
