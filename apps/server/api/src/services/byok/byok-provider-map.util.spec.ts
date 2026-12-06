@@ -54,9 +54,6 @@ describe('byok-provider-map.util', () => {
   });
 
   it('routes voyager/ models through the org Voyager key, never a platform route', () => {
-    expect(modelProviderToByokProvider(ModelProvider.VOYAGER)).toBe(
-      ByokProvider.VOYAGER,
-    );
     expect(resolveModelByokProvider('voyager/seedance-2-0')).toBe(
       ByokProvider.VOYAGER,
     );

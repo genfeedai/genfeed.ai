@@ -17,8 +17,6 @@ export enum ModelProvider {
   BFL = 'bfl',
   RUNWAY = 'runway',
   OPENAI = 'openai',
-  /** Direct integration — Voyager's media API; runs only on the org's own key. */
-  VOYAGER = 'voyager',
 }
 
 /**

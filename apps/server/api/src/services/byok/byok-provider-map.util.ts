@@ -68,11 +68,11 @@ export const BYOK_MODEL_ROUTES: readonly ByokModelRoute[] = [
     byokProvider: ByokProvider.HIGGSFIELD,
   },
   // Voyager models run only on the org's own key: Voyager's terms forbid
-  // reselling access, so there is no platform key and no credit charge.
+  // reselling access, so there is no platform key and no credit charge. It has
+  // no ModelProvider member (like kie): the voyager/ prefix is the route.
   {
     authoritativeModelKeyPrefixes: ['voyager/'],
     byokProvider: ByokProvider.VOYAGER,
-    modelProvider: ModelProvider.VOYAGER,
   },
 ];
 

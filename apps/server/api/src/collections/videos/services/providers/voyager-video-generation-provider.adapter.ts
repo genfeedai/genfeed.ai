@@ -4,7 +4,6 @@ import type {
   VideoGenerationProviderResult,
 } from '@api/collections/videos/services/video-generation.types';
 import { VoyagerService } from '@api/services/integrations/voyager/voyager.service';
-import { ModelProvider } from '@genfeedai/contracts';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -33,10 +32,7 @@ export class VoyagerVideoGenerationProviderAdapter
   constructor(private readonly voyager: VoyagerService) {}
 
   supports(model: string, provider?: string): boolean {
-    return (
-      provider === ModelProvider.VOYAGER ||
-      model.startsWith(VOYAGER_MODEL_PREFIX)
-    );
+    return provider === 'voyager' || model.startsWith(VOYAGER_MODEL_PREFIX);
   }
 
   async generate(
