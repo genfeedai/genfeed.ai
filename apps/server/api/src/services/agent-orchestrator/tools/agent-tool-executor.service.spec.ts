@@ -7286,7 +7286,11 @@ describe('AgentToolExecutorService', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(result.data).toEqual({ id: 'exec-1', status: 'queued' });
+    expect(result.data).toEqual({
+      id: 'exec-1',
+      status: 'queued',
+      workflowId: 'wf-1',
+    });
     expect(workflowExecutorService.executeManualWorkflow).toHaveBeenCalledWith(
       'wf-1',
       CTX.userId,
