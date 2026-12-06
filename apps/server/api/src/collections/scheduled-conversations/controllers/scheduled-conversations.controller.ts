@@ -14,6 +14,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
+import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import {
   serializeCollection,
@@ -73,12 +74,15 @@ export class ScheduledConversationsController {
     @CurrentUser() user: User,
     @Query('brandId') queryBrandId?: string,
   ): Promise<JsonApiCollectionResponse> {
-    const principal = this.principal(user);
-    const brandId = await this.authorizedBrandId(principal, user, queryBrandId);
-    const docs = await this.scheduledConversations.list({
-      brandId,
-      organizationId: principal.organizationId,
-    });
+    const override = this.organizationOverride(user);
+    const docs = override
+      ? // A verified superadmin reading another organization: every brand
+        // there, or the one named.
+        await this.scheduledConversations.list({
+          brandId: queryBrandId?.trim() || undefined,
+          organizationId: override,
+        })
+      : await this.listForMember(user, queryBrandId);
     return serializeCollection(request, ScheduledConversationSerializer, {
       docs,
       total: docs.length,
@@ -93,6 +97,18 @@ export class ScheduledConversationsController {
     @CurrentUser() user: User,
     @Param('id') id: string,
   ): Promise<JsonApiSingleResponse> {
+    const override = this.organizationOverride(user);
+    if (override) {
+      const data = isEntityId(id)
+        ? await this.scheduledConversations.findOne(id, {
+            organizationId: override,
+          })
+        : null;
+      if (!data) {
+        throw new NotFoundException(ENTITY_NAME, id);
+      }
+      return serializeSingle(request, ScheduledConversationSerializer, data);
+    }
     const principal = this.principal(user);
     const row = await this.authorizedRow(principal, id);
     const data = await this.scheduledConversations.findOne(row.id, {
@@ -185,6 +201,24 @@ export class ScheduledConversationsController {
     }
     const data = await this.scheduledConversations.findOne(row.id, scope);
     return serializeSingle(request, ScheduledConversationSerializer, data);
+  }
+
+  private async listForMember(user: User, queryBrandId: string | undefined) {
+    const principal = this.principal(user);
+    const brandId = await this.authorizedBrandId(principal, user, queryBrandId);
+    return this.scheduledConversations.list({
+      brandId,
+      organizationId: principal.organizationId,
+    });
+  }
+
+  /**
+   * The organization a verified superadmin selected for this read, when it is
+   * not their own session organization; reads then run in that organization.
+   */
+  private organizationOverride(user: User): string | undefined {
+    const scope = resolveTenantReadScope(user);
+    return scope.isOrganizationOverride ? scope.organizationId : undefined;
   }
 
   private principal(user: User): WorkflowSchedulePrincipal {

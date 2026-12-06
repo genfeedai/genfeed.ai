@@ -37,6 +37,7 @@ import { BreakoutGenerationModule } from '@api/collections/outliers/breakout-gen
 import { OutreachCampaignsModule } from '@api/collections/outreach-campaigns/outreach-campaigns.module';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { ReplyBotConfigsModule } from '@api/collections/reply-bot-configs/reply-bot-configs.module';
+import { ScheduledConversationsCoreModule } from '@api/collections/scheduled-conversations/scheduled-conversations-core.module';
 import { SocialInboxModule } from '@api/collections/social-inbox/social-inbox.module';
 import { SocialSourcesModule } from '@api/collections/social-sources/social-sources.module';
 import { VoicesModule } from '@api/collections/voices/voices.module';
@@ -149,6 +150,8 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     forwardRef(() => VoicesModule),
     forwardRef(() => WorkflowExecutionsModule),
     forwardRef(() => WorkflowsModule),
+    // The workflow-execution processor runs `scheduled-conversation-fire` jobs.
+    forwardRef(() => ScheduledConversationsCoreModule),
     forwardRef(() => AgentCampaignOrchestratorModule),
     forwardRef(() => AgentOrchestratorModule),
     AgentStreamPublisherModule,

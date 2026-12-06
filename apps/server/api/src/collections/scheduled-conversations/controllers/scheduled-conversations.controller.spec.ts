@@ -7,6 +7,7 @@ import {
   createScheduledConversationStore,
 } from '@api/collections/scheduled-conversations/services/scheduled-conversations.fixture';
 import { ScheduledConversationsService } from '@api/collections/scheduled-conversations/services/scheduled-conversations.service';
+import { runWithTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { ForbiddenException, HttpException } from '@nestjs/common';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -163,5 +164,26 @@ describe('ScheduledConversationsController ownership', () => {
       isEnabled: true,
     });
     expect(turns).toBe(0);
+  });
+
+  it('reads the organization a superadmin selected, not their own', async () => {
+    await controller.create(request, user('org-2', FOREIGN_BRAND), SUNDAY_PLAN);
+    const [row] = [...store.rows.values()];
+    const superadmin = { ...user('org-1', OWN_BRAND), isSuperAdmin: true };
+    const override = {
+      brandId: undefined,
+      isOrganizationOverride: true,
+      organizationId: 'org-2',
+    };
+
+    const list = await runWithTenantReadScope(override, () =>
+      controller.findAll(request, superadmin),
+    );
+    const one = await runWithTenantReadScope(override, () =>
+      controller.findOne(request, superadmin, row.id),
+    );
+
+    expect(list.data).toHaveLength(1);
+    expect(one.data).toMatchObject({ id: row.id });
   });
 });
