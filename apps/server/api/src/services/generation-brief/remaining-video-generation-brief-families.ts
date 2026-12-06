@@ -411,6 +411,28 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
       },
     },
     {
+      // Kling 4.0 Flash has no end frame and no resolution input (720p only).
+      compilerId: KLING_VIDEO_COMPILER_ID,
+      compilerVersion: REMAINING_VIDEO_COMPILER_VERSION,
+      profiles: [
+        profile(
+          'kling-v4-flash-capability',
+          MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+          {
+            maxReferences: 10,
+            nativeFields: ['start_image', 'reference_images'],
+          },
+        ),
+      ],
+      spec: {
+        aspectRatioField: 'aspect_ratio',
+        durationField: 'duration',
+        extraReferenceField: 'reference_images',
+        firstFrameField: 'start_image',
+        modelLabel: 'Kling',
+      },
+    },
+    {
       compilerId: WAN_VIDEO_COMPILER_ID,
       compilerVersion: REMAINING_VIDEO_COMPILER_VERSION,
       profiles: [

@@ -3847,6 +3847,117 @@ export const REPLICATE_VARIANT_FIXTURES: Readonly<
       },
     ],
   },
+  'kwaivgi/kling-v4-flash': {
+    sourceUrl: 'https://replicate.com/kwaivgi/kling-v4-flash/api/schema',
+    inputProperties: {
+      prompt: {
+        type: 'string',
+        title: 'Prompt',
+        'x-order': 0,
+        description:
+          'Text prompt describing the video. Refer to images as @image_1, @image_2, ... and videos as @video_1, @video_2, ... (see start_image and reference_images for numbering). Up to 26,000 English characters or 11,000 non-English characters.',
+      },
+      duration: {
+        type: 'integer',
+        title: 'Duration',
+        default: 5,
+        maximum: 20,
+        minimum: 3,
+        'x-order': 6,
+        description:
+          'Video duration in seconds. Ignored when base_video is set.',
+      },
+      base_video: {
+        type: 'string',
+        title: 'Base Video',
+        format: 'uri',
+        'x-order': 4,
+        nullable: true,
+        description:
+          'Video to edit (.mp4/.mov, 3-20 seconds, 700-4553px per side, max 300MB). Referred to as @video_1. When set, the output keeps the length and aspect ratio of this video.',
+      },
+      start_image: {
+        type: 'string',
+        title: 'Start Image',
+        format: 'uri',
+        'x-order': 1,
+        nullable: true,
+        description:
+          'First frame of the video. Supports .jpg/.jpeg/.png, max 30MB, min 300px, aspect ratio between 2:5 and 5:2.',
+      },
+      aspect_ratio: {
+        enum: ['16:9', '9:16', '1:1', '21:9'],
+        type: 'string',
+        title: 'aspect_ratio',
+        description:
+          'Aspect ratio of the output video. Ignored when start_image or base_video is set, since the aspect ratio then comes from the input.',
+        default: '16:9',
+        'x-order': 5,
+      },
+      reference_images: {
+        type: 'array',
+        items: {
+          type: 'string',
+          format: 'uri',
+        },
+        title: 'Reference Images',
+        default: [],
+        'x-order': 2,
+        description:
+          'Reference images for characters, objects, scenes or style. Images are numbered in this order: start_image, reference_images. Up to 10 images in total, including start_image.',
+      },
+      reference_videos: {
+        type: 'array',
+        items: {
+          type: 'string',
+          format: 'uri',
+        },
+        title: 'Reference Videos',
+        default: [],
+        'x-order': 3,
+        description:
+          'Reference videos to take motion, camera work or style from (.mp4/.mov, 3-20 seconds each and 20 seconds in total, 700-4553px per side, max 300MB). Numbered after base_video.',
+      },
+    },
+    // The page also lists `target resolution` = 720p on every tier. Flash has
+    // no resolution input and one band, so that criterion maps to nothing here.
+    tiers: [
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'no-video-input',
+          },
+        ],
+        prices: [
+          {
+            metric: 'video_output_duration_seconds',
+            type: 'per-unit',
+            price: '$0.094',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'video-input',
+          },
+        ],
+        prices: [
+          {
+            metric: 'video_output_duration_seconds',
+            type: 'per-unit',
+            price: '$0.063',
+          },
+        ],
+      },
+    ],
+  },
   'kwaivgi/kling-o1': {
     sourceUrl: 'https://replicate.com/kwaivgi/kling-o1/api/schema',
     inputProperties: {

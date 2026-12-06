@@ -118,6 +118,25 @@ export const REPLICATE_VARIANT_SELECTORS: Readonly<
       },
     },
   ],
+  'kwaivgi/kling-v4-flash': [
+    {
+      criterionTitle: 'model variant',
+      selectorKey: 'model_variant',
+      derive: {
+        kind: 'composite',
+        parts: [
+          { field: 'reference_videos', mode: 'presence' },
+          { field: 'base_video', mode: 'presence' },
+        ],
+        cases: [
+          { when: [false, false], selector: 'no-video-input' },
+          { when: [true, false], selector: 'video-input' },
+          { when: [false, true], selector: 'video-input' },
+          { when: [true, true], selector: 'video-input' },
+        ],
+      },
+    },
+  ],
   // Public schema and billingConfig, 2026-10-29: Replicate bills by tier,
   // output resolution and a frame-rate band (30 fps or below, above 30 fps).
   'bytedance/video-upscaler': [
@@ -236,6 +255,9 @@ export const REPLICATE_UNREACHABLE_BILLING_TIERS: Readonly<
   // Video-input billing is 2x output seconds or more, and the Kling 4.0 request
   // builder never sends `reference_videos` or `base_video`.
   'kwaivgi/kling-v4.0': [
+    { criterionTitle: 'model variant', values: ['video-input'] },
+  ],
+  'kwaivgi/kling-v4-flash': [
     { criterionTitle: 'model variant', values: ['video-input'] },
   ],
   // Replicate's own fallback route; `resolution` accepts only 1K, 2K and 4K.
