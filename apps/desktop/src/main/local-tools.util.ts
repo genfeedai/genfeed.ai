@@ -140,7 +140,7 @@ function runDesktopLocalToolCommand(
   });
 }
 
-export async function isDesktopLocalToolCommandAvailable(
+async function isDesktopLocalToolCommandAvailable(
   command: string,
   runCommand: DesktopLocalToolRunner = runDesktopLocalToolCommand,
 ): Promise<boolean> {
