@@ -1,4 +1,5 @@
 import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants/tool-credit.constant';
+import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/what-worked.constant';
 import { describe, expect, it } from 'vitest';
 import {
   CURATED_ACTION_CATALOG,
@@ -562,6 +563,19 @@ describe('curated action catalog policy fields', () => {
     expect(cardOffMcp).toEqual([]);
   });
 
+  it('gives every MCP tool the card of the in-app card it names', () => {
+    const missing = CURATED_ACTION_CATALOG.flatMap(
+      (entry: CuratedActionCatalogEntry) =>
+        entry.uiActionType !== undefined &&
+        surfaceNames(entry).includes('mcp') &&
+        entry.mcpCardKind === undefined
+          ? [`${entry.name} (${entry.uiActionType})`]
+          : [],
+    );
+
+    expect(missing).toEqual([]);
+  });
+
   it('reads quote pricing and card kind from the catalog entry', () => {
     expect(getToolByName('start_remix_generation')?.creditPricing).toEqual({
       mode: 'quote',
@@ -569,7 +583,8 @@ describe('curated action catalog policy fields', () => {
     });
     expect(getMcpCardKind('get_posts')).toBe('post');
     expect(getMcpCardKind('create_scheduled_release')).toBe('summary');
-    expect(getMcpCardKind('get_trends')).toBeUndefined();
+    expect(getMcpCardKind('get_trends')).toBe('summary');
+    expect(getMcpCardKind('get_posts')).toBe('post');
   });
 
   it('derives the published tool fields from the one catalog entry', () => {
@@ -590,5 +605,29 @@ describe('curated action catalog policy fields', () => {
       dataSource: 'provider-paid',
       mutationPolicy: 'direct',
     });
+  });
+
+  it('offers what worked as a read, an app card and an MCP card', () => {
+    expect(getToolByName('get_what_worked')).toMatchObject({
+      creditCost: 0,
+      surfaces: { agent: true, mcp: true },
+      toolset: 'insights',
+      uiActionType: 'what_worked_card',
+    });
+    expect(getMcpCardKind('get_what_worked')).toBe('summary');
+    expect(isReadOnlyToolName('get_what_worked')).toBe(true);
+    const insights = MCP_CATALOG_TOOLS.find(
+      (tool) => tool.name === 'get_insights',
+    );
+    expect(insights?.operations).toContainEqual({
+      action: 'worked',
+      executes: 'get_what_worked',
+    });
+  });
+
+  it('keeps the instruction pointing at a read that exists', () => {
+    expect(WHAT_WORKED_AGENT_INSTRUCTION).toContain(
+      'get_insights(action=worked)',
+    );
   });
 });

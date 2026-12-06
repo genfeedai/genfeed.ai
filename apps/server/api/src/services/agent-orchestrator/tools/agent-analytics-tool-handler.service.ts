@@ -1,11 +1,13 @@
 import { ArticleAnalyticsService } from '@api/collections/articles/services/article-analytics.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
 import { PostLinkTrackingService } from '@api/collections/posts/services/post-link-tracking.service';
 import { parseTrackPostLinkInput } from '@api/collections/posts/services/post-link-tracking.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import { WhatWorkedService } from '@api/collections/posts/services/what-worked.service';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { AgentScopeContextService } from '@api/index';
 import {
@@ -16,13 +18,26 @@ import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { PostVisibility, TargetExecutionState } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type {
-  AgentToolResult,
-  AgentUiAction,
+import {
+  APP_ROUTES,
+  WHAT_WORKED_DEFAULT_PERIOD_DAYS,
+  WHAT_WORKED_FORMATS,
+  WHAT_WORKED_MAX_ITEMS,
+  WHAT_WORKED_PERIOD_DAYS,
+  type WhatWorkedFormat,
+} from '@genfeedai/contracts/constants';
+import {
+  type AgentToolResult,
+  type AgentUiAction,
+  type AgentWhatWorkedItem,
+  OUTLIER_LIBRARY_LISTED_PLATFORMS,
+  type OutlierPostType,
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+
+/** Own posts asked for; at most one fewer is shown so an outlier always fits. */
+const WHAT_WORKED_OWN_LIMIT = 4;
 
 type AgentOrganizationOverview = {
   avgEngagementRate?: number;
@@ -65,6 +80,10 @@ export class AgentAnalyticsToolHandler {
     private readonly outliersService?: OutliersService,
     @Optional()
     private readonly postLinkTrackingService?: PostLinkTrackingService,
+    @Optional()
+    private readonly whatWorkedService?: WhatWorkedService,
+    @Optional()
+    private readonly outlierLibrary?: OutlierLibraryService,
   ) {}
 
   async trackPostLink(
@@ -571,6 +590,116 @@ export class AgentAnalyticsToolHandler {
       success: true,
     };
   }
+  /**
+   * What worked for this brand: its own best posts for a format over a period,
+   * and the strongest outliers from the library, with their numbers. Numbers
+   * and links only for an outlier, never its footage. The card it returns is
+   * where the person picks a reference.
+   */
+  async getWhatWorked(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    if (!this.whatWorkedService) {
+      return {
+        creditsUsed: 0,
+        error: 'What worked is unavailable',
+        success: false,
+      };
+    }
+    const format = WHAT_WORKED_FORMATS.find((value) => value === params.format);
+    const periodDays =
+      WHAT_WORKED_PERIOD_DAYS.find((value) => value === params.periodDays) ??
+      WHAT_WORKED_DEFAULT_PERIOD_DAYS;
+    const platform = readOptionalString(params.platform)?.toLowerCase();
+    const brandId = readOptionalString(params.brandId) ?? ctx.brandId;
+    if (brandId) {
+      this.assertResourceScope(ctx, brandId, 'selected brand');
+    }
+
+    const own = await this.whatWorkedService.readOwn({
+      brandId,
+      format,
+      limit: WHAT_WORKED_OWN_LIMIT,
+      organizationId: ctx.organizationId,
+      periodDays,
+      platform,
+    });
+    const outliers = await this.readWhatWorkedOutliers(
+      format,
+      platform,
+      WHAT_WORKED_MAX_ITEMS - Math.min(own.length, WHAT_WORKED_OWN_LIMIT - 1),
+    );
+    const items = [
+      ...own.slice(0, WHAT_WORKED_OWN_LIMIT - 1),
+      ...outliers,
+    ].slice(0, WHAT_WORKED_MAX_ITEMS);
+
+    return {
+      creditsUsed: 0,
+      data: {
+        format: format ?? null,
+        items,
+        periodDays,
+        platform: platform ?? null,
+        ...(items.length === 0
+          ? {
+              note: 'Nothing to learn from yet. Offer to carry on without a reference.',
+            }
+          : {}),
+      },
+      nextActions: [
+        {
+          description:
+            items.length === 0
+              ? undefined
+              : 'Pick one to use as the reference for what comes next.',
+          format,
+          id: `what-worked-${Date.now()}`,
+          items,
+          periodDays,
+          platform,
+          title: 'What worked',
+          type: 'what_worked_card' as const,
+        },
+      ],
+      success: true,
+    };
+  }
+
+  private async readWhatWorkedOutliers(
+    format: WhatWorkedFormat | undefined,
+    platform: string | undefined,
+    limit: number,
+  ): Promise<AgentWhatWorkedItem[]> {
+    if (!this.outlierLibrary || limit <= 0) return [];
+    const listed = OUTLIER_LIBRARY_LISTED_PLATFORMS.find(
+      (value) => value === platform,
+    );
+    if (platform && !listed) return [];
+    const type: OutlierPostType[] | undefined =
+      format === 'video'
+        ? ['video', 'reel']
+        : format === 'image'
+          ? ['post']
+          : undefined;
+    const posts = await this.outlierLibrary.listOutliers({
+      limit,
+      platform: listed,
+      ...(type ? { type } : {}),
+    });
+    return posts.map((post) => ({
+      id: post.id,
+      multiple: post.outlierRatio,
+      platform: post.platform,
+      postedAt: post.publishedAt.toISOString(),
+      source: 'outlier' as const,
+      title: post.captionExcerpt || `@${post.creator.handle}`,
+      url: post.url,
+      views: post.views,
+    }));
+  }
+
   async listOutlierPosts(
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,

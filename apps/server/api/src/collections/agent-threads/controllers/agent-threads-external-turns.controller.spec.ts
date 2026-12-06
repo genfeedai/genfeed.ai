@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import type { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AppendExternalAgentTurnDto } from '@api/collections/agent-threads/dto/append-external-agent-turn.dto';
+import type { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
 import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -43,6 +44,8 @@ async function validationErrors(body: object): Promise<string[]> {
 
 describe('AgentThreadTurnsController external turns', () => {
   let appendExternalTurn: ReturnType<typeof vi.fn>;
+  let keptCards: ReturnType<typeof vi.fn>;
+  let clearCards: ReturnType<typeof vi.fn>;
   let controller: AgentThreadTurnsController;
 
   beforeEach(() => {
@@ -63,6 +66,9 @@ describe('AgentThreadTurnsController external turns', () => {
       userMessage: { id: 'msg-1' },
     });
 
+    keptCards = vi.fn().mockResolvedValue([]);
+    clearCards = vi.fn().mockResolvedValue(undefined);
+
     controller = new AgentThreadTurnsController(
       { appendExternalTurn } as unknown as AgentThreadsService,
       {} as never,
@@ -71,6 +77,10 @@ describe('AgentThreadTurnsController external turns', () => {
       {} as AgentMessagesService,
       {} as UsersService,
       { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      {
+        clear: clearCards,
+        list: keptCards,
+      } as unknown as AgentLocalTurnCardsService,
     );
   });
 
@@ -96,7 +106,46 @@ describe('AgentThreadTurnsController external turns', () => {
       'org-1',
       'user-1',
       validBody,
+      [],
     );
+    expect(keptCards).not.toHaveBeenCalled();
+  });
+
+  it('saves the cards kept for the turn on the reply and then drops them', async () => {
+    const card = { id: 'card-1', title: 'Image', type: 'ingredient_card' };
+    keptCards.mockResolvedValue([card]);
+
+    await controller.appendExternalTurn(
+      {} as never,
+      'thread-1',
+      { ...validBody, turnId: 'turn-1' } as AppendExternalAgentTurnDto,
+      user,
+    );
+
+    expect(keptCards).toHaveBeenCalledWith('thread-1', 'turn-1');
+    expect(appendExternalTurn).toHaveBeenCalledWith(
+      'thread-1',
+      'org-1',
+      'user-1',
+      { ...validBody, turnId: 'turn-1' },
+      [card],
+    );
+    expect(clearCards).toHaveBeenCalledWith('thread-1', 'turn-1');
+  });
+
+  it('keeps the cards when the turn could not be saved', async () => {
+    keptCards.mockResolvedValue([{ id: 'card-1' }]);
+    appendExternalTurn.mockRejectedValue(new Error('thread archived'));
+
+    await expect(
+      controller.appendExternalTurn(
+        {} as never,
+        'thread-1',
+        { ...validBody, turnId: 'turn-1' } as AppendExternalAgentTurnDto,
+        user,
+      ),
+    ).rejects.toThrow('thread archived');
+    expect(clearCards).not.toHaveBeenCalled();
   });
 
   it('rejects callers without an organization context', async () => {
@@ -130,6 +179,15 @@ describe('AgentThreadTurnsController external turns', () => {
   describe('AppendExternalAgentTurnDto', () => {
     it('accepts a well-formed external turn', async () => {
       expect(await validationErrors(validBody)).toEqual([]);
+    });
+
+    it('rejects a turn id that is not a plain id', async () => {
+      expect(await validationErrors({ ...validBody, turnId: 'a/b' })).toContain(
+        'turnId',
+      );
+      expect(
+        await validationErrors({ ...validBody, turnId: 'turn-1' }),
+      ).toEqual([]);
     });
 
     it('rejects hosted or unknown runtime keys', async () => {

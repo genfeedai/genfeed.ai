@@ -1,5 +1,6 @@
 import type { AgentExternalRuntimeKey } from '../constants/agent-external-runtime.constant';
 import type { IAgentThreadExternalRuntime } from '../interfaces/ai/agent-external-turn.interface';
+import type { AgentUiAction } from '../interfaces/ai/agent-ui-action.interface';
 import type { CreativeAppAgentContext } from '../interfaces/studio/creative-app-context.interface';
 
 export const DESKTOP_HTTP_HEADERS = {
@@ -490,6 +491,15 @@ export interface IDesktopCliAgentToolCallEvent {
   type: 'tool-call-finished' | 'tool-call-started';
 }
 
+/**
+ * The cards the server kept for this turn so far, in the order the tools ran.
+ * Each event carries the whole list, so a missed event costs nothing.
+ */
+export interface IDesktopCliAgentCardsEvent {
+  type: 'cards';
+  uiActions: AgentUiAction[];
+}
+
 export interface IDesktopCliAgentUsageEvent {
   type: 'usage';
   usage: IDesktopCliAgentUsage;
@@ -513,6 +523,7 @@ export interface IDesktopCliAgentErrorEvent {
 }
 
 export type DesktopCliAgentEvent =
+  | IDesktopCliAgentCardsEvent
   | IDesktopCliAgentCompletedEvent
   | IDesktopCliAgentErrorEvent
   | IDesktopCliAgentMessageEvent

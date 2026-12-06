@@ -2,6 +2,7 @@ import type { SendStreamMessageOptions } from '@genfeedai/agent/hooks/agent-chat
 import type {
   AgentChatMessage,
   AgentToolCall,
+  AgentUiAction,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
@@ -152,6 +153,8 @@ export function runDesktopCliAgentTurn(params: {
   let visibleThreadId: string | null = threadId;
   let text = '';
   let model: string | undefined;
+  // The cards the server kept for the tools of this turn.
+  let uiActions: AgentUiAction[] = [];
   const toolCalls = new Map<string, AgentToolCall>();
 
   initialState.addMessage({
@@ -175,7 +178,10 @@ export function runDesktopCliAgentTurn(params: {
   const isVisible = () => store.getState().activeThreadId === visibleThreadId;
 
   const renderAssistant = () => {
-    if (!isVisible() || (!text && toolCalls.size === 0)) {
+    if (
+      !isVisible() ||
+      (!text && toolCalls.size === 0 && uiActions.length === 0)
+    ) {
       return;
     }
 
@@ -186,6 +192,7 @@ export function runDesktopCliAgentTurn(params: {
       metadata: {
         ...(model ? { model } : {}),
         toolCalls: [...toolCalls.values()],
+        ...(uiActions.length > 0 ? { uiActions } : {}),
       },
       role: 'assistant',
       threadId: visibleThreadId ?? '',
@@ -285,6 +292,11 @@ export function runDesktopCliAgentTurn(params: {
         case 'tool-call-started':
         case 'tool-call-finished':
           toolCalls.set(event.toolCall.id, toAgentToolCall(event.toolCall));
+          cancelPendingRender();
+          renderAssistant();
+          return;
+        case 'cards':
+          uiActions = event.uiActions;
           cancelPendingRender();
           renderAssistant();
           return;

@@ -1,0 +1,127 @@
+import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { BriefCard } from './BriefCard';
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../apps/web/tests/next-intl.stub'
+  );
+
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
+});
+
+function card(
+  overrides: Partial<AgentUiActionOf<'brief_card'>> = {},
+): AgentUiActionOf<'brief_card'> {
+  return {
+    brandRules: ['Open on the product', 'Pacing: fast'],
+    briefId: 'brief_ab12',
+    format: 'video',
+    hook: 'Stop scrolling: this takes ten seconds',
+    id: 'brief-brief_ab12',
+    kitRevision: 7,
+    lengthSeconds: 8,
+    reference: { id: 'post_9', source: 'own', title: 'Skincare reel' },
+    scenes: [
+      { durationSeconds: 3, id: 'scene-1', title: 'Open' },
+      {
+        description: 'Hands show the result',
+        durationSeconds: 5,
+        id: 'scene-2',
+        title: 'Show',
+      },
+    ],
+    title: 'Brief',
+    type: 'brief_card',
+    versionCount: 3,
+    ...overrides,
+  };
+}
+
+describe('BriefCard', () => {
+  it('shows the hook, the scenes with timing, the reference and the kit', () => {
+    render(<BriefCard action={card()} />);
+
+    expect(
+      screen.getByText('Stop scrolling: this takes ten seconds'),
+    ).toBeTruthy();
+    const scenes = screen.getByTestId('brief-scenes');
+    expect(scenes.textContent).toContain('Open');
+    expect(scenes.textContent).toContain('3s');
+    expect(scenes.textContent).toContain('Hands show the result');
+    expect(screen.getByTestId('brief-reference').textContent).toContain(
+      'Skincare reel',
+    );
+    const kit = screen.getByTestId('brief-kit').textContent ?? '';
+    expect(kit).toContain('Revision 7');
+    expect(kit).toContain('Open on the product');
+    expect(screen.getByTestId('brief-card').textContent).toContain('8s');
+  });
+
+  it('generates nothing until a button is pressed, then sends the prompt once', () => {
+    const onUiAction = vi.fn();
+    render(<BriefCard action={card()} onUiAction={onUiAction} />);
+    expect(onUiAction).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Generate 3 versions' }),
+    );
+
+    expect(onUiAction).toHaveBeenCalledTimes(1);
+    expect(onUiAction).toHaveBeenCalledWith('send_prompt', {
+      prompt: expect.stringContaining(
+        'Generate 3 versions of brief brief_ab12',
+      ),
+    });
+    for (const name of ['Generate 3 versions', 'Generate one', 'Edit brief']) {
+      expect(
+        (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+    }
+    expect(screen.getByTestId('brief-sent')).toBeTruthy();
+  });
+
+  it('asks for one version, or for a change, without generating', () => {
+    const one = vi.fn();
+    const { unmount } = render(<BriefCard action={card()} onUiAction={one} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate one' }));
+    expect(one).toHaveBeenCalledWith('send_prompt', {
+      prompt: expect.stringContaining('Generate one version of brief'),
+    });
+    unmount();
+
+    const edit = vi.fn();
+    render(<BriefCard action={card()} onUiAction={edit} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    expect(edit).toHaveBeenCalledWith('send_prompt', {
+      prompt: expect.stringContaining('Do not generate anything'),
+    });
+  });
+
+  it('says when the brand has no approved kit and quotes no price', () => {
+    render(
+      <BriefCard
+        action={card({ brandRules: [], kitRevision: undefined })}
+        onUiAction={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('brief-kit').textContent).toContain(
+      'No approved kit yet',
+    );
+    expect(screen.getByTestId('brief-card').textContent).not.toMatch(
+      /credit|price|cost/i,
+    );
+  });
+
+  it('keeps the buttons off when the card cannot send', () => {
+    render(<BriefCard action={card()} />);
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Generate 3 versions',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+});
