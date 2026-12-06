@@ -124,11 +124,11 @@ system.
 
 | Boundary / attack | Implementation authority | Required behavior |
 | --- | --- | --- |
-| Model or retrieved content writes outside the folder | `buildWorkspaceAgentSettings` in `apps/desktop/src/main/workspace-agent.util.ts`, passed as `--settings` | Writes only to the folder; reads of the home directory denied except the folder and `~/.genfeedai/cli` (Genfeed's own CLI binaries) |
+| Model or retrieved content writes outside the folder | `buildWorkspaceAgentSettings` in `apps/desktop/src/main/workspace-agent.util.ts`, passed as `--settings` | Writes only to the folder and Claude Code's per-user temporary directory; reads of the home directory denied except the folder and `~/.genfeedai/cli` (Genfeed's own CLI binaries) |
 | Model asks to leave the sandbox | Same settings | `allowUnsandboxedCommands: false`; no `dangerouslyDisableSandbox` path |
 | Sandbox cannot be enforced (missing bubblewrap, unsupported OS) | `failIfUnavailable: true`; `isWorkspaceAgentPlatformSupported` | The turn does not start. Windows has no Claude Code sandbox, so it never starts there |
 | The folder brings its own hooks, permission rules or sandbox exceptions | `--setting-sources ""` | Project, local and user settings are all off for the turn, so nothing can add commands that run outside the sandbox |
-| Folder is the home directory, a parent of it, a credential or app-state folder, or Desktop's own data | `resolveWorkspaceAgentFolder` | Refused, after resolving symlinks |
+| Folder is the home directory, a parent of it, outside the home directory, a credential or app-state folder (`~/.genfeedai/projects/<name>` is allowed), Desktop's own data, or has `*`, `?`, `[` or `]` in its path (the sandbox would read it as a pattern) | `resolveWorkspaceAgentFolder` | Refused, after resolving symlinks |
 | Page script names a folder and approves it | `DesktopWorkspaceAgentApprovalService`, native `dialog.showMessageBox` in `main.ts` | Each folder is confirmed natively on first use and remembered; the renderer can name a folder but cannot answer the dialog. Without a confirmation hook the turn does not start |
 | Shell commands read credentials from the environment | `buildWorkspaceAgentEnvironment` | Allowlist only (path, locale, home, temp directory, proxy and CA settings without embedded passwords). No `ANTHROPIC_API_KEY`, `GENFEED_API_KEY`, cloud or Git tokens. The Genfeed key reaches Claude Code only through its private MCP config file, which sits in Desktop's data folder inside the home directory the sandbox makes unreadable (to be checked on the Mac run) |
 | Codex | `prepareWorkspaceFolder` | Not supported; Codex turns keep the read-only sandbox |

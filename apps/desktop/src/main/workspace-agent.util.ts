@@ -45,7 +45,14 @@ const ENV_NETWORK_ALLOWLIST = new Set([
   'http_proxy',
   'no_proxy',
 ]);
-const URL_USERINFO_PATTERN = /:\/\/[^/?#]*@/;
+/** Credentials in a proxy value, with or without a scheme (`user:pw@host`). */
+const URL_USERINFO_PATTERN = /^(?:[A-Za-z][A-Za-z0-9+.-]*:\/\/)?[^/?#]*@/;
+
+/** Claude Code reads these in a sandbox path as a glob, which widens the folder. */
+const GLOB_CHARACTERS = /[*?[\]]/;
+
+/** Desktop's own project folders live here; each one inside it is a project. */
+const DESKTOP_PROJECTS_SEGMENTS = ['.genfeedai', 'projects'];
 
 export function isWorkspaceAgentPlatformSupported(
   platform: NodeJS.Platform = process.platform,
@@ -61,10 +68,9 @@ export interface ResolveWorkspaceFolderOptions {
 
 function isSameOrInside(candidate: string, root: string): boolean {
   const relative = path.relative(root, candidate);
-  return (
-    relative === '' ||
-    (!relative.startsWith('..') && !path.isAbsolute(relative))
-  );
+  const isParentTraversal =
+    relative === '..' || relative.startsWith(`..${path.sep}`);
+  return relative === '' || (!isParentTraversal && !path.isAbsolute(relative));
 }
 
 /**
@@ -98,22 +104,37 @@ export function resolveWorkspaceAgentFolder(
     );
   }
 
-  const homeDir = fs.realpathSync(options.homeDir ?? os.homedir());
-  const root = path.parse(folder).root;
+  if (GLOB_CHARACTERS.test(folder)) {
+    throw new WorkspaceAgentError(
+      'The project folder path contains *, ?, [ or ]. Rename the folder or pick another one.',
+    );
+  }
 
-  if (folder === root || isSameOrInside(homeDir, folder)) {
+  const homeDir = fs.realpathSync(options.homeDir ?? os.homedir());
+
+  if (isSameOrInside(homeDir, folder)) {
     throw new WorkspaceAgentError(
       'Pick a project folder inside your home folder, not your home folder or a folder that contains it.',
     );
   }
+  // The sandbox hides the home folder, so only folders inside it are confined.
+  if (!isSameOrInside(folder, homeDir)) {
+    throw new WorkspaceAgentError(
+      'Pick a project folder inside your home folder.',
+    );
+  }
 
-  if (isSameOrInside(folder, homeDir)) {
-    const [first = ''] = path.relative(homeDir, folder).split(path.sep);
-    if (first.startsWith('.') || HOME_RESERVED_NAMES.has(first)) {
-      throw new WorkspaceAgentError(
-        'That folder holds settings or credentials. Pick a regular project folder.',
-      );
-    }
+  const [first = ''] = path.relative(homeDir, folder).split(path.sep);
+  const projectsHome = path.join(homeDir, ...DESKTOP_PROJECTS_SEGMENTS);
+  const isDesktopProject =
+    folder !== projectsHome && isSameOrInside(folder, projectsHome);
+  if (
+    !isDesktopProject &&
+    (first.startsWith('.') || HOME_RESERVED_NAMES.has(first))
+  ) {
+    throw new WorkspaceAgentError(
+      'That folder holds settings or credentials. Pick a regular project folder.',
+    );
   }
 
   for (const protectedDir of options.protectedDirs ?? []) {
@@ -144,8 +165,10 @@ export function resolveWorkspaceAgentFolder(
  *
  * - `failIfUnavailable`: no sandbox, no session.
  * - `allowUnsandboxedCommands: false`: the model cannot ask to leave it.
- * - writes are limited to the folder; the home directory is unreadable except
- *   for the folder and Genfeed's own CLI install.
+ * - writes are limited to the folder (plus the per-user temporary directory
+ *   that Claude Code's sandbox always allows); the home directory is
+ *   unreadable except for the folder and Genfeed's own CLI install. Reads
+ *   outside the home directory are not blocked.
  */
 export function buildWorkspaceAgentSettings(params: {
   folder: string;
@@ -208,7 +231,7 @@ export function buildWorkspaceAgentPromptRule(
 ): string {
   return [
     `You can run shell commands in one project folder on this computer: ${context.folder}.`,
-    'Work only inside it, and use it for files you read, edit, or create. Everything outside it, including the home folder, other projects, and credentials, is unavailable, and commands that try to reach it fail. Do not try to get around that, and tell the user plainly when a task needs something outside the folder.',
+    'Work only inside it, and use it for files you read, edit, or create. Writes outside it fail (apart from temporary files), and reads of the home folder outside it fail. Do not try to get around these limits, and tell the user plainly when a task needs something outside the folder.',
     `Use the \`${GENFEED_MCP_SERVER_NAME}\` MCP tools for Genfeed itself; do not look for Genfeed keys or settings on this computer.`,
   ].join(' ');
 }

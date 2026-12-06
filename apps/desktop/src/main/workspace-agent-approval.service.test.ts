@@ -36,6 +36,35 @@ describe('DesktopWorkspaceAgentApprovalService', () => {
     expect(asked).toEqual(['/Users/me/launch']);
   });
 
+  it('keeps both folders when two confirmations overlap', async () => {
+    const releases: Array<() => void> = [];
+    let bothAsked: () => void = () => undefined;
+    const waitForBoth = new Promise<void>((resolve) => {
+      bothAsked = resolve;
+    });
+    const store = createStore();
+    const service = new DesktopWorkspaceAgentApprovalService(
+      store,
+      () =>
+        new Promise<boolean>((resolve) => {
+          releases.push(() => resolve(true));
+          if (releases.length === 2) {
+            bothAsked();
+          }
+        }),
+    );
+
+    const first = service.confirm('/Users/me/a');
+    const second = service.confirm('/Users/me/b');
+    await waitForBoth;
+    for (const release of releases) {
+      release();
+    }
+    await Promise.all([first, second]);
+
+    expect(await service.list()).toEqual(['/Users/me/a', '/Users/me/b']);
+  });
+
   it('asks again for another folder', async () => {
     const asked: string[] = [];
     const service = new DesktopWorkspaceAgentApprovalService(
