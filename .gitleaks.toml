@@ -25,4 +25,9 @@ paths = [
 # starts differently, so this cannot hide one.
 regexes = [
   '''^MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA''',
+  # The OpenAI plugin portal's domain-verification token for mcp.genfeed.ai. It was served
+  # unauthenticated at /.well-known/openai-apps-challenge, so it is public by design; this
+  # matches that one value only. The full-history scan in release.yml still finds it in
+  # the commit that first added it.
+  '''^E8yiJAyNwIOFE-OS8b6VJsB8LD1ySqI4uDebIkYFp2Y$''',
 ]
