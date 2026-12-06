@@ -13,5 +13,6 @@ export * from '@serializers/configs/automation/marketplace-workflow.config';
 export * from '@serializers/configs/automation/monitored-account.config';
 export * from '@serializers/configs/automation/outreach-campaign.config';
 export * from '@serializers/configs/automation/reply-bot-config.config';
+export * from '@serializers/configs/automation/scheduled-conversation.config';
 export * from '@serializers/configs/automation/workflow.config';
 export * from '@serializers/configs/automation/workflow-execution.config';

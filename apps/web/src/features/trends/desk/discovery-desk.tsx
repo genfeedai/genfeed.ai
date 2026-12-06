@@ -332,7 +332,7 @@ function SignalDesk() {
   });
 
   const publishingHref = brandSlug
-    ? activeHref(APP_ROUTES.SETTINGS.SOCIALS)
+    ? activeHref(APP_ROUTES.CONNECTORS.SOCIALS)
     : orgHref(APP_ROUTES.SETTINGS.BRANDS);
   const sourceHealthHref = href(APP_ROUTES.DISCOVERY.TRENDS);
 

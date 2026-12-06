@@ -933,6 +933,27 @@ describe('GenerationQuoteGroupService', () => {
       expect(state.ledger).toEqual([]);
     });
 
+    it('warns, not errors, when the database cannot start a transaction in time', async () => {
+      const state = world();
+      state.prisma.$transaction = async () => {
+        throw Object.assign(
+          new Error('Unable to start a transaction in the given time.'),
+          { code: 'P2028' },
+        );
+      };
+
+      await expect(
+        state.service.reconcile(new Date('2027-01-02')),
+      ).resolves.toBe(0);
+
+      expect(state.errors).not.toContain(
+        'Generation quote group reconciliation failed',
+      );
+      expect(state.warnings).toContain(
+        'Generation quote group reconciliation failed',
+      );
+    });
+
     it('logs a hold it cannot settle and keeps sweeping', async () => {
       const state = world();
       state.hold.metadata.failedOutputIds = ['image-9'];

@@ -31,6 +31,10 @@
     "title": "Läufe",
     "body": "Jede Workflow-Ausführung mit Status, Dauer und Credits. Öffnen Sie einen Lauf, um jeden Knoten und seine Ausgabe zu prüfen."
   },
+  "automationScheduled": {
+    "title": "Geplant",
+    "body": "Alles, was nach Zeitplan läuft: Workflows mit Rhythmus und deine Agenten. Sieh jeden nächsten Lauf, starte einen sofort, pausiere oder setze ihn fort oder bearbeite seinen Zeitplan."
+  },
   "automationAgents": {
     "title": "Agenten",
     "body": "Agentenrollen, die Sie für Inhalte, Interaktion und Support aktivieren können. Öffnen Sie einen Agenten, um Zeitplan, Budget und Autonomie festzulegen."

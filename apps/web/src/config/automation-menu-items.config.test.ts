@@ -36,6 +36,7 @@ describe('AUTOMATION_MENU_ITEMS', () => {
     ['Agents', '/automation/agents'],
     ['Programs', '/automation/campaigns'],
     ['Runs', '/automation/runs'],
+    ['Scheduled', '/automation/scheduled'],
     ['Workflows', '/automation/workflows'],
   ])('uses the canonical automation route for %s', (label, canonicalHref) => {
     const item = AUTOMATION_MENU_ITEMS.find(
@@ -135,11 +136,13 @@ describe('AUTOMATION_MENU_ITEMS', () => {
       '',
       '',
       '',
+      '',
     ]);
     expect(AUTOMATION_MENU_ITEMS.map((item) => item.label)).toEqual([
       'Overview',
       'Workflows',
       'Runs',
+      'Scheduled',
       'Agents',
       'Programs',
     ]);

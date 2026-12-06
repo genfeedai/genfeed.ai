@@ -320,6 +320,13 @@ describe('MicroservicesService', () => {
         expect.stringContaining('Continuing startup'),
         expect.any(Object),
       );
+      // A peer that is still starting during a rollout is not a fault: every
+      // attempt is a warning, so Sentry sees none of them.
+      expect(loggerService.error).not.toHaveBeenCalled();
+      expect(loggerService.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Unhealthy service details'),
+        expect.any(Object),
+      );
 
       vi.useRealTimers();
     });

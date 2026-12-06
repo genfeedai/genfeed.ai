@@ -31,6 +31,10 @@
     "title": "Runs",
     "body": "Every workflow execution with status, duration, and credits. Open a run to inspect each node and its output."
   },
+  "automationScheduled": {
+    "title": "Scheduled",
+    "body": "Everything that runs on a schedule: workflows with a cadence and your agents. See each next run, run one now, pause or resume it, or edit its schedule."
+  },
   "automationAgents": {
     "title": "Agents",
     "body": "Agent roles you can enable for content, engagement, and support. Open an agent to set its schedule, budget, and autonomy."

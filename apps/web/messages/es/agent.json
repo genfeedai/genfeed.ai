@@ -713,6 +713,8 @@
   "briefCard": {
     "title": "Brief",
     "scenes": "Escenas",
+    "scenesFromReference": "Escenas tomadas del vídeo de referencia",
+    "sceneSpan": "{start} a {end} s",
     "formatVideo": "Vídeo",
     "formatImage": "Imagen",
     "seconds": "{count} s",

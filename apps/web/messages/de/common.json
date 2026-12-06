@@ -958,6 +958,7 @@
     "agent": "Agent",
     "programs": "Programme",
     "runs": "Läufe",
+    "scheduled": "Geplant",
     "workflows": "Workflows",
     "genfeedApiKeys": "Genfeed-API-Schlüssel",
     "providerKeys": "Anbieter-Schlüssel",
@@ -2364,6 +2365,97 @@
         "lastRunFailed": "Letzter Lauf fehlgeschlagen",
         "paused": "Pausiert",
         "pausedAfterFailures": "Pausiert nach {count, plural, one {# fehlgeschlagenem Lauf} other {# fehlgeschlagenen Läufen}}"
+      }
+    },
+    "scheduled": {
+      "title": "Geplant",
+      "search": "Zeitpläne durchsuchen",
+      "columns": {
+        "schedule": "Zeitplan",
+        "cadence": "Rhythmus",
+        "status": "Status",
+        "nextRun": "Nächster Lauf"
+      },
+      "filters": {
+        "type": "Typ",
+        "status": "Status"
+      },
+      "kind": {
+        "conversation": "Konversation",
+        "agent": "Agent",
+        "workflow": "Workflow"
+      },
+      "status": {
+        "active": "Aktiv",
+        "paused": "Pausiert",
+        "failed": "Letzter Lauf fehlgeschlagen"
+      },
+      "frequency": {
+        "daily": "Jeden Tag",
+        "every6Hours": "Alle 6 Stunden",
+        "twiceDaily": "Zweimal täglich"
+      },
+      "lastRun": "Letzter Lauf {time}",
+      "neverRun": "Noch nicht gelaufen",
+      "runNow": "Jetzt ausführen",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "editSchedule": "Zeitplan bearbeiten",
+      "open": {
+        "conversation": "Konversation öffnen",
+        "agent": "Agent öffnen",
+        "workflow": "Workflow öffnen"
+      },
+      "detail": {
+        "type": "Typ",
+        "runs": "Läuft",
+        "nextRun": "Nächster Lauf",
+        "lastRun": "Letzter Lauf"
+      },
+      "empty": {
+        "title": "Nichts ist geplant",
+        "description": "Plane eine Konversation, einen Workflow oder einen Agenten, und er erscheint hier mit seinem nächsten Lauf.",
+        "action": "Konversation planen"
+      },
+      "emptyFiltered": "Keine Zeitpläne passen zu diesen Filtern",
+      "loadError": "Zeitpläne konnten nicht geladen werden.",
+      "paginationLabel": "Zeitpläne",
+      "errors": {
+        "run": "Der Lauf konnte nicht gestartet werden.",
+        "update": "Der Zeitplan konnte nicht aktualisiert werden."
+      },
+      "newConversation": "Konversation planen",
+      "conversation": {
+        "titleCreate": "Konversation planen",
+        "titleEdit": "Geplante Konversation bearbeiten",
+        "description": "Ein Agent startet nach dem gewählten Zeitplan eine neue Konversation mit dieser Nachricht.",
+        "label": {
+          "label": "Name",
+          "placeholder": "Wöchentlicher Content-Plan"
+        },
+        "agent": {
+          "label": "Agent"
+        },
+        "prompt": {
+          "label": "Nachricht",
+          "placeholder": "Plane die Inhalte dieser Woche für die Marke",
+          "description": "Wird bei jedem Lauf an den Agenten gesendet."
+        },
+        "enabled": {
+          "title": "Nach Zeitplan ausführen",
+          "description": "Ausschalten, um sie pausiert zu speichern."
+        },
+        "actions": {
+          "cancel": "Abbrechen",
+          "save": "Speichern",
+          "saving": "Wird gespeichert…"
+        },
+        "errors": {
+          "labelRequired": "Gib der Konversation einen Namen.",
+          "promptRequired": "Schreibe die Nachricht, die der Agent erhalten soll.",
+          "cadenceRequired": "Wähle vor dem Speichern einen Rhythmus.",
+          "save": "Die Konversation konnte nicht gespeichert werden."
+        }
       }
     },
     "agentDetail": {

@@ -80,6 +80,7 @@ export const API_ENDPOINTS = {
   ROUTER: '/router',
   RSS_SOURCES: '/rss-sources',
   SCENES: '/elements/scenes',
+  SCHEDULED_CONVERSATIONS: '/scheduled-conversations',
   SCHEDULES: '/schedules',
   SERVICES: '/services',
   SOCIAL_TIMELINES: '/social-timelines',

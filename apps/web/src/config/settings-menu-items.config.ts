@@ -13,7 +13,6 @@ import {
   ChartColumnIncreasing,
   CircleCheck,
   CircleQuestionMark,
-  CloudSync,
   Coins,
   Copy,
   Cpu,
@@ -266,14 +265,6 @@ function buildBrandMenuItems(): MenuItemConfig[] {
       outline: IdCard,
       solid: IdCard,
       isExactMatch: true,
-    },
-    {
-      group: 'Brand',
-      href: APP_ROUTES.SETTINGS.SOCIALS,
-      hrefScope: 'brand',
-      label: 'Socials',
-      outline: CloudSync,
-      solid: CloudSync,
     },
     {
       group: 'Brand',

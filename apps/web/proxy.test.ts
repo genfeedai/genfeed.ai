@@ -2635,6 +2635,17 @@ describe('proxy', () => {
     },
   );
 
+  it('routes the flat brand Socials path to the active brand instead of the org scope', async () => {
+    const { default: proxy } = await import('./proxy');
+
+    const response = await proxy(makeSignedInRequest('/connectors/socials'));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      'http://localhost:3000/acme/moonrise-studio/connectors/socials',
+    );
+  });
+
   it('routes flat brand-only settings to the active brand instead of the org scope', async () => {
     const { default: proxy } = await import('./proxy');
 

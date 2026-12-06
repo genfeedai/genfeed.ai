@@ -198,9 +198,20 @@ export class WorkflowCrudController {
       query.search,
       { columns: ['label', 'description'] },
     );
-    const where: Prisma.WorkflowWhereInput = searchWhere.AND
+    const searchedWhere: Prisma.WorkflowWhereInput = searchWhere.AND
       ? { AND: [listWhere, ...searchWhere.AND] }
       : listWhere;
+    // A schedule is a cron string; a removed one is stored as null.
+    const where: Prisma.WorkflowWhereInput =
+      query.scheduled === true
+        ? {
+            AND: [
+              searchedWhere,
+              { schedule: { not: null } },
+              { schedule: { not: '' } },
+            ],
+          }
+        : searchedWhere;
 
     const aggregate = {
       where,

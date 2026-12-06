@@ -41,6 +41,12 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       fields: ['ExecuteAgentToolContextDto.threadId'],
       spec: 'services/agent-orchestrator/agent-local-turn.service.spec.ts',
     },
+    {
+      // The real BrandAccessService refuses a brand of another organization
+      // and nothing is stored or scheduled.
+      fields: ['CreateScheduledConversationDto.brandId'],
+      spec: 'collections/scheduled-conversations/controllers/scheduled-conversations.controller.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =

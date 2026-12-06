@@ -75,8 +75,8 @@ vi.mock('@ui/primitives/select', () => ({
   ),
 }));
 
-const dialogSource = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), 'WorkflowScheduleDialog.tsx'),
+const cadenceFieldsSource = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), 'ScheduleCadenceFields.tsx'),
   'utf8',
 );
 
@@ -98,7 +98,7 @@ describe('WorkflowScheduleDialog', () => {
       'common.automation.workflows.schedule',
     );
 
-    expect(dialogSource).toContain(
+    expect(cadenceFieldsSource).toContain(
       "placeholder={translate('custom.placeholder')}",
     );
     expect(translate('custom.placeholder')).toBe(

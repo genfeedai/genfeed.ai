@@ -958,6 +958,7 @@
     "agent": "Agent",
     "programs": "Programmes",
     "runs": "Exécutions",
+    "scheduled": "Planifié",
     "workflows": "Workflows",
     "genfeedApiKeys": "Clés API Genfeed",
     "providerKeys": "Clés de fournisseur",
@@ -2364,6 +2365,97 @@
         "lastRunFailed": "Dernière exécution échouée",
         "paused": "En pause",
         "pausedAfterFailures": "En pause après {count, plural, one {# exécution échouée} other {# exécutions échouées}}"
+      }
+    },
+    "scheduled": {
+      "title": "Planifié",
+      "search": "Rechercher des planifications",
+      "columns": {
+        "schedule": "Planification",
+        "cadence": "Cadence",
+        "status": "Statut",
+        "nextRun": "Prochaine exécution"
+      },
+      "filters": {
+        "type": "Type",
+        "status": "Statut"
+      },
+      "kind": {
+        "conversation": "Conversation",
+        "agent": "Agent",
+        "workflow": "Workflow"
+      },
+      "status": {
+        "active": "Actif",
+        "paused": "En pause",
+        "failed": "Dernière exécution échouée"
+      },
+      "frequency": {
+        "daily": "Tous les jours",
+        "every6Hours": "Toutes les 6 heures",
+        "twiceDaily": "Deux fois par jour"
+      },
+      "lastRun": "Dernière exécution {time}",
+      "neverRun": "Pas encore exécuté",
+      "runNow": "Exécuter maintenant",
+      "pause": "Mettre en pause",
+      "resume": "Reprendre",
+      "editSchedule": "Modifier la planification",
+      "open": {
+        "conversation": "Ouvrir la conversation",
+        "agent": "Ouvrir l'agent",
+        "workflow": "Ouvrir le workflow"
+      },
+      "detail": {
+        "type": "Type",
+        "runs": "Exécution",
+        "nextRun": "Prochaine exécution",
+        "lastRun": "Dernière exécution"
+      },
+      "empty": {
+        "title": "Rien de planifié",
+        "description": "Planifiez une conversation, un workflow ou un agent et il apparaît ici avec sa prochaine exécution.",
+        "action": "Planifier une conversation"
+      },
+      "emptyFiltered": "Aucune planification ne correspond à ces filtres",
+      "loadError": "Les planifications ne se sont pas chargées.",
+      "paginationLabel": "planifications",
+      "errors": {
+        "run": "Impossible de lancer l'exécution.",
+        "update": "Impossible de mettre à jour la planification."
+      },
+      "newConversation": "Planifier une conversation",
+      "conversation": {
+        "titleCreate": "Planifier une conversation",
+        "titleEdit": "Modifier la conversation planifiée",
+        "description": "Un agent démarre une nouvelle conversation avec ce message selon le calendrier choisi.",
+        "label": {
+          "label": "Nom",
+          "placeholder": "Plan de contenu hebdomadaire"
+        },
+        "agent": {
+          "label": "Agent"
+        },
+        "prompt": {
+          "label": "Message",
+          "placeholder": "Planifie le contenu de cette semaine pour la marque",
+          "description": "Envoyé à l'agent à chaque exécution."
+        },
+        "enabled": {
+          "title": "Exécuter selon le calendrier",
+          "description": "Désactivez pour l'enregistrer en pause."
+        },
+        "actions": {
+          "cancel": "Annuler",
+          "save": "Enregistrer",
+          "saving": "Enregistrement…"
+        },
+        "errors": {
+          "labelRequired": "Donnez un nom à la conversation.",
+          "promptRequired": "Écrivez le message que l'agent doit recevoir.",
+          "cadenceRequired": "Choisissez une fréquence avant d'enregistrer.",
+          "save": "Impossible d'enregistrer la conversation."
+        }
       }
     },
     "agentDetail": {

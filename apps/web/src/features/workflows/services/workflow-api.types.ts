@@ -80,12 +80,12 @@ export interface WorkflowSummary {
   isScheduleEnabled?: boolean;
   /** Derived next fire instant (ISO). Null when disabled or unscheduled. */
   nextRunAt?: string | null;
+  lastExecutedAt?: string | null;
 }
 
 /** Workflow summary with usage returned from GET /workflows/most-used */
 export interface WorkflowUsageSummary extends WorkflowSummary {
   executionCount: number;
-  lastExecutedAt?: string | null;
 }
 
 /** Payload for PATCH /workflows/:id (schedule fields) */

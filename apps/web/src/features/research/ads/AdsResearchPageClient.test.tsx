@@ -1301,7 +1301,10 @@ describe('AdsResearchPageClient', () => {
 
     expect(
       screen.getByRole('link', { name: 'Manage ad connections' }),
-    ).toHaveAttribute('href', '/moonrise-org/moonrise-studio/settings/socials');
+    ).toHaveAttribute(
+      'href',
+      '/moonrise-org/moonrise-studio/connectors/socials',
+    );
     expect(
       screen.getByRole('button', { name: 'Competitors' }),
     ).toBeInTheDocument();

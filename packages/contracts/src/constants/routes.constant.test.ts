@@ -9,6 +9,7 @@ import {
   createOrganizationAppRoute,
   createPlatformHomeRoute,
   getOrgSwitchHref,
+  isBrandOnlyConnectorsPath,
   isPersonalSettingsPath,
   isReservedAppRootSegment,
   isUserFacingAppPathname,
@@ -130,6 +131,10 @@ describe('routes.constant', () => {
     expect(APP_ROUTES).not.toHaveProperty('OVERVIEW');
     expect(APP_ROUTES.PUBLISHING).not.toHaveProperty('OUTREACH_CAMPAIGNS');
     expect(APP_ROUTES.PUBLISHING).not.toHaveProperty('OUTREACH_CAMPAIGNS_NEW');
+  });
+
+  it('lists everything on a schedule under Automation', () => {
+    expect(APP_ROUTES.AUTOMATION.SCHEDULED).toBe('/automation/scheduled');
   });
 
   it('nests agent detail under the agents list', () => {
@@ -339,14 +344,27 @@ describe('routes.constant', () => {
 
   it('keeps the brand socials and links pages on the brand path', () => {
     expect(
-      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.SOCIALS),
-    ).toBe('/acme/coffee/settings/socials');
+      createBrandAppRoute('acme', 'coffee', APP_ROUTES.CONNECTORS.SOCIALS),
+    ).toBe('/acme/coffee/connectors/socials');
     expect(
       createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.LINKS),
     ).toBe('/acme/coffee/settings/links');
     expect(
-      createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.SOCIALS),
+      createOrganizationAppRoute('acme', APP_ROUTES.CONNECTORS.SOCIALS),
     ).toBe(createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING));
+  });
+
+  it('keeps every other Connectors section at organization scope', () => {
+    expect(isBrandOnlyConnectorsPath(APP_ROUTES.CONNECTORS.SOCIALS)).toBe(true);
+    expect(isBrandOnlyConnectorsPath('/connectors/socials?connected=1')).toBe(
+      true,
+    );
+    expect(isBrandOnlyConnectorsPath(APP_ROUTES.CONNECTORS.AGENTS)).toBe(false);
+    expect(isBrandOnlyConnectorsPath(APP_ROUTES.CONNECTORS.ROOT)).toBe(false);
+    expect(isBrandOnlyConnectorsPath('/settings/socials')).toBe(false);
+    expect(
+      createOrganizationAppRoute('acme', APP_ROUTES.CONNECTORS.AGENTS),
+    ).toBe('/acme/~/connectors/agents');
   });
 
   it('keeps posting sets, RSS sources and readiness on the brand path', () => {

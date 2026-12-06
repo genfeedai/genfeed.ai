@@ -27,4 +27,16 @@ describe('clip action contracts', () => {
       });
     },
   );
+
+  it('accepts the free-tool source duration cap on the analysis job', () => {
+    expect(
+      getClipActionContract('clipper.analysis.prepare-source')?.inputSchema,
+    ).toMatchObject({
+      properties: {
+        job: {
+          properties: { maxSourceDurationSeconds: { type: 'number' } },
+        },
+      },
+    });
+  });
 });

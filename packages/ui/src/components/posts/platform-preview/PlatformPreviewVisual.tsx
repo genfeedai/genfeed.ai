@@ -53,7 +53,7 @@ export function TikTokPreviewRenderer({
     <PreviewShell target={target}>
       <div
         className={
-          'relative mx-auto max-w-72 overflow-hidden rounded-lg border border-border bg-black' /* design-system-allow-content-color -- platform preview */
+          'relative mx-auto w-full max-w-72 overflow-hidden rounded-lg border border-border bg-black' /* design-system-allow-content-color -- platform preview */
         }
       >
         <MediaGrid target={target} variant="vertical" />

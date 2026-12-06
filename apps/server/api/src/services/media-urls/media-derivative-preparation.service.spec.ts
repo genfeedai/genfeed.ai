@@ -73,6 +73,7 @@ async function setup() {
         .fn()
         .mockResolvedValue({ id: testId('variant', 1), state: 'PENDING' }),
       findFirst: vi.fn().mockResolvedValue({ state: 'PENDING' }),
+      findMany: vi.fn().mockResolvedValue([]),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
@@ -130,16 +131,66 @@ describe('protected derivative preparation', () => {
   it('recovers a pending public variant after a failed enqueue using the same durable job identity', async () => {
     const { service, issuer, prisma, queue } = await setup();
     issuer.hasPublicPermission.mockResolvedValue(true);
-    prisma.mediaDeliveryVariant.findFirst.mockResolvedValue({
-      state: 'PENDING',
-    });
+    prisma.mediaDeliveryVariant.findMany.mockResolvedValue([
+      {
+        ingredientId: source.id,
+        sourceIdentity: data.sourceIdentity,
+        state: 'PENDING',
+      },
+    ]);
     await service.enqueuePublicMissing([source.id], 'public-share');
     expect(queue.add).toHaveBeenCalledOnce();
-    prisma.mediaDeliveryVariant.findFirst.mockResolvedValue({
-      state: 'FAILED',
-    });
+    prisma.mediaDeliveryVariant.findMany.mockResolvedValue([
+      {
+        ingredientId: source.id,
+        sourceIdentity: data.sourceIdentity,
+        state: 'FAILED',
+      },
+    ]);
     await service.enqueuePublicMissing([source.id], 'public-share');
     expect(queue.add).toHaveBeenCalledOnce();
+  });
+
+  it('reads the variants of a whole public listing in one query per organization', async () => {
+    const { service, issuer, prisma, queue } = await setup();
+    const second: MediaDeliverySource = {
+      ...source,
+      id: testId('ingredient', 2),
+      s3Key: 'ingredients/images/second-source.png',
+    };
+    const third: MediaDeliverySource = {
+      ...source,
+      id: testId('ingredient', 3),
+      s3Key: 'ingredients/images/third-source.png',
+    };
+    issuer.readPublicSources.mockResolvedValue([source, second, third]);
+    prisma.mediaDeliveryVariant.findMany.mockResolvedValue([
+      {
+        ingredientId: source.id,
+        sourceIdentity: mediaSourceIdentity(source),
+        state: 'READY',
+      },
+      {
+        ingredientId: second.id,
+        sourceIdentity: mediaSourceIdentity(second),
+        state: 'FAILED',
+      },
+    ]);
+
+    await service.enqueuePublicMissing(
+      [source.id, second.id, third.id],
+      'public-share',
+    );
+
+    expect(prisma.mediaDeliveryVariant.findMany).toHaveBeenCalledOnce();
+    expect(prisma.mediaDeliveryVariant.findFirst).not.toHaveBeenCalled();
+    // Only the item with no variant row is queued: READY and FAILED are left.
+    expect(queue.add).toHaveBeenCalledOnce();
+    expect(queue.add).toHaveBeenCalledWith(
+      'prepare',
+      expect.objectContaining({ ingredientId: third.id }),
+      expect.anything(),
+    );
   });
 
   it('deduplicates durable source/policy identity and performs no rendering at enqueue', async () => {

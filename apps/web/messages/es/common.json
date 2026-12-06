@@ -958,6 +958,7 @@
     "agent": "Agente",
     "programs": "Programas",
     "runs": "Ejecuciones",
+    "scheduled": "Programado",
     "workflows": "Flujos de trabajo",
     "genfeedApiKeys": "Claves de API de Genfeed",
     "providerKeys": "Claves de proveedor",
@@ -2364,6 +2365,97 @@
         "lastRunFailed": "Falló la última ejecución",
         "paused": "En pausa",
         "pausedAfterFailures": "En pausa tras {count, plural, one {# ejecución fallida} other {# ejecuciones fallidas}}"
+      }
+    },
+    "scheduled": {
+      "title": "Programado",
+      "search": "Buscar horarios",
+      "columns": {
+        "schedule": "Horario",
+        "cadence": "Cadencia",
+        "status": "Estado",
+        "nextRun": "Próxima ejecución"
+      },
+      "filters": {
+        "type": "Tipo",
+        "status": "Estado"
+      },
+      "kind": {
+        "conversation": "Conversación",
+        "agent": "Agente",
+        "workflow": "Flujo de trabajo"
+      },
+      "status": {
+        "active": "Activo",
+        "paused": "En pausa",
+        "failed": "Falló la última ejecución"
+      },
+      "frequency": {
+        "daily": "Todos los días",
+        "every6Hours": "Cada 6 horas",
+        "twiceDaily": "Dos veces al día"
+      },
+      "lastRun": "Última ejecución {time}",
+      "neverRun": "Aún no se ha ejecutado",
+      "runNow": "Ejecutar ahora",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "editSchedule": "Editar horario",
+      "open": {
+        "conversation": "Abrir conversación",
+        "agent": "Abrir agente",
+        "workflow": "Abrir flujo de trabajo"
+      },
+      "detail": {
+        "type": "Tipo",
+        "runs": "Se ejecuta",
+        "nextRun": "Próxima ejecución",
+        "lastRun": "Última ejecución"
+      },
+      "empty": {
+        "title": "No hay nada programado",
+        "description": "Programa una conversación, un flujo de trabajo o un agente y aparecerá aquí con su próxima ejecución.",
+        "action": "Programar una conversación"
+      },
+      "emptyFiltered": "Ningún horario coincide con estos filtros",
+      "loadError": "No se pudieron cargar los horarios.",
+      "paginationLabel": "horarios",
+      "errors": {
+        "run": "No se pudo iniciar la ejecución.",
+        "update": "No se pudo actualizar el horario."
+      },
+      "newConversation": "Programar una conversación",
+      "conversation": {
+        "titleCreate": "Programar una conversación",
+        "titleEdit": "Editar conversación programada",
+        "description": "Un agente inicia una conversación nueva con este mensaje según el horario que elijas.",
+        "label": {
+          "label": "Nombre",
+          "placeholder": "Plan semanal de contenido"
+        },
+        "agent": {
+          "label": "Agente"
+        },
+        "prompt": {
+          "label": "Mensaje",
+          "placeholder": "Planifica el contenido de esta semana para la marca",
+          "description": "Se envía al agente en cada ejecución."
+        },
+        "enabled": {
+          "title": "Ejecutar según el horario",
+          "description": "Desactívalo para guardarla en pausa."
+        },
+        "actions": {
+          "cancel": "Cancelar",
+          "save": "Guardar",
+          "saving": "Guardando…"
+        },
+        "errors": {
+          "labelRequired": "Ponle un nombre a la conversación.",
+          "promptRequired": "Escribe el mensaje que debe recibir el agente.",
+          "cadenceRequired": "Elige una frecuencia antes de guardar.",
+          "save": "No se pudo guardar la conversación."
+        }
       }
     },
     "agentDetail": {
