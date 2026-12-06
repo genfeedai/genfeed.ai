@@ -12,6 +12,7 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import type { IDisposable, IPty } from 'node-pty';
 import { resolveGenfeedCliLaunch } from './genfeed-cli-launch.util';
+import { buildDesktopToolPath } from './local-tools.util';
 
 interface DesktopTerminalProcess {
   dataSubscription: IDisposable;
@@ -40,15 +41,6 @@ const PTY_DATA_FLUSH_INTERVAL_MS = 16;
 const PTY_DATA_FLUSH_MAX_BYTES = 64 * 1024;
 /** Keeps one argv entry far below the OS argument limit. */
 const MAX_CLAUDE_PROMPT_LENGTH = 100_000;
-
-const TERMINAL_PATHS = [
-  '/opt/homebrew/bin',
-  '/usr/local/bin',
-  '/usr/bin',
-  '/bin',
-  '/usr/sbin',
-  '/sbin',
-];
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -224,17 +216,11 @@ export class DesktopTerminalService {
   private buildEnvironment(
     extra: Record<string, string> | null,
   ): NodeJS.ProcessEnv {
-    const existingPath = process.env.PATH ?? '';
-    const nextPath = [
-      ...TERMINAL_PATHS,
-      ...existingPath.split(':').filter(Boolean),
-    ].join(':');
-
     return {
       ...process.env,
       ...extra,
       COLORTERM: process.env.COLORTERM ?? 'truecolor',
-      PATH: nextPath,
+      PATH: buildDesktopToolPath(process.env.PATH),
       TERM: 'xterm-256color',
     };
   }
@@ -295,6 +281,10 @@ export class DesktopTerminalService {
     args: string[];
     command: string;
   } {
+    if (kind === 'antigravity') {
+      return { args: [], command: 'agy' };
+    }
+
     if (kind === 'claude') {
       // No permission flag: Claude Code asks before it runs a command or
       // writes a file. The prompt is an argv entry, never shell text.
@@ -306,6 +296,10 @@ export class DesktopTerminalService {
 
     if (kind === 'codex') {
       return { args: [], command: 'codex' };
+    }
+
+    if (kind === 'opencode') {
+      return { args: [], command: 'opencode' };
     }
 
     if (kind === 'genfeed') {

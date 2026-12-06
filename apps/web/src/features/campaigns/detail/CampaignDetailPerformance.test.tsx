@@ -27,7 +27,7 @@ vi.mock('@ui/card/Card', () => ({
   ),
 }));
 
-vi.mock('@ui/cards/metric-card/MetricCard', () => ({
+vi.mock('@ui/card/metric-card/MetricCard', () => ({
   default: ({
     description,
     label,

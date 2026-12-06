@@ -40,8 +40,8 @@ export const DASHBOARD_APP_IDS = [
 export type DashboardAppId = (typeof DASHBOARD_APP_IDS)[number];
 
 export const CORE_APP_IDS = [
-  ...DASHBOARD_APP_IDS,
   'agent',
+  ...DASHBOARD_APP_IDS,
   'playground',
 ] as const;
 
@@ -148,11 +148,13 @@ export function normalizeHiddenAppIds(
 }
 
 /** The app home falls back to when nothing chosen is available. */
-export const DEFAULT_HOME_APP_ID = 'workspace';
+export const DEFAULT_HOME_APP_ID = 'agent';
 
 /**
- * The app a member lands on: their own choice, else Workspace. A choice the member cannot open right now is skipped, so a
- * hidden or unreleased app never strands anyone on a missing page.
+ * The app a member lands on: their own choice, else Agent (falling back to
+ * Workspace if Agent is disabled in this environment). A choice the member
+ * cannot open right now is skipped, so a hidden or unreleased app never
+ * strands anyone on a missing page.
  */
 export function resolveHomeAppId({
   availableAppIds,
@@ -163,6 +165,18 @@ export function resolveHomeAppId({
 }): string {
   if (isRailAppId(userHomeAppId) && availableAppIds.includes(userHomeAppId)) {
     return userHomeAppId;
+  }
+  if (availableAppIds.includes(DEFAULT_HOME_APP_ID)) {
+    return DEFAULT_HOME_APP_ID;
+  }
+  if (availableAppIds.includes('workspace')) {
+    return 'workspace';
+  }
+  const firstAvailableAppId = availableAppIds.find((appId) =>
+    isRailAppId(appId),
+  );
+  if (firstAvailableAppId) {
+    return firstAvailableAppId;
   }
   return DEFAULT_HOME_APP_ID;
 }

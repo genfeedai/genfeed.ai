@@ -14,6 +14,17 @@ const mocks = vi.hoisted(() => ({
   brand: undefined as
     | { organization: { slug: string }; slug: string }
     | undefined,
+  settings: undefined as
+    | {
+        hasOrganizationBilling?: boolean;
+        isReleasePreviewEnabled?: boolean;
+        releasedItemIds?: string[];
+      }
+    | undefined,
+  flags: {} as Record<string, boolean>,
+}));
+vi.mock('@/hooks/feature-flags/provider', () => ({
+  useFeatureFlagContext: () => ({ flags: mocks.flags }),
 }));
 vi.mock('@contexts/user/user-context/user-context', () => ({
   useCurrentUser: () => ({
@@ -21,7 +32,10 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
   }),
 }));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ selectedBrand: mocks.brand }),
+  useBrand: () => ({
+    selectedBrand: mocks.brand,
+    settings: mocks.settings,
+  }),
 }));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({ getToken: vi.fn() }),
@@ -55,6 +69,8 @@ describe('useCompleteOnboarding', () => {
     mocks.token = 'token';
     mocks.isCompleted = false;
     mocks.brand = undefined;
+    mocks.settings = undefined;
+    mocks.flags = {};
     mocks.billing = false;
     localStorage.setItem('gf_onboarding_brand_domain', 'acme.co');
   });
@@ -83,13 +99,37 @@ describe('useCompleteOnboarding', () => {
     expect(assign).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
   });
-  it('lands on the brand workspace by default', async () => {
+  it('lands on the Agent homepage by default', async () => {
     mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
     const { result } = renderHook(() => useCompleteOnboarding());
     await result.current();
-    expect(assign).toHaveBeenCalledWith('/acme/main/workspace');
+    expect(assign).toHaveBeenCalledWith('/acme/main/agent');
+    vi.unstubAllGlobals();
+  });
+  it('falls back to Workspace when Agent is not released for the organization', async () => {
+    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
+    mocks.settings = {
+      hasOrganizationBilling: true,
+      isReleasePreviewEnabled: false,
+      releasedItemIds: [],
+    };
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const { result } = renderHook(() => useCompleteOnboarding());
+    await result.current();
+    expect(assign).toHaveBeenCalledWith('/acme/main/workspace/overview');
+    vi.unstubAllGlobals();
+  });
+  it('falls back to Workspace when the platform agent flag is off', async () => {
+    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
+    mocks.flags = { agent: false };
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const { result } = renderHook(() => useCompleteOnboarding());
+    await result.current();
+    expect(assign).toHaveBeenCalledWith('/acme/main/workspace/overview');
     vi.unstubAllGlobals();
   });
   it('lands on the draft posts when asked to', async () => {
@@ -103,12 +143,12 @@ describe('useCompleteOnboarding', () => {
     );
     vi.unstubAllGlobals();
   });
-  it('falls back to the workspace when the brand slugs are not known yet', async () => {
+  it('falls back to the Agent homepage when the brand slugs are not known yet', async () => {
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
     const { result } = renderHook(() => useCompleteOnboarding());
     await result.current({ isLandingOnDrafts: true });
-    expect(assign).toHaveBeenCalledWith(APP_ROUTES.WORKSPACE.OVERVIEW);
+    expect(assign).toHaveBeenCalledWith(APP_ROUTES.AGENT.ROOT);
     vi.unstubAllGlobals();
   });
   it('sends a Cloud organization that never paid to the plan choice', async () => {

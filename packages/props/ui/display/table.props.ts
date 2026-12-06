@@ -13,7 +13,6 @@ export interface TableColumn<T> {
   render?: (item: T) => ReactNode;
   subtext?: (item: T) => ReactNode;
   className?: string;
-  actions?: TableAction<T>[];
   /**
    * Without `onSortChange` every column sorts the loaded rows by header click;
    * set `false` to opt a column out. With `onSortChange` (server-side sorting)

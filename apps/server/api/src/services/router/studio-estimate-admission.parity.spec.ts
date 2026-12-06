@@ -324,6 +324,7 @@ describe('Studio estimate parity with admission', () => {
     const tool = await new AgentGenerationCostToolHandler(
       { getOrganizationCreditsBalance: vi.fn(async () => 1) } as never,
       estimateService,
+      { estimateSpeech: vi.fn() } as never,
     ).execute(
       { aspectRatio: '1:1', modelKey, resolution: '2K', type: 'image' },
       ctx,
@@ -332,6 +333,43 @@ describe('Studio estimate parity with admission', () => {
     expect(studio.credits).toBe(charged);
     expect(tool.data?.estimate).toEqual({
       credits: charged,
+      status: 'estimated',
+    });
+  });
+  it('prices Auto video at the model the router picks, the credits admission charges for it', async () => {
+    const modelKey = MODEL_KEYS.REPLICATE_GOOGLE_VEO_3;
+    row = veoRow();
+    const { height, width } = resolveStudioGenerationDimensions('16:9', '720p');
+    const charged = await admissionCredits(
+      { duration: 8, height, isAudioEnabled: false, outputs: 1, width },
+      modelKey,
+    );
+    const selectModel = vi
+      .fn()
+      .mockResolvedValue({ modelDetails: { key: modelKey } });
+    const autoService = new AgentGenerationEstimateService(
+      { selectModel } as never,
+      { validateModelForOrg: vi.fn(async () => row) } as never,
+      logger as never,
+      modelCreditQuote,
+      promptBuilder,
+    );
+    const tool = await new AgentGenerationCostToolHandler(
+      { getOrganizationCreditsBalance: vi.fn(async () => 1) } as never,
+      autoService,
+      { estimateSpeech: vi.fn() } as never,
+    ).execute(
+      { duration: 8, prompt: 'A drone shot over a bay', type: 'video' },
+      ctx,
+    );
+
+    expect(selectModel).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: 'A drone shot over a bay' }),
+    );
+    expect(tool.data?.estimate).toEqual({
+      credits: charged,
+      isAutoPick: true,
+      modelKey,
       status: 'estimated',
     });
   });

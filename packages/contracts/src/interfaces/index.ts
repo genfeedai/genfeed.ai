@@ -432,7 +432,6 @@ export * from './ui/overview-card.interface';
 export * from './ui/platform-badge-config.interface';
 export * from './ui/provider-brand.interface';
 export * from './ui/quick-actions.interface';
-export * from './ui/quick-actions-submenu.interface';
 export * from './ui/skeleton.interface';
 export * from './ui/success-animation.interface';
 export * from './ui/surface-summary-item.interface';

@@ -316,3 +316,50 @@ it.each([false, true])(
     }
   },
 );
+
+describe('AgentInputRequestOverlay docked above the prompt bar', () => {
+  it('has no field of its own: the prompt bar takes the typed answer', () => {
+    const onSubmit = vi.fn();
+    render(
+      <AgentInputRequestOverlay
+        onSubmit={onSubmit}
+        request={makeRequest({ allowFreeText: true })}
+        variant="composer"
+      />,
+    );
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('Other')).not.toBeInTheDocument();
+    expect(screen.queryByText('Submit answers')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Hybrid'));
+    expect(onSubmit).toHaveBeenCalledWith('Hybrid', ['hybrid']);
+  });
+
+  it('keeps the confirm button for a multiple choice', () => {
+    const onSubmit = vi.fn();
+    render(
+      <AgentInputRequestOverlay
+        onSubmit={onSubmit}
+        request={makeRequest({ allowFreeText: true, isMultiSelect: true })}
+        variant="composer"
+      />,
+    );
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Hybrid'));
+    fireEvent.click(screen.getByText('Dropzone only'));
+    fireEvent.click(screen.getByText('Submit answers'));
+    expect(onSubmit).toHaveBeenCalledWith('Hybrid, Dropzone only', [
+      'hybrid',
+      'dropzone',
+    ]);
+  });
+
+  it('keeps the inline field outside the prompt bar', () => {
+    render(
+      <AgentInputRequestOverlay
+        onSubmit={vi.fn()}
+        request={makeRequest({ allowFreeText: true })}
+      />,
+    );
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+  });
+});

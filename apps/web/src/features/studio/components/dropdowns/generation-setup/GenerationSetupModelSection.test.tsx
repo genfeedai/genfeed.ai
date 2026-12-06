@@ -37,12 +37,13 @@ function renderSection(
   onSetField = vi.fn(),
   models: IModel[] = MODELS,
   modelKey = 'replicate/current',
+  favoriteModelKeys: string[] = [],
 ) {
   render(
     <TooltipProvider>
       <GenerationSetupModelSection
         capabilities={CAPABILITIES}
-        favoriteModelKeys={[]}
+        favoriteModelKeys={favoriteModelKeys}
         models={models}
         onFavoriteToggle={vi.fn()}
         onSetField={onSetField}
@@ -213,6 +214,15 @@ describe('GenerationSetupModelSection', () => {
       expect(
         within(flyout).queryByText('Legacy', { selector: 'span' }),
       ).not.toBeInTheDocument();
+    });
+
+    it('surfaces favorited models in a dedicated Favorites section without duplicating them', () => {
+      renderSection(vi.fn(), FAMILY_MODELS, 'google/imagen-4', [
+        'google/imagen-4',
+      ]);
+
+      expect(screen.getByText('Favorites')).toBeInTheDocument();
+      expect(screen.getAllByText('Imagen 4')).toHaveLength(1);
     });
   });
 });

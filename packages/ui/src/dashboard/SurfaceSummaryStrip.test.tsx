@@ -46,8 +46,8 @@ describe('SurfaceSummaryStrip', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows skeletons instead of values while loading', () => {
-    render(
+  it('shows skeletons instead of values while loading and announces busy once per tile', () => {
+    const { container } = render(
       <SurfaceSummaryStrip
         items={[{ isLoading: true, label: 'Agents Active', value: '4' }]}
         testId="loading-strip"
@@ -56,6 +56,14 @@ describe('SurfaceSummaryStrip', () => {
 
     expect(screen.getByText('Agents Active')).toBeInTheDocument();
     expect(screen.queryByText('4')).toBeNull();
+    expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
+    const tile = screen.getByText('Agents Active').closest('.rounded-card');
+    expect(tile).toHaveClass(
+      'rounded-card',
+      'bg-card',
+      'shadow-border',
+      'text-card-foreground',
+    );
   });
 
   it('renders text accents and rejects unsupported runtime accent values', () => {

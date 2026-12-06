@@ -37,8 +37,6 @@ export interface CardProps
   children?: ReactNode;
   actions?: ReactNode;
   headerAction?: ReactNode;
-  figure?: string;
-  overlay?: string;
   /** Layout and position only (width, margin, overflow). Look comes from props. */
   className?: string;
   /** Layout only (flex direction, alignment, height). Padding and gap come from props. */
@@ -65,7 +63,6 @@ export interface CardProps
    */
   isPressed?: boolean;
   onClick?: () => void;
-  onDescriptionClick?: () => void;
   'data-testid'?: string;
 }
 

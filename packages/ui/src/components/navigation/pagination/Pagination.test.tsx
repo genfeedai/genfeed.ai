@@ -161,4 +161,50 @@ describe('Pagination', () => {
       '?platform=instagram&page=1',
     );
   });
+
+  it('removes disabled previous and next controls from keyboard tab order while keeping link semantics', () => {
+    const { rerender } = render(<Pagination currentPage={1} totalPages={3} />);
+
+    const prevOnFirst = screen.getByRole('link', {
+      name: 'Go to previous page',
+    });
+    const nextOnFirst = screen.getByRole('link', { name: 'Go to next page' });
+    expect(prevOnFirst).toHaveAttribute('aria-disabled', 'true');
+    expect(prevOnFirst).toHaveAttribute('tabindex', '-1');
+    expect(prevOnFirst).not.toHaveAttribute('href');
+    expect(nextOnFirst).toHaveAttribute('href', '?page=2');
+    expect(nextOnFirst).not.toHaveAttribute('aria-disabled');
+
+    rerender(<Pagination currentPage={3} totalPages={3} />);
+    const prevOnLast = screen.getByRole('link', {
+      name: 'Go to previous page',
+    });
+    const nextOnLast = screen.getByRole('link', { name: 'Go to next page' });
+    expect(prevOnLast).toHaveAttribute('href', '?page=2');
+    expect(nextOnLast).toHaveAttribute('aria-disabled', 'true');
+    expect(nextOnLast).toHaveAttribute('tabindex', '-1');
+    expect(nextOnLast).not.toHaveAttribute('href');
+  });
+
+  it('preserves native browser behavior on modified clicks (Cmd/Ctrl-click)', () => {
+    const handlePageChange = vi.fn();
+    render(
+      <Pagination
+        currentPage={1}
+        onPageChange={handlePageChange}
+        totalPages={3}
+      />,
+    );
+
+    const page2 = screen.getByRole('link', { name: '2' });
+    const metaClick = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+    });
+    const notPrevented = page2.dispatchEvent(metaClick);
+
+    expect(notPrevented).toBe(true);
+    expect(handlePageChange).not.toHaveBeenCalled();
+  });
 });

@@ -1142,6 +1142,8 @@ describe('event taxonomy', () => {
     }
     expect(new Set(values)).toEqual(
       new Set([
+        'agent_layout_mode_changed',
+        'agent_output_action_clicked',
         'agent_thread_created',
         'app_rail_navigated',
         'app_rail_reordered',

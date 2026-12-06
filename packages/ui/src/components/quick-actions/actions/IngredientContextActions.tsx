@@ -29,28 +29,26 @@ export default function IngredientContextActions({
   dropdownButtonClassName,
   sharedShellClassName,
 }: IngredientContextActionsProps): React.ReactNode {
+  const visibleIds = new Set(contextActions.map((action) => action.id));
+
   return (
     <div
       data-testid="context-actions-group"
       className={cn(sharedShellClassName, 'flex items-center gap-1')}
     >
-      {contextActions.some((action) => action.id === 'prompt') && (
+      {visibleIds.has('prompt') && (
         <DropdownPrompt
           promptText={selectedIngredient.promptText ?? ''}
           direction={DropdownDirection.UP}
           className={dropdownButtonClassName}
-          onCopy={() => {
-            if (onCopy) {
-              onCopy(selectedIngredient);
-            }
-          }}
+          onCopy={onCopy ? () => onCopy(selectedIngredient) : undefined}
           onReprompt={
             onReprompt ? () => onReprompt(selectedIngredient) : undefined
           }
         />
       )}
 
-      {contextActions.some((action) => action.id === 'status') && (
+      {visibleIds.has('status') && (
         <DropdownStatus
           entity={selectedIngredient}
           onStatusChange={onRefresh}
@@ -58,7 +56,7 @@ export default function IngredientContextActions({
         />
       )}
 
-      {contextActions.some((action) => action.id === 'scope') && (
+      {visibleIds.has('scope') && (
         <DropdownScope
           item={selectedIngredient}
           className={dropdownButtonClassName}

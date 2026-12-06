@@ -88,7 +88,6 @@ export default function VideoDetailFirstColumn({
   isMirroring,
   isTrimming,
   isCloning,
-  isVoting,
   isDownloading,
   isUpscaling,
   isPublishing,
@@ -249,7 +248,6 @@ export default function VideoDetailFirstColumn({
         isReversing={isReversing}
         isTrimming={isTrimming}
         isUpscaling={isUpscaling}
-        isVoting={isVoting}
         onAddTextOverlay={onAddTextOverlay}
         onClone={onCloneVideo}
         onConvertToGif={onConvertToGif}

@@ -1220,6 +1220,8 @@ export function useGenerationActionCard({
     handleRejectPilot,
     handleDecline,
     canDecline,
+    hasStarted,
+    isDeclineInFlight,
     canOpenInStudio,
     handleOpenInStudioVoid,
     handleStop,

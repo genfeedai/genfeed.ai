@@ -58,7 +58,6 @@ function renderFirstVideoCard({ isHovered = true } = {}) {
         isMirroring={false}
         isPortraiting={false}
         isReversing={false}
-        isSelected={false}
         isUnavailable={false}
       />
     </div>,

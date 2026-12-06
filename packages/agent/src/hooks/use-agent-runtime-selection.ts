@@ -5,6 +5,7 @@ import {
   useAgentThreadUpdate,
 } from '@genfeedai/agent/hooks/use-agent-thread-update';
 import { useDesktopLocalTools } from '@genfeedai/agent/hooks/use-desktop-local-tools';
+import { useDesktopRuntimeCapabilities } from '@genfeedai/agent/hooks/use-desktop-runtime-capabilities';
 import type {
   AgentRuntimeCatalog,
   AgentRuntimeOption,
@@ -18,18 +19,96 @@ import {
   buildAgentRuntimeCatalog,
   getDesktopCliRuntimeOption,
   HOSTED_GENFEED_RUNTIME_OPTION,
+  isDesktopCliRuntimeAvailable,
   isDesktopCliRuntimeKey,
   resolveDesktopCliRuntimeBlocker,
   resolveThreadRuntimeOption,
   resolveWebCliRuntimeKey,
 } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
+import {
+  AGENT_EXTERNAL_RUNTIME_KEYS,
+  type AgentExternalRuntimeKey,
+} from '@genfeedai/contracts/constants';
+import type {
+  IDesktopCliAgentRuntimeCapabilities,
+  IDesktopLocalToolReadiness,
+} from '@genfeedai/contracts/desktop';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+const DESKTOP_PREFERRED_RUNTIME_STORAGE_KEY =
+  'genfeed:desktop:preferred-runtime';
+
+const DESKTOP_LOCAL_RUNTIME_PRIORITY: readonly AgentExternalRuntimeKey[] = [
+  AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+  AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI,
+  AGENT_EXTERNAL_RUNTIME_KEYS.CODEX_CLI,
+  AGENT_EXTERNAL_RUNTIME_KEYS.OPENCODE_CLI,
+];
+
+function readDesktopPreferredRuntimeKey(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    return window.localStorage.getItem(DESKTOP_PREFERRED_RUNTIME_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeDesktopPreferredRuntimeKey(runtimeKey: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(
+      DESKTOP_PREFERRED_RUNTIME_STORAGE_KEY,
+      runtimeKey,
+    );
+  } catch {
+    // Ignore restricted storage.
+  }
+}
+
+/**
+ * Picks the best available local ACP/CLI runtime for a new Desktop thread
+ * (respecting a saved user preference, including explicit Cloud opt-in).
+ */
+export function resolveDefaultDesktopRuntimeKey(
+  desktopTools: IDesktopLocalToolReadiness | null | undefined,
+  isDetectionResolved = true,
+): string | null {
+  const saved = readDesktopPreferredRuntimeKey();
+  if (saved !== null) {
+    if (!saved) {
+      return null;
+    }
+    if (!isDesktopCliRuntimeKey(saved)) {
+      return saved;
+    }
+    if (
+      !isDetectionResolved ||
+      isDesktopCliRuntimeAvailable(saved, desktopTools)
+    ) {
+      return saved;
+    }
+  }
+
+  for (const key of DESKTOP_LOCAL_RUNTIME_PRIORITY) {
+    if (isDesktopCliRuntimeAvailable(key, desktopTools)) {
+      return key;
+    }
+  }
+
+  return null;
+}
+
 export interface AgentRuntimeSelection {
+  capabilities: IDesktopCliAgentRuntimeCapabilities | null;
   catalog: AgentRuntimeCatalog;
   updateFailure: AgentThreadUpdateFailure | null;
-  /** True when a local Claude Code / Codex runtime can run on this desktop. */
+  /** True when a local ACP/CLI runtime can run on this desktop. */
   hasDesktopCliRuntimes: boolean;
   onRuntimeChange: (runtime: AgentRuntimeOption) => void;
   /**
@@ -65,7 +144,12 @@ export function useAgentRuntimeSelection(params: {
   const updateThread = useAgentChatStore((s) => s.updateThread);
   const draftRuntimeKey = useAgentChatStore((s) => s.draftRuntimeKey);
   const setDraftRuntimeKey = useAgentChatStore((s) => s.setDraftRuntimeKey);
-  const { tools: desktopTools } = useDesktopLocalTools();
+  const draftRequestedModel = useAgentChatStore((s) => s.draftRequestedModel);
+  const setDraftRequestedModel = useAgentChatStore(
+    (s) => s.setDraftRequestedModel,
+  );
+  const { isResolved: isDetectionResolved, tools: desktopTools } =
+    useDesktopLocalTools();
   const [installReadiness, setInstallReadiness] =
     useState<AgentInstallReadiness | null>(null);
 
@@ -107,16 +191,29 @@ export function useAgentRuntimeSelection(params: {
     [activeThreadId, threads],
   );
 
-  const draftRuntime = useMemo(
-    () =>
-      draftRuntimeKey
-        ? (catalog.options.find((option) => option.key === draftRuntimeKey) ??
-          (isDesktopCliRuntimeKey(draftRuntimeKey)
-            ? getDesktopCliRuntimeOption(draftRuntimeKey)
-            : null))
-        : null,
-    [catalog, draftRuntimeKey],
-  );
+  const hasDesktopBridge = getGenfeedDesktopBridge() !== null;
+  const effectiveDraftRuntimeKey =
+    draftRuntimeKey ??
+    (hasDesktopBridge && !activeThreadId
+      ? resolveDefaultDesktopRuntimeKey(desktopTools, isDetectionResolved)
+      : null);
+
+  const draftRuntime = useMemo(() => {
+    const base = effectiveDraftRuntimeKey
+      ? (catalog.options.find(
+          (option) => option.key === effectiveDraftRuntimeKey,
+        ) ??
+        (isDesktopCliRuntimeKey(effectiveDraftRuntimeKey)
+          ? getDesktopCliRuntimeOption(effectiveDraftRuntimeKey)
+          : null))
+      : null;
+    if (!base) {
+      return null;
+    }
+    return draftRequestedModel
+      ? { ...base, requestedModel: draftRequestedModel }
+      : base;
+  }, [catalog, draftRequestedModel, effectiveDraftRuntimeKey]);
 
   const selectedRuntime = useMemo(() => {
     if (!activeThreadId && draftRuntime) {
@@ -126,8 +223,11 @@ export function useAgentRuntimeSelection(params: {
     return resolveThreadRuntimeOption({ catalog, thread: activeThread });
   }, [activeThread, activeThreadId, catalog, draftRuntime]);
 
-  const draftKeyToPersist = draftRuntime?.key;
-  const draftModelToPersist = draftRuntime?.requestedModel;
+  const draftKeyToPersist =
+    draftRuntime?.key ??
+    (draftRequestedModel ? activeThread?.runtimeKey : undefined);
+  const draftModelToPersist =
+    draftRuntime?.requestedModel ?? (draftRequestedModel || undefined);
   const confirmedRuntimeKey = activeThread?.runtimeKey;
   const confirmedRequestedModel = activeThread?.requestedModel;
 
@@ -142,9 +242,10 @@ export function useAgentRuntimeSelection(params: {
 
     if (
       confirmedRuntimeKey === draftKeyToPersist &&
-      (confirmedRequestedModel || '') === draftModelToPersist
+      (confirmedRequestedModel || '') === (draftModelToPersist || '')
     ) {
       setDraftRuntimeKey(null);
+      setDraftRequestedModel(null);
       return;
     }
 
@@ -165,6 +266,7 @@ export function useAgentRuntimeSelection(params: {
       if (updated && !controller.signal.aborted) {
         updateThread(activeThreadId, updated);
         setDraftRuntimeKey(null);
+        setDraftRequestedModel(null);
       }
     });
 
@@ -177,6 +279,7 @@ export function useAgentRuntimeSelection(params: {
     confirmedRuntimeKey,
     confirmedRequestedModel,
     runUpdate,
+    setDraftRequestedModel,
     setDraftRuntimeKey,
     updateFailure,
     updateThread,
@@ -184,12 +287,22 @@ export function useAgentRuntimeSelection(params: {
 
   const onRuntimeChange = useCallback(
     (runtime: AgentRuntimeOption) => {
+      if (hasDesktopBridge) {
+        writeDesktopPreferredRuntimeKey(runtime.key);
+      }
+
       if (!activeThreadId) {
+        const isSwitchingRuntime =
+          runtime.key !== (draftRuntimeKey ?? effectiveDraftRuntimeKey ?? '');
         setDraftRuntimeKey(runtime.key || null);
+        setDraftRequestedModel(
+          isSwitchingRuntime ? null : runtime.requestedModel || null,
+        );
         return;
       }
 
       setDraftRuntimeKey(null);
+      setDraftRequestedModel(null);
       void runUpdate(activeThreadId, (signal) =>
         apiService.updateThread(
           activeThreadId,
@@ -203,7 +316,17 @@ export function useAgentRuntimeSelection(params: {
         if (updated) updateThread(activeThreadId, updated);
       });
     },
-    [activeThreadId, apiService, runUpdate, setDraftRuntimeKey, updateThread],
+    [
+      activeThreadId,
+      apiService,
+      draftRuntimeKey,
+      effectiveDraftRuntimeKey,
+      hasDesktopBridge,
+      runUpdate,
+      setDraftRequestedModel,
+      setDraftRuntimeKey,
+      updateThread,
+    ],
   );
 
   const switchToHosted = useCallback(
@@ -211,10 +334,16 @@ export function useAgentRuntimeSelection(params: {
     [onRuntimeChange],
   );
 
+  const activeLocalRuntimeKey =
+    hasDesktopBridge && isDesktopCliRuntimeKey(selectedRuntime.key)
+      ? selectedRuntime.key
+      : null;
+  const { capabilities } = useDesktopRuntimeCapabilities(activeLocalRuntimeKey);
+
   const webBlockedRuntimeKey = resolveWebCliRuntimeKey({
     activeThreadId,
     draftRuntimeKey,
-    hasDesktopBridge: getGenfeedDesktopBridge() !== null,
+    hasDesktopBridge,
     thread: activeThread,
   });
 
@@ -224,6 +353,7 @@ export function useAgentRuntimeSelection(params: {
       : null;
 
   return {
+    capabilities,
     catalog,
     updateFailure,
     hasDesktopCliRuntimes: catalog.options.some((option) =>

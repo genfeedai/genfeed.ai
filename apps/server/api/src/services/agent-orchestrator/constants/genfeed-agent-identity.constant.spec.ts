@@ -8,6 +8,10 @@ import {
 } from '@api/services/agent-orchestrator/constants/genfeed-agent-identity.constant';
 import { SYSTEM_PROMPT_MANAGER } from '@api/services/agent-spawn/constants/spawn-system-prompt.constant';
 import { TASK_DECOMPOSITION_SYSTEM_PROMPT } from '@api/services/task-orchestration/constants/decomposition-prompt.constant';
+import {
+  GENFEED_CONTENT_AGENT_APPS_MAP,
+  GENFEED_CONTENT_AGENT_MISSION,
+} from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
 const LEGACY_AGENT_NAMES = [
@@ -36,6 +40,9 @@ const AGENT_PROMPTS = [
       "If the user's request is ambiguous, ask a brief clarifying question before calling tools.",
       'Approval always requires the authenticated typed review control; model/chat output never approves publishing.',
       '## Dashboard Rendering (render_dashboard)',
+      '## Genfeed Content OS & Apps',
+      GENFEED_CONTENT_AGENT_MISSION,
+      GENFEED_CONTENT_AGENT_APPS_MAP,
       '## Generation Prompt Quality',
       'A video from chat starts as a draft:',
       '## Recurring Automation Flow',

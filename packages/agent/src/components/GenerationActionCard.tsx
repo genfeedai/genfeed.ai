@@ -1,28 +1,35 @@
+import { useAgentGenerationReviewDock } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import type {
   AgentUiActionHandler,
   AgentUiActionOf,
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import type { ThreadAsset } from '@genfeedai/agent/utils/extract-thread-assets';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
+import { Button } from '@ui/primitives/button';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
-import { Image, Video } from 'lucide-react';
+import { Image, ImagePlus, Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import { useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { GenerationActionCanvas } from './GenerationActionCanvas';
 import { GenerationActionCardControls } from './GenerationActionCardControls';
 import { GenerationActionCardHeader } from './GenerationActionCardHeader';
 import { GenerationActionCardStatusPanel } from './GenerationActionCardStatusPanel';
+import { GenerationReviewDock } from './GenerationReviewDock';
 import { useGenerationActionCard } from './useGenerationActionCard';
 
 interface GenerationActionCardProps {
   action: AgentUiActionOf<'generation_action_card'>;
   apiService: AgentApiService;
   defaultCollapsed?: boolean;
+  /** Another action holds the thread, so the docked review waits. */
+  isInert?: boolean;
   qualityScore?: number;
   qualityFeedback?: string[];
   onRegenerate?: () => void;
@@ -66,6 +73,7 @@ export function GenerationActionCard({
   action,
   apiService,
   defaultCollapsed = false,
+  isInert = false,
   qualityScore,
   qualityFeedback,
   onRegenerate,
@@ -74,6 +82,7 @@ export function GenerationActionCard({
   className,
 }: GenerationActionCardProps): ReactElement {
   const translate = useTranslations('agent.generationActionCard');
+  const dock = useAgentGenerationReviewDock();
   const {
     generationType,
     generationStartedAt,
@@ -116,6 +125,8 @@ export function GenerationActionCard({
     handleRejectPilot,
     handleDecline,
     canDecline,
+    hasStarted,
+    isDeclineInFlight,
     canOpenInStudio,
     handleOpenInStudioVoid,
     handleStop,
@@ -160,6 +171,7 @@ export function GenerationActionCard({
   const [videoReferenceMode, setVideoReferenceMode] = useState<
     'startFrame' | 'endFrame' | 'videoReference'
   >('startFrame');
+  const [isReferencesOpen, setIsReferencesOpen] = useState(false);
 
   useResetOnChange([status], () => {
     if (needsDecision) {
@@ -207,6 +219,188 @@ export function GenerationActionCard({
 
   const isImage = generationType === 'image';
   const Icon = isImage ? Image : Video;
+
+  const controlProps = {
+    prompt,
+    onPromptChange: setPrompt,
+    textareaRef,
+    isDisabled: status === 'generating',
+    modelsLoading,
+    modelsError,
+    isAllowlistEmpty,
+    onRetryLoadModels: retryLoadModels,
+    filteredModels,
+    isAutoMode,
+    modelKey,
+    autoModelLabel,
+    prioritize,
+    onPrioritizeChange: setPrioritize,
+    onModelChange: handleModelChange,
+    outputs,
+    maxOutputs,
+    onOutputsChange: handleOutputsChange,
+    aspectRatio,
+    availableAspectRatios,
+    onAspectRatioChange: handleAspectRatioChange,
+    showDuration,
+    duration,
+    durationOptions,
+    estimatedCredits,
+    isEstimateAvailable,
+    isEstimatePending,
+    estimateUnavailableReason,
+    resolvedModelKey,
+    onDurationChange: handleDurationChange,
+    resolution,
+    resolutionOptions,
+    onResolutionChange: handleResolutionChange,
+    isImage,
+    isPromptEmpty: !prompt.trim() || isReviewBlocked,
+    showGenerate:
+      (status === 'idle' || status === 'error') && !isPilotCeilingReached,
+    showDecline: canDecline,
+    showStop: status === 'generating',
+    onGenerate: handleGenerateVoid,
+    onDecline: handleDecline,
+    onOpenInStudio: canOpenInStudio ? handleOpenInStudioVoid : undefined,
+    onStop: handleStop,
+  };
+
+  const referenceRoleControl = !isImage ? (
+    <SegmentedControl
+      ariaLabel={translate('videoReferenceRoleAria')}
+      onValueChange={setVideoReferenceMode}
+      options={[
+        { label: translate('startFrame'), value: 'startFrame' },
+        ...(supportsEndFrame
+          ? [
+              {
+                isDisabled: supportsInterpolation && !startFrameId,
+                label: translate('endFrame'),
+                value: 'endFrame' as const,
+              },
+            ]
+          : []),
+        ...(supportsVideoReferences
+          ? [
+              {
+                label: translate('videoReference'),
+                value: 'videoReference' as const,
+              },
+            ]
+          : []),
+      ]}
+      size="sm"
+      value={videoReferenceMode}
+    />
+  ) : null;
+  const referenceNoticeLine = referenceNotice ? (
+    <p className="text-xs text-warning" role="status">
+      {referenceNotice}
+    </p>
+  ) : null;
+  const referenceCanvas = (
+    <GenerationActionCanvas
+      assetType={
+        !isImage && videoReferenceMode === 'videoReference' ? 'video' : 'image'
+      }
+      generationType={generationType}
+      currentResult={
+        resultId && resultUrl ? { id: resultId, url: resultUrl } : null
+      }
+      isDisabled={status === 'generating'}
+      referenceIds={
+        isImage
+          ? referenceIds
+          : videoReferenceMode === 'endFrame'
+            ? endFrameId
+              ? [endFrameId]
+              : []
+            : videoReferenceMode === 'videoReference'
+              ? videoReferenceIds
+              : startFrameId
+                ? [startFrameId]
+                : []
+      }
+      selectionLabel={
+        isImage
+          ? translate('generationReference')
+          : videoReferenceMode === 'endFrame'
+            ? translate('endFrame')
+            : videoReferenceMode === 'videoReference'
+              ? translate('videoReference')
+              : translate('startFrame')
+      }
+      onToggleReference={handleToggleAssetReference}
+    />
+  );
+
+  const needsPromptBarWait =
+    !hasStarted &&
+    !isDeclineInFlight &&
+    (status === 'idle' || status === 'error');
+
+  if (
+    needsPromptBarWait &&
+    dock.dockElement &&
+    dock.activeActionId === action.id
+  ) {
+    return createPortal(
+      <GenerationReviewDock
+        Icon={Icon}
+        error={error}
+        isUpdating={isInert}
+        title={action.title}
+      >
+        <GenerationActionCardControls
+          {...controlProps}
+          isDisabled={isInert}
+          isPromptEmpty={controlProps.isPromptEmpty || isInert}
+          variant="docked"
+        />
+        {referenceRoleControl}
+        {referenceNoticeLine}
+        <div>
+          <Button
+            ariaLabel={translate('referencesAria')}
+            aria-expanded={isReferencesOpen}
+            icon={<ImagePlus className="size-3.5" />}
+            isDisabled={isInert}
+            label={translate('references')}
+            onClick={() => setIsReferencesOpen((current) => !current)}
+            size={ButtonSize.XS}
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
+          />
+        </div>
+        {isReferencesOpen ? referenceCanvas : null}
+      </GenerationReviewDock>,
+      dock.dockElement,
+    );
+  }
+
+  if (
+    dock.activeActionId !== null &&
+    dock.activeActionId !== action.id &&
+    needsPromptBarWait &&
+    status === 'idle'
+  ) {
+    return (
+      <div
+        className={cn(
+          'group/card relative mt-2 overflow-hidden border border-border bg-background/70',
+          className,
+        )}
+      >
+        <GenerationActionCardHeader
+          Icon={Icon}
+          isCollapsed
+          statusLabel={translate('replaced')}
+          title={action.title}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
@@ -262,90 +456,11 @@ export function GenerationActionCard({
         ) : null
       ) : (
         <div className="space-y-2 p-3">
-          <GenerationActionCardControls
-            prompt={prompt}
-            onPromptChange={setPrompt}
-            textareaRef={textareaRef}
-            isDisabled={status === 'generating'}
-            modelsLoading={modelsLoading}
-            modelsError={modelsError}
-            isAllowlistEmpty={isAllowlistEmpty}
-            onRetryLoadModels={retryLoadModels}
-            filteredModels={filteredModels}
-            isAutoMode={isAutoMode}
-            modelKey={modelKey}
-            autoModelLabel={autoModelLabel}
-            prioritize={prioritize}
-            onPrioritizeChange={setPrioritize}
-            onModelChange={handleModelChange}
-            outputs={outputs}
-            maxOutputs={maxOutputs}
-            onOutputsChange={handleOutputsChange}
-            aspectRatio={aspectRatio}
-            availableAspectRatios={availableAspectRatios}
-            onAspectRatioChange={handleAspectRatioChange}
-            showDuration={showDuration}
-            duration={duration}
-            durationOptions={durationOptions}
-            estimatedCredits={estimatedCredits}
-            isEstimateAvailable={isEstimateAvailable}
-            isEstimatePending={isEstimatePending}
-            estimateUnavailableReason={estimateUnavailableReason}
-            resolvedModelKey={resolvedModelKey}
-            onDurationChange={handleDurationChange}
-            resolution={resolution}
-            resolutionOptions={resolutionOptions}
-            onResolutionChange={handleResolutionChange}
-            isImage={isImage}
-            isPromptEmpty={!prompt.trim() || isReviewBlocked}
-            showGenerate={
-              (status === 'idle' || status === 'error') &&
-              !isPilotCeilingReached
-            }
-            showDecline={canDecline}
-            showStop={status === 'generating'}
-            onGenerate={handleGenerateVoid}
-            onDecline={handleDecline}
-            onOpenInStudio={
-              canOpenInStudio ? handleOpenInStudioVoid : undefined
-            }
-            onStop={handleStop}
-          />
+          <GenerationActionCardControls {...controlProps} />
 
-          {!isImage ? (
-            <SegmentedControl
-              ariaLabel={translate('videoReferenceRoleAria')}
-              onValueChange={setVideoReferenceMode}
-              options={[
-                { label: translate('startFrame'), value: 'startFrame' },
-                ...(supportsEndFrame
-                  ? [
-                      {
-                        isDisabled: supportsInterpolation && !startFrameId,
-                        label: translate('endFrame'),
-                        value: 'endFrame' as const,
-                      },
-                    ]
-                  : []),
-                ...(supportsVideoReferences
-                  ? [
-                      {
-                        label: translate('videoReference'),
-                        value: 'videoReference' as const,
-                      },
-                    ]
-                  : []),
-              ]}
-              size="sm"
-              value={videoReferenceMode}
-            />
-          ) : null}
+          {referenceRoleControl}
 
-          {referenceNotice ? (
-            <p className="text-xs text-warning" role="status">
-              {referenceNotice}
-            </p>
-          ) : null}
+          {referenceNoticeLine}
 
           {status === 'error' ? (
             <GenerationActionCardStatusPanel
@@ -369,41 +484,7 @@ export function GenerationActionCard({
             />
           ) : null}
 
-          <GenerationActionCanvas
-            assetType={
-              !isImage && videoReferenceMode === 'videoReference'
-                ? 'video'
-                : 'image'
-            }
-            generationType={generationType}
-            currentResult={
-              resultId && resultUrl ? { id: resultId, url: resultUrl } : null
-            }
-            isDisabled={status === 'generating'}
-            referenceIds={
-              isImage
-                ? referenceIds
-                : videoReferenceMode === 'endFrame'
-                  ? endFrameId
-                    ? [endFrameId]
-                    : []
-                  : videoReferenceMode === 'videoReference'
-                    ? videoReferenceIds
-                    : startFrameId
-                      ? [startFrameId]
-                      : []
-            }
-            selectionLabel={
-              isImage
-                ? translate('generationReference')
-                : videoReferenceMode === 'endFrame'
-                  ? translate('endFrame')
-                  : videoReferenceMode === 'videoReference'
-                    ? translate('videoReference')
-                    : translate('startFrame')
-            }
-            onToggleReference={handleToggleAssetReference}
-          />
+          {referenceCanvas}
 
           {status !== 'error' ? (
             <GenerationActionCardStatusPanel

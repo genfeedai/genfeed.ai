@@ -1,9 +1,21 @@
+'use client';
+
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { formatDuration } from '@genfeedai/helpers/video-duration.helper';
 import type { VideoPlayerControlsProps } from '@genfeedai/props/studio/video-player.props';
 import { Button } from '@genfeedai/ui/primitives/button';
 import { Slider } from '@genfeedai/ui/primitives/slider';
-import { Maximize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import {
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  clampPlaybackTime,
+  formatPlaybackTime,
+} from '../../media-player/playback-utils';
 
 /**
  * Transport for the shared video player, drawn like the shared audio
@@ -12,31 +24,20 @@ import { Maximize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
  * playing it gives way to the footer, where the same button pauses.
  */
 export default function VideoPlayerControls({
-  videoRef,
-  isPlaying,
-  isMuted,
   currentTime,
   duration,
-  onPlaybackError,
+  isDisabled = false,
+  isFullscreen,
+  isMuted,
+  isPlaying,
+  onSeek,
+  onToggleFullscreen,
+  onToggleMute,
+  onTogglePlay,
 }: VideoPlayerControlsProps) {
-  const toggle = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused)
-      video.play().catch((error: unknown) => {
-        if (
-          typeof error === 'object' &&
-          error !== null &&
-          'name' in error &&
-          error.name === 'AbortError'
-        )
-          return;
-        onPlaybackError(error);
-      });
-    else video.pause();
-  };
-
   const playLabel = isPlaying ? 'Pause video' : 'Play video';
+  const fullscreenLabel = isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen';
+  const clampedTime = clampPlaybackTime(currentTime, duration);
 
   return (
     <>
@@ -47,22 +48,23 @@ export default function VideoPlayerControls({
           <Button
             ariaLabel={playLabel}
             className="size-10 shrink-0 rounded-full"
+            isDisabled={isDisabled}
             size={ButtonSize.ICON}
             variant={ButtonVariant.DEFAULT}
             withWrapper={false}
             onClick={(event) => {
               // Keep the click off any card or slide wrapped around the player.
               event.stopPropagation();
-              toggle();
+              onTogglePlay();
             }}
             onPointerDown={(event) => event.stopPropagation()}
           >
-            <Play aria-hidden="true" className="size-4" />
+            <Play aria-hidden="true" className="size-4 translate-x-px" />
           </Button>
         </div>
       )}
       <div
-        className="nodrag nopan absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center gap-1 bg-background/90 p-1 text-foreground"
+        className="nodrag nopan absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center gap-1 border-t border-border/40 bg-background/90 px-2.5 py-1.5 text-foreground backdrop-blur-sm"
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
         role="group"
@@ -71,11 +73,12 @@ export default function VideoPlayerControls({
         {isPlaying ? (
           <Button
             ariaLabel={playLabel}
-            className="size-8 shrink-0 rounded-full"
+            className="shrink-0 rounded-full"
+            isDisabled={isDisabled}
             size={ButtonSize.ICON}
             variant={ButtonVariant.DEFAULT}
             withWrapper={false}
-            onClick={toggle}
+            onClick={onTogglePlay}
           >
             <Pause aria-hidden="true" className="size-4" />
           </Button>
@@ -85,50 +88,45 @@ export default function VideoPlayerControls({
           min={0}
           max={duration || 1}
           step={0.1}
-          value={[Math.min(currentTime, duration || 0)]}
-          disabled={!duration}
+          value={[duration > 0 ? clampedTime : 0]}
+          disabled={isDisabled || !duration}
           className="order-first w-full basis-full"
           onValueChange={([time]) => {
-            if (videoRef.current && time !== undefined)
-              videoRef.current.currentTime = time;
+            if (time !== undefined) onSeek(time);
           }}
         />
         <span className="flex-1 whitespace-nowrap text-2xs tabular-nums text-muted-foreground">
-          {formatDuration(currentTime)} / {formatDuration(duration)}
+          {formatPlaybackTime(clampedTime, duration, { alwaysShowTotal: true })}
         </span>
         <Button
+          aria-pressed={isMuted}
           ariaLabel={isMuted ? 'Unmute video' : 'Mute video'}
-          className="size-7"
-          size={ButtonSize.ICON}
+          isDisabled={isDisabled}
+          size={ButtonSize.MICRO}
           variant={ButtonVariant.GHOST}
           withWrapper={false}
-          onClick={() => {
-            if (videoRef.current)
-              videoRef.current.muted = !videoRef.current.muted;
-          }}
+          onClick={onToggleMute}
         >
           {isMuted ? (
-            <VolumeX className="size-4" />
+            <VolumeX aria-hidden="true" className="size-4" />
           ) : (
-            <Volume2 className="size-4" />
+            <Volume2 aria-hidden="true" className="size-4" />
           )}
         </Button>
         <Button
-          ariaLabel="Toggle fullscreen"
-          className="size-7"
-          size={ButtonSize.ICON}
+          aria-pressed={isFullscreen}
+          ariaLabel={fullscreenLabel}
+          isDisabled={isDisabled}
+          size={ButtonSize.MICRO}
           variant={ButtonVariant.GHOST}
           withWrapper={false}
-          onClick={() => {
-            const container = videoRef.current?.parentElement;
-            const request =
-              document.fullscreenElement === container
-                ? document.exitFullscreen?.()
-                : container?.requestFullscreen?.();
-            request?.catch(() => undefined);
-          }}
+          onClick={onToggleFullscreen}
         >
-          <Maximize className="size-4" />
+          {isFullscreen ? (
+            <Minimize aria-hidden="true" className="size-4" />
+          ) : (
+            <Maximize aria-hidden="true" className="size-4" />
+          )}
         </Button>
       </div>
     </>

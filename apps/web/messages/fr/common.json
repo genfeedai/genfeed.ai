@@ -2012,10 +2012,15 @@
   "agentWorkspace": {
     "conversation": "Conversation",
     "exitFullPage": "Retour au master et aux fils",
+    "layoutBoard": "Tableau",
+    "layoutFocus": "Focus",
+    "layoutStudio": "Studio",
     "master": "Master"
   },
   "agentOutput": {
     "agent": "Agent",
+    "board": "Tableau",
+    "brand": "Marque",
     "collapseOutput": "Afficher l'agent",
     "context": "Contexte",
     "expandOutput": "Pleine taille",

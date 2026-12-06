@@ -362,6 +362,12 @@
     "selectDates": "Seleccionar fechas",
     "startField": "Inicio"
   },
+  "dateTimePicker": {
+    "dateLabel": "Fecha",
+    "selectDate": "Seleccionar fecha",
+    "selectTime": "Seleccionar hora",
+    "timeLabel": "Hora"
+  },
   "modelForm": {
     "cancel": "Cancelar",
     "category": {
@@ -1401,6 +1407,16 @@
     "manual": "Reel de prueba, lo publico a todos yo mismo en Instagram",
     "off": "Reel normal, mostrado a los seguidores"
   },
+  "modelSelector": {
+    "clear": "Limpiar",
+    "clearFilters": "Limpiar filtros",
+    "clearSearch": "Limpiar búsqueda",
+    "clearSelectionAria": "Limpiar modelos seleccionados",
+    "noModelsAvailable": "No hay modelos disponibles",
+    "noModelsFound": "No se encontraron modelos",
+    "searchPlaceholder": "Buscar modelos…",
+    "selectedCount": "{count} seleccionados"
+  },
   "modelSelectorFilters": {
     "capabilities": "Capacidades del modelo",
     "categories": "Categorías de modelos"
@@ -1698,5 +1714,10 @@
   },
   "modalGalleryReferences": {
     "noBrandReferencesFound": "No se encontraron referencias de marca."
+  },
+  "brandCompleteness": {
+    "title": "Contexto de marca",
+    "hint": "Completar el contexto de marca mejora la calidad del contenido de IA.",
+    "interviewCta": "Entrevistarme para completar los datos →"
   }
 }

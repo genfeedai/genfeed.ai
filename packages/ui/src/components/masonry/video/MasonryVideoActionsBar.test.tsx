@@ -60,7 +60,6 @@ describe('MasonryVideoActionsBar', () => {
         isMirroring={false}
         isPortraiting={false}
         isReversing={false}
-        isSelected={false}
         isUnavailable={false}
         video={video}
       />,
@@ -94,7 +93,6 @@ describe('MasonryVideoActionsBar', () => {
         isMirroring={false}
         isPortraiting={false}
         isReversing={false}
-        isSelected={false}
         isUnavailable={false}
         onGenerateCaptions={handleGenerateCaptions}
         video={video}

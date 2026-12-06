@@ -193,7 +193,16 @@
     "stop": "Stop",
     "stopAria": "Stop generation",
     "videoReference": "Video Reference",
-    "videoReferenceRoleAria": "Video reference role"
+    "videoReferenceRoleAria": "Video reference role",
+    "generate": "Generate",
+    "references": "References",
+    "referencesAria": "Show or hide reference assets",
+    "replaced": "Replaced by an updated review",
+    "dock": {
+      "commentPlaceholder": "Tell the agent what to change",
+      "updating": "Updating",
+      "waiting": "Waiting for you"
+    }
   },
   "generationSetup": {
     "lookPreviewAria": "{field} preview",
@@ -516,7 +525,8 @@
     "placeholder": "Type your answer",
     "useAnswer": "Use this answer",
     "submit": "Submit answers",
-    "failed": "Your answer was not saved. Try again."
+    "failed": "Your answer was not saved. Try again.",
+    "answerPlaceholder": "Type your own answer"
   },
   "turboRunResultCard": {
     "noDraftPreview": "No preview available for this draft.",
@@ -739,5 +749,63 @@
     "kitRevision": "brand kit revision {revision}",
     "rules": "{count, plural, one {rule} other {rules}} {list}",
     "referenceUsed": "reference {id}"
+  },
+  "brandHub": {
+    "activeBrandFallback": "Active Brand",
+    "brandKitDescription": "Voice, brand memory, and connected channels are automatically attached to local ACP and cloud turns via the Genfeed MCP server.",
+    "brandKitSynced": "Brand Kit synced",
+    "emptyThreads": "Start a prompt on the left — generated visuals, reels, and threads will appear here automatically.",
+    "localFolderDescription": "Link a local folder in Genfeed Desktop so your ACP agent can read footage, edit scripts, and save renders alongside your cloud assets.",
+    "localFolderTitle": "Local Project Folder",
+    "openFolder": "Open project folder",
+    "readWrite": "Read / Write",
+    "recentThreads": "Recent Threads",
+    "switchFolder": "Switch folder",
+    "title": "Brand Project"
+  },
+  "acpPermission": {
+    "allowOnce": "Allow once",
+    "allowedInWorkspace": "Allowed in workspace: {title}",
+    "allowedOnce": "Allowed once: {title}",
+    "alwaysInWorkspace": "Always in workspace",
+    "decline": "Decline",
+    "declined": "Declined: {title}",
+    "title": "Allow local command?"
+  },
+  "desktopRuntimeBar": {
+    "defaultModel": "Default model",
+    "localModelAria": "Local model",
+    "zeroCredits": "$0 credits"
+  },
+  "variations": {
+    "board": "Board",
+    "copied": "Copied",
+    "copy": "Copy",
+    "emptyDescription": "Generate visuals, threads, or clips in chat to compare variations side by side here.",
+    "emptyTitle": "Variations Board is ready",
+    "filterAll": "All",
+    "filterAria": "Filter outputs by format",
+    "filterAudio": "Audio",
+    "filterCopy": "Copy",
+    "filterLabelWithCount": "{label} ({count})",
+    "filterVideo": "Video",
+    "filterVisual": "Visuals",
+    "nextOutput": "Next output ({current}/{total})",
+    "nextVariation": "Next variation",
+    "pick": "Pick",
+    "pickWinner": "Pick winner",
+    "previousVariation": "Previous variation",
+    "refine": "Refine",
+    "refineInChat": "Refine in chat",
+    "starVariation": "Star variation",
+    "starredCount": "{count} starred",
+    "studio": "Studio",
+    "unstarVariation": "Unstar variation",
+    "variantCount": "{count, plural, one {# variation} other {# variations}}",
+    "variantFallback": "Variant {number}",
+    "version": "v{version}",
+    "versionAndCount": "v{version} · {count}",
+    "winner": "Winner",
+    "winnerPicked": "Winner picked"
   }
 }

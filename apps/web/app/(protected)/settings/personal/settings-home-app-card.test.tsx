@@ -84,13 +84,28 @@ vi.mock('@ui/primitives/select', () => {
 
 describe('SettingsHomeAppCard', () => {
   beforeEach(() => {
+    state.apps = [
+      { id: 'workspace', label: 'workspace.label' },
+      { id: 'agent', label: 'agent.label' },
+      { id: 'library', label: 'library.label' },
+    ];
     state.homeAppId = null;
     state.isLoaded = true;
     state.isReady = true;
     state.setHomeAppId.mockReset();
   });
 
-  it('shows Workspace as the default', () => {
+  it('shows Agent as the default', () => {
+    render(<SettingsHomeAppCard />);
+
+    expect(screen.getByText('Default (Agent)')).toBeInTheDocument();
+  });
+
+  it('shows Workspace as the default when Agent is unavailable', () => {
+    state.apps = [
+      { id: 'workspace', label: 'workspace.label' },
+      { id: 'library', label: 'library.label' },
+    ];
     render(<SettingsHomeAppCard />);
 
     expect(screen.getByText('Default (Workspace)')).toBeInTheDocument();
@@ -106,9 +121,7 @@ describe('SettingsHomeAppCard', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
     expect(state.setHomeAppId).toHaveBeenCalledWith('agent');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Default (Workspace)' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Default (Agent)' }));
     expect(state.setHomeAppId).toHaveBeenLastCalledWith(null);
   });
 

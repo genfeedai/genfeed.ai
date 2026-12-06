@@ -53,11 +53,21 @@ const HOSTED_RUNTIME_OPTIONS: AgentRuntimeOption[] = [
 ];
 
 /**
- * Local CLI runtimes execute in Genfeed Desktop on the user's own Claude Code
- * / Codex subscription. Threads, brand context, and memory stay in Genfeed;
- * the model turn costs no Genfeed credits. `requestedModel` stays empty: the
- * CLI picks its own model.
+ * Local CLI runtimes execute in Genfeed Desktop on the user's own Antigravity,
+ * Claude Code, Codex, or OpenCode subscription (via ACP or CLI streaming).
+ * Threads, brand context, and memory stay in Genfeed; the model turn costs no
+ * Genfeed credits. `requestedModel` stays empty: the CLI picks its own model.
  */
+export const DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION: AgentRuntimeOption = {
+  category: 'local',
+  description: 'Antigravity (ACP) on this computer',
+  hint: 'Runs on your Antigravity subscription via ACP — no Genfeed credits',
+  key: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+  label: 'Antigravity',
+  provider: 'antigravity',
+  requestedModel: '',
+};
+
 export const DESKTOP_CLAUDE_CLI_RUNTIME_OPTION: AgentRuntimeOption = {
   category: 'local',
   description: 'Claude Code on this computer',
@@ -78,14 +88,31 @@ export const DESKTOP_CODEX_CLI_RUNTIME_OPTION: AgentRuntimeOption = {
   requestedModel: '',
 };
 
+export const DESKTOP_OPENCODE_CLI_RUNTIME_OPTION: AgentRuntimeOption = {
+  category: 'local',
+  description: 'OpenCode (ACP) on this computer',
+  hint: 'Runs on your OpenCode subscription via ACP — no Genfeed credits',
+  key: AGENT_EXTERNAL_RUNTIME_KEYS.OPENCODE_CLI,
+  label: 'OpenCode',
+  provider: 'opencode',
+  requestedModel: '',
+};
+
+const SUPPORTED_LOCAL_CLI_TOOL_KEYS = new Set([
+  'antigravity',
+  'claude',
+  'codex',
+  'opencode',
+]);
+
 function getLocalToolSummary(
   desktopTools?: IDesktopLocalToolReadiness | null,
 ): string {
-  const detected = (desktopTools?.detected ?? []).filter(
-    (tool) => tool === 'claude' || tool === 'codex',
+  const detected = (desktopTools?.detected ?? []).filter((tool) =>
+    SUPPORTED_LOCAL_CLI_TOOL_KEYS.has(tool),
   );
   if (detected.length === 0) {
-    return 'No Claude Code or Codex CLI found on this computer';
+    return 'No local CLI agent found on this computer';
   }
 
   return `Local CLIs: ${detected.join(', ')}`;
@@ -121,9 +148,16 @@ export function isDesktopCliRuntimeAvailable(
   key: AgentExternalRuntimeKey,
   desktopTools?: IDesktopLocalToolReadiness | null,
 ): boolean {
-  return key === AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI
-    ? desktopTools?.claude === true
-    : desktopTools?.codex === true;
+  switch (key) {
+    case AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI:
+      return desktopTools?.antigravity === true;
+    case AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI:
+      return desktopTools?.claude === true;
+    case AGENT_EXTERNAL_RUNTIME_KEYS.CODEX_CLI:
+      return desktopTools?.codex === true;
+    case AGENT_EXTERNAL_RUNTIME_KEYS.OPENCODE_CLI:
+      return desktopTools?.opencode === true;
+  }
 }
 
 /**
@@ -136,8 +170,10 @@ export function buildAgentRuntimeCatalog(params: {
   readiness?: AgentInstallReadiness | null;
 }): AgentRuntimeCatalog {
   const localOptions = [
+    DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
     DESKTOP_CLAUDE_CLI_RUNTIME_OPTION,
     DESKTOP_CODEX_CLI_RUNTIME_OPTION,
+    DESKTOP_OPENCODE_CLI_RUNTIME_OPTION,
   ].filter((option) =>
     isDesktopCliRuntimeAvailable(
       option.key as AgentExternalRuntimeKey,
@@ -162,9 +198,16 @@ export const DESKTOP_CLI_RUNTIME_CHECKING_MESSAGE =
 export function getDesktopCliRuntimeOption(
   key: AgentExternalRuntimeKey,
 ): AgentRuntimeOption {
-  return key === AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI
-    ? DESKTOP_CLAUDE_CLI_RUNTIME_OPTION
-    : DESKTOP_CODEX_CLI_RUNTIME_OPTION;
+  switch (key) {
+    case AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI:
+      return DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION;
+    case AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI:
+      return DESKTOP_CLAUDE_CLI_RUNTIME_OPTION;
+    case AGENT_EXTERNAL_RUNTIME_KEYS.CODEX_CLI:
+      return DESKTOP_CODEX_CLI_RUNTIME_OPTION;
+    case AGENT_EXTERNAL_RUNTIME_KEYS.OPENCODE_CLI:
+      return DESKTOP_OPENCODE_CLI_RUNTIME_OPTION;
+  }
 }
 
 function resolveBoundCliRuntimeKey(params: {

@@ -6,7 +6,14 @@ export interface AgentRuntimeOption {
   hint?: string;
   requestedModel: string;
   category: 'auto' | 'hosted' | 'local';
-  provider?: 'genfeed' | 'openrouter' | 'replicate' | 'claude' | 'codex';
+  provider?:
+    | 'antigravity'
+    | 'claude'
+    | 'codex'
+    | 'genfeed'
+    | 'opencode'
+    | 'openrouter'
+    | 'replicate';
 }
 
 export interface AgentRuntimeCatalog {

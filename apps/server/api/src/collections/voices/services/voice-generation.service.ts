@@ -188,33 +188,8 @@ export class VoiceGenerationService implements OnModuleInit {
       }
     }
 
-    const model = await this.resolveSpeechModelKey(user.organizationId, dto);
-    const speechModel = this.requireSpeechModel(model);
-    // The admitted text prices the hold; dispatch re-quotes the exact text
-    // sent, which selected skills may rewrite.
-    const characters = this.countBillableCharacters(speechModel, dto.text);
-    this.assertWithinTextLimit(speechModel, characters);
-    // ElevenLabs binds the voice and the account that owns it before any
-    // work; the receipt is frozen on the ingredient below.
-    const speechReceipt =
-      speechModel.voiceProvider === VoiceProvider.HEYGEN
-        ? undefined
-        : await this.speechBinding.bind(user.organizationId, dto.voiceId);
-    const billingMode = speechReceipt
-      ? speechReceipt.connection.kind === 'byok'
-        ? 'byok'
-        : 'platform'
-      : await this.resolveBillingMode(
-          speechModel,
-          user.organizationId,
-          dto.voiceId,
-        );
-    const quote = await this.voiceCreditsService.quoteSpeech({
-      characters,
-      modelKey: model,
-      organizationId: user.organizationId,
-      provider: this.quoteProvider(speechModel),
-    });
+    const { billingMode, model, quote, speechModel, speechReceipt } =
+      await this.prepareSpeech(user.organizationId, dto);
     if (billingMode === 'platform')
       await this.voiceCreditsService.assertOrganizationCanAfford(
         user.organizationId,
@@ -281,6 +256,69 @@ export class VoiceGenerationService implements OnModuleInit {
       );
     }
     return accepted;
+  }
+
+  /**
+   * What a speech request would cost, without queueing or charging anything.
+   * It runs the same model routing, voice binding and per-character quote
+   * `generate` admits with, so the estimate and the charge share one path.
+   * `credits` is 0 when the workspace's own provider key pays.
+   */
+  async estimateSpeech(
+    organizationId: string,
+    dto: GenerateVoiceDto,
+  ): Promise<{
+    billingMode: SpeechBillingMode;
+    characters: number;
+    credits: number;
+    modelKey: string;
+  }> {
+    this.validateRequest(dto);
+    const { billingMode, characters, model, quote } = await this.prepareSpeech(
+      organizationId,
+      dto,
+    );
+    return {
+      billingMode,
+      characters,
+      credits: billingMode === 'byok' ? 0 : quote.credits,
+      modelKey: model,
+    };
+  }
+
+  /** Model, voice binding, billing mode and the reviewed quote for one request. */
+  private async prepareSpeech(organizationId: string, dto: GenerateVoiceDto) {
+    const model = await this.resolveSpeechModelKey(organizationId, dto);
+    const speechModel = this.requireSpeechModel(model);
+    // The admitted text prices the hold; dispatch re-quotes the exact text
+    // sent, which selected skills may rewrite.
+    const characters = this.countBillableCharacters(speechModel, dto.text);
+    this.assertWithinTextLimit(speechModel, characters);
+    // ElevenLabs binds the voice and the account that owns it before any
+    // work; the receipt is frozen on the ingredient by `generate`.
+    const speechReceipt =
+      speechModel.voiceProvider === VoiceProvider.HEYGEN
+        ? undefined
+        : await this.speechBinding.bind(organizationId, dto.voiceId);
+    const billingMode: SpeechBillingMode = speechReceipt
+      ? speechReceipt.connection.kind === 'byok'
+        ? 'byok'
+        : 'platform'
+      : await this.resolveBillingMode(speechModel, organizationId, dto.voiceId);
+    const quote = await this.voiceCreditsService.quoteSpeech({
+      characters,
+      modelKey: model,
+      organizationId,
+      provider: this.quoteProvider(speechModel),
+    });
+    return {
+      billingMode,
+      characters,
+      model,
+      quote,
+      speechModel,
+      speechReceipt,
+    };
   }
 
   /**

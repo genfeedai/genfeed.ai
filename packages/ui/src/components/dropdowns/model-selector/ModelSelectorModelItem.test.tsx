@@ -140,7 +140,7 @@ describe('ModelSelectorModelItem', () => {
     expect(screen.getByText('4s, 8s')).toBeInTheDocument();
   });
 
-  it('explains a credit lock on hover instead of failing silently', async () => {
+  it('explains a credit lock inline without requiring hover and blocks selection', async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
 
@@ -151,10 +151,8 @@ describe('ModelSelectorModelItem', () => {
     });
 
     const row = screen.getByRole('option');
-    await user.hover(row);
-
     expect(
-      await screen.findByText('Needs 50 credits — 5 available'),
+      within(row).getByText('Needs 50 credits — 5 available'),
     ).toBeInTheDocument();
 
     await user.click(row);
@@ -179,17 +177,52 @@ describe('ModelSelectorModelItem', () => {
     expect(onToggle).not.toHaveBeenCalled();
   });
 
-  it('selects a named model on primary pointer down', () => {
+  it('selects a named model once when mouse pointerDown is followed by click', () => {
     const onToggle = vi.fn();
 
     renderRow(createOption({ key: 'google/veo-3', label: 'Veo 3' }), {
       onToggle,
     });
 
-    fireEvent.pointerDown(screen.getByRole('option'), { button: 0 });
+    const row = screen.getByRole('option');
+    fireEvent.pointerDown(row, { button: 0, pointerType: 'mouse' });
+    fireEvent.click(row);
 
     expect(onToggle).toHaveBeenCalledOnce();
     expect(onToggle).toHaveBeenCalledWith('google/veo-3');
+  });
+
+  it('does not select a model on touch pointerDown so scrolling stays safe', () => {
+    const onToggle = vi.fn();
+
+    renderRow(createOption({ key: 'google/veo-3', label: 'Veo 3' }), {
+      onToggle,
+    });
+
+    fireEvent.pointerDown(screen.getByRole('option'), {
+      button: 0,
+      pointerType: 'touch',
+    });
+
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
+  it('does not nest an interactive checkbox inside multi-select options', () => {
+    render(
+      <TooltipProvider delayDuration={0}>
+        <ModelSelectorModelItem
+          isSelected
+          onFavoriteToggle={vi.fn()}
+          onToggle={vi.fn()}
+          option={createOption({ key: 'google/veo-3', label: 'Veo 3' })}
+          selectionMode="multi"
+        />
+      </TooltipProvider>,
+    );
+
+    const row = screen.getByRole('option');
+    expect(row).toHaveAttribute('aria-selected', 'true');
+    expect(within(row).queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
   it('does not select the model when pointer down starts on favorite', () => {

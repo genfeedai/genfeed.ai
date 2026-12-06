@@ -1,5 +1,9 @@
 // Components
 export {
+  AgentAcpPermissionCard,
+  AgentAcpPermissionStack,
+} from '@genfeedai/agent/components/AgentAcpPermissionCard';
+export {
   AgentApiServiceProvider,
   useAgentApiService,
 } from '@genfeedai/agent/components/AgentApiServiceContext';
@@ -13,7 +17,9 @@ export {
   AgentHandoffProvider,
 } from '@genfeedai/agent/components/AgentHandoffContext';
 export { AgentIconStrip } from '@genfeedai/agent/components/AgentIconStrip';
+export { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
 export { AgentInputRequestOverlay } from '@genfeedai/agent/components/AgentInputRequestOverlay';
+export { AgentOutputsBoardView } from '@genfeedai/agent/components/AgentOutputsBoardView';
 export { AgentOutputsPanel } from '@genfeedai/agent/components/AgentOutputsPanel';
 export { AgentPanel } from '@genfeedai/agent/components/AgentPanel';
 export { AgentRunsList } from '@genfeedai/agent/components/AgentRunsList';
@@ -98,6 +104,7 @@ export {
 } from '@genfeedai/agent/hooks/use-agent-draft-context';
 export { useAgentPageContext } from '@genfeedai/agent/hooks/use-agent-page-context';
 export { useCharacterMentions } from '@genfeedai/agent/hooks/use-character-mentions';
+export { useDesktopRuntimeCapabilities } from '@genfeedai/agent/hooks/use-desktop-runtime-capabilities';
 export { useStudioCharacterMentions } from '@genfeedai/agent/hooks/use-studio-character-mentions';
 export type {
   AgentChatMessage as AgentChatMessageModel,
@@ -179,7 +186,11 @@ export {
 // Services
 export { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 export { AgentStrategyApiService } from '@genfeedai/agent/services/agent-strategy-api.service';
-export type { AgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+export type {
+  AgentChatStore,
+  AgentOutputLayoutMode,
+  PendingAcpPermission,
+} from '@genfeedai/agent/stores/agent-chat.store';
 // Stores
 export {
   AGENT_PANEL_OPEN_KEY,

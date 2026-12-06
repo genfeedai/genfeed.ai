@@ -113,7 +113,7 @@ export const MCP_CATALOG_TOOLS = [
         action: 'options',
         executes: 'get_generation_options',
         summary:
-          'Model catalog and enhancement settings: image/video/music keys are the model of a generation and image-edit keys the model of an edit (voice uses voiceId). With type, adds a Studio credit estimate and the organization balance; never charges or authorizes generation. Credits null = unpriced; balance null = unreadable wallet, 0 = empty. With type voice, lists saved voices.',
+          'Model catalog and enhancement settings: image/video/music keys are the model of a generation and image-edit keys the model of an edit (voice uses voiceId). With type, adds a Studio credit estimate and the organization balance; never charges or authorizes generation. No modelKey: the model the router picks is priced (image/video need prompt; voice needs text and voiceId). Credits null = unpriced; balance null = unreadable wallet, 0 = empty. With type voice, lists saved voices.',
       },
       { action: 'presets', executes: 'get_presets' },
       {

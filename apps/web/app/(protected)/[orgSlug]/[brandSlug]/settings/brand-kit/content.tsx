@@ -6,7 +6,7 @@ import type { IBrandKitDraft } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { BrandsService } from '@services/social/brands.service';
-import BrandCompletenessCard from '@ui/cards/brand-completeness-card/BrandCompletenessCard';
+import BrandCompletenessCard from '@ui/card/brand-completeness-card/BrandCompletenessCard';
 import Container from '@ui/layout/container/Container';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';

@@ -1,16 +1,25 @@
 import { execFile } from 'node:child_process';
-import type { IDesktopLocalToolUpgrade } from '@genfeedai/contracts/desktop';
+import os from 'node:os';
+import path from 'node:path';
+import { AGENT_EXTERNAL_RUNTIME_KEYS } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import type {
+  IDesktopLocalRuntimeStatus,
+  IDesktopLocalToolUpgrade,
+} from '@genfeedai/contracts/desktop';
 import {
   CODEX_IGNORE_USER_CONFIG_FLAG,
   CODEX_UPGRADE_COMMAND,
 } from './cli-agent-runtime.constants';
 
 export interface DesktopLocalToolReadiness {
+  antigravity: boolean;
   anyDetected: boolean;
   claude: boolean;
   codex: boolean;
   detected: string[];
   grok: boolean;
+  opencode: boolean;
+  runtimes: IDesktopLocalRuntimeStatus[];
   upgradesRequired: IDesktopLocalToolUpgrade[];
 }
 
@@ -39,29 +48,67 @@ const LOCAL_TOOLS_CACHE_TTL_MS = 30_000;
 export const CODEX_UPGRADE_MESSAGE = `This Codex CLI is too old to run Genfeed agent turns. Update it with \`${CODEX_UPGRADE_COMMAND}\`, then restart Genfeed Desktop.`;
 
 const DESKTOP_LOCAL_TOOL_COMMANDS = [
+  { command: 'agy', key: 'antigravity' },
   { command: 'claude', key: 'claude' },
   { command: 'codex', key: 'codex' },
+  { command: 'opencode', key: 'opencode' },
   { command: 'grok', key: 'grok' },
 ] as const;
 
-const COMMAND_PATH_PREFIXES = [
-  '/opt/homebrew/bin',
-  '/usr/local/bin',
-  '/usr/bin',
-  '/bin',
-];
+const POSIX_BREW_AND_LOCAL_PATHS = ['/opt/homebrew/bin', '/usr/local/bin'];
+const POSIX_SYSTEM_PATHS = ['/usr/bin', '/bin', '/usr/sbin', '/sbin'];
+const POSIX_SYSTEM_PATH_SET = new Set(POSIX_SYSTEM_PATHS);
+
+const POSIX_USER_BIN_SEGMENTS = [
+  ['.local', 'bin'],
+  ['.bun', 'bin'],
+  ['.volta', 'bin'],
+  ['.npm-global', 'bin'],
+  ['.opencode', 'bin'],
+  ['.cargo', 'bin'],
+] as const;
+
+export interface BuildDesktopToolPathOptions {
+  homeDir?: string;
+  platform?: NodeJS.Platform;
+}
 
 /**
- * GUI-launched apps on macOS inherit a minimal PATH, so user-installed CLIs
- * (Homebrew, npm globals) are prepended the same way for detection and runs.
+ * GUI-launched apps on macOS inherit a minimal PATH (`/usr/bin:/bin:...`), so
+ * user-installed CLIs (`~/.local/bin` for Claude Code, Homebrew, Bun/Volta/npm
+ * globals) are placed ahead of system directories while preserving any custom
+ * entries already in `existingPath`.
  */
 export function buildDesktopToolPath(
   existingPath: string | undefined = process.env.PATH,
+  options: BuildDesktopToolPathOptions = {},
 ): string {
+  const platform = options.platform ?? process.platform;
+  const delimiter = platform === 'win32' ? ';' : ':';
+  const existingEntries = (existingPath ?? '').split(delimiter).filter(Boolean);
+
+  if (platform === 'win32') {
+    return [...new Set(existingEntries)].join(delimiter);
+  }
+
+  const homeDir = options.homeDir ?? os.homedir();
+  const userBinPaths = homeDir
+    ? POSIX_USER_BIN_SEGMENTS.map((segments) =>
+        path.posix.join(homeDir, ...segments),
+      )
+    : [];
+  const customExistingEntries = existingEntries.filter(
+    (entry) => !POSIX_SYSTEM_PATH_SET.has(entry),
+  );
+
   return [
-    ...COMMAND_PATH_PREFIXES,
-    ...(existingPath ?? '').split(':').filter(Boolean),
-  ].join(':');
+    ...new Set([
+      ...customExistingEntries,
+      ...userBinPaths,
+      ...POSIX_BREW_AND_LOCAL_PATHS,
+      ...POSIX_SYSTEM_PATHS,
+    ]),
+  ].join(delimiter);
 }
 
 function runDesktopLocalToolCommand(
@@ -146,25 +193,68 @@ async function probeDesktopLocalTools(
   isCommandAvailable: (command: string) => Promise<boolean>,
   isCodexAgentRuntimeSupportedFn: () => Promise<boolean>,
 ): Promise<DesktopLocalToolReadiness> {
-  const [claude, isCodexInstalled, grok] = await Promise.all([
+  const [
+    antigravity,
+    isClaudeInstalled,
+    hasClaudeAcp,
+    isCodexInstalled,
+    hasCodexAcp,
+    opencode,
+    grok,
+  ] = await Promise.all([
+    isCommandAvailable('agy'),
     isCommandAvailable('claude'),
+    isCommandAvailable('claude-agent-acp'),
     isCommandAvailable('codex'),
+    isCommandAvailable('codex-acp'),
+    isCommandAvailable('opencode'),
     isCommandAvailable('grok'),
   ]);
-  const codex = isCodexInstalled && (await isCodexAgentRuntimeSupportedFn());
+  const claude = hasClaudeAcp || isClaudeInstalled;
+  const codex =
+    hasCodexAcp ||
+    (isCodexInstalled && (await isCodexAgentRuntimeSupportedFn()));
   const detected = DESKTOP_LOCAL_TOOL_COMMANDS.flatMap(({ key }) => {
+    if (key === 'antigravity' && antigravity) return [key];
     if (key === 'claude' && claude) return [key];
     if (key === 'codex' && codex) return [key];
+    if (key === 'opencode' && opencode) return [key];
     if (key === 'grok' && grok) return [key];
     return [];
   });
 
+  const runtimes: IDesktopLocalRuntimeStatus[] = [
+    {
+      installed: antigravity,
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+      transport: 'acp',
+    },
+    {
+      installed: claude,
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI,
+      transport: hasClaudeAcp ? 'acp' : 'cli-stream',
+    },
+    {
+      installed: codex,
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.CODEX_CLI,
+      transport: hasCodexAcp ? 'acp' : 'cli-stream',
+    },
+    {
+      installed: opencode,
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.OPENCODE_CLI,
+      transport: 'acp',
+    },
+  ];
+
   return {
+    antigravity,
     anyDetected: detected.length > 0,
     claude,
     codex,
     detected,
     grok,
+    opencode,
+    runtimes,
     upgradesRequired:
       isCodexInstalled && !codex
         ? [{ key: 'codex', message: CODEX_UPGRADE_MESSAGE }]

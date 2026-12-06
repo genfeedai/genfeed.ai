@@ -1,20 +1,21 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
-import { cn } from '@genfeedai/helpers';
 import { format } from 'date-fns';
-import { Calendar as CalendarIcon } from 'lucide-react';
-import { useState } from 'react';
-import { Button } from './button';
+import { useId, useState } from 'react';
 import { Calendar } from './calendar';
-import Field from './field';
 import {
-  fieldControlClassName,
-  fieldControlTriggerClassName,
-} from './field-control';
-import { Popover, PopoverContent, PopoverTrigger } from './popover';
+  DatePickerPopoverContent,
+  DatePickerTrigger,
+} from './date-picker.shared';
+import {
+  parseValidDate,
+  resolveCalendarNavigationBounds,
+} from './date-picker.utils';
+import { Label } from './label';
+import { Popover, PopoverTrigger } from './popover';
 
 export interface DatepickerProps {
+  id?: string;
   label?: string;
   value?: string | Date | null;
   onChange?: (date: Date | null) => void;
@@ -28,37 +29,14 @@ export interface DatepickerProps {
   dateFormat?: string;
   showYearDropdown?: boolean;
   showMonthDropdown?: boolean;
-  dropdownMode?: 'scroll' | 'select';
   /** Accessible name when no visible `label` is rendered. */
   'aria-label'?: string;
-}
-
-function parseDate(value: string | Date | null | undefined): Date | undefined {
-  if (!value) {
-    return undefined;
-  }
-
-  return typeof value === 'string' ? new Date(value) : value;
-}
-
-/**
- * react-day-picker only builds year options between startMonth and endMonth.
- * With captionLayout="dropdown" and no bounds it defaults to "100 years ago
- * → end of this year", which blocks scheduling into next year. Prefer caller
- * min/max; otherwise open a wide navigation window.
- */
-function resolveNavigationBounds(
-  minDate: Date | undefined,
-  maxDate: Date | undefined,
-): { startMonth: Date; endMonth: Date } {
-  const now = new Date();
-  return {
-    endMonth: maxDate ?? new Date(now.getFullYear() + 10, 11, 31),
-    startMonth: minDate ?? new Date(now.getFullYear() - 100, 0, 1),
-  };
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean | 'true' | 'false';
 }
 
 export default function Datepicker({
+  id,
   label,
   value = null,
   onChange = () => {},
@@ -73,63 +51,98 @@ export default function Datepicker({
   showYearDropdown = true,
   showMonthDropdown = true,
   'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
 }: DatepickerProps) {
+  const generatedId = useId();
+  const controlId = id ?? generatedId;
+  const helpTextId = helpText ? `${controlId}-help` : undefined;
+  const describedBy =
+    [ariaDescribedBy, helpTextId].filter(Boolean).join(' ') || undefined;
+
   const [open, setOpen] = useState(false);
-  const selectedDate = parseDate(value);
+  const selectedDate = parseValidDate(value);
   const disabledDays = [
     minDate ? { before: minDate } : null,
     maxDate ? { after: maxDate } : null,
   ].filter((matcher): matcher is { before: Date } | { after: Date } =>
     Boolean(matcher),
   );
-  const { endMonth, startMonth } = resolveNavigationBounds(minDate, maxDate);
-  const hasMonthAndYearDropdowns = showYearDropdown && showMonthDropdown;
-  const captionLayout = hasMonthAndYearDropdowns
-    ? 'dropdown'
-    : showYearDropdown
-      ? 'dropdown-years'
-      : showMonthDropdown
-        ? 'dropdown-months'
-        : 'label';
+  const { endMonth, startMonth } = resolveCalendarNavigationBounds(
+    minDate,
+    maxDate,
+  );
+  const captionLayout =
+    showYearDropdown && showMonthDropdown
+      ? 'dropdown'
+      : showYearDropdown
+        ? 'dropdown-years'
+        : showMonthDropdown
+          ? 'dropdown-months'
+          : 'label';
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (isDisabled && nextOpen) {
+      return;
+    }
+    setOpen(nextOpen);
+  };
 
   const handleSelect = (date: Date | undefined) => {
     onChange(date ?? null);
     setOpen(false);
   };
 
+  const popover = (
+    <Popover open={isDisabled ? false : open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>
+        <DatePickerTrigger
+          id={controlId}
+          aria-describedby={describedBy}
+          aria-invalid={ariaInvalid}
+          aria-required={isRequired || undefined}
+          ariaLabel={ariaLabel}
+          className={className}
+          disabled={isDisabled}
+          displayValue={
+            selectedDate ? format(selectedDate, dateFormat) : placeholderText
+          }
+          isPlaceholder={!selectedDate}
+        />
+      </PopoverTrigger>
+      <DatePickerPopoverContent align="start">
+        <Calendar
+          mode="single"
+          selected={selectedDate}
+          onSelect={handleSelect}
+          startMonth={startMonth}
+          endMonth={endMonth}
+          captionLayout={captionLayout}
+          disabled={isDisabled || disabledDays}
+          defaultMonth={selectedDate ?? minDate}
+        />
+      </DatePickerPopoverContent>
+    </Popover>
+  );
+
+  if (!label && !helpText) {
+    return popover;
+  }
+
   return (
-    <Field label={label} isRequired={isRequired} helpText={helpText}>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant={ButtonVariant.UNSTYLED}
-            disabled={isDisabled}
-            ariaLabel={ariaLabel}
-            className={cn(
-              fieldControlClassName,
-              fieldControlTriggerClassName,
-              'cursor-pointer justify-start text-left font-normal',
-              !selectedDate && 'text-muted-foreground',
-              className,
-            )}
-          >
-            <CalendarIcon className="mr-2 size-4 shrink-0 text-muted-foreground" />
-            {selectedDate ? format(selectedDate, dateFormat) : placeholderText}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
-          <Calendar
-            mode="single"
-            selected={selectedDate}
-            onSelect={handleSelect}
-            startMonth={startMonth}
-            endMonth={endMonth}
-            captionLayout={captionLayout}
-            disabled={isDisabled || disabledDays}
-            defaultMonth={selectedDate}
-          />
-        </PopoverContent>
-      </Popover>
-    </Field>
+    <div className="flex w-full flex-col gap-1.5">
+      {label ? (
+        <Label htmlFor={controlId}>
+          {label}
+          {isRequired ? <span className="ml-1 text-destructive">*</span> : null}
+        </Label>
+      ) : null}
+      {popover}
+      {helpText ? (
+        <p id={helpTextId} className="text-sm text-muted-foreground">
+          {helpText}
+        </p>
+      ) : null}
+    </div>
   );
 }

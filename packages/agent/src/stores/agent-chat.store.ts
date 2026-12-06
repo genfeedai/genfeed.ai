@@ -21,6 +21,13 @@ import {
   runTransitionPatch,
   selectActiveRun,
 } from '@genfeedai/agent/stores/agent-chat.store.run';
+import {
+  type AgentChatAcpOutputActions,
+  type AgentChatAcpOutputState,
+  type AgentOutputLayoutMode,
+  createAgentChatAcpOutputSlice,
+  type PendingAcpPermission,
+} from '@genfeedai/agent/stores/agent-chat-acp-output.slice';
 import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
 import {
   resolveRunSummaryPatch,
@@ -45,9 +52,17 @@ import {
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
 import { create } from 'zustand';
 
+export type { AgentOutputLayoutMode, PendingAcpPermission };
+
 const AGENT_PANEL_OPEN_KEY = 'genfeed-agent-panel-open';
 
-export type TerminalSessionKind = 'claude' | 'codex' | 'genfeed' | 'shell';
+export type TerminalSessionKind =
+  | 'antigravity'
+  | 'claude'
+  | 'codex'
+  | 'genfeed'
+  | 'opencode'
+  | 'shell';
 
 export interface TerminalSessionDto {
   /** Working directory the process was started in. */
@@ -212,7 +227,7 @@ export const CONVERSATION_CACHE_LIMIT = 20;
  */
 export const CONVERSATION_CACHE_FRESHNESS_MS = 20_000;
 
-interface AgentChatState {
+interface AgentChatState extends AgentChatAcpOutputState {
   /**
    * Runtime picked for the next new thread (e.g. `local/claude-cli` in
    * Genfeed Desktop). Applied when that thread is created.
@@ -269,7 +284,7 @@ interface AgentChatState {
   conversationCacheByThread: Record<string, CachedConversation>;
 }
 
-interface AgentChatActions {
+interface AgentChatActions extends AgentChatAcpOutputActions {
   addPendingUiActions: (actions: AgentUiAction[]) => void;
   addWorkEvent: (event: AgentWorkEvent) => void;
   addMessage: (message: AgentChatMessage) => void;
@@ -872,6 +887,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
           thread.id === threadId ? { ...thread, attentionState: null } : thread,
         ),
       })),
+    ...createAgentChatAcpOutputSlice(set),
     composerSeed: null,
     conversationCacheByThread: {},
     creditsRemaining: null,

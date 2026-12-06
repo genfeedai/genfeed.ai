@@ -44,7 +44,7 @@ describe('resolveAvailableRailApps', () => {
 });
 
 describe('resolveAvailableRailApps dashboard order', () => {
-  it('lists the dashboard apps in rail order, then Agent, before any launcher app', () => {
+  it('lists Agent first, then the dashboard apps in rail order, before any launcher app', () => {
     const ids = resolveAvailableRailApps({
       flags: {},
       installedAppIds: [],
@@ -52,12 +52,12 @@ describe('resolveAvailableRailApps dashboard order', () => {
       modulePreferences: undefined,
     }).map((app) => app.id);
     expect(ids).toEqual([
+      'agent',
       'workspace',
       'discovery',
       'library',
       'publishing',
       'analytics',
-      'agent',
       'playground',
     ]);
   });
