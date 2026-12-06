@@ -6,6 +6,10 @@ import {
   AgentStrategiesService,
   type AgentStrategy,
 } from '@services/automation/agent-strategies.service';
+import {
+  type ScheduledConversation,
+  ScheduledConversationsService,
+} from '@services/automation/scheduled-conversations.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useQueryClient } from '@tanstack/react-query';
@@ -51,8 +55,8 @@ async function fetchScheduledWorkflows(
 }
 
 /**
- * Everything on a schedule for the brand: workflows with a cron and every
- * agent. Each kind keeps its own API; this hook only merges the lists and
+ * Everything on a schedule for the brand: workflows with a cron, every
+ * agent and every scheduled conversation. Each kind keeps its own API; this hook only merges the lists and
  * routes Run now and Pause/Resume to the right one.
  */
 export function useScheduledItems({
@@ -64,6 +68,9 @@ export function useScheduledItems({
   const getWorkflowService = useAuthedService(createWorkflowApiService);
   const getAgentService = useAuthedService((token: string) =>
     AgentStrategiesService.getInstance(token),
+  );
+  const getConversationService = useAuthedService((token: string) =>
+    ScheduledConversationsService.getInstance(token),
   );
 
   const workflowsQuery = useAuthedQuery<WorkflowApiService, WorkflowSummary[]>({
@@ -79,22 +86,42 @@ export function useScheduledItems({
     service: (token) => AgentStrategiesService.getInstance(token),
   });
 
+  const conversationsQuery = useAuthedQuery<
+    ScheduledConversationsService,
+    ScheduledConversation[]
+  >({
+    isReady,
+    queryFn: (service) => service.list(brandId ? { brandId } : undefined),
+    queryKey: [...SCHEDULED_QUERY_KEY, 'conversations', brandId ?? null],
+    service: (token) => ScheduledConversationsService.getInstance(token),
+  });
+
   const workflows = workflowsQuery.data;
   const strategies = agentsQuery.data;
+  const conversations = useMemo(
+    () => conversationsQuery.data ?? [],
+    [conversationsQuery.data],
+  );
   const items = useMemo(
     () =>
       buildScheduledItems({
+        conversations,
         strategies: strategies ?? [],
         workflows: workflows ?? [],
       }),
-    [strategies, workflows],
+    [conversations, strategies, workflows],
   );
 
   const { refetch: refetchWorkflows } = workflowsQuery;
   const { refetch: refetchAgents } = agentsQuery;
+  const { refetch: refetchConversations } = conversationsQuery;
   const refresh = useCallback(async () => {
-    await Promise.all([refetchWorkflows(), refetchAgents()]);
-  }, [refetchAgents, refetchWorkflows]);
+    await Promise.all([
+      refetchWorkflows(),
+      refetchAgents(),
+      refetchConversations(),
+    ]);
+  }, [refetchAgents, refetchConversations, refetchWorkflows]);
 
   const onToggle = useCallback(
     async (item: ScheduledItem) => {
@@ -107,6 +134,9 @@ export function useScheduledItems({
             schedule: item.cadence.cron,
             timezone: item.timezone,
           });
+        } else if (item.kind === 'conversation') {
+          const service = await getConversationService();
+          await service.update(item.id, { isEnabled: isPaused });
         } else {
           const service = await getAgentService();
           await service.setActive(item.id, isPaused);
@@ -117,7 +147,13 @@ export function useScheduledItems({
         NotificationsService.getInstance().error(translate('errors.update'));
       }
     },
-    [getAgentService, getWorkflowService, queryClient, translate],
+    [
+      getAgentService,
+      getConversationService,
+      getWorkflowService,
+      queryClient,
+      translate,
+    ],
   );
 
   const onRunNow = useCallback(
@@ -126,6 +162,9 @@ export function useScheduledItems({
         if (item.kind === 'workflow') {
           const service = await getWorkflowService();
           await service.execute(item.id);
+        } else if (item.kind === 'conversation') {
+          const service = await getConversationService();
+          await service.runNow(item.id);
         } else {
           const service = await getAgentService();
           await service.runNow(item.id);
@@ -136,16 +175,27 @@ export function useScheduledItems({
         NotificationsService.getInstance().error(translate('errors.run'));
       }
     },
-    [getAgentService, getWorkflowService, queryClient, translate],
+    [
+      getAgentService,
+      getConversationService,
+      getWorkflowService,
+      queryClient,
+      translate,
+    ],
   );
 
-  const error = workflowsQuery.error ?? agentsQuery.error;
+  const error =
+    workflowsQuery.error ?? agentsQuery.error ?? conversationsQuery.error;
   const hasItems = items.length > 0;
 
   return {
+    conversations,
     // A failed refresh keeps the rows already loaded; only an empty list shows the failure.
     error: hasItems ? null : error,
-    isLoading: workflowsQuery.isLoading || agentsQuery.isLoading,
+    isLoading:
+      workflowsQuery.isLoading ||
+      agentsQuery.isLoading ||
+      conversationsQuery.isLoading,
     items,
     onRunNow,
     onToggle,

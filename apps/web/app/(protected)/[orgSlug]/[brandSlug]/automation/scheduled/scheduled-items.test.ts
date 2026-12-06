@@ -1,4 +1,5 @@
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
+import type { ScheduledConversation } from '@services/automation/scheduled-conversations.service';
 import { describe, expect, it } from 'vitest';
 import type { ScheduledItem } from '@/features/automation/props/scheduled.props';
 import type { WorkflowSummary } from '@/features/workflows/services/workflow-api.types';
@@ -7,6 +8,7 @@ import {
   filterScheduledItems,
   formatScheduledTime,
   toAgentScheduledItem,
+  toConversationScheduledItem,
   toWorkflowScheduledItem,
 } from './scheduled-items';
 
@@ -25,6 +27,26 @@ function workflow(overrides: Partial<WorkflowSummary> = {}): WorkflowSummary {
     updatedAt: '2026-11-01T00:00:00.000Z',
     ...overrides,
   } as WorkflowSummary;
+}
+
+function conversation(
+  overrides: Partial<ScheduledConversation> = {},
+): ScheduledConversation {
+  return {
+    agentType: 'general',
+    brandId: 'brand-1',
+    id: 'conv-1',
+    isEnabled: true,
+    label: 'Weekly content plan',
+    lastRunAt: '2026-12-06T17:00:00.000Z',
+    lastStatus: 'completed',
+    nextRunAt: '2026-12-13T17:00:00.000Z',
+    prompt: "Plan this week's content",
+    schedule: '0 18 * * 0',
+    threadId: 'thread-1',
+    timezone: 'Europe/Paris',
+    ...overrides,
+  } as ScheduledConversation;
 }
 
 function agent(overrides: Partial<AgentStrategy> = {}): AgentStrategy {
@@ -95,9 +117,55 @@ describe('toAgentScheduledItem', () => {
   });
 });
 
+describe('toConversationScheduledItem', () => {
+  it('maps a healthy conversation to an active item on its cron with its thread', () => {
+    expect(toConversationScheduledItem(conversation())).toEqual({
+      cadence: { cron: '0 18 * * 0', kind: 'cron' },
+      id: 'conv-1',
+      kind: 'conversation',
+      lastRunAt: '2026-12-06T17:00:00.000Z',
+      name: 'Weekly content plan',
+      nextRunAt: '2026-12-13T17:00:00.000Z',
+      status: 'active',
+      threadId: 'thread-1',
+      timezone: 'Europe/Paris',
+    });
+  });
+
+  it('reads a failed last run as failed', () => {
+    expect(
+      toConversationScheduledItem(conversation({ lastStatus: 'failed' }))
+        .status,
+    ).toBe('failed');
+  });
+
+  it('reads a paused conversation as paused with no next run, even after a failure', () => {
+    const item = toConversationScheduledItem(
+      conversation({ isEnabled: false, lastStatus: 'failed' }),
+    );
+
+    expect(item.status).toBe('paused');
+    expect(item.nextRunAt).toBeNull();
+  });
+
+  it('has no thread before the first run', () => {
+    expect(
+      toConversationScheduledItem(
+        conversation({ lastRunAt: null, threadId: null }),
+      ).threadId,
+    ).toBeNull();
+  });
+});
+
 describe('buildScheduledItems', () => {
-  it('merges both kinds, soonest next run first and paused last', () => {
+  it('merges every kind, soonest next run first and paused last', () => {
     const items = buildScheduledItems({
+      conversations: [
+        conversation({
+          id: 'c-mid',
+          nextRunAt: '2026-12-08T08:00:00.000Z',
+        }),
+      ],
       strategies: [
         agent({
           id: 'a-late',
@@ -118,6 +186,7 @@ describe('buildScheduledItems', () => {
 
     expect(items.map((item) => item.id)).toEqual([
       'w-soon',
+      'c-mid',
       'a-late',
       'a-paused',
     ]);
@@ -126,6 +195,7 @@ describe('buildScheduledItems', () => {
 
 describe('filterScheduledItems', () => {
   const items: ScheduledItem[] = buildScheduledItems({
+    conversations: [],
     strategies: [
       agent({ consecutiveFailures: 1, id: 'a-1', label: 'Reply to comments' }),
     ],

@@ -2331,6 +2331,77 @@ export async function mockScheduledWorkflows(
   });
 }
 
+/** A scheduled agent conversation, as `GET /scheduled-conversations` returns it. */
+export interface ScheduledConversationMock {
+  agentType: string;
+  id: string;
+  isEnabled: boolean;
+  label: string;
+  lastRunAt?: string | null;
+  lastStatus?: 'completed' | 'failed' | 'running' | null;
+  nextRunAt?: string | null;
+  prompt: string;
+  schedule: string;
+  threadId?: string | null;
+  timezone: string;
+}
+
+/**
+ * Mock for the Scheduled page's conversations: the list
+ * (`GET /scheduled-conversations`) and creating one (`POST`), which appends to
+ * `conversations` so the page's refresh reads it back.
+ */
+export async function mockScheduledConversations(
+  page: Page,
+  conversations: ScheduledConversationMock[],
+): Promise<void> {
+  const toResource = (conversation: ScheduledConversationMock) => ({
+    attributes: { ...conversation, brandId: 'brand-1' },
+    id: conversation.id,
+  });
+
+  await routeApiPattern(page, '/scheduled-conversations**', async (route) => {
+    const request = route.request();
+
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON() as Omit<
+        ScheduledConversationMock,
+        'id'
+      >;
+      const created: ScheduledConversationMock = {
+        ...body,
+        id: `conversation-${conversations.length + 1}`,
+        isEnabled: body.isEnabled ?? true,
+        nextRunAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+      };
+      conversations.push(created);
+      await route.fulfill({
+        body: JSON.stringify(
+          buildJsonApiDocument(
+            'scheduled-conversation',
+            created.id,
+            toResource(created).attributes,
+          ),
+        ),
+        contentType: 'application/json',
+        status: 201,
+      });
+      return;
+    }
+
+    await route.fulfill({
+      body: JSON.stringify(
+        buildJsonApiCollection(
+          'scheduled-conversation',
+          conversations.map(toResource),
+        ),
+      ),
+      contentType: 'application/json',
+      status: 200,
+    });
+  });
+}
+
 /**
  * Mock for workflow CRUD operations
  */

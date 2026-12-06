@@ -15,6 +15,7 @@ import {
   Bot,
   CirclePause,
   CirclePlay,
+  MessageSquare,
   Pencil,
   Play,
   Workflow,
@@ -26,9 +27,14 @@ import type {
   ScheduledTableProps,
 } from '@/features/automation/props/scheduled.props';
 import { describeCadence } from '@/features/workflows/components/schedule/schedule-cadence';
+import { buildAgentThreadHref } from '@/lib/navigation/operator-shell';
 import { formatScheduledTime } from './scheduled-items';
 
-const KIND_ICONS = { agent: Bot, workflow: Workflow } as const;
+const KIND_ICONS = {
+  agent: Bot,
+  conversation: MessageSquare,
+  workflow: Workflow,
+} as const;
 
 /** The `AgentRunFrequency` values, as keys of `common.automation.scheduled.frequency`. */
 const FREQUENCY_KEYS: Readonly<Record<string, string>> = {
@@ -51,16 +57,23 @@ function describeScheduledCadence(
   return key ? translate(`frequency.${key}`) : frequency;
 }
 
+/** Where a row opens; a conversation that has not run yet has no thread to open. */
 function useItemHref() {
   const { href } = useOrgUrl();
-  return (item: ScheduledItem) =>
-    href(
+  return (item: ScheduledItem): string | undefined => {
+    if (item.kind === 'conversation') {
+      return item.threadId
+        ? href(buildAgentThreadHref(item.threadId))
+        : undefined;
+    }
+    return href(
       `${
         item.kind === 'workflow'
           ? APP_ROUTES.AUTOMATION.WORKFLOWS
           : APP_ROUTES.AUTOMATION.AGENTS
       }/${item.id}`,
     );
+  };
 }
 
 function ScheduledStatusBadge({ item }: { item: ScheduledItem }) {
@@ -140,6 +153,7 @@ function ScheduledDetail({
 
 function ScheduledRowActions({
   item,
+  onEditConversation,
   onEditWorkflowSchedule,
   onRunNow,
   onToggle,
@@ -150,21 +164,24 @@ function ScheduledRowActions({
   const itemHref = useItemHref();
   const isPaused = item.status === 'paused';
 
-  // A workflow's cadence is edited in its schedule dialog; an agent's lives on its page.
-  const editAction: CollectionOverflowAction =
-    item.kind === 'workflow'
-      ? {
-          icon: <Pencil className="size-4" />,
-          id: 'edit-schedule',
-          label: translate('editSchedule'),
-          onSelect: () => onEditWorkflowSchedule(item.id),
-        }
-      : {
-          href: itemHref(item),
-          icon: <Pencil className="size-4" />,
-          id: 'edit-schedule',
-          label: translate('editSchedule'),
-        };
+  // A workflow's and a conversation's cadence are edited in their dialogs; an agent's lives on its page.
+  const agentHref = item.kind === 'agent' ? itemHref(item) : undefined;
+  const editAction: CollectionOverflowAction = agentHref
+    ? {
+        href: agentHref,
+        icon: <Pencil className="size-4" />,
+        id: 'edit-schedule',
+        label: translate('editSchedule'),
+      }
+    : {
+        icon: <Pencil className="size-4" />,
+        id: 'edit-schedule',
+        label: translate('editSchedule'),
+        onSelect: () =>
+          item.kind === 'workflow'
+            ? onEditWorkflowSchedule(item.id)
+            : onEditConversation(item.id),
+      };
   const toggleAction: CollectionOverflowAction = {
     icon: isPaused ? (
       <Play className="size-4" />
@@ -198,6 +215,7 @@ function ScheduledRowActions({
 export default function ScheduledTable({
   isFiltered,
   items,
+  onEditConversation,
   onEditWorkflowSchedule,
   onRunNow,
   onToggle,
@@ -280,6 +298,7 @@ export default function ScheduledTable({
       renderRowActions={(item) => (
         <ScheduledRowActions
           item={item}
+          onEditConversation={onEditConversation}
           onEditWorkflowSchedule={onEditWorkflowSchedule}
           onRunNow={onRunNow}
           onToggle={onToggle}

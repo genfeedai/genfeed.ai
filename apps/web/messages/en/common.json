@@ -1931,6 +1931,7 @@
         "status": "Status"
       },
       "kind": {
+        "conversation": "Conversation",
         "agent": "Agent",
         "workflow": "Workflow"
       },
@@ -1951,6 +1952,7 @@
       "resume": "Resume",
       "editSchedule": "Edit schedule",
       "open": {
+        "conversation": "Open conversation",
         "agent": "Open agent",
         "workflow": "Open workflow"
       },
@@ -1962,8 +1964,8 @@
       },
       "empty": {
         "title": "Nothing is scheduled",
-        "description": "Schedule a workflow or hire an agent and it shows up here with its next run.",
-        "action": "Browse workflows"
+        "description": "Schedule a conversation, a workflow or an agent and it shows up here with its next run.",
+        "action": "Schedule a conversation"
       },
       "emptyFiltered": "No schedules match these filters",
       "loadError": "Schedules couldn't load.",
@@ -1971,6 +1973,39 @@
       "errors": {
         "run": "Couldn't start the run.",
         "update": "Couldn't update the schedule."
+      },
+      "newConversation": "Schedule a conversation",
+      "conversation": {
+        "titleCreate": "Schedule a conversation",
+        "titleEdit": "Edit scheduled conversation",
+        "description": "An agent starts a new conversation with this message on the schedule you choose.",
+        "label": {
+          "label": "Name",
+          "placeholder": "Weekly content plan"
+        },
+        "agent": {
+          "label": "Agent"
+        },
+        "prompt": {
+          "label": "Message",
+          "placeholder": "Plan this week's content for the brand",
+          "description": "Sent to the agent on every run."
+        },
+        "enabled": {
+          "title": "Run on schedule",
+          "description": "Turn off to save it paused."
+        },
+        "actions": {
+          "cancel": "Cancel",
+          "save": "Save",
+          "saving": "Saving…"
+        },
+        "errors": {
+          "labelRequired": "Give the conversation a name.",
+          "promptRequired": "Write the message the agent should receive.",
+          "cadenceRequired": "Pick a cadence before saving.",
+          "save": "Couldn't save the conversation."
+        }
       }
     },
     "agentDetail": {

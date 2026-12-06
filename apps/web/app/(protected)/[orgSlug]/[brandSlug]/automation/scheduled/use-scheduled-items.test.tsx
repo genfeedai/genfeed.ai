@@ -7,6 +7,8 @@ import { useScheduledItems } from './use-scheduled-items';
 
 interface FakeBackend {
   agentActive: Record<string, boolean>;
+  conversationEnabled: Record<string, boolean>;
+  runConversations: string[];
   errors: string[];
   failNext: Set<'execute' | 'updateSchedule'>;
   listRequests: unknown[];
@@ -27,11 +29,13 @@ interface FakeBackend {
 const backend = vi.hoisted(
   (): FakeBackend => ({
     agentActive: {},
+    conversationEnabled: {},
     errors: [],
     failNext: new Set(),
     listRequests: [],
     queries: [],
     runAgents: [],
+    runConversations: [],
     runWorkflows: [],
     workflowPages: [],
     workflowRows: [],
@@ -64,6 +68,15 @@ const fakeWorkflowService = {
   },
 };
 
+const fakeConversationService = {
+  runNow: async (id: string) => {
+    backend.runConversations.push(id);
+  },
+  update: async (id: string, body: { isEnabled: boolean }) => {
+    backend.conversationEnabled[id] = body.isEnabled;
+  },
+};
+
 const fakeAgentService = {
   runNow: async (id: string) => {
     backend.runAgents.push(id);
@@ -90,11 +103,15 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: (factory: { name?: string }) => async () =>
     String(factory.name).includes('createWorkflowApiService')
       ? fakeWorkflowService
-      : fakeAgentService,
+      : (factory as (token: string) => unknown)('token'),
 }));
 
 vi.mock('@services/automation/agent-strategies.service', () => ({
-  AgentStrategiesService: { getInstance: vi.fn() },
+  AgentStrategiesService: { getInstance: () => fakeAgentService },
+}));
+
+vi.mock('@services/automation/scheduled-conversations.service', () => ({
+  ScheduledConversationsService: { getInstance: () => fakeConversationService },
 }));
 
 vi.mock('@services/core/logger.service', () => ({
@@ -140,6 +157,18 @@ const AGENT_ITEM: ScheduledItem = {
   timezone: 'UTC',
 };
 
+const CONVERSATION_ITEM: ScheduledItem = {
+  cadence: { cron: '0 18 * * 0', kind: 'cron' },
+  id: 'conv-1',
+  kind: 'conversation',
+  lastRunAt: null,
+  name: 'Weekly content plan',
+  nextRunAt: null,
+  status: 'paused',
+  threadId: null,
+  timezone: 'Europe/Paris',
+};
+
 function setup() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={new QueryClient()}>
@@ -157,11 +186,13 @@ function setup() {
 describe('useScheduledItems', () => {
   beforeEach(() => {
     backend.agentActive = {};
+    backend.conversationEnabled = {};
     backend.errors = [];
     backend.failNext = new Set();
     backend.listRequests = [];
     backend.queries = [];
     backend.runAgents = [];
+    backend.runConversations = [];
     backend.runWorkflows = [];
     backend.workflowPages = [];
     backend.workflowRows = [];
@@ -209,6 +240,29 @@ describe('useScheduledItems', () => {
 
     expect(backend.agentActive).toEqual({ 'agent-1': true });
     expect(backend.workflowSchedules).toEqual({});
+  });
+
+  it('resumes and pauses a conversation through its own API', async () => {
+    const { result } = setup();
+
+    await act(() => result.current.onToggle(CONVERSATION_ITEM));
+    expect(backend.conversationEnabled).toEqual({ 'conv-1': true });
+
+    await act(() =>
+      result.current.onToggle({ ...CONVERSATION_ITEM, status: 'active' }),
+    );
+    expect(backend.conversationEnabled).toEqual({ 'conv-1': false });
+    expect(backend.workflowSchedules).toEqual({});
+    expect(backend.agentActive).toEqual({});
+  });
+
+  it('runs a conversation through its own API', async () => {
+    const { result } = setup();
+
+    await act(() => result.current.onRunNow(CONVERSATION_ITEM));
+
+    expect(backend.runConversations).toEqual(['conv-1']);
+    expect(backend.runAgents).toEqual([]);
   });
 
   it('runs a workflow or an agent through the matching API', async () => {

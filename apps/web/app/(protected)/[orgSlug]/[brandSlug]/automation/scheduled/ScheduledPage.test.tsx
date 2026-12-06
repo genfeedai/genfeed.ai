@@ -6,6 +6,7 @@ import type { ScheduledItem } from '@/features/automation/props/scheduled.props'
 import ScheduledPage from './ScheduledPage';
 
 const mocks = vi.hoisted(() => ({
+  conversations: [] as Array<{ id: string; label: string }>,
   error: null as Error | null,
   isLoading: false,
   items: [] as ScheduledItem[],
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('./use-scheduled-items', () => ({
   useScheduledItems: () => ({
+    conversations: mocks.conversations,
     error: mocks.error,
     isLoading: mocks.isLoading,
     items: mocks.items,
@@ -49,6 +51,26 @@ vi.mock(
   }),
 );
 
+vi.mock('@/features/automation/components/ScheduledConversationDialog', () => ({
+  ScheduledConversationDialog: ({
+    conversation,
+  }: {
+    conversation?: { label: string };
+  }) => (
+    <div role="dialog">
+      {conversation
+        ? `Edit conversation ${conversation.label}`
+        : 'New conversation dialog'}
+    </div>
+  ),
+}));
+
+vi.mock('@ui/layout/subbar-controls/SubbarControls', () => ({
+  default: ({ primaryAction }: { primaryAction?: ReactNode }) => (
+    <div>{primaryAction}</div>
+  ),
+}));
+
 vi.mock('next/navigation', () => ({
   useParams: () => ({ brandSlug: 'brand-one', orgSlug: 'org-one' }),
   usePathname: () => '/org-one/brand-one/automation/scheduled',
@@ -72,14 +94,17 @@ vi.mock('@ui/layout/container/Container', () => ({
     children,
     label,
     leading,
+    right,
   }: {
     children?: ReactNode;
     label?: string;
     leading?: ReactNode;
+    right?: ReactNode;
   }) => (
     <main>
       <h1>{label}</h1>
       {leading}
+      {right}
       {children}
     </main>
   ),
@@ -172,6 +197,7 @@ function rowOf(name: string): HTMLElement {
 describe('ScheduledPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.conversations = [];
     mocks.error = null;
     mocks.isLoading = false;
     mocks.items = [WORKFLOW, AGENT, PAUSED];
@@ -247,15 +273,46 @@ describe('ScheduledPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('sends an empty page to the workflows list', () => {
+  it('offers to schedule a conversation on an empty page', () => {
     mocks.items = [];
     render(<ScheduledPage />);
 
     expect(screen.getByText('Nothing is scheduled')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Browse workflows' }));
-    expect(mocks.push).toHaveBeenCalledWith(
-      '/org-one/brand-one/automation/workflows',
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Schedule a conversation' }),
     );
+
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'New conversation dialog',
+    );
+  });
+
+  it('opens the create dialog from the header', () => {
+    render(<ScheduledPage />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Schedule a conversation' }),
+    );
+
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'New conversation dialog',
+    );
+  });
+
+  it('lists a scheduled conversation among the other schedules', () => {
+    mocks.items = [
+      item({
+        id: 'conv-1',
+        kind: 'conversation',
+        name: 'Weekly content plan',
+        threadId: 'thread-1',
+      }),
+    ];
+    render(<ScheduledPage />);
+
+    expect(
+      within(rowOf('Weekly content plan')).getByText('Conversation'),
+    ).toBeInTheDocument();
   });
 
   it('shows a retry when the list fails to load and nothing is on screen', () => {
