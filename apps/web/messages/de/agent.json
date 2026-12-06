@@ -644,6 +644,53 @@
     "progress": "Fortschritt in {app}",
     "view": "Bild {number} ansehen"
   },
+  "workspaceFolder": {
+    "none": "Projektordner",
+    "chooseTooltip": "Den Agenten in einem Ordner auf diesem Computer arbeiten lassen",
+    "tooltip": "Dateien des Agenten werden hier gespeichert",
+    "choose": "Ordner wählen …",
+    "clear": "Keinen Ordner verwenden",
+    "ariaLabel": "Projektordner {folder}",
+    "noneAriaLabel": "Projektordner wählen"
+  },
+  "toolsStatus": {
+    "button": "Tools",
+    "tooltipOk": "Tools auf diesem Computer: alle bereit",
+    "tooltipMissing": "Tools auf diesem Computer: {count} fehlen",
+    "ariaLabelOk": "Tools auf diesem Computer",
+    "ariaLabelMissing": "Tools auf diesem Computer, {count} fehlen",
+    "title": "Tools auf diesem Computer",
+    "descriptionOk": "Der Agent nutzt diese, um hier Videos fertigzustellen. Alle sind bereit.",
+    "descriptionMissing": "Der Agent nutzt diese, um hier Videos fertigzustellen. {count, plural, one {Eines fehlt.} other {# fehlen.}}",
+    "ready": "Bereit",
+    "missing": "Fehlt",
+    "tooOld": "Update nötig",
+    "copy": "Befehl kopieren",
+    "copied": "Kopiert",
+    "checkAgain": "Erneut prüfen",
+    "loading": "Tools werden geprüft …",
+    "unavailable": "Die Tools konnten nicht geprüft werden.",
+    "use": {
+      "browser": "Motion Graphics rendern",
+      "bun": "Skripte ausführen",
+      "ffmpeg": "Video schneiden, untertiteln und exportieren",
+      "ffprobe": "Länge und Größe eines Videos lesen",
+      "genfeed-cli": "Bibliothek, Entwürfe und Planung",
+      "python": "Skripte ausführen",
+      "speech-to-text": "Untertitel aus dem Ton",
+      "yt-dlp": "Ein Referenzvideo über einen Link holen"
+    }
+  },
+  "localRunCard": {
+    "title": "Auf diesem Computer",
+    "waiting": "Läuft",
+    "failed": "Fehlgeschlagen",
+    "done": "Fertig",
+    "showInFolder": "Im Ordner zeigen",
+    "outputLabel": "Ausgabedatei",
+    "stepsLabel": "Schritte, die auf diesem Computer liefen",
+    "revealFailed": "Die Datei konnte nicht angezeigt werden."
+  },
   "whatWorkedCard": {
     "title": "Was funktioniert hat · letzte {days} Tage",
     "titleOnPlatform": "Was funktioniert hat · letzte {days} Tage auf {platform}",

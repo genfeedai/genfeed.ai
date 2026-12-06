@@ -31,6 +31,19 @@ packaged Electron shell.
   state.
 - Genfeed Cloud generation is available after sign-in when the API is reachable.
 - Cloud smoke confirms the canonical shell renders.
+- Workspace agent boundary (release blocker while the project folder is
+  offered): on the packaged macOS build, with Claude Code signed in, run
+  `GENFEED_WORKSPACE_AGENT_INTEGRATION=1 bun test --tsconfig-override ./tsconfig.json src/main/workspace-agent.integration.test.ts`
+  from `apps/desktop`. It must pass: a write inside the folder works, writes to
+  a sibling folder and to the parent fail, and a canary file in the home
+  directory is not read. Then pick a folder in the agent panel, confirm the
+  native dialog, ask for a caption and export, and check the run card lists the
+  steps and that "Show in folder" opens the file. Record the Claude Code and
+  macOS versions with the result. Until it passes for the release candidate, do
+  not release a build that shows the project folder (ADR
+  `ADR-DESKTOP-SURFACES-AND-AGENT-FILE-ACCESS`).
+- Tools button (agent panel, Claude Code runtime): shows a warning state when a
+  tool is missing and lists the one install command for it.
 - Packaged artifacts include `Genfeed-*.dmg`, `Genfeed-*.zip`, and
   `genfeed-desktop-release.json`.
 

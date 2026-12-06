@@ -644,6 +644,53 @@
     "progress": "Progression de {app}",
     "view": "Voir l’image {number}"
   },
+  "workspaceFolder": {
+    "none": "Dossier du projet",
+    "chooseTooltip": "Laisser l'agent travailler dans un dossier de cet ordinateur",
+    "tooltip": "Les fichiers de l'agent sont enregistrés ici",
+    "choose": "Choisir un dossier…",
+    "clear": "Ne pas utiliser de dossier",
+    "ariaLabel": "Dossier du projet {folder}",
+    "noneAriaLabel": "Choisir un dossier de projet"
+  },
+  "toolsStatus": {
+    "button": "Outils",
+    "tooltipOk": "Outils sur cet ordinateur : tous prêts",
+    "tooltipMissing": "Outils sur cet ordinateur : {count} manquants",
+    "ariaLabelOk": "Outils sur cet ordinateur",
+    "ariaLabelMissing": "Outils sur cet ordinateur, {count} manquants",
+    "title": "Outils sur cet ordinateur",
+    "descriptionOk": "L'agent les utilise pour finir les vidéos ici. Tous sont prêts.",
+    "descriptionMissing": "L'agent les utilise pour finir les vidéos ici. {count, plural, one {Un outil manque.} other {# outils manquent.}}",
+    "ready": "Prêt",
+    "missing": "Manquant",
+    "tooOld": "Mise à jour requise",
+    "copy": "Copier la commande",
+    "copied": "Copié",
+    "checkAgain": "Vérifier à nouveau",
+    "loading": "Vérification des outils…",
+    "unavailable": "Les outils n'ont pas pu être vérifiés.",
+    "use": {
+      "browser": "Rendre des animations",
+      "bun": "Exécuter des scripts",
+      "ffmpeg": "Couper, sous-titrer et exporter une vidéo",
+      "ffprobe": "Lire la durée et la taille d'une vidéo",
+      "genfeed-cli": "Bibliothèque, brouillons et planification",
+      "python": "Exécuter des scripts",
+      "speech-to-text": "Sous-titres à partir de l'audio",
+      "yt-dlp": "Récupérer une vidéo de référence depuis un lien"
+    }
+  },
+  "localRunCard": {
+    "title": "Sur cet ordinateur",
+    "waiting": "En cours",
+    "failed": "Échec",
+    "done": "Terminé",
+    "showInFolder": "Afficher dans le dossier",
+    "outputLabel": "Fichier de sortie",
+    "stepsLabel": "Étapes exécutées sur cet ordinateur",
+    "revealFailed": "Ce fichier n'a pas pu être affiché."
+  },
   "whatWorkedCard": {
     "title": "Ce qui a marché · {days} derniers jours",
     "titleOnPlatform": "Ce qui a marché · {days} derniers jours sur {platform}",

@@ -1091,6 +1091,29 @@ export interface AgentNextStepsCardAction
   nextSteps: AgentNextStepOption[];
 }
 
+export type AgentLocalRunStepStatus = 'completed' | 'failed' | 'running';
+
+export interface AgentLocalRunStep {
+  id: string;
+  /** What the step did, in the agent's words (the shell command's description). */
+  label: string;
+  status: AgentLocalRunStepStatus;
+  /** The program that ran, such as `ffmpeg`. */
+  tool: string;
+}
+
+/**
+ * Work a workspace turn did on this computer: the steps that ran and the file
+ * they made. Built in Genfeed Desktop from the turn's shell calls; it never
+ * exists on the web.
+ */
+export interface AgentLocalRunCardAction
+  extends AgentUiActionBase<'local_run_card'> {
+  /** Absolute path of the file the turn made, when it named one. */
+  outputPath?: string;
+  steps: AgentLocalRunStep[];
+}
+
 export type AgentBrandInterviewOfferCardAction =
   AgentUiActionBase<'brand_interview_offer_card'>;
 
@@ -1146,6 +1169,7 @@ export type AgentUiAction =
   | AgentWorkflowCreatedCardAction
   | AgentBotCreatedCardAction
   | AgentNextStepsCardAction
+  | AgentLocalRunCardAction
   | AgentLivestreamBotStatusCardAction
   | AgentBrandInterviewOfferCardAction
   | AgentBrandInterviewCompleteCardAction

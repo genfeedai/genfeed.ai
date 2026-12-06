@@ -644,6 +644,53 @@
     "progress": "{app} progress",
     "view": "View image {number}"
   },
+  "workspaceFolder": {
+    "none": "Project folder",
+    "chooseTooltip": "Let the agent work in a folder on this computer",
+    "tooltip": "Files the agent makes are saved here",
+    "choose": "Choose folder…",
+    "clear": "Don't use a folder",
+    "ariaLabel": "Project folder {folder}",
+    "noneAriaLabel": "Choose a project folder"
+  },
+  "toolsStatus": {
+    "button": "Tools",
+    "tooltipOk": "Tools on this computer: all ready",
+    "tooltipMissing": "Tools on this computer: {count} missing",
+    "ariaLabelOk": "Tools on this computer",
+    "ariaLabelMissing": "Tools on this computer, {count} missing",
+    "title": "Tools on this computer",
+    "descriptionOk": "The agent uses these to finish videos here. All are ready.",
+    "descriptionMissing": "The agent uses these to finish videos here. {count, plural, one {One is missing.} other {# are missing.}}",
+    "ready": "Ready",
+    "missing": "Missing",
+    "tooOld": "Update needed",
+    "copy": "Copy command",
+    "copied": "Copied",
+    "checkAgain": "Check again",
+    "loading": "Checking tools…",
+    "unavailable": "Tools could not be checked.",
+    "use": {
+      "browser": "Render motion graphics",
+      "bun": "Run scripts",
+      "ffmpeg": "Cut, caption and export video",
+      "ffprobe": "Read video length and size",
+      "genfeed-cli": "Library, drafts and scheduling",
+      "python": "Run scripts",
+      "speech-to-text": "Captions from the audio",
+      "yt-dlp": "Bring in a reference video from a link"
+    }
+  },
+  "localRunCard": {
+    "title": "On this computer",
+    "waiting": "Running",
+    "failed": "Failed",
+    "done": "Done",
+    "showInFolder": "Show in folder",
+    "outputLabel": "Output file",
+    "stepsLabel": "Steps that ran on this computer",
+    "revealFailed": "That file could not be shown."
+  },
   "whatWorkedCard": {
     "title": "What worked · last {days} days",
     "titleOnPlatform": "What worked · last {days} days on {platform}",
