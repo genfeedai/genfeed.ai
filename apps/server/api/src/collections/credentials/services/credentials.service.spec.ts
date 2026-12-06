@@ -9,7 +9,10 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import process from 'node:process';
-import { CREDENTIAL_PROFILE_SYNCED_EVENT } from '@api/collections/credentials/constants/credential-events.constants';
+import {
+  CREDENTIAL_CONNECTED_EVENT,
+  CREDENTIAL_PROFILE_SYNCED_EVENT,
+} from '@api/collections/credentials/constants/credential-events.constants';
 import { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
 import {
   CredentialsService,
@@ -2125,7 +2128,28 @@ describe('CredentialsService', () => {
           name: 'Acme Studio',
         });
 
-        expect(eventEmitter.emit).not.toHaveBeenCalled();
+        expect(eventEmitter.emit).not.toHaveBeenCalledWith(
+          CREDENTIAL_PROFILE_SYNCED_EVENT,
+          expect.anything(),
+        );
+      });
+
+      it('announces the connected account even when the provider reports no profile media', async () => {
+        await service.updateExternalProfile('existing-id', orgId, {
+          id: 'provider-1',
+          name: 'Acme Studio',
+        });
+
+        expect(eventEmitter.emit).toHaveBeenCalledWith(
+          CREDENTIAL_CONNECTED_EVENT,
+          {
+            brandId,
+            credentialId: 'existing-id',
+            organizationId: orgId,
+            platform: 'twitter',
+            userId: 'user-1',
+          },
+        );
       });
     });
   });
@@ -2506,7 +2530,10 @@ describe('CredentialsService', () => {
         (call) => call[0].where.sourceId,
       );
       expect(refs).toEqual(['incumbent', 'source']);
-      expect(eventEmitter.emit).toHaveBeenCalledTimes(1);
+      expect(eventEmitter.emit).toHaveBeenCalledWith(
+        CREDENTIAL_PROFILE_SYNCED_EVENT,
+        expect.anything(),
+      );
     });
     it('OAuth token refresh of an already connected identity is a source no-op', async () => {
       const source = credential('source'),

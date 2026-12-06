@@ -29,7 +29,7 @@ import {
   REAPED_PENDING_CREDENTIAL_DATA,
   requireCredentialRelationId,
 } from '@api/collections/credentials/utils/credential-persistence.util';
-import { emitCredentialProfileSynced } from '@api/collections/credentials/utils/credential-profile-event.util';
+import { emitCredentialConnectionSettled } from '@api/collections/credentials/utils/credential-profile-event.util';
 import {
   buildPendingOAuthFilter,
   claimedPendingOAuthFilter,
@@ -949,7 +949,7 @@ export class CredentialsService
       this.cryptoService.encryptSecretFields(this.normalizeData(connection)),
     );
     await this.invalidateAccessBootstrap(organizationId);
-    emitCredentialProfileSynced(this.eventEmitter, connected, profile);
+    emitCredentialConnectionSettled(this.eventEmitter, connected, profile);
     return connected;
   }
 
