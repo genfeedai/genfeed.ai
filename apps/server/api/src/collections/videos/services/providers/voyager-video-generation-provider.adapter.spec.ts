@@ -35,12 +35,10 @@ describe('VoyagerVideoGenerationProviderAdapter', () => {
   });
 
   it('runs text-to-video on the org key and returns the remote output', async () => {
-    const runJob = vi
-      .fn()
-      .mockResolvedValue({
-        jobId: 'job_1',
-        outputUrl: 'https://f.example/o.mp4',
-      });
+    const runJob = vi.fn().mockResolvedValue({
+      jobId: 'job_1',
+      outputUrl: 'https://f.example/o.mp4',
+    });
     const adapter = new VoyagerVideoGenerationProviderAdapter({
       runJob,
     } as never);
@@ -75,12 +73,10 @@ describe('VoyagerVideoGenerationProviderAdapter', () => {
   });
 
   it('switches to image-to-video when a start image is given', async () => {
-    const runJob = vi
-      .fn()
-      .mockResolvedValue({
-        jobId: 'job_1',
-        outputUrl: 'https://f.example/o.mp4',
-      });
+    const runJob = vi.fn().mockResolvedValue({
+      jobId: 'job_1',
+      outputUrl: 'https://f.example/o.mp4',
+    });
     const adapter = new VoyagerVideoGenerationProviderAdapter({
       runJob,
     } as never);
