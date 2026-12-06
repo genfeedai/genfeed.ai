@@ -643,5 +643,24 @@
     "play": "Lire le clip {number}",
     "progress": "Progression de {app}",
     "view": "Voir l’image {number}"
+  },
+  "whatWorkedCard": {
+    "title": "Ce qui a marché · {days} derniers jours",
+    "titleOnPlatform": "Ce qui a marché · {days} derniers jours sur {platform}",
+    "useAsReference": "Utiliser comme référence",
+    "reference": "Référence",
+    "views": "Vues",
+    "averageWatch": "Durée de visionnage moy.",
+    "saves": "Enregistrements",
+    "multiple": "Par rapport à la normale",
+    "seconds": "{count} s",
+    "times": "{count}×",
+    "ownPost": "Votre publication",
+    "outlierPost": "Publication hors norme",
+    "posted": "Publiée le {date}",
+    "openPost": "Ouvrir sur {platform}",
+    "emptyTitle": "Rien à en tirer pour l'instant",
+    "emptyBody": "Aucune de vos publications des {days} derniers jours ne correspond, et la bibliothèque des publications hors norme n'a rien à ce sujet.",
+    "continueWithout": "Continuer sans référence"
   }
 }

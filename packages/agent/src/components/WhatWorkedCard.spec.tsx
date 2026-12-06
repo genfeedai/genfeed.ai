@@ -1,0 +1,135 @@
+import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
+import type { IIngredient } from '@genfeedai/contracts/interfaces';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { WhatWorkedCard } from './WhatWorkedCard';
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import(
+    '../../../../apps/web/tests/next-intl.stub'
+  );
+
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
+});
+
+// The shared thumbnail fetches a real grant; here it only shows the item.
+vi.mock('@ui/layouts/lightbox/LightboxMedia', () => ({
+  LightboxThumbnail: ({ item }: { item: IIngredient }) => (
+    <span data-ingredient={item.id} />
+  ),
+}));
+
+function card(
+  overrides: Partial<AgentUiActionOf<'what_worked_card'>> = {},
+): AgentUiActionOf<'what_worked_card'> {
+  return {
+    id: 'what-worked-1',
+    items: [
+      {
+        averageWatchSeconds: 11,
+        id: 'post-1',
+        media: { ingredientId: 'ing-1', kind: 'video' },
+        platform: 'instagram',
+        postedAt: '2026-11-20T10:00:00.000Z',
+        saves: 1200,
+        source: 'own',
+        title: 'Three-step skincare reel',
+        url: 'https://www.instagram.com/reel/abc',
+        views: 48200,
+      },
+      {
+        id: 'out-7',
+        multiple: 8.4,
+        platform: 'tiktok',
+        postedAt: '2026-11-28T10:00:00.000Z',
+        source: 'outlier',
+        title: 'Morning routine in 15 seconds',
+        url: 'https://www.tiktok.com/@a/video/1',
+        views: 910000,
+      },
+    ],
+    periodDays: 30,
+    title: 'What worked',
+    type: 'what_worked_card',
+    ...overrides,
+  };
+}
+
+describe('WhatWorkedCard', () => {
+  it('shows each post with its numbers and where it came from', () => {
+    render(<WhatWorkedCard action={card()} />);
+
+    expect(screen.getByText('What worked · last 30 days')).toBeTruthy();
+    const rows = screen.getAllByTestId('what-worked-item');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText('Three-step skincare reel')).toBeTruthy();
+    expect(
+      within(rows[0]).getByText('Your post · Instagram · Posted Nov 20'),
+    ).toBeTruthy();
+    expect(within(rows[0]).getByText('48K')).toBeTruthy();
+    expect(within(rows[0]).getByText('11s')).toBeTruthy();
+    expect(within(rows[0]).getByText('1.2K')).toBeTruthy();
+    expect(within(rows[1]).getByText('8.4×')).toBeTruthy();
+    expect(
+      within(rows[0])
+        .getByText('Open on Instagram')
+        .closest('a')
+        ?.getAttribute('href'),
+    ).toBe('https://www.instagram.com/reel/abc');
+  });
+
+  it('names the platform in the title when the read was for one', () => {
+    render(<WhatWorkedCard action={card({ platform: 'instagram' })} />);
+
+    expect(
+      screen.getByText('What worked · last 30 days on Instagram'),
+    ).toBeTruthy();
+  });
+
+  it('sends a prompt naming the pick by id and marks it as the reference', () => {
+    const onUiAction = vi.fn();
+    render(<WhatWorkedCard action={card()} onUiAction={onUiAction} />);
+
+    const rows = screen.getAllByTestId('what-worked-item');
+    fireEvent.click(
+      within(rows[1]).getByRole('button', { name: 'Use as reference' }),
+    );
+
+    expect(onUiAction).toHaveBeenCalledTimes(1);
+    const [name, payload] = onUiAction.mock.calls[0];
+    expect(name).toBe('send_prompt');
+    expect(payload.prompt).toContain(
+      'the outlier post out-7 from the outlier library',
+    );
+    expect(payload.prompt).not.toContain('Morning routine');
+    expect(within(rows[1]).getByText('Reference')).toBeTruthy();
+    // One reference at a time: the other row's button is now off.
+    expect(
+      (
+        within(rows[0]).getByRole('button', {
+          name: 'Use as reference',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it('says there is nothing to learn from and offers to carry on without a reference', () => {
+    const onUiAction = vi.fn();
+    render(
+      <WhatWorkedCard action={card({ items: [] })} onUiAction={onUiAction} />,
+    );
+
+    const empty = screen.getByTestId('what-worked-empty');
+    expect(within(empty).getByText('Nothing to learn from yet')).toBeTruthy();
+    fireEvent.click(
+      within(empty).getByRole('button', {
+        name: 'Continue without a reference',
+      }),
+    );
+
+    expect(onUiAction).toHaveBeenCalledWith('send_prompt', {
+      prompt: expect.stringContaining('without a reference'),
+    });
+    expect(screen.queryByTestId('what-worked-item')).toBeNull();
+  });
+});

@@ -643,5 +643,24 @@
     "play": "Play clip {number}",
     "progress": "{app} progress",
     "view": "View image {number}"
+  },
+  "whatWorkedCard": {
+    "title": "What worked · last {days} days",
+    "titleOnPlatform": "What worked · last {days} days on {platform}",
+    "useAsReference": "Use as reference",
+    "reference": "Reference",
+    "views": "Views",
+    "averageWatch": "Avg. watch time",
+    "saves": "Saves",
+    "multiple": "Vs. typical post",
+    "seconds": "{count}s",
+    "times": "{count}×",
+    "ownPost": "Your post",
+    "outlierPost": "Outlier post",
+    "posted": "Posted {date}",
+    "openPost": "Open on {platform}",
+    "emptyTitle": "Nothing to learn from yet",
+    "emptyBody": "None of your posts in the last {days} days match, and the outlier library has nothing for it.",
+    "continueWithout": "Continue without a reference"
   }
 }

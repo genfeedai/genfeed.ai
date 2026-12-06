@@ -1325,6 +1325,14 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'visual-code',
   },
   {
+    category: 'analytics',
+    mcpCardKind: 'summary',
+    name: 'get_what_worked',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'insights',
+    uiActionType: 'what_worked_card',
+  },
+  {
     category: 'workflow',
     name: 'get_workflow_inputs',
     surfaces: ['agent'],

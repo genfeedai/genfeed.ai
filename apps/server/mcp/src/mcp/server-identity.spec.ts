@@ -1,3 +1,4 @@
+import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants';
 import {
   buildClaudeMcpServerInstructions,
   buildMcpServerInstructions,
@@ -12,6 +13,10 @@ describe('MCP server instructions', () => {
     );
     expect(MCP_SERVER_INSTRUCTIONS).toContain('models key');
     expect(MCP_SERVER_INSTRUCTIONS).toContain('Do not invent model aliases');
+  });
+
+  it('asks for what worked before creating, in the shared words', () => {
+    expect(MCP_SERVER_INSTRUCTIONS).toContain(WHAT_WORKED_AGENT_INSTRUCTION);
   });
 
   describe.each([

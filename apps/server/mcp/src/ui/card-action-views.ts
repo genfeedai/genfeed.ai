@@ -1,10 +1,17 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  buildWhatWorkedReferencePrompt,
+  WHAT_WORKED_CONTINUE_WITHOUT_LABEL,
+  WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
+  WHAT_WORKED_REFERENCE_LABEL,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentCompletionSummaryCardAction,
   AgentOAuthConnectCardAction,
   AgentStudioProjectCardAction,
   AgentUiAction,
   AgentUiActionCta,
+  AgentWhatWorkedCardAction,
 } from '@genfeedai/contracts/interfaces';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import type {
@@ -40,6 +47,7 @@ const ACTION_CARD_TOOLS: ReadonlySet<string> = new Set([
   'get_editor_project',
   'get_review_queue',
   'get_trends',
+  'get_what_worked',
   'initiate_oauth_connect',
   'open_in_editor',
   'run_clipper',
@@ -254,6 +262,69 @@ function oauthCards(action: AgentOAuthConnectCardAction): McpCard[] {
   ];
 }
 
+/**
+ * What worked: one card per post, each with its numbers and a "Use as
+ * reference" button that sends the same prompt the app's card sends. With
+ * nothing to show, one card says so and offers to carry on without one.
+ */
+function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
+  if (action.items.length === 0) {
+    return [
+      summaryCard('Nothing to learn from yet', [], {
+        actions: [
+          {
+            kind: 'follow_up',
+            label: WHAT_WORKED_CONTINUE_WITHOUT_LABEL,
+            prompt: WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
+          },
+        ],
+        description: `None of your posts in the last ${action.periodDays} days match, and the outlier library has nothing for it.`,
+        id: action.id,
+      }),
+    ];
+  }
+  return action.items.map((item) => {
+    const prompt = buildWhatWorkedReferencePrompt({
+      id: item.id,
+      source: item.source,
+    });
+    const url = safeCardUrl(item.url ?? '');
+    return summaryCard(
+      item.title,
+      [
+        ...fact('Source', item.source === 'own' ? 'Your post' : 'Outlier post'),
+        ...fact('Views', formatAmount(item.views)),
+        ...(item.averageWatchSeconds === undefined
+          ? []
+          : fact('Avg. watch time', `${item.averageWatchSeconds}s`)),
+        ...(item.saves === undefined
+          ? []
+          : fact('Saves', formatAmount(item.saves))),
+        ...(item.multiple === undefined
+          ? []
+          : fact('Vs. typical post', `${formatAmount(item.multiple)}×`)),
+      ],
+      {
+        ...(prompt
+          ? {
+              actions: [
+                {
+                  kind: 'follow_up' as const,
+                  label: WHAT_WORKED_REFERENCE_LABEL,
+                  prompt,
+                },
+              ],
+            }
+          : {}),
+        date: item.postedAt ?? '',
+        id: `${action.id}-${item.source}-${item.id}`,
+        platform: item.platform,
+        ...(url ? { linkLabel: 'Open post', url } : {}),
+      },
+    );
+  });
+}
+
 function cardOf(action: AgentUiAction): McpCard[] {
   switch (action.type) {
     case 'analytics_snapshot_card':
@@ -271,6 +342,8 @@ function cardOf(action: AgentUiAction): McpCard[] {
       return oauthCards(action);
     case 'studio_project_card':
       return [projectCard(action)];
+    case 'what_worked_card':
+      return whatWorkedCards(action);
     default:
       return [];
   }
@@ -282,6 +355,7 @@ const VIEW_TITLES: Readonly<Record<string, string>> = {
   get_analytics: 'Analytics',
   get_review_queue: 'Reviews',
   get_trends: 'Trends',
+  get_what_worked: 'What worked',
   initiate_oauth_connect: 'Connect an account',
 };
 

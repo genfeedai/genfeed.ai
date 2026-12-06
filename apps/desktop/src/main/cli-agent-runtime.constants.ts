@@ -2,6 +2,7 @@ import {
   AGENT_EXTERNAL_RUNTIME_KEYS,
   type AgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/what-worked.constant';
 
 /** MCP server name the CLIs see; Claude exposes tools as `mcp__genfeed__*`. */
 export const GENFEED_MCP_SERVER_NAME = 'genfeed';
@@ -96,6 +97,7 @@ export function buildDesktopCliAgentSystemPrompt(
     `2. Use the \`${GENFEED_MCP_SERVER_NAME}\` MCP tools for every Genfeed action (content, media generation, scheduling, publishing, knowledge, memory). Never claim an action happened unless a genfeed tool confirmed it.`,
     '3. You have no access to files or shell commands on this computer in this conversation. Do not ask for them.',
     "4. Your own replies run on the user's subscription and cost no Genfeed credits, but Genfeed tools that generate media or publish still spend Genfeed credits. Say so before calling them.",
-    '5. Reply in concise Markdown.',
+    `5. ${WHAT_WORKED_AGENT_INSTRUCTION}`,
+    '6. Reply in concise Markdown.',
   ].join('\n');
 }

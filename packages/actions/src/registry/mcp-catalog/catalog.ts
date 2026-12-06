@@ -46,7 +46,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_insights',
     description:
-      'Read performance: overview analytics, content and video analytics, LinkedIn analytics, performance analysis and trending topics. Read-only.',
+      'Read performance: overview analytics, content and video analytics, LinkedIn analytics, performance analysis, trending topics and what worked for the brand. Read-only.',
     claudeActions: [
       'overview',
       'content',
@@ -62,6 +62,7 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'linkedin', executes: 'get_linkedin_analytics' },
       { action: 'performance', executes: 'analyze_performance' },
       { action: 'trends', executes: 'get_trends' },
+      { action: 'worked', executes: 'get_what_worked' },
     ],
   },
   {

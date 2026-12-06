@@ -643,5 +643,24 @@
     "play": "Clip {number} abspielen",
     "progress": "Fortschritt in {app}",
     "view": "Bild {number} ansehen"
+  },
+  "whatWorkedCard": {
+    "title": "Was funktioniert hat · letzte {days} Tage",
+    "titleOnPlatform": "Was funktioniert hat · letzte {days} Tage auf {platform}",
+    "useAsReference": "Als Referenz nutzen",
+    "reference": "Referenz",
+    "views": "Aufrufe",
+    "averageWatch": "Ø Wiedergabezeit",
+    "saves": "Gespeichert",
+    "multiple": "Gegenüber typischem Beitrag",
+    "seconds": "{count} s",
+    "times": "{count}×",
+    "ownPost": "Dein Beitrag",
+    "outlierPost": "Ausreißer-Beitrag",
+    "posted": "Gepostet am {date}",
+    "openPost": "Auf {platform} öffnen",
+    "emptyTitle": "Noch nichts, woraus sich lernen lässt",
+    "emptyBody": "Keiner deiner Beiträge der letzten {days} Tage passt, und die Ausreißer-Bibliothek hat dazu nichts.",
+    "continueWithout": "Ohne Referenz fortfahren"
   }
 }

@@ -48,6 +48,7 @@ export const TOOL_LABELS: Record<string, string> = {
   get_clip_highlights: 'Clip Highlights',
   get_assets: 'Library Assets',
   get_outlier_posts: 'Outlier Posts',
+  get_what_worked: 'What Worked',
   get_review_queue: 'Review Queue',
   get_workflows: 'List Workflows',
   fetch_x_account_activity: 'X Account Activity',

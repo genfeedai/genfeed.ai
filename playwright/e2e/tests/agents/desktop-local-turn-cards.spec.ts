@@ -30,6 +30,35 @@ const IMAGE_CARD = {
   type: 'content_preview_card',
 };
 
+const WHAT_WORKED_CARD = {
+  id: 'local-turn-what-worked',
+  items: [
+    {
+      averageWatchSeconds: 11,
+      id: 'post-what-worked-1',
+      platform: 'instagram',
+      postedAt: '2026-11-20T10:00:00.000Z',
+      saves: 1200,
+      source: 'own',
+      title: 'Three-step skincare reel',
+      url: 'https://www.instagram.com/reel/e2e',
+      views: 48200,
+    },
+    {
+      id: 'outlier-what-worked-1',
+      multiple: 8.4,
+      platform: 'tiktok',
+      postedAt: '2026-11-28T10:00:00.000Z',
+      source: 'outlier',
+      title: 'Morning routine in 15 seconds',
+      views: 910000,
+    },
+  ],
+  periodDays: 30,
+  title: 'What worked',
+  type: 'what_worked_card',
+};
+
 const FOLLOW_UPS = [
   'Use this',
   'Make variations',
@@ -217,6 +246,52 @@ test.describe('Cards on a local runtime turn', () => {
     // and it asks for the approval card before anything is scheduled.
     await expect(
       page.getByText(/show me the approval card/u).first(),
+    ).toBeVisible();
+  });
+
+  test('a local turn offers what worked and a pick goes back as the reference', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockAgentSocketHandshake(page);
+    await mockLocalThread(page, [WHAT_WORKED_CARD]);
+
+    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await assertNoErrorBoundaryFallback(page);
+
+    const card = page.getByTestId('what-worked-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByText('What worked · last 30 days')).toBeVisible();
+    await expect(card.getByText('Three-step skincare reel')).toBeVisible();
+    await expect(card.getByText('48K')).toBeVisible();
+
+    await card
+      .getByTestId('what-worked-item')
+      .nth(1)
+      .getByRole('button', { name: 'Use as reference' })
+      .click();
+    // The prompt names the pick by id and never carries its caption.
+    await expect(
+      page.getByText(/the outlier post outlier-what-worked-1/u).first(),
+    ).toBeVisible();
+  });
+
+  test('a local turn with nothing to learn from offers to continue without a reference', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockAgentSocketHandshake(page);
+    await mockLocalThread(page, [{ ...WHAT_WORKED_CARD, items: [] }]);
+
+    await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
+    await assertNoErrorBoundaryFallback(page);
+
+    await expect(page.getByText('Nothing to learn from yet')).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Continue without a reference' })
+      .click();
+    await expect(
+      page.getByText(/Carry on without a reference/u).first(),
     ).toBeVisible();
   });
 });

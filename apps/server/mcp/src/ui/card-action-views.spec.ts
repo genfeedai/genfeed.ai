@@ -207,4 +207,95 @@ describe('cards the app already builds, shown over MCP', () => {
     });
     expect(card.facts).toContainEqual({ label: 'Took', value: '12s' });
   });
+
+  describe('what worked', () => {
+    const whatWorked: AgentUiAction = {
+      id: 'what-worked-1',
+      items: [
+        {
+          averageWatchSeconds: 11,
+          id: 'post-1',
+          platform: 'instagram',
+          postedAt: '2026-11-20T10:00:00.000Z',
+          saves: 1200,
+          source: 'own',
+          title: 'Three-step skincare reel',
+          url: 'https://www.instagram.com/reel/abc',
+          views: 48_200,
+        },
+        {
+          id: 'out-7',
+          multiple: 8.4,
+          platform: 'tiktok',
+          source: 'outlier',
+          title: 'Morning routine in 15 seconds',
+          views: 910_000,
+        },
+      ],
+      periodDays: 30,
+      title: 'What worked',
+      type: 'what_worked_card',
+    };
+
+    it('shows one card per post, each with its numbers and a button that picks it', () => {
+      const view = buildCardView('get_what_worked', {}, [whatWorked]);
+
+      expect(view?.title).toBe('What worked');
+      expect(view?.cards).toHaveLength(2);
+      const [own, outlier] = view?.cards ?? [];
+      expect(own).toMatchObject({
+        linkLabel: 'Open post',
+        platform: 'instagram',
+        title: 'Three-step skincare reel',
+        url: 'https://www.instagram.com/reel/abc',
+      });
+      expect(own.facts).toContainEqual({
+        label: 'Avg. watch time',
+        value: '11s',
+      });
+      expect(own.actions).toEqual([
+        {
+          kind: 'follow_up',
+          label: 'Use as reference',
+          prompt: expect.stringContaining('my post post-1'),
+        },
+      ]);
+      expect(outlier.facts).toContainEqual({
+        label: 'Vs. typical post',
+        value: '8.4×',
+      });
+      expect(outlier.actions?.[0]).toMatchObject({
+        prompt: expect.stringContaining('the outlier post out-7'),
+      });
+    });
+
+    it('never puts a caption into the prompt a button sends', () => {
+      const view = buildCardView('get_what_worked', {}, [whatWorked]);
+
+      for (const card of view?.cards ?? []) {
+        for (const action of card.actions ?? []) {
+          expect(JSON.stringify(action)).not.toContain('skincare');
+          expect(JSON.stringify(action)).not.toContain('Morning routine');
+        }
+      }
+    });
+
+    it('says there is nothing to learn from and offers to carry on', () => {
+      const view = buildCardView('get_what_worked', {}, [
+        { ...whatWorked, items: [] } as AgentUiAction,
+      ]);
+
+      expect(view?.cards).toHaveLength(1);
+      expect(view?.cards[0]).toMatchObject({
+        actions: [
+          {
+            kind: 'follow_up',
+            label: 'Continue without a reference',
+            prompt: expect.stringContaining('without a reference'),
+          },
+        ],
+        title: 'Nothing to learn from yet',
+      });
+    });
+  });
 });

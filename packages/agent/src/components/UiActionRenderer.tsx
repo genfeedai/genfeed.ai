@@ -43,6 +43,7 @@ import { TrendingTopicsCard } from '@genfeedai/agent/components/TrendingTopicsCa
 import { TurboRunCard } from '@genfeedai/agent/components/TurboRunCard';
 import { TurboRunResultCard } from '@genfeedai/agent/components/TurboRunResultCard';
 import { VoiceCloneCard } from '@genfeedai/agent/components/VoiceCloneCard';
+import { WhatWorkedCard } from '@genfeedai/agent/components/WhatWorkedCard';
 import { WorkflowCreatedCard } from '@genfeedai/agent/components/WorkflowCreatedCard';
 import { WorkflowExecuteCard } from '@genfeedai/agent/components/WorkflowExecuteCard';
 import { WorkflowTriggerCard } from '@genfeedai/agent/components/WorkflowTriggerCard';
@@ -266,6 +267,9 @@ export function UiActionRenderer({
       card = liveApiService ? (
         <WorkflowExecuteCard action={action} apiService={liveApiService} />
       ) : null;
+      break;
+    case 'what_worked_card':
+      card = <WhatWorkedCard action={action} onUiAction={liveOnUiAction} />;
       break;
     case 'trending_topics_card':
       card = <TrendingTopicsCard action={action} />;

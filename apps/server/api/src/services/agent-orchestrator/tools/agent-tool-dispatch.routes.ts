@@ -286,6 +286,8 @@ function dispatchInsightsFamily(
       return handlers.analyticsHandler.getAnalytics(params, ctx);
     case 'get_outlier_posts':
       return handlers.analyticsHandler.listOutlierPosts(params, ctx);
+    case 'get_what_worked':
+      return handlers.analyticsHandler.getWhatWorked(params, ctx);
     case 'get_connection_status':
       return handlers.connectionHandler.getConnectionStatus(params, ctx);
     case 'initiate_oauth_connect':

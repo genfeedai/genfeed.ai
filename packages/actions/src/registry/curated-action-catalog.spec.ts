@@ -1,4 +1,5 @@
 import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants/tool-credit.constant';
+import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/what-worked.constant';
 import { describe, expect, it } from 'vitest';
 import {
   CURATED_ACTION_CATALOG,
@@ -602,5 +603,29 @@ describe('curated action catalog policy fields', () => {
       dataSource: 'provider-paid',
       mutationPolicy: 'direct',
     });
+  });
+
+  it('offers what worked as a read, an app card and an MCP card', () => {
+    expect(getToolByName('get_what_worked')).toMatchObject({
+      creditCost: 0,
+      surfaces: { agent: true, mcp: true },
+      toolset: 'insights',
+      uiActionType: 'what_worked_card',
+    });
+    expect(getMcpCardKind('get_what_worked')).toBe('summary');
+    expect(isReadOnlyToolName('get_what_worked')).toBe(true);
+    const insights = MCP_CATALOG_TOOLS.find(
+      (tool) => tool.name === 'get_insights',
+    );
+    expect(insights?.operations).toContainEqual({
+      action: 'worked',
+      executes: 'get_what_worked',
+    });
+  });
+
+  it('keeps the instruction pointing at a read that exists', () => {
+    expect(WHAT_WORKED_AGENT_INSTRUCTION).toContain(
+      'get_insights(action=worked)',
+    );
   });
 });

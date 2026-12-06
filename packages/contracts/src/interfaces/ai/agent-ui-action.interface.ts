@@ -853,6 +853,39 @@ export interface AgentStudioProjectCardAction
   projectState: AgentStudioProjectState;
 }
 
+/** One post on a `what_worked_card`: the brand's own, or an outlier in its niche. */
+export interface AgentWhatWorkedItem {
+  /** Whole-number average watch time. Absent when the platform gave none. */
+  averageWatchSeconds?: number;
+  id: string;
+  /** Finished media of the brand's own post; the card asks for a preview grant. */
+  media?: AgentStudioProjectPreviewMedia;
+  /** How many times its creator's typical post; outliers only. */
+  multiple?: number;
+  platform: string;
+  postedAt?: string;
+  saves?: number;
+  source: 'own' | 'outlier';
+  title: string;
+  /** Link to the post on its platform. */
+  url?: string;
+  views: number;
+}
+
+/**
+ * What worked for this brand: its own best posts for a format over a period,
+ * with their numbers, and the strongest outliers in its niche. Each row's
+ * "Use as reference" sends a prompt back to the thread. With nothing to show the
+ * card says so and offers to carry on without a reference.
+ */
+export interface AgentWhatWorkedCardAction
+  extends AgentUiActionBase<'what_worked_card'> {
+  format?: 'image' | 'video';
+  items: AgentWhatWorkedItem[];
+  periodDays: number;
+  platform?: string;
+}
+
 export interface AgentBrandCreateCardAction
   extends AgentUiActionBase<'brand_create_card'> {
   brandDescription?: string;
@@ -1026,6 +1059,7 @@ export type AgentUiAction =
   | AgentCreditsBalanceCardAction
   | AgentStudioHandoffCardAction
   | AgentStudioProjectCardAction
+  | AgentWhatWorkedCardAction
   | AgentBrandCreateCardAction
   | AgentBrandIdentityConfirmationCardAction
   | AgentWorkflowExecuteCardAction

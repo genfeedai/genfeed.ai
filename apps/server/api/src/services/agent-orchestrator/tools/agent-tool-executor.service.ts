@@ -275,6 +275,7 @@ const BRANDLESS_AGENT_TOOLS = new Set<CuratedActionName>([
   'get_dashboard_layout',
   'get_top_ingredients',
   'get_trends',
+  'get_what_worked',
   'get_workflow_inputs',
   'get_workflow_run',
   'inspect_workflow',

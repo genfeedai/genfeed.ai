@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'bun:test';
+import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/what-worked.constant';
+import { buildDesktopCliAgentSystemPrompt } from './cli-agent-runtime.constants';
+
+describe('buildDesktopCliAgentSystemPrompt', () => {
+  const prompt = buildDesktopCliAgentSystemPrompt({
+    brandId: 'brand-1',
+    organizationId: 'org-1',
+    runtimeLabel: 'Claude Code',
+    threadId: 'thread-1',
+  });
+
+  it('asks for what worked before creating, in the shared words', () => {
+    expect(prompt).toContain(WHAT_WORKED_AGENT_INSTRUCTION);
+  });
+
+  it('keeps the rules numbered in order', () => {
+    const numbers = [...prompt.matchAll(/^(\d+)\. /gm)].map((match) =>
+      Number(match[1]),
+    );
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});
