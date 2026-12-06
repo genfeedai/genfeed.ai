@@ -48,7 +48,6 @@ describe('MasonryImageActionsBar', () => {
         handlers={handlers}
         image={image}
         isActionsEnabled
-        isSelected={false}
         showActions
       />,
     );
@@ -83,7 +82,6 @@ describe('MasonryImageActionsBar', () => {
         }
         image={image}
         isActionsEnabled
-        isSelected={false}
         showActions={false}
       />,
     );
@@ -116,7 +114,6 @@ describe('MasonryImageActionsBar', () => {
         }
         image={{ ...image, status: IngredientStatus.FAILED } as IImage}
         isActionsEnabled
-        isSelected={false}
         isUnavailable
         showActions
       />,

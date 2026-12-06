@@ -1,10 +1,16 @@
-import type { IngredientFormat } from '@genfeedai/contracts';
-import { IngredientStatus } from '@genfeedai/contracts';
+import {
+  IngredientCategory,
+  IngredientFormat,
+  IngredientStatus,
+} from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type {
   IActionHandlers,
+  ILoadingStates,
   IQuickAction,
+  IQuickActionCopy,
 } from '@genfeedai/contracts/interfaces/ui/quick-actions.interface';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { isStoryboardEntryAsset } from '@hooks/ui/use-storyboard-entry/storyboard-entry-eligibility';
 import {
   Archive,
@@ -14,11 +20,10 @@ import {
   Clipboard,
   Copy,
   Download,
-  Ellipsis,
   ExternalLink,
   Film,
-  Hash,
   LayoutGrid,
+  type LucideIcon,
   Maximize2,
   MessageSquareText,
   Pencil,
@@ -33,38 +38,86 @@ import {
   Star,
   Terminal,
   TextCursorInput,
-  ThumbsUp,
   Trash2,
   Upload,
   Video,
   WandSparkles,
   X,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 const ICON_CLASS = 'size-4';
 
-/**
- * Base configuration for creating a quick action.
- */
-interface ActionConfig {
+export type QuickActionSection =
+  | 'Branding'
+  | 'Danger'
+  | 'Library'
+  | 'Review'
+  | 'Transform';
+
+export const QUICK_ACTION_SECTION_ORDER: readonly QuickActionSection[] = [
+  'Transform',
+  'Branding',
+  'Review',
+  'Library',
+  'Danger',
+];
+
+export const ACTION_SECTION_BY_ID: Partial<Record<string, QuickActionSection>> =
+  {
+    captions: 'Transform',
+    clone: 'Transform',
+    'convert-to-video': 'Transform',
+    'copy-prompt': 'Library',
+    delete: 'Danger',
+    download: 'Library',
+    extend: 'Transform',
+    favorite: 'Library',
+    gif: 'Transform',
+    landscape: 'Transform',
+    'mark-archived': 'Review',
+    'mark-rejected': 'Review',
+    'mark-validated': 'Review',
+    mirror: 'Transform',
+    'open-in-editor': 'Library',
+    portrait: 'Transform',
+    publish: 'Library',
+    remix: 'Transform',
+    'remix-video': 'Transform',
+    'repost-variant': 'Transform',
+    'resize-landscape': 'Transform',
+    'resize-portrait': 'Transform',
+    'resize-square': 'Transform',
+    reverse: 'Transform',
+    'set-as-banner': 'Branding',
+    'set-as-logo': 'Branding',
+    share: 'Library',
+    square: 'Transform',
+    'text-overlay': 'Transform',
+    trim: 'Transform',
+    upscale: 'Transform',
+    'use-as-video-reference': 'Library',
+    'use-prompt': 'Library',
+  };
+
+const RESIZE_FORMATS: readonly IngredientFormat[] = [
+  IngredientFormat.PORTRAIT,
+  IngredientFormat.SQUARE,
+  IngredientFormat.LANDSCAPE,
+];
+
+interface StandardActionConfig {
   id: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   label: string;
-  tooltip: string;
-  tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
+  tooltip?: string;
   variant?: IQuickAction['variant'];
-  showInMenu?: boolean;
-  sectionLabel?: string;
-  dividerBefore?: boolean;
 }
 
-/**
- * Creates a standard quick action from a config object.
- */
 function createStandardAction(
   ingredient: IIngredient,
-  handler: ((ingredient: IIngredient) => void) | undefined,
-  config: ActionConfig,
+  handler: ((ingredient: IIngredient) => unknown) | undefined,
+  config: StandardActionConfig,
   isLoading?: boolean,
 ): IQuickAction | null {
   if (!handler) {
@@ -72,10 +125,22 @@ function createStandardAction(
   }
 
   return {
-    ...config,
+    icon: config.icon,
+    id: config.id,
     isLoading,
-    onClick: () => handler(ingredient),
+    label: config.label,
+    onClick: () => {
+      void handler(ingredient);
+    },
+    showInMenu: true,
+    tooltip: config.tooltip ?? config.label,
+    tooltipPosition: 'top',
+    variant: config.variant,
   };
+}
+
+function renderIcon(Icon: LucideIcon, className?: string): ReactNode {
+  return <Icon className={cn(ICON_CLASS, className)} />;
 }
 
 export const createPublishAction = (
@@ -88,7 +153,7 @@ export const createPublishAction = (
   }
 
   return {
-    icon: <Upload className="size-4" />,
+    icon: renderIcon(Upload),
     id: 'publish',
     isLoading,
     label: 'Publish',
@@ -100,123 +165,6 @@ export const createPublishAction = (
   };
 };
 
-export const createUpscaleAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onUpscale'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      dividerBefore: true,
-      icon: <Maximize2 className={ICON_CLASS} />,
-      id: 'upscale',
-      label: 'Upscale',
-      sectionLabel: 'Enhance',
-      showInMenu: true,
-      tooltip: 'Upscale',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createExtendAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onExtend'],
-  isLoading?: boolean,
-): IQuickAction | null => {
-  if (
-    ingredient.status !== IngredientStatus.GENERATED &&
-    ingredient.status !== IngredientStatus.VALIDATED
-  ) {
-    return null;
-  }
-
-  return createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Film className={ICON_CLASS} />,
-      id: 'extend',
-      label: 'Extend',
-      showInMenu: true,
-      tooltip: 'Extend from last frame',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-};
-
-export const createCloneAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onClone'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Copy className={ICON_CLASS} />,
-      id: 'clone',
-      label: 'Clone',
-      showInMenu: true,
-      tooltip: 'Duplicate',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createFavoriteAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onToggleFavorite'],
-  isLoading?: boolean,
-): IQuickAction | null => {
-  if (!handler) {
-    return null;
-  }
-
-  return {
-    icon: (
-      <Star
-        className={`size-4 ${ingredient.isFavorite ? 'fill-foreground' : ''}`}
-      />
-    ),
-    id: 'favorite',
-    isLoading,
-    label: 'Favorite',
-    onClick: () => handler(ingredient),
-    showInMenu: true,
-    tooltip: ingredient.isFavorite
-      ? 'Remove from favorites'
-      : 'Add to favorites',
-    tooltipPosition: 'top',
-    variant: 'ghost',
-  };
-};
-
-export const createVoteAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onVote'],
-  isLoading?: boolean,
-): IQuickAction | null => {
-  if (!handler) {
-    return null;
-  }
-
-  return {
-    icon: <ThumbsUp className="size-4" />,
-    id: 'vote',
-    isLoading,
-    label: `Vote ${ingredient.totalVotes || 0}`,
-    onClick: () => handler(ingredient),
-    showInMenu: true,
-    tooltip: 'Vote for this ingredient',
-    tooltipPosition: 'top',
-    variant: ingredient.hasVoted ? 'primary' : 'ghost',
-  };
-};
-
 export const createDownloadAction = (
   ingredient: IIngredient,
   handler?: IActionHandlers['onDownload'],
@@ -225,218 +173,51 @@ export const createDownloadAction = (
   createStandardAction(
     ingredient,
     handler,
-    {
-      icon: <Download className={ICON_CLASS} />,
-      id: 'download',
-      label: 'Download',
-      showInMenu: true,
-      tooltip: 'Download',
-      tooltipPosition: 'top',
-    },
+    { icon: renderIcon(Download), id: 'download', label: 'Download' },
     isLoading,
   );
 
-export const createCaptionsAction = (
+export const createSeeDetailsAction = (
   ingredient: IIngredient,
-  handler?: IActionHandlers['onGenerateCaptions'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <MessageSquareText className={ICON_CLASS} />,
-      id: 'captions',
-      label: 'Add Captions',
-      showInMenu: true,
-      tooltip: 'Add Captions',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createTextOverlayAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onAddTextOverlay'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Pencil className={ICON_CLASS} />,
-      id: 'text-overlay',
-      label: 'Add Text Overlay',
-      showInMenu: true,
-      tooltip: 'Add Text Overlay',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createReverseAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onReverse'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <RefreshCw className={ICON_CLASS} />,
-      id: 'reverse',
-      label: 'Reverse Video',
-      sectionLabel: 'Enhance',
-      showInMenu: true,
-      tooltip: 'Reverse',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createMirrorAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onMirror'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <ArrowLeftRight className={ICON_CLASS} />,
-      id: 'mirror',
-      label: 'Mirror Flip',
-      sectionLabel: 'Enhance',
-      showInMenu: true,
-      tooltip: 'Mirror',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createRepostVariantAction = (
-  ingredient: IIngredient,
-  handler: IActionHandlers['onRepostVariant'],
-  copy: { label: string; tooltip: string },
+  handler?: IActionHandlers['onSeeDetails'],
 ): IQuickAction | null =>
   createStandardAction(ingredient, handler, {
-    icon: <WandSparkles className={ICON_CLASS} />,
-    id: 'repost-variant',
-    label: copy.label,
-    sectionLabel: 'Enhance',
-    showInMenu: true,
-    tooltip: copy.tooltip,
-    tooltipPosition: 'top',
+    icon: renderIcon(ExternalLink),
+    id: 'see-details',
+    label: 'See Details',
+    tooltip: 'View full details',
   });
 
-export const createTrimAction = (
+export const createFavoriteAction = (
   ingredient: IIngredient,
-  handler?: IActionHandlers['onTrim'],
+  handler?: IActionHandlers['onToggleFavorite'],
   isLoading?: boolean,
 ): IQuickAction | null =>
   createStandardAction(
     ingredient,
     handler,
     {
-      icon: <Scissors className={ICON_CLASS} />,
-      id: 'trim',
-      label: 'Trim Video',
-      showInMenu: true,
-      tooltip: 'Trim',
-      tooltipPosition: 'top',
+      icon: renderIcon(Star, ingredient.isFavorite ? 'fill-foreground' : ''),
+      id: 'favorite',
+      label: 'Favorite',
+      tooltip: ingredient.isFavorite
+        ? 'Remove from favorites'
+        : 'Add to favorites',
+      variant: 'ghost',
     },
     isLoading,
   );
 
-export const createPortraitAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onPortrait'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <RectangleVertical className={ICON_CLASS} />,
-      id: 'portrait',
-      label: 'Reframe to Portrait',
-      showInMenu: true,
-      tooltip: 'Portrait',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createSquareAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onSquare'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Square className={ICON_CLASS} />,
-      id: 'square',
-      label: 'Reframe to Square',
-      showInMenu: true,
-      tooltip: 'Square',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createLandscapeAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onLandscape'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <RectangleHorizontal className={ICON_CLASS} />,
-      id: 'landscape',
-      label: 'Reframe to Landscape',
-      showInMenu: true,
-      tooltip: 'Landscape',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createGifAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onConvertToGif'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Film className={ICON_CLASS} />,
-      id: 'gif',
-      label: 'Transform to GIF',
-      showInMenu: true,
-      tooltip: 'GIF',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-/** Copy is passed in so the caller resolves it from the translation catalog. */
 export const createOpenInEditorAction = (
   ingredient: IIngredient,
   handler: IActionHandlers['onOpenInEditor'] | undefined,
   copy: { label: string; tooltip: string },
 ): IQuickAction | null =>
   createStandardAction(ingredient, handler, {
-    icon: <Clapperboard className={ICON_CLASS} />,
+    icon: renderIcon(Clapperboard),
     id: 'open-in-editor',
     label: copy.label,
-    showInMenu: true,
     tooltip: copy.tooltip,
-    tooltipPosition: 'top',
   });
 
 export const createRemixVideoAction = (
@@ -450,12 +231,10 @@ export const createRemixVideoAction = (
         ingredient,
         handler,
         {
-          icon: <Clapperboard className={ICON_CLASS} />,
+          icon: renderIcon(Clapperboard),
           id: 'remix-video',
           label: copy.label,
           tooltip: copy.tooltip,
-          showInMenu: true,
-          tooltipPosition: 'top',
         },
         isLoading,
       )
@@ -477,7 +256,7 @@ export const createResizeAction = (
   }
 
   return {
-    icon: <Scaling className={ICON_CLASS} />,
+    icon: renderIcon(Scaling),
     id: `resize-${format}`,
     isLoading,
     label,
@@ -488,44 +267,6 @@ export const createResizeAction = (
   };
 };
 
-export const createVideoAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onConvertToVideo'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Video className={ICON_CLASS} />,
-      id: 'convert-to-video',
-      label: 'Convert to Video',
-      showInMenu: true,
-      tooltip: 'Convert to Video',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createUseAsVideoReferenceAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onUseAsVideoReference'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Sparkles className={ICON_CLASS} />,
-      id: 'use-as-video-reference',
-      label: 'Add to Storyboard',
-      showInMenu: true,
-      tooltip: 'Add to Storyboard',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
 export const createVariationAction = (
   ingredient: IIngredient,
   handler?: IActionHandlers['onCreateVariation'],
@@ -535,165 +276,25 @@ export const createVariationAction = (
     ingredient,
     handler,
     {
-      icon: <LayoutGrid className={ICON_CLASS} />,
+      icon: renderIcon(LayoutGrid),
       id: 'remix',
       label: 'Remix',
-      showInMenu: true,
       tooltip: 'Remix this image',
-      tooltipPosition: 'top',
     },
     isLoading,
   );
-
-export const createDeleteAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onDelete'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      dividerBefore: true,
-      icon: <Trash2 className={`${ICON_CLASS} text-destructive`} />,
-      id: 'delete',
-      label: 'Delete',
-      showInMenu: true,
-      tooltip: 'Move this ingredient to Trash',
-      variant: 'error',
-    },
-    isLoading,
-  );
-
-export const createPromptAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onShowPrompt'],
-): IQuickAction | null => {
-  if (
-    !handler ||
-    (!ingredient.text && !ingredient.prompt && !ingredient.promptText)
-  ) {
-    return null;
-  }
-
-  return {
-    icon: <Clipboard className="size-4" />,
-    id: 'prompt',
-    label: 'Prompt',
-    onClick: () => handler(ingredient),
-    showInMenu: true,
-    tooltip: 'View prompt',
-    tooltipPosition: 'top',
-  };
-};
 
 export const createCopyPromptAction = (
   ingredient: IIngredient,
   handler?: IActionHandlers['onCopy'],
-): IQuickAction | null => {
-  if (!ingredient.promptText) {
-    return null;
-  }
-
-  return createStandardAction(ingredient, handler, {
-    icon: <Clipboard className={ICON_CLASS} />,
-    id: 'copy-prompt',
-    label: 'Copy Prompt',
-    showInMenu: true,
-    tooltip: 'Copy Prompt',
-    tooltipPosition: 'top',
-  });
-};
-
-export const createUsePromptAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onUsePrompt'],
-  isLoading?: boolean,
-): IQuickAction | null => {
-  if (!handler || !ingredient.promptText) {
-    return null;
-  }
-
-  return {
-    icon: <Terminal className="size-4" />,
-    id: 'use-prompt',
-    isLoading,
-    label: 'Use Prompt',
-    onClick: () => handler(ingredient),
-    showInMenu: true,
-    tooltip: 'Open in Studio with this prompt',
-    tooltipPosition: 'top',
-  };
-};
-
-export const createShareAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onShare'],
-  isLoading?: boolean,
 ): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Share2 className={ICON_CLASS} />,
-      id: 'share',
-      label: 'Share',
-      showInMenu: true,
-      tooltip: 'Share',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createEditAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onEdit'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Pencil className={ICON_CLASS} />,
-      id: 'edit',
-      label: 'Edit',
-      showInMenu: true,
-      tooltip: 'Edit',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createMoreOptionsAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onMoreOptions'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <Ellipsis className={ICON_CLASS} />,
-      id: 'more-options',
-      label: 'More',
-      tooltip: 'More',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-export const createSeeDetailsAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onSeeDetails'],
-): IQuickAction | null =>
-  createStandardAction(ingredient, handler, {
-    icon: <ExternalLink className={ICON_CLASS} />,
-    id: 'see-details',
-    label: 'See Details',
-    showInMenu: true,
-    tooltip: 'View full details',
-    tooltipPosition: 'top',
-  });
+  ingredient.promptText
+    ? createStandardAction(ingredient, handler, {
+        icon: renderIcon(Clipboard),
+        id: 'copy-prompt',
+        label: 'Copy Prompt',
+      })
+    : null;
 
 export const createMarkValidatedAction = (
   ingredient: IIngredient,
@@ -705,13 +306,8 @@ export const createMarkValidatedAction = (
   }
 
   const isValidated = ingredient.status === IngredientStatus.VALIDATED;
-
   return {
-    icon: (
-      <CircleCheck
-        className={`size-4 ${isValidated ? 'text-success' : 'text-foreground'}`}
-      />
-    ),
+    icon: renderIcon(CircleCheck, isValidated ? 'text-success' : ''),
     id: 'mark-validated',
     isDisabled: isValidated,
     isLoading,
@@ -720,7 +316,7 @@ export const createMarkValidatedAction = (
     showInMenu: true,
     tooltip: isValidated ? 'Already validated' : 'Valid',
     tooltipPosition: 'top',
-    variant: isValidated ? ('primary' as const) : undefined,
+    variant: isValidated ? 'primary' : undefined,
   };
 };
 
@@ -734,13 +330,8 @@ export const createMarkRejectedAction = (
   }
 
   const isRejected = ingredient.status === IngredientStatus.REJECTED;
-
   return {
-    icon: (
-      <X
-        className={`size-4 ${isRejected ? 'text-destructive' : 'text-foreground'}`}
-      />
-    ),
+    icon: renderIcon(X, isRejected ? 'text-destructive' : ''),
     id: 'mark-rejected',
     isDisabled: isRejected,
     isLoading,
@@ -749,7 +340,7 @@ export const createMarkRejectedAction = (
     showInMenu: true,
     tooltip: isRejected ? 'Already rejected' : 'Reject',
     tooltipPosition: 'top',
-    variant: isRejected ? ('error' as const) : undefined,
+    variant: isRejected ? 'error' : undefined,
   };
 };
 
@@ -763,9 +354,8 @@ export const createMarkArchivedAction = (
   }
 
   const isArchived = ingredient.status === IngredientStatus.ARCHIVED;
-
   return {
-    icon: <Archive className={ICON_CLASS} />,
+    icon: renderIcon(Archive),
     id: 'mark-archived',
     isDisabled: isArchived,
     isLoading,
@@ -777,92 +367,372 @@ export const createMarkArchivedAction = (
   };
 };
 
-export const createConvertToPresetAction = (
+export const createDeleteAction = (
   ingredient: IIngredient,
-  handler?: IActionHandlers['onConvertToPreset'],
+  handler?: IActionHandlers['onDelete'],
   isLoading?: boolean,
 ): IQuickAction | null =>
   createStandardAction(
     ingredient,
     handler,
     {
-      icon: <CircleCheck className={ICON_CLASS} />,
-      id: 'convert-to-preset',
-      label: 'Convert to Preset',
-      showInMenu: true,
-      tooltip: 'Convert to Preset',
-      tooltipPosition: 'top',
-      variant: 'primary',
+      icon: renderIcon(Trash2),
+      id: 'delete',
+      label: 'Delete',
+      tooltip: 'Move this ingredient to Trash',
+      variant: 'error',
     },
     isLoading,
   );
 
-export const createSetAsLogoAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onSetAsLogo'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      dividerBefore: true,
-      icon: <RectangleHorizontal className={ICON_CLASS} />,
-      id: 'set-as-logo',
-      label: 'Set as Logo',
-      sectionLabel: 'Branding',
-      showInMenu: true,
-      tooltip: 'Set as Account Logo',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
+const PLACEHOLDER_ICONS: Record<string, LucideIcon> = {
+  download: Download,
+  open: ExternalLink,
+  publish: Upload,
+};
 
-export const createSetAsBannerAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onSetAsBanner'],
-  isLoading?: boolean,
-): IQuickAction | null =>
-  createStandardAction(
-    ingredient,
-    handler,
-    {
-      icon: <RectangleHorizontal className={ICON_CLASS} />,
-      id: 'set-as-banner',
-      label: 'Set as Banner',
-      showInMenu: true,
-      tooltip: 'Set as Account Banner',
-      tooltipPosition: 'top',
-    },
-    isLoading,
-  );
-
-/** The label is passed in so the caller resolves it from the translation catalog. */
-export const createRenameAction = (
-  ingredient: IIngredient,
-  handler: IActionHandlers['onRename'] | undefined,
+export function createDisabledPlaceholderAction(
+  id: string,
   label: string,
-): IQuickAction | null =>
-  createStandardAction(ingredient, handler, {
-    dividerBefore: true,
-    icon: <TextCursorInput className={ICON_CLASS} />,
-    id: 'rename',
-    label,
-    showInMenu: true,
-    tooltip: label,
-    tooltipPosition: 'top',
-  });
+  reason: string,
+  action?: IQuickAction | null,
+): IQuickAction {
+  const Icon = PLACEHOLDER_ICONS[id];
 
-export const createTagsAction = (
-  ingredient: IIngredient,
-  handler?: IActionHandlers['onManageTags'],
-): IQuickAction | null =>
-  createStandardAction(ingredient, handler, {
-    dividerBefore: true,
-    icon: <Hash className={ICON_CLASS} />,
-    id: 'manage-tags',
-    label: 'Tags',
+  return {
+    ...(action ?? {}),
+    icon: action?.icon ?? (Icon ? renderIcon(Icon) : undefined),
+    id,
+    isDisabled: true,
+    label: action?.label ?? label,
+    onClick: () => undefined,
     showInMenu: true,
-    tooltip: 'Manage Tags',
-    tooltipPosition: 'top',
-  });
+    tooltip: reason,
+    tooltipPosition: action?.tooltipPosition ?? 'top',
+  };
+}
+
+const REFRAME_FORMAT_SPECS: ReadonlyArray<{
+  format: IngredientFormat;
+  id: string;
+  icon: LucideIcon;
+  label: string;
+  tooltip: string;
+  handlerKey: 'onPortrait' | 'onSquare' | 'onLandscape';
+  loadingKey: 'isPortraiting' | 'isSquaring' | 'isLandscaping';
+}> = [
+  {
+    format: IngredientFormat.PORTRAIT,
+    handlerKey: 'onPortrait',
+    icon: RectangleVertical,
+    id: 'portrait',
+    label: 'Reframe to Portrait',
+    loadingKey: 'isPortraiting',
+    tooltip: 'Portrait',
+  },
+  {
+    format: IngredientFormat.SQUARE,
+    handlerKey: 'onSquare',
+    icon: Square,
+    id: 'square',
+    label: 'Reframe to Square',
+    loadingKey: 'isSquaring',
+    tooltip: 'Square',
+  },
+  {
+    format: IngredientFormat.LANDSCAPE,
+    handlerKey: 'onLandscape',
+    icon: RectangleHorizontal,
+    id: 'landscape',
+    label: 'Reframe to Landscape',
+    loadingKey: 'isLandscaping',
+    tooltip: 'Landscape',
+  },
+];
+
+export interface BuildQuickActionsParams {
+  ingredient: IIngredient;
+  handlers: IActionHandlers;
+  loadingStates: ILoadingStates;
+  isVideo: boolean;
+  copy?: IQuickActionCopy;
+}
+
+export function buildGeneratedQuickActions({
+  ingredient,
+  handlers,
+  loadingStates,
+  isVideo,
+  copy,
+}: BuildQuickActionsParams): IQuickAction[] {
+  const isGif = ingredient.category === IngredientCategory.GIF;
+  const canExtend =
+    ingredient.status === IngredientStatus.GENERATED ||
+    ingredient.status === IngredientStatus.VALIDATED;
+
+  const actions: Array<IQuickAction | null> = [
+    createCopyPromptAction(ingredient, handlers.onCopy),
+    ingredient.promptText
+      ? createStandardAction(
+          ingredient,
+          handlers.onUsePrompt,
+          {
+            icon: renderIcon(Terminal),
+            id: 'use-prompt',
+            label: 'Use Prompt',
+            tooltip: 'Open in Studio with this prompt',
+          },
+          loadingStates.isUsingPrompt,
+        )
+      : null,
+    createStandardAction(ingredient, handlers.onShare, {
+      icon: renderIcon(Share2),
+      id: 'share',
+      label: 'Share',
+    }),
+    createFavoriteAction(
+      ingredient,
+      handlers.onToggleFavorite,
+      loadingStates.isTogglingFavorite,
+    ),
+    createMarkValidatedAction(
+      ingredient,
+      handlers.onMarkValidated,
+      loadingStates.isMarkingValidated,
+    ),
+    createMarkRejectedAction(
+      ingredient,
+      handlers.onMarkRejected,
+      loadingStates.isMarkingRejected,
+    ),
+    createMarkArchivedAction(
+      ingredient,
+      handlers.onMarkArchived,
+      loadingStates.isMarkingArchived,
+    ),
+  ];
+
+  if (isVideo) {
+    actions.push(
+      copy?.remixThisVideo
+        ? createRemixVideoAction(
+            ingredient,
+            handlers.onRemixVideo,
+            copy.remixThisVideo,
+            loadingStates.isCreatingStoryboard,
+          )
+        : null,
+      canExtend
+        ? createStandardAction(
+            ingredient,
+            handlers.onExtend,
+            {
+              icon: renderIcon(Film),
+              id: 'extend',
+              label: 'Extend',
+              tooltip: 'Extend from last frame',
+            },
+            loadingStates.isExtending,
+          )
+        : null,
+      createStandardAction(
+        ingredient,
+        handlers.onGenerateCaptions,
+        {
+          icon: renderIcon(MessageSquareText),
+          id: 'captions',
+          label: 'Add Captions',
+        },
+        loadingStates.isGeneratingCaptions,
+      ),
+      createStandardAction(
+        ingredient,
+        handlers.onAddTextOverlay,
+        {
+          icon: renderIcon(Pencil),
+          id: 'text-overlay',
+          label: 'Add Text Overlay',
+        },
+        loadingStates.isAddingTextOverlay,
+      ),
+      createStandardAction(
+        ingredient,
+        handlers.onTrim,
+        {
+          icon: renderIcon(Scissors),
+          id: 'trim',
+          label: 'Trim Video',
+          tooltip: 'Trim',
+        },
+        loadingStates.isTrimming,
+      ),
+      createStandardAction(
+        ingredient,
+        handlers.onConvertToGif,
+        {
+          icon: renderIcon(Film),
+          id: 'gif',
+          label: 'Transform to GIF',
+          tooltip: 'GIF',
+        },
+        loadingStates.isConverting,
+      ),
+      copy
+        ? createOpenInEditorAction(
+            ingredient,
+            handlers.onOpenInEditor,
+            copy.openInEditor,
+          )
+        : null,
+      ...(copy
+        ? RESIZE_FORMATS.filter(
+            (format) => format !== ingredient.ingredientFormat,
+          ).map((format) =>
+            createResizeAction(
+              ingredient,
+              format,
+              copy.resize[format],
+              handlers.onResize,
+              loadingStates.isResizing,
+            ),
+          )
+        : []),
+    );
+  } else {
+    actions.push(
+      createStandardAction(
+        ingredient,
+        handlers.onConvertToVideo,
+        {
+          icon: renderIcon(Video),
+          id: 'convert-to-video',
+          label: 'Convert to Video',
+        },
+        loadingStates.isConvertingToVideo,
+      ),
+      createVariationAction(ingredient, handlers.onCreateVariation),
+      createStandardAction(
+        ingredient,
+        handlers.onUseAsVideoReference,
+        {
+          icon: renderIcon(Sparkles),
+          id: 'use-as-video-reference',
+          label: 'Add to Storyboard',
+        },
+        loadingStates.isCreatingStoryboard,
+      ),
+      !isGif
+        ? createStandardAction(
+            ingredient,
+            handlers.onSetAsLogo,
+            {
+              icon: renderIcon(RectangleHorizontal),
+              id: 'set-as-logo',
+              label: 'Set as Logo',
+              tooltip: 'Set as Account Logo',
+            },
+            loadingStates.isSettingAsLogo,
+          )
+        : null,
+      !isGif
+        ? createStandardAction(
+            ingredient,
+            handlers.onSetAsBanner,
+            {
+              icon: renderIcon(RectangleHorizontal),
+              id: 'set-as-banner',
+              label: 'Set as Banner',
+              tooltip: 'Set as Account Banner',
+            },
+            loadingStates.isSettingAsBanner,
+          )
+        : null,
+    );
+  }
+
+  for (const spec of REFRAME_FORMAT_SPECS) {
+    if (ingredient.ingredientFormat !== spec.format) {
+      actions.push(
+        createStandardAction(
+          ingredient,
+          handlers[spec.handlerKey],
+          {
+            icon: renderIcon(spec.icon),
+            id: spec.id,
+            label: spec.label,
+            tooltip: spec.tooltip,
+          },
+          loadingStates[spec.loadingKey],
+        ),
+      );
+    }
+  }
+
+  actions.push(
+    copy
+      ? createStandardAction(ingredient, handlers.onRename, {
+          icon: renderIcon(TextCursorInput),
+          id: 'rename',
+          label: copy.rename,
+        })
+      : null,
+    !isGif
+      ? createStandardAction(
+          ingredient,
+          handlers.onUpscale,
+          { icon: renderIcon(Maximize2), id: 'upscale', label: 'Upscale' },
+          loadingStates.isUpscaling,
+        )
+      : null,
+    !isGif
+      ? createStandardAction(
+          ingredient,
+          handlers.onClone,
+          {
+            icon: renderIcon(Copy),
+            id: 'clone',
+            label: 'Clone',
+            tooltip: 'Duplicate',
+          },
+          loadingStates.isCloning,
+        )
+      : null,
+    isVideo && copy?.repostVariant
+      ? createStandardAction(ingredient, handlers.onRepostVariant, {
+          icon: renderIcon(WandSparkles),
+          id: 'repost-variant',
+          label: copy.repostVariant.label,
+          tooltip: copy.repostVariant.tooltip,
+        })
+      : null,
+    isVideo
+      ? createStandardAction(
+          ingredient,
+          handlers.onMirror,
+          {
+            icon: renderIcon(ArrowLeftRight),
+            id: 'mirror',
+            label: 'Mirror Flip',
+            tooltip: 'Mirror',
+          },
+          loadingStates.isMirroring,
+        )
+      : null,
+    isVideo
+      ? createStandardAction(
+          ingredient,
+          handlers.onReverse,
+          {
+            icon: renderIcon(RefreshCw),
+            id: 'reverse',
+            label: 'Reverse Video',
+            tooltip: 'Reverse',
+          },
+          loadingStates.isReversing,
+        )
+      : null,
+    createDeleteAction(ingredient, handlers.onDelete, loadingStates.isDeleting),
+  );
+
+  return actions.filter((action): action is IQuickAction => action != null);
+}

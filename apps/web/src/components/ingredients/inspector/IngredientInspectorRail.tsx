@@ -259,10 +259,7 @@ export default function IngredientInspectorRail({
           isDownloading={loadingStates.isDownloading}
           isHeaderEmbedded
           isPublishing={loadingStates.isPublishing}
-          onDownload={async (asset) => {
-            await handlers.handleDownload(asset);
-            return undefined;
-          }}
+          onDownload={handlers.handleDownload}
           onCreateVariation={
             isPlaygroundAvailable &&
             ingredient.category === IngredientCategory.IMAGE

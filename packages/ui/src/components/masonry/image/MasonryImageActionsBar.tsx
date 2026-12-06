@@ -1,11 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import type {
-  IImage,
-  IIngredient,
-  ITag,
-} from '@genfeedai/contracts/interfaces';
+import type { IImage, IIngredient } from '@genfeedai/contracts/interfaces';
 import type { MasonryActionStates } from '@genfeedai/contracts/interfaces/hooks/hooks.interface';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
@@ -25,12 +21,9 @@ type MasonryImageActionsBarProps = {
   isActionsEnabled: boolean;
   /** Failed or still generating: there is no asset to act on yet. */
   isUnavailable?: boolean;
-  isSelected: boolean;
   showActions: boolean;
   actionStates: MasonryActionStates;
   handlers: ImageActionHandlers;
-  availableTags?: ITag[];
-  isLoadingTags?: boolean;
   handleDownload: ReturnType<typeof useIngredientDownloadHandler>;
   handleQuickActionsMouseEnter: () => void;
   handleQuickActionsMouseLeave: (e: MouseEvent) => void;
@@ -69,7 +62,7 @@ function VoteButton({ image, onVote }: VoteButtonProps): React.ReactElement {
           <span className="tabular-nums">{image.totalVotes || 0}</span>
         </>
       }
-      variant={image.hasVoted ? ButtonVariant.DEFAULT : ButtonVariant.DEFAULT}
+      variant={ButtonVariant.DEFAULT}
       size={ButtonSize.SM}
       className={cn(
         image.hasVoted && 'cursor-default bg-success text-success-foreground',
@@ -83,9 +76,6 @@ interface QuickActionsWrapperProps {
   image: IImage;
   actionStates: MasonryActionStates;
   handlers: ImageActionHandlers;
-  availableTags?: ITag[];
-  isLoadingTags?: boolean;
-  isSelected: boolean;
   handleDownload: (ingredient: IIngredient) => Promise<undefined>;
   handleQuickActionsMouseEnter: () => void;
   handleQuickActionsMouseLeave: (e: MouseEvent) => void;
@@ -112,9 +102,6 @@ function QuickActionsWrapper({
   image,
   actionStates,
   handlers,
-  availableTags,
-  isLoadingTags,
-  isSelected,
   handleDownload,
   handleQuickActionsMouseEnter,
   handleQuickActionsMouseLeave,
@@ -149,9 +136,6 @@ function QuickActionsWrapper({
         {...actionStates}
         isMasonryCompact
         selectedIngredient={image}
-        availableTags={availableTags}
-        isLoadingTags={isLoadingTags}
-        isSelected={isSelected}
         onPublish={onPublishIngredient}
         onUpscale={handlers.handleUpscale}
         onClone={handlers.handleClone}
@@ -175,10 +159,7 @@ function QuickActionsWrapper({
         onMarkArchived={onMarkArchived || handlers.handleMarkArchived}
         onSetAsLogo={handlers.handleSetAsLogo}
         onSetAsBanner={handlers.handleSetAsBanner}
-        onDownload={async (ingredient) => {
-          await handleDownload(ingredient);
-          return undefined;
-        }}
+        onDownload={handleDownload}
         onScopeChange={onScopeChange}
         onRefresh={onRefresh}
       />
@@ -190,12 +171,9 @@ export default function MasonryImageActionsBar({
   image,
   isActionsEnabled,
   isUnavailable = false,
-  isSelected,
   showActions,
   actionStates,
   handlers,
-  availableTags,
-  isLoadingTags,
   handleDownload,
   handleQuickActionsMouseEnter,
   handleQuickActionsMouseLeave,
@@ -240,9 +218,6 @@ export default function MasonryImageActionsBar({
               image={image}
               actionStates={actionStates}
               handlers={handlers}
-              availableTags={availableTags}
-              isLoadingTags={isLoadingTags}
-              isSelected={isSelected}
               handleDownload={handleDownload}
               handleQuickActionsMouseEnter={handleQuickActionsMouseEnter}
               handleQuickActionsMouseLeave={handleQuickActionsMouseLeave}
