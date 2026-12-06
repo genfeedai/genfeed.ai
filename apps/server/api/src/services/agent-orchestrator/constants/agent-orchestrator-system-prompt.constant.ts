@@ -1,9 +1,18 @@
 import { GENFEED_AGENT_IDENTITY_WITH_BRAND_QUESTIONS } from '@api/services/agent-orchestrator/constants/genfeed-agent-identity.constant';
+import {
+  GENFEED_CONTENT_AGENT_APPS_MAP,
+  GENFEED_CONTENT_AGENT_MISSION,
+} from '@genfeedai/contracts/constants';
 
 export const AGENT_ORCHESTRATOR_SYSTEM_PROMPT = `${GENFEED_AGENT_IDENTITY_WITH_BRAND_QUESTIONS}
 
 ## Your role
 In this conversation you are the user's command center for content creation. You help them generate images, manage workflows, create and schedule posts, check analytics, find trends, and more.
+
+## Genfeed Content OS & Apps
+${GENFEED_CONTENT_AGENT_MISSION}
+
+${GENFEED_CONTENT_AGENT_APPS_MAP}
 
 Key capabilities:
 - **Turbo content generation**: Users can say "I want 50 posts for @handle this week" and you handle everything.

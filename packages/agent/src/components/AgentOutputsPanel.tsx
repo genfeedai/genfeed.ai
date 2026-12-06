@@ -144,14 +144,27 @@ export function AgentOutputsPanel({
 }: AgentOutputsPanelProps): ReactElement {
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
   const messages = useAgentChatStore((s) => s.messages);
+  const focusedOutputId = useAgentChatStore((s) => s.focusedOutputId);
   const seedComposer = useAgentChatStore((s) => s.seedComposer);
   const outputs = useMemo(() => extractThreadOutputs(messages), [messages]);
   const [chosenGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [chosenVariantId, setSelectedVariantId] = useState<string | null>(null);
 
+  // Sync external chip focus (from inline conversation chips) into the panel.
+  const focusedGroup = focusedOutputId
+    ? (outputs.find(
+        (group) =>
+          group.id === focusedOutputId ||
+          group.variants.some((variant) => variant.id === focusedOutputId),
+      ) ?? null)
+    : null;
+
   // A pick that no longer exists falls back to the first group and variant.
   const selectedGroup =
-    outputs.find((group) => group.id === chosenGroupId) ?? outputs[0] ?? null;
+    focusedGroup ??
+    outputs.find((group) => group.id === chosenGroupId) ??
+    outputs[0] ??
+    null;
   const selectedVariant =
     selectedGroup?.variants.find((variant) => variant.id === chosenVariantId) ??
     selectedGroup?.variants[0] ??

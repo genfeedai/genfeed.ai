@@ -643,6 +643,40 @@ describe('DesktopCliAgentRuntimeService', () => {
     await waitFor(() => events.length > 0);
   });
 
+  it('persists the requested model when Codex does not emit one on the stream', async () => {
+    const service = createService();
+
+    await service.startTurn(
+      {
+        model: 'gpt-5.4',
+        prompt: 'Summarize recent campaign performance',
+        runtimeKey: 'local/codex-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-codexmodel1',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([
+      { thread_id: 'codex-thread-9', type: 'thread.started' },
+      {
+        item: { id: 'msg-1', text: 'Summary ready.', type: 'agent_message' },
+        type: 'item.completed',
+      },
+      {
+        type: 'turn.completed',
+        usage: { input_tokens: 12, output_tokens: 4 },
+      },
+    ]);
+    child.close(0);
+
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+    expect(appended[0]?.input).toMatchObject({
+      model: 'gpt-5.4',
+      runtimeKey: 'local/codex-cli',
+      sessionId: 'codex-thread-9',
+    });
+  });
+
   it('fails a turn on a model the CLI does not have, without falling back', async () => {
     const service = createService();
 
@@ -1162,6 +1196,51 @@ describe('parseDesktopCliAgentTurnRequest', () => {
         parseDesktopCliAgentTurnRequest({ ...valid, model }),
       ).toThrow(/model/);
     }
+    const longAcpModel =
+      'providers/google/models/gemini-3.0-pro-experimental-2026-12-01-preview-long-identifier';
+    expect(
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        model: longAcpModel,
+        runtimeKey: 'local/antigravity-cli',
+      }),
+    ).toMatchObject({ model: longAcpModel });
+    expect(() =>
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        model: 'bad\u0000model',
+        runtimeKey: 'local/antigravity-cli',
+      }),
+    ).toThrow(/model/);
+  });
+
+  it('preserves opaque ACP config values and rejects invalid config entries', () => {
+    expect(
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        configValues: {
+          mode: 'code/review',
+          reasoning: 'deep/reasoning',
+        },
+      }),
+    ).toMatchObject({
+      configValues: {
+        mode: 'code/review',
+        reasoning: 'deep/reasoning',
+      },
+    });
+    expect(() =>
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        configValues: { reasoning: 'bad\u0000value' },
+      }),
+    ).toThrow(/runtime setting/);
+    expect(() =>
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        configValues: { bad: 123 as unknown as string },
+      }),
+    ).toThrow(/runtime setting/);
   });
 
   it('rejects unknown runtimes, bad ids, and empty prompts', () => {

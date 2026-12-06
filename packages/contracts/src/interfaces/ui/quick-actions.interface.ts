@@ -20,35 +20,19 @@ export interface IActionHandlers {
   onConvertToVideo?: (ingredient: IIngredient) => void;
   onUseAsVideoReference?: (ingredient: IIngredient) => void;
   onCreateVariation?: (ingredient: IIngredient) => void;
-  onDownload?: (ingredient: IIngredient) => void;
-  onVote?: (ingredient: IIngredient) => void;
+  onDownload?: (ingredient: IIngredient) => unknown;
   onGenerateCaptions?: (ingredient: IIngredient) => void;
   onAddTextOverlay?: (ingredient: IIngredient) => void;
-  onMerge?: (ingredient: IIngredient) => void;
-  onShowPrompt?: (ingredient: IIngredient) => void;
   onUsePrompt?: (ingredient: IIngredient) => void;
   onShare?: (ingredient: IIngredient) => void;
-  onValidate?: (ingredient: IIngredient) => void;
-  onArchive?: (ingredient: IIngredient) => void;
   onMarkValidated?: (ingredient: IIngredient) => void;
   onMarkArchived?: (ingredient: IIngredient) => void;
   onMarkRejected?: (ingredient: IIngredient) => void;
-  onReAnimate?: (ingredient: IIngredient) => void;
-  onFeature?: (ingredient: IIngredient) => void;
-  onEdit?: (ingredient: IIngredient) => void;
-  onEditIngredient?: (ingredient: IIngredient) => void;
-  onEditCaption?: (ingredient: IIngredient) => void;
-  onFullscreenMobile?: (ingredient: IIngredient) => void;
   onRename?: (ingredient: IIngredient) => void;
   onCopy?: (ingredient: IIngredient) => void;
-  onCopyPrompt?: (ingredient: IIngredient) => void;
-  onMoreOptions?: (ingredient: IIngredient) => void;
-  onMoreActions?: (ingredient: IIngredient) => void;
   onSeeDetails?: (ingredient: IIngredient) => void;
-  onConvertToPreset?: (ingredient: IIngredient) => void;
   onSetAsLogo?: (ingredient: IIngredient) => void;
   onSetAsBanner?: (ingredient: IIngredient) => void;
-  onManageTags?: (ingredient: IIngredient) => void;
   onRemixVideo?: (ingredient: IIngredient) => void | Promise<void>;
   onOpenInEditor?: (ingredient: IIngredient) => void;
   onResize?: (ingredient: IIngredient, format: IngredientFormat) => void;
@@ -77,16 +61,7 @@ export interface IQuickAction {
   tooltipPosition?: TooltipPositionType;
   variant?: QuickActionVariant;
   showInMenu?: boolean;
-  dividerBefore?: boolean;
   sectionLabel?: string;
-}
-
-export interface QuickActionsProps {
-  actions: IQuickAction[];
-  className?: string;
-  position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
-  showLabels?: boolean;
-  size?: 'sm' | 'md' | 'lg';
 }
 
 export interface ILoadingStates {
@@ -105,11 +80,9 @@ export interface ILoadingStates {
   isConverting?: boolean;
   isConvertingToVideo?: boolean;
   isDownloading?: boolean;
-  isVoting?: boolean;
   isTogglingFavorite?: boolean;
   isGeneratingCaptions?: boolean;
   isAddingTextOverlay?: boolean;
-  isMerging?: boolean;
   isUsingPrompt?: boolean;
   isMarkingValidated?: boolean;
   isMarkingArchived?: boolean;

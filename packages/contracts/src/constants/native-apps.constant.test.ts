@@ -32,7 +32,7 @@ function availability(overrides: Partial<NativeAppAvailabilityInput> = {}) {
 }
 
 describe('native apps catalog (#5502)', () => {
-  it('keeps the dashboard apps first and Agent after them, none installable', () => {
+  it('puts Agent first before the dashboard apps, none installable', () => {
     expect(DASHBOARD_APP_IDS).toEqual([
       'workspace',
       'discovery',
@@ -40,7 +40,7 @@ describe('native apps catalog (#5502)', () => {
       'publishing',
       'analytics',
     ]);
-    expect(CORE_APP_IDS).toEqual([...DASHBOARD_APP_IDS, 'agent', 'playground']);
+    expect(CORE_APP_IDS).toEqual(['agent', ...DASHBOARD_APP_IDS, 'playground']);
     for (const coreAppId of CORE_APP_IDS) {
       expect(isNativeSecondaryAppId(coreAppId)).toBe(false);
     }
@@ -249,7 +249,8 @@ describe('rail app order', () => {
 describe('resolveHomeAppId', () => {
   const availableAppIds = ['workspace', 'agent', 'playground'];
 
-  it('prefers the member, then Workspace', () => {
+  it('prefers the member choice, then Agent, falling back to Workspace if Agent is unavailable', () => {
+    expect(DEFAULT_HOME_APP_ID).toBe('agent');
     expect(
       resolveHomeAppId({ availableAppIds, userHomeAppId: 'playground' }),
     ).toBe('playground');
@@ -257,6 +258,12 @@ describe('resolveHomeAppId', () => {
       DEFAULT_HOME_APP_ID,
     );
     expect(resolveHomeAppId({ availableAppIds })).toBe(DEFAULT_HOME_APP_ID);
+    expect(
+      resolveHomeAppId({ availableAppIds: ['workspace', 'playground'] }),
+    ).toBe('workspace');
+    expect(
+      resolveHomeAppId({ availableAppIds: ['library', 'playground'] }),
+    ).toBe('library');
   });
 
   it('skips a choice that is unavailable or unknown', () => {

@@ -2,8 +2,13 @@ import { captureAgentRunRestore } from '@genfeedai/agent/hooks/agent-chat-stream
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
+import { DESKTOP_CLI_RUN_ID_PREFIX } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { useEffect } from 'react';
+
+function isLocalDesktopCliRunId(runId: string | null | undefined): boolean {
+  return Boolean(runId?.startsWith(DESKTOP_CLI_RUN_ID_PREFIX));
+}
 
 /**
  * Restores the active workflow execution when the user returns to a thread.
@@ -19,7 +24,7 @@ export function useRestoreActiveRun(
 
   // use-effect-audit: ignore restores the running workflow from the API and aborts the request on cleanup
   useEffect(() => {
-    if (!activeThreadId) return;
+    if (!activeThreadId || isLocalDesktopCliRunId(activeRunId)) return;
     const controller = new AbortController();
     const restoredRunId = activeRunId;
     const canRestore = captureAgentRunRestore(activeThreadId);
@@ -31,6 +36,11 @@ export function useRestoreActiveRun(
       })
       .then((executions) => {
         if (controller.signal.aborted) {
+          return;
+        }
+
+        const currentActiveRun = selectActiveRun(useAgentChatStore.getState());
+        if (isLocalDesktopCliRunId(currentActiveRun.runId)) {
           return;
         }
 

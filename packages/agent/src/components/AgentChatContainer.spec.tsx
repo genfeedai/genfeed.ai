@@ -360,6 +360,8 @@ type StoreState = {
     source?: string;
     title?: string;
   }>;
+  draftRequestedModel: string | null;
+  setDraftRequestedModel: ReturnType<typeof vi.fn>;
   draftRuntimeKey: string | null;
   setDraftRuntimeKey: ReturnType<typeof vi.fn>;
   conversationCacheByThread: Record<string, unknown>;
@@ -420,6 +422,7 @@ const storeState: StoreState = {
   clearStaleActiveRun: vi.fn(),
   markStreamLive: vi.fn(),
   conversationCacheByThread: {},
+  draftRequestedModel: null,
   draftRuntimeKey: null,
   error: null,
   hasMoreMessages: false,
@@ -457,6 +460,7 @@ const storeState: StoreState = {
   setActiveRunStatus: vi.fn(),
   setActiveThread: vi.fn(),
   setCreditsRemaining: vi.fn(),
+  setDraftRequestedModel: vi.fn(),
   setDraftRuntimeKey: vi.fn(),
   seedComposer: vi.fn(),
   setError: vi.fn(),
@@ -582,6 +586,10 @@ describe('AgentChatContainer', () => {
     storeState.setActiveRun.mockReset();
     storeState.setActiveRunStatus.mockReset();
     storeState.setCreditsRemaining.mockReset();
+    storeState.draftRequestedModel = null;
+    storeState.setDraftRequestedModel.mockReset();
+    storeState.draftRuntimeKey = null;
+    storeState.setDraftRuntimeKey.mockReset();
     storeState.seedComposer.mockReset();
     storeState.setError.mockReset();
     storeState.setLatestProposedPlan.mockReset();
@@ -1254,6 +1262,58 @@ describe('AgentChatContainer', () => {
       ).toBeInTheDocument();
       expect(
         screen.queryByTestId('agent-web-local-cli-notice'),
+      ).not.toBeInTheDocument();
+    } finally {
+      delete (window as DesktopWindow).genfeedDesktop;
+      resetDesktopLocalToolsCache();
+    }
+  });
+
+  it('keeps the composer enabled for a local CLI thread in Desktop even while the hosted socket is offline', async () => {
+    resetDesktopLocalToolsCache();
+    (window as DesktopWindow).genfeedDesktop = {
+      agentRuntime: {
+        cancelTurn: vi.fn(),
+        onEvent: vi.fn(() => () => undefined),
+        startTurn: vi.fn(),
+      },
+      app: {
+        detectLocalTools: vi.fn().mockResolvedValue({
+          anyDetected: true,
+          claude: true,
+          codex: false,
+          detected: ['claude'],
+          grok: false,
+        }),
+      },
+    };
+    storeState.socketConnectionState = 'offline';
+    storeState.threads = [{ id: 'thread-1', runtimeKey: 'local/claude-cli' }];
+    storeState.messages = [
+      {
+        content: 'Existing turn',
+        createdAt: '2026-12-05T10:00:00.000Z',
+        id: 'm1',
+        role: 'user',
+        threadId: 'thread-1',
+      },
+    ];
+    storeState.pendingInputRequest = null;
+    const apiService = createApiService({
+      getInstallReadiness: vi.fn().mockResolvedValue(null),
+    });
+
+    try {
+      render(
+        <AgentChatContainer apiService={apiService as never} isStreaming />,
+      );
+
+      expect(
+        await screen.findByTestId('agent-desktop-runtime-bar'),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Composer paste')).not.toBeDisabled();
+      expect(
+        screen.queryByText(/Offline\. Your draft is safe/),
       ).not.toBeInTheDocument();
     } finally {
       delete (window as DesktopWindow).genfeedDesktop;

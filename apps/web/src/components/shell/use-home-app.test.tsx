@@ -44,22 +44,29 @@ describe('useHomeApp', () => {
     vi.useRealTimers();
   });
 
-  it('lands on Workspace when nobody chose anything', () => {
+  it('lands on Agent when nobody chose anything', () => {
     const { result } = renderHook(() => useHomeApp());
-    expect(result.current.appId).toBe('workspace');
+    expect(result.current.appId).toBe('agent');
     expect(result.current.isResolved).toBe(true);
     expect(result.current.resolveHref('acme', 'moonrise')).toBe(
-      '/acme/moonrise/workspace',
+      '/acme/moonrise/agent',
     );
   });
 
   it('lands on the member’s choice', () => {
-    state.userHomeAppId = 'agent';
-    expect(renderHook(() => useHomeApp()).result.current.appId).toBe('agent');
+    state.userHomeAppId = 'workspace';
+    expect(renderHook(() => useHomeApp()).result.current.appId).toBe(
+      'workspace',
+    );
   });
 
   it('skips a choice the member cannot open', () => {
     state.userHomeAppId = 'turbo';
+    expect(renderHook(() => useHomeApp()).result.current.appId).toBe('agent');
+  });
+
+  it('falls back to Workspace when Agent is unavailable', () => {
+    state.availableAppIds = ['workspace', 'library'];
     expect(renderHook(() => useHomeApp()).result.current.appId).toBe(
       'workspace',
     );
@@ -94,6 +101,6 @@ describe('useHomeApp', () => {
     });
 
     expect(result.current.isResolved).toBe(true);
-    expect(result.current.appId).toBe('workspace');
+    expect(result.current.appId).toBe('agent');
   });
 });

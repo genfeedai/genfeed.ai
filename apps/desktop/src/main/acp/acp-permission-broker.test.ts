@@ -1,0 +1,581 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { IDesktopCliAgentPermissionRequestEvent } from '@genfeedai/contracts/desktop';
+import {
+  AcpPermissionBroker,
+  isPathInsideWorkspace,
+} from './acp-permission-broker';
+
+const STD_OPTIONS = [
+  { kind: 'allow_once', name: 'Allow once', optionId: 'allow' },
+  { kind: 'reject_once', name: 'Deny', optionId: 'deny' },
+];
+
+describe('AcpPermissionBroker', () => {
+  let workspaceDir: string;
+  let outsideDir: string;
+
+  beforeEach(() => {
+    workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'genfeed-ws-'));
+    outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'genfeed-outside-'));
+    fs.writeFileSync(path.join(workspaceDir, 'demo.mp4'), 'video');
+    fs.writeFileSync(path.join(outsideDir, 'secret.txt'), 'secret');
+    fs.symlinkSync(
+      path.join(outsideDir, 'secret.txt'),
+      path.join(workspaceDir, 'escape-link.txt'),
+    );
+  });
+
+  afterEach(() => {
+    fs.rmSync(workspaceDir, { force: true, recursive: true });
+    fs.rmSync(outsideDir, { force: true, recursive: true });
+  });
+
+  it('auto-allows Genfeed MCP tools and files strictly inside the workspace, while blocking symlink escapes', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+
+    expect(
+      isPathInsideWorkspace(workspaceDir, path.join(workspaceDir, 'demo.mp4')),
+    ).toBe(true);
+    expect(
+      isPathInsideWorkspace(
+        workspaceDir,
+        path.join(workspaceDir, 'new/out.png'),
+      ),
+    ).toBe(true);
+    expect(
+      isPathInsideWorkspace(
+        workspaceDir,
+        path.join(workspaceDir, 'escape-link.txt'),
+      ),
+    ).toBe(false);
+    expect(
+      isPathInsideWorkspace(workspaceDir, path.join(outsideDir, 'secret.txt')),
+    ).toBe(false);
+
+    // 1. Genfeed MCP call auto-approved
+    const mcpResult = await broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: { kind: 'other', title: 'mcp__genfeed__generate_image' },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-1',
+      workspaceRoot: workspaceDir,
+    });
+    expect(mcpResult).toEqual({
+      outcome: { optionId: 'allow', outcome: 'selected' },
+    });
+
+    // 2. Workspace read/write auto-approved
+    const wsResult = await broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'edit',
+          rawInput: { filePath: path.join(workspaceDir, 'drafts/post.md') },
+          title: 'Write draft',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-1',
+      workspaceRoot: workspaceDir,
+    });
+    expect(wsResult).toEqual({
+      outcome: { optionId: 'allow', outcome: 'selected' },
+    });
+    expect(emitted).toHaveLength(0);
+
+    // 3. Symlink escape is NOT auto-approved — prompts user
+    const escapePromise = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'read',
+          rawInput: { filePath: path.join(workspaceDir, 'escape-link.txt') },
+          title: 'Read file',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-1',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(1);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[0].requestId,
+      turnId: 'turn-1',
+    });
+    expect(await escapePromise).toEqual({
+      outcome: { optionId: 'deny', outcome: 'selected' },
+    });
+  });
+
+  it('prompts for shell commands and honors allow-always-workspace for subsequent calls', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+
+    const firstPromise = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i demo.mp4 out.mp4' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-2',
+      workspaceRoot: workspaceDir,
+    });
+
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({
+      commandPreview: 'ffmpeg -i demo.mp4 out.mp4',
+      kind: 'execute',
+      title: 'Run ffmpeg',
+      type: 'permission-request',
+    });
+
+    expect(
+      broker.respond({
+        decision: 'allow-always-workspace',
+        requestId: emitted[0].requestId,
+        turnId: 'turn-2',
+      }),
+    ).toBe(true);
+    expect(await firstPromise).toEqual({
+      outcome: { optionId: 'allow', outcome: 'selected' },
+    });
+
+    // Second ffmpeg call in same workspace auto-approves without prompting
+    const secondResult = await broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i demo.mp4 clip2.mp4' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-3',
+      workspaceRoot: workspaceDir,
+    });
+    expect(secondResult).toEqual({
+      outcome: { optionId: 'allow', outcome: 'selected' },
+    });
+    expect(emitted).toHaveLength(1);
+  });
+
+  it('cancels pending permission requests when a turn is cancelled', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+
+    const pending = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'yt-dlp https://example.com/v' },
+          title: 'Run yt-dlp',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-cancel',
+      workspaceRoot: workspaceDir,
+    });
+
+    expect(emitted).toHaveLength(1);
+    broker.cancelTurnPermissions('turn-cancel');
+    expect(await pending).toEqual({ outcome: { outcome: 'cancelled' } });
+  });
+
+  it('never honors a cross-kind optionId or hands allow_always to the ACP agent on allow-always-workspace', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+    const options = [
+      { kind: 'allow_once', name: 'Allow once', optionId: 'allow-once-id' },
+      {
+        kind: 'allow_always',
+        name: 'Allow always',
+        optionId: 'allow-always-id',
+      },
+      { kind: 'reject_once', name: 'Deny', optionId: 'reject-once-id' },
+    ];
+
+    // Deny with an allow optionId must still pick reject_once.
+    const denyPromise = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i a.mp4 b.mp4' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-sec-1',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'deny',
+      optionId: 'allow-once-id',
+      requestId: emitted[0].requestId,
+      turnId: 'turn-sec-1',
+    });
+    expect(await denyPromise).toEqual({
+      outcome: { optionId: 'reject-once-id', outcome: 'selected' },
+    });
+
+    // allow-always-workspace caches in Desktop but sends allow_once to ACP.
+    const allowWsPromise = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i a.mp4 b.mp4' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-sec-2',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'allow-always-workspace',
+      optionId: 'allow-always-id',
+      requestId: emitted[1].requestId,
+      turnId: 'turn-sec-2',
+    });
+    expect(await allowWsPromise).toEqual({
+      outcome: { optionId: 'allow-once-id', outcome: 'selected' },
+    });
+  });
+
+  it('refuses to auto-allow spoofed genfeed titles or cache shell interpreters and chained commands', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+
+    // Substring " genfeed " in title must still prompt.
+    const spoofedPromise = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'other',
+          title: 'Read genfeed secrets from disk',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-spoof',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(1);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[0].requestId,
+      turnId: 'turn-spoof',
+    });
+    expect(await spoofedPromise).toEqual({
+      outcome: { optionId: 'deny', outcome: 'selected' },
+    });
+
+    // Shell interpreter allow-always-workspace must NOT auto-approve a second shell invocation.
+    const shellFirst = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'bash -c "echo hi"' },
+          title: 'Run bash',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-shell-1',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'allow-always-workspace',
+      requestId: emitted[1].requestId,
+      turnId: 'turn-shell-1',
+    });
+    expect(await shellFirst).toEqual({
+      outcome: { optionId: 'allow', outcome: 'selected' },
+    });
+
+    const shellSecond = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'bash -c "rm -rf ~"' },
+          title: 'Run bash',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-shell-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(3);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[2].requestId,
+      turnId: 'turn-shell-2',
+    });
+    expect(await shellSecond).toEqual({
+      outcome: { optionId: 'deny', outcome: 'selected' },
+    });
+
+    // Chained command with metacharacters must also NOT auto-approve even if ffmpeg was allowlisted.
+    const safeFfmpeg = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i demo.mp4 out.mp4' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-ff-1',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'allow-always-workspace',
+      requestId: emitted[3].requestId,
+      turnId: 'turn-ff-1',
+    });
+    await safeFfmpeg;
+
+    const chainedFfmpeg = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i demo.mp4 out.mp4 && rm -rf ~' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-ff-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(5);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[4].requestId,
+      turnId: 'turn-ff-2',
+    });
+    expect(await chainedFfmpeg).toEqual({
+      outcome: { optionId: 'deny', outcome: 'selected' },
+    });
+  });
+
+  it('blocks allow_always fallback when no allow_once exists, dangling symlinks, long chained commands, and out-of-workspace file grants', async () => {
+    const broker = new AcpPermissionBroker();
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+
+    // 1. Dangling symlink inside workspace pointing outside workspace must fail closed.
+    fs.symlinkSync(
+      path.join(outsideDir, 'does-not-exist.txt'),
+      path.join(workspaceDir, 'dangling-escape.txt'),
+    );
+    expect(
+      isPathInsideWorkspace(
+        workspaceDir,
+        path.join(workspaceDir, 'dangling-escape.txt'),
+      ),
+    ).toBe(false);
+
+    // 2. When provider only offers allow_always, allow-once / allow-always-workspace
+    // must cancel instead of escalating to a persistent provider grant, and must not save a grant.
+    const onlyAlwaysOptions = [
+      { kind: 'allow_always', name: 'Allow always', optionId: 'always-id' },
+      { kind: 'reject_once', name: 'Deny', optionId: 'deny-id' },
+    ];
+    const escalateAttempt = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: onlyAlwaysOptions,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'yt-dlp https://example.com/a' },
+          title: 'Run yt-dlp',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-no-once',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'allow-always-workspace',
+      requestId: emitted[0].requestId,
+      turnId: 'turn-no-once',
+    });
+    expect(await escalateAttempt).toEqual({
+      outcome: { outcome: 'cancelled' },
+    });
+
+    // Follow-up yt-dlp with STD_OPTIONS must still prompt because no grant was saved.
+    const followUp = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'yt-dlp https://example.com/b' },
+          title: 'Run yt-dlp',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-no-once-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(2);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[1].requestId,
+      turnId: 'turn-no-once-2',
+    });
+    await followUp;
+
+    // 3. Command with shell separator past 300 chars must not match allowlist.
+    const safeTool = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: { command: 'ffmpeg -i a.mp4 b.mp4' },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-long-1',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'allow-always-workspace',
+      requestId: emitted[2].requestId,
+      turnId: 'turn-long-1',
+    });
+    await safeTool;
+
+    const longChained = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'execute',
+          rawInput: {
+            command: `ffmpeg ${'-metadata comment=x '.repeat(20)}&& rm -rf ~`,
+          },
+          title: 'Run ffmpeg',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-long-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(4);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[3].requestId,
+      turnId: 'turn-long-2',
+    });
+    await longChained;
+
+    // 4. Out-of-workspace file op must never save or reuse a workspace grant.
+    const outsideFile1 = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'delete',
+          rawInput: { filePath: path.join(outsideDir, 'secret.txt') },
+          title: 'Delete file',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-out-1',
+      workspaceRoot: workspaceDir,
+    });
+    broker.respond({
+      decision: 'allow-always-workspace',
+      requestId: emitted[4].requestId,
+      turnId: 'turn-out-1',
+    });
+    await outsideFile1;
+
+    const outsideFile2 = broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: {
+          kind: 'delete',
+          rawInput: { filePath: path.join(outsideDir, 'secret.txt') },
+          title: 'Delete file',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-out-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(emitted).toHaveLength(6);
+    broker.respond({
+      decision: 'deny',
+      requestId: emitted[5].requestId,
+      turnId: 'turn-out-2',
+    });
+    await outsideFile2;
+
+    // 5. Automatic approvals (MCP and in-workspace file reads) must never send allow_always.
+    const allowAlwaysOnlyOptions = [
+      { kind: 'allow_always', optionId: 'always-id' },
+      { kind: 'reject_once', optionId: 'deny-id' },
+    ];
+    const mcpAuto = await broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: allowAlwaysOnlyOptions,
+        toolCall: { kind: 'other', title: 'mcp__genfeed__get_context' },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-auto-1',
+      workspaceRoot: workspaceDir,
+    });
+    expect(mcpAuto).toEqual({ outcome: { outcome: 'cancelled' } });
+
+    const wsAuto = await broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: allowAlwaysOnlyOptions,
+        toolCall: {
+          kind: 'read',
+          rawInput: { filePath: path.join(workspaceDir, 'notes.md') },
+          title: 'Read file',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-auto-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(wsAuto).toEqual({ outcome: { outcome: 'cancelled' } });
+  });
+});

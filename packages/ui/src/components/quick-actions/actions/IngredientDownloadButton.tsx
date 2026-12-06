@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { WATERMARK_EXPORT_ERROR_NAME } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
@@ -14,7 +14,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
-import { QUICK_ACTION_TRIGGER_CLASS } from '@ui/quick-actions/quick-actions.constants';
+import {
+  QUICK_ACTION_COMPACT_TRIGGER_CLASS,
+  QUICK_ACTION_TRIGGER_CLASS,
+} from '@ui/quick-actions/quick-actions.constants';
 import { ChevronDown, Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -64,10 +67,31 @@ export default function IngredientDownloadButton({
     }
   }
 
-  const originalMenuItem = (
-    <DropdownMenuItem onSelect={() => void download(false)}>
-      {translate('original')}
-    </DropdownMenuItem>
+  const isBusyOrDisabled = disabled || isDownloading;
+
+  const menuContent = (
+    <DropdownMenuContent
+      align="end"
+      collisionPadding={8}
+      data-quick-actions-dropdown="true"
+      onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <DropdownMenuItem
+        className="text-xs font-medium"
+        disabled={isBusyOrDisabled}
+        onSelect={() => void download(false)}
+      >
+        {translate('original')}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        className="text-xs font-medium"
+        disabled={isBusyOrDisabled}
+        onSelect={() => void download(true)}
+      >
+        {translate('branded')}
+      </DropdownMenuItem>
+    </DropdownMenuContent>
   );
 
   if (isCompact) {
@@ -79,26 +103,17 @@ export default function IngredientDownloadButton({
             withWrapper={false}
             className={cn(
               QUICK_ACTION_TRIGGER_CLASS,
-              'size-7 p-0 text-muted-foreground hover:bg-hover hover:text-foreground',
+              QUICK_ACTION_COMPACT_TRIGGER_CLASS,
             )}
             ariaLabel={translate('options')}
             tooltip={translate('options')}
             tooltipPosition="top"
-            isDisabled={disabled || isDownloading}
+            isDisabled={isBusyOrDisabled}
             isLoading={isDownloading}
-            icon={<Download className="size-4" />}
+            icon={<Download aria-hidden="true" className="size-4" />}
           />
         </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          onClick={(event) => event.stopPropagation()}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {originalMenuItem}
-          <DropdownMenuItem onSelect={() => void download(true)}>
-            {translate('branded')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
+        {menuContent}
       </DropdownMenu>
     );
   }
@@ -111,37 +126,33 @@ export default function IngredientDownloadButton({
     >
       <Button
         variant={ButtonVariant.GHOST}
+        size={ButtonSize.SM}
         withWrapper={false}
-        className="rounded-r-none"
+        className="justify-center rounded-r-none px-2"
         ariaLabel={translate('original')}
         tooltip={translate('original')}
-        isDisabled={disabled || isDownloading}
+        tooltipPosition="top"
+        isDisabled={isBusyOrDisabled}
         isLoading={isDownloading}
-        icon={<Download className="size-4" />}
+        icon={<Download aria-hidden="true" className="size-4" />}
         onClick={() => void download(false)}
       />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant={ButtonVariant.GHOST}
+            size={ButtonSize.SM}
             withWrapper={false}
-            className="rounded-l-none border-l border-border px-1"
+            className="justify-center rounded-l-none border-l border-border px-1.5"
             ariaLabel={translate('options')}
-            isDisabled={disabled || isDownloading}
+            tooltip={translate('options')}
+            tooltipPosition="top"
+            isDisabled={isBusyOrDisabled}
           >
-            <ChevronDown className="size-4" />
+            <ChevronDown aria-hidden="true" className="size-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          onClick={(event) => event.stopPropagation()}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {originalMenuItem}
-          <DropdownMenuItem onSelect={() => void download(true)}>
-            {translate('branded')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
+        {menuContent}
       </DropdownMenu>
     </div>
   );

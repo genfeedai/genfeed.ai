@@ -1,8 +1,4 @@
-import {
-  IngredientCategory,
-  IngredientFormat,
-  IngredientStatus,
-} from '@genfeedai/contracts';
+import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type {
   IActionHandlers,
@@ -11,50 +7,18 @@ import type {
   IQuickActionCopy,
 } from '@genfeedai/contracts/interfaces/ui/quick-actions.interface';
 import {
-  createCaptionsAction,
-  createCloneAction,
-  createConvertToPresetAction,
-  createCopyPromptAction,
-  createDeleteAction,
+  ACTION_SECTION_BY_ID,
+  buildGeneratedQuickActions,
+  createDisabledPlaceholderAction,
   createDownloadAction,
-  createEditAction,
-  createExtendAction,
-  createFavoriteAction,
-  createGifAction,
-  createLandscapeAction,
-  createMarkArchivedAction,
-  createMarkRejectedAction,
-  createMarkValidatedAction,
-  createMirrorAction,
-  createMoreOptionsAction,
-  createOpenInEditorAction,
-  createPortraitAction,
-  createPromptAction,
   createPublishAction,
-  createRemixVideoAction,
-  createRenameAction,
-  createRepostVariantAction,
-  createResizeAction,
-  createReverseAction,
   createSeeDetailsAction,
-  createSetAsBannerAction,
-  createSetAsLogoAction,
-  createShareAction,
-  createSquareAction,
-  createTagsAction,
-  createTextOverlayAction,
-  createTrimAction,
-  createUpscaleAction,
-  createUseAsVideoReferenceAction,
-  createUsePromptAction,
-  createVariationAction,
-  createVideoAction,
-  createVoteAction,
+  QUICK_ACTION_SECTION_ORDER,
+  type QuickActionSection,
 } from '@ui/quick-actions/config/quick-actions.config';
 import { useMemo } from 'react';
 
 type ContextActionId = 'prompt' | 'scope' | 'status';
-type MenuSection = 'Branding' | 'Danger' | 'Library' | 'Review' | 'Transform';
 
 export interface UseQuickActionsParams {
   selectedIngredient?: IIngredient | null;
@@ -68,83 +32,17 @@ export interface UseQuickActionsParams {
   copy?: IQuickActionCopy;
 }
 
-const RESIZE_FORMATS: readonly IngredientFormat[] = [
-  IngredientFormat.PORTRAIT,
-  IngredientFormat.SQUARE,
-  IngredientFormat.LANDSCAPE,
-];
-
-const MENU_SECTION_ORDER: MenuSection[] = [
-  'Transform',
-  'Branding',
-  'Review',
-  'Library',
-  'Danger',
-];
-
-const ACTION_SECTION_BY_ID: Partial<Record<string, MenuSection>> = {
-  captions: 'Transform',
-  clone: 'Transform',
-  extend: 'Transform',
-  'convert-to-preset': 'Transform',
-  'convert-to-video': 'Transform',
-  'copy-prompt': 'Library',
-  remix: 'Transform',
-  'remix-video': 'Transform',
-  'resize-landscape': 'Transform',
-  'resize-portrait': 'Transform',
-  'resize-square': 'Transform',
-  delete: 'Danger',
-  download: 'Library',
-  edit: 'Library',
-  favorite: 'Library',
-  gif: 'Transform',
-  landscape: 'Transform',
-  'mark-archived': 'Review',
-  'mark-rejected': 'Review',
-  'mark-validated': 'Review',
-  'manage-tags': 'Library',
-  'open-in-editor': 'Library',
-  mirror: 'Transform',
-  portrait: 'Transform',
-  prompt: 'Library',
-  publish: 'Library',
-  'repost-variant': 'Transform',
-  reverse: 'Transform',
-  'set-as-banner': 'Branding',
-  'set-as-logo': 'Branding',
-  share: 'Library',
-  square: 'Transform',
-  'text-overlay': 'Transform',
-  trim: 'Transform',
-  upscale: 'Transform',
-  'use-as-video-reference': 'Library',
-  'use-prompt': 'Library',
-  vote: 'Library',
-};
-
 function compactActions(
   actions: Array<IQuickAction | null | undefined>,
 ): IQuickAction[] {
-  return actions.filter((action): action is IQuickAction => action !== null);
-}
-
-function buildActionMap(actions: IQuickAction[]): Map<string, IQuickAction> {
-  return new Map(actions.map((action) => [action.id, action]));
-}
-
-function getActionById(
-  actionMap: Map<string, IQuickAction>,
-  actionId: string,
-): IQuickAction | null {
-  return actionMap.get(actionId) ?? null;
+  return actions.filter((action): action is IQuickAction => action != null);
 }
 
 function selectPrimaryActions(
   actionMap: Map<string, IQuickAction>,
-  preferredIds: string[],
+  preferredIds: readonly string[],
   fallbackId: string | null,
-  backupIds: string[],
+  backupIds: readonly string[],
 ): IQuickAction[] {
   const selectedActions: IQuickAction[] = [];
   const selectedActionIds = new Set<string>();
@@ -186,38 +84,24 @@ function selectPrimaryActions(
 }
 
 function applyMenuSections(actions: IQuickAction[]): IQuickAction[] {
-  const groupedActions = new Map<MenuSection, IQuickAction[]>(
-    MENU_SECTION_ORDER.map((section) => [section, []]),
+  const groupedActions = new Map<QuickActionSection, IQuickAction[]>(
+    QUICK_ACTION_SECTION_ORDER.map((section) => [section, []]),
   );
   const ungroupedActions: IQuickAction[] = [];
 
-  actions.forEach((action) => {
+  for (const action of actions) {
     const section = ACTION_SECTION_BY_ID[action.id];
-
     if (section) {
       groupedActions.get(section)?.push(action);
-      return;
+    } else {
+      ungroupedActions.push(action);
     }
-
-    ungroupedActions.push(action);
-  });
+  }
 
   const orderedMenuActions: IQuickAction[] = [];
-  let hasRenderedSection = false;
-
-  for (const section of MENU_SECTION_ORDER) {
-    const sectionActions = groupedActions.get(section) ?? [];
-
-    sectionActions.forEach((action, index) => {
-      orderedMenuActions.push({
-        ...action,
-        dividerBefore: hasRenderedSection && index === 0,
-        sectionLabel: section,
-      });
-    });
-
-    if (sectionActions.length > 0) {
-      hasRenderedSection = true;
+  for (const section of QUICK_ACTION_SECTION_ORDER) {
+    for (const action of groupedActions.get(section) ?? []) {
+      orderedMenuActions.push({ ...action, sectionLabel: section });
     }
   }
 
@@ -240,15 +124,12 @@ export function useQuickActions({
     }
 
     const nextContextActions: Array<{ id: ContextActionId }> = [];
-
     if (hasPromptControl) {
       nextContextActions.push({ id: 'prompt' });
     }
-
     if (hasStatusControl) {
       nextContextActions.push({ id: 'status' });
     }
-
     if (hasScopeControl) {
       nextContextActions.push({ id: 'scope' });
     }
@@ -261,233 +142,39 @@ export function useQuickActions({
       return [];
     }
 
-    const isGif = selectedIngredient.category === IngredientCategory.GIF;
-
-    const actionsList: Array<IQuickAction | null> = [
-      createPromptAction(selectedIngredient, handlers.onShowPrompt),
-      createCopyPromptAction(selectedIngredient, handlers.onCopy),
-      createUsePromptAction(
-        selectedIngredient,
-        handlers.onUsePrompt,
-        loadingStates.isUsingPrompt,
-      ),
-      createShareAction(
-        selectedIngredient,
-        handlers.onShare,
-        loadingStates.isDownloading,
-      ),
-      createVoteAction(
-        selectedIngredient,
-        handlers.onVote,
-        loadingStates.isVoting,
-      ),
-      createFavoriteAction(
-        selectedIngredient,
-        handlers.onToggleFavorite,
-        loadingStates.isTogglingFavorite,
-      ),
-      createEditAction(
-        selectedIngredient,
-        handlers.onEdit,
-        loadingStates.isDownloading,
-      ),
-      createMoreOptionsAction(
-        selectedIngredient,
-        handlers.onMoreOptions,
-        loadingStates.isDownloading,
-      ),
-      createMarkValidatedAction(
-        selectedIngredient,
-        handlers.onMarkValidated,
-        loadingStates.isMarkingValidated,
-      ),
-      createMarkRejectedAction(
-        selectedIngredient,
-        handlers.onMarkRejected,
-        loadingStates.isMarkingRejected,
-      ),
-      createMarkArchivedAction(
-        selectedIngredient,
-        handlers.onMarkArchived,
-        loadingStates.isMarkingArchived,
-      ),
-    ];
-
-    if (isVideo) {
-      actionsList.push(
-        copy?.remixThisVideo
-          ? createRemixVideoAction(
-              selectedIngredient,
-              handlers.onRemixVideo,
-              copy.remixThisVideo,
-              loadingStates.isCreatingStoryboard,
-            )
-          : null,
-        createExtendAction(
-          selectedIngredient,
-          handlers.onExtend,
-          loadingStates.isExtending,
-        ),
-        createCaptionsAction(
-          selectedIngredient,
-          handlers.onGenerateCaptions,
-          loadingStates.isGeneratingCaptions,
-        ),
-        createTextOverlayAction(
-          selectedIngredient,
-          handlers.onAddTextOverlay,
-          loadingStates.isAddingTextOverlay,
-        ),
-        createTrimAction(
-          selectedIngredient,
-          handlers.onTrim,
-          loadingStates.isTrimming,
-        ),
-        createGifAction(
-          selectedIngredient,
-          handlers.onConvertToGif,
-          loadingStates.isConverting,
-        ),
-        copy
-          ? createOpenInEditorAction(
-              selectedIngredient,
-              handlers.onOpenInEditor,
-              copy.openInEditor,
-            )
-          : null,
-        ...(copy
-          ? RESIZE_FORMATS.filter(
-              (format) => format !== selectedIngredient.ingredientFormat,
-            ).map((format) =>
-              createResizeAction(
-                selectedIngredient,
-                format,
-                copy.resize[format],
-                handlers.onResize,
-                loadingStates.isResizing,
-              ),
-            )
-          : []),
-      );
-    } else {
-      actionsList.push(
-        createVideoAction(
-          selectedIngredient,
-          handlers.onConvertToVideo,
-          loadingStates.isConvertingToVideo,
-        ),
-        createVariationAction(selectedIngredient, handlers.onCreateVariation),
-        createUseAsVideoReferenceAction(
-          selectedIngredient,
-          handlers.onUseAsVideoReference,
-          loadingStates.isCreatingStoryboard,
-        ),
-        // Hide "Set as Logo" and "Set as Banner" for GIFs
-        !isGif
-          ? createSetAsLogoAction(
-              selectedIngredient,
-              handlers.onSetAsLogo,
-              loadingStates.isSettingAsLogo,
-            )
-          : null,
-        !isGif
-          ? createSetAsBannerAction(
-              selectedIngredient,
-              handlers.onSetAsBanner,
-              loadingStates.isSettingAsBanner,
-            )
-          : null,
-      );
-    }
-
-    // Add format conversion actions based on current format
-    if (selectedIngredient.ingredientFormat !== IngredientFormat.PORTRAIT) {
-      actionsList.push(
-        createPortraitAction(
-          selectedIngredient,
-          handlers.onPortrait,
-          loadingStates.isPortraiting,
-        ),
-      );
-    }
-
-    if (selectedIngredient.ingredientFormat !== IngredientFormat.SQUARE) {
-      actionsList.push(
-        createSquareAction(
-          selectedIngredient,
-          handlers.onSquare,
-          loadingStates.isSquaring,
-        ),
-      );
-    }
-
-    if (selectedIngredient.ingredientFormat !== IngredientFormat.LANDSCAPE) {
-      actionsList.push(
-        createLandscapeAction(
-          selectedIngredient,
-          handlers.onLandscape,
-          loadingStates.isLandscaping,
-        ),
-      );
-    }
-
-    actionsList.push(
-      copy
-        ? createRenameAction(selectedIngredient, handlers.onRename, copy.rename)
-        : null,
-      createTagsAction(selectedIngredient, handlers.onManageTags),
-      // Hide "Upscale" for GIFs
-      !isGif
-        ? createUpscaleAction(
-            selectedIngredient,
-            handlers.onUpscale,
-            loadingStates.isUpscaling,
-          )
-        : null,
-      // Hide "Clone" for GIFs
-      !isGif
-        ? createCloneAction(
-            selectedIngredient,
-            handlers.onClone,
-            loadingStates.isCloning,
-          )
-        : null,
-      isVideo && copy?.repostVariant
-        ? createRepostVariantAction(
-            selectedIngredient,
-            handlers.onRepostVariant,
-            copy.repostVariant,
-          )
-        : null,
-      isVideo
-        ? createMirrorAction(
-            selectedIngredient,
-            handlers.onMirror,
-            loadingStates.isMirroring,
-          )
-        : null,
-      // Reverse is video-only
-      isVideo
-        ? createReverseAction(
-            selectedIngredient,
-            handlers.onReverse,
-            loadingStates.isReversing,
-          )
-        : null,
-      createConvertToPresetAction(
-        selectedIngredient,
-        handlers.onConvertToPreset,
-        loadingStates.isPublishing,
-      ),
-      createDeleteAction(
-        selectedIngredient,
-        handlers.onDelete,
-        loadingStates.isDeleting,
-      ),
-    );
-
-    return compactActions(actionsList);
+    return buildGeneratedQuickActions({
+      copy,
+      handlers,
+      ingredient: selectedIngredient,
+      isVideo,
+      loadingStates,
+    });
   }, [copy, selectedIngredient, handlers, isVideo, loadingStates]);
+
+  const downloadAction = useMemo(
+    () =>
+      selectedIngredient
+        ? createDownloadAction(
+            selectedIngredient,
+            handlers.onDownload,
+            loadingStates.isDownloading,
+          )
+        : null,
+    [handlers.onDownload, loadingStates.isDownloading, selectedIngredient],
+  );
+
+  const publishAction = useMemo(
+    () =>
+      selectedIngredient &&
+      selectedIngredient.category !== IngredientCategory.MODEL_3D
+        ? createPublishAction(
+            selectedIngredient,
+            handlers.onPublish,
+            loadingStates.isPublishing,
+          )
+        : null,
+    [handlers.onPublish, loadingStates.isPublishing, selectedIngredient],
+  );
 
   const primaryActions = useMemo(() => {
     if (!selectedIngredient) {
@@ -504,46 +191,10 @@ export function useQuickActions({
     const openAction = !isGif
       ? createSeeDetailsAction(selectedIngredient, handlers.onSeeDetails)
       : null;
-    const availableDownloadAction = createDownloadAction(
-      selectedIngredient,
-      handlers.onDownload,
-      loadingStates.isDownloading,
-    );
-    const availablePublishAction = createPublishAction(
-      selectedIngredient,
-      handlers.onPublish,
-      loadingStates.isPublishing,
-    );
-
-    const toDisabledAction = (
-      id: string,
-      label: string,
-      reason: string,
-      action?: IQuickAction | null,
-    ): IQuickAction => {
-      if (action) {
-        return {
-          ...action,
-          id,
-          isDisabled: true,
-          onClick: () => undefined,
-          tooltip: reason,
-        };
-      }
-
-      return {
-        id,
-        isDisabled: true,
-        label,
-        onClick: () => undefined,
-        showInMenu: true,
-        tooltip: reason,
-      };
-    };
 
     const resolvedOpenAction =
       openAction ??
-      toDisabledAction(
+      createDisabledPlaceholderAction(
         'open',
         'Open',
         isGif
@@ -552,47 +203,47 @@ export function useQuickActions({
       );
 
     const resolvedDownloadAction = isProcessing
-      ? toDisabledAction(
+      ? createDisabledPlaceholderAction(
           'download',
           'Download',
           'Download is unavailable while processing',
-          availableDownloadAction,
+          downloadAction,
         )
-      : (availableDownloadAction ??
-        toDisabledAction(
+      : (downloadAction ??
+        createDisabledPlaceholderAction(
           'download',
           'Download',
           'Download is locked. Complete setup to unlock.',
         ));
 
     const resolvedPublishAction = isProcessing
-      ? toDisabledAction(
+      ? createDisabledPlaceholderAction(
           'publish',
           'Publish',
           'Publish is unavailable while processing',
-          availablePublishAction,
+          publishAction,
         )
-      : (availablePublishAction ??
-        toDisabledAction(
+      : (publishAction ??
+        createDisabledPlaceholderAction(
           'publish',
           'Publish',
           'Publish is locked. Complete setup to unlock.',
         ));
 
-    const actionMap = buildActionMap(
+    const actionMap = new Map(
       compactActions([
         resolvedOpenAction,
         resolvedDownloadAction,
         isModel3d ? null : resolvedPublishAction,
         ...generatedActions,
-      ]),
+      ]).map((action) => [action.id, action]),
     );
 
     if (isProcessing) {
       return compactActions([
-        getActionById(actionMap, resolvedOpenAction.id),
-        getActionById(actionMap, 'download'),
-        getActionById(actionMap, 'publish'),
+        actionMap.get(resolvedOpenAction.id),
+        actionMap.get('download'),
+        actionMap.get('publish'),
       ]);
     }
 
@@ -630,58 +281,27 @@ export function useQuickActions({
       ['download', 'publish', 'share'],
     );
   }, [
+    downloadAction,
     generatedActions,
     handlers.onSeeDetails,
-    handlers.onDownload,
-    handlers.onPublish,
     isVideo,
-    loadingStates.isDownloading,
-    loadingStates.isPublishing,
-    selectedIngredient,
-  ]);
-
-  const overflowUtilityActions = useMemo(() => {
-    if (!selectedIngredient) {
-      return [];
-    }
-
-    return compactActions([
-      createDownloadAction(
-        selectedIngredient,
-        handlers.onDownload,
-        loadingStates.isDownloading,
-      ),
-      selectedIngredient.category === IngredientCategory.MODEL_3D
-        ? null
-        : createPublishAction(
-            selectedIngredient,
-            handlers.onPublish,
-            loadingStates.isPublishing,
-          ),
-    ]);
-  }, [
-    handlers.onDownload,
-    handlers.onPublish,
-    loadingStates.isDownloading,
-    loadingStates.isPublishing,
+    publishAction,
     selectedIngredient,
   ]);
 
   const menuActions = useMemo(() => {
     const primaryActionIds = new Set(primaryActions.map((action) => action.id));
 
-    const filteredMenuActions = [
-      ...overflowUtilityActions,
+    const filteredMenuActions = compactActions([
+      downloadAction,
+      publishAction,
       ...generatedActions,
-    ].filter((action) => {
+    ]).filter((action) => {
       if (!action.showInMenu || primaryActionIds.has(action.id)) {
         return false;
       }
 
-      if (
-        hasPromptControl &&
-        (action.id === 'copy-prompt' || action.id === 'prompt')
-      ) {
+      if (hasPromptControl && action.id === 'copy-prompt') {
         return false;
       }
 
@@ -694,14 +314,13 @@ export function useQuickActions({
 
     return applyMenuSections(filteredMenuActions);
   }, [
+    downloadAction,
     generatedActions,
     hasPromptControl,
     hasStatusControl,
-    overflowUtilityActions,
     primaryActions,
+    publishAction,
   ]);
-
-  const mainActions = useMemo(() => primaryActions, [primaryActions]);
 
   const actions = useMemo(
     () => [...primaryActions, ...menuActions],
@@ -711,7 +330,6 @@ export function useQuickActions({
   return {
     actions,
     contextActions,
-    mainActions,
     menuActions,
     primaryActions,
   };

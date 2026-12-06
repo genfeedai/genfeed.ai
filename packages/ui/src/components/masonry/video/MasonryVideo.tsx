@@ -99,8 +99,6 @@ function MasonryVideoTile({
   isGeneratingCaptions = false,
   isMirroring = false,
   isReversing = false,
-  availableTags,
-  isLoadingTags,
   isContainerHovered = true,
   onShareIngredient,
   onClickIngredient,
@@ -222,7 +220,6 @@ function MasonryVideoTile({
           isHovered={isHovered}
           isActionsEnabled={isActionsEnabled}
           isUnavailable={isUnavailable}
-          isSelected={isSelected}
           isPortraiting={isPortraiting}
           isGeneratingCaptions={isGeneratingCaptions}
           isMirroring={isMirroring}
@@ -253,8 +250,6 @@ function MasonryVideoTile({
                 }
               : actions.handlers
           }
-          availableTags={availableTags}
-          isLoadingTags={isLoadingTags}
           handleDownload={handleDownload}
           handleQuickActionsMouseEnter={handleQuickActionsMouseEnter}
           handleQuickActionsMouseLeave={handleQuickActionsMouseLeave}

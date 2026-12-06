@@ -10,12 +10,12 @@ import {
  * import the registry; `analytics-app.test.ts` fails if the two drift apart.
  */
 export const ANALYTICS_APP_PATH_ROOTS: readonly AppRailPathRoots[] = [
+  { activePathRoots: ['/agent'], id: 'agent' },
   { activePathRoots: ['/workspace', '/overview'], id: 'workspace' },
   { activePathRoots: ['/discovery'], id: 'discovery' },
   { activePathRoots: ['/library'], id: 'library' },
   { activePathRoots: ['/publishing'], id: 'publishing' },
   { activePathRoots: ['/analytics'], id: 'analytics' },
-  { activePathRoots: ['/agent'], id: 'agent' },
   { activePathRoots: [APP_ROUTES.STUDIO.PLAYGROUND], id: 'playground' },
   { activePathRoots: [APP_ROUTES.STUDIO.STORYBOARD], id: 'storyboard' },
   { activePathRoots: [APP_ROUTES.STUDIO.TURBO], id: 'turbo' },

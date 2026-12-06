@@ -325,4 +325,107 @@ describe('useDesktopCliAgentChat transport selection', () => {
     expect(result.current.cancelActiveTurn()).toBe(true);
     expect(bridge.agentRuntime.cancelTurn).toHaveBeenCalledWith(turnId);
   });
+
+  it('stops a local turn that was bootstrapped from another component after thread creation', async () => {
+    installBridge({ claude: true, codex: false });
+    const bridge = (window as DesktopWindow).genfeedDesktop as {
+      agentRuntime: {
+        cancelTurn: ReturnType<typeof vi.fn>;
+        startTurn: ReturnType<typeof vi.fn>;
+      };
+    };
+    bridge.agentRuntime.startTurn.mockResolvedValueOnce({
+      threadId: 'thread-1',
+      turnId: 'turn-bootstrap',
+    });
+    const { runDesktopCliAgentTurn } = await import(
+      '@genfeedai/agent/utils/desktop-cli-agent-turn.util'
+    );
+
+    const bootstrapTurnRef = { current: null };
+    const { result } = renderHook(() => useDesktopCliAgentChat());
+    await waitFor(() => expect(result.current.blockedReason).toBeNull());
+
+    act(() => {
+      void runDesktopCliAgentTurn({
+        activeTurnRef: bootstrapTurnRef,
+        bridge: (window as DesktopWindow).genfeedDesktop as never,
+        content: 'Draft a hook from prefill',
+        options: { forceNewThread: true },
+        runtimeKey: 'local/claude-cli',
+      });
+    });
+
+    await waitFor(() =>
+      expect(bridge.agentRuntime.startTurn).toHaveBeenCalledOnce(),
+    );
+    const turnRequest = bridge.agentRuntime.startTurn.mock.calls[0]?.[0] as
+      | { turnId: string }
+      | undefined;
+    const turnId = turnRequest?.turnId;
+    expect(turnId).toBeTruthy();
+
+    await waitFor(() =>
+      expect(useAgentChatStore.getState().activeThreadId).toBe('thread-1'),
+    );
+
+    expect(result.current.cancelActiveTurn()).toBe(true);
+    expect(bridge.agentRuntime.cancelTurn).toHaveBeenCalledWith(turnId);
+  });
+
+  it('retains a saved local CLI preference while detection is pending and forwards draftRequestedModel on the first send', async () => {
+    window.localStorage.setItem(
+      'genfeed:desktop:preferred-runtime',
+      'local/codex-cli',
+    );
+    let resolveDetection: () => void = () => {};
+    const detection = new Promise<void>((resolve) => {
+      resolveDetection = resolve;
+    });
+    const bridge = installBridge({ claude: false, codex: true }, detection);
+    bridge.agentRuntime.startTurn.mockResolvedValueOnce({
+      threadId: 'thread-1',
+      turnId: 'turn-model-1',
+    });
+    useAgentChatStore.setState({
+      activeThreadId: null,
+      draftRequestedModel: 'gpt-5-codex',
+      draftRuntimeKey: null,
+    });
+
+    const { result } = renderHook(() => useDesktopCliAgentChat());
+
+    // While detection is still in-flight, saved local Codex preference stays local and blocked (never hosted).
+    expect(result.current.isEnabled).toBe(true);
+    expect(result.current.runtimeKey).toBe('local/codex-cli');
+    expect(result.current.blockedReason).toBe(
+      DESKTOP_CLI_RUNTIME_CHECKING_MESSAGE,
+    );
+
+    await act(async () => {
+      resolveDetection();
+      await detection;
+    });
+    await waitFor(() => expect(result.current.blockedReason).toBeNull());
+
+    act(() => {
+      void result.current.sendMessage('Draft first turn with model');
+    });
+    await waitFor(() =>
+      expect(bridge.agentRuntime.startTurn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          model: 'gpt-5-codex',
+          runtimeKey: 'local/codex-cli',
+        }),
+      ),
+    );
+    // Draft model stays intact until the server thread update confirms persistence.
+    await waitFor(() =>
+      expect(useAgentChatStore.getState().activeThreadId).toBe('thread-1'),
+    );
+    expect(useAgentChatStore.getState().draftRequestedModel).toBe(
+      'gpt-5-codex',
+    );
+    window.localStorage.removeItem('genfeed:desktop:preferred-runtime');
+  });
 });

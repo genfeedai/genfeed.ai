@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type { IQuickAction } from '@genfeedai/contracts/interfaces/ui/quick-actions.interface';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { QuickActionsMenuProps } from '@genfeedai/props/content/quick-actions.props';
@@ -17,8 +17,8 @@ import {
 } from '@ui/primitives/dropdown-menu';
 import Spinner from '@ui/primitives/spinner';
 import {
+  QUICK_ACTION_MENU_TRIGGER_SIZE_CLASSES,
   QUICK_ACTION_TRIGGER_CLASS,
-  QUICK_ACTION_TRIGGER_SIZE_CLASS,
 } from '@ui/quick-actions/quick-actions.constants';
 import {
   ArrowRightLeft,
@@ -34,12 +34,6 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-const SIZE_CLASSES = {
-  [ComponentSize.LG]: ButtonSize.LG,
-  [ComponentSize.MD]: ButtonSize.DEFAULT,
-  [ComponentSize.SM]: ButtonSize.SM,
-} as const;
-
 const NESTED_ACTION_GROUPS = [
   {
     key: 'reframe',
@@ -52,9 +46,9 @@ const NESTED_ACTION_GROUPS = [
       'resize-square',
     ],
   },
-  { key: 'convert', ids: ['convert-to-video', 'gif', 'convert-to-preset'] },
-  { key: 'prompt', ids: ['copy-prompt', 'prompt', 'use-prompt'] },
-];
+  { key: 'convert', ids: ['convert-to-video', 'gif'] },
+  { key: 'prompt', ids: ['copy-prompt', 'use-prompt'] },
+] as const;
 
 /** Every submenu trigger carries an icon, like the actions beside it. */
 const SUBMENU_ICONS: Record<string, LucideIcon> = {
@@ -68,6 +62,10 @@ const SUBMENU_ICONS: Record<string, LucideIcon> = {
   reframe: Crop,
 };
 
+function stopPropagation(event: { stopPropagation: () => void }) {
+  event.stopPropagation();
+}
+
 function SubmenuTrigger({
   iconKey,
   label,
@@ -78,7 +76,7 @@ function SubmenuTrigger({
   const Icon = SUBMENU_ICONS[iconKey];
   return (
     <DropdownMenuSubTrigger className="text-xs font-medium">
-      {Icon ? <Icon className="size-4 shrink-0" /> : null}
+      {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
       <span className="flex-1 text-left">{label}</span>
     </DropdownMenuSubTrigger>
   );
@@ -91,21 +89,35 @@ function ActionItem({
   action: IQuickAction;
   onActionClick: QuickActionsMenuProps['onActionClick'];
 }) {
+  const title =
+    action.tooltip && action.tooltip !== action.label
+      ? action.tooltip
+      : undefined;
+
   return (
     <DropdownMenuItem
+      aria-busy={action.isLoading || undefined}
       disabled={action.isDisabled || action.isLoading}
       onSelect={() => onActionClick(action)}
+      title={title}
       className={cn(
         'text-xs font-medium',
         action.variant === 'error' &&
-          'text-destructive focus:bg-destructive focus:text-destructive-foreground',
+          'text-destructive hover:bg-destructive hover:text-destructive-foreground focus:bg-destructive focus:text-destructive-foreground',
       )}
     >
       {action.isLoading ? (
-        <Spinner size={ComponentSize.XS} className="shrink-0" />
-      ) : (
-        action.icon
-      )}
+        <Spinner
+          aria-hidden="true"
+          ariaLabel={undefined}
+          size={ComponentSize.XS}
+          className="shrink-0"
+        />
+      ) : action.icon ? (
+        <span aria-hidden="true" className="inline-flex shrink-0">
+          {action.icon}
+        </span>
+      ) : null}
       <span className="flex-1 text-left">{action.label}</span>
     </DropdownMenuItem>
   );
@@ -125,9 +137,11 @@ function SectionActions({
   const translate = useTranslations('ui.quickActions.groups');
   const groups = NESTED_ACTION_GROUPS.map((group) => ({
     ...group,
-    children: actions.filter((action) => group.ids.includes(action.id)),
+    children: actions.filter((action) =>
+      (group.ids as readonly string[]).includes(action.id),
+    ),
   })).filter((group) => group.children.length > 0);
-  const nestedIds = new Set(groups.flatMap((group) => group.ids));
+  const nestedIds = new Set<string>(groups.flatMap((group) => [...group.ids]));
   const leaves = actions.filter((action) => !nestedIds.has(action.id));
 
   return (
@@ -135,7 +149,12 @@ function SectionActions({
       {groups.map((group) => (
         <DropdownMenuSub key={group.key}>
           <SubmenuTrigger iconKey={group.key} label={translate(group.key)} />
-          <DropdownMenuSubContent collisionPadding={8}>
+          <DropdownMenuSubContent
+            collisionPadding={8}
+            data-quick-actions-dropdown="true"
+            onClick={stopPropagation}
+            onPointerDown={stopPropagation}
+          >
             {group.children.map((child) => (
               <ActionItem
                 key={child.id}
@@ -193,30 +212,34 @@ export default function QuickActionsMenu({
           variant={ButtonVariant.UNSTYLED}
           tooltip={translate('more')}
           tooltipPosition="top"
-          size={SIZE_CLASSES[size]}
           className={cn(
             QUICK_ACTION_TRIGGER_CLASS,
-            triggerClassName ?? QUICK_ACTION_TRIGGER_SIZE_CLASS,
-            'text-muted-foreground hover:bg-hover hover:text-foreground',
+            triggerClassName ?? QUICK_ACTION_MENU_TRIGGER_SIZE_CLASSES[size],
           )}
           ariaLabel={translate('more')}
         >
-          <EllipsisVertical className="size-4" />
+          <EllipsisVertical aria-hidden="true" className="size-4" />
         </Button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent
         align="end"
         collisionPadding={8}
+        data-quick-actions-dropdown="true"
         data-testid="quick-actions-menu"
         className="min-w-40"
-        onClick={(event) => event.stopPropagation()}
-        onPointerDown={(event) => event.stopPropagation()}
+        onClick={stopPropagation}
+        onPointerDown={stopPropagation}
       >
         {Array.from(sections, ([label, sectionActions]) => (
           <DropdownMenuSub key={label}>
             <SubmenuTrigger iconKey={label} label={label} />
-            <DropdownMenuSubContent collisionPadding={8}>
+            <DropdownMenuSubContent
+              collisionPadding={8}
+              data-quick-actions-dropdown="true"
+              onClick={stopPropagation}
+              onPointerDown={stopPropagation}
+            >
               <SectionActions
                 actions={sectionActions}
                 onActionClick={onActionClick}

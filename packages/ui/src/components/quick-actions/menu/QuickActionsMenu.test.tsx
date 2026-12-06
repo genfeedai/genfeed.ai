@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { ComponentSize } from '@genfeedai/contracts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import QuickActionsMenu from '@ui/quick-actions/menu/QuickActionsMenu';
 import { describe, expect, it, vi } from 'vitest';
@@ -19,11 +20,11 @@ describe('QuickActionsMenu', () => {
       sectionLabel: 'Transform',
     },
     {
-      dividerBefore: true,
       id: 'delete',
       label: 'Delete',
       onClick: vi.fn(),
       sectionLabel: 'Danger',
+      tooltip: 'Move this ingredient to Trash',
       variant: 'error' as const,
     },
   ];
@@ -41,8 +42,8 @@ describe('QuickActionsMenu', () => {
     expect(screen.getByLabelText('More')).toBeInTheDocument();
   });
 
-  it('uses a quiet hover fill instead of a white focus ring', () => {
-    render(
+  it('uses a quiet hover fill instead of a white focus ring and respects size', () => {
+    const { rerender } = render(
       <QuickActionsMenu
         actions={actions}
         isMenuOpen={false}
@@ -55,6 +56,20 @@ describe('QuickActionsMenu', () => {
     expect(trigger.className).toContain('focus-visible:bg-hover');
     expect(trigger.className).not.toContain('ring-ring');
     expect(trigger.className).toContain('h-8');
+
+    rerender(
+      <QuickActionsMenu
+        actions={actions}
+        isMenuOpen={false}
+        setIsMenuOpen={vi.fn()}
+        onActionClick={vi.fn()}
+        size={ComponentSize.LG}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'More' })).toHaveClass(
+      'h-9',
+      'w-9',
+    );
   });
 
   it('lets a compact trigger replace the default padded size', () => {
@@ -94,6 +109,7 @@ describe('QuickActionsMenu', () => {
 
     const menu = screen.getByTestId('quick-actions-menu');
     expect(menu).toHaveClass('min-w-40');
+    expect(menu).toHaveAttribute('data-quick-actions-dropdown', 'true');
 
     const menuItems = screen.getAllByRole('menuitem');
     expect(menuItems).toHaveLength(actions.length);
@@ -122,6 +138,57 @@ describe('QuickActionsMenu', () => {
 
     expect(onActionClick).toHaveBeenCalledWith(actions[0]);
   });
+
+  it('exposes destructive contrast styling and informative tooltip on danger items', async () => {
+    render(
+      <QuickActionsMenu
+        actions={actions}
+        isMenuOpen={true}
+        setIsMenuOpen={vi.fn()}
+        onActionClick={vi.fn()}
+      />,
+    );
+
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Danger' }), {
+      key: 'ArrowRight',
+    });
+
+    const deleteItem = await screen.findByRole('menuitem', { name: 'Delete' });
+    expect(deleteItem).toHaveClass(
+      'text-destructive',
+      'hover:bg-destructive',
+      'hover:text-destructive-foreground',
+      'focus:bg-destructive',
+      'focus:text-destructive-foreground',
+    );
+    expect(deleteItem).toHaveAttribute(
+      'title',
+      'Move this ingredient to Trash',
+    );
+  });
+
+  it('marks loading items aria-busy without polluting their accessible name', async () => {
+    render(
+      <QuickActionsMenu
+        actions={[
+          {
+            id: 'upscale',
+            isLoading: true,
+            label: 'Upscale',
+            onClick: vi.fn(),
+          },
+        ]}
+        isMenuOpen={true}
+        setIsMenuOpen={vi.fn()}
+        onActionClick={vi.fn()}
+      />,
+    );
+
+    const item = await screen.findByRole('menuitem', { name: 'Upscale' });
+    expect(item).toHaveAttribute('aria-busy', 'true');
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('supports a second submenu level and preserves the selected action', async () => {
     const onActionClick = vi.fn();
     const reframe = {

@@ -1,12 +1,15 @@
 /**
  * Agent runtimes that execute outside Genfeed on the user's own machine and
- * subscription (Claude Code / Codex CLI driven by Genfeed Desktop). Threads,
- * brand context, and memory stay in Genfeed; the model turn is paid by the
- * user's CLI subscription, so these turns never reserve Genfeed credits.
+ * subscription (Antigravity / Claude Code / Codex / OpenCode driven by Genfeed
+ * Desktop over ACP or CLI streaming). Threads, brand context, and memory stay
+ * in Genfeed; the model turn is paid by the user's local CLI subscription, so
+ * these turns never reserve Genfeed credits.
  */
 export const AGENT_EXTERNAL_RUNTIME_KEYS = {
+  ANTIGRAVITY_CLI: 'local/antigravity-cli',
   CLAUDE_CLI: 'local/claude-cli',
   CODEX_CLI: 'local/codex-cli',
+  OPENCODE_CLI: 'local/opencode-cli',
 } as const;
 
 export type AgentExternalRuntimeKey =

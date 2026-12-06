@@ -1,3 +1,4 @@
+import { AgentAcpPermissionStack } from '@genfeedai/agent/components/AgentAcpPermissionCard';
 import { AgentArchivedComposerBar } from '@genfeedai/agent/components/AgentArchivedComposerBar';
 import {
   AgentChatContainerThreadView,
@@ -9,6 +10,7 @@ import { AgentChatSuggestionsBar } from '@genfeedai/agent/components/AgentChatSu
 import { AgentConversationSkeleton } from '@genfeedai/agent/components/AgentConversationSkeleton';
 import { AgentDesktopRuntimeBar } from '@genfeedai/agent/components/AgentDesktopRuntimeBar';
 import { AgentGenerationReviewDockContext } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
+import { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
 import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import { AgentWebLocalCliNotice } from '@genfeedai/agent/components/AgentWebLocalCliNotice';
 import type { AgentChatContainerProps } from '@genfeedai/agent/components/agent-chat-container.types';
@@ -19,6 +21,7 @@ import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runti
 import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-element-height';
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { isDesktopCliRuntimeKey } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { resolveComposerTranscriptPaddingPx } from '@genfeedai/agent/utils/resolve-composer-transcript-padding.util';
@@ -120,6 +123,15 @@ export function AgentChatContainer({
   const stableSocketConnectionState = useStableSocketConnectionState(
     container.socketConnectionState,
   );
+
+  // Local CLI turns run over Electron IPC rather than the hosted socket, so a
+  // disconnected hosted socket must not disable or warn on a local CLI thread.
+  const isLocalDesktopCliActive =
+    getGenfeedDesktopBridge() !== null &&
+    isDesktopCliRuntimeKey(runtimeSelection.selectedRuntime.key);
+  const effectiveSocketConnectionState = isLocalDesktopCliActive
+    ? 'connected'
+    : stableSocketConnectionState;
 
   const highlightedMessageId: string | null = null;
   const formattedError = useMemo(
@@ -317,7 +329,7 @@ export function AgentChatContainer({
         isAttachmentUploading={container.isAttachmentUploading}
         isBusy={container.isBusy}
         isComposerUnavailable={
-          isLoadingThread || stableSocketConnectionState !== 'connected'
+          isLoadingThread || effectiveSocketConnectionState !== 'connected'
         }
         followUps={container.followUpQueue.queue}
         isReadOnly={isReadOnly}
@@ -346,7 +358,7 @@ export function AgentChatContainer({
         promptBarSuggestions={promptBarSuggestions}
         removeAttachment={container.removeAttachment}
         showSuggestedActionsWhenNotEmpty={showSuggestedActionsWhenNotEmpty}
-        socketConnectionState={stableSocketConnectionState}
+        socketConnectionState={effectiveSocketConnectionState}
       />
     )
   ) : null;
@@ -477,6 +489,8 @@ export function AgentChatContainer({
             />
           )}
 
+          <AgentInlineVariationStrip />
+          <AgentAcpPermissionStack />
           {placeComposerInColumn ? null : dockedComposer}
         </div>
       </div>
