@@ -239,6 +239,7 @@ export function buildWorkspaceAgentPromptRule(
   return [
     `You can run shell commands in one project folder on this computer: ${context.folder}.`,
     'Work only inside it, and use it for files you read, edit, or create. Everything outside it, including the home folder, other projects, and credentials, is unavailable, and commands that try to reach it fail. Do not try to get around that, and tell the user plainly when a task needs something outside the folder.',
+    'Give every shell command a short description of what it does, in plain words. When you finish a file the user will want, such as an exported video, name its full path in your reply.',
     `Use the \`${GENFEED_MCP_SERVER_NAME}\` MCP tools for Genfeed itself; do not look for Genfeed keys or settings on this computer.`,
   ].join(' ');
 }

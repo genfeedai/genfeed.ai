@@ -205,6 +205,8 @@ describe('workspace agent platform and prompt', () => {
 
     expect(rule).toContain('/Users/me/launch');
     expect(rule).toContain('Everything outside it');
+    expect(rule).toContain('full path');
+    expect(rule).toContain('short description');
   });
 });
 
