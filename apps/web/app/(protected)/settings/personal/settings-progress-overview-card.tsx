@@ -1,7 +1,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { buildAgentPromptHref } from '@genfeedai/utils/url/desktop-loop-url.util';
 import Card from '@ui/card/Card';
-import { MetricSummary } from '@ui/cards/metric-card/MetricCard';
+import { MetricSummary } from '@ui/card/metric-card/MetricCard';
 import { Button } from '@ui/primitives/button';
 import { Sparkles } from 'lucide-react';
 import Link from 'next/link';

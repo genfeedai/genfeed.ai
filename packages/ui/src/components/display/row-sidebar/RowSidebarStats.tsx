@@ -1,5 +1,5 @@
 import type { RowSidebarStatsProps } from '@genfeedai/props/ui/display/row-sidebar-blocks.props';
-import MetricCard from '@ui/cards/metric-card/MetricCard';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 
 /** Two-column grid of headline numbers for a row's right sidebar. */
 export default function RowSidebarStats({

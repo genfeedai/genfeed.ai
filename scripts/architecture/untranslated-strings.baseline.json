@@ -270,7 +270,6 @@
     "packages/helpers/src/content/posts.helper.tsx": 4,
     "packages/ui/src/components/agent-panel/AgentPanelShell.tsx": 3,
     "packages/ui/src/components/buttons/refresh/button-refresh/ButtonRefresh.tsx": 2,
-    "packages/ui/src/components/cards/brand-completeness-card/BrandCompletenessCard.tsx": 3,
     "packages/ui/src/components/display/error-boundary/ErrorBoundary.tsx": 2,
     "packages/ui/src/components/display/skeleton/skeleton.tsx": 1,
     "packages/ui/src/components/display/table/Table.tsx": 2,

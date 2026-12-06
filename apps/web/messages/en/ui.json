@@ -1708,5 +1708,10 @@
   },
   "modalGalleryReferences": {
     "noBrandReferencesFound": "No brand references found."
+  },
+  "brandCompleteness": {
+    "title": "Brand context",
+    "hint": "Filling in brand context improves AI content quality.",
+    "interviewCta": "Interview me to fill gaps →"
   }
 }

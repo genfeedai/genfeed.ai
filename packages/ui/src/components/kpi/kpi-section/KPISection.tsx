@@ -2,7 +2,7 @@
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { KPISectionProps } from '@genfeedai/props/ui/kpi/kpi-section.props';
-import MetricCard from '@ui/cards/metric-card/MetricCard';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 import {
   MetricCardGrid,
   type MetricCardGridProps,

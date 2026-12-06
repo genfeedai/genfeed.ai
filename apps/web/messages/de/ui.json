@@ -1708,5 +1708,10 @@
   },
   "modalGalleryReferences": {
     "noBrandReferencesFound": "Keine Markenreferenzen gefunden."
+  },
+  "brandCompleteness": {
+    "title": "Markenkontext",
+    "hint": "Ein vollständiger Markenkontext verbessert die Qualität der KI-Inhalte.",
+    "interviewCta": "Lücken im Interview ausfüllen →"
   }
 }

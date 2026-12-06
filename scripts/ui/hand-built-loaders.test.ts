@@ -24,7 +24,7 @@ function scan(area: HandBuiltArea, text: string, file = 'apps/web/src/A.tsx') {
 describe('metric guard', () => {
   it('flags a restyled MetricCard but not layout classes', () => {
     const header =
-      "import MetricCard from '@ui/cards/metric-card/MetricCard';\n";
+      "import MetricCard from '@ui/card/metric-card/MetricCard';\n";
     expect(
       scan(
         metric,
@@ -45,7 +45,7 @@ describe('metric guard, alternate path and looked-up tone', () => {
     expect(
       scan(
         metric,
-        'import MetricCard from \'@ui/components/cards/metric-card/MetricCard\';\nexport const A = () => <MetricCard className="p-6" label="a" value="1" />;',
+        'import MetricCard from \'@ui/components/card/metric-card/MetricCard\';\nexport const A = () => <MetricCard className="p-6" label="a" value="1" />;',
       ),
     ).toEqual(['metric-card-restyle']);
   });
@@ -54,14 +54,14 @@ describe('metric guard, alternate path and looked-up tone', () => {
     expect(
       scan(
         metric,
-        'import MetricCard from \'@ui/cards/metric-card/MetricCard\';\nexport const A = ({ status }) => <MetricCard className={status.color} label="a" value="1" />;',
+        'import MetricCard from \'@ui/card/metric-card/MetricCard\';\nexport const A = ({ status }) => <MetricCard className={status.color} label="a" value="1" />;',
       ),
     ).toEqual(['metric-card-restyle']);
   });
 });
 
 describe('metric guard, class constants in lexical scope', () => {
-  const header = "import MetricCard from '@ui/cards/metric-card/MetricCard';\n";
+  const header = "import MetricCard from '@ui/card/metric-card/MetricCard';\n";
 
   it.each([
     [

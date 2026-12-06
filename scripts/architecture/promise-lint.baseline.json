@@ -24,7 +24,6 @@
     "packages/contexts/providers/protected-bootstrap/client-protected-bootstrap.ts": 1,
     "packages/hooks/ui/use-storyboard-entry/storyboard-entry-intents.ts": 1,
     "packages/services/organization/organizations.service.ts": 1,
-    "packages/ui/src/components/card/Card.tsx": 1,
     "packages/ui/src/components/collection/CollectionSection.tsx": 2,
     "packages/ui/src/components/content/search-field/SearchField.tsx": 2,
     "packages/ui/src/components/layout/prompt-bar-container/PromptBarContainer.tsx": 1,

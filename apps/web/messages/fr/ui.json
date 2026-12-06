@@ -1708,5 +1708,10 @@
   },
   "modalGalleryReferences": {
     "noBrandReferencesFound": "Aucune référence de marque trouvée."
+  },
+  "brandCompleteness": {
+    "title": "Contexte de marque",
+    "hint": "Compléter le contexte de marque améliore la qualité du contenu IA.",
+    "interviewCta": "M’interviewer pour combler les lacunes →"
   }
 }

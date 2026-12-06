@@ -1,7 +1,7 @@
 'use client';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { TrendsSummary } from '@props/trends/trends-page.props';
-import MetricCard from '@ui/cards/metric-card/MetricCard';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
