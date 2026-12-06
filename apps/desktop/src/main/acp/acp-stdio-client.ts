@@ -24,6 +24,7 @@ import {
 
 const STDERR_TAIL_BYTES = 4_096;
 const DEFAULT_RPC_TIMEOUT_MS = 60_000;
+export const MAX_ACP_STDOUT_FRAME_BYTES = 16 * 1024 * 1024;
 
 export class AcpRpcError extends Error {
   readonly code: number;
@@ -70,15 +71,13 @@ export function decideAcpPermission(
   const options = Array.isArray(params.options) ? params.options : [];
 
   if (isGenfeedMcpToolCall(params.toolCall)) {
-    const allowOption = findOptionByKinds(options, [
-      'allow_once',
-      'allow_always',
-    ]);
+    const allowOption = findOptionByKinds(options, ['allow_once']);
     if (allowOption) {
       return {
         outcome: { optionId: allowOption.optionId, outcome: 'selected' },
       };
     }
+    return { outcome: { outcome: 'cancelled' } };
   }
 
   const rejectOption = findOptionByKinds(options, [
@@ -396,6 +395,10 @@ export class AcpStdioClient {
     let newlineIndex = buffer.indexOf('\n', cursor);
 
     while (newlineIndex !== -1) {
+      if (newlineIndex - cursor > MAX_ACP_STDOUT_FRAME_BYTES) {
+        this.failOversizedStdoutFrame();
+        return;
+      }
       const line = buffer.slice(cursor, newlineIndex).trim();
       cursor = newlineIndex + 1;
       if (line) {
@@ -404,7 +407,21 @@ export class AcpStdioClient {
       newlineIndex = buffer.indexOf('\n', cursor);
     }
 
-    this.stdoutBuffer = cursor === 0 ? buffer : buffer.slice(cursor);
+    const remainder = cursor === 0 ? buffer : buffer.slice(cursor);
+    if (remainder.length > MAX_ACP_STDOUT_FRAME_BYTES) {
+      this.failOversizedStdoutFrame();
+      return;
+    }
+    this.stdoutBuffer = remainder;
+  }
+
+  private failOversizedStdoutFrame(): void {
+    this.stdoutBuffer = '';
+    const error = new AcpProcessError(
+      `ACP stdout frame exceeded maximum size of ${MAX_ACP_STDOUT_FRAME_BYTES} bytes.`,
+    );
+    this.rejectAllPending(error);
+    this.dispose();
   }
 
   private handleLine(line: string): void {

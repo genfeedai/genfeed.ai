@@ -223,8 +223,11 @@ export function useAgentRuntimeSelection(params: {
     return resolveThreadRuntimeOption({ catalog, thread: activeThread });
   }, [activeThread, activeThreadId, catalog, draftRuntime]);
 
-  const draftKeyToPersist = draftRuntime?.key;
-  const draftModelToPersist = draftRuntime?.requestedModel;
+  const draftKeyToPersist =
+    draftRuntime?.key ??
+    (draftRequestedModel ? activeThread?.runtimeKey : undefined);
+  const draftModelToPersist =
+    draftRuntime?.requestedModel ?? (draftRequestedModel || undefined);
   const confirmedRuntimeKey = activeThread?.runtimeKey;
   const confirmedRequestedModel = activeThread?.requestedModel;
 

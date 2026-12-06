@@ -51,10 +51,7 @@ import {
   type DesktopCliAgentRuntimeDefinition,
   GENFEED_MCP_TOKEN_ENV_VAR,
 } from './cli-agent-runtime.constants';
-import {
-  buildDesktopToolPath,
-  isDesktopLocalToolCommandAvailable,
-} from './local-tools.util';
+import { buildDesktopToolPath } from './local-tools.util';
 import {
   buildWorkspaceAgentPromptRule,
   isWorkspaceAgentPlatformSupported,
@@ -203,8 +200,15 @@ export function parseDesktopCliAgentTurnRequest(
     throw new DesktopCliAgentRequestError('That message is too long.');
   }
 
+  const runtime = DESKTOP_CLI_AGENT_RUNTIMES[value.runtimeKey];
   const model = typeof value.model === 'string' ? value.model.trim() : '';
-  if (model && !DESKTOP_CLI_AGENT_MODEL_PATTERN.test(model)) {
+  const isValidModel =
+    !model ||
+    (runtime.defaultTransport === 'acp'
+      ? model.length <= MAX_CONFIG_VALUE_LENGTH &&
+        !CONTROL_CHAR_PATTERN.test(model)
+      : DESKTOP_CLI_AGENT_MODEL_PATTERN.test(model));
+  if (!isValidModel) {
     throw new DesktopCliAgentRequestError('Invalid model name.');
   }
 
@@ -670,29 +674,19 @@ export class DesktopCliAgentRuntimeService {
 
   private async resolveRuntimeAdapter(
     runtime: DesktopCliAgentRuntimeDefinition,
-    workspaceFolder: string | null = null,
   ): Promise<LocalAgentProviderAdapter> {
     if (this.options.resolveAdapter) {
       return this.options.resolveAdapter(runtime);
-    }
-
-    // Sandboxed Claude Code workspace sessions enforce OS-level confinement
-    // via `--settings`, which is only supported by the CLI stream adapter.
-    if (workspaceFolder && runtime.provider === 'claude') {
-      return this.streamAdapter;
     }
 
     if (runtime.defaultTransport === 'acp') {
       return this.acpAdapter;
     }
 
-    const checkCommand =
-      this.options.isCommandAvailable ??
-      (this.options.spawnProcess ? null : isDesktopLocalToolCommandAvailable);
-    if (checkCommand && (await checkCommand(runtime.acpCommand))) {
-      return this.acpAdapter;
-    }
-
+    // Stream-first runtimes (Claude Code and Codex CLI) enforce no-folder
+    // restrictions (`--tools ''`, read-only sandbox + `shell_tool=false`) and
+    // OS-confined Claude workspace sandboxes (`--settings`) on the CLI stream
+    // adapter; ACP wrappers do not carry those tool/sandbox flags.
     return this.streamAdapter;
   }
 
@@ -718,10 +712,7 @@ export class DesktopCliAgentRuntimeService {
     }
 
     const environment = buildCliAgentLaunchEnvironment(params.workspaceFolder);
-    const adapter = await this.resolveRuntimeAdapter(
-      runtime,
-      params.workspaceFolder,
-    );
+    const adapter = await this.resolveRuntimeAdapter(runtime);
 
     if (params.isCancelled()) {
       this.options.log?.(

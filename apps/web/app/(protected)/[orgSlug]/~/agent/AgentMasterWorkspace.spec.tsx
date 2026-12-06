@@ -117,14 +117,20 @@ vi.mock('@ui/layout/agent-output-layout/AgentOutputLayout', () => ({
     activeTabId,
     agent,
     headerActions,
+    isOutputExpandable,
     tabs,
   }: {
     activeTabId: string;
     agent: ReactNode;
     headerActions?: ReactNode;
+    isOutputExpandable?: boolean;
     tabs: ReadonlyArray<{ content: ReactNode; id: string; label: string }>;
   }) => (
-    <div data-active-tab={activeTabId} data-testid="agent-output-layout">
+    <div
+      data-active-tab={activeTabId}
+      data-expandable={String(Boolean(isOutputExpandable))}
+      data-testid="agent-output-layout"
+    >
       <div>{headerActions}</div>
       <div>{agent}</div>
       <div>{tabs.find((tab) => tab.id === activeTabId)?.content}</div>
@@ -167,6 +173,10 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
       'data-active-tab',
       'board',
     );
+    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+      'data-expandable',
+      'true',
+    );
     expect(mocks.captureAnalyticsEvent).toHaveBeenCalledWith(
       'agent_layout_mode_changed',
       { fromMode: 'studio', toMode: 'board' },
@@ -182,6 +192,10 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
       'data-active-tab',
       'focus',
+    );
+    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+      'data-expandable',
+      'false',
     );
     expect(screen.getByTestId('agent-focus-workspace')).toHaveAttribute(
       'data-output-empty',

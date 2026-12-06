@@ -1196,6 +1196,22 @@ describe('parseDesktopCliAgentTurnRequest', () => {
         parseDesktopCliAgentTurnRequest({ ...valid, model }),
       ).toThrow(/model/);
     }
+    const longAcpModel =
+      'providers/google/models/gemini-3.0-pro-experimental-2026-12-01-preview-long-identifier';
+    expect(
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        model: longAcpModel,
+        runtimeKey: 'local/antigravity-cli',
+      }),
+    ).toMatchObject({ model: longAcpModel });
+    expect(() =>
+      parseDesktopCliAgentTurnRequest({
+        ...valid,
+        model: 'bad\u0000model',
+        runtimeKey: 'local/antigravity-cli',
+      }),
+    ).toThrow(/model/);
   });
 
   it('preserves opaque ACP config values and rejects invalid config entries', () => {

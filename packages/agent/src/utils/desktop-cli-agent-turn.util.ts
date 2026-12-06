@@ -530,11 +530,9 @@ export function runDesktopCliAgentTurn(params: {
           title: content.slice(0, 60),
           upsertThread: state.upsertThread,
         });
-        store.getState().updateThread(handle.threadId, {
-          ...(requestedModel ? { requestedModel } : {}),
-          runtimeKey,
-        });
-        store.getState().setDraftRequestedModel(null);
+        // Leave `draftRequestedModel` intact until `useAgentRuntimeSelection`
+        // persists it through the thread update API and receives server confirmation.
+        store.getState().updateThread(handle.threadId, { runtimeKey });
         store.setState((current) => ({
           messages: current.messages.map((message) =>
             message.id === userMessageId || message.id === assistantMessageId

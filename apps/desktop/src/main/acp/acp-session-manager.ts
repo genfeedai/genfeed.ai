@@ -7,10 +7,11 @@ import type {
   IDesktopCliAgentRuntimeCapabilities,
 } from '@genfeedai/contracts/desktop';
 import type { DesktopCliAgentRuntimeDefinition } from '../cli-agent-runtime.constants';
-import type {
-  AcpAgentCapabilities,
-  AcpHttpMcpServerConfig,
-  AcpSessionNewResult,
+import {
+  ACP_PROTOCOL_VERSION,
+  type AcpAgentCapabilities,
+  type AcpHttpMcpServerConfig,
+  type AcpSessionNewResult,
 } from './acp-protocol.types';
 import { AcpProcessError, AcpStdioClient } from './acp-stdio-client';
 import type { LocalAgentSpawnProcess } from './local-agent-provider.adapter';
@@ -32,8 +33,10 @@ export interface AcpPooledSession {
   lastUsedAt: number;
   mcpSignature: string;
   modeSource: 'config_option' | 'legacy_mode' | null;
+  modelConfigId: string | null;
   modelId?: string;
   modelSource: 'config_option' | 'legacy';
+  promptSignature: string;
   runtimeKey: AgentExternalRuntimeKey;
   sessionId: string;
   wasResumed: boolean;
@@ -43,11 +46,12 @@ interface InFlightAcpProcess {
   abort: () => void;
 }
 
+function hashText(value: string): string {
+  return crypto.createHash('sha256').update(value).digest('hex');
+}
+
 function hashMcpServers(mcpServers: readonly AcpHttpMcpServerConfig[]): string {
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify(mcpServers))
-    .digest('hex');
+  return hashText(JSON.stringify(mcpServers));
 }
 
 async function openOrResumeAcpSession(params: {
@@ -129,6 +133,7 @@ function extractCapabilitiesFromSessionResult(
 ): {
   capabilities: IDesktopCliAgentRuntimeCapabilities;
   modeSource: 'config_option' | 'legacy_mode' | null;
+  modelConfigId: string | null;
   modelSource: 'config_option' | 'legacy';
 } {
   let models: IDesktopCliAgentModelOption[] = (
@@ -143,6 +148,7 @@ function extractCapabilitiesFromSessionResult(
       label: model.name?.trim() || model.modelId.trim(),
     }));
   let defaultModelId = result.models?.currentModelId?.trim() || undefined;
+  let modelConfigId: string | null = null;
   let modelSource: 'config_option' | 'legacy' = 'legacy';
 
   const configOptions: IDesktopCliAgentConfigOption[] = [];
@@ -170,6 +176,7 @@ function extractCapabilitiesFromSessionResult(
           label: choice.label,
         }));
         defaultModelId = option.currentValue?.trim() || defaultModelId;
+        modelConfigId = option.id;
         modelSource = 'config_option';
       }
       continue;
@@ -223,6 +230,7 @@ function extractCapabilitiesFromSessionResult(
       transport: 'acp',
     },
     modeSource,
+    modelConfigId,
     modelSource,
   };
 }
@@ -272,6 +280,7 @@ export class AcpSessionManager {
   }
 
   async acquireSession(params: {
+    baseSystemPrompt?: string;
     environment: NodeJS.ProcessEnv;
     isCancelled?: () => boolean;
     killProcessTree: (child: ChildProcess) => void;
@@ -287,13 +296,19 @@ export class AcpSessionManager {
   }): Promise<{ isReused: boolean; session: AcpPooledSession }> {
     const key = `${params.threadId}::${params.runtimeKey}::${params.workspaceDir}`;
     const mcpSignature = hashMcpServers(params.mcpServers);
+    const promptSignature = hashText(
+      params.baseSystemPrompt ?? params.systemPrompt,
+    );
     const existing = this.sessions.get(key);
+    const hasPromptChanged =
+      existing !== undefined && existing.promptSignature !== promptSignature;
 
     if (
       existing &&
       !existing.inUse &&
       existing.client.isAlive() &&
-      existing.mcpSignature === mcpSignature
+      existing.mcpSignature === mcpSignature &&
+      !hasPromptChanged
     ) {
       if (existing.idleTimer) {
         clearTimeout(existing.idleTimer);
@@ -343,6 +358,11 @@ export class AcpSessionManager {
 
     try {
       const initResult = await client.initialize();
+      if (initResult.protocolVersion !== ACP_PROTOCOL_VERSION) {
+        throw new AcpProcessError(
+          `ACP agent selected unsupported protocol version ${String(initResult.protocolVersion)}.`,
+        );
+      }
       if (params.isCancelled?.()) {
         throw new AcpProcessError('ACP turn cancelled during initialize.');
       }
@@ -362,7 +382,7 @@ export class AcpSessionManager {
         agentCapabilities,
         client,
         mcpServers: params.mcpServers,
-        resumeSessionId: params.resumeSessionId,
+        resumeSessionId: hasPromptChanged ? null : params.resumeSessionId,
         sessionMeta,
         workspaceDir: params.workspaceDir,
       });
@@ -385,6 +405,7 @@ export class AcpSessionManager {
         key,
         killProcessTree: params.killProcessTree,
         mcpSignature,
+        promptSignature,
         runtimeKey: params.runtimeKey,
         sessionId: sessionResult.sessionId,
         wasResumed,
@@ -421,6 +442,7 @@ export class AcpSessionManager {
     key: string;
     killProcessTree: (child: ChildProcess) => void;
     mcpSignature: string;
+    promptSignature: string;
     runtimeKey: AgentExternalRuntimeKey;
     sessionId: string;
     wasResumed: boolean;
@@ -437,8 +459,10 @@ export class AcpSessionManager {
       lastUsedAt: this.now(),
       mcpSignature: params.mcpSignature,
       modeSource: params.extracted.modeSource,
+      modelConfigId: params.extracted.modelConfigId,
       modelId: params.extracted.capabilities.defaultModelId,
       modelSource: params.extracted.modelSource,
+      promptSignature: params.promptSignature,
       runtimeKey: params.runtimeKey,
       sessionId: params.sessionId,
       wasResumed: params.wasResumed,
@@ -483,6 +507,7 @@ export class AcpSessionManager {
       }
     }, this.idleSessionTtlMs);
     session.idleTimer.unref();
+    this.trimIdleSessions();
   }
 
   evictSession(key: string): void {
@@ -534,7 +559,12 @@ export class AcpSessionManager {
     const inFlight: InFlightAcpProcess = { abort: abortProbe };
     this.inFlightProcesses.add(inFlight);
     try {
-      await client.initialize(PROBE_TIMEOUT_MS);
+      const initResult = await client.initialize(PROBE_TIMEOUT_MS);
+      if (initResult.protocolVersion !== ACP_PROTOCOL_VERSION) {
+        throw new AcpProcessError(
+          `ACP agent selected unsupported protocol version ${String(initResult.protocolVersion)}.`,
+        );
+      }
       const sessionResult = await client.createSession(
         { cwd: params.workspaceDir, mcpServers: [] },
         PROBE_TIMEOUT_MS,
@@ -598,6 +628,19 @@ export class AcpSessionManager {
       this.sessions.size >= this.maxWarmSessions &&
       idleSessions.length > 0
     ) {
+      const oldest = idleSessions.shift();
+      if (oldest) {
+        this.evictSession(oldest.key);
+      }
+    }
+  }
+
+  private trimIdleSessions(): void {
+    const idleSessions = [...this.sessions.values()]
+      .filter((session) => !session.inUse)
+      .sort((a, b) => a.lastUsedAt - b.lastUsedAt);
+
+    while (idleSessions.length > this.maxWarmSessions) {
       const oldest = idleSessions.shift();
       if (oldest) {
         this.evictSession(oldest.key);

@@ -381,7 +381,7 @@ export default function AgentMasterWorkspace({
         ) : undefined
       }
       headerActions={modeSwitcher}
-      isOutputExpandable
+      isOutputExpandable={!isFocusMode}
       labels={{
         agent: translateWorkspace('master'),
         collapseOutput: translate('collapseOutput'),

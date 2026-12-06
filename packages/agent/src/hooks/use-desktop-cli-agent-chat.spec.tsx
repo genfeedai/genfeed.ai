@@ -383,6 +383,10 @@ describe('useDesktopCliAgentChat transport selection', () => {
       resolveDetection = resolve;
     });
     const bridge = installBridge({ claude: false, codex: true }, detection);
+    bridge.agentRuntime.startTurn.mockResolvedValueOnce({
+      threadId: 'thread-1',
+      turnId: 'turn-model-1',
+    });
     useAgentChatStore.setState({
       activeThreadId: null,
       draftRequestedModel: 'gpt-5-codex',
@@ -414,6 +418,13 @@ describe('useDesktopCliAgentChat transport selection', () => {
           runtimeKey: 'local/codex-cli',
         }),
       ),
+    );
+    // Draft model stays intact until the server thread update confirms persistence.
+    await waitFor(() =>
+      expect(useAgentChatStore.getState().activeThreadId).toBe('thread-1'),
+    );
+    expect(useAgentChatStore.getState().draftRequestedModel).toBe(
+      'gpt-5-codex',
     );
     window.localStorage.removeItem('genfeed:desktop:preferred-runtime');
   });

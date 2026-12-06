@@ -93,7 +93,6 @@ function findOptionByKinds(
 function selectAllow(
   options: readonly AcpPermissionOption[],
   preferredOptionId?: string,
-  allowAlwaysFallback = true,
 ): AcpRequestPermissionResult {
   if (preferredOptionId) {
     const exact = options.find(
@@ -103,15 +102,12 @@ function selectAllow(
       exact &&
       exact.kind !== 'reject_once' &&
       exact.kind !== 'reject_always' &&
-      (allowAlwaysFallback || exact.kind !== 'allow_always');
+      exact.kind !== 'allow_always';
     if (isAllowedKind) {
       return { outcome: { optionId: exact.optionId, outcome: 'selected' } };
     }
   }
-  const allow = findOptionByKinds(
-    options,
-    allowAlwaysFallback ? ['allow_once', 'allow_always'] : ['allow_once'],
-  );
+  const allow = findOptionByKinds(options, ['allow_once']);
   if (allow) {
     return { outcome: { optionId: allow.optionId, outcome: 'selected' } };
   }
@@ -439,7 +435,7 @@ export class AcpPermissionBroker {
     // Keep Desktop's workspace broker as the policy authority: never hand the
     // child agent a global `allow_always` option, and only store a workspace
     // grant when the current request actually selected an eligible allow option.
-    const result = selectAllow(entry.options, response.optionId, false);
+    const result = selectAllow(entry.options, response.optionId);
     if (
       response.decision === 'allow-always-workspace' &&
       entry.workspaceAllowKey &&

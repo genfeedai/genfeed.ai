@@ -215,6 +215,7 @@ function buildBinaryNotFoundFailure(
 
 interface AcpTurnState {
   accumulatedText: string;
+  emittedOutputKeys: Set<string>;
   mcpOutputs: IDesktopCliAgentMcpOutput[];
   pooledSession: AcpPooledSession | null;
   resolvedModel?: string;
@@ -315,6 +316,8 @@ function applyAcpToolCallUpdate(
         ? 'failed'
         : existing.status;
 
+  const wasTerminal =
+    existing.status === 'completed' || existing.status === 'failed';
   const rawOutput = update.rawOutput ?? update.content;
   const outputSummary = context.redactSecrets(summarizeValue(rawOutput));
   const updated: IDesktopCliAgentToolCall = {
@@ -332,12 +335,19 @@ function applyAcpToolCallUpdate(
   state.toolCallsById.set(toolCallId, updated);
 
   if (nextStatus === 'completed') {
-    state.mcpOutputs.push(
-      ...extractMcpOutputsFromToolResult(updated.name, rawOutput),
-    );
+    for (const output of extractMcpOutputsFromToolResult(
+      updated.name,
+      rawOutput,
+    )) {
+      const outputKey = `${toolCallId}:${output.kind}:${output.url ?? JSON.stringify(output)}`;
+      if (!state.emittedOutputKeys.has(outputKey)) {
+        state.emittedOutputKeys.add(outputKey);
+        state.mcpOutputs.push(output);
+      }
+    }
   }
 
-  if (nextStatus === 'completed' || nextStatus === 'failed') {
+  if (!wasTerminal && (nextStatus === 'completed' || nextStatus === 'failed')) {
     context.emit({ toolCall: updated, type: 'tool-call-finished' });
   }
 }
@@ -413,7 +423,7 @@ async function configureAcpSession(
   if (request.model && request.model !== pooledSession.modelId) {
     if (pooledSession.modelSource === 'config_option') {
       await pooledSession.client.setConfigOption({
-        configId: 'model',
+        configId: pooledSession.modelConfigId ?? 'model',
         sessionId: pooledSession.sessionId,
         value: request.model,
       });
@@ -470,6 +480,7 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
     const command = runtime.acpCommand;
     const state: AcpTurnState = {
       accumulatedText: '',
+      emittedOutputKeys: new Set(),
       mcpOutputs: [],
       pooledSession: null,
       stopReason: null,
@@ -515,6 +526,7 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
       const effectiveCwd = context.activeWorkspaceRoot ?? context.workspaceDir;
 
       const acquired = await this.sessionManager.acquireSession({
+        baseSystemPrompt: context.systemPrompt,
         environment: context.environment,
         isCancelled: () => state.stopReason !== null || context.isCancelled(),
         killProcessTree: context.killProcessTree,
@@ -576,10 +588,12 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
       const supportsAntigravitySystemPromptAppend =
         pooledSession.agentCapabilities?._meta?.antigravity?.systemPrompt
           ?.append === true;
+      // Only skip prepending the full system prompt when the provider received
+      // the current prompt via Antigravity append or an already-verified warm
+      // session with a matching promptSignature (never on a cold resume where
+      // the thread's brand may have changed since the session was created).
       const shouldSkipSystemPrompt =
-        supportsAntigravitySystemPromptAppend ||
-        acquired.isReused ||
-        pooledSession.wasResumed;
+        supportsAntigravitySystemPromptAppend || acquired.isReused;
       const promptPrefix = shouldSkipSystemPrompt
         ? pageContextPrompt
         : combinedSystemPrompt;
@@ -598,10 +612,10 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
         context.emit({ type: 'usage', usage: state.resolvedUsage });
       }
 
-      if (state.stopReason) {
+      if (state.stopReason || promptResult?.stopReason === 'cancelled') {
         return buildAcpOutcome(
           state,
-          buildAcpStopFailure(state.stopReason, runtime.label),
+          buildAcpStopFailure(state.stopReason ?? 'cancelled', runtime.label),
         );
       }
 

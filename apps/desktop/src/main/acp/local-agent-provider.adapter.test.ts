@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PassThrough } from 'node:stream';
+import { PassThrough, Writable } from 'node:stream';
 import { AGENT_EXTERNAL_RUNTIME_KEYS } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import type {
   IDesktopCliAgentTurnEvent,
@@ -480,40 +480,8 @@ describe('ACP provider adapter integration', () => {
     expect(promptBlock).toContain('Continue our campaign');
   });
 
-  it('upgrades Claude Code automatically to claude-agent-acp when that ACP binary is available', async () => {
-    const fake = createFakeAcpServer((message, send) => {
-      if (message.method === 'initialize') {
-        send({
-          id: message.id,
-          jsonrpc: '2.0',
-          result: { agentCapabilities: {}, protocolVersion: 1 },
-        });
-      } else if (message.method === 'session/new') {
-        send({
-          id: message.id,
-          jsonrpc: '2.0',
-          result: { sessionId: 'claude-acp-session' },
-        });
-      } else if (message.method === 'session/prompt') {
-        send({
-          jsonrpc: '2.0',
-          method: 'session/update',
-          params: {
-            sessionId: 'claude-acp-session',
-            update: {
-              content: { text: 'Hello from Claude ACP', type: 'text' },
-              sessionUpdate: 'agent_message_chunk',
-            },
-          },
-        });
-        send({
-          id: message.id,
-          jsonrpc: '2.0',
-          result: { stopReason: 'end_turn' },
-        });
-      }
-    });
-
+  it('keeps no-folder Claude Code turns on the restricted stream path even when claude-agent-acp is installed', async () => {
+    const spawns: Array<{ args: string[]; command: string }> = [];
     const service = new DesktopCliAgentRuntimeService({
       cloud,
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
@@ -522,7 +490,39 @@ describe('ACP provider adapter integration', () => {
       killProcessTree: (child) => {
         child.kill();
       },
-      spawnProcess: fake.spawnProcess,
+      spawnProcess: (command, args) => {
+        spawns.push({ args, command });
+        const emitter = new EventEmitter();
+        const stdout = new PassThrough();
+        const stderr = new PassThrough();
+        const stdin = new Writable({
+          write(_chunk, _enc, cb) {
+            cb();
+          },
+        });
+        const child = Object.assign(emitter, {
+          exitCode: null as number | null,
+          kill: () => true,
+          pid: 9010,
+          signalCode: null,
+          stderr,
+          stdin,
+          stdout,
+        }) as unknown as ChildProcess;
+        setImmediate(() => {
+          stdout.write(
+            `${JSON.stringify({
+              result: 'Hello from restricted Claude stream',
+              session_id: 'claude-stream-session',
+              type: 'result',
+            })}\n`,
+          );
+          stdout.end();
+          stderr.end();
+          emitter.emit('close', 0, null);
+        });
+        return child;
+      },
       workDir,
     });
 
@@ -532,19 +532,20 @@ describe('ACP provider adapter integration', () => {
         brandId: 'brand-1',
         prompt: 'Hi Claude',
         runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI,
-        turnId: 'turn-cl-acp1',
+        turnId: 'turn-cl-stream1',
       },
       collector.emit,
     );
 
     const terminal = await collector.waitFor(isTerminalEvent);
     expect(terminal.event).toMatchObject({
-      sessionId: 'claude-acp-session',
-      text: 'Hello from Claude ACP',
+      sessionId: 'claude-stream-session',
+      text: 'Hello from restricted Claude stream',
       type: 'completed',
     });
-    expect(fake.spawns[0].command).toBe('claude-agent-acp');
-    expect(fake.spawns[0].args).toEqual([]);
+    expect(spawns[0].command).toBe('claude');
+    expect(spawns[0].args).toContain('--tools');
+    expect(spawns[0].args[spawns[0].args.indexOf('--tools') + 1]).toBe('');
   });
 
   it('sends session/cancel and reports cancelled when cancelTurn is called during an active ACP turn', async () => {
@@ -807,5 +808,149 @@ describe('ACP provider adapter integration', () => {
     expect(
       fake.spawns[1].receivedRpc.some((rpc) => rpc.method === 'session/prompt'),
     ).toBe(false);
+  });
+
+  it('preserves custom model configId, deduplicates post-completion tool updates, and maps provider stopReason=cancelled', async () => {
+    let promptCount = 0;
+    const fake = createFakeAcpServer((message, send) => {
+      if (message.method === 'initialize') {
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: { agentCapabilities: {}, protocolVersion: 1 },
+        });
+      } else if (message.method === 'session/new') {
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: {
+            configOptions: [
+              {
+                category: 'model',
+                currentValue: 'flash',
+                id: 'model-choice',
+                name: 'Model',
+                options: [
+                  { name: 'Flash', value: 'flash' },
+                  { name: 'Pro', value: 'pro' },
+                ],
+              },
+            ],
+            sessionId: 'custom-model-sess',
+          },
+        });
+      } else if (message.method === 'session/set_config_option') {
+        send({ id: message.id, jsonrpc: '2.0', result: {} });
+      } else if (message.method === 'session/prompt') {
+        promptCount += 1;
+        if (promptCount === 1) {
+          send({
+            jsonrpc: '2.0',
+            method: 'session/update',
+            params: {
+              sessionId: 'custom-model-sess',
+              update: {
+                sessionUpdate: 'tool_call',
+                status: 'in_progress',
+                title: 'mcp__genfeed__generate_media',
+                toolCallId: 'tc-dup-1',
+              },
+            },
+          });
+          send({
+            jsonrpc: '2.0',
+            method: 'session/update',
+            params: {
+              sessionId: 'custom-model-sess',
+              update: {
+                rawOutput: { imageUrl: 'https://cdn.example.com/a.png' },
+                sessionUpdate: 'tool_call_update',
+                status: 'completed',
+                toolCallId: 'tc-dup-1',
+              },
+            },
+          });
+          // Follow-up metadata update without status must not re-emit tool-call-finished or duplicate output.
+          send({
+            jsonrpc: '2.0',
+            method: 'session/update',
+            params: {
+              sessionId: 'custom-model-sess',
+              update: {
+                rawOutput: { imageUrl: 'https://cdn.example.com/a.png' },
+                sessionUpdate: 'tool_call_update',
+                toolCallId: 'tc-dup-1',
+              },
+            },
+          });
+          send({
+            id: message.id,
+            jsonrpc: '2.0',
+            result: { stopReason: 'end_turn' },
+          });
+          return;
+        }
+        send({
+          id: message.id,
+          jsonrpc: '2.0',
+          result: { stopReason: 'cancelled' },
+        });
+      }
+    });
+
+    const service = new DesktopCliAgentRuntimeService({
+      cloud,
+      getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
+      getSessionToken: () => 'gf_test_token_12345',
+      killProcessTree: (child) => {
+        child.kill();
+      },
+      spawnProcess: fake.spawnProcess,
+      workDir,
+    });
+
+    const collector1 = createEventCollector();
+    await service.startTurn(
+      {
+        brandId: 'brand-1',
+        model: 'pro',
+        prompt: 'Generate cover',
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+        turnId: 'turn-dup-0001',
+      },
+      collector1.emit,
+    );
+    const terminal1 = await collector1.waitFor(isTerminalEvent);
+    expect(terminal1.event.type).toBe('completed');
+    expect(
+      fake.spawns[0].receivedRpc.some(
+        (rpc) =>
+          rpc.method === 'session/set_config_option' &&
+          (rpc.params as { configId?: string; value?: string })?.configId ===
+            'model-choice' &&
+          (rpc.params as { value?: string })?.value === 'pro',
+      ),
+    ).toBe(true);
+    const finishedToolEvents = collector1.events.filter(
+      (entry) => entry.event.type === 'tool-call-finished',
+    );
+    expect(finishedToolEvents).toHaveLength(1);
+
+    // Second turn: provider returns stopReason='cancelled' without Desktop cancel.
+    const collector2 = createEventCollector();
+    await service.startTurn(
+      {
+        brandId: 'brand-1',
+        prompt: 'Will be cancelled by provider',
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+        turnId: 'turn-dup-0002',
+      },
+      collector2.emit,
+    );
+    const terminal2 = await collector2.waitFor(isTerminalEvent);
+    expect(terminal2.event).toMatchObject({
+      code: 'cancelled',
+      type: 'error',
+    });
   });
 });

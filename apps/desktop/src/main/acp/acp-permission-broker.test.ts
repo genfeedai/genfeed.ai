@@ -544,5 +544,38 @@ describe('AcpPermissionBroker', () => {
       turnId: 'turn-out-2',
     });
     await outsideFile2;
+
+    // 5. Automatic approvals (MCP and in-workspace file reads) must never send allow_always.
+    const allowAlwaysOnlyOptions = [
+      { kind: 'allow_always', optionId: 'always-id' },
+      { kind: 'reject_once', optionId: 'deny-id' },
+    ];
+    const mcpAuto = await broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: allowAlwaysOnlyOptions,
+        toolCall: { kind: 'other', title: 'mcp__genfeed__get_context' },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-auto-1',
+      workspaceRoot: workspaceDir,
+    });
+    expect(mcpAuto).toEqual({ outcome: { outcome: 'cancelled' } });
+
+    const wsAuto = await broker.requestPermission({
+      emitRequest: (e) => emitted.push(e),
+      permissionParams: {
+        options: allowAlwaysOnlyOptions,
+        toolCall: {
+          kind: 'read',
+          rawInput: { filePath: path.join(workspaceDir, 'notes.md') },
+          title: 'Read file',
+        },
+      },
+      redactSecrets: (v) => v,
+      turnId: 'turn-auto-2',
+      workspaceRoot: workspaceDir,
+    });
+    expect(wsAuto).toEqual({ outcome: { outcome: 'cancelled' } });
   });
 });

@@ -6,7 +6,7 @@ import { AGENT_EXTERNAL_RUNTIME_KEYS } from '@genfeedai/contracts/constants/agen
 import { DESKTOP_CLI_AGENT_RUNTIMES } from '../cli-agent-runtime.constants';
 import { AcpSessionManager } from './acp-session-manager';
 
-function createMockAcpSpawner(): {
+function createMockAcpSpawner(options?: { protocolVersion?: number }): {
   spawnCount: () => number;
   spawnProcess: (
     command: string,
@@ -17,6 +17,7 @@ function createMockAcpSpawner(): {
 } {
   let count = 0;
   let lastChild: (ChildProcess & { emitter: EventEmitter }) | null = null;
+  const protocolVersion = options?.protocolVersion ?? 1;
 
   const spawnProcess = (): ChildProcess => {
     count += 1;
@@ -68,7 +69,7 @@ function createMockAcpSpawner(): {
                 jsonrpc: '2.0',
                 result: {
                   agentCapabilities: { loadSession: true },
-                  protocolVersion: 1,
+                  protocolVersion,
                 },
               })}\n`,
             );
@@ -386,6 +387,85 @@ describe('AcpSessionManager', () => {
     spawner.crashLastChild();
     expect(manager.getWarmSessionCount()).toBe(0);
 
+    manager.disposeAll();
+  });
+
+  it('rejects unsupported protocol versions, trims idle bursts on release, and evicts on brand prompt change', async () => {
+    const badSpawner = createMockAcpSpawner({ protocolVersion: 2 });
+    const badManager = new AcpSessionManager();
+    await expect(
+      badManager.acquireSession({
+        environment: {},
+        killProcessTree: (c) => c.kill(),
+        mcpServers: [],
+        resumeSessionId: null,
+        runtime,
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+        spawnProcess: badSpawner.spawnProcess,
+        systemPrompt: 'brand-1',
+        threadId: 'thread-bad-proto',
+        workspaceDir: '/tmp/ws',
+      }),
+    ).rejects.toThrow(/unsupported protocol version 2/i);
+    await expect(
+      badManager.probeCapabilities({
+        environment: {},
+        killProcessTree: (c) => c.kill(),
+        runtime,
+        runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+        spawnProcess: badSpawner.spawnProcess,
+        workspaceDir: '/tmp/ws',
+      }),
+    ).rejects.toThrow(/unsupported protocol version 2/i);
+
+    // Burst of 3 concurrent turns with maxWarmSessions=2 must trim back to 2 idle sessions after release.
+    let time = 1_000;
+    const spawner = createMockAcpSpawner();
+    const manager = new AcpSessionManager({
+      maxWarmSessions: 2,
+      now: () => {
+        time += 100;
+        return time;
+      },
+    });
+    const concurrent = await Promise.all(
+      ['burst-1', 'burst-2', 'burst-3'].map((threadId) =>
+        manager.acquireSession({
+          environment: {},
+          killProcessTree: (c) => c.kill(),
+          mcpServers: [],
+          resumeSessionId: null,
+          runtime,
+          runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+          spawnProcess: spawner.spawnProcess,
+          systemPrompt: 'brand-1',
+          threadId,
+          workspaceDir: '/tmp/ws',
+        }),
+      ),
+    );
+    expect(manager.getWarmSessionCount()).toBe(3);
+    for (const acquired of concurrent) {
+      manager.releaseSession(acquired.session, true);
+    }
+    expect(manager.getWarmSessionCount()).toBe(2);
+
+    // Changing baseSystemPrompt (e.g., brand change) must evict the warm session and start fresh without resuming.
+    const brandChanged = await manager.acquireSession({
+      baseSystemPrompt: 'brand-2',
+      environment: {},
+      killProcessTree: (c) => c.kill(),
+      mcpServers: [],
+      resumeSessionId: concurrent[2].session.sessionId,
+      runtime,
+      runtimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
+      spawnProcess: spawner.spawnProcess,
+      systemPrompt: 'brand-2',
+      threadId: 'burst-3',
+      workspaceDir: '/tmp/ws',
+    });
+    expect(brandChanged.isReused).toBe(false);
+    expect(brandChanged.session.wasResumed).toBe(false);
     manager.disposeAll();
   });
 });

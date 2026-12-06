@@ -7,6 +7,7 @@ import {
   AcpRpcError,
   AcpStdioClient,
   decideAcpPermission,
+  MAX_ACP_STDOUT_FRAME_BYTES,
 } from './acp-stdio-client';
 
 function createMockChild(): {
@@ -256,5 +257,34 @@ describe('AcpStdioClient', () => {
     );
 
     await expect(promptPromise).rejects.toBeInstanceOf(AcpProcessError);
+  });
+
+  it('cancels Genfeed MCP calls when only allow_always is offered and fails oversized stdout frames', async () => {
+    expect(
+      decideAcpPermission({
+        options: [
+          { kind: 'allow_always', optionId: 'always-1' },
+          { kind: 'reject_once', optionId: 'deny-1' },
+        ],
+        toolCall: { kind: 'other', title: 'mcp__genfeed__get_context' },
+      }),
+    ).toEqual({ outcome: { outcome: 'cancelled' } });
+
+    const mock = createMockChild();
+    const client = new AcpStdioClient({ child: mock.child });
+    const pending = client.initialize();
+    await mock.waitForStdinLine(0);
+
+    // Emit an incomplete line exceeding MAX_ACP_STDOUT_FRAME_BYTES.
+    const chunk = 'x'.repeat(1024 * 1024);
+    for (
+      let i = 0;
+      i <= Math.ceil(MAX_ACP_STDOUT_FRAME_BYTES / chunk.length);
+      i += 1
+    ) {
+      mock.child.stdout?.emit('data', chunk);
+    }
+
+    await expect(pending).rejects.toBeInstanceOf(AcpProcessError);
   });
 });
