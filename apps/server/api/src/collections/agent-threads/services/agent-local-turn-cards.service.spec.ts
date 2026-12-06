@@ -51,18 +51,48 @@ describe('AgentLocalTurnCardsService without a Redis connection', () => {
 });
 
 describe('AgentLocalTurnCardsService with Redis', () => {
-  it('stores each card in one list that expires', async () => {
+  /** A client whose transaction applies its commands in order, like Redis does. */
+  function redisClient(execResult?: () => Promise<unknown>) {
     const lists = new Map<string, string[]>();
+    const expiries = new Map<string, number>();
     const client = {
       del: vi.fn(async (key: string) => lists.delete(key)),
-      expire: vi.fn(),
       lrange: vi.fn(async (key: string) => lists.get(key) ?? []),
-      ltrim: vi.fn(),
-      rpush: vi.fn(async (key: string, ...values: string[]) => {
-        lists.set(key, [...(lists.get(key) ?? []), ...values]);
-        return values.length;
+      multi: vi.fn(() => {
+        const queued: Array<() => void> = [];
+        const transaction = {
+          exec: vi.fn(async () => {
+            if (execResult) {
+              return execResult();
+            }
+            for (const run of queued) run();
+            return queued.map(() => [null, 'OK']);
+          }),
+          expire: (key: string, seconds: number) => {
+            queued.push(() => expiries.set(key, seconds));
+            return transaction;
+          },
+          ltrim: (key: string, start: number, stop: number) => {
+            queued.push(() =>
+              lists.set(key, (lists.get(key) ?? []).slice(start, stop + 1)),
+            );
+            return transaction;
+          },
+          rpush: (key: string, ...values: string[]) => {
+            queued.push(() =>
+              lists.set(key, [...(lists.get(key) ?? []), ...values]),
+            );
+            return transaction;
+          },
+        };
+        return transaction;
       }),
     };
+    return { client, expiries, lists };
+  }
+
+  it('writes, trims and expires each list in one transaction', async () => {
+    const { client, expiries } = redisClient();
     const service = new AgentLocalTurnCardsService(
       { getPublisher: () => client } as unknown as RedisService,
       logger,
@@ -70,21 +100,52 @@ describe('AgentLocalTurnCardsService with Redis', () => {
 
     await service.append('thread-1', 'turn-1', [card('a'), card('b')]);
 
+    expect(client.multi).toHaveBeenCalledTimes(1);
+    expect(expiries.get('agent:local-turn-cards:thread-1:turn-1')).toBe(
+      6 * 60 * 60,
+    );
     expect((await service.list('thread-1', 'turn-1')).map((c) => c.id)).toEqual(
       ['a', 'b'],
-    );
-    expect(client.expire).toHaveBeenCalledWith(
-      'agent:local-turn-cards:thread-1:turn-1',
-      expect.any(Number),
     );
     await service.clear('thread-1', 'turn-1');
     expect(await service.list('thread-1', 'turn-1')).toEqual([]);
   });
 
+  it('keeps nothing and logs when the transaction was not committed', async () => {
+    const { client, lists } = redisClient(async () => null);
+    const error = vi.fn();
+    const service = new AgentLocalTurnCardsService(
+      { getPublisher: () => client } as unknown as RedisService,
+      { error } as unknown as LoggerService,
+    );
+
+    await expect(
+      service.append('thread-1', 'turn-1', [card('a')]),
+    ).resolves.toBeUndefined();
+
+    expect(lists.size).toBe(0);
+    expect(error).toHaveBeenCalled();
+  });
+
+  it('logs a command of the transaction that failed', async () => {
+    const { client } = redisClient(async () => [[new Error('OOM'), null]]);
+    const error = vi.fn();
+    const service = new AgentLocalTurnCardsService(
+      { getPublisher: () => client } as unknown as RedisService,
+      { error } as unknown as LoggerService,
+    );
+
+    await service.append('thread-1', 'turn-1', [card('a')]);
+
+    expect(error).toHaveBeenCalled();
+  });
+
   it('answers with no cards, and does not throw, when Redis fails', async () => {
     const client = {
       lrange: vi.fn().mockRejectedValue(new Error('down')),
-      rpush: vi.fn().mockRejectedValue(new Error('down')),
+      multi: vi.fn(() => {
+        throw new Error('down');
+      }),
     };
     const service = new AgentLocalTurnCardsService(
       { getPublisher: () => client } as unknown as RedisService,
@@ -95,5 +156,24 @@ describe('AgentLocalTurnCardsService with Redis', () => {
       service.append('thread-1', 'turn-1', [card('a')]),
     ).resolves.toBeUndefined();
     expect(await service.list('thread-1', 'turn-1')).toEqual([]);
+  });
+
+  it('hides a card of another brand from a reader limited to some brands', async () => {
+    const { client } = redisClient();
+    const service = new AgentLocalTurnCardsService(
+      { getPublisher: () => client } as unknown as RedisService,
+      logger,
+    );
+
+    await service.append('thread-1', 'turn-1', [card('a')], 'brand-a');
+    await service.append('thread-1', 'turn-1', [card('b')], 'brand-b');
+    await service.append('thread-1', 'turn-1', [card('c')]);
+
+    expect(
+      (await service.list('thread-1', 'turn-1', ['brand-a'])).map((c) => c.id),
+    ).toEqual(['a', 'c']);
+    expect((await service.list('thread-1', 'turn-1')).map((c) => c.id)).toEqual(
+      ['a', 'b', 'c'],
+    );
   });
 });

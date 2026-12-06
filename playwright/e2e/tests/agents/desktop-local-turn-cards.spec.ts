@@ -7,15 +7,22 @@ const THREAD_ID = 'local-turn-cards-e2e';
 const now = '2026-12-06T14:00:00.000Z';
 
 const CARD = {
-  ctas: [
-    {
-      action: 'send_prompt',
-      label: 'Make variations',
-      payload: { prompt: 'Make three variations of this image.' },
-    },
-  ],
   description: 'Saved with the turn that ran on the local CLI.',
   id: 'local-turn-card-1',
+  nextSteps: [
+    {
+      ctas: [
+        {
+          action: 'send_prompt',
+          label: 'Make variations',
+          payload: { prompt: 'Make three variations of this image.' },
+        },
+      ],
+      description: 'Three takes on the same image.',
+      id: 'variations',
+      title: 'Make variations',
+    },
+  ],
   title: 'Pick the next step',
   type: 'next_steps_card',
 };
@@ -172,8 +179,10 @@ test.describe('Cards on a local runtime turn', () => {
       page.getByText('Here is the image. Pick what to do with it.'),
     ).toBeVisible();
     await expect(page.getByText(CARD.title)).toBeVisible();
+    // A conversation step shows its title and a "Start" button.
     await expect(
-      page.getByRole('button', { name: 'Make variations' }),
+      page.getByText('Three takes on the same image.'),
     ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
   });
 });

@@ -30,8 +30,15 @@ export class AgentLocalTurnService {
     private readonly publisher: AgentStreamPublisherService,
   ) {}
 
-  /** Only the thread's owner saves a local turn, so only the owner may add to it. */
-  async assertOwner(user: User, ref: AgentLocalTurnRef): Promise<void> {
+  /**
+   * Only the thread's owner saves a local turn, so only the owner may add to
+   * it. Answers with the brands the caller may read, `undefined` for every
+   * brand, the same reach the thread's own messages are read with.
+   */
+  async assertOwner(
+    user: User,
+    ref: AgentLocalTurnRef,
+  ): Promise<string[] | undefined> {
     const access = await this.threadAccess.assertAccess(
       buildAgentThreadActor(user, ref.organizationId, ref.userId),
       ref.threadId,
@@ -42,15 +49,27 @@ export class AgentLocalTurnService {
         'Only the owner of a thread can run a local turn in it.',
       );
     }
+    return access.historyBrandIds;
   }
 
-  keep(ref: AgentLocalTurnRef, uiActions: readonly AgentUiAction[]) {
-    return this.cards.append(ref.threadId, ref.turnId, uiActions);
+  /** Keeps the cards with the brand the tool ran under, when it named one. */
+  keep(
+    ref: AgentLocalTurnRef,
+    uiActions: readonly AgentUiAction[],
+    brandId?: string,
+  ) {
+    return this.cards.append(ref.threadId, ref.turnId, uiActions, brandId);
   }
 
-  /** The kept cards with their media authorized for the member. Owner checked by the caller. */
-  async read(ref: AgentLocalTurnRef): Promise<AgentUiAction[]> {
-    const uiActions = await this.cards.list(ref.threadId, ref.turnId);
+  /**
+   * The kept cards the caller's brand reach allows, with their media
+   * authorized for the member. Owner checked by the caller.
+   */
+  async read(
+    ref: AgentLocalTurnRef,
+    brandIds?: readonly string[],
+  ): Promise<AgentUiAction[]> {
+    const uiActions = await this.cards.list(ref.threadId, ref.turnId, brandIds);
     if (uiActions.length === 0) {
       return uiActions;
     }

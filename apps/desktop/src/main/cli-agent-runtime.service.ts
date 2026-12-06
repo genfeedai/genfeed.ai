@@ -37,6 +37,7 @@ import {
 } from './cli-agent-page-context.util';
 import {
   buildDesktopCliAgentSystemPrompt,
+  DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS,
   DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS,
   DESKTOP_CLI_AGENT_KILL_GRACE_MS,
   DESKTOP_CLI_AGENT_MAX_PROMPT_LENGTH,
@@ -108,6 +109,8 @@ export interface DesktopCliAgentRuntimeServiceOptions {
   now?: () => Date;
   spawnProcess?: DesktopCliAgentSpawn;
   turnTimeoutMs?: number;
+  /** How long the last read of the kept cards may hold up saving the reply. */
+  cardsFinalReadBudgetMs?: number;
   /** Private directory under the Electron userData dir. */
   workDir: string;
 }
@@ -122,6 +125,10 @@ interface PendingCliTurn {
 interface ActiveCliTurn {
   /** Reads of the kept cards run one after another, so the list only grows. */
   cardsRead: Promise<void>;
+  /** A read is queued behind the running one: it will see everything kept so far. */
+  isCardsReadQueued: boolean;
+  /** The last read of the kept cards succeeded. */
+  isCardsReadOk: boolean;
   /** Cards the renderer already has. */
   cardsSent: number;
   child: ChildProcess;
@@ -294,6 +301,7 @@ function toPersistedToolCall(
 export class DesktopCliAgentRuntimeService {
   private readonly turns = new Map<string, ActiveCliTurn>();
   private readonly pendingTurns = new Map<string, PendingCliTurn>();
+  private readonly cardsFinalReadBudgetMs: number;
   private readonly idleTimeoutMs: number;
   private readonly killProcessTree: (child: ChildProcess) => void;
   private readonly maxConcurrentTurns: number;
@@ -305,6 +313,9 @@ export class DesktopCliAgentRuntimeService {
   private workspaceDirPrepared = false;
 
   constructor(private readonly options: DesktopCliAgentRuntimeServiceOptions) {
+    this.cardsFinalReadBudgetMs =
+      options.cardsFinalReadBudgetMs ??
+      DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS;
     this.idleTimeoutMs =
       options.idleTimeoutMs ?? DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS;
     this.killProcessTree = options.killProcessTree ?? killDesktopCliProcessTree;
@@ -537,6 +548,8 @@ export class DesktopCliAgentRuntimeService {
     const turn: ActiveCliTurn = {
       cardsRead: Promise.resolve(),
       cardsSent: 0,
+      isCardsReadOk: true,
+      isCardsReadQueued: false,
       child,
       emit: params.emit,
       idleTimer: null,
@@ -664,9 +677,52 @@ export class DesktopCliAgentRuntimeService {
     }
   }
 
+  /**
+   * Reads of the kept cards run one after another. A read already waiting
+   * behind the running one will see everything kept so far, so a burst of
+   * finished tools queues one read, not one each.
+   */
   private queueCardsRead(turn: ActiveCliTurn): Promise<void> {
-    turn.cardsRead = turn.cardsRead.then(() => this.readCards(turn));
+    if (turn.isCardsReadQueued) {
+      return turn.cardsRead;
+    }
+    turn.isCardsReadQueued = true;
+    turn.cardsRead = turn.cardsRead.then(() => {
+      turn.isCardsReadQueued = false;
+      return this.readCards(turn);
+    });
     return turn.cardsRead;
+  }
+
+  /**
+   * The last read before the reply is saved, which clears the kept cards. A
+   * failed read is tried once more, and the whole wait is bounded so a stalled
+   * cards endpoint never holds the turn or its Stop button.
+   */
+  private async readFinalCards(turn: ActiveCliTurn): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const budget = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, this.cardsFinalReadBudgetMs);
+    });
+    let isDrained = false;
+    const drain = (async () => {
+      await this.queueCardsRead(turn);
+      if (!turn.isCardsReadOk) {
+        await this.queueCardsRead(turn);
+      }
+      isDrained = true;
+    })();
+    try {
+      await Promise.race([drain, budget]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (!isDrained || !turn.isCardsReadOk) {
+      this.options.log?.(
+        'error',
+        `cli agent turn cards may be missing from the live view thread=${turn.threadId}; they are saved with the reply`,
+      );
+    }
   }
 
   private async readCards(turn: ActiveCliTurn): Promise<void> {
@@ -675,11 +731,13 @@ export class DesktopCliAgentRuntimeService {
         turn.threadId,
         turn.request.turnId,
       );
+      turn.isCardsReadOk = true;
       if (uiActions.length > turn.cardsSent) {
         turn.cardsSent = uiActions.length;
         turn.emit({ type: 'cards', uiActions });
       }
     } catch (error) {
+      turn.isCardsReadOk = false;
       // The cards are saved with the reply either way; a missed live read
       // only delays them.
       this.options.log?.(
@@ -733,7 +791,7 @@ export class DesktopCliAgentRuntimeService {
 
     // Saving the reply takes the kept cards with it, so read them one last
     // time before.
-    await this.queueCardsRead(turn);
+    await this.readFinalCards(turn);
 
     try {
       await this.options.cloud.appendExternalAgentTurn(turn.threadId, {

@@ -359,6 +359,128 @@ describe('DesktopCliAgentRuntimeService', () => {
     expect(logs.join('\n')).toContain('cards could not be read');
   });
 
+  const finishedTool = (id: string) => [
+    {
+      type: 'assistant',
+      message: {
+        id: `m-${id}`,
+        content: [
+          {
+            type: 'tool_use',
+            id,
+            name: 'mcp__genfeed__get_posts',
+            input: {},
+          },
+        ],
+      },
+    },
+    {
+      type: 'user',
+      message: {
+        content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }],
+      },
+    },
+  ];
+
+  const success = {
+    type: 'result',
+    subtype: 'success',
+    is_error: false,
+    result: 'Done.',
+    session_id: 'sess-1',
+  };
+
+  it('reads the cards once for a burst of finished tools, not once for each', async () => {
+    let reads = 0;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    cloud.getLocalTurnCards = async () => {
+      reads += 1;
+      await gate;
+      return [];
+    };
+    const service = createService();
+
+    await service.startTurn(
+      {
+        prompt: 'Many tools',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cards-0003',
+      },
+      (event) => events.push(event),
+    );
+    for (let index = 0; index < 10; index += 1) {
+      child.emitLines(finishedTool(`t${index}`));
+    }
+    await waitFor(() => reads === 1);
+    release();
+    child.emitLines([success]);
+    child.close(0);
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+
+    // One read running, one waiting behind it that saw all ten, and the last one.
+    expect(reads).toBeLessThanOrEqual(3);
+    expect(appended).toHaveLength(1);
+  });
+
+  it('does not hold the reply back when the cards endpoint stalls', async () => {
+    cloud.getLocalTurnCards = () => new Promise(() => undefined);
+    const service = createService({ cardsFinalReadBudgetMs: 30 });
+
+    await service.startTurn(
+      {
+        prompt: 'Stalled cards',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cards-0004',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines(finishedTool('t1'));
+    child.emitLines([success]);
+    child.close(0);
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+
+    expect(appended).toHaveLength(1);
+    expect(logs.join('\n')).toContain('may be missing from the live view');
+  });
+
+  it('tries the last read of the cards once more when it fails', async () => {
+    const card = { id: 'card-1', title: 'Image', type: 'ingredient_card' };
+    let reads = 0;
+    cloud.getLocalTurnCards = async () => {
+      reads += 1;
+      if (reads === 1) {
+        throw new Error('Desktop cloud request failed: 503');
+      }
+      return [card] as never;
+    };
+    const service = createService();
+
+    await service.startTurn(
+      {
+        prompt: 'Retry cards',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-cards-0005',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([success]);
+    child.close(0);
+    await waitFor(() => events.some((item) => item.event.type === 'completed'));
+
+    expect(reads).toBe(2);
+    expect(
+      events.flatMap((item) =>
+        item.event.type === 'cards' ? [item.event.uiActions] : [],
+      ),
+    ).toEqual([[card]]);
+  });
+
   it('tells Claude which creative app and project is open, without saving it as the message', async () => {
     const service = createService();
 
