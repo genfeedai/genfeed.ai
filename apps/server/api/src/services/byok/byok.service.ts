@@ -4,6 +4,7 @@ import { OrganizationPaidAccessService } from '@api/common/subscriptions/organiz
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { encodeJwtToken } from '@api/helpers/utils/jwt/jwt.util';
 import type { ResolvedByokCredential } from '@api/services/byok/byok-credential-identity.interface';
+import { assertTierIncludesByok } from '@api/services/byok/byok-tier-entitlement.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { parseCrunEstimate } from '@api/services/integrations/crun/crun-response.schema';
 import { BflDirectClient } from '@api/services/integrations/direct-media/bfl/bfl-direct.client';
@@ -308,12 +309,11 @@ export class ByokService {
     }
 
     if (
-      await this.organizationPaidAccessService.isSubscriptionGatedStrict(orgId)
+      isByokBarredTier(settings.subscriptionTier) ||
+      (await this.organizationPaidAccessService.isSubscriptionGatedStrict(
+        orgId,
+      ))
     ) {
-      return undefined;
-    }
-
-    if (isByokBarredTier(settings.subscriptionTier)) {
       return undefined;
     }
 
@@ -357,11 +357,7 @@ export class ByokService {
     const settings = await this.organizationSettingsService.findOne({
       organizationId: orgId,
     });
-    if (isByokBarredTier(settings?.subscriptionTier)) {
-      throw new ForbiddenException(
-        'Bring-your-own-key is included from the Pro plan. Upgrade your plan to connect provider keys.',
-      );
-    }
+    assertTierIncludesByok(settings?.subscriptionTier);
   }
 
   /**

@@ -39,7 +39,11 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import StripeConstructor from 'stripe';
-import { isStripePriceId } from './stripe-price-id.util';
+import {
+  isStripePriceId,
+  OPTIONAL_TIER_PRICE_KEYS,
+  resolveConfiguredSubscriptionTier,
+} from './stripe-price-id.util';
 import { requireSoftwareSubscriptionItem } from './stripe-software-item.util';
 
 type StripeClient = InstanceType<typeof StripeConstructor>;
@@ -136,35 +140,21 @@ export class StripeService {
 
     await this.validateSubscriptionPriceForTier(scalePriceId, 'scale');
 
-    // Pro is optional until its Stripe price exists; once configured it must
-    // match the published contract like Scale does.
-    const proPriceId = this.configService.get(
-      'STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY',
-    );
-    if (proPriceId) {
-      if (!isStripePriceId(proPriceId)) {
+    // Pro and Creator are optional until their Stripe prices exist; once
+    // configured each must match the published contract like Scale does.
+    for (const [tier, key] of OPTIONAL_TIER_PRICE_KEYS) {
+      const priceId = this.configService.get(key);
+      if (!priceId) {
+        continue;
+      }
+      if (!isStripePriceId(priceId)) {
         this.loggerService.error(
           `${this.constructorName} production subscription price validation failed`,
-          { category: 'configuration', tier: 'pro' },
+          { category: 'configuration', tier },
         );
         throw new StripeBillingConfigurationError();
       }
-      await this.validateSubscriptionPriceForTier(proPriceId, 'pro');
-    }
-
-    // Creator is optional the same way: unset until its Stripe price exists.
-    const creatorPriceId = this.configService.get(
-      'STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY',
-    );
-    if (creatorPriceId) {
-      if (!isStripePriceId(creatorPriceId)) {
-        this.loggerService.error(
-          `${this.constructorName} production subscription price validation failed`,
-          { category: 'configuration', tier: 'creator' },
-        );
-        throw new StripeBillingConfigurationError();
-      }
-      await this.validateSubscriptionPriceForTier(creatorPriceId, 'creator');
+      await this.validateSubscriptionPriceForTier(priceId, tier);
     }
   }
 
@@ -225,30 +215,6 @@ export class StripeService {
 
   private isProductionCloud(): boolean {
     return isProductionCloudFromReader((key) => this.configService.get(key));
-  }
-
-  private resolveConfiguredSubscriptionTier(
-    stripePriceId: string,
-  ): SubscriptionPriceTier | null {
-    if (
-      stripePriceId ===
-      this.configService.get('STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY')
-    ) {
-      return 'scale';
-    }
-    const proPriceId = this.configService.get(
-      'STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY',
-    );
-    if (proPriceId && stripePriceId === proPriceId) {
-      return 'pro';
-    }
-    const creatorPriceId = this.configService.get(
-      'STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY',
-    );
-    if (creatorPriceId && stripePriceId === creatorPriceId) {
-      return 'creator';
-    }
-    return null;
   }
 
   /**
@@ -843,8 +809,10 @@ export class StripeService {
       let sessionConfig: StripeCheckoutSessionCreateParams;
 
       if (isSubscription) {
-        const configuredTier =
-          this.resolveConfiguredSubscriptionTier(stripePriceId);
+        const configuredTier = resolveConfiguredSubscriptionTier(
+          stripePriceId,
+          (key) => this.configService.get(key),
+        );
         if (configuredTier && this.isProductionCloud()) {
           await this.validateSubscriptionPriceForTier(
             stripePriceId,
