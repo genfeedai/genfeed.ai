@@ -1833,6 +1833,12 @@
         "description": "Genfeed Desktop sollte geöffnet sein und die Anmeldung abschließen. Falls es sich nicht geöffnet hat, kopieren Sie den Code unten und fügen Sie ihn in die App ein.",
         "title": "Desktop-App prüfen"
       },
+      "client": {
+        "cli": "Genfeed CLI",
+        "desktop": "Genfeed Desktop",
+        "label": "Anfragende App",
+        "returnsTo": "Leitet zurück zu {host}"
+      },
       "error": {
         "title": "Authentifizierung fehlgeschlagen",
         "unknown": "Ein unbekannter Fehler ist aufgetreten."
