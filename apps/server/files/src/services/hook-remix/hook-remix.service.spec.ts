@@ -134,7 +134,7 @@ describe('HookRemixService', () => {
     'https://169.254.169.254/latest/meta-data/',
     'http://localhost:3012/v1/files/job/1',
     'https://www.youtube.com.attacker.example/watch?v=x',
-    'https://user:pass@www.youtube.com/watch?v=x',
+    'https://user@www.youtube.com/watch?v=x',
     'file:///etc/passwd',
     'not a url',
   ])('refuses %s before downloading anything', async (youtubeUrl) => {

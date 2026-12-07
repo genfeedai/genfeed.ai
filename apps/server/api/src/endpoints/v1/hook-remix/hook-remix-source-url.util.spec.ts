@@ -20,7 +20,7 @@ describe('assertHookRemixSourceUrl', () => {
     'https://10.0.0.5/video.mp4',
     'https://www.youtube.com.attacker.example/watch?v=x',
     'https://www.youtube.com@attacker.example/watch?v=x',
-    'https://user:pass@www.youtube.com/watch?v=x',
+    'https://user@www.youtube.com/watch?v=x',
     'https://attacker.example/video.mp4',
     'file:///etc/passwd',
     'ftp://www.youtube.com/watch?v=x',
