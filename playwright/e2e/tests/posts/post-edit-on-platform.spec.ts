@@ -28,6 +28,10 @@ const youtubePost: PublishedPostMock = {
   id: 'post-youtube-edit',
   platform: 'youtube',
 };
+const slackPost: PublishedPostMock = {
+  id: 'post-slack-edit',
+  platform: 'slack',
+};
 const xPost: PublishedPostMock = { id: 'post-x-edit', platform: 'twitter' };
 
 test.describe('Post Detail — edit a published post on its network', () => {
@@ -169,6 +173,29 @@ test.describe('Post Detail — edit a published post on its network', () => {
       .toEqual([
         { description: '<p>New description</p>', label: 'New video title' },
       ]);
+  });
+
+  test('edits a Slack message text without a title field', async ({
+    authenticatedPage,
+  }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>Old Slack text</p>' };
+    await mockPublishedPost(authenticatedPage, slackPost, state, edits);
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(slackPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    await expect(section.getByLabel('Title')).toHaveCount(0);
+    await section.getByLabel('Post text').fill('Fixed Slack text');
+    await section.getByRole('button', { name: 'Update on Slack' }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([{ description: '<p>Fixed Slack text</p>' }]);
   });
 
   test('offers no edit on a network without an edit call', async ({

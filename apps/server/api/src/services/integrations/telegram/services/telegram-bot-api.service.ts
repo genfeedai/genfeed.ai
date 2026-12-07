@@ -26,6 +26,14 @@ export interface TelegramSendInput {
   text?: string;
 }
 
+export interface TelegramEditInput {
+  chatId: string;
+  /** The message carries a photo or video, so its text is a caption. */
+  hasMedia: boolean;
+  messageId: string;
+  text: string;
+}
+
 /**
  * What a failed Bot API call means, read from the HTTP status the API
  * returned and its `parameters.retry_after`, never from the description text
@@ -94,6 +102,28 @@ export class TelegramBotApiService {
   ): Promise<{ messageId: string }> {
     const message = await this.sendMessage(botToken, input);
     return { messageId: String(message.message_id) };
+  }
+
+  /**
+   * Replace the text of a message the bot sent: `editMessageText` for a text
+   * message, `editMessageCaption` for a photo or video.
+   */
+  async edit(botToken: string, input: TelegramEditInput): Promise<void> {
+    if (input.hasMedia) {
+      await this.call<TelegramMessage>(botToken, 'editMessageCaption', {
+        caption: input.text,
+        chat_id: input.chatId,
+        message_id: Number(input.messageId),
+        parse_mode: ParseMode.HTML,
+      });
+      return;
+    }
+    await this.call<TelegramMessage>(botToken, 'editMessageText', {
+      chat_id: input.chatId,
+      message_id: Number(input.messageId),
+      parse_mode: ParseMode.HTML,
+      text: input.text,
+    });
   }
 
   private sendMessage(

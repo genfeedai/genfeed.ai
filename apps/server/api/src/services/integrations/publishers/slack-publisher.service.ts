@@ -1,5 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { escapeChatMarkup } from '@api/services/integrations/_shared/chat-markup-escape.util';
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import { toChatPublishError } from '@api/services/integrations/publishers/chat-publish-error.util';
 import type {
@@ -19,14 +20,6 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { Injectable } from '@nestjs/common';
-
-/** Slack mrkdwn only needs these three characters written as entities. */
-function escapeSlackText(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-}
 
 @Traced()
 @Injectable()
@@ -63,7 +56,7 @@ export class SlackPublisherService extends BasePublisherService {
       throw new Error('Slack verification channel or token unavailable');
     }
     const botToken = EncryptionUtil.decrypt(context.credential.accessToken);
-    const text = escapeSlackText(
+    const text = escapeChatMarkup(
       this.sanitizeDescription(context.post.description),
     );
     const found = await verifyProviderPublish(
@@ -127,7 +120,7 @@ export class SlackPublisherService extends BasePublisherService {
       const message = await this.slackService.postMessage(botToken, {
         channelId,
         imageUrls: mediaInfo.mediaUrls,
-        text: escapeSlackText(this.sanitizeDescription(post.description)),
+        text: escapeChatMarkup(this.sanitizeDescription(post.description)),
       });
       const permalink = await this.slackService.getPermalink(
         botToken,

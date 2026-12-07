@@ -19,8 +19,11 @@ export const PLATFORMS_WITH_POST_EDIT: Readonly<
   Partial<Record<CredentialPlatform, PlatformPostEditCapability>>
 > = {
   [CredentialPlatform.DEV_TO]: { title: true },
+  [CredentialPlatform.DISCORD]: { title: false },
   [CredentialPlatform.LINKEDIN]: { title: false },
   [CredentialPlatform.MASTODON]: { title: false },
+  [CredentialPlatform.SLACK]: { title: false },
+  [CredentialPlatform.TELEGRAM]: { title: false },
   [CredentialPlatform.YOUTUBE]: { title: true },
 };
 

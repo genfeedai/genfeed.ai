@@ -1,12 +1,16 @@
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { escapeChatMarkup } from '@api/services/integrations/_shared/chat-markup-escape.util';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
+import { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
 import { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import {
   htmlToDevtoMarkdown,
   readDevtoAiDisclosureLevel,
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
+import { SlackService } from '@api/services/integrations/slack/services/slack.service';
+import { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
@@ -17,8 +21,10 @@ import {
   measurePlatformText,
   resolveChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts';
+import { readChannelSettingString } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { getPostEditCapability } from '@genfeedai/contracts/constants';
 import type { PostPlatformEditResult } from '@genfeedai/contracts/interfaces';
+import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -47,6 +53,8 @@ interface PostForPlatformEdit extends PostEditContent {
   brandId: string;
   credentialId: string | null;
   externalId: string | null;
+  /** The message carries a photo or video, so its text is a caption. */
+  hasMedia: boolean;
   id: string;
   platform: string | null;
   targetSettings: unknown;
@@ -55,10 +63,16 @@ interface PostForPlatformEdit extends PostEditContent {
 
 const PLATFORM_LABELS: Record<string, string> = {
   [CredentialPlatform.DEV_TO]: 'Dev.to',
+  [CredentialPlatform.DISCORD]: 'Discord',
   [CredentialPlatform.LINKEDIN]: 'LinkedIn',
   [CredentialPlatform.MASTODON]: 'Mastodon',
+  [CredentialPlatform.SLACK]: 'Slack',
+  [CredentialPlatform.TELEGRAM]: 'Telegram',
   [CredentialPlatform.YOUTUBE]: 'YouTube',
 };
+
+/** `<webhook id>/<webhook token>`, as stored when a channel is connected. */
+const DISCORD_WEBHOOK_PATH_PATTERN = /^\d+\/[\w-]+$/;
 
 /** The title an upload gets when the post has none; an edit keeps using it. */
 const YOUTUBE_DEFAULT_VIDEO_TITLE = 'Genfeed.ai Video';
@@ -80,6 +94,10 @@ export class PostPlatformEditService {
     private readonly devtoService: DevtoService,
     private readonly linkedInPostEditService: LinkedInPostEditService,
     private readonly youtubeService: YoutubeService,
+    private readonly slackService: SlackService,
+    private readonly telegramBotApi: TelegramBotApiService,
+    private readonly discordWebhook: DiscordWebhookService,
+    private readonly configService: ConfigService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -87,6 +105,7 @@ export class PostPlatformEditService {
     const { organizationId, postId } = params;
     const post = await this.prisma.post.findFirst({
       select: {
+        _count: { select: { ingredientLinks: true } },
         brandId: true,
         credentialId: true,
         description: true,
@@ -128,7 +147,11 @@ export class PostPlatformEditService {
 
     // The network copy changes first: when the provider refuses, this throws
     // and Genfeed still holds what the network shows.
-    await this.editOnPlatform(organizationId, { ...post, ...content });
+    await this.editOnPlatform(organizationId, {
+      ...post,
+      ...content,
+      hasMedia: post._count.ingredientLinks > 0,
+    });
 
     const patch: { description?: string; label?: string } = {};
     if (content.description !== post.description) {
@@ -175,11 +198,20 @@ export class PostPlatformEditService {
         case CredentialPlatform.DEV_TO:
           await this.editDevtoArticle(organizationId, post);
           return;
+        case CredentialPlatform.DISCORD:
+          await this.editDiscordMessage(organizationId, post);
+          return;
         case CredentialPlatform.LINKEDIN:
           await this.editLinkedInPost(organizationId, post);
           return;
         case CredentialPlatform.MASTODON:
           await this.editMastodonStatus(organizationId, post);
+          return;
+        case CredentialPlatform.SLACK:
+          await this.editSlackMessage(organizationId, post);
+          return;
+        case CredentialPlatform.TELEGRAM:
+          await this.editTelegramMessage(organizationId, post);
           return;
         case CredentialPlatform.YOUTUBE:
           await this.editYoutubeVideo(organizationId, post);
@@ -308,5 +340,92 @@ export class PostPlatformEditService {
       },
       post.credentialId,
     );
+  }
+
+  /** The workspace token and channel the message was posted with. */
+  private async editSlackMessage(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    const credential = await this.findCredentialSecret(
+      organizationId,
+      post.credentialId,
+    );
+    const channelId = readChannelSettingString(
+      resolveChannelTargetSettings(
+        CredentialPlatform.SLACK,
+        post.targetSettings,
+      ),
+      'channelId',
+    );
+    if (!credential || !channelId || !post.externalId) {
+      throw new Error('Slack workspace token, channel or message not found');
+    }
+    await this.slackService.updateMessage(credential, {
+      channelId,
+      text: escapeChatMarkup(htmlToText(post.description)),
+      ts: post.externalId,
+    });
+  }
+
+  /** The connected group is the credential's identity; the platform bot edits. */
+  private async editTelegramMessage(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    const credential = post.credentialId
+      ? await this.prisma.credential.findFirst({
+          select: { externalId: true },
+          where: scopedWhere(organizationId, { id: post.credentialId }),
+        })
+      : null;
+    const botToken = this.configService.get('TELEGRAM_BOT_TOKEN');
+    if (!credential?.externalId || !botToken || !post.externalId) {
+      throw new Error('Telegram group, bot token or message not found');
+    }
+    await this.telegramBotApi.edit(String(botToken), {
+      chatId: credential.externalId,
+      hasMedia: post.hasMedia,
+      messageId: post.externalId,
+      text: escapeChatMarkup(htmlToText(post.description)),
+    });
+  }
+
+  /** The webhook the message was posted through is the credential's token. */
+  private async editDiscordMessage(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    const webhookPath = await this.findCredentialSecret(
+      organizationId,
+      post.credentialId,
+    );
+    if (
+      !webhookPath ||
+      !DISCORD_WEBHOOK_PATH_PATTERN.test(webhookPath) ||
+      !post.externalId
+    ) {
+      throw new Error('Discord webhook or message not found');
+    }
+    await this.discordWebhook.edit(
+      webhookPath,
+      post.externalId,
+      htmlToText(post.description),
+    );
+  }
+
+  /** The decrypted token of a credential, or null when it has none. */
+  private async findCredentialSecret(
+    organizationId: string,
+    credentialId: string | null,
+  ): Promise<string | null> {
+    if (!credentialId) return null;
+    const credential = await this.prisma.credential.findFirst({
+      select: { accessToken: true },
+      where: scopedWhere(organizationId, { id: credentialId }),
+    });
+    return credential?.accessToken
+      ? EncryptionUtil.decrypt(credential.accessToken)
+      : null;
   }
 }
