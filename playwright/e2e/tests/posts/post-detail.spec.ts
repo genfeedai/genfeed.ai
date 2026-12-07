@@ -1,7 +1,9 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { testPosts } from '../../fixtures/test-data.fixture';
 import { PostsPage } from '../../pages/posts.page';
+import { brandPath } from '../../utils/app-chrome';
 
 /**
  * E2E tests for post detail (parameterized /publishing/posts/[id]).
@@ -386,6 +388,82 @@ test.describe('Post Detail — attached media', () => {
 
     await authenticatedPage.keyboard.press('Escape');
     await expect(lightbox).toBeHidden();
+  });
+});
+
+test.describe('Post Detail — account links', () => {
+  const post = testPosts[1];
+  const credentialId = 'credential-x-genfeed';
+
+  test.beforeEach(async ({ authenticatedPage }) => {
+    await mockActiveSubscription(authenticatedPage, {
+      credits: 1000,
+      plan: 'pro',
+    });
+
+    // A scheduled X post with its connected account sideloaded.
+    await authenticatedPage.route(
+      `**/api.genfeed.ai/**/posts/${post.id}**`,
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.continue();
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            data: {
+              attributes: {
+                category: 'text',
+                createdAt: new Date().toISOString(),
+                description: post.description,
+                label: post.label,
+                platform: 'twitter',
+                scheduledDate: post.scheduledDate,
+                status: post.status,
+                updatedAt: new Date().toISOString(),
+              },
+              id: post.id,
+              relationships: {
+                credential: { data: { id: credentialId, type: 'credentials' } },
+              },
+              type: 'posts',
+            },
+            included: [
+              {
+                attributes: {
+                  externalHandle: 'GenfeedAI',
+                  externalName: 'Genfeed.ai',
+                  platform: 'twitter',
+                },
+                id: credentialId,
+                type: 'credentials',
+              },
+            ],
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+  });
+
+  test('opens the brand page from the name and the X profile from the handle', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
+    const postsPage = new PostsPage(authenticatedPage);
+
+    await postsPage.gotoPostDetail(post.id);
+
+    const destination = authenticatedPage.getByTestId('post-destination');
+    await expect(
+      destination.getByRole('link', { name: 'Genfeed.ai' }),
+    ).toHaveAttribute('href', brandPath(APP_ROUTES.SETTINGS.PROFILE));
+
+    const handle = destination.getByRole('link', { name: '@GenfeedAI' });
+    await expect(handle).toHaveAttribute('href', 'https://x.com/GenfeedAI');
+    await expect(handle).toHaveAttribute('target', '_blank');
+    await expect(handle).toHaveAttribute('rel', /noopener/);
   });
 });
 

@@ -77,6 +77,7 @@ export default function PreviewShell({
 }
 
 export function AuthorRow({ target, meta }: PlatformPreviewAuthorRowProps) {
+  const { accountLinks } = useContext(PreviewPresentation);
   const hasAuthor = Boolean(
     target.author?.name?.trim() ||
       target.author?.handle?.trim() ||
@@ -115,8 +116,10 @@ export function AuthorRow({ target, meta }: PlatformPreviewAuthorRowProps) {
         name: getAuthorName(target),
         platform: target.platform,
       }}
+      handleHref={accountLinks?.handleHref}
       layout="stacked"
       meta={meta}
+      nameHref={accountLinks?.nameHref}
       size="lg"
     />
   );
