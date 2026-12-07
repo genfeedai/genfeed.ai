@@ -258,6 +258,22 @@ export class SlackService {
     return { channelId: data.channel, ts: data.ts };
   }
 
+  /**
+   * Replace the text of a message this app posted (`chat.update`, scope
+   * `chat:write`). Attachments are not sent, so Slack keeps the images; blocks
+   * are not used by Genfeed posts, so sending `text` leaves nothing to drop.
+   */
+  async updateMessage(
+    botToken: string,
+    input: { channelId: string; text: string; ts: string },
+  ): Promise<void> {
+    await this.call(botToken, 'chat.update', {
+      channel: input.channelId,
+      text: input.text,
+      ts: input.ts,
+    });
+  }
+
   /** The permalink, or null when Slack cannot produce one (the post stands). */
   async getPermalink(
     botToken: string,

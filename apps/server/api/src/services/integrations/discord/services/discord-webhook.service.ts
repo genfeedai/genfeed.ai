@@ -151,6 +151,53 @@ export class DiscordWebhookService {
     );
   }
 
+  /**
+   * Replace the text of a message this webhook posted. Attachments are not
+   * sent, so Discord keeps the files that are already on the message.
+   *
+   * @param webhookPath the webhook's `<id>/<token>`
+   */
+  async edit(
+    webhookPath: string,
+    messageId: string,
+    content: string,
+  ): Promise<void> {
+    const url = `${DISCORD_WEBHOOK_BASE_URL}/${webhookPath}/messages/${encodeURIComponent(messageId)}`;
+    let statusCode: number | undefined;
+    let body: DiscordMessageBody | undefined;
+    try {
+      const response = await firstValueFrom(
+        this.httpService.patch<DiscordMessageBody>(
+          url,
+          { allowed_mentions: { parse: [] as string[] }, content },
+          { timeout: DEFAULT_HTTP_TIMEOUT_MS, validateStatus: () => true },
+        ),
+      );
+      statusCode = response.status;
+      body = response.data;
+    } catch (error: unknown) {
+      throw new DiscordApiError(
+        `Discord did not answer: ${error instanceof Error ? error.name : 'request failed'}`,
+        'unavailable',
+        undefined,
+      );
+    }
+    if (statusCode !== undefined && statusCode >= 200 && statusCode < 300) {
+      return;
+    }
+    const kind = classifyFailure(statusCode);
+    throw new DiscordApiError(
+      kind === 'rate_limited'
+        ? 'Discord rate limit on the channel webhook'
+        : `Discord refused the edit: ${body?.message ?? `HTTP ${statusCode ?? 'unknown'}`}`,
+      kind,
+      statusCode,
+      kind === 'rate_limited' && typeof body?.retry_after === 'number'
+        ? Math.ceil(body.retry_after * 1000)
+        : undefined,
+    );
+  }
+
   private buildMultipart(
     payload: Record<string, unknown>,
     files: DiscordWebhookFile[],
