@@ -675,6 +675,24 @@ export function findPendingVersion(
   return row?.isRateApprovalAvailable ? row.pending?.version : undefined;
 }
 
+/** The pricing report row for a model id or key, or undefined when it is not listed. */
+export function findModelRow(
+  report: AdminModelPricingReport,
+  modelId: string
+): AdminModelPricingRow | undefined {
+  return report.rows.find((candidate) => candidate.id === modelId || candidate.key === modelId);
+}
+
+/**
+ * Retire a model its provider removed. The row stays, with no successor, and is
+ * never deleted: a run that still names it stops with a notification.
+ */
+export async function retireModel(modelId: string): Promise<void> {
+  await adminPatch<JsonApiDocument>(`/models/${encodeURIComponent(modelId)}`, {
+    lifecycle: 'RETIRED',
+  });
+}
+
 export async function readSystemBrand(): Promise<SystemBrandRevision> {
   return flattenSingle<SystemBrandRevision>(await adminGet<JsonApiDocument>('/admin/system-brand'));
 }
