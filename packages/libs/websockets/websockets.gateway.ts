@@ -52,6 +52,11 @@ import {
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import { countAgentThreadStatus } from './agent-thread-status.metrics';
+import {
+  ConnectionGuard,
+  describeTokenFailure,
+  type IConnectionRejection,
+} from './connection-guard';
 import { getOrganizationUserRoomName, getUserRoomName } from './room-name.util';
 import {
   getMemberRoomNames,
@@ -73,6 +78,9 @@ export class WebSocketGateway
   private userToSocket: Map<string, Set<string>> = new Map();
   private isServerReady = false;
   private readonly revokedThreadAccess = new ThreadAccessDenials();
+  private readonly connectionGuard = new ConnectionGuard((message, detail) =>
+    this.logger.warn(message, { ...this.context, ...detail }),
+  );
   /** Lazily built once; `jose` caches the remote JWKS internally. */
   private betterAuthVerifier?: BetterAuthJwksVerifier;
 
@@ -174,16 +182,21 @@ export class WebSocketGateway
   }
 
   async handleConnection(client: Socket) {
-    const { userId, organizationId } = await this.resolveClientIdentity(client);
-
+    const address = this.connectionGuard.admit(client);
+    if (!address) {
+      client.disconnect(true);
+      return;
+    }
+    const { userId, organizationId, rejection } =
+      await this.resolveClientIdentity(client);
     if (!userId) {
-      this.logger.warn(
-        `Client ${client.id} connected without resolvable userId`,
-      );
+      this.connectionGuard.reject(address, {
+        message: `Client ${client.id} connected without resolvable userId`,
+        ...rejection,
+      });
       client.disconnect();
       return;
     }
-
     await this.bindClientIdentity(client, userId, organizationId);
 
     this.logger.log(`Client ${client.id} connected for user ${userId}`, {
@@ -204,13 +217,14 @@ export class WebSocketGateway
   private async resolveClientIdentity(client: Socket): Promise<{
     userId?: string;
     organizationId?: string;
+    rejection?: IConnectionRejection;
   }> {
     if (this.hasMalformedBearerHeader(client)) {
-      this.logger.warn(
-        `Rejected malformed Bearer authorization header for client ${client.id}`,
-        this.context,
-      );
-      return {};
+      return {
+        rejection: {
+          message: `Rejected malformed Bearer authorization header for client ${client.id}`,
+        },
+      };
     }
 
     const token = this.extractToken(client);
@@ -227,22 +241,12 @@ export class WebSocketGateway
         userId: sub,
       };
     } catch (error: unknown) {
-      const errorCode =
-        error &&
-        typeof error === 'object' &&
-        'code' in error &&
-        typeof error.code === 'string'
-          ? error.code
-          : undefined;
-      this.logger.warn(
-        `Failed to verify Better Auth token for client ${client.id}`,
-        {
-          ...this.context,
-          errorCode,
-          errorName: error instanceof Error ? error.name : 'UnknownError',
+      return {
+        rejection: {
+          detail: describeTokenFailure(error),
+          message: `Failed to verify Better Auth token for client ${client.id}`,
         },
-      );
-      return {};
+      };
     }
   }
 
@@ -342,6 +346,7 @@ export class WebSocketGateway
   }
 
   handleDisconnect(client: Socket) {
+    this.connectionGuard.release(client.id);
     const clientInfo = this.clients.get(client.id);
 
     if (clientInfo) {

@@ -3,6 +3,7 @@ import { VercelWebhookService } from '@api/endpoints/webhooks/vercel/webhooks.ve
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { Public } from '@libs/decorators/public.decorator';
 import { LoggerService } from '@libs/logger/logger.service';
+import { markSecurityEvent } from '@libs/logger/wide-event/wide-event.security';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import {
   BadRequestException,
@@ -30,22 +31,19 @@ export class VercelWebhookController {
   async handleVercel(@Req() request: Request) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
+    // Get raw body (Buffer) for signature verification
+    const rawBody = request.body as Buffer;
+    const signature = request.headers['x-vercel-signature'] as string;
+
+    // Validate webhook signature using raw body, before trusting or logging it.
+    // A rejected request writes one short line and never the supplied value.
+    if (!this.vercelWebhookService.validateSignature(rawBody, signature)) {
+      markSecurityEvent('webhook_signature_invalid');
+      this.loggerService.warn(`${url} invalid signature`);
+      throw new UnauthorizedException('Invalid webhook signature');
+    }
+
     try {
-      // Get raw body (Buffer) for signature verification
-      const rawBody = request.body as Buffer;
-      const signature = request.headers['x-vercel-signature'] as string;
-
-      // Validate webhook signature using raw body, before trusting or logging it
-      const isValid = this.vercelWebhookService.validateSignature(
-        rawBody,
-        signature,
-      );
-
-      if (!isValid) {
-        this.loggerService.error(`${url} invalid signature`, { signature });
-        throw new UnauthorizedException('Invalid webhook signature');
-      }
-
       const payload = this.parsePayload(rawBody);
 
       this.loggerService.log(`${url} received`, payload);

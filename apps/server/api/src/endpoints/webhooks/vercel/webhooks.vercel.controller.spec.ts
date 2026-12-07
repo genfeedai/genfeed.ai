@@ -36,6 +36,8 @@ describe('VercelWebhookController', () => {
           logs.push([`error: ${message}`, detail]),
         log: (message: string, detail: unknown) =>
           logs.push([`log: ${message}`, detail]),
+        warn: (message: string, detail?: unknown) =>
+          logs.push([`warn: ${message}`, detail]),
       } as unknown as LoggerService,
       {
         handleWebhook: async (payload: unknown) => {
@@ -64,7 +66,7 @@ describe('VercelWebhookController', () => {
       ]);
     });
 
-    it('rejects a bad signature before logging or handling the body', async () => {
+    it('rejects a bad signature with one short line that omits the signature', async () => {
       const payload = { data: 'test', type: 'deployment.ready' };
 
       await expect(
@@ -72,10 +74,13 @@ describe('VercelWebhookController', () => {
       ).rejects.toThrow(UnauthorizedException);
 
       expect(handled).toEqual([]);
-      expect(logs.map(([message]) => message)).toEqual([
-        'error: VercelWebhookController vercel callback invalid signature',
-        'error: VercelWebhookController vercel callback failed',
+      expect(logs).toEqual([
+        [
+          'warn: VercelWebhookController vercel callback invalid signature',
+          undefined,
+        ],
       ]);
+      expect(JSON.stringify(logs)).not.toContain('invalid-signature');
     });
 
     it('rejects a signed body that is not valid JSON with 400', async () => {
