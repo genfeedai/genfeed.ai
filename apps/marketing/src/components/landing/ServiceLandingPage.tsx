@@ -15,7 +15,7 @@ import {
 } from '@web-components/content/NeuralGrid';
 import RelatedLinks from '@web-components/content/RelatedLinks';
 import BookingSection from '@web-components/landing/BookingSection';
-import DoneForYouScope from '@web-components/landing/DoneForYouScope';
+import DoneWithYouScope from '@web-components/landing/DoneWithYouScope';
 import LandingFooter from '@web-components/landing/LandingFooter';
 import { pitchLandingConfigBySlug } from '@web-components/landing/pitch-pages.data';
 import {
@@ -77,15 +77,15 @@ function LandingActions({
       size={ButtonSize.PUBLIC}
       trackingData={{ action: 'start_signup', page: slug }}
       trackingName="service_landing_click"
-      variant={isBookingPage ? ButtonVariant.SECONDARY : undefined}
     >
       <a href={SIGN_UP_HREF}>{SIGN_UP_LABEL}</a>
     </ButtonTracked>
   );
 
-  return (
-    <>{isBookingPage ? [bookCall, startCreating] : [startCreating, bookCall]}</>
-  );
+  // The done-with-you offer has no self-serve plan: the call is the only way in.
+  if (isBookingPage) return bookCall;
+
+  return <>{[startCreating, bookCall]}</>;
 }
 
 export default function ServiceLandingPage({
@@ -108,18 +108,10 @@ export default function ServiceLandingPage({
         config.isAgentFirst ? HERO_CTA_SELECTOR : undefined
       }
       secondaryCtaHref={
-        config.isAgentFirst
-          ? undefined
-          : isBookingPage
-            ? SIGN_UP_HREF
-            : BOOKING_HREF
+        config.isAgentFirst || isBookingPage ? undefined : BOOKING_HREF
       }
       secondaryCtaLabel={
-        config.isAgentFirst
-          ? undefined
-          : isBookingPage
-            ? SIGN_UP_LABEL
-            : 'Book a call'
+        config.isAgentFirst || isBookingPage ? undefined : 'Book a call'
       }
       primaryAction={
         config.isAgentFirst ? (
@@ -178,7 +170,9 @@ export default function ServiceLandingPage({
                   <span className="border border-foreground/10 px-3 py-2 text-foreground/70">
                     {config.isAgentFirst
                       ? SIGN_UP_OFFER
-                      : 'Self-serve, pay when you publish'}
+                      : isBookingPage
+                        ? 'Contract per customer'
+                        : 'Self-serve, pay when you publish'}
                   </span>
                   <span className="border border-foreground/10 px-3 py-2 text-foreground/70">
                     {config.priceLabel ??
@@ -320,7 +314,7 @@ export default function ServiceLandingPage({
 
           {slug === BOOKING_PAGE_SLUG ? (
             <>
-              <DoneForYouScope />
+              <DoneWithYouScope />
               <BookingSection />
             </>
           ) : (

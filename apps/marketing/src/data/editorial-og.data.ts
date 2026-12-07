@@ -18,9 +18,9 @@ export const EDITORIAL_OG_ARTWORKS = {
   home: { headline: ['Create', 'Publish', 'Grow'], route: '/' },
   default: { headline: ['Create', 'Publish', 'Grow'], route: '/default' },
   developers: { headline: ['Build with', 'Genfeed'], route: '/developers' },
-  'done-for-you': {
+  'done-with-you': {
     headline: ['We run', 'your content'],
-    route: '/done-for-you',
+    route: '/done-with-you',
   },
   'custom-models': {
     headline: ['Your own', 'custom models'],

@@ -42,7 +42,7 @@ export function getWebsiteSections(
         { href: '/use-cases', label: links.useCases },
         { href: '/cloud', label: links.cloud },
         { href: '/hire-agents', label: links.hireAgents },
-        { href: '/done-for-you', label: links.doneForYou },
+        { href: '/done-with-you', label: links.doneWithYou },
       ],
       title: sections.solutions,
     },

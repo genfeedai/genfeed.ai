@@ -15,14 +15,14 @@ export default function BookingSection(): React.ReactElement {
     >
       <SectionHeader
         title="Book a call"
-        description="30 minutes on your channels, output target, and fit. If done-for-you makes sense, we scope it on the call. If it does not, you leave with a plan you can run yourself on Genfeed."
+        description="30 minutes on your channels, output target, and fit. If done-with-you makes sense, we scope it on the call. If it does not, you leave with a plan you can run yourself on Genfeed."
         className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
       />
       <div className="flex justify-center">
         <ButtonTracked
           asChild
           size={ButtonSize.PUBLIC}
-          trackingData={{ action: 'book_call', page: 'done-for-you' }}
+          trackingData={{ action: 'book_call', page: 'done-with-you' }}
           trackingName="service_landing_click"
         >
           <a href={BOOKING_HREF} target="_blank" rel="noopener noreferrer">

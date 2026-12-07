@@ -186,7 +186,7 @@ export const HOME_COPY_ES: HomeCopy = {
   },
   pricing: {
     subtitles: {
-      enterprise: 'Lo hacemos nosotros',
+      enterprise: 'Acompañamiento',
       payg: 'Solo créditos',
       pro: 'Creadores',
       scale: 'Agencias',

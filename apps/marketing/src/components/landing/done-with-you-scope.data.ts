@@ -1,13 +1,13 @@
 import type {
-  DoneForYouFocusLink,
-  DoneForYouScopeOption,
-} from '@props/website/done-for-you-scope.props';
+  DoneWithYouFocusLink,
+  DoneWithYouScopeOption,
+} from '@props/website/done-with-you-scope.props';
 
 /**
  * Smaller engagements than the full service. They used to live on /services;
  * they are booked on the same call, so they sit on the same page.
  */
-export const DONE_FOR_YOU_SCOPE_OPTIONS: readonly DoneForYouScopeOption[] = [
+export const DONE_WITH_YOU_SCOPE_OPTIONS: readonly DoneWithYouScopeOption[] = [
   {
     description:
       'Get your team productive on Genfeed fast, then run it yourselves.',
@@ -34,8 +34,8 @@ export const DONE_FOR_YOU_SCOPE_OPTIONS: readonly DoneForYouScopeOption[] = [
   },
 ];
 
-/** Content workflows and channels a done-for-you engagement can cover. */
-export const DONE_FOR_YOU_FOCUS_LINKS: readonly DoneForYouFocusLink[] = [
+/** Content workflows and channels a done-with-you engagement can cover. */
+export const DONE_WITH_YOU_FOCUS_LINKS: readonly DoneWithYouFocusLink[] = [
   { href: '/founder-content', label: 'Founder content' },
   { href: '/podcast-to-content', label: 'Podcast to content' },
   { href: '/launch-content', label: 'Launch content' },

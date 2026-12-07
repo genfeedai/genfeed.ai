@@ -182,7 +182,7 @@ export const HOME_COPY_EN: HomeCopy = {
   },
   pricing: {
     subtitles: {
-      enterprise: 'We run it',
+      enterprise: 'Retainer',
       payg: 'Credits only',
       pro: 'Creators',
       scale: 'Agencies',
