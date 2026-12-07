@@ -8,7 +8,7 @@ import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 /**
- * E2E tests for the Connect account modal on the brand Socials page.
+ * E2E tests for the Connect account modal in the Socials section of the Connectors modal.
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
