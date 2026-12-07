@@ -403,7 +403,7 @@ describe('RateLimitGuard shared daily window', () => {
 
     it('answers 429 once the per-user default is exceeded', async () => {
       const { guard, context } = createMockContext({
-        currentCount: DEFAULT_AUTHENTICATED_RATE_LIMITS[0].limit + 1,
+        currentCount: (DEFAULT_AUTHENTICATED_RATE_LIMITS.at(0)?.limit ?? 0) + 1,
         organizationId: 'org-1',
         rateLimitOptions: null,
         userId: 'user-1',
