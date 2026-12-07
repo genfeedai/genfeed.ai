@@ -9,6 +9,7 @@ describe('DevtoService', () => {
   let service: DevtoService;
   let httpGetMock: ReturnType<typeof vi.fn>;
   let httpPostMock: ReturnType<typeof vi.fn>;
+  let httpPutMock: ReturnType<typeof vi.fn>;
 
   const loggerMock = {
     error: vi.fn(),
@@ -38,6 +39,7 @@ describe('DevtoService', () => {
   beforeEach(async () => {
     httpGetMock = vi.fn();
     httpPostMock = vi.fn();
+    httpPutMock = vi.fn();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -49,7 +51,11 @@ describe('DevtoService', () => {
         },
         {
           provide: HttpService,
-          useValue: { get: httpGetMock, post: httpPostMock },
+          useValue: {
+            get: httpGetMock,
+            post: httpPostMock,
+            put: httpPutMock,
+          },
         },
       ],
     }).compile();
@@ -290,6 +296,51 @@ describe('DevtoService', () => {
         service.listPublishVerificationPage('api-key', false, startedAt, 'x'),
       ).rejects.toThrow('Invalid Dev.to verification cursor');
       expect(httpGetMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateArticle', () => {
+    it('puts only the supplied fields to the article with the api key', async () => {
+      httpPutMock.mockReturnValue(of({ data: mockDevtoArticle }));
+
+      const result = await service.updateArticle('plain-api-key', 999, {
+        aiDisclosureLevel: 'some_ai',
+        bodyMarkdown: '## Intro\n\nHello',
+      });
+
+      expect(result).toEqual(mockDevtoArticle);
+      expect(httpPutMock).toHaveBeenCalledWith(
+        'https://dev.to/api/articles/999',
+        {
+          article: {
+            ai_disclosure_level: 'some_ai',
+            body_markdown: '## Intro\n\nHello',
+          },
+        },
+        expect.objectContaining({
+          headers: expect.objectContaining({ 'api-key': 'plain-api-key' }),
+        }),
+      );
+    });
+
+    it('sends no title when none is supplied, so dev.to keeps it', async () => {
+      httpPutMock.mockReturnValue(of({ data: mockDevtoArticle }));
+
+      await service.updateArticle('plain-api-key', 999, {
+        aiDisclosureLevel: 'no_ai',
+      });
+
+      const [, body] = httpPutMock.mock.calls[0];
+      expect(body.article).toEqual({ ai_disclosure_level: 'no_ai' });
+    });
+
+    it('logs and rethrows when dev.to refuses the update', async () => {
+      httpPutMock.mockReturnValue(throwError(() => new Error('Unauthorized')));
+
+      await expect(
+        service.updateArticle('bad-key', 999, { title: 'New' }),
+      ).rejects.toThrow('Unauthorized');
+      expect(loggerMock.error).toHaveBeenCalled();
     });
   });
 });

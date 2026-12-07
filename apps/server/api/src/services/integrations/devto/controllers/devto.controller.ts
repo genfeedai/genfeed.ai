@@ -6,6 +6,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
   returnBadRequest,
+  returnNotFound,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import {
@@ -13,6 +14,8 @@ import {
   createApiKeyConnectException,
 } from '@api/services/integrations/_shared/api-key-connect-error.util';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
+import { readDevtoAiDisclosureLevel } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ApiKeyConnectErrorCode,
   ApiKeyScope,
@@ -21,8 +24,11 @@ import {
 import { CredentialSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { Body, Controller, Post, Req } from '@nestjs/common';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
+import { Body, Controller, Param, Post, Put, Req } from '@nestjs/common';
 import type { Request } from 'express';
+
+const WHOLE_NUMBER_PATTERN = /^\d+$/;
 
 @AutoSwagger()
 @Controller('services/devto')
@@ -117,5 +123,74 @@ export class DevtoController {
     });
 
     return serializeSingle(request, CredentialSerializer, credential);
+  }
+
+  /**
+   * Change an article that is already on dev.to. The article is published
+   * through a connected credential, and the same credential updates it. Only
+   * the fields in the body change.
+   * PUT /services/devto/articles/:articleId
+   */
+  @Put('articles/:articleId')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  async updateArticle(
+    @CurrentUser() user: User,
+    @Param('articleId') articleId: string,
+    @Body()
+    body: {
+      aiDisclosureLevel?: string;
+      bodyMarkdown?: string;
+      credentialId: string;
+      title?: string;
+    },
+  ) {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    if (!WHOLE_NUMBER_PATTERN.test(articleId)) {
+      return returnBadRequest({
+        detail: 'The dev.to article id is a whole number',
+        title: 'Invalid article id',
+      });
+    }
+    if (typeof body.credentialId !== 'string' || !body.credentialId) {
+      return returnBadRequest({
+        detail: 'A dev.to credential ID is required',
+        title: 'Invalid payload',
+      });
+    }
+
+    const title = body.title?.trim();
+    const bodyMarkdown = body.bodyMarkdown?.trim();
+    const disclosure = readDevtoAiDisclosureLevel(body.aiDisclosureLevel);
+    if ('error' in disclosure) {
+      return returnBadRequest({
+        detail: disclosure.error,
+        title: 'Invalid payload',
+      });
+    }
+    if (!title && !bodyMarkdown && !disclosure.level) {
+      return returnBadRequest({
+        detail: 'Send a title, a body or an AI disclosure level to change',
+        title: 'Invalid payload',
+      });
+    }
+
+    const credential = await this.credentialsService.findOne(
+      scopedWhere(user.organizationId, {
+        id: body.credentialId,
+        platform: CredentialPlatform.DEV_TO,
+      }),
+    );
+    if (!credential?.accessToken) {
+      return returnNotFound('Dev.to credential', body.credentialId);
+    }
+
+    this.loggerService.log(url, { articleId });
+    const article = await this.devtoService.updateArticle(
+      EncryptionUtil.decrypt(credential.accessToken),
+      Number(articleId),
+      { aiDisclosureLevel: disclosure.level, bodyMarkdown, title },
+    );
+    return { data: { id: article.id, url: article.url } };
   }
 }

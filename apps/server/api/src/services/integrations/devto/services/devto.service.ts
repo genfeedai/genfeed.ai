@@ -59,6 +59,17 @@ export interface DevtoCreateArticleInput {
   title: string;
 }
 
+/**
+ * Fields a caller may change on an article that already exists on dev.to.
+ * Anything left out stays as dev.to has it.
+ */
+export interface DevtoUpdateArticleInput {
+  /** `no_ai`, `some_ai` or `fully_autonomous`. */
+  aiDisclosureLevel?: string;
+  bodyMarkdown?: string;
+  title?: string;
+}
+
 @Traced()
 @Injectable()
 export class DevtoService {
@@ -202,6 +213,57 @@ export class DevtoService {
       return response.data;
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, {
+        error:
+          (error as { response?: { data?: unknown } })?.response?.data ||
+          (error as Error)?.message,
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Change a dev.to article that already exists, with the API key of the
+   * account that owns it (`PUT /articles/{id}`). Only the fields the caller
+   * supplies are sent. dev.to keeps the article's published state.
+   */
+  async updateArticle(
+    apiKey: string,
+    articleId: number,
+    input: DevtoUpdateArticleInput,
+  ): Promise<DevtoArticle> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    const article: Record<string, unknown> = {};
+    if (input.title) {
+      article.title = input.title;
+    }
+    if (input.bodyMarkdown) {
+      article.body_markdown = input.bodyMarkdown;
+    }
+    if (input.aiDisclosureLevel) {
+      article.ai_disclosure_level = input.aiDisclosureLevel;
+    }
+
+    try {
+      const response = await firstValueFrom(
+        this.httpService.put<DevtoArticle>(
+          `${this.apiBase}/articles/${articleId}`,
+          { article },
+          {
+            headers: {
+              'api-key': apiKey,
+              'Content-Type': 'application/json',
+            },
+          },
+        ),
+      );
+
+      this.loggerService.log(`${url} success`, {
+        devtoArticleId: response.data?.id,
+      });
+      return response.data;
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, {
+        devtoArticleId: articleId,
         error:
           (error as { response?: { data?: unknown } })?.response?.data ||
           (error as Error)?.message,
