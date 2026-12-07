@@ -339,6 +339,22 @@ describe('FilesService', () => {
       const args = (spawn as Mock).mock.calls[0][1] as string[];
       expect(args.join(' ')).toContain('MyBrand');
     });
+
+    it('limits the input of every ffmpeg run to the file protocol', async () => {
+      mockSuccessfulFfmpegProcess();
+
+      await service.addWatermark('/tmp/output/video.mp4', {
+        height: 1080,
+        width: 1920,
+      });
+
+      const args = (spawn as Mock).mock.calls[0][1] as string[];
+      const inputIndex = args.indexOf('-i');
+      expect(args.slice(inputIndex - 2, inputIndex)).toEqual([
+        '-protocol_whitelist',
+        'file',
+      ]);
+    });
   });
 
   describe('addTextOverlay', () => {
@@ -505,6 +521,9 @@ describe('FilesService', () => {
       const result = await service.getVideoMetadata('/tmp/video.mp4');
 
       expect(result).toEqual({ format: { duration: '10' } });
+      const args = (execFile as unknown as Mock).mock.calls[0][1] as string[];
+      expect(args.slice(0, 2)).toEqual(['-protocol_whitelist', 'file']);
+      expect(args.at(-1)).toBe('/tmp/video.mp4');
     });
 
     it('logs and rethrows when ffprobe fails', async () => {
