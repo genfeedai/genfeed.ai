@@ -2,19 +2,27 @@ import { PostPlatformEditService } from '@api/collections/posts/services/post-pl
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { DevtoService } from '@api/services/integrations/devto/services/devto.service';
+import type { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
 import type { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
+import type { SlackService } from '@api/services/integrations/slack/services/slack.service';
+import type { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import type { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@libs/utils/encryption/encryption.util', () => ({
-  EncryptionUtil: { decrypt: (value: string) => `plain:${value}` },
+  EncryptionUtil: {
+    decrypt: (value: string) =>
+      value.startsWith('enc:') ? value.slice(4) : `plain:${value}`,
+  },
 }));
 
 interface StoredPost {
+  _count: { ingredientLinks: number };
   brandId: string;
   credentialId: string | null;
   description: string;
@@ -29,10 +37,14 @@ interface StoredPost {
 /** What the network and Genfeed each hold, so a spec reads state, not calls. */
 function build(
   options: {
+    credentialToken?: string;
     devtoFails?: boolean;
+    discordFails?: boolean;
     linkedinFails?: boolean;
     mastodonFails?: boolean;
     post?: Partial<StoredPost> | null;
+    slackFails?: boolean;
+    telegramFails?: boolean;
     youtubeFails?: boolean;
   } = {},
 ) {
@@ -40,6 +52,7 @@ function build(
     options.post === null
       ? null
       : {
+          _count: { ingredientLinks: 0 },
           brandId: 'brand-1',
           credentialId: 'cred-1',
           description: '<p>Old text</p>',
@@ -53,10 +66,21 @@ function build(
         };
   const network: {
     devto: { aiDisclosureLevel?: string; body?: string; title?: string };
+    discord: string;
     linkedin: string;
     mastodon: string;
+    slack: string;
+    telegram: { hasMedia?: boolean; text?: string };
     youtube: { description?: string; title?: string };
-  } = { devto: {}, linkedin: 'Old text', mastodon: 'Old text', youtube: {} };
+  } = {
+    devto: {},
+    discord: 'Old text',
+    linkedin: 'Old text',
+    mastodon: 'Old text',
+    slack: 'Old text',
+    telegram: {},
+    youtube: {},
+  };
   const asked: string[] = [];
   const genfeed: { description: string; label: string | null } = {
     description: stored?.description ?? '',
@@ -65,8 +89,9 @@ function build(
   const prisma = {
     credential: {
       findFirst: async () => ({
-        accessToken: 'secret',
+        accessToken: options.credentialToken ?? 'secret',
         description: 'https://mastodon.example',
+        externalId: '-100123',
       }),
     },
     post: { findFirst: async () => stored },
@@ -130,6 +155,38 @@ function build(
       network.youtube = changes;
     },
   };
+  const slack = {
+    updateMessage: async (
+      token: string,
+      input: { channelId: string; text: string; ts: string },
+    ) => {
+      asked.push(`slack|${token}|${input.channelId}|${input.ts}`);
+      if (options.slackFails) throw new Error('cant_update_message');
+      network.slack = input.text;
+    },
+  };
+  const telegram = {
+    edit: async (
+      token: string,
+      input: {
+        chatId: string;
+        hasMedia: boolean;
+        messageId: string;
+        text: string;
+      },
+    ) => {
+      asked.push(`telegram|${token}|${input.chatId}|${input.messageId}`);
+      if (options.telegramFails) throw new Error('400');
+      network.telegram = { hasMedia: input.hasMedia, text: input.text };
+    },
+  };
+  const discord = {
+    edit: async (webhookPath: string, messageId: string, content: string) => {
+      asked.push(`discord|${webhookPath}|${messageId}`);
+      if (options.discordFails) throw new Error('404');
+      network.discord = content;
+    },
+  };
   const posts = {
     patch: async (
       _id: string,
@@ -150,6 +207,10 @@ function build(
     devto as unknown as DevtoService,
     linkedin as unknown as LinkedInPostEditService,
     youtube as unknown as YoutubeService,
+    slack as unknown as SlackService,
+    telegram as unknown as TelegramBotApiService,
+    discord as unknown as DiscordWebhookService,
+    { get: () => 'bot-token' } as unknown as ConfigService,
     { error: () => undefined } as unknown as LoggerService,
   );
   return { asked, genfeed, network, service };
@@ -371,6 +432,133 @@ describe('PostPlatformEditService', () => {
 
       expect(network.youtube).toEqual({});
       expect(genfeed.label).toBe('Old title');
+    });
+  });
+
+  describe('Slack', () => {
+    const message = {
+      externalId: '1700000000.000100',
+      platform: 'slack',
+      targetSettings: { channelId: 'C123' },
+    };
+
+    it('updates the message in its channel with the workspace token, escaping markup', async () => {
+      const { asked, genfeed, network, service } = build({ post: message });
+
+      await service.editPost({ ...params, description: '<p>Fish & chips</p>' });
+
+      expect(asked).toEqual(['slack|plain:secret|C123|1700000000.000100']);
+      expect(network.slack).toBe('Fish &amp; chips');
+      expect(genfeed.description).toBe('<p>Fish & chips</p>');
+    });
+
+    it('changes nothing in Genfeed when Slack refuses', async () => {
+      const { genfeed, network, service } = build({
+        post: message,
+        slackFails: true,
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(network.slack).toBe('Old text');
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+
+    it('refuses a post with no stored channel, without calling Slack', async () => {
+      const { asked, service } = build({
+        post: { ...message, targetSettings: {} },
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(asked).toEqual([]);
+    });
+  });
+
+  describe('Telegram', () => {
+    const message = {
+      externalId: '77',
+      platform: 'telegram',
+    };
+
+    it('edits the text of a text message in the connected group', async () => {
+      const { asked, network, service } = build({ post: message });
+
+      await service.editPost({ ...params, description: '<p>a < b</p>' });
+
+      expect(asked).toEqual(['telegram|bot-token|-100123|77']);
+      expect(network.telegram).toEqual({ hasMedia: false, text: 'a &lt; b' });
+    });
+
+    it('edits the caption when the message carries media', async () => {
+      const { network, service } = build({
+        post: { ...message, _count: { ingredientLinks: 1 } },
+      });
+
+      await service.editPost({ ...params, description: '<p>New caption</p>' });
+
+      expect(network.telegram).toEqual({
+        hasMedia: true,
+        text: 'New caption',
+      });
+    });
+
+    it('changes nothing in Genfeed when Telegram refuses', async () => {
+      const { genfeed, service } = build({
+        post: message,
+        telegramFails: true,
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+  });
+
+  describe('Discord', () => {
+    const message = { externalId: '9001', platform: 'discord' };
+
+    it('edits the message through the webhook it was posted with', async () => {
+      const { asked, genfeed, network, service } = build({
+        credentialToken: 'enc:123/abc-DEF',
+        post: message,
+      });
+
+      await service.editPost({ ...params, description: '<p>Fixed</p>' });
+
+      expect(asked).toEqual(['discord|123/abc-DEF|9001']);
+      expect(network.discord).toBe('Fixed');
+      expect(genfeed.description).toBe('<p>Fixed</p>');
+    });
+
+    it('refuses a credential that holds no channel webhook, without calling Discord', async () => {
+      const { asked, service } = build({ post: message });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(asked).toEqual([]);
+    });
+
+    it('changes nothing in Genfeed when Discord refuses', async () => {
+      const { genfeed, service } = build({
+        credentialToken: 'enc:123/abc-DEF',
+        discordFails: true,
+        post: message,
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(genfeed.description).toBe('<p>Old text</p>');
     });
   });
 });

@@ -54,9 +54,12 @@ import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly
 import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
+import { DiscordModule } from '@api/services/integrations/discord/discord.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
 import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
+import { SlackModule } from '@api/services/integrations/slack/slack.module';
+import { TelegramBotApiModule } from '@api/services/integrations/telegram/telegram-bot-api.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { QuotaModule } from '@api/services/quota/quota.module';
@@ -92,8 +95,11 @@ import { Module } from '@nestjs/common';
   ],
   imports: [
     DevtoModule,
+    DiscordModule,
     LinkedInModule,
     MastodonModule,
+    SlackModule,
+    TelegramBotApiModule,
     TwitterModule,
     YoutubeModule,
     MediaUrlsModule,

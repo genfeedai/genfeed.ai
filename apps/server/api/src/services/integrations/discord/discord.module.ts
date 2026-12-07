@@ -1,4 +1,4 @@
-import { BrandsModule } from '@api/collections/brands/brands.module';
+import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { DiscordController } from '@api/services/integrations/discord/controllers/discord.controller';
@@ -13,7 +13,7 @@ import { Module } from '@nestjs/common';
   controllers: [DiscordController],
   exports: [DiscordService, DiscordWebhookService],
   imports: [
-    BrandsModule,
+    BrandsCoreModule,
     ConfigModule,
     CredentialsCoreModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
