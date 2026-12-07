@@ -16,7 +16,11 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+} from '@nestjs/common';
 
 @Traced()
 @Injectable()
@@ -93,6 +97,17 @@ export class HookRemixService {
           ),
         { logger: this.loggerService, operation: 'createHookRemix' },
       );
+
+      // The files service answers 200 with `success: false` when the remix
+      // itself failed. Throwing makes the credits interceptor give the hold
+      // back instead of settling it for a remix that produced nothing.
+      if (response.data?.success === false) {
+        throw new BadGatewayException(
+          typeof response.data.error === 'string'
+            ? response.data.error
+            : 'Hook remix failed',
+        );
+      }
 
       return {
         hookDurationSeconds: hookDuration,

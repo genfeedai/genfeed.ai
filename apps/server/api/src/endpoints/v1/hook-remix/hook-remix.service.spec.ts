@@ -13,7 +13,7 @@ import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
-import { BadRequestException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { of, throwError } from 'rxjs';
 
@@ -126,6 +126,17 @@ describe('HookRemixService', () => {
         expect(httpPostMock).not.toHaveBeenCalled();
       },
     );
+
+    it('should report failure when the files service says the remix failed', async () => {
+      ingredientsFindOneMock.mockResolvedValue(mockIngredient);
+      httpPostMock.mockReturnValue(
+        of({ data: { error: 'Video unavailable', success: false } }),
+      );
+
+      await expect(
+        service.createHookRemix(baseHookRemixDto, userId, organizationId),
+      ).rejects.toThrow(new BadGatewayException('Video unavailable'));
+    });
 
     it('should use default hookDurationSeconds of 3 when not provided', async () => {
       ingredientsFindOneMock.mockResolvedValue(mockIngredient);
