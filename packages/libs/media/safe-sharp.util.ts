@@ -1,4 +1,4 @@
-import sharp, { type Sharp, type SharpOptions } from 'sharp';
+import sharp, { type Sharp, type SharpInput, type SharpOptions } from 'sharp';
 
 /**
  * Largest decoded image (width x height) read from bytes that came from a
@@ -53,22 +53,29 @@ function isByteInput(input: unknown): input is Buffer | Uint8Array | string {
  * pixel ceiling and `failOn` unless the caller passes its own, and keeps the
  * loader allow-list in force.
  */
+export function safeSharp(options?: SharpOptions): Sharp;
 export function safeSharp(
-  input?: Parameters<typeof sharp>[0],
+  input: SharpInput | SharpInput[],
+  options?: SharpOptions,
+): Sharp;
+export function safeSharp(
+  input?: SharpInput | SharpInput[] | SharpOptions,
   options: SharpOptions = {},
 ): Sharp {
   restrictSharpLoaders();
 
-  // Generated canvases (`create`, `text`) and multi-input forms decode nothing.
-  if (input === undefined || !isByteInput(input)) {
-    return options && Object.keys(options).length > 0
-      ? sharp(input, options)
-      : sharp(input);
+  if (isByteInput(input)) {
+    return sharp(input, {
+      failOn: 'warning',
+      limitInputPixels: SAFE_SHARP_MAX_INPUT_PIXELS,
+      ...options,
+    });
   }
 
-  return sharp(input, {
-    failOn: 'warning',
-    limitInputPixels: SAFE_SHARP_MAX_INPUT_PIXELS,
-    ...options,
-  });
+  // A generated canvas (`create`, `text`) or a multi-input form decodes nothing
+  // from bytes the caller supplied.
+  const passthrough = input as SharpInput | SharpInput[] | undefined;
+  return Object.keys(options).length > 0
+    ? sharp(passthrough, options)
+    : sharp(passthrough);
 }
