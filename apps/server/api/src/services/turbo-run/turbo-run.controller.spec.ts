@@ -1,4 +1,5 @@
 import { MembersService } from '@api/collections/members/services/members.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TurboRewriteCreditsGuard } from '@api/services/turbo-run/turbo-rewrite-credits.guard';
 import { TurboRunController } from '@api/services/turbo-run/turbo-run.controller';
@@ -8,7 +9,6 @@ import { TurboRunWorkflowService } from '@api/services/turbo-run/turbo-run-workf
 import { ActivitySource, MemberRole } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
-import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Request } from 'express';
 
