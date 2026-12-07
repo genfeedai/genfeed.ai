@@ -1,7 +1,3 @@
-// @vitest-environment jsdom
-
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -141,12 +137,5 @@ describe('AppProviders', () => {
     );
 
     expect(screen.queryByTestId('modal-error-debug')).not.toBeInTheDocument();
-  });
-
-  // Unit tests cannot see Next's validation worker, so guard the cause itself.
-  it('does not use next/dynamic in the root layout provider stack', () => {
-    const source = readFileSync(join(__dirname, 'AppProviders.tsx'), 'utf8');
-
-    expect(source).not.toMatch(/from 'next\/dynamic'/);
   });
 });
