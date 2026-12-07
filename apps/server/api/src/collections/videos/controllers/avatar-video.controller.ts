@@ -6,7 +6,6 @@ import type { AvatarVideoGenerationParams } from '@api/collections/videos/servic
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -71,7 +70,6 @@ export class AvatarVideoController {
    * the same identity admission and funding. Read-only: no hold, placeholder
    * or provider render. BYOK renders quote 0 platform credits.
    */
-  @AnyMemberWrite()
   @Post('avatar/quote')
   @HttpCode(HttpStatus.OK)
   @RateLimit({ limit: 60, scope: 'organization', windowMs: 60_000 })

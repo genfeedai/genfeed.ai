@@ -6,7 +6,6 @@ import {
 import { StoryboardAssetBibleService } from '@api/collections/content-runs/services/storyboard-asset-bible.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -26,7 +25,6 @@ export class StoryboardAssetBibleController {
   constructor(private readonly assets: StoryboardAssetBibleService) {}
 
   /** Prices one generation call for an asset bible entry. Spends nothing. */
-  @AnyMemberWrite()
   @RateLimit(RateLimitPresets.quote)
   @Post(':runId/assets/quote')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)

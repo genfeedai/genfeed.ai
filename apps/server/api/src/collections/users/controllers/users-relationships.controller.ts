@@ -394,6 +394,7 @@ export class UsersRelationshipsController {
     return serializeSingle(request, BrandSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Patch(':userId/settings')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

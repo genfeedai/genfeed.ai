@@ -7,7 +7,6 @@ import { type ActivityDocument } from '@api/collections/activities/schemas/activ
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -240,7 +239,6 @@ export class ActivitiesController {
     };
   }
 
-  @AnyMemberWrite()
   @Patch(':activityId')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -269,7 +267,6 @@ export class ActivitiesController {
     return serializeSingle(request, ActivitySerializer, data);
   }
 
-  @AnyMemberWrite()
   @Patch()
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

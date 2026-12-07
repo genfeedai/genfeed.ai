@@ -10,7 +10,6 @@ import {
   Credits,
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
-import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
@@ -37,7 +36,6 @@ import {
 export class BrandRemixGenerationController {
   constructor(private readonly generation: BrandRemixGenerationService) {}
 
-  @AnyMemberWrite()
   @RateLimit(RateLimitPresets.quote)
   @Post('content-runs/:id/remix/generation/quote')
   @RequiredScopes(ApiKeyScope.ADMIN)

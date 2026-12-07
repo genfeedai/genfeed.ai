@@ -96,7 +96,6 @@ export class InsightsController {
   /**
    * Predict viral potential
    */
-  @AnyMemberWrite()
   @Post('viral')
   @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
   @UseGuards(CreditsGuard)
