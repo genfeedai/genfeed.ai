@@ -56,6 +56,24 @@ describe('MCP tool error contract', () => {
     expect(JSON.stringify(result)).not.toContain('Internal provider payload');
   });
 
+  it('sends a held publish to the post page and away from a second release', () => {
+    const result = toMcpToolErrorResult(
+      new McpUpstreamError('Held', {
+        status: 409,
+        body: {
+          errors: [
+            { code: 'brand_policy_held', detail: 'Held', status: '409' },
+          ],
+        },
+      }),
+    );
+
+    const text = result?.content[0].text ?? '';
+    expect(text).toContain('Needs you');
+    expect(text).toContain('Approve and schedule');
+    expect(text).toContain('Do not create another release');
+  });
+
   it('turns schema validation errors into readable field guidance', () => {
     const parsed = z
       .object({ edits: z.object({ brief: z.string().min(1) }) })

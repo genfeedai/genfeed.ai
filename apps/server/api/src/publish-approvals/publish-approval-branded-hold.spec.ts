@@ -75,6 +75,17 @@ function makeHold(veto?: BrandedPublishHoldException) {
   };
 }
 
+/** A hold that lets a post through only when the person confirmed it in the conversation. */
+function makeConfirmationHold() {
+  return {
+    assertPostPublishable: vi.fn(
+      async (input: { isConfirmedInConversation?: boolean }) => {
+        if (!input.isConfirmedInConversation) throw veto();
+      },
+    ),
+  };
+}
+
 const veto = () =>
   new BrandedPublishHoldException({
     brandId: 'brand-1',
@@ -156,35 +167,26 @@ describe('PublishApprovalsService branded publish hold', () => {
     },
   );
 
-  it('tells the hold the person confirmed an MCP publish, and keeps that on the approval', async () => {
-    const hold = makeHold();
-    const { publishApproval, service } = createService(hold);
+  it('lets an MCP publish the person confirmed past the hold, and keeps that on the approval', async () => {
+    const { publishApproval, service } = createService(makeConfirmationHold());
 
     await runWithActionOrigin(
       { isConfirmedInConversation: true, origin: ActionOrigin.MCP },
       () => approve(service),
     );
 
-    expect(hold.assertPostPublishable).toHaveBeenCalledWith(
-      expect.objectContaining({ isConfirmedInConversation: true }),
-    );
-    expect(publishApproval.create).toHaveBeenCalledWith(
+    expect(publishApproval.create.mock.calls[0]?.[0].data.provenance).toEqual(
       expect.objectContaining({
-        data: expect.objectContaining({
-          provenance: expect.objectContaining({
-            isConfirmedInConversation: true,
-            origin: ActionOrigin.MCP,
-          }),
-        }),
+        isConfirmedInConversation: true,
+        origin: ActionOrigin.MCP,
       }),
     );
   });
 
   it('does not take a confirmation from the caller-supplied provenance', async () => {
-    const hold = makeHold();
-    const { publishApproval, service } = createService(hold);
+    const { publishApproval, service } = createService(makeConfirmationHold());
 
-    await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+    const error = await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
       service.createForCurrentPost({
         actorUserId: 'user-1',
         mode: 'scheduled',
@@ -192,14 +194,10 @@ describe('PublishApprovalsService branded publish hold', () => {
         postId: 'post-1',
         provenance: { isConfirmedInConversation: true },
       }),
-    );
+    ).catch((caught: unknown) => caught);
 
-    expect(hold.assertPostPublishable).toHaveBeenCalledWith(
-      expect.objectContaining({ isConfirmedInConversation: false }),
-    );
-    expect(
-      publishApproval.create.mock.calls[0]?.[0].data.provenance,
-    ).not.toHaveProperty('isConfirmedInConversation');
+    expect(error).toBeInstanceOf(BrandedPublishHoldException);
+    expect(publishApproval.create.mock.calls).toHaveLength(0);
   });
 
   it('mints no approval for a workflow post the brand Policy holds (#7339)', async () => {
@@ -325,18 +323,18 @@ describe('PublishApprovalsService branded publish hold', () => {
     );
 
     it('reads a confirmation the approval recorded when an MCP publish was minted', async () => {
-      const hold = makeHold();
-      const { service } = claimFixture('mcp', hold, true);
+      const confirmed = claimFixture('mcp', makeConfirmationHold(), true);
+      const unconfirmed = claimFixture('mcp', makeConfirmationHold(), false);
 
-      await claim(service).catch(() => undefined);
-
-      expect(hold.assertPostPublishable).toHaveBeenCalledWith(
-        expect.objectContaining({
-          isConfirmedInConversation: true,
-          isHumanApproval: false,
-          isPolicyBound: true,
-        }),
+      const confirmedError = await claim(confirmed.service).catch(
+        (caught: unknown) => caught,
       );
+      const unconfirmedError = await claim(unconfirmed.service).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect(confirmedError).not.toBeInstanceOf(BrandedPublishHoldException);
+      expect(unconfirmedError).toBeInstanceOf(BrandedPublishHoldException);
     });
 
     it('never claims the lease for a held post', async () => {
