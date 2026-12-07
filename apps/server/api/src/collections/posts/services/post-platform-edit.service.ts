@@ -1,6 +1,11 @@
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
+import {
+  htmlToDevtoMarkdown,
+  readDevtoAiDisclosureLevel,
+} from '@api/services/integrations/publishers/devto-html-to-markdown.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -47,6 +52,7 @@ interface PostForPlatformEdit extends PostEditContent {
 }
 
 const PLATFORM_LABELS: Record<string, string> = {
+  [CredentialPlatform.DEV_TO]: 'Dev.to',
   [CredentialPlatform.MASTODON]: 'Mastodon',
 };
 
@@ -64,6 +70,7 @@ export class PostPlatformEditService {
     private readonly prisma: PrismaService,
     private readonly postsService: PostsService,
     private readonly mastodonService: MastodonService,
+    private readonly devtoService: DevtoService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -156,6 +163,9 @@ export class PostPlatformEditService {
     const label = PLATFORM_LABELS[platform] ?? platform;
     try {
       switch (platform) {
+        case CredentialPlatform.DEV_TO:
+          await this.editDevtoArticle(organizationId, post);
+          return;
         case CredentialPlatform.MASTODON:
           await this.editMastodonStatus(organizationId, post);
           return;
@@ -201,6 +211,50 @@ export class PostPlatformEditService {
       EncryptionUtil.decrypt(credential.accessToken),
       String(post.externalId),
       htmlToText(post.description),
+    );
+  }
+
+  /**
+   * Title, body and the AI disclosure level the article's channel settings
+   * carry. dev.to keeps the article's published state and every field not sent.
+   */
+  private async editDevtoArticle(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    const credential = post.credentialId
+      ? await this.prisma.credential.findFirst({
+          select: { accessToken: true },
+          where: scopedWhere(organizationId, { id: post.credentialId }),
+        })
+      : null;
+    if (!credential?.accessToken) {
+      throw new Error('Dev.to credential not found');
+    }
+    const articleId = Number(post.externalId);
+    if (!Number.isSafeInteger(articleId) || articleId < 1) {
+      throw new Error('Dev.to article id is not a number');
+    }
+    const settings = resolveChannelTargetSettings(
+      CredentialPlatform.DEV_TO,
+      post.targetSettings,
+    );
+    const disclosure = readDevtoAiDisclosureLevel(
+      typeof settings.aiDisclosureLevel === 'string'
+        ? settings.aiDisclosureLevel
+        : undefined,
+    );
+    if ('error' in disclosure) {
+      throw new Error(disclosure.error);
+    }
+    await this.devtoService.updateArticle(
+      EncryptionUtil.decrypt(credential.accessToken),
+      articleId,
+      {
+        aiDisclosureLevel: disclosure.level,
+        bodyMarkdown: htmlToDevtoMarkdown(post.description),
+        title: post.label ?? undefined,
+      },
     );
   }
 }
