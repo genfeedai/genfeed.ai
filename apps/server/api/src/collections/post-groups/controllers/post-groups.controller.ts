@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { EnsureReleaseFromPostDto } from '@api/collections/post-groups/dto/ensure-release-from-post.dto';
 import { PostGroupsQueryDto } from '@api/collections/post-groups/dto/post-groups-query.dto';
+import { PreviewReleasePolicyDto } from '@api/collections/post-groups/dto/preview-release-policy.dto';
 import { PostGroupBatchService } from '@api/collections/post-groups/services/post-group-batch.service';
 import {
   POLICY_PREVIEW_ACTIONS,
@@ -143,13 +144,7 @@ export class PostGroupsController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async previewPolicy(
     @CurrentUser() user: User,
-    @Body()
-    body: {
-      action?: unknown;
-      releaseId?: unknown;
-      releases?: unknown;
-      scheduledDate?: unknown;
-    },
+    @Body() body: PreviewReleasePolicyDto,
   ) {
     if (typeof body?.releaseId === 'string' && body.releaseId) {
       if (!POLICY_PREVIEW_ACTIONS.some((action) => action === body.action)) {
