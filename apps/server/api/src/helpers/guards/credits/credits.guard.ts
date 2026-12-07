@@ -267,10 +267,8 @@ export class CreditsGuard implements CanActivate {
       let videoUpscalePricing:
         | ReturnType<typeof videoUpscalePricingInput>
         | undefined;
-      if (
-        pricingModelKey &&
-        isVideoUpscaleModel(baseModelKey(pricingModelKey))
-      ) {
+      const upscaleModelKey = baseModelKey(pricingModelKey) ?? '';
+      if (isVideoUpscaleModel(upscaleModelKey)) {
         // Billed per second of the source video at the target resolution and
         // frame rate, read from the stored video rather than the client.
         duration = await this.resolveSourceVideoDuration(
@@ -278,7 +276,7 @@ export class CreditsGuard implements CanActivate {
           user.organizationId,
         );
         videoUpscalePricing = videoUpscalePricingInput(
-          baseModelKey(pricingModelKey),
+          upscaleModelKey,
           Number(body?.targetFps ?? rawBody?.targetFps ?? 30),
           String(
             body?.targetResolution ?? rawBody?.targetResolution ?? '1080p',
