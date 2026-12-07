@@ -1,7 +1,6 @@
 import {
   ceilDecimalPricingRatio,
   multiplyDecimalPricing,
-  sumDecimalPricing,
 } from './decimal-pricing';
 import {
   describeResearchScans,
@@ -304,30 +303,8 @@ export const CREDIT_VALUE_DOLLARS = 0.01;
  * `DEFAULT_AGENT_CHAT_MARGIN_MULTIPLIER` in `./agent-chat-margin`.
  */
 export const DEFAULT_GENERATION_MARGIN_MULTIPLIER = 1.5;
-/** Share of the sell price that is provider cost at the default multiplier. */
-export const BASE_PROVIDER_COST_FRACTION =
-  1 / DEFAULT_GENERATION_MARGIN_MULTIPLIER;
-/** Margin on the sell price at the default multiplier, in percent. */
-export const BASE_MARGIN_PERCENT = Math.round(
-  (1 - BASE_PROVIDER_COST_FRACTION) * 100,
-);
 /** Shared operator safety cap for every stored margin multiplier. */
 export const MAX_MARGIN_MULTIPLIER = 10;
-/**
- * Provider cost of one priced line (a render, a batch, a clip) up to which the
- * full generation multiplier applies. Only the slice of cost above it is
- * billed at the tapered multiplier. The taper only bites when an operator
- * raises the generation multiplier above `GENERATION_MARGIN_TAPER_MULTIPLIER`:
- * at the 1.5× default every dollar of cost carries the same multiplier.
- */
-export const GENERATION_MARGIN_TAPER_KNEE_USD = 0.5;
-/**
- * Sell/cost multiplier for the slice of provider cost above the knee, capped
- * by the operator multiplier so a lower knob can never be raised by the taper.
- * 2.0 = 50% margin on sell price.
- */
-export const GENERATION_MARGIN_TAPER_MULTIPLIER = 2;
-
 function formatPricingNumber(value: number): string {
   return value.toLocaleString('en-US');
 }
@@ -374,30 +351,8 @@ export function getRuntimeMarginMultiplier(): number {
 }
 
 /**
- * Sell price in USD for a provider cost: the full multiplier up to
- * `GENERATION_MARGIN_TAPER_KNEE_USD`, then the tapered multiplier (never above
- * the multiplier itself) on the remainder. Exact decimal arithmetic, so a cost
- * just over the knee never rounds a credit up through float noise.
- */
-function taperedSellPriceUsd(
-  providerCostUsd: number,
-  marginMultiplier: number,
-): number {
-  if (providerCostUsd <= GENERATION_MARGIN_TAPER_KNEE_USD) {
-    return multiplyDecimalPricing(providerCostUsd, marginMultiplier);
-  }
-  return sumDecimalPricing([
-    multiplyDecimalPricing(GENERATION_MARGIN_TAPER_KNEE_USD, marginMultiplier),
-    multiplyDecimalPricing(
-      sumDecimalPricing([providerCostUsd, -GENERATION_MARGIN_TAPER_KNEE_USD]),
-      Math.min(marginMultiplier, GENERATION_MARGIN_TAPER_MULTIPLIER),
-    ),
-  ]);
-}
-
-/**
  * What a generation sells for, in USD and before credit rounding, for a given
- * provider cost: the same tapered multiplier `applyMargin` converts to credits,
+ * provider cost: the same multiplier `applyMargin` converts to credits,
  * without the whole-credit rounding and the two credit floor. Use it to compare
  * a provider rate with what the rate sheet charges; a per-token or per-second
  * rate is far below one credit, so rounding would hide a loss.
@@ -410,20 +365,15 @@ export function sellPriceUsdForProviderCost(
     marginMultiplier,
     DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   );
-  return taperedSellPriceUsd(providerCostUsd, safeMultiplier);
+  return multiplyDecimalPricing(providerCostUsd, safeMultiplier);
 }
 
 /**
  * Apply the operator-configured **generation** margin multiplier to provider
  * cost and return the sell price in credits (1 credit = $0.01).
  *
- * Formula: Sell Price (USD) = min(cost, knee) * marginMultiplier
- *   + max(cost - knee, 0) * min(marginMultiplier, taperMultiplier)
- * Credits = Sell Price / CREDIT_VALUE_DOLLARS
- *
- * Expensive renders carry a lower multiplier on the cost above the knee
- * ($0.50), so premium video is not the place where the flat multiplier piles
- * up the most margin on the output a user is most likely to discard.
+ * Formula: Sell Price (USD) = cost * marginMultiplier
+ * Credits = ceil(Sell Price / CREDIT_VALUE_DOLLARS), never below 2.
  *
  * @param providerCostUsd Raw provider cost in USD for one priced line.
  * @param marginMultiplier Sell/cost ratio configured by platform operators in
@@ -446,7 +396,7 @@ export function applyMargin(
     DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   );
   const credits = ceilDecimalPricingRatio(
-    [taperedSellPriceUsd(providerCostUsd, safeMultiplier)],
+    [multiplyDecimalPricing(providerCostUsd, safeMultiplier)],
     CREDIT_VALUE_DOLLARS,
   );
   return Math.max(credits, 2); // absolute minimum floor

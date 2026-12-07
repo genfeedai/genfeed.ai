@@ -41,9 +41,9 @@ describe('findRateChangesAboveSellPrice', () => {
     ).toEqual([]);
   });
 
-  it('uses the lower multiplier on the cost above the taper knee', () => {
-    // $1.00 sells at 0.5 * 3.33 + 0.5 * 2.0 = $2.665; $2.70 is above it.
-    const [flagged] = findRateChangesAboveSellPrice([change(1, 2.7)], 3.33);
-    expect(flagged?.sellPriceUsd).toBeCloseTo(2.665, 6);
+  it('prices the whole cost at the multiplier', () => {
+    // $1.00 sells at 3.33 = $3.33; $3.40 is above it.
+    const [flagged] = findRateChangesAboveSellPrice([change(1, 3.4)], 3.33);
+    expect(flagged?.sellPriceUsd).toBeCloseTo(3.33, 6);
   });
 });

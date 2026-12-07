@@ -5,8 +5,6 @@ import {
   AVATAR_CREDIT_COSTS,
   applyMargin,
   avatarClipCreditRange,
-  BASE_MARGIN_PERCENT,
-  BASE_PROVIDER_COST_FRACTION,
   CREDIT_VALUE_DOLLARS,
   creditPackPrice,
   creditPackTotalCredits,
@@ -19,7 +17,6 @@ import {
   formatPlanPriceLabel,
   formatPrice,
   formatTierLabel,
-  GENERATION_MARGIN_TAPER_MULTIPLIER,
   getEnterprisePlan,
   getLaunchPrice,
   getLaunchPriceTerm,
@@ -127,9 +124,8 @@ describe('plan price formatting', () => {
     ({ margin, tier }) => {
       const { includedCredits, price } = getPlanByTier(tier);
       const providerCost =
-        Number(includedCredits) *
-        CREDIT_VALUE_DOLLARS *
-        BASE_PROVIDER_COST_FRACTION;
+        (Number(includedCredits) * CREDIT_VALUE_DOLLARS) /
+        DEFAULT_GENERATION_MARGIN_MULTIPLIER;
 
       expect(1 - providerCost / Number(price)).toBeCloseTo(margin, 1);
     },
@@ -137,7 +133,6 @@ describe('plan price formatting', () => {
 
   it('sells generation at 1.5x provider cost, a 33% margin', () => {
     expect(DEFAULT_GENERATION_MARGIN_MULTIPLIER).toBe(1.5);
-    expect(BASE_MARGIN_PERCENT).toBe(33);
   });
 
   it.each([
@@ -219,31 +214,18 @@ describe('applyMargin and runtime margin multiplier (generation)', () => {
     expect(applyMargin(0.04)).toBe(6);
   });
 
-  it('applies the 1.5× multiplier to every dollar of cost, taper included', () => {
+  it('applies the multiplier to every dollar of cost', () => {
     expect(applyMargin(0.4)).toBe(60);
     expect(applyMargin(0.7)).toBe(105);
     expect(applyMargin(3.2)).toBe(480);
   });
 
-  it('tapers an operator multiplier above 2× on the cost above the $0.50 knee', () => {
-    // $0.50 sits on the knee, so it still carries the full 3.33×.
+  it('applies an operator multiplier above 2× to the whole cost, with no taper', () => {
     expect(applyMargin(0.5, 3.33)).toBe(167);
-    // $0.40 x 3.33 = $1.332 for a premium second of Veo with audio.
     expect(applyMargin(0.4, 3.33)).toBe(134);
-    // $3.20 clip: $1.665 on the first $0.50 + $2.70 x 2.0 = $7.065.
-    expect(applyMargin(3.2, 3.33)).toBe(707);
-    // Exact decimal split: $0.70 -> $1.665 + $0.20 x 2.0 = $2.065, no float drift.
-    expect(applyMargin(0.7, 3.33)).toBe(207);
-  });
-
-  it('never lets the taper raise a multiplier below the taper multiplier', () => {
-    expect(applyMargin(3.2, 1.5)).toBe(480);
-    expect(applyMargin(3.2, GENERATION_MARGIN_TAPER_MULTIPLIER)).toBe(640);
-  });
-
-  it('keeps a premium clip at roughly 55% margin under a 3.33× operator multiplier', () => {
-    const sellUsd = applyMargin(3.2, 3.33) * CREDIT_VALUE_DOLLARS;
-    expect(1 - 3.2 / sellUsd).toBeCloseTo(0.55, 1);
+    // $3.20 x 3.33 = $10.656, exact decimal math, no float drift.
+    expect(applyMargin(3.2, 3.33)).toBe(1066);
+    expect(applyMargin(0.7, 3.33)).toBe(234);
   });
 
   it('scales by an explicit margin multiplier', () => {
