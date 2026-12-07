@@ -1,4 +1,5 @@
 import type { Twin } from './twin.js';
+import { createFliqTwin } from './twins/fliq/index.js';
 import { createLlmTwin } from './twins/llm/index.js';
 import { createReplicateTwin } from './twins/replicate/index.js';
 import {
@@ -42,6 +43,11 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
       webhookSecret: config.replicateWebhookSecret,
     }),
     createStorageTwin({ fixtures: config.mediaFixtures ?? [] }),
+    createFliqTwin(
+      config.cdnOrigin
+        ? { outputBase: `${config.cdnOrigin}/${MEDIA_PREFIX}` }
+        : {},
+    ),
     createVoyagerTwin(
       config.cdnOrigin
         ? { outputBase: `${config.cdnOrigin}/${MEDIA_PREFIX}` }

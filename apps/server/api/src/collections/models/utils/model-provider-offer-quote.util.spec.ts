@@ -1,5 +1,7 @@
 import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
 import {
+  FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
+  FLIQ_SEEDANCE_INPUT_SCHEMA,
   KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
   KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
   KIE_SEEDANCE_FAST_INPUT_SCHEMA,
@@ -601,6 +603,155 @@ describe('Seedance 2.0 Fast routing to kie', () => {
       resolution: '720p',
       seed: 7,
     });
+
+    expect(quote?.provider).toBe('replicate');
+  });
+});
+
+describe('Seedance 2.0 routing to Fliq', () => {
+  const FLIQ_FAST = 'dreamina-seedance-2-0-fast-260128';
+  const FLIQ = 'dreamina-seedance-2-0-260128';
+
+  /** A registration priced from its real rate-sheet entry. */
+  function reviewed(id: string, provider: string, endpoint: string) {
+    const offer = registration(id, provider, 0);
+    const entry = findReviewedRateSheetEntry(provider, endpoint);
+    if (!entry) throw new Error(`missing ${provider} rate for ${endpoint}`);
+    offer.key = endpoint;
+    offer.endpoint = endpoint;
+    offer.providerContracts[0] = {
+      ...offer.providerContracts[0],
+      endpoint,
+      pricing: {
+        ...offer.providerContracts[0].pricing,
+        rates:
+          entry.rates as (typeof offer.providerContracts)[0]['pricing']['rates'],
+        ...(entry.variantRules ? { variantRules: entry.variantRules } : {}),
+      },
+    };
+    Object.assign(offer.providerContracts[0].pricing, {
+      invariantSelectors: ['generate_audio'],
+    });
+    return offer;
+  }
+
+  function fixture(
+    replicateEndpoint: string,
+    fliq: ReturnType<typeof reviewed>,
+    isFliqActive = true,
+  ) {
+    const replicate = reviewed('replicate', 'replicate', replicateEndpoint);
+    replicate.providerInputSchema = {
+      type: 'object',
+      properties: {
+        aspect_ratio: { type: 'string' },
+        duration: { type: 'integer' },
+        generate_audio: { type: 'boolean' },
+        prompt: { type: 'string' },
+        reference_videos: { type: 'array' },
+        resolution: { type: 'string' },
+        seed: { type: 'integer' },
+      },
+      required: ['prompt'],
+      additionalProperties: false,
+    } as typeof replicate.providerInputSchema;
+    const offers = [replicate, fliq].map((executionModel, priority) => ({
+      id: executionModel.id,
+      executionModel,
+      isActive: true,
+      priority,
+    }));
+    const prisma = {
+      model: {
+        findFirst: vi.fn().mockResolvedValue({
+          ...replicate,
+          pinnedProvider: null,
+          providerOffers: offers,
+        }),
+      },
+      providerRoutingSetting: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue(isFliqActive ? [] : [{ provider: 'fliq' }]),
+      },
+    } as unknown as PrismaService;
+    return (providerInput: Record<string, unknown>) =>
+      findModelProviderOfferQuote(prisma, replicate.key, 'org-1', {
+        duration: 5,
+        providerInput,
+      });
+  }
+
+  const fast = (isActive = true) =>
+    fixture(
+      'bytedance/seedance-2.0-fast',
+      {
+        ...reviewed('fliq-fast', 'fliq', FLIQ_FAST),
+        providerInputSchema: FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
+      },
+      isActive,
+    );
+  const full = () =>
+    fixture('bytedance/seedance-2.0', {
+      ...reviewed('fliq', 'fliq', FLIQ),
+      providerInputSchema: FLIQ_SEEDANCE_INPUT_SCHEMA,
+    });
+  const TEXT = {
+    aspect_ratio: '16:9',
+    duration: 5,
+    generate_audio: true,
+    prompt: 'Sunrise',
+  };
+
+  it.each([
+    ['480p', 0.35],
+    ['720p', 0.75],
+  ])(
+    'sends a Seedance 2.0 Fast %s request to Fliq with Replicate ($%s for 5 s) as the fallback',
+    async (resolution, replicateCost) => {
+      const quote = await fast()({ ...TEXT, resolution });
+
+      expect(quote?.routedDispatch).toMatchObject({
+        endpoint: FLIQ_FAST,
+        fallback: { provider: 'replicate', providerCostUsd: replicateCost },
+        provider: 'fliq',
+      });
+      expect(quote?.preparedProviderInput).toEqual({
+        duration: 5,
+        generate_audio: true,
+        prompt: 'Sunrise',
+        ratio: '16:9',
+        resolution,
+      });
+    },
+  );
+
+  it.each(['480p', '720p', '1080p'])(
+    'sends a Seedance 2.0 %s request to Fliq',
+    async (resolution) => {
+      const quote = await full()({ ...TEXT, resolution });
+
+      expect(quote?.routedDispatch).toMatchObject({
+        endpoint: FLIQ,
+        provider: 'fliq',
+      });
+    },
+  );
+
+  it('keeps a 4k request on Replicate', async () => {
+    const quote = await full()({ ...TEXT, resolution: '4k' });
+
+    expect(quote?.provider).toBe('replicate');
+  });
+
+  it('keeps a seeded request on Replicate', async () => {
+    const quote = await fast()({ ...TEXT, resolution: '720p', seed: 7 });
+
+    expect(quote?.provider).toBe('replicate');
+  });
+
+  it('keeps every request on Replicate while Fliq is switched off', async () => {
+    const quote = await fast(false)({ ...TEXT, resolution: '720p' });
 
     expect(quote?.provider).toBe('replicate');
   });

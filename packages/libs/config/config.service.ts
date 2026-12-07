@@ -11,6 +11,7 @@ import {
   conditionalRequired,
   elevenlabsSchema,
   falSchema,
+  fliqSchema,
   generalAiSchema,
   // Genfeed
   genfeedaiUrlsSchema,
@@ -181,6 +182,7 @@ const apiSchema = Joi.object({
   ...replicateSchema,
   ...falSchema,
   ...higgsfieldSchema,
+  ...fliqSchema,
   ...kieSchema,
   ...apifySchema,
   ...murekaSchema,

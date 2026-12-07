@@ -1,4 +1,5 @@
 import { adaptFalKlingV3Request } from '@api/collections/models/utils/fal-kling-v3-offer.util';
+import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-seedance-offer.util';
 import { adaptKieMinimaxH3Request } from '@api/collections/models/utils/kie-minimax-h3-offer.util';
 import { adaptKieSeedanceFastRequest } from '@api/collections/models/utils/kie-seedance-fast-offer.util';
 import { adaptKieWan3Request } from '@api/collections/models/utils/kie-wan-3-offer.util';
@@ -30,6 +31,9 @@ export function mapProviderOfferInput(
   const falKling = adaptFalKlingV3Request(offer?.endpoint, request);
   if (falKling === null) return null;
   if (falKling) request = falKling;
+  const fliqSeedance = adaptFliqSeedanceRequest(offer?.endpoint, request);
+  if (fliqSeedance === null) return null;
+  if (fliqSeedance) request = fliqSeedance;
   const kieH3 = adaptKieMinimaxH3Request(offer?.endpoint, request);
   if (kieH3 === null) return null;
   if (kieH3) request = kieH3;

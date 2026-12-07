@@ -81,16 +81,22 @@ describe.skipIf(!connectionString)(
       ]);
     }
 
-    it('registers Kie and its Kling, H3, Wan and Seedance models once, with the provider off', async () => {
+    it('registers Kie and Fliq models once, with both providers off', async () => {
       const result = await inRolledBackDatabase(async (db, seed) => ({
         first: await seedProviderOfferRegistrations(seed),
         second: await seedProviderOfferRegistrations(seed),
+        fliq: await db.providerRoutingSetting.findUnique({
+          select: { isActive: true },
+          where: { provider: 'fliq' },
+        }),
         state: await klingRegistration(db),
       }));
 
+      // Two provider switches, five Kie models and three Fliq models.
       expect(result).toEqual({
-        first: 6,
+        first: 10,
         second: 0,
+        fliq: { isActive: false },
         state: [
           { isActive: false },
           {
@@ -126,9 +132,10 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The H3, Wan and Seedance rows are new; the operator's Kling and Kie switches survive.
+      // The H3, Wan and Seedance rows are new, and so are the Fliq switch and
+      // its three models; the operator's Kling and Kie switches survive.
       expect(result).toEqual({
-        written: 4,
+        written: 8,
         state: [
           { isActive: true },
           {
