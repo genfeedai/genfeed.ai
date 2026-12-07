@@ -1833,6 +1833,12 @@
         "description": "Genfeed Desktop debería estar abierto y terminando el inicio de sesión. Si no se abrió, copia el código de abajo y pégalo en la aplicación.",
         "title": "Revisa la aplicación de escritorio"
       },
+      "client": {
+        "cli": "Genfeed CLI",
+        "desktop": "Genfeed Desktop",
+        "label": "Aplicación solicitante",
+        "returnsTo": "Vuelve a {host}"
+      },
       "error": {
         "title": "Error de autenticación",
         "unknown": "Se produjo un error desconocido."

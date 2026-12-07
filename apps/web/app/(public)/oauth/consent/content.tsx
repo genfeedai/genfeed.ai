@@ -40,12 +40,13 @@ import {
   TrendingUp,
   Video,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
+import OAuthConsentLayout, {
+  OAuthClientCard,
+} from '@/components/layouts/auth/OAuthConsentLayout';
 import type {
   ConsentState,
   OAuthDecisionResponse,
@@ -588,10 +589,10 @@ export default function OAuthConsentContent() {
   const { result } = consentState;
 
   return (
-    <AuthFormLayout
+    <OAuthConsentLayout
       description={translate('description')}
+      footer={translate('footer')}
       isWide
-      logoSize="compact"
       title={translate('title')}
     >
       <div className="space-y-6">
@@ -625,45 +626,18 @@ export default function OAuthConsentContent() {
           <>
             <div className="grid gap-8 md:grid-cols-2">
               <div className="space-y-6">
-                <Card
-                  bodyClassName="flex-row items-start"
-                  variant={CardVariant.BORDERED}
-                >
-                  <div
-                    className={
-                      'flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-white [color-scheme:light]' /* design-system-allow-content-color -- vendor marks are drawn for a light tile */
-                    }
-                  >
-                    {clientLogo ? (
-                      <Image
-                        alt=""
-                        className="size-5 object-contain [color-scheme:light]"
-                        height={20}
-                        src={clientLogo}
-                        unoptimized
-                        width={20}
-                      />
-                    ) : (
-                      <Lock className="size-4 text-muted-foreground" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-                      {translate('request.clientLabel')}
-                    </p>
-                    <h2 className="truncate text-base font-semibold">
-                      {clientName}
-                    </h2>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {translate('request.returnsTo', {
-                        host: getCallbackHost(
-                          callbackUrl,
-                          translate('callbackHost.unknownClient'),
-                        ),
-                      })}
-                    </p>
-                  </div>
-                </Card>
+                <OAuthClientCard
+                  detail={translate('request.returnsTo', {
+                    host: getCallbackHost(
+                      callbackUrl,
+                      translate('callbackHost.unknownClient'),
+                    ),
+                  })}
+                  icon={<Lock className="size-4 text-muted-foreground" />}
+                  label={translate('request.clientLabel')}
+                  logoSrc={clientLogo}
+                  name={clientName}
+                />
 
                 {isLoadingOrganizations ? (
                   <p className="text-sm text-muted-foreground" role="status">
@@ -881,11 +855,7 @@ export default function OAuthConsentContent() {
             </div>
           </>
         )}
-
-        <p className="text-center text-2xs leading-relaxed text-muted-foreground/60">
-          {translate('footer')}
-        </p>
       </div>
-    </AuthFormLayout>
+    </OAuthConsentLayout>
   );
 }
