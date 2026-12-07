@@ -31,7 +31,7 @@ export interface PostDetailNeedsYouProps {
   className?: string;
 }
 
-export interface PostDetailFailedTarget {
+interface PostDetailFailedTarget {
   id: string;
   platform: string;
   message?: string;

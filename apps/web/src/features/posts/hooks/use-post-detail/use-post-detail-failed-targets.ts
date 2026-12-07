@@ -11,14 +11,14 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
-export interface FailedReleaseTarget {
+interface FailedReleaseTarget {
   id: string;
   platform: string;
   /** Why the target failed, when the release recorded a reason. */
   message?: string;
 }
 
-export interface UsePostDetailFailedTargetsReturn {
+interface UsePostDetailFailedTargetsReturn {
   failedTargets: FailedReleaseTarget[];
   retryingTargetId: string | null;
   retryTarget: (targetId: string) => Promise<void>;
