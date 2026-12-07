@@ -26,7 +26,11 @@ interface StoredPost {
 
 /** What the network and Genfeed each hold, so a spec reads state, not calls. */
 function build(
-  options: { mastodonFails?: boolean; post?: Partial<StoredPost> | null } = {},
+  options: {
+    devtoFails?: boolean;
+    mastodonFails?: boolean;
+    post?: Partial<StoredPost> | null;
+  } = {},
 ) {
   const stored: StoredPost | null =
     options.post === null
