@@ -16,8 +16,9 @@ vi.mock('@api/services/cache/cache.service', () => ({
 }));
 
 import type { RateLimitOptions } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-// Import after mocks
 import { RateLimitGuard } from '@api/shared/guards/rate-limit/rate-limit.guard';
+// Import after mocks
+import { DEFAULT_AUTHENTICATED_RATE_LIMITS } from '@api/shared/guards/rate-limit/rate-limit-defaults';
 
 function createMockContext(overrides: {
   rateLimitOptions?: RateLimitOptions | null;
@@ -382,5 +383,67 @@ describe('RateLimitGuard shared daily window', () => {
     expect(atomicCalls[0].ttlSeconds).toBe(30);
     expect(cacheService.incr).not.toHaveBeenCalled();
     expect(cacheService.expire).not.toHaveBeenCalled();
+  });
+
+  describe('default limits for a route without @RateLimit', () => {
+    it('counts a signed-in request against the user and organization windows', async () => {
+      const { guard, context, mockIncr } = createMockContext({
+        organizationId: 'org-1',
+        rateLimitOptions: null,
+        userId: 'user-1',
+      });
+
+      await guard.canActivate(context as never);
+
+      const keys = mockIncr.mock.calls.map(([key]) => key as string);
+      expect(keys).toHaveLength(2);
+      expect(keys[0]).toContain(':user:user-1');
+      expect(keys[1]).toContain(':org:org-1');
+    });
+
+    it('answers 429 once the per-user default is exceeded', async () => {
+      const { guard, context } = createMockContext({
+        currentCount: DEFAULT_AUTHENTICATED_RATE_LIMITS[0].limit + 1,
+        organizationId: 'org-1',
+        rateLimitOptions: null,
+        userId: 'user-1',
+      });
+
+      await expect(guard.canActivate(context as never)).rejects.toMatchObject({
+        status: HttpStatus.TOO_MANY_REQUESTS,
+      });
+    });
+
+    it('does not count a request that is not signed in', async () => {
+      const { guard, context, mockIncr } = createMockContext({
+        rateLimitOptions: null,
+      });
+
+      await expect(guard.canActivate(context as never)).resolves.toBe(true);
+      expect(mockIncr).not.toHaveBeenCalled();
+    });
+
+    it('lets the request through when the cache is unavailable', async () => {
+      const { guard, context, mockIncr } = createMockContext({
+        organizationId: 'org-1',
+        rateLimitOptions: null,
+        userId: 'user-1',
+      });
+      mockIncr.mockRejectedValue(new Error('redis down'));
+
+      await expect(guard.canActivate(context as never)).resolves.toBe(true);
+    });
+
+    it('does not apply the defaults on top of a route limit', async () => {
+      const { guard, context, mockIncr } = createMockContext({
+        organizationId: 'org-1',
+        rateLimitOptions: { limit: 5, scope: 'user', windowMs: 60000 },
+        userId: 'user-1',
+      });
+
+      await guard.canActivate(context as never);
+
+      expect(mockIncr).toHaveBeenCalledTimes(1);
+    });
   });
 });

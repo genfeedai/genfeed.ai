@@ -3,6 +3,7 @@ import {
   RATE_LIMIT_KEY,
   type RateLimitOptions,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { DEFAULT_AUTHENTICATED_RATE_LIMITS } from '@api/shared/guards/rate-limit/rate-limit-defaults';
 import {
   CanActivate,
   ExecutionContext,
@@ -31,13 +32,14 @@ export class RateLimitGuard implements CanActivate {
       RateLimitOptions | RateLimitOptions[] | undefined
     >(RATE_LIMIT_KEY, context.getHandler());
 
-    // If no rate limit is specified, allow the request
+    const request = context.switchToHttp().getRequest<ScopedRequest>();
+    const response = context.switchToHttp().getResponse();
+
     if (!configured) {
+      await this.enforceDefaults(request, response);
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<ScopedRequest>();
-    const response = context.switchToHttp().getResponse();
     for (const options of Array.isArray(configured)
       ? configured
       : [configured]) {
@@ -46,10 +48,47 @@ export class RateLimitGuard implements CanActivate {
     return true;
   }
 
+  /**
+   * Routes without their own `@RateLimit` get the default per-user and
+   * per-organization windows, once the request is signed in. A cache outage
+   * lets the request through rather than failing every undecorated route.
+   */
+  private async enforceDefaults(
+    request: ScopedRequest,
+    response: Response,
+  ): Promise<void> {
+    const userId =
+      request.context?.userId ||
+      request.user?.userId ||
+      request.user?.id ||
+      request.auth?.userId;
+    const organizationId = request.context?.organizationId;
+
+    for (const [
+      index,
+      options,
+    ] of DEFAULT_AUTHENTICATED_RATE_LIMITS.entries()) {
+      if (options.scope === 'user' ? !userId : !organizationId) {
+        continue;
+      }
+
+      try {
+        // Only the first window reports its headers, so the per-user numbers
+        // are not overwritten by the organization's.
+        await this.enforce(request, response, options, index === 0);
+      } catch (error) {
+        if (error instanceof HttpException) {
+          throw error;
+        }
+      }
+    }
+  }
+
   private async enforce(
     request: ScopedRequest,
     response: Response,
     rateLimitOptions: RateLimitOptions,
+    reportHeaders = true,
   ): Promise<void> {
     const key = this.generateKey(request, rateLimitOptions);
 
@@ -70,7 +109,7 @@ export class RateLimitGuard implements CanActivate {
     }
 
     // A shared window says nothing about this caller's own allowance.
-    if (rateLimitOptions.scope !== 'global') {
+    if (reportHeaders && rateLimitOptions.scope !== 'global') {
       response.setHeader('X-RateLimit-Limit', limit);
       response.setHeader(
         'X-RateLimit-Remaining',

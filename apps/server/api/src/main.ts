@@ -42,6 +42,7 @@ import {
 } from '@api/helpers/utils/admin-ip-allowlist/admin-ip-allowlist.util';
 import { redactEmailTrackingUrl } from '@api/helpers/utils/email-tracking-url.util';
 import { createInternalRouteEdgeGuard } from '@api/helpers/utils/internal-route-edge/internal-route-edge.util';
+import { createApiJsonBodyParser } from '@api/helpers/utils/json-body-limit/json-body-limit.util';
 import {
   buildStableOpenApiDocument,
   createOpenApiBuilderOptions,
@@ -51,6 +52,7 @@ import { describeApiRequest } from '@api/helpers/wide-event/describe-api-request
 import { TimeoutInterceptor } from '@api/interceptors/timeout.interceptor';
 import { buildApiCorsOptionsDelegate } from '@api/oauth/oauth-cors.util';
 import { buildOAuthAuthorizationServerMetadata } from '@api/oauth/oauth-metadata.util';
+import { resolveGlobalIpLimit } from '@api/shared/guards/rate-limit/rate-limit-defaults';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   isProductionCloudFromReader,
@@ -257,7 +259,7 @@ async function main() {
       ),
     );
 
-    app.use(express.urlencoded({ extended: false, limit: '50mb' }));
+    app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
     app.use(
       '/v1/email-performance/webhooks/resend',
@@ -322,12 +324,11 @@ async function main() {
     }
 
     app.use(createReplicateWebhookBodyParser(API_GLOBAL_PREFIX));
-    app.use(express.json({ limit: '50mb' }));
+    app.use(createApiJsonBodyParser(API_GLOBAL_PREFIX));
 
-    const limitMultiplier = nodeEnv === 'production' ? 100 : 1000;
     const limiter = rateLimit({
       legacyHeaders: true,
-      limit: 100 * limitMultiplier,
+      limit: resolveGlobalIpLimit(nodeEnv),
       skip: (req) =>
         req.path.startsWith('/v1/health') ||
         req.path === '/v1/openapi.json' ||

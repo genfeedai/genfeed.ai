@@ -21,6 +21,10 @@ import {
 } from '@api/services/integrations/stripe/services/organization-billing-account.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope, BillingAccountMemberRole } from '@genfeedai/contracts';
 import {
   type ISubscriptionsService,
@@ -90,6 +94,7 @@ export class StripeController {
     return account.stripeCustomerId;
   }
 
+  @RateLimit(RateLimitPresets.checkout)
   @Post('checkout')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async createCheckoutSession(
@@ -237,6 +242,7 @@ export class StripeController {
     }
   }
 
+  @RateLimit(RateLimitPresets.checkout)
   @Post('credits/checkout')
   @RequiredScopes(
     ApiKeyScope.CREDITS_READ,

@@ -15,6 +15,10 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -173,6 +177,7 @@ export class OnboardingController {
   }
 
   /** Draft one post each for X, Instagram, TikTok and LinkedIn with shared media. */
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('brands/:brandId/drafts')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)

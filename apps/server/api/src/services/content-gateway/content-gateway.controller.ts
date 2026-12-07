@@ -11,6 +11,10 @@ import type {
   ContentGatewayResponse,
   ContentGatewayResult,
 } from '@api/services/content-gateway/interfaces/content-gateway.interfaces';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { PostSerializer } from '@genfeedai/serializers';
 import { Body, Controller, Post, Req } from '@nestjs/common';
@@ -42,6 +46,7 @@ export class ContentGatewayController {
     return this.serializeResult(request, result);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('execute')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async executeSkill(

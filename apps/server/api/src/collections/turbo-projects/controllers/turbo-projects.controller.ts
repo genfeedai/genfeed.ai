@@ -27,6 +27,10 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import type { ITurboProjectScope } from '@genfeedai/contracts/interfaces';
 import { TurboProjectSerializer } from '@genfeedai/serializers';
@@ -192,6 +196,7 @@ export class TurboProjectsController {
     return serializeSingle(request, TurboProjectSerializer, project);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':id/ideas')
   @FeatureFlag('turbo_ideas')
   @RequiredScopes(...TURBO_PROJECT_WRITE_SCOPES)
@@ -233,6 +238,7 @@ export class TurboProjectsController {
     };
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':id/start')
   @RequiredScopes(...TURBO_PROJECT_WRITE_SCOPES)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)

@@ -22,6 +22,10 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { ClipperProjectSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -135,6 +139,7 @@ export class ClipperProjectIngestionController {
     return this.clipperProjectIngestionService.createFromYoutube(user, dto);
   }
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('from-upload')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @HttpCode(HttpStatus.CREATED)
@@ -152,6 +157,7 @@ export class ClipperProjectIngestionController {
     return this.clipperProjectIngestionService.prepareUpload(user, dto);
   }
 
+  @RateLimit(RateLimitPresets.upload)
   @Post(':projectId/source/finalize')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @HttpCode(HttpStatus.ACCEPTED)

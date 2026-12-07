@@ -10,6 +10,10 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   RemotionCompositionSerializer,
@@ -42,6 +46,7 @@ export class RemotionCompositionsController {
     });
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('render')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async render(

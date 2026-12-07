@@ -36,6 +36,10 @@ import { RouterService } from '@api/services/router/router.service';
 import { ScoreSeoDto } from '@api/services/seo/dto/score-seo.dto';
 import { SeoScorerService } from '@api/services/seo/seo-scorer.service';
 import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import {
   ActivitySource,
   ApiKeyScope,
   ByokProvider,
@@ -215,6 +219,7 @@ export class ArticlesTransformationsController {
     }
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':articleId/prompts')
   @UseGuards(CreditsGuard)
   @Credits({
@@ -243,6 +248,7 @@ export class ArticlesTransformationsController {
     return { prompt };
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':articleId/images')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @RequiredScopes(ApiKeyScope.ARTICLES_CREATE)
@@ -296,6 +302,7 @@ export class ArticlesTransformationsController {
     };
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':articleId/videos')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @RequiredScopes(ApiKeyScope.ARTICLES_CREATE)

@@ -22,6 +22,10 @@ import { ContentPlanSeedsService } from '@api/services/content-engine/content-pl
 import { ContentPlannerService } from '@api/services/content-engine/content-planner.service';
 import { GenerateStudioProposalsDto } from '@api/services/content-engine/dto/generate-studio-proposals.dto';
 import { StudioProposalsService } from '@api/services/content-engine/studio-proposals.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import {
   ContentPlanItemSerializer,
@@ -63,6 +67,7 @@ export class ContentEngineController {
   // Studio proposals
 
   /** Agent-written drafts Playground and Storyboard open on (#7341). */
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('studio-proposals')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async generateStudioProposals(
@@ -81,6 +86,7 @@ export class ContentEngineController {
 
   // Plans
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('plans')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async generatePlan(
@@ -187,6 +193,7 @@ export class ContentEngineController {
    * Entry surface only: the plan is claimed, fanned out, and finalized by the
    * immutable `content.production.engine.plan` system workflow.
    */
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('plans/:planId/execute')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async executePlan(
@@ -214,6 +221,7 @@ export class ContentEngineController {
    * Entry surface only: one plan item runs through the immutable
    * `content.production.engine.plan-item` system workflow.
    */
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('plans/:planId/items/:itemId/execute')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async executeItem(

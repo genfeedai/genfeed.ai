@@ -7,6 +7,10 @@ import { ExecuteAiActionDto } from '@api/endpoints/ai-actions/dto/ai-action.dto'
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   Body,
@@ -23,6 +27,7 @@ import {
 export class AiActionsController {
   constructor(private readonly aiActionsService: AiActionsService) {}
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('execute')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.OK)

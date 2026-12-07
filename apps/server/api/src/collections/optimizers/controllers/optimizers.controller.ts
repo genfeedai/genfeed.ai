@@ -25,6 +25,10 @@ import {
   getDefaultTextMinimumCredits,
 } from '@api/helpers/utils/credits/organization-credits-gate.util';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ActivitySource, ApiKeyScope } from '@genfeedai/contracts';
 import { OptimizationSerializer } from '@genfeedai/serializers';
 import {
@@ -174,6 +178,7 @@ export class OptimizersController {
   /**
    * Generate A/B test variants
    */
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('variants')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(CreditsGuard)
@@ -213,6 +218,7 @@ export class OptimizersController {
   /**
    * Generate creative prompts from idea or variations
    */
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('prompts')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(CreditsGuard)

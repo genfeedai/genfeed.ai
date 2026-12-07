@@ -17,6 +17,10 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { NewsletterSerializer } from '@genfeedai/serializers';
 import {
@@ -125,6 +129,7 @@ export class NewslettersController {
     };
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('generate-draft')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async generateDraft(

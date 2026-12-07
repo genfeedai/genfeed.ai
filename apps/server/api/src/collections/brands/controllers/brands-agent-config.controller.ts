@@ -27,6 +27,10 @@ import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenan
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import type { ITenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.types';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ActivitySource, ApiKeyScope } from '@genfeedai/contracts';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import {
@@ -272,6 +276,7 @@ export class BrandsAgentConfigController {
     return serializeSingle(request, BrandKitAssetImportSerializer, result);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':id/agent-config/generate-voice')
   @RequiredScopes(ApiKeyScope.BRANDS_WRITE)
   @Credits({
