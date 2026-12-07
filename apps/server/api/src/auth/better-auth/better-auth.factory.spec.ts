@@ -883,6 +883,8 @@ describe('createBetterAuthInstance source', () => {
     expect(source).toContain('trustedProviders');
     expect(source).toContain('enabled: true');
     expect(source).toContain('rateLimit');
+    expect(source).toContain('/reset-password');
+    expect(source).toContain('/verify-email');
   });
 
   it('registers the platform-role-gated admin plugin', () => {

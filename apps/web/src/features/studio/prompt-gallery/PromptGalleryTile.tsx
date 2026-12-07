@@ -14,14 +14,18 @@ import { usePromptGalleryKind } from './use-prompt-gallery-kind';
 
 interface PromptGalleryTileProps {
   isSelected: boolean;
-  onInspect: (prompt: PromptCatalogPrompt) => void;
+  /** Without it the tile has no details view: a click uses the prompt. */
+  onInspect?: (prompt: PromptCatalogPrompt) => void;
   onUse: (prompt: PromptCatalogPrompt) => void;
+  /** Names what the tile holds when "Prompt" is not the right word. */
+  kindLabel?: string;
   prompt: PromptCatalogPrompt;
 }
 
 /** The shop's picture tile: cover, title and kind, with Details and Use on hover. */
 export default function PromptGalleryTile({
   isSelected,
+  kindLabel: kindLabelOverride,
   onInspect,
   onUse,
   prompt,
@@ -29,7 +33,7 @@ export default function PromptGalleryTile({
   const translate = useTranslations('pages.studioPlayground.promptGallery');
   const kindLabel = usePromptGalleryKind();
   const title = promptGalleryTitle(prompt);
-  const kind = kindLabel(prompt.mediaType);
+  const kind = kindLabelOverride ?? kindLabel(prompt.mediaType);
 
   return (
     // ui-guard-allow:clickable-element -- pointer shortcut that opens the details panel; the Details button is the keyboard path
@@ -44,7 +48,7 @@ export default function PromptGalleryTile({
         if (event.target instanceof Element && event.target.closest('button')) {
           return;
         }
-        onInspect(prompt);
+        (onInspect ?? onUse)(prompt);
       }}
     >
       {prompt.cover ? (
@@ -84,15 +88,17 @@ export default function PromptGalleryTile({
           hoverRevealClassName({ focus: 'within' }),
         )}
       >
-        <Button
-          ariaLabel={translate('detailsFor', { title })}
-          onClick={() => onInspect(prompt)}
-          size={ButtonSize.ICON}
-          variant={ButtonVariant.SECONDARY}
-          withWrapper={false}
-        >
-          <Maximize2 aria-hidden="true" className="size-3.5" />
-        </Button>
+        {onInspect ? (
+          <Button
+            ariaLabel={translate('detailsFor', { title })}
+            onClick={() => onInspect(prompt)}
+            size={ButtonSize.ICON}
+            variant={ButtonVariant.SECONDARY}
+            withWrapper={false}
+          >
+            <Maximize2 aria-hidden="true" className="size-3.5" />
+          </Button>
+        ) : null}
         <Button
           onClick={() => onUse(prompt)}
           size={ButtonSize.SM}

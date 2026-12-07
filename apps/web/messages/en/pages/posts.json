@@ -68,6 +68,7 @@
     "needsYou": {
       "failedAction": "Retry publish",
       "failedDescription": "This post failed to publish.",
+      "failedTargetDescription": "Publishing to {platform} failed.",
       "heldAction": "Approve and schedule",
       "heldDescription": "Held for review before it can publish.",
       "overdueAction": "Publish now",

@@ -25,6 +25,17 @@ vi.mock('@/features/posts/hooks/use-post-detail/use-post-detail', () => ({
   usePostDetail: () => mocks.hookData,
 }));
 
+vi.mock(
+  '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets',
+  () => ({
+    usePostDetailFailedTargets: () => ({
+      failedTargets: [],
+      retryingTargetId: null,
+      retryTarget: vi.fn(),
+    }),
+  }),
+);
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/main${path}` }),
 }));

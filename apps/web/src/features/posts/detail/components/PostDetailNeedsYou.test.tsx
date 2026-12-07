@@ -18,18 +18,21 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) =>
-    ({
-      failedAction: 'Retry publish',
-      failedDescription: 'This post failed to publish.',
-      heldAction: 'Approve and schedule',
-      heldDescription: 'Held for review before it can publish.',
-      overdueAction: 'Publish now',
-      overdueDescription: 'The scheduled time has passed.',
-      pendingReviewAction: 'Review',
-      pendingReviewDescription: 'Awaiting review before it can publish.',
-      title: 'Needs you',
-    })[key] ?? key,
+  useTranslations: () => (key: string, values?: Record<string, string>) =>
+    (
+      ({
+        failedAction: 'Retry publish',
+        failedDescription: 'This post failed to publish.',
+        failedTargetDescription: 'Publishing to {platform} failed.',
+        heldAction: 'Approve and schedule',
+        heldDescription: 'Held for review before it can publish.',
+        overdueAction: 'Publish now',
+        overdueDescription: 'The scheduled time has passed.',
+        pendingReviewAction: 'Review',
+        pendingReviewDescription: 'Awaiting review before it can publish.',
+        title: 'Needs you',
+      })[key] ?? key
+    ).replace(/\{(\w+)\}/g, (_match, name) => values?.[name] ?? ''),
 }));
 
 function buildPost(overrides: Partial<IPost> = {}): IPost {
@@ -312,5 +315,56 @@ describe('PostDetailNeedsYou', () => {
         screen.queryByTestId('post-needs-you-row-held'),
       ).not.toBeInTheDocument();
     });
+  });
+
+  it('offers a retry for a failed channel of the same release', () => {
+    const onRetryTarget = vi.fn();
+    render(
+      <PostDetailNeedsYou
+        failedTargets={[
+          {
+            id: 'x-post',
+            message: 'Your monthly spend cap has been reached.',
+            platform: CredentialPlatform.TWITTER,
+          },
+        ]}
+        isPublished
+        onRetryTarget={onRetryTarget}
+        onReviewHref="/review"
+        post={buildPost({
+          reviewDecision: ReviewDecision.APPROVED,
+          targetExecutionState: TargetExecutionState.PUBLISHED,
+        })}
+      />,
+    );
+
+    const row = screen.getByTestId('post-needs-you-row-failed-target-x-post');
+    expect(row).toHaveTextContent('Publishing to');
+    expect(row).toHaveTextContent('Your monthly spend cap has been reached.');
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Retry publish' }));
+
+    expect(onRetryTarget).toHaveBeenCalledWith('x-post');
+  });
+
+  it('disables the retry of the channel that is being retried', () => {
+    render(
+      <PostDetailNeedsYou
+        failedTargets={[{ id: 'x-post', platform: CredentialPlatform.TWITTER }]}
+        isPublished
+        onRetryTarget={vi.fn()}
+        onReviewHref="/review"
+        post={buildPost({
+          targetExecutionState: TargetExecutionState.PUBLISHED,
+        })}
+        retryingTargetId="x-post"
+      />,
+    );
+
+    expect(
+      within(
+        screen.getByTestId('post-needs-you-row-failed-target-x-post'),
+      ).getByRole('button', { name: 'Retry publish' }),
+    ).toBeDisabled();
   });
 });

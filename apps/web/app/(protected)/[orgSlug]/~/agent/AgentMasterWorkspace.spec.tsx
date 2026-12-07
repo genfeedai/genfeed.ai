@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   },
   pathname: '/acme/moonrise/agent',
   push: vi.fn(),
+  user: { isOnboardingCompleted: true } as {
+    isOnboardingCompleted?: boolean;
+  } | null,
 }));
 
 vi.mock('@/lib/analytics', () => ({
@@ -46,6 +49,10 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     organizationId: 'org-1',
     selectedBrand: { id: 'brand-1', label: 'Moonrise', slug: 'moonrise' },
   }),
+}));
+
+vi.mock('@contexts/user/user-context/user-context', () => ({
+  useCurrentUser: () => ({ currentUser: mocks.user }),
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -103,8 +110,19 @@ vi.mock('@genfeedai/agent/components/useAgentThreadPrefetch', () => ({
 }));
 
 vi.mock('./AgentWorkspacePageShell', () => ({
-  AgentWorkspacePageShell: ({ threadId }: { threadId?: string }) => (
-    <div data-testid="agent-workspace-shell">Shell:{threadId}</div>
+  AgentWorkspacePageShell: ({
+    showStartScreen,
+    threadId,
+  }: {
+    showStartScreen?: boolean;
+    threadId?: string;
+  }) => (
+    <div
+      data-start-screen={String(Boolean(showStartScreen))}
+      data-testid="agent-workspace-shell"
+    >
+      Shell:{threadId}
+    </div>
   ),
 }));
 
@@ -138,15 +156,24 @@ vi.mock('@ui/layout/agent-output-layout/AgentOutputLayout', () => ({
   ),
 }));
 
+const { ShellPanelToggleProvider, ShellPanelToggleSlot } = await import(
+  '@/components/shell/topbar-leading/shell-panel-toggle.context'
+);
 const { default: AgentMasterWorkspace } = await import(
   './AgentMasterWorkspace'
 );
+
+/** Stands in for the top bar: the slot a page's panel toggle is drawn into. */
+function TopBarStub() {
+  return <ShellPanelToggleSlot />;
+}
 
 describe('AgentMasterWorkspace multi-mode layout switcher', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.host.isContextOpen = false;
     mocks.pathname = '/acme/moonrise/agent';
+    mocks.user = { isOnboardingCompleted: true };
     window.localStorage.clear();
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     useAgentChatStore.setState({ outputLayoutMode: 'studio' });
@@ -255,5 +282,120 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     } finally {
       delete (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop;
     }
+  });
+
+  describe('the top bar panel toggle', () => {
+    const renderInShell = () =>
+      render(
+        <ShellPanelToggleProvider>
+          <TopBarStub />
+          <AgentMasterWorkspace openThreadId={null} />
+        </ShellPanelToggleProvider>,
+      );
+
+    it('hides and shows the Threads column', () => {
+      renderInShell();
+
+      const toggle = screen.getByTestId('topbar-panel-toggle');
+      expect(toggle).toHaveAccessibleName('showThreads');
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(toggle);
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+      expect(screen.getByTestId('topbar-panel-toggle')).toHaveAccessibleName(
+        'hideThreads',
+      );
+      expect(screen.getByTestId('topbar-panel-toggle')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'brand-hub',
+      );
+    });
+
+    it('shows the start screen only in a new workspace with a brand kit', () => {
+      const { rerender } = render(<AgentMasterWorkspace openThreadId={null} />);
+      expect(screen.getByTestId('agent-workspace-shell')).toHaveAttribute(
+        'data-start-screen',
+        'true',
+      );
+
+      // Onboarding (the brand kit) is not finished yet.
+      mocks.user = { isOnboardingCompleted: false };
+      rerender(<AgentMasterWorkspace openThreadId={null} />);
+      expect(screen.getByTestId('agent-workspace-shell')).toHaveAttribute(
+        'data-start-screen',
+        'false',
+      );
+
+      // The Orchestrator has started a thread: the suggestions never return.
+      mocks.user = { isOnboardingCompleted: true };
+      useAgentChatStore.setState({
+        threads: [{ id: 'master-1' }, { id: 'thread-1' }] as ReturnType<
+          typeof useAgentChatStore.getState
+        >['threads'],
+      });
+      rerender(<AgentMasterWorkspace openThreadId={null} />);
+      expect(screen.getByTestId('agent-workspace-shell')).toHaveAttribute(
+        'data-start-screen',
+        'false',
+      );
+    });
+
+    it('hides the column even while a thread is open in it', () => {
+      render(
+        <ShellPanelToggleProvider>
+          <TopBarStub />
+          <AgentMasterWorkspace openThreadId="thread-1" />
+        </ShellPanelToggleProvider>,
+      );
+
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+      expect(screen.getByTestId('topbar-panel-toggle')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'brand-hub',
+      );
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+    });
+
+    it('offers no toggle in Focus, where the conversation is alone', () => {
+      useAgentChatStore.setState({ outputLayoutMode: 'focus' });
+      renderInShell();
+
+      expect(screen.queryByTestId('topbar-panel-toggle')).toBeNull();
+    });
+
+    it('leaves nothing in the top bar once the Agent is gone', () => {
+      const view = renderInShell();
+      expect(screen.getByTestId('topbar-panel-toggle')).toBeInTheDocument();
+
+      view.rerender(
+        <ShellPanelToggleProvider>
+          <TopBarStub />
+        </ShellPanelToggleProvider>,
+      );
+      expect(screen.queryByTestId('topbar-panel-toggle')).toBeNull();
+    });
   });
 });

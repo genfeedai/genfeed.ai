@@ -174,6 +174,7 @@ async function recoveryHarness(
         recordAccepted: async () => undefined,
       } as never,
       pollQueue,
+      {} as never,
     );
     await execution.execute({
       brand: { id: 'fixture-brand', organizationId: 'fixture-org' },

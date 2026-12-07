@@ -12,6 +12,7 @@ import { QueueService } from '@api/queues/core/queue.service';
 import { HeygenPollQueueService } from '@api/queues/heygen-poll/heygen-poll-queue.service';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import {
   ACCOUNT_GENERATION_QUEUE,
   AGENT_TURN_QUEUE,
@@ -31,6 +32,7 @@ import {
   SCHEDULED_PUBLISH_QUEUE,
   TURBO_REWRITE_QUEUE,
   VIDEO_COMPLETION_QUEUE,
+  VOYAGER_POLL_QUEUE,
   WEBHOOK_CLIENT_QUEUE,
   WORKFLOW_BACKGROUND_QUEUE,
   WORKFLOW_EXECUTION_QUEUE,
@@ -62,6 +64,7 @@ interface ManagedBullMQSharedConnection
     QueueService,
     HeygenPollQueueService,
     HiggsFieldPollQueueService,
+    VoyagerPollQueueService,
     ReplicatePollQueueService,
   ],
   imports: [
@@ -254,6 +257,15 @@ interface ManagedBullMQSharedConnection
       },
       {
         defaultJobOptions: {
+          attempts: 2,
+          backoff: { delay: 5000, type: 'exponential' },
+          removeOnComplete: 100,
+          removeOnFail: 50,
+        },
+        name: VOYAGER_POLL_QUEUE,
+      },
+      {
+        defaultJobOptions: {
           attempts: 1,
           removeOnComplete: { age: 86_400, count: 1000 },
           removeOnFail: { age: 604_800, count: 2000 },
@@ -311,6 +323,7 @@ interface ManagedBullMQSharedConnection
     QueueService,
     HeygenPollQueueService,
     HiggsFieldPollQueueService,
+    VoyagerPollQueueService,
     ReplicatePollQueueService,
     // Schedule 24h reply post-watch series after successful X publish.
     {

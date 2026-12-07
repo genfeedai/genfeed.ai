@@ -10,17 +10,25 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { BrandKnowledgeSelection } from '@props/content/knowledge-library.props';
 import { TasksService } from '@services/management/tasks.service';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import type { AgentWorkspacePageShellProps } from '@/features/agents/props/agent-workspace-page-shell.props';
+import { AgentStartScreen } from '@/features/agents/start-screen/AgentStartScreen';
 import KnowledgeReferenceSection from '@/features/library/knowledge/components/KnowledgeReferenceSection';
 import { useAgentBrandCreate } from '@/hooks/agent/use-agent-brand-create';
 import { useAgentWorkspace } from './agent-workspace-context';
 
 const EMPTY_KNOWLEDGE_SELECTION: KnowledgeSelection = {};
 
+function renderAgentStartScreen({ send }: { send: (prompt: string) => void }) {
+  return <AgentStartScreen onSend={send} />;
+}
+
 export function AgentWorkspacePageShell({
+  showStartScreen = false,
   threadId,
 }: AgentWorkspacePageShellProps) {
+  const translateStart = useTranslations('common.agentWorkspace.start');
   const { push } = useRouter();
   const { orgHref } = useOrgUrl();
   const { getToken } = useAuthIdentity();
@@ -92,6 +100,12 @@ export function AgentWorkspacePageShell({
       <AgentFullPage
         apiService={agentApiService}
         authReady={isLoaded}
+        {...(showStartScreen
+          ? {
+              emptyStateTitle: translateStart('title'),
+              renderStartScreen: renderAgentStartScreen,
+            }
+          : {})}
         knowledgeSection={
           <KnowledgeReferenceSection
             brandId={knowledgeBrandId}

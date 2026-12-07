@@ -47,6 +47,7 @@ import { Models3dBuildService } from '@api/endpoints/v1/models3d/services/models
 import { HeygenPollModule } from '@api/queues/heygen-poll/heygen-poll.module';
 import { HiggsFieldPollModule } from '@api/queues/higgsfield-poll/higgsfield-poll.module';
 import { ReplicatePollModule } from '@api/queues/replicate-poll/replicate-poll.module';
+import { VoyagerPollModule } from '@api/queues/voyager-poll/voyager-poll.module';
 import { AgentCampaignOrchestratorModule } from '@api/services/agent-campaign/agent-campaign-orchestrator.module';
 import { AgentOrchestratorModule } from '@api/services/agent-orchestrator/agent-orchestrator.module';
 import { AgentStreamPublisherModule } from '@api/services/agent-orchestrator/agent-stream-publisher.module';
@@ -100,6 +101,7 @@ import { ReplicatePollProcessor } from '@workers/processors/api/queues/replicate
 import { ReplicateWebhookProcessor } from '@workers/processors/api/queues/replicate-webhook/replicate-webhook.processor';
 import { TurboRewriteProcessor } from '@workers/processors/api/queues/turbo-rewrite/turbo-rewrite.processor';
 import { VideoCompletionProcessor } from '@workers/processors/api/queues/video-completion/video-completion.processor';
+import { VoyagerPollProcessor } from '@workers/processors/api/queues/voyager-poll/voyager-poll.processor';
 import { WebhookClientProcessor } from '@workers/processors/api/services/webhook-client/webhook-client.processor';
 import { WorkersQueuesModule } from '@workers/queues/queues.module';
 import { AdsServicesModule } from '@workers/services/ads-services.module';
@@ -177,6 +179,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     forwardRef(() => TaskOrchestrationModule),
     forwardRef(() => HeygenPollModule),
     HiggsFieldPollModule,
+    VoyagerPollModule,
     ReplicatePollModule,
     VideoCompletionCoreModule,
     // The GLB build step of a 3D render chains off the replicate poll worker.
@@ -196,6 +199,7 @@ import { SocialIntegrationsModule } from '@workers/services/social-integrations.
     LlmCostSettlementProcessor,
     HeygenPollProcessor,
     HiggsFieldPollProcessor,
+    VoyagerPollProcessor,
     ImageGenerationProcessor,
     ReplicatePollProcessor,
     ReplicateWebhookProcessor,

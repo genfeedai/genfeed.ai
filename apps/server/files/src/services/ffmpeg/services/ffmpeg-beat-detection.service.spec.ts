@@ -1,4 +1,7 @@
 import { EventEmitter } from 'node:events';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   distanceToNearest,
   renderClickTrack,
@@ -62,6 +65,34 @@ describe('FFmpegBeatDetectionService', () => {
       ],
     }).compile();
     service = module.get(FFmpegBeatDetectionService);
+  });
+
+  it('limits the decoder to local files', async () => {
+    const { samples } = renderClickTrack({ seconds: 5, tempo: 120 });
+    spawnMock.mockImplementation(() => decoderProcess(toPcm(samples)));
+
+    await service.analyzeBeat('/tmp/music.mp3');
+
+    const args = spawnMock.mock.calls[0]?.[1] as string[];
+    const whitelist = args.indexOf('-protocol_whitelist');
+    expect(whitelist).toBeGreaterThanOrEqual(0);
+    expect(args[whitelist + 1]).toBe('file');
+    expect(whitelist).toBeLessThan(args.indexOf('-i'));
+  });
+
+  it('refuses a playlist posing as audio without starting ffmpeg', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'beat-guard-'));
+    const playlist = join(directory, 'music.mp3');
+    try {
+      await writeFile(playlist, '#EXTM3U\n#EXTINF:1,x\nfile:///etc/hostname\n');
+
+      await expect(service.analyzeBeat(playlist)).rejects.toThrow(
+        'playlist or manifest',
+      );
+      expect(spawnMock).not.toHaveBeenCalled();
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
   });
 
   it('decodes to mono PCM and returns the beat grid of the audio', async () => {

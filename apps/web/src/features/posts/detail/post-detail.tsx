@@ -57,6 +57,7 @@ import { buildPostTargetPreview } from '@/features/posts/detail/post-detail-prev
 import { needsTikTokDeliveryChoice } from '@/features/posts/detail/tiktok-delivery.helper';
 import { usePostAgent } from '@/features/posts/hooks/use-post-agent/use-post-agent';
 import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-detail';
+import { usePostDetailFailedTargets } from '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets';
 import type { PostReviewSummary } from '@/props/components/post-detail-sidebar.props';
 
 const PUBLISHING_ROUTE_SEGMENT = 'publishing';
@@ -246,6 +247,8 @@ export default function PostDetail({
     () => guardTikTokPublish(handleScheduleSave),
     [guardTikTokPublish, handleScheduleSave],
   );
+  const { failedTargets, retryingTargetId, retryTarget } =
+    usePostDetailFailedTargets(post);
   const [isDeliveryDialogOpen, setIsDeliveryDialogOpen] = useState(false);
   // A failed TikTok video that has not recorded Inbox delivery asks how it
   // should go out; every other retry runs as before.
@@ -631,7 +634,10 @@ export default function PostDetail({
               isPublished={isPublished}
               onApproveHeld={handleApproveHeld}
               onPublishNow={publishNow}
+              failedTargets={failedTargets}
               onRetryPublish={retryPublish}
+              onRetryTarget={(targetId) => void retryTarget(targetId)}
+              retryingTargetId={retryingTargetId}
               onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
               post={post}
             />
@@ -755,7 +761,10 @@ export default function PostDetail({
               isPublished={isPublished}
               onApproveHeld={handleApproveHeld}
               onPublishNow={publishNow}
+              failedTargets={failedTargets}
               onRetryPublish={retryPublish}
+              onRetryTarget={(targetId) => void retryTarget(targetId)}
+              retryingTargetId={retryingTargetId}
               onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
               post={post}
             />

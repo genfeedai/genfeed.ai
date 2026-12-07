@@ -57,6 +57,8 @@ type AgentChatEmptyStateProps = {
   onStop: () => void;
   placeholder?: string;
   promptBarSuggestions: ReactNode;
+  /** A host's start screen: the prompt is centred under the title with it below. */
+  startScreen?: ReactNode;
   removeAttachment: (id: string) => void;
   creditsAvailable?: number | null;
 };
@@ -92,6 +94,7 @@ export function AgentChatEmptyState({
   isInterruptingFollowUps = false,
   placeholder,
   promptBarSuggestions,
+  startScreen,
   removeAttachment,
   creditsAvailable = null,
 }: AgentChatEmptyStateProps): ReactElement {
@@ -142,6 +145,53 @@ export function AgentChatEmptyState({
     );
   }
 
+  const composer = isComposerVisible ? (
+    <PromptBarContainer
+      className={cn('mx-auto w-full max-w-2xl', isWideLayout && 'md:max-w-3xl')}
+      layoutMode="inflow"
+      maxWidth="full"
+      topContent={composerTopContent}
+      zIndex={60}
+    >
+      <AgentChatInput
+        addFiles={addFiles}
+        apiService={apiService}
+        knowledgeSelection={knowledgeSelection}
+        knowledgeSection={knowledgeSection}
+        attachments={chatAttachments}
+        clearAllAttachments={clearAllAttachments}
+        disabled={isReadOnly}
+        hasQueuedFollowUps={followUps.length > 0}
+        onPromoteQueuedFollowUp={onPromoteQueuedFollowUp}
+        dragHandlers={dragHandlers}
+        dragState={dragState}
+        getCompletedAttachments={getCompletedAttachments}
+        isUploading={isAttachmentUploading}
+        onSend={onSend}
+        onStop={onStop}
+        placeholder={placeholder}
+        removeAttachment={removeAttachment}
+        showStop={isRunActive}
+        willQueueFollowUp={isBusy}
+        creditsAvailable={creditsAvailable}
+      />
+    </PromptBarContainer>
+  ) : null;
+
+  if (startScreen) {
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 py-10">
+          <h1 className="px-4 text-center text-3xl font-semibold tracking-[-0.02em] text-foreground md:px-6">
+            {emptyStateTitle}
+          </h1>
+          {composer ? <div className="px-4 md:px-6">{composer}</div> : null}
+          {startScreen}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <PromptEmptyState
@@ -151,42 +201,8 @@ export function AgentChatEmptyState({
       >
         {promptBarSuggestions}
       </PromptEmptyState>
-      {isComposerVisible ? (
-        <div className="mt-auto shrink-0 px-4 pb-4 md:px-6">
-          <PromptBarContainer
-            className={cn(
-              'mx-auto w-full max-w-2xl',
-              isWideLayout && 'md:max-w-3xl',
-            )}
-            layoutMode="inflow"
-            maxWidth="full"
-            topContent={composerTopContent}
-            zIndex={60}
-          >
-            <AgentChatInput
-              addFiles={addFiles}
-              apiService={apiService}
-              knowledgeSelection={knowledgeSelection}
-              knowledgeSection={knowledgeSection}
-              attachments={chatAttachments}
-              clearAllAttachments={clearAllAttachments}
-              disabled={isReadOnly}
-              hasQueuedFollowUps={followUps.length > 0}
-              onPromoteQueuedFollowUp={onPromoteQueuedFollowUp}
-              dragHandlers={dragHandlers}
-              dragState={dragState}
-              getCompletedAttachments={getCompletedAttachments}
-              isUploading={isAttachmentUploading}
-              onSend={onSend}
-              onStop={onStop}
-              placeholder={placeholder}
-              removeAttachment={removeAttachment}
-              showStop={isRunActive}
-              willQueueFollowUp={isBusy}
-              creditsAvailable={creditsAvailable}
-            />
-          </PromptBarContainer>
-        </div>
+      {composer ? (
+        <div className="mt-auto shrink-0 px-4 pb-4 md:px-6">{composer}</div>
       ) : null}
     </div>
   );

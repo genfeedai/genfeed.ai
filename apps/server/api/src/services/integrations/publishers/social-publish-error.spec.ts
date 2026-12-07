@@ -316,6 +316,15 @@ describe('toTwitterPublishError', () => {
       xError(402, { title: 'CreditsDepleted' }),
       'provider_credits_depleted',
     ],
+    [
+      'a reached monthly spend cap',
+      xError(403, {
+        detail: 'Your monthly spend cap has been reached.',
+        title: 'Forbidden',
+        type: 'https://api.x.com/2/problems/spend-cap-reached',
+      }),
+      'provider_credits_depleted',
+    ],
     ['an X fault', xError(503), 'outcome_unknown'],
     [
       'a request that never got an answer',

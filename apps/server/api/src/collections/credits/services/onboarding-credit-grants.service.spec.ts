@@ -710,6 +710,93 @@ describe('OnboardingCreditGrantsService', () => {
       expect(balance).toBe(100);
     });
 
+    describe('completeMissions', () => {
+      it('pays no journey reward to an ineligible owner and pays it once they qualify', async () => {
+        evaluate.mockResolvedValue({
+          isEligible: false,
+          reason: 'email-unverified',
+        });
+
+        await guarded.completeMissions(
+          'org',
+          ['complete_company_info'],
+          'user',
+        );
+
+        expect(grants).not.toHaveBeenCalled();
+        expect(balance).toBe(0);
+        expect(evaluate).toHaveBeenCalledWith(expect.anything(), {
+          source: 'onboarding-journey',
+          userId: 'user',
+        });
+        const mission = missions.find((m) => m.id === 'complete_company_info');
+        expect(mission?.isCompleted).toBe(true);
+        expect(mission?.rewardClaimed).toBe(false);
+
+        evaluate.mockResolvedValue({
+          cardKey: null,
+          emailKey: 'mailbox-key',
+          ipKey: 'ip-key',
+          isEligible: true,
+        });
+        await guarded.completeMissions('org', [], 'user');
+
+        expect(balance).toBe(25);
+        expect(
+          missions.find((m) => m.id === 'complete_company_info')?.rewardClaimed,
+        ).toBe(true);
+      });
+
+      it('judges the organization owner, not the member who completed the mission', async () => {
+        evaluate.mockResolvedValue({
+          cardKey: null,
+          emailKey: null,
+          ipKey: null,
+          isEligible: true,
+        });
+
+        await guarded.completeMissions(
+          'org',
+          ['complete_company_info'],
+          'member',
+        );
+
+        expect(evaluate).toHaveBeenCalledWith(expect.anything(), {
+          source: 'onboarding-journey',
+          userId: 'user',
+        });
+      });
+
+      it('checks the first reward only and records the keys on it alone', async () => {
+        evaluate.mockResolvedValue({
+          cardKey: null,
+          emailKey: 'mailbox-key',
+          ipKey: 'ip-key',
+          isEligible: true,
+        });
+
+        await guarded.completeMissions(
+          'org',
+          ['complete_company_info', 'publish_first_post'],
+          'user',
+        );
+        await guarded.completeMissions('org', ['generate_first_image'], 'user');
+
+        expect(evaluate).toHaveBeenCalledTimes(1);
+        expect(grants).toHaveBeenCalledTimes(3);
+        expect(grants.mock.calls[0]?.[0].options).toMatchObject({
+          metadata: { emailKey: 'mailbox-key', ipKey: 'ip-key' },
+        });
+        for (const call of grants.mock.calls.slice(1)) {
+          const { metadata } = call[0].options as {
+            metadata?: Record<string, unknown>;
+          };
+          expect(metadata).not.toHaveProperty('emailKey');
+          expect(metadata).not.toHaveProperty('ipKey');
+        }
+      });
+    });
+
     describe('claimTrialCredits', () => {
       it('reports a withheld grant for a user who has not saved a card', async () => {
         evaluate.mockResolvedValue({

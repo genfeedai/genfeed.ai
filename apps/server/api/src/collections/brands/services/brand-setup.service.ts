@@ -360,7 +360,11 @@ export class BrandSetupService {
           );
         }
 
-        await this.unlockCompanyInfoJourneyReward(organizationId, userId);
+        // A scan that failed or found nothing usable is not company info, so
+        // it does not earn the reward.
+        if (!scrapeWarning) {
+          await this.unlockCompanyInfoJourneyReward(organizationId, userId);
+        }
 
         // 7. Mark first login as complete
         await this.completeOnboarding(organizationId);
