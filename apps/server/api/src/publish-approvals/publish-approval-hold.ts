@@ -12,6 +12,11 @@ export interface IPublishApprovalHold {
     isHumanApproval: boolean;
     /** True for an unattended workflow or MCP publish the brand Policy binds. */
     isPolicyBound: boolean;
+    /**
+     * True when the person confirmed this MCP publish in the conversation. It
+     * clears the Policy holds that only ask for a review, not the hard rules.
+     */
+    isConfirmedInConversation?: boolean;
     /** The transaction the approval is written in, when there is one. */
     transaction?: Prisma.TransactionClient;
   }): Promise<void>;

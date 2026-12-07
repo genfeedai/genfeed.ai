@@ -136,6 +136,7 @@ export default function PostDetail({
     dragOverDividerIndex,
     handleContentSave,
     handleScheduleSave,
+    handleApproveHeld,
     handlePublishNow,
     handleRetryPublish,
     handlePublishViaTikTokApp,
@@ -631,6 +632,7 @@ export default function PostDetail({
           <div className="space-y-4 p-4">
             <PostDetailNeedsYou
               isPublished={isPublished}
+              onApproveHeld={handleApproveHeld}
               onPublishNow={publishNow}
               failedTargets={failedTargets}
               onRetryPublish={retryPublish}
@@ -757,6 +759,7 @@ export default function PostDetail({
             <PostDetailNeedsYou
               className="mb-6"
               isPublished={isPublished}
+              onApproveHeld={handleApproveHeld}
               onPublishNow={publishNow}
               failedTargets={failedTargets}
               onRetryPublish={retryPublish}

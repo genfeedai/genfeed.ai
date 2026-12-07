@@ -113,6 +113,22 @@ describe('ClientService (MCP)', () => {
     });
   });
 
+  describe('runConfirmed', () => {
+    it('runs the work and returns its result', async () => {
+      await expect(service.runConfirmed(async () => 'sent')).resolves.toBe(
+        'sent',
+      );
+    });
+
+    it('lets a failure from the work reach the caller', async () => {
+      await expect(
+        service.runConfirmed(async () => {
+          throw new Error('upstream refused');
+        }),
+      ).rejects.toThrow('upstream refused');
+    });
+  });
+
   // ==================== VIDEO TESTS ====================
 
   describe('createVideo', () => {

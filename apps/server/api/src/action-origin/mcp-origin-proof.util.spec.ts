@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
-import { isTrustedMcpOriginProof } from '@api/action-origin/mcp-origin-proof.util';
+import {
+  isTrustedMcpConfirmationProof,
+  isTrustedMcpOriginProof,
+} from '@api/action-origin/mcp-origin-proof.util';
 import { describe, expect, it } from 'vitest';
 
 const KEY = 'service-key';
@@ -25,5 +28,25 @@ describe('isTrustedMcpOriginProof', () => {
     ['an empty configured key', '', PROOF, false],
   ])('%s', (_label, configured, supplied, expected) => {
     expect(isTrustedMcpOriginProof(configured, supplied)).toBe(expected);
+  });
+});
+
+describe('isTrustedMcpConfirmationProof', () => {
+  const CONFIRMATION = createHash('sha256')
+    .update(`${KEY}:confirmed-in-conversation`)
+    .digest('base64url');
+
+  it.each([
+    ['the confirmation proof of the configured key', KEY, CONFIRMATION, true],
+    ['the plain origin proof, which proves no confirmation', KEY, PROOF, false],
+    ['a confirmation proof of another key', 'other', CONFIRMATION, false],
+    ['no proof', KEY, undefined, false],
+    ['no configured key', undefined, CONFIRMATION, false],
+  ])('%s', (_label, configured, supplied, expected) => {
+    expect(isTrustedMcpConfirmationProof(configured, supplied)).toBe(expected);
+  });
+
+  it('is not accepted as an origin proof', () => {
+    expect(isTrustedMcpOriginProof(KEY, CONFIRMATION)).toBe(false);
   });
 });

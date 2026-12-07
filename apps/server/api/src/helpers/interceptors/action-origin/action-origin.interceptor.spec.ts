@@ -4,6 +4,7 @@ import { getActionOriginContext } from '@api/index';
 import {
   ActionOrigin,
   MCP_ACTION_ORIGIN_PROOF_HEADER,
+  MCP_CONFIRMATION_PROOF_HEADER,
 } from '@genfeedai/contracts';
 import {
   GENERATION_ENTRY_HEADER,
@@ -164,6 +165,42 @@ describe('ActionOriginInterceptor', () => {
         attribution: GenerationEntryAttribution.SERVER_VERIFIED,
       },
     });
+  });
+
+  it('marks an MCP call the person confirmed only on the confirmation proof', async () => {
+    const confirmationProof = createHash('sha256')
+      .update('internal-service-key:confirmed-in-conversation')
+      .digest('base64url');
+    const user = { apiKeyId: 'key-1', isApiKey: true, userId: 'user-1' };
+
+    await expect(
+      readContext({
+        headers: {
+          [MCP_ACTION_ORIGIN_PROOF_HEADER]: trustedProof,
+          [MCP_CONFIRMATION_PROOF_HEADER]: confirmationProof,
+        },
+        user,
+      }),
+    ).resolves.toMatchObject({
+      isConfirmedInConversation: true,
+      origin: ActionOrigin.MCP,
+    });
+    // The origin proof is not a confirmation, and a confirmation alone is not MCP.
+    await expect(
+      readContext({
+        headers: {
+          [MCP_ACTION_ORIGIN_PROOF_HEADER]: trustedProof,
+          [MCP_CONFIRMATION_PROOF_HEADER]: trustedProof,
+        },
+        user,
+      }),
+    ).resolves.not.toHaveProperty('isConfirmedInConversation');
+    await expect(
+      readContext({
+        headers: { [MCP_CONFIRMATION_PROOF_HEADER]: confirmationProof },
+        user: { userId: 'user-1' },
+      }),
+    ).resolves.not.toHaveProperty('isConfirmedInConversation');
   });
 
   it('ignores caller-supplied origin labels without valid service proof', async () => {

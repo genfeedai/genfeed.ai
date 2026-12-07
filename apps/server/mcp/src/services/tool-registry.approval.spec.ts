@@ -135,6 +135,7 @@ function build(cardApprovalProofs?: CardApprovalProofs) {
       .mockResolvedValue({ id: 'apr-1', status: 'APPROVED' }),
     claimApprovalExecution: vi.fn().mockResolvedValue(true),
     isApprovalRequired: vi.fn().mockResolvedValue(true),
+    runConfirmed: vi.fn(async (work: () => Promise<unknown>) => work()),
     createApproval: vi.fn().mockResolvedValue({
       id: 'apr-1',
       status: 'PENDING',
@@ -450,6 +451,46 @@ describe('ToolRegistryService — approval queue', () => {
     expect(client.createScheduledRelease.mock.calls[0][0]).not.toHaveProperty(
       'confirmed',
     );
+  });
+
+  it('sends a confirmed release inside the confirmation scope, and a draft outside it', async () => {
+    const { client, registry } = build();
+    const release = {
+      baseContent: 'Hello',
+      targets: [{ credentialId: 'credential-1', platform: 'linkedin' }],
+      timezone: 'Europe/Malta',
+      title: 'Launch',
+    };
+    let isConfirmedScope = false;
+    const seen: boolean[] = [];
+    client.runConfirmed.mockImplementation(
+      async (work: () => Promise<unknown>) => {
+        isConfirmedScope = true;
+        try {
+          return await work();
+        } finally {
+          isConfirmedScope = false;
+        }
+      },
+    );
+    client.createScheduledRelease.mockImplementation(async () => {
+      seen.push(isConfirmedScope);
+      return {};
+    });
+
+    await registry.handleToolCall({
+      arguments: {
+        confirmed: true,
+        release: { ...release, scheduledDate: '2026-12-01T10:00:00.000Z' },
+      },
+      name: 'create_scheduled_release',
+    });
+    await registry.handleToolCall({
+      arguments: { release },
+      name: 'create_scheduled_release',
+    });
+
+    expect(seen).toEqual([true, false]);
   });
 
   it('saves an undated draft without asking for confirmation', async () => {

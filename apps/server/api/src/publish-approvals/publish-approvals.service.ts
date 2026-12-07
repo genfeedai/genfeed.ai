@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { AgentArtifactReferenceService } from '@api/agent-artifacts/agent-artifact-reference.service';
 import {
   buildApprovalProvenance,
+  isConfirmedInConversation,
   isInteractiveApprovalOrigin,
   isPolicyBoundApprovalOrigin,
   readApprovalOrigin,
+  readProvenanceConfirmed,
   readProvenanceOrigin,
 } from '@api/publish-approvals/publish-approval-action-origin';
 import {
@@ -387,6 +389,7 @@ export class PublishApprovalsService {
     this.contractCodec.assertTargetStatus(post);
     const origin = readApprovalOrigin();
     await this.publishHold?.assertPostPublishable({
+      isConfirmedInConversation: isConfirmedInConversation(),
       isHumanApproval: isInteractiveApprovalOrigin(origin),
       isPolicyBound: isPolicyBoundApprovalOrigin(origin),
       organizationId: post.organizationId,
@@ -402,6 +405,7 @@ export class PublishApprovalsService {
   ): Promise<void> {
     const origin = readProvenanceOrigin(approval.provenance);
     await this.publishHold?.assertPostPublishable({
+      isConfirmedInConversation: readProvenanceConfirmed(approval.provenance),
       isHumanApproval: isInteractiveApprovalOrigin(origin),
       isPolicyBound: isPolicyBoundApprovalOrigin(origin),
       organizationId: approval.organizationId,

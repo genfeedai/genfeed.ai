@@ -276,7 +276,7 @@ describe('BrandedPublishHoldService', () => {
   });
 
   it('vetoes an unattended approval with a visible reason and the receipt id', async () => {
-    const { service } = makeService({
+    const { policy, service } = makeService({
       receipt: { id: 'r-1', mode: 'provisional_brand', state: 'needs_review' },
     });
 
@@ -297,6 +297,13 @@ describe('BrandedPublishHoldService', () => {
       JSON.stringify((error as BrandedPublishHoldException).getResponse()),
     ).toContain('branded_receipt_held');
     expect(String((error as BrandedPublishHoldException).message)).toBeTruthy();
+    // The post carries the reason, so its page can show it to the reviewer.
+    expect(policy.recordViolations).toHaveBeenCalledWith(
+      'org-1',
+      'post-1',
+      [expect.objectContaining({ rule: 'generation_review' })],
+      undefined,
+    );
   });
 
   it('lets a human approval through without reading the receipt', async () => {
@@ -455,6 +462,123 @@ describe('BrandedPublishHoldService', () => {
 
       expect(held.withPostCapLock).not.toHaveBeenCalled();
       expect(transactional.withPostCapLock).not.toHaveBeenCalled();
+    });
+
+    it('lets a video through once the person confirmed the MCP publish in the conversation', async () => {
+      const policy = makePolicy({ format: 'video' });
+      const { service } = makeService({ policy });
+
+      await expect(
+        service.assertPostPublishable({
+          ...scope,
+          isConfirmedInConversation: true,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        }),
+      ).resolves.toBeUndefined();
+      expect(policy.recordViolations).toHaveBeenCalledWith(
+        'org-1',
+        'post-1',
+        [],
+        undefined,
+      );
+    });
+
+    it('records a tone guardrail finding on the post without holding it (#12523)', async () => {
+      const guardrail = {
+        detail: 'Do not sound like: generic AI SaaS landing page copy.',
+        rule: 'guardrail' as const,
+      };
+      const policy = makePolicy({ judgeViolations: [guardrail] });
+      const { service } = makeService({ policy });
+
+      await expect(
+        service.assertPostPublishable({
+          ...scope,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        }),
+      ).resolves.toBeUndefined();
+      expect(policy.recordViolations).toHaveBeenCalledWith(
+        'org-1',
+        'post-1',
+        [expect.objectContaining(guardrail)],
+        undefined,
+      );
+    });
+
+    it('holds a video with a guardrail note until it is confirmed, and keeps both reasons', async () => {
+      const guardrail = {
+        detail: 'Do not sound like: generic AI SaaS landing page copy.',
+        rule: 'guardrail' as const,
+      };
+      const policy = makePolicy({
+        format: 'video',
+        judgeViolations: [guardrail],
+      });
+      const { service } = makeService({ policy });
+
+      const error = await service
+        .assertPostPublishable({
+          ...scope,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        })
+        .catch((caught: unknown) => caught);
+      expect(
+        (error as BrandedPublishHoldException).violations.map(
+          (violation) => violation.rule,
+        ),
+      ).toEqual(['video_always_reviewed', 'guardrail']);
+
+      await expect(
+        service.assertPostPublishable({
+          ...scope,
+          isConfirmedInConversation: true,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('still holds a hard rule the person confirmed past, and keeps every violation', async () => {
+      const policy = makePolicy({
+        format: 'video',
+        judgeViolations: [
+          { detail: 'Mentions a banned topic.', rule: 'banned_topic' },
+        ],
+      });
+      const { service } = makeService({ policy });
+
+      const error = await service
+        .assertPostPublishable({
+          ...scope,
+          isConfirmedInConversation: true,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(BrandedPublishHoldException);
+      expect(
+        (error as BrandedPublishHoldException).violations.map(
+          (violation) => violation.rule,
+        ),
+      ).toEqual(['video_always_reviewed', 'banned_topic']);
+    });
+
+    it('holds the same video when nobody confirmed it', async () => {
+      const policy = makePolicy({ format: 'video' });
+      const { service } = makeService({ policy });
+
+      await expect(
+        service.assertPostPublishable({
+          ...scope,
+          isConfirmedInConversation: false,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        }),
+      ).rejects.toBeInstanceOf(BrandedPublishHoldException);
     });
 
     it('does not read the Policy for a human approval or an unbound origin', async () => {
