@@ -7,7 +7,8 @@
 ########################################
 
 ### Create Checkout Session (Credit Pack)
-# Creates a Stripe checkout session for purchasing credits
+# Creates a Stripe checkout session for purchasing credits. Only the configured
+# PAYG price is accepted, with 1,000 to 1,000,000 whole credits.
 # This is the main payment flow for getshareable.app users
 POST {{apiBaseUrl}}/users/stripe/checkout
 Authorization: Bearer {{bearerToken}}
@@ -15,34 +16,20 @@ Content-Type: application/json
 Origin: https://getshareable.app
 
 {
-  "stripePriceId": "price_xxx",
-  "quantity": 10,
-  "mode": "payment"
-}
-
-
-### Create Checkout Session (Subscription)
-# Creates a Stripe checkout session for monthly subscription
-POST {{apiBaseUrl}}/users/stripe/checkout
-Authorization: Bearer {{bearerToken}}
-Content-Type: application/json
-Origin: https://getshareable.app
-
-{
-  "stripePriceId": "price_subscription_monthly",
-  "mode": "subscription"
+  "stripePriceId": "price_payg",
+  "quantity": 5000
 }
 
 
 ### Create Checkout Session (Default quantity)
-# Creates checkout with default quantity (1)
+# Creates checkout with the default quantity (1,000 credits)
 POST {{apiBaseUrl}}/users/stripe/checkout
 Authorization: Bearer {{bearerToken}}
 Content-Type: application/json
 Origin: https://getshareable.app
 
 {
-  "stripePriceId": "price_xxx"
+  "stripePriceId": "price_payg"
 }
 
 
@@ -79,7 +66,7 @@ Authorization: Bearer {{bearerToken}}
 Content-Type: application/json
 
 {
-  "stripePriceId": "price_xxx"
+  "stripePriceId": "price_payg"
 }
 
 
@@ -90,7 +77,7 @@ Content-Type: application/json
 Origin: https://getshareable.app
 
 {
-  "stripePriceId": "price_xxx"
+  "stripePriceId": "price_payg"
 }
 
 

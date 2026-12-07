@@ -348,7 +348,9 @@ describe('StripeCheckoutWebhookHandler', () => {
 
   describe('payment mode (PAYG)', () => {
     const PAYG = {
+      amount_subtotal: 500,
       amount_total: 5900,
+      payment_status: 'paid',
       customer: 'cus_1',
       id: 'cs_payg_1',
       metadata: { credits: '500', userId: 'user_1' },
@@ -474,7 +476,12 @@ describe('StripeCheckoutWebhookHandler', () => {
         4800,
         4000,
       ],
-      ['no amounts at all', { amount_total: null, total_details: null }, 0, 0],
+      [
+        'the subtotal alone',
+        { amount_total: null, total_details: null },
+        500,
+        500,
+      ],
     ])(
       'credits the referrer with gross and net amounts from %s',
       async (_name, amounts, gross, net) => {
@@ -556,10 +563,147 @@ describe('StripeCheckoutWebhookHandler', () => {
     });
   });
 
+  describe('credits are bounded by the amount paid', () => {
+    const PAID = {
+      amount_subtotal: 500,
+      amount_total: 500,
+      customer: 'cus_1',
+      id: 'cs_paid_1',
+      payment_status: 'paid',
+      metadata: { credits: '500', userId: 'user_1' },
+      mode: 'payment',
+      payment_intent: 'pi_1',
+    };
+    function buyer(): World {
+      const w = world();
+      w.subscriptions.push({
+        organizationId: 'org_1',
+        stripeCustomerId: 'cus_1',
+        userId: 'user_1',
+      });
+      w.users.push({
+        id: 'user_1',
+        isDeleted: false,
+        isOnboardingCompleted: false,
+      });
+      w.fees.set('pi_1', { currency: 'usd', feeMinor: 20 });
+      return w;
+    }
+
+    it('grants what the amount buys when metadata does not state credits', async () => {
+      const w = buyer();
+
+      await w.handler.handleCheckoutCompleted(
+        checkout({ ...PAID, metadata: { userId: 'user_1' } }),
+        'test',
+      );
+
+      expect(w.ledger).toEqual([expect.objectContaining({ amount: 500 })]);
+    });
+
+    it.each([
+      ['more credits than the amount buys', { credits: '501' }, {}],
+      [
+        'a huge credit claim on a one-cent payment',
+        { credits: '1000000' },
+        {
+          amount_subtotal: 1,
+          amount_total: 1,
+        },
+      ],
+      [
+        'a zero amount',
+        { credits: '500' },
+        {
+          amount_subtotal: 0,
+          amount_total: 0,
+        },
+      ],
+      [
+        'no amount on the session',
+        { credits: '500' },
+        {
+          amount_subtotal: null,
+          amount_total: null,
+        },
+      ],
+      ['a non-USD payment', { credits: '500' }, { currency: 'jpy' }],
+      [
+        'a 100% discounted session',
+        { credits: '500' },
+        {
+          amount_total: 0,
+          payment_status: 'no_payment_required',
+          total_details: { amount_discount: 500, amount_tax: 0 },
+        },
+      ],
+      [
+        'a fully discounted session reported as paid',
+        { credits: '500' },
+        { total_details: { amount_discount: 500, amount_tax: 0 } },
+      ],
+      ['an unpaid session', { credits: '500' }, { payment_status: 'unpaid' }],
+      ['fractional credits', { credits: '10.5' }, {}],
+      ['negative credits', { credits: '-5' }, {}],
+    ])(
+      'grants nothing and does not retry for %s',
+      async (_name, metadata, overrides) => {
+        const w = buyer();
+
+        await expect(
+          w.handler.handleCheckoutCompleted(
+            checkout({
+              ...PAID,
+              ...overrides,
+              metadata: { ...PAID.metadata, ...metadata },
+            }),
+            'test',
+          ),
+        ).rejects.toMatchObject({
+          code: 'invalid_payload',
+          isRetryable: false,
+        });
+
+        expect(w.ledger).toEqual([]);
+        expect(w.revenue).toEqual([]);
+      },
+    );
+
+    it('refuses an inflated user checkout the same way', async () => {
+      const w = world();
+      w.users.push({ id: 'user_1', isDeleted: false });
+      w.orgs.push({
+        category: OrganizationCategory.CREATOR,
+        id: 'org_own',
+        members: ['user_1'],
+        ownerId: 'user_1',
+      });
+
+      await expect(
+        w.handler.handleCheckoutCompleted(
+          checkout({
+            amount_subtotal: 1,
+            amount_total: 1,
+            customer: 'cus_user',
+            id: 'cs_user_inflated',
+            payment_status: 'paid',
+            metadata: { credits: '1000000', type: 'user', userId: 'user_1' },
+            mode: 'payment',
+          }),
+          'test',
+        ),
+      ).rejects.toMatchObject({ code: 'invalid_payload', isRetryable: false });
+
+      expect(w.ledger).toEqual([]);
+    });
+  });
+
   describe('managed inference', () => {
     const EMAIL = 'ada@example.com';
     const MANAGED = {
+      amount_subtotal: 100,
       amount_total: 2000,
+      payment_status: 'paid',
       customer: 'cus_managed_1',
       customer_details: { email: EMAIL },
       id: 'cs_managed_1',
@@ -786,9 +930,7 @@ describe('StripeCheckoutWebhookHandler', () => {
           }),
           'test',
         ),
-      ).rejects.toThrow(
-        'Managed checkout credits missing or invalid for session cs_managed_1',
-      );
+      ).rejects.toMatchObject({ code: 'invalid_payload', isRetryable: false });
 
       expect(w.ledger).toEqual([]);
       expect(w.managed.provisioned.size).toBe(0);
@@ -873,7 +1015,9 @@ describe('StripeCheckoutWebhookHandler', () => {
 
   describe('user credits', () => {
     const USER_CHECKOUT = {
+      amount_subtotal: 300,
       amount_total: 1500,
+      payment_status: 'paid',
       customer: 'cus_user',
       id: 'cs_user_1',
       metadata: { credits: '300', type: 'user', userId: 'user_1' },
