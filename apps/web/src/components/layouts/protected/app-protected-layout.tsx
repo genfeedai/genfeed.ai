@@ -41,7 +41,6 @@ import {
   WorkspaceNavPanelProvider,
   WorkspaceNavPanelTarget,
 } from '@/components/workspace-shell/WorkspaceNavPanelContext';
-import ConnectorsModal from '@/features/connectors/modal/ConnectorsModal';
 import { useSettingsCommandsRegistration } from '@/features/settings/search/use-settings-commands-registration';
 import StreakNotificationsBridge from '@/features/streaks/components/StreakNotificationsBridge';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
@@ -73,6 +72,13 @@ import TaskContextProtectedSidebar from './TaskContextProtectedSidebar';
 import { useAppProtectedLayout } from './useAppProtectedLayout';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
+
+// Lazy: the modal pulls in the Connectors page catalogs, which stay out of the
+// eager layout graph. It renders nothing until `?connectors=` is in the URL.
+const LazyConnectorsModal = dynamic(
+  () => import('@/features/connectors/modal/ConnectorsModal'),
+  { ssr: false },
+);
 
 const LazyUniversalWorkspaceShell = dynamic(
   () => import('@/components/workspace-shell/UniversalWorkspaceShell'),
@@ -547,7 +553,7 @@ function AppLayoutWithDynamicMenu({
         <SettingsCommandsBridge currentApp={currentApp} />
         <PageCommandsBridge>{guardedMainLayout}</PageCommandsBridge>
         <GlobalTaskComposer />
-        <ConnectorsModal />
+        <LazyConnectorsModal />
         <LazyCommandPalette />
       </CommandPaletteProvider>
     </>
