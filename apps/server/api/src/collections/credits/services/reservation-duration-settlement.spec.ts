@@ -11,7 +11,7 @@ import type { LoggerService } from '@libs/logger/logger.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 // $0.0385/s at 3.33x: a 12 s hold is 154 credits, 8 s costs 103. 20 s is $0.77,
-// past the $0.50 taper knee: $1.665 + $0.27 x 2.0 = 221 credits.
+// $2.5641, 257 credits.
 const HELD = 154;
 
 interface ReservationRow {
@@ -171,7 +171,7 @@ describe('settleReservationAtDuration', () => {
   it('settles the whole hold, then tops up a longer clip under one key', async () => {
     await expect(
       settleReservationAtDuration(deps, { ...input, actualSeconds: 20 }),
-    ).resolves.toEqual({ settledCredits: HELD, topUpCredits: 67 });
+    ).resolves.toEqual({ settledCredits: HELD, topUpCredits: 103 });
 
     expect(ledger).toEqual([
       expect.objectContaining({
@@ -180,7 +180,7 @@ describe('settleReservationAtDuration', () => {
         target: 'reservation-1',
       }),
       {
-        amount: 67,
+        amount: 103,
         description: 'Remix video (duration top-up)',
         kind: 'top-up',
         options: {
@@ -205,7 +205,7 @@ describe('settleReservationAtDuration', () => {
       warn: () => {},
     };
 
-    // 60 s costs 529 credits; the render may charge at most 2 x 154 = 308.
+    // 60 s costs 770 credits; the render may charge at most 2 x 154 = 308.
     await expect(
       settleReservationAtDuration(
         { credits, logger: logger as unknown as LoggerService },
@@ -219,7 +219,7 @@ describe('settleReservationAtDuration', () => {
     ]);
     expect(loggedErrors).toEqual([
       {
-        context: expect.objectContaining({ forgoneCredits: 221 }),
+        context: expect.objectContaining({ forgoneCredits: 462 }),
         message: expect.stringContaining('per-render charge cap'),
       },
     ]);
@@ -250,11 +250,11 @@ describe('settleReservationAtDuration', () => {
 
     await expect(
       settleReservationAtDuration(deps, { ...input, actualSeconds: 20 }),
-    ).resolves.toEqual({ settledCredits: HELD, topUpCredits: 67 });
+    ).resolves.toEqual({ settledCredits: HELD, topUpCredits: 103 });
 
     expect(ledger).toEqual([
       expect.objectContaining({
-        amount: 67,
+        amount: 103,
         kind: 'top-up',
         options: expect.objectContaining({
           idempotencyKey: reservationDurationTopUpKey('reservation-1'),
