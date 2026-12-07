@@ -10,6 +10,7 @@ import type {
 import {
   createLinkedInMultiImagePost,
   putLinkedInMedia,
+  updateLinkedInPostCommentary,
   uploadLinkedInImageAsset,
 } from '@api/services/integrations/linkedin/services/linkedin-image-upload.util';
 import {
@@ -491,6 +492,40 @@ export class LinkedInService {
       });
       this.loggerService.log(`${url} success`, { id });
       return { id };
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Change the text of a published post. The account is the credential the
+   * post went out from; throws when LinkedIn refuses, so a caller never
+   * believes the network copy changed when it did not.
+   */
+  public async updatePostText(
+    organizationId: string,
+    brandId: string,
+    postUrn: string,
+    text: string,
+    credentialId?: string,
+  ): Promise<void> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    try {
+      const credential = await this.refreshToken(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      if (!credential?.accessToken) {
+        throw new Error('LinkedIn credential not found or invalid');
+      }
+      await updateLinkedInPostCommentary(this.httpService, {
+        accessToken: EncryptionUtil.decrypt(credential.accessToken),
+        commentary: text,
+        postUrn,
+      });
+      this.loggerService.log(`${url} success`, { postUrn });
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;

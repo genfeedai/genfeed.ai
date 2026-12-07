@@ -1,11 +1,13 @@
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
+import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import {
   htmlToDevtoMarkdown,
   readDevtoAiDisclosureLevel,
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
+import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -53,8 +55,13 @@ interface PostForPlatformEdit extends PostEditContent {
 
 const PLATFORM_LABELS: Record<string, string> = {
   [CredentialPlatform.DEV_TO]: 'Dev.to',
+  [CredentialPlatform.LINKEDIN]: 'LinkedIn',
   [CredentialPlatform.MASTODON]: 'Mastodon',
+  [CredentialPlatform.YOUTUBE]: 'YouTube',
 };
+
+/** The title an upload gets when the post has none; an edit keeps using it. */
+const YOUTUBE_DEFAULT_VIDEO_TITLE = 'Genfeed.ai Video';
 
 /**
  * Edits a published post on its social network, with the account the post was
@@ -71,6 +78,8 @@ export class PostPlatformEditService {
     private readonly postsService: PostsService,
     private readonly mastodonService: MastodonService,
     private readonly devtoService: DevtoService,
+    private readonly linkedInService: LinkedInService,
+    private readonly youtubeService: YoutubeService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -166,8 +175,14 @@ export class PostPlatformEditService {
         case CredentialPlatform.DEV_TO:
           await this.editDevtoArticle(organizationId, post);
           return;
+        case CredentialPlatform.LINKEDIN:
+          await this.editLinkedInPost(organizationId, post);
+          return;
         case CredentialPlatform.MASTODON:
           await this.editMastodonStatus(organizationId, post);
+          return;
+        case CredentialPlatform.YOUTUBE:
+          await this.editYoutubeVideo(organizationId, post);
           return;
         default:
           throw new Error(`No edit call is wired for ${platform}`);
@@ -255,6 +270,43 @@ export class PostPlatformEditService {
         bodyMarkdown: htmlToDevtoMarkdown(post.description),
         title: post.label ?? undefined,
       },
+    );
+  }
+
+  /** LinkedIn changes the commentary only; media and audience stay as posted. */
+  private async editLinkedInPost(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    if (!post.credentialId || !post.externalId?.startsWith('urn:li:')) {
+      throw new Error('LinkedIn account or post URN not found');
+    }
+    await this.linkedInService.updatePostText(
+      organizationId,
+      post.brandId,
+      post.externalId,
+      htmlToText(post.description),
+      post.credentialId,
+    );
+  }
+
+  /** YouTube keeps title and description; tags and category are carried over. */
+  private async editYoutubeVideo(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    if (!post.credentialId || !post.externalId) {
+      throw new Error('YouTube account or video id not found');
+    }
+    await this.youtubeService.updateVideoText(
+      organizationId,
+      post.brandId,
+      post.externalId,
+      {
+        description: htmlToText(post.description),
+        title: post.label || YOUTUBE_DEFAULT_VIDEO_TITLE,
+      },
+      post.credentialId,
     );
   }
 }

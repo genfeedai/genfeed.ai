@@ -347,6 +347,55 @@ describe('LinkedInService', () => {
     });
   });
 
+  describe('updatePostText', () => {
+    beforeEach(() => {
+      vi.spyOn(service, 'refreshToken').mockResolvedValue({
+        id: 'credential',
+        accessToken: 'access-token',
+      });
+    });
+
+    afterEach(() => {
+      mockHttpService.post.mockReset();
+    });
+
+    it('sets the commentary through a partial update on the encoded post URN', async () => {
+      mockHttpService.post.mockReturnValue(of({ data: '', status: 204 }));
+
+      await service.updatePostText(
+        'org',
+        'brand',
+        'urn:li:ugcPost:123',
+        'New text (edited) #tag',
+        'credential',
+      );
+
+      const [endpoint, body, config] = mockHttpService.post.mock.calls[0];
+      expect(endpoint).toBe(
+        'https://api.linkedin.com/rest/posts/urn%3Ali%3AugcPost%3A123',
+      );
+      expect(body).toEqual({
+        patch: { $set: { commentary: 'New text \\(edited\\) #tag' } },
+      });
+      expect(config.headers).toMatchObject({
+        Authorization: 'Bearer access-token',
+        'Linkedin-Version': '202610',
+        'X-RestLi-Method': 'PARTIAL_UPDATE',
+        'X-Restli-Protocol-Version': '2.0.0',
+      });
+    });
+
+    it('throws when LinkedIn refuses the update', async () => {
+      mockHttpService.post.mockReturnValue(
+        throwError(() => new Error('403 ACCESS_DENIED')),
+      );
+
+      await expect(
+        service.updatePostText('org', 'brand', 'urn:li:share:1', 'Text'),
+      ).rejects.toThrow('403 ACCESS_DENIED');
+    });
+  });
+
   describe('uploadImages (multi-image post)', () => {
     const imageUrls = [
       'https://public.example/slide-1.png?signature=valid',

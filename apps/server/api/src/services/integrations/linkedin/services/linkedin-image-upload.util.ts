@@ -224,3 +224,34 @@ export async function createLinkedInMultiImagePost(
   const rawId: unknown = response.headers?.['x-restli-id'];
   return typeof rawId === 'string' && rawId.length > 0 ? rawId : null;
 }
+
+/**
+ * Replace the text of a published post (Posts API partial update). Only the
+ * commentary changes; media, visibility and distribution stay as published.
+ * The post URN may be a `urn:li:share:` or a `urn:li:ugcPost:` one. LinkedIn
+ * answers 204 on success.
+ */
+export async function updateLinkedInPostCommentary(
+  httpService: HttpService,
+  params: { accessToken: string; commentary: string; postUrn: string },
+): Promise<void> {
+  await firstValueFrom(
+    httpService.post(
+      `${LINKEDIN_REST_BASE_URL}/posts/${encodeURIComponent(params.postUrn)}`,
+      {
+        patch: {
+          $set: { commentary: escapeLinkedInCommentary(params.commentary) },
+        },
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${params.accessToken}`,
+          'Content-Type': 'application/json',
+          'Linkedin-Version': LINKEDIN_REST_VERSION,
+          'X-RestLi-Method': 'PARTIAL_UPDATE',
+          'X-Restli-Protocol-Version': '2.0.0',
+        },
+      },
+    ),
+  );
+}

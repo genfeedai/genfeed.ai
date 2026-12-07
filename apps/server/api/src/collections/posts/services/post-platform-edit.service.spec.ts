@@ -2,7 +2,9 @@ import { PostPlatformEditService } from '@api/collections/posts/services/post-pl
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { DevtoService } from '@api/services/integrations/devto/services/devto.service';
+import type { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
+import type { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
@@ -28,8 +30,10 @@ interface StoredPost {
 function build(
   options: {
     devtoFails?: boolean;
+    linkedinFails?: boolean;
     mastodonFails?: boolean;
     post?: Partial<StoredPost> | null;
+    youtubeFails?: boolean;
   } = {},
 ) {
   const stored: StoredPost | null =
@@ -49,8 +53,10 @@ function build(
         };
   const network: {
     devto: { aiDisclosureLevel?: string; body?: string; title?: string };
+    linkedin: string;
     mastodon: string;
-  } = { devto: {}, mastodon: 'Old text' };
+    youtube: { description?: string; title?: string };
+  } = { devto: {}, linkedin: 'Old text', mastodon: 'Old text', youtube: {} };
   const asked: string[] = [];
   const genfeed: { description: string; label: string | null } = {
     description: stored?.description ?? '',
@@ -98,6 +104,32 @@ function build(
       return {};
     },
   };
+  const linkedin = {
+    updatePostText: async (
+      _organizationId: string,
+      _brandId: string,
+      postUrn: string,
+      text: string,
+      credentialId: string,
+    ) => {
+      asked.push(`linkedin|${postUrn}|${credentialId}`);
+      if (options.linkedinFails) throw new Error('403');
+      network.linkedin = text;
+    },
+  };
+  const youtube = {
+    updateVideoText: async (
+      _organizationId: string,
+      _brandId: string,
+      videoId: string,
+      changes: { description: string; title: string },
+      credentialId: string,
+    ) => {
+      asked.push(`youtube|${videoId}|${credentialId}`);
+      if (options.youtubeFails) throw new Error('403');
+      network.youtube = changes;
+    },
+  };
   const posts = {
     patch: async (
       _id: string,
@@ -116,6 +148,8 @@ function build(
     posts as unknown as PostsService,
     mastodon as unknown as MastodonService,
     devto as unknown as DevtoService,
+    linkedin as unknown as LinkedInService,
+    youtube as unknown as YoutubeService,
     { error: () => undefined } as unknown as LoggerService,
   );
   return { asked, genfeed, network, service };
@@ -239,6 +273,103 @@ describe('PostPlatformEditService', () => {
       ).rejects.toBeInstanceOf(BadGatewayException);
 
       expect(network.devto).toEqual({});
+      expect(genfeed.label).toBe('Old title');
+    });
+  });
+
+  describe('LinkedIn', () => {
+    const linkedinPost = {
+      externalId: 'urn:li:share:99',
+      platform: 'linkedin',
+    };
+
+    it('sets the commentary with the account the post was published from, then stores it', async () => {
+      const { asked, genfeed, network, service } = build({
+        post: linkedinPost,
+      });
+
+      await service.editPost({ ...params, description: '<p>Fixed text</p>' });
+
+      expect(asked).toEqual(['linkedin|urn:li:share:99|cred-1']);
+      expect(network.linkedin).toBe('Fixed text');
+      expect(genfeed.description).toBe('<p>Fixed text</p>');
+    });
+
+    it('refuses an id that is not a LinkedIn post URN, without changing anything', async () => {
+      const { genfeed, network, service } = build({
+        post: { ...linkedinPost, externalId: '99' },
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed text' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(network.linkedin).toBe('Old text');
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+
+    it('changes nothing in Genfeed when LinkedIn refuses', async () => {
+      const { genfeed, network, service } = build({
+        linkedinFails: true,
+        post: linkedinPost,
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed text' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(network.linkedin).toBe('Old text');
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+  });
+
+  describe('YouTube', () => {
+    const video = {
+      description: '<p>About the video</p>',
+      externalId: 'vid-1',
+      label: 'Old title',
+      platform: 'youtube',
+    };
+
+    it('updates title and description on the video, then stores them', async () => {
+      const { asked, genfeed, network, service } = build({ post: video });
+
+      await service.editPost({
+        ...params,
+        description: '<p>New description</p>',
+        label: 'New title',
+      });
+
+      expect(asked).toEqual(['youtube|vid-1|cred-1']);
+      expect(network.youtube).toEqual({
+        description: 'New description',
+        title: 'New title',
+      });
+      expect(genfeed.label).toBe('New title');
+      expect(genfeed.description).toBe('<p>New description</p>');
+    });
+
+    it('keeps the default upload title when the post has none', async () => {
+      const { network, service } = build({
+        post: { ...video, label: null },
+      });
+
+      await service.editPost({ ...params, description: '<p>Changed</p>' });
+
+      expect(network.youtube.title).toBe('Genfeed.ai Video');
+    });
+
+    it('changes nothing in Genfeed when YouTube refuses', async () => {
+      const { genfeed, network, service } = build({
+        post: video,
+        youtubeFails: true,
+      });
+
+      await expect(
+        service.editPost({ ...params, label: 'New title' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(network.youtube).toEqual({});
       expect(genfeed.label).toBe('Old title');
     });
   });
