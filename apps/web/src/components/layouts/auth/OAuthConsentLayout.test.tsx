@@ -4,7 +4,11 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import OAuthConsentLayout, { OAuthClientCard } from './OAuthConsentLayout';
+import OAuthConsentLayout, {
+  OAuthClientCard,
+  OAuthConsentColumn,
+  OAuthConsentColumns,
+} from './OAuthConsentLayout';
 
 vi.mock('@/components/layouts/auth/AuthFormLayout', () => ({
   default: ({
@@ -89,5 +93,26 @@ describe('OAuthClientCard', () => {
     expect(screen.getByRole('heading', { name: 'Claude' })).toBeVisible();
     expect(screen.getByText('Returns to claude.ai')).toBeVisible();
     expect(screen.getByTestId('fallback-icon')).toBeInTheDocument();
+  });
+});
+
+describe('OAuthConsentColumns', () => {
+  it('puts the two columns in one grid that stacks on small screens', () => {
+    render(
+      <OAuthConsentColumns>
+        <OAuthConsentColumn>
+          <p>Who is asking</p>
+        </OAuthConsentColumn>
+        <OAuthConsentColumn>
+          <p>The decision</p>
+        </OAuthConsentColumn>
+      </OAuthConsentColumns>,
+    );
+
+    const grid = screen.getByText('Who is asking').parentElement
+      ?.parentElement as HTMLElement;
+
+    expect(grid).toHaveClass('grid', 'md:grid-cols-2');
+    expect(grid).toContainElement(screen.getByText('The decision'));
   });
 });
