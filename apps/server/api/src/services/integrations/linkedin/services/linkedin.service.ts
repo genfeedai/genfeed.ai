@@ -8,7 +8,7 @@ import type {
   ServerLinkedInTrendResolver,
 } from '@api/services/integrations/linkedin/linkedin-trends.port';
 import {
-  createLinkedInArticlePost,
+  createLinkedInLinkCardPost,
   createLinkedInMultiImagePost,
   putLinkedInMedia,
   uploadLinkedInImageAsset,
@@ -17,10 +17,6 @@ import {
   LINKEDIN_DM_NOT_IMPLEMENTED_REASON,
   LINKEDIN_DM_UNAVAILABLE_REASON,
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.constants';
-import {
-  extractLinkedInArticleUrl,
-  resolveLinkedInLinkPreview,
-} from '@api/services/integrations/linkedin/services/linkedin-link-preview.util';
 import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
@@ -384,23 +380,8 @@ export class LinkedInService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const credential = await this.refreshToken(
-        organizationId,
-        brandId,
-        credentialId,
-      );
-
-      if (!credential?.accessToken) {
-        throw new Error('LinkedIn credential not found or invalid');
-      }
-
-      // Decrypt access token before use
-      const decryptedAccessToken = EncryptionUtil.decrypt(
-        credential.accessToken,
-      );
-
-      const userInfo = await this.getUserProfile(decryptedAccessToken);
-      const personURN = `urn:li:person:${userInfo.id}`;
+      const { accessToken: decryptedAccessToken, authorUrn: personURN } =
+        await this.resolveMemberAuth(organizationId, brandId, credentialId);
 
       // Steps 1 and 2: register the asset, then upload the bytes
       const assetId = await uploadLinkedInImageAsset(
@@ -476,19 +457,14 @@ export class LinkedInService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const credential = await this.refreshToken(
+      const { accessToken, authorUrn } = await this.resolveMemberAuth(
         organizationId,
         brandId,
         credentialId,
       );
-      if (!credential?.accessToken) {
-        throw new Error('LinkedIn credential not found or invalid');
-      }
-      const accessToken = EncryptionUtil.decrypt(credential.accessToken);
-      const userInfo = await this.getUserProfile(accessToken);
       const id = await createLinkedInMultiImagePost(this.uploadContext(), {
         accessToken,
-        authorUrn: `urn:li:person:${userInfo.id}`,
+        authorUrn,
         caption,
         imageUrls,
         mediaSource,
@@ -500,6 +476,25 @@ export class LinkedInService {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
+  }
+
+  /** The decrypted access token and member URN of the account a call runs as. */
+  private async resolveMemberAuth(
+    organizationId: string,
+    brandId: string,
+    credentialId?: string,
+  ): Promise<{ accessToken: string; authorUrn: string }> {
+    const credential = await this.refreshToken(
+      organizationId,
+      brandId,
+      credentialId,
+    );
+    if (!credential?.accessToken) {
+      throw new Error('LinkedIn credential not found or invalid');
+    }
+    const accessToken = EncryptionUtil.decrypt(credential.accessToken);
+    const userInfo = await this.getUserProfile(accessToken);
+    return { accessToken, authorUrn: `urn:li:person:${userInfo.id}` };
   }
 
   private uploadContext() {
@@ -571,49 +566,26 @@ export class LinkedInService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const credential = await this.refreshToken(
+      const { accessToken, authorUrn } = await this.resolveMemberAuth(
         organizationId,
         brandId,
         credentialId,
       );
 
-      if (!credential?.accessToken) {
-        throw new Error('LinkedIn credential not found or invalid');
-      }
-
-      // Decrypt access token before use
-      const decryptedAccessToken = EncryptionUtil.decrypt(
-        credential.accessToken,
-      );
-
-      const userInfo = await this.getUserProfile(decryptedAccessToken);
-      const personURN = `urn:li:person:${userInfo.id}`;
-
-      // LinkedIn does not scrape links in API posts, so a post that carries a
-      // link gets its card built here from the page's Open Graph tags.
-      const articleUrl = extractLinkedInArticleUrl(text);
-      const preview = articleUrl
-        ? await resolveLinkedInLinkPreview(articleUrl)
-        : null;
-      if (preview) {
-        const id = await createLinkedInArticlePost(this.uploadContext(), {
-          accessToken: decryptedAccessToken,
-          authorUrn: personURN,
-          caption: text,
-          description: preview.description,
-          mediaSource: 'external',
-          source: preview.url,
-          thumbnailUrl: preview.imageUrl,
-          title: preview.title,
-          visibility: resolveLinkedInVisibility(settings),
-        });
-        this.loggerService.log(`${url} success`, { id, linkCard: true });
-        return { id };
+      // The Posts API does not scrape links: a link gets a card built here.
+      const cardId = await createLinkedInLinkCardPost(this.uploadContext(), {
+        accessToken,
+        authorUrn,
+        caption: text,
+        visibility: resolveLinkedInVisibility(settings),
+      });
+      if (cardId) {
+        return { id: cardId };
       }
 
       const shareResponse = await this.integrationHttpClient.request<unknown>({
         body: {
-          author: personURN,
+          author: authorUrn,
           lifecycleState: 'PUBLISHED',
           specificContent: {
             'com.linkedin.ugc.ShareContent': {
@@ -629,7 +601,7 @@ export class LinkedInService {
           },
         },
         headers: {
-          Authorization: `Bearer ${decryptedAccessToken}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         method: 'POST',
         provider: LINKEDIN_PROVIDER,

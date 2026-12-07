@@ -65,18 +65,6 @@ describe('resolveLinkedInLinkPreview', () => {
     });
   });
 
-  it('uses the YouTube thumbnail of a short link when the page names no image', async () => {
-    vi.mocked(safeFetch).mockResolvedValue(
-      html('<head><meta property="og:title" content="Clip"></head>'),
-    );
-
-    await expect(
-      resolveLinkedInLinkPreview('https://youtu.be/abc123XYZ_-'),
-    ).resolves.toMatchObject({
-      imageUrl: 'https://i.ytimg.com/vi/abc123XYZ_-/hqdefault.jpg',
-    });
-  });
-
   it('gives no preview for a page without a title, a non-HTML page or a failed fetch', async () => {
     vi.mocked(safeFetch).mockResolvedValueOnce(html('<head></head>'));
     await expect(

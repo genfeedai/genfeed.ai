@@ -1,5 +1,9 @@
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import {
+  extractLinkedInArticleUrl,
+  resolveLinkedInLinkPreview,
+} from '@api/services/integrations/linkedin/services/linkedin-link-preview.util';
+import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
 } from '@api/services/integrations/linkedin/services/linkedin-media-download.util';
@@ -266,7 +270,7 @@ export const updateLinkedInPostCommentary = traced(
  * through the Images API first and is left out when `thumbnailUrl` is null.
  * Resolves with the new post's URN, or null when LinkedIn returned none.
  */
-export async function createLinkedInArticlePost(
+async function createLinkedInArticlePost(
   context: LinkedInUploadContext,
   params: {
     accessToken: string;
@@ -335,3 +339,37 @@ export async function createLinkedInArticlePost(
   const rawId: unknown = response.headers?.['x-restli-id'];
   return typeof rawId === 'string' && rawId.length > 0 ? rawId : null;
 }
+
+/**
+ * Publish a text post as a link card when its text holds a link whose page can
+ * be read. Resolves null, with nothing published, when there is no link or no
+ * card to build, so the caller posts the text alone.
+ */
+export const createLinkedInLinkCardPost = traced(
+  'createLinkedInLinkCardPost',
+  async (
+    context: LinkedInUploadContext,
+    params: {
+      accessToken: string;
+      authorUrn: string;
+      caption: string;
+      visibility: string;
+    },
+  ): Promise<string | null> => {
+    const articleUrl = extractLinkedInArticleUrl(params.caption);
+    const preview = articleUrl
+      ? await resolveLinkedInLinkPreview(articleUrl)
+      : null;
+    if (!preview) {
+      return null;
+    }
+    return createLinkedInArticlePost(context, {
+      ...params,
+      description: preview.description,
+      mediaSource: 'external',
+      source: preview.url,
+      thumbnailUrl: preview.imageUrl,
+      title: preview.title,
+    });
+  },
+);

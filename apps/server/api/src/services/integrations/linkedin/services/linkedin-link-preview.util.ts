@@ -1,4 +1,5 @@
 import { safeFetch } from '@libs/security/destination-guard';
+import { traced } from '@libs/tracing/traced';
 import * as cheerio from 'cheerio';
 
 /** How much of the page is read; Open Graph tags sit in the document head. */
@@ -6,15 +7,7 @@ const PREVIEW_MAX_BYTES = 512 * 1024;
 const PREVIEW_TIMEOUT_MS = 10_000;
 const URL_PATTERN = /https?:\/\/[^\s<>"']+/i;
 const TRAILING_PUNCTUATION_PATTERN = /[.,;:!?)\]}]+$/;
-const YOUTUBE_PATH_ID_PATTERN = /^\/(?:shorts|embed|live)\/([\w-]+)/;
-const YOUTUBE_ID_PATTERN = /^[\w-]{6,20}$/;
 const HTTP_PROTOCOL_PATTERN = /^https?:$/;
-const YOUTUBE_HOSTS = new Set([
-  'youtube.com',
-  'www.youtube.com',
-  'm.youtube.com',
-  'youtu.be',
-]);
 
 export interface LinkedInLinkPreview {
   description: string | null;
@@ -36,19 +29,6 @@ export function extractLinkedInArticleUrl(caption: string): string | null {
   } catch {
     return null;
   }
-}
-
-function youtubeVideoId(pageUrl: URL): string | null {
-  if (!YOUTUBE_HOSTS.has(pageUrl.hostname)) {
-    return null;
-  }
-  const id =
-    pageUrl.hostname === 'youtu.be'
-      ? pageUrl.pathname.slice(1)
-      : (pageUrl.searchParams.get('v') ??
-        YOUTUBE_PATH_ID_PATTERN.exec(pageUrl.pathname)?.[1] ??
-        null);
-  return id && YOUTUBE_ID_PATTERN.test(id) ? id : null;
 }
 
 async function readHead(url: string): Promise<string | null> {
@@ -93,64 +73,60 @@ async function readHead(url: string): Promise<string | null> {
  * this. Resolves null when the page cannot be read or has no title: the caller
  * then posts the text alone.
  */
-export async function resolveLinkedInLinkPreview(
-  pageUrl: string,
-): Promise<LinkedInLinkPreview | null> {
-  let html: string | null;
-  try {
-    html = await readHead(pageUrl);
-  } catch {
-    return null;
-  }
-  if (!html) {
-    return null;
-  }
+export const resolveLinkedInLinkPreview = traced(
+  'resolveLinkedInLinkPreview',
+  async (pageUrl: string): Promise<LinkedInLinkPreview | null> => {
+    let html: string | null;
+    try {
+      html = await readHead(pageUrl);
+    } catch {
+      return null;
+    }
+    if (!html) {
+      return null;
+    }
 
-  const $ = cheerio.load(html);
-  const meta = (...selectors: string[]): string | null => {
-    for (const selector of selectors) {
-      const value = $(selector).attr('content')?.trim();
-      if (value) {
-        return value;
+    const $ = cheerio.load(html);
+    const meta = (...selectors: string[]): string | null => {
+      for (const selector of selectors) {
+        const value = $(selector).attr('content')?.trim();
+        if (value) {
+          return value;
+        }
+      }
+      return null;
+    };
+
+    const title =
+      meta('meta[property="og:title"]', 'meta[name="twitter:title"]') ??
+      ($('title').first().text().trim() || null);
+    if (!title) {
+      return null;
+    }
+
+    const description = meta(
+      'meta[property="og:description"]',
+      'meta[name="twitter:description"]',
+      'meta[name="description"]',
+    );
+
+    const rawImage = meta(
+      'meta[property="og:image"]',
+      'meta[property="og:image:url"]',
+      'meta[name="twitter:image"]',
+    );
+    let imageUrl: string | null = null;
+    if (rawImage) {
+      try {
+        const resolved = new URL(rawImage, pageUrl);
+        imageUrl = HTTP_PROTOCOL_PATTERN.test(resolved.protocol)
+          ? resolved.toString()
+          : null;
+      } catch {
+        imageUrl = null;
       }
     }
-    return null;
-  };
 
-  const title =
-    meta('meta[property="og:title"]', 'meta[name="twitter:title"]') ??
-    ($('title').first().text().trim() || null);
-  if (!title) {
-    return null;
-  }
-
-  const description = meta(
-    'meta[property="og:description"]',
-    'meta[name="twitter:description"]',
-    'meta[name="description"]',
-  );
-
-  const parsed = new URL(pageUrl);
-  const videoId = youtubeVideoId(parsed);
-  const rawImage = meta(
-    'meta[property="og:image"]',
-    'meta[property="og:image:url"]',
-    'meta[name="twitter:image"]',
-  );
-  let imageUrl: string | null = null;
-  if (rawImage) {
-    try {
-      const resolved = new URL(rawImage, pageUrl);
-      imageUrl = HTTP_PROTOCOL_PATTERN.test(resolved.protocol)
-        ? resolved.toString()
-        : null;
-    } catch {
-      imageUrl = null;
-    }
-  }
-  if (!imageUrl && videoId) {
-    imageUrl = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-  }
-
-  return { description, imageUrl, title, url: pageUrl };
-}
+    return { description, imageUrl, title, url: pageUrl };
+  },
+);

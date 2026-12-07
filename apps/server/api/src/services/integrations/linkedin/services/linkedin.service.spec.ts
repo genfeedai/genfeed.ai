@@ -975,21 +975,19 @@ describe('LinkedInService', () => {
       });
     });
 
-    it('falls back to the YouTube thumbnail when the page has no og:image', async () => {
+    it('posts the card without a picture when the page names no image', async () => {
       respondToFetch(
         '<head><meta property="og:title" content="Jorge recap"></head>',
       );
 
       await service.createTextPost('org', 'brand', `Recap ${pageUrl}`, {}, 'c');
 
-      const fetched = vi
-        .mocked(safeFetch)
-        .mock.calls.map(([input]) => String(input));
-      expect(fetched).toContain(
-        'https://i.ytimg.com/vi/abc123XYZ_-/hqdefault.jpg',
-      );
+      expect(mockHttpService.put).not.toHaveBeenCalled();
       const [, body] = mockHttpService.post.mock.calls.at(-1) ?? [];
-      expect(body.content.article.thumbnail).toBe('urn:li:image:thumb');
+      expect(body.content.article).toEqual({
+        source: pageUrl,
+        title: 'Jorge recap',
+      });
     });
 
     it('posts the text alone when the linked page cannot be read', async () => {
