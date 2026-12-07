@@ -2,7 +2,6 @@ import {
   CreditsGuard,
   type CreditsGuardRequest,
 } from '@api/helpers/guards/credits/credits.guard';
-import { ActivitySource } from '@genfeedai/contracts';
 import {
   BadRequestException,
   type CanActivate,
@@ -49,7 +48,6 @@ export class HookRemixCreditsGuard implements CanActivate {
       amount: HOOK_REMIX_CREDITS_PER_VIDEO,
       description: 'Hook remix',
       isBodyModelIgnored: true,
-      source: ActivitySource.VIDEO_PROCESSING,
     });
     request.creditsConfig = admission.creditsConfig;
     return result;

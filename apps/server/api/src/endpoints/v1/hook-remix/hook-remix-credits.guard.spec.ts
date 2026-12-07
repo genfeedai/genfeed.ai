@@ -11,7 +11,7 @@ import {
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import type { ByokService } from '@api/services/byok/byok.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
-import { ActivitySource, CreditReservationStatus } from '@genfeedai/contracts';
+import { CreditReservationStatus } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ExecutionContext } from '@nestjs/common';
@@ -79,7 +79,6 @@ describe('HookRemixCreditsGuard', () => {
     expect(request.creditsConfig).toMatchObject({
       amount: HOOK_REMIX_CREDITS_PER_VIDEO,
       reservationId: 'hook-remix-reservation',
-      source: ActivitySource.VIDEO_PROCESSING,
     });
   });
 
