@@ -9,6 +9,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
   serializeCollection,
   serializeSingle,
@@ -27,10 +28,12 @@ import {
   Post,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 
 @AutoSwagger()
+@UseGuards(RolesGuard)
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
@@ -114,6 +117,7 @@ export class RolesController {
 
   @Patch(':roleId')
   @RequiredScopes(ApiKeyScope.ADMIN)
+  @RolesDecorator('superadmin')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async update(
     @Req() request: Request,
@@ -137,6 +141,7 @@ export class RolesController {
 
   @Delete(':roleId')
   @RequiredScopes(ApiKeyScope.ADMIN)
+  @RolesDecorator('superadmin')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async remove(@Req() request: Request, @Param('roleId') roleId: string) {
     try {

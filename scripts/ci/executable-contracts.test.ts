@@ -91,6 +91,10 @@ const REPOSITORY_CONTRACTS = [
     name: 'request body validation',
   },
   {
+    command: ['bun', 'run', 'check:roles-guard'],
+    name: 'roles decorator needs RolesGuard',
+  },
+  {
     command: ['bun', 'run', 'check:http-timeout'],
     name: 'outbound HTTP timeout',
   },
