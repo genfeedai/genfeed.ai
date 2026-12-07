@@ -4,6 +4,7 @@ import type {
   CreateBatchHookRemixDto,
   CreateHookRemixDto,
 } from '@api/endpoints/v1/hook-remix/dto/create-hook-remix.dto';
+import { assertHookRemixSourceUrl } from '@api/endpoints/v1/hook-remix/hook-remix-source-url.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   FILES_REQUEST_TIMEOUT_MS,
@@ -44,6 +45,8 @@ export class HookRemixService {
     userId: string,
     organizationId: string,
   ) {
+    assertHookRemixSourceUrl(dto.youtubeUrl);
+
     this.loggerService.log('Creating hook remix', {
       brandId: dto.brandId,
       service: this.serviceName,
@@ -112,6 +115,8 @@ export class HookRemixService {
     userId: string,
     organizationId: string,
   ) {
+    dto.youtubeUrls.forEach(assertHookRemixSourceUrl);
+
     this.loggerService.log('Creating batch hook remix', {
       brandId: dto.brandId,
       count: dto.youtubeUrls.length,

@@ -5,9 +5,12 @@ import {
 } from '@api/endpoints/v1/hook-remix/dto/create-hook-remix.dto';
 import { HookRemixController } from '@api/endpoints/v1/hook-remix/hook-remix.controller';
 import { HookRemixService } from '@api/endpoints/v1/hook-remix/hook-remix.service';
+import { HookRemixCreditsGuard } from '@api/endpoints/v1/hook-remix/hook-remix-credits.guard';
+import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
+import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { type CallHandler, HttpException, HttpStatus } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,7 +61,12 @@ describe('HookRemixController', () => {
         { provide: HookRemixService, useValue: hookRemixService },
         { provide: LoggerService, useValue: logger },
       ],
-    }).compile();
+    })
+      .overrideGuard(HookRemixCreditsGuard)
+      .useValue({ canActivate: () => true })
+      .overrideInterceptor(CreditsInterceptor)
+      .useValue({ intercept: (_: unknown, next: CallHandler) => next.handle() })
+      .compile();
 
     controller = module.get(HookRemixController);
   });
@@ -69,6 +77,27 @@ describe('HookRemixController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe.each([
+    ['createHookRemix', 10],
+    ['createBatchHookRemix', 3],
+  ] as const)('%s admission', (method, limit) => {
+    const handler = HookRemixController.prototype[method];
+
+    it('should be rate limited per user', () => {
+      expect(Reflect.getMetadata(RATE_LIMIT_KEY, handler)).toEqual({
+        limit,
+        scope: 'user',
+        windowMs: 60_000,
+      });
+    });
+
+    it('should hold credits before the handler runs', () => {
+      expect(Reflect.getMetadata('__guards__', handler)).toContain(
+        HookRemixCreditsGuard,
+      );
+    });
   });
 
   describe('createHookRemix', () => {
