@@ -97,6 +97,7 @@ export type FooterLinkKey =
 export interface FooterCopy {
   copyright: string;
   emailAddress: string;
+  emailPlaceholder: string;
   links: Record<FooterLinkKey, string>;
   newsletter: string;
   newsletterDescription: string;

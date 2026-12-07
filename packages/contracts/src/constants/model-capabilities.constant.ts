@@ -867,8 +867,9 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxReferences: 1,
     },
     // Kling 4.0 (https://replicate.com/kwaivgi/kling-v4.0): 3-30 s, 720p or
-    // 1080p, start/middle/end keyframes, up to 10 images in total and
-    // reference or base videos. No audio or negative-prompt input.
+    // 1080p, start/middle/end keyframes, up to 10 images in total and a
+    // reference video (we send one; the schema caps only total seconds). No
+    // audio or negative-prompt input.
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4]: {
       aspectRatios: ASPECT_RATIOS.KLING_4,
       category: ModelCategory.VIDEO,
@@ -881,13 +882,16 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       // The page says the first frame, end frame, middle images or base
       // video set the aspect ratio when present.
       hasSourceDerivedAspect: true,
+      hasVideoReferences: true,
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 10,
+      maxVideoReferences: 1,
     },
     // Kling 4.0 Flash (https://replicate.com/kwaivgi/kling-v4-flash): the
     // faster, cheaper 4.0 at 720p only, 3-20 s. It takes a first frame and up
-    // to 10 images in total, but no end frame, middle images or resolution.
+    // to 10 images in total and a reference video (we send one), but no end
+    // frame, middle images or resolution.
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH]: {
       aspectRatios: ASPECT_RATIOS.KLING_4,
       category: ModelCategory.VIDEO,
@@ -897,9 +901,11 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       hasDurationEditing: true,
       // The page says the first frame or base video sets the aspect ratio.
       hasSourceDerivedAspect: true,
+      hasVideoReferences: true,
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 10,
+      maxVideoReferences: 1,
     },
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_OMNI_VIDEO]: {
       aspectRatios: ASPECT_RATIOS.KLING,

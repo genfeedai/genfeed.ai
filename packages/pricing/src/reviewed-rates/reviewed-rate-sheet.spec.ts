@@ -277,6 +277,37 @@ describe('reviewed rate sheet', () => {
   );
 
   it.each([
+    // [endpoint, variant, resolution, expected provider USD for 5 s]
+    ['kwaivgi/kling-v4-flash', 'no-video-input', undefined, 0.47],
+    ['kwaivgi/kling-v4-flash', 'video-input', undefined, 0.63],
+    ['kwaivgi/kling-v4.0', 'no-video-input', '720p', 0.785],
+    ['kwaivgi/kling-v4.0', 'video-input', '720p', 0.94],
+    ['kwaivgi/kling-v4.0', 'video-input', '1080p', 1.41],
+  ])(
+    'prices replicate %s (%s, %s) for five seconds at $%s',
+    (endpoint, variant, resolution, expected) => {
+      const entry = findReviewedRateSheetEntry('replicate', endpoint);
+      if (!entry) throw new Error(`missing replicate entry for ${endpoint}`);
+      const quote = quoteModelBillablePricing(
+        profileFor(entry),
+        {
+          duration: 5,
+          modelKey: entry.endpoint,
+          provider: 'replicate',
+          selectors: {
+            model_variant: variant,
+            ...(resolution ? { resolution } : {}),
+          },
+        },
+        1,
+        entry.verifiedAt,
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      expect(quote.snapshot.providerCostUsd).toBeCloseTo(expected, 10);
+    },
+  );
+
+  it.each([
     // [endpoint, width, height, expected provider USD]
     ['microsoft/mai-image-2.7/text-to-image', 1024, 1024, 0.037557],
     ['microsoft/mai-image-2.7/text-to-image', 768, 1360, 0.037557],

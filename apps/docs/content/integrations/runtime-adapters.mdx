@@ -33,7 +33,7 @@ configure.
 | `openrouter`                | Organization BYOK and model-routing execution                  |
 | `opuspro`                   | Provider-specific clip service; not organization BYOK          |
 | `replicate`                 | Organization BYOK, media execution, discovery, and training    |
-| `voyager` | Organization BYOK only for video generation; there is no Genfeed platform key, because Voyager's terms forbid reselling access without written permission |
+| `voyager` | Organization BYOK only for video generation; there is no Genfeed platform key, because Voyager's terms forbid reselling access without written permission. Voyager's model list and credit prices are kept in `packages/pricing/src/voyager`; refresh them with `bun run pricing:voyager:pull` and review the printed price diff |
 | `vexqo` | Organization BYOK for Meta competitor ad research; Apify remains the default without a Vexqo key |
 | `xai`                       | Direct xAI credential configuration/check card; media runtime admission, dispatch and saved-asset lifecycle are separate     |
 
