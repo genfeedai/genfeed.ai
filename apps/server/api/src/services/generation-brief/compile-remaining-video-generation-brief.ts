@@ -22,6 +22,10 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { normalizeAspectRatioForModel } from '@genfeedai/helpers';
 import { getVideoResolutionsByModel } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 
+const KLING_V4_MODEL_KEYS: ReadonlySet<string> = new Set([
+  MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+  MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+]);
 const SEEDANCE_REPLICATE_MODEL_KEYS: ReadonlySet<string> = new Set([
   MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_0,
   MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_0_FAST,
@@ -102,6 +106,7 @@ export function compileRemainingVideoGenerationBrief(
   const required = brief.fidelityMode === 'strict';
 
   let firstFrameAssetId: string | undefined;
+  let firstFrameFromSubject = false;
   let lastFrameAssetId: string | undefined;
   const extraReferenceAssetIds: string[] = [];
   // Roles that landed on the multi-image identity field, so evidence can
@@ -147,6 +152,7 @@ export function compileRemainingVideoGenerationBrief(
       firstFrameAssetId === undefined
     ) {
       firstFrameAssetId = reference.assetId;
+      firstFrameFromSubject = reference.role === 'subject';
       continue;
     }
     if (
@@ -201,6 +207,20 @@ export function compileRemainingVideoGenerationBrief(
       extraReferenceRoles.add('subject');
       firstFrameAssetId = undefined;
     }
+  }
+
+  // Kling 4.0 takes a start frame and reference videos together. A subject
+  // image is a character reference then, not the opening frame; only an
+  // explicit first-frame reference stays a start frame.
+  if (
+    KLING_V4_MODEL_KEYS.has(modelKey) &&
+    videoReferenceAssetIds.length > 0 &&
+    firstFrameAssetId &&
+    firstFrameFromSubject
+  ) {
+    extraReferenceAssetIds.unshift(firstFrameAssetId);
+    extraReferenceRoles.add('subject');
+    firstFrameAssetId = undefined;
   }
 
   const countsFirstFrame =
