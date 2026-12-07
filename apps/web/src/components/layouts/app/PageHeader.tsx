@@ -1,6 +1,7 @@
 'use client';
 
 type PageHeaderProps = {
+  onControlsElement: (element: HTMLElement | null) => void;
   onIconActionsElement: (element: HTMLElement | null) => void;
   onPrimaryElement: (element: HTMLElement | null) => void;
   onSecondaryElement: (element: HTMLElement | null) => void;
@@ -11,14 +12,17 @@ type PageHeaderProps = {
 /**
  * The top of every page, from `md` up: the page's title on the left with all
  * of its buttons to the right, always in the same order ("..." menu and
- * Refresh, secondary actions, main button last), then one full-width row for
- * its search with Filters, the views and the date range. The page fills it
- * through `SectionTopbar` (see `page-header-slot.context`); it paints nothing
- * for a page without a title. When the page narrows (the side panel opens) the
+ * Refresh, secondary actions, then Filters, views and date range when the page
+ * has no search, main button last). A page with a search gets one full-width
+ * row for it, with Filters, the views and the date range; a page without one
+ * has no second row. The page fills it through `SectionTopbar` (see
+ * `page-header-slot.context`); it paints nothing for a page without a title.
+ * When the page narrows (the side panel opens) the
  * controls row stacks: the search takes the full width and the controls sit
  * under it.
  */
 export default function PageHeader({
+  onControlsElement,
   onIconActionsElement,
   onPrimaryElement,
   onSecondaryElement,
@@ -45,6 +49,11 @@ export default function PageHeader({
             className="flex items-center gap-2 empty:hidden"
             data-testid="page-header-secondary"
             ref={onSecondaryElement}
+          />
+          <div
+            className="flex items-center gap-2 empty:hidden"
+            data-testid="page-header-controls"
+            ref={onControlsElement}
           />
           <div
             className="flex items-center gap-2 empty:hidden"

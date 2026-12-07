@@ -21,6 +21,11 @@ export interface PageHeaderSlotValue {
   iconActionsElement: HTMLElement | null;
   /** The page's secondary buttons, right of the title. */
   secondaryElement: HTMLElement | null;
+  /**
+   * The page's Filters, views and date range when it has no search: they sit
+   * right of the title with its buttons, not on a row of their own.
+   */
+  controlsElement: HTMLElement | null;
   /** The page's main button, last right of the title. */
   primaryElement: HTMLElement | null;
   /** The full-width row under the title: search, Filters, views, date range. */

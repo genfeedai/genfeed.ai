@@ -26,10 +26,12 @@ import { createPortal } from 'react-dom';
  * title on the left with all of the page's buttons to its right (the "..." menu
  * and Refresh, then `SubbarControls` `secondaryActions` and `primaryAction`),
  * and one full-width row under it for the search with its Filters, the views
- * and the date range. The bar's controls render there, so the page has no bar
- * of its own and the top bar keeps only the switchers and the account icons. Inside an agent output pane there is no page header title
- * (the top bar breadcrumb names the page) and the controls stay in the pane's
- * own header.
+ * and the date range. A page without a search (no `leading`, no `tabs`) has no
+ * second row: its Filters, views and date range sit right of the title too.
+ * The bar's controls render there, so the page has no bar of its own and the
+ * top bar keeps only the switchers and the account icons. Inside an agent
+ * output pane there is no page header title (the top bar breadcrumb names the
+ * page) and the controls stay in the pane's own header.
  *
  * Prefer this over hand-rolled toolbars. Pages may render it directly, or let
  * {@link Container} emit it from `headerTabs` / promoted body `tabs` / `right`.
@@ -162,20 +164,21 @@ export default function SectionTopbar({
               pageHeader.iconActionsElement,
             )
           : null}
-        {pageHeader.toolsElement && (hasLeft || hasActionControls)
+        {!hasLeft && hasActionControls && pageHeader.controlsElement
+          ? createPortal(actions, pageHeader.controlsElement)
+          : null}
+        {pageHeader.toolsElement && hasLeft
           ? createPortal(
               <>
-                {hasLeft ? (
-                  <div
-                    className="flex min-w-0 flex-1 items-center gap-2 [&>*:first-child]:w-full @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:[&>*:first-child]:max-w-none @max-[640px]:[&>*:first-child]:flex-1"
-                    data-testid="section-topbar-leading"
-                  >
-                    {leading}
-                    {hasTabs ? (
-                      <div data-testid="section-topbar-tabs">{tabs}</div>
-                    ) : null}
-                  </div>
-                ) : null}
+                <div
+                  className="flex min-w-0 flex-1 items-center gap-2 [&>*:first-child]:w-full @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:[&>*:first-child]:max-w-none @max-[640px]:[&>*:first-child]:flex-1"
+                  data-testid="section-topbar-leading"
+                >
+                  {leading}
+                  {hasTabs ? (
+                    <div data-testid="section-topbar-tabs">{tabs}</div>
+                  ) : null}
+                </div>
                 {hasActionControls ? (
                   <div
                     className="ml-auto flex shrink-0 items-center justify-end gap-2 empty:hidden @max-[640px]:ml-0 @max-[640px]:w-full @max-[640px]:flex-wrap @max-[640px]:justify-start"

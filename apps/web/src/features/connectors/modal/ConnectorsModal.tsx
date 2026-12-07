@@ -69,6 +69,7 @@ function SectionContent({
 }
 
 const EMPTY_SLOT: PageHeaderSlotValue = {
+  controlsElement: null,
   iconActionsElement: null,
   primaryElement: null,
   secondaryElement: null,
@@ -98,6 +99,7 @@ export default function ConnectorsModal(): ReactElement | null {
         );
 
     return {
+      controlsElement: setElement('controlsElement'),
       iconActionsElement: setElement('iconActionsElement'),
       primaryElement: setElement('primaryElement'),
       secondaryElement: setElement('secondaryElement'),
@@ -172,6 +174,7 @@ export default function ConnectorsModal(): ReactElement | null {
               data-testid="connectors-modal-page"
             >
               <PageHeader
+                onControlsElement={slotRefs.controlsElement}
                 onIconActionsElement={slotRefs.iconActionsElement}
                 onPrimaryElement={slotRefs.primaryElement}
                 onSecondaryElement={slotRefs.secondaryElement}
