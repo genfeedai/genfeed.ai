@@ -11,7 +11,7 @@ import { Toaster } from '@ui/primitives/toaster';
 import { TooltipProvider } from '@ui/primitives/tooltip';
 import { ThemeStorageBootstrapScript } from '@ui/theme/ThemeBootstrapScript';
 import { ThemeProvider, useTheme } from 'next-themes';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
 import { makeQueryClient } from '@/components/providers/query-client';
 import ThemeCookieSync from '@/components/providers/ThemeCookieSync';
 import FormModEnterSubmit from './FormModEnterSubmit';
@@ -37,14 +37,16 @@ const LazyReactQueryDevtools = lazy(() =>
   })),
 );
 
+const subscribeToNothing = () => () => undefined;
+
+// False during the server render and hydration, true once the client owns the
+// tree, without an effect.
 function useHasMounted(): boolean {
-  const [hasMounted, setHasMounted] = useState(false);
-
-  useEffect(() => {
-    setHasMounted(true);
-  }, []);
-
-  return hasMounted;
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
 }
 
 function AppToaster() {
