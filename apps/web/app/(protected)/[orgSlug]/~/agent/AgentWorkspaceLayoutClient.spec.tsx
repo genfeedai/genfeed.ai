@@ -432,6 +432,35 @@ describe('AgentWorkspaceLayoutClient', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for the brand scope before bootstrapping a prefilled prompt (#2702)', async () => {
+    navigationState.searchParams = new URLSearchParams('prompt=hello');
+    brandState.isBrandScopeResolved = false;
+    const view = render(
+      <AgentWorkspaceLayoutClient>
+        <div>child</div>
+      </AgentWorkspaceLayoutClient>,
+    );
+
+    await Promise.resolve();
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    brandState.isBrandScopeResolved = true;
+    view.rerender(
+      <AgentWorkspaceLayoutClient>
+        <div>child</div>
+      </AgentWorkspaceLayoutClient>,
+    );
+
+    await waitFor(() => {
+      expect(sendMessage).toHaveBeenCalledWith('hello', {
+        brandId: 'brand-1',
+        forceNewThread: true,
+        signal: expect.any(AbortSignal),
+        source: 'agent',
+      });
+    });
+  });
+
   it('does not look up a thread to resume when a prefill prompt is bootstrapping one', async () => {
     navigationState.pathname = '/agent/new';
     navigationState.searchParams = new URLSearchParams('prompt=hello');

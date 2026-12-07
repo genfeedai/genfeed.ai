@@ -5,6 +5,7 @@ import {
   creatorArticlePreviewPath,
   creatorInvitePath,
   creatorPostPath,
+  creatorPostsPath,
   creatorProfilePath,
   creatorProfileTypePath,
 } from './creator-paths.constant';
@@ -24,6 +25,10 @@ describe('creator-paths.constant', () => {
     expect(creatorArticlePreviewPath('genfeedai', 'launch-week')).toBe(
       '/@genfeedai/articles/launch-week/preview',
     );
+  });
+
+  it('lists every post and article at /posts under the handle', () => {
+    expect(creatorPostsPath('vincentshipsit')).toBe('/@vincentshipsit/posts');
   });
 
   it('encodes post ids and invite tokens', () => {

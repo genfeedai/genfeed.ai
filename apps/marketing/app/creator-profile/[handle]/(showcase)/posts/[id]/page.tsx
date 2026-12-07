@@ -1,31 +1,16 @@
-import { stringifyJsonLd } from '@data/json-ld';
-import { postMediaRenditionPath } from '@data/post-media-rendition';
-import { ButtonVariant } from '@genfeedai/contracts';
-import {
-  creatorPostPath,
-  creatorProfilePath,
-} from '@genfeedai/contracts/constants';
+import { creatorPostPath } from '@genfeedai/contracts/constants';
 import {
   getPostMedia,
-  postPlatformLabel,
   postTitle,
   toPlainPostText,
-  toPostParagraphs,
 } from '@genfeedai/helpers/content/public-post.helper';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
-import type { Post } from '@models/content/post.model';
 import type { CreatorPostRouteProps } from '@props/content/creator.props';
 import { EnvironmentService } from '@services/core/environment.service';
-import { BrandAvatar } from '@ui/primitives/brand-avatar';
-import { Button } from '@ui/primitives/button';
-import CopyLinkButton from '@web-components/creator/CopyLinkButton';
-import CreatorPostMedia from '@web-components/creator/CreatorPostMedia';
-import CreatorPostMetrics from '@web-components/creator/CreatorPostMetrics';
-import ProfileSubscribe from '@web-components/profile/ProfileSubscribe';
-import { ArrowUpRight } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getPublicReferralCode } from '../../creator-loader';
+import PostDetail from './post-detail';
 import { getCreatorPost } from './post-loader';
 import RelatedPosts from './related-posts';
 
@@ -36,32 +21,6 @@ export const dynamicParams = true;
 export function generateStaticParams(): { handle: string; id: string }[] {
   return [];
 }
-
-const signUpUrl = new URL('/sign-up', EnvironmentService.apps.app).toString();
-
-/** Where else the post went out: its own network link, then its cross-posts. */
-function listNetworkLinks(post: Post): { label: string; url: string }[] {
-  const links = [
-    { platform: post.platform, url: post.postUrl },
-    ...(post.crossPosts ?? []),
-  ];
-  const seen = new Set<string>();
-  return links.flatMap(({ platform, url }) => {
-    const label = postPlatformLabel(platform);
-    if (!label || !url || seen.has(label)) {
-      return [];
-    }
-    seen.add(label);
-    return [{ label, url }];
-  });
-}
-
-const postDateFormatter = new Intl.DateTimeFormat('en-US', {
-  day: 'numeric',
-  month: 'long',
-  timeZone: 'UTC',
-  year: 'numeric',
-});
 
 export async function generateMetadata({
   params,
@@ -118,130 +77,16 @@ export default async function CreatorPostPage({
   }
 
   const { brand, handle, post } = result;
-  const text = toPlainPostText(post.description);
-  const title = postTitle(post.label, text);
-  const paragraphs = text === title ? [] : toPostParagraphs(post.description);
-  const media = getPostMedia(post.ingredients);
-  const images = media.filter((item) => item.kind === 'image');
-  const networkLinks = listNetworkLinks(post);
-  const publishedAt = post.publishedAt ?? post.createdAt;
-  const url = `${EnvironmentService.apps.website}${creatorPostPath(handle, post.id)}`;
-  const name = brand.label?.trim() || `@${handle}`;
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'SocialMediaPosting',
-    author: {
-      '@type': 'Organization',
-      ...(brand.logoUrl ? { logo: brand.logoUrl } : {}),
-      name,
-      url: `${EnvironmentService.apps.website}${creatorProfilePath(handle)}`,
-    },
-    ...(publishedAt ? { datePublished: publishedAt } : {}),
-    headline: title,
-    ...(text ? { articleBody: text } : {}),
-    ...(images.length > 0
-      ? {
-          image: images.map((item) => ({
-            '@type': 'ImageObject',
-            caption: title,
-            contentUrl: `${EnvironmentService.apps.website}${postMediaRenditionPath(handle, post.id, item.id, 1280)}`,
-            ...(item.width ? { width: item.width } : {}),
-            ...(item.height ? { height: item.height } : {}),
-          })),
-        }
-      : {}),
-    ...(networkLinks.length > 0
-      ? { sameAs: networkLinks.map((link) => link.url) }
-      : {}),
-    url,
-  };
+  const referralCode = await getPublicReferralCode(brand.id);
 
   return (
     <>
-      <article className="mx-auto w-full max-w-2xl px-4 pb-16 pt-10">
-        <script type="application/ld+json">{stringifyJsonLd(jsonLd)}</script>
-        <Link
-          className="mb-8 flex items-center gap-3"
-          href={creatorProfilePath(handle)}
-        >
-          <BrandAvatar
-            alt={`${name} logo`}
-            name={name}
-            size="md"
-            src={brand.logoUrl}
-          />
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold text-foreground">
-              {name}
-            </span>
-            <span className="block text-xs text-foreground/70">
-              @{handle}
-              {publishedAt ? (
-                <>
-                  {' · '}
-                  <time dateTime={publishedAt}>
-                    {postDateFormatter.format(new Date(publishedAt))}
-                  </time>
-                </>
-              ) : null}
-            </span>
-          </span>
-        </Link>
-
-        <h1 className="mb-6 text-balance text-3xl font-semibold leading-tight tracking-tight text-foreground">
-          {title}
-        </h1>
-        {paragraphs.length > 0 ? (
-          <div
-            className="space-y-5 text-lg leading-8 text-foreground"
-            data-testid="post-body"
-          >
-            {paragraphs.map((paragraph) => (
-              <p className="whitespace-pre-line" key={paragraph}>
-                {paragraph}
-              </p>
-            ))}
-          </div>
-        ) : null}
-
-        {media.length > 0 ? (
-          <div className="mt-6">
-            <CreatorPostMedia
-              alt={title}
-              media={media}
-              rendition={{ handle, postId: post.id }}
-            />
-          </div>
-        ) : null}
-
-        <div className="mt-6 text-sm text-foreground/60">
-          <CreatorPostMetrics post={post} />
-        </div>
-
-        <div className="mt-6 flex flex-wrap gap-3">
-          <CopyLinkButton url={url} />
-          {networkLinks.map((link) => (
-            <Button
-              asChild
-              key={link.label}
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            >
-              <a href={link.url} rel="noopener noreferrer" target="_blank">
-                View on {link.label}
-                <ArrowUpRight className="size-4" aria-hidden="true" />
-              </a>
-            </Button>
-          ))}
-          <Button asChild variant={ButtonVariant.GHOST} withWrapper={false}>
-            <a href={signUpUrl}>Make your own</a>
-          </Button>
-        </div>
-
-        <div className="mt-10">
-          <ProfileSubscribe handle={handle} source="post" sourceRef={post.id} />
-        </div>
-      </article>
+      <PostDetail
+        brand={brand}
+        handle={handle}
+        post={post}
+        referralCode={referralCode}
+      />
       <RelatedPosts brandId={brand.id} handle={handle} postId={post.id} />
     </>
   );

@@ -62,6 +62,23 @@ describe('MenuItem', () => {
     expect(hoverRow).toHaveClass('hover:bg-foreground/5');
   });
 
+  it('names the active link as the current page and no other', () => {
+    render(
+      <>
+        <MenuItem href="/workspace" isActive label="Dashboard" variant="icon" />
+        <MenuItem href="/workspace/inbox" label="Inbox" variant="icon" />
+      </>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'Inbox' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
   it('moves the highlight to the row that becomes active', () => {
     const { rerender } = render(
       <>

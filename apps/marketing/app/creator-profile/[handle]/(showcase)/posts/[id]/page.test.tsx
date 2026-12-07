@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const getCreatorPost = vi.hoisted(() => vi.fn());
 
 vi.mock('./post-loader', () => ({ getCreatorPost }));
+vi.mock('../../creator-loader', () => ({
+  getPublicReferralCode: async () => null,
+}));
 vi.mock('./related-posts', () => ({ default: () => null }));
 vi.mock('@web-components/creator/CreatorPostMedia', () => ({
   default: () => null,
@@ -14,6 +17,9 @@ vi.mock('@web-components/creator/CreatorPostMetrics', () => ({
   default: () => null,
 }));
 vi.mock('@web-components/creator/CopyLinkButton', () => ({
+  default: () => null,
+}));
+vi.mock('@web-components/creator/MakeYourOwnBanner', () => ({
   default: () => null,
 }));
 vi.mock('@web-components/profile/ProfileSubscribe', () => ({
@@ -54,15 +60,76 @@ describe('CreatorPostPage', () => {
     ]);
   });
 
-  it('shows no breadcrumb above the post', async () => {
+  it('splits a plain-text post into paragraphs on blank lines', async () => {
+    await renderPost({
+      description: 'One.\n\nTwo.',
+      label: 'A title',
+    });
+
+    const body = screen.getByTestId('post-body');
+    expect(
+      within(body)
+        .getAllByText(/\.$/)
+        .map((node) => node.textContent),
+    ).toEqual(['One.', 'Two.']);
+  });
+
+  it('keeps the headings of a long post and lists them in an outline', async () => {
+    await renderPost({
+      description:
+        '<p>Intro.</p><h2>The loop I wanted</h2><p>Body.</p><h2>Try it</h2><p>Go.</p>',
+      label: 'A long post',
+    });
+
+    const body = screen.getByTestId('post-body');
+    expect(
+      within(body)
+        .getAllByRole('heading', { level: 2 })
+        // Each heading carries a "#" anchor link after its text.
+        .map((heading) => heading.textContent?.replace(/#$/, '')),
+    ).toEqual(['The loop I wanted', 'Try it']);
+
+    const outline = screen.getByRole('navigation', { name: 'On this page' });
+    expect(
+      within(outline)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['The loop I wanted', 'Try it']);
+  });
+
+  it('links the breadcrumb back to the profile and the posts page', async () => {
     await renderPost({ description: 'Some text', label: 'A title' });
 
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(
-      screen.queryByRole('navigation', { name: /breadcrumb/i }),
-    ).toBeNull();
+      within(breadcrumb)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/@shayla', '/@shayla/posts']);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'A title',
     );
+  });
+
+  it('labels the post with the network it went out on', async () => {
+    await renderPost({
+      description: 'Some text',
+      label: 'A title',
+      platform: 'devto',
+      postUrl: 'https://dev.to/x/a-title',
+    } as Partial<Post>);
+
+    expect(screen.getByText('Post · DEV')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /view on dev/i }).getAttribute('href'),
+    ).toBe('https://dev.to/x/a-title');
+  });
+
+  it('leaves out the article guide bar', async () => {
+    await renderPost({ description: '<p>Some text</p>', label: 'A title' });
+
+    expect(screen.queryByText(/apply this guide/i)).toBeNull();
+    expect(screen.queryByText(/explore this article/i)).toBeNull();
   });
 
   it('does not repeat the title as a body when the post is only its title', async () => {
