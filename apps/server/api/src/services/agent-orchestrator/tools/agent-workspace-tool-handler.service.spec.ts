@@ -743,6 +743,7 @@ describe('AgentWorkspaceToolHandler.getAccount', () => {
   function accountHandler() {
     const credits = {
       getOrganizationCreditsBalance: vi.fn().mockResolvedValue(88),
+      isNeverPaid: vi.fn().mockResolvedValue(false),
     };
     const transactions = {
       getUsageMetrics: vi.fn().mockResolvedValue(metrics),
@@ -778,6 +779,27 @@ describe('AgentWorkspaceToolHandler.getAccount', () => {
         usage7Days: 12,
       },
     });
+  });
+
+  it('tells an agent the organization never paid, so it can offer the $5 start', async () => {
+    const { credits, handler } = accountHandler();
+    credits.isNeverPaid.mockResolvedValue(true);
+
+    const result = await handler.getAccount({ include: ['profile'] }, baseCtx);
+
+    expect(result.data).toEqual({
+      profile: expect.objectContaining({ needsFirstPayment: true }),
+    });
+  });
+
+  it('says nothing about payment for an organization that paid', async () => {
+    const { handler } = accountHandler();
+
+    const result = await handler.getAccount({ include: ['profile'] }, baseCtx);
+
+    expect(
+      (result.data as { profile: Record<string, unknown> }).profile,
+    ).not.toHaveProperty('needsFirstPayment');
   });
 
   it('passes non-zero usage through instead of zeroing it', async () => {

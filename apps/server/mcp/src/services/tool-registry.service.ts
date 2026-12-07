@@ -881,6 +881,7 @@ export class ToolRegistryService implements OnModuleInit {
     if (name === 'get_account')
       response.content[0].text = accountToolText(payload, {
         brandsUrl: `${getPublicAppUrl()}${APP_ROUTES.SETTINGS.BRANDS}`,
+        firstPaymentUrl: `${getPublicAppUrl()}${APP_ROUTES.ONBOARDING.PLANS}`,
       });
     return withCardActions(
       this.stampCreditsDebited(response, result.creditsUsed),

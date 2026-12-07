@@ -264,7 +264,7 @@ function organizationLines(value: unknown): string[] {
 
 export function accountToolText(
   value: unknown,
-  options: { brandsUrl?: string } = {},
+  options: { brandsUrl?: string; firstPaymentUrl?: string } = {},
 ): string {
   const data = isRecord(value) ? value : {};
   const profile = isRecord(data.profile) ? data.profile : undefined;
@@ -287,6 +287,12 @@ export function accountToolText(
     if (typeof profile.isOnboardingCompleted === 'boolean')
       lines.push(
         `Account setup: ${profile.isOnboardingCompleted ? 'Complete' : 'Incomplete'}`,
+      );
+    if (profile.needsFirstPayment === true)
+      lines.push(
+        `Add $5 to test the agents: it buys $10 of credits and opens publishing and scheduling${
+          options.firstPaymentUrl ? ` (${options.firstPaymentUrl})` : ''
+        }.`,
       );
   }
   if (credits)

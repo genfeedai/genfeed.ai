@@ -32,11 +32,14 @@ import {
   INTERNAL_CREDIT_COSTS,
   type LaunchPromotionProps,
   MAX_MARGIN_MULTIPLIER,
+  ONBOARDING_STARTER_OFFER,
+  ONBOARDING_STARTER_PACK,
   PAYG_CREDIT_PACKS,
   PAYG_CREDITS_PER_USD,
   PLAN_COPY,
   PLAN_LABELS,
   PRO_LAUNCH_PROMOTION,
+  resolvePaygCreditPack,
   SUBSCRIPTION_PRICE_CONTRACTS,
   setRuntimeMarginMultiplier,
   TIER_INCLUDED_MONTHLY_CREDITS,
@@ -322,6 +325,15 @@ describe('credit packs', () => {
     for (const pack of WEBSITE_CREDIT_PACKS) {
       expect(PAYG_CREDIT_PACKS).toContain(pack);
     }
+  });
+  it('sells the $5 start only with its offer and its exact amount', () => {
+    expect(resolvePaygCreditPack(500, ONBOARDING_STARTER_OFFER)).toBe(
+      ONBOARDING_STARTER_PACK,
+    );
+    expect(resolvePaygCreditPack(500)).toBeUndefined();
+    expect(resolvePaygCreditPack(1_000, ONBOARDING_STARTER_OFFER)).toBe(
+      PAYG_CREDIT_PACKS.find((pack) => pack.credits === 1_000),
+    );
   });
 });
 

@@ -1,5 +1,4 @@
 import type {
-  ConnectGenfeedClient,
   IOnboardingCampaignImage,
   IOnboardingDraftContext,
   IOnboardingFirstDraft,
@@ -7,19 +6,32 @@ import type {
   IOnboardingScanResult,
   OnboardingDraftPlatform,
 } from '@genfeedai/contracts/interfaces';
+import type {
+  PlanChoice,
+  PlanChoiceOption,
+} from '@/features/onboarding/props/plan-choice.props';
 
 /**
- * The four onboarding steps map onto these phases: `url`, `working`, `context`
- * and `review` are "See your output"; then `agent`, `channels` and `prompt`.
+ * The onboarding steps map onto these phases: `url`, `working`, `context` and
+ * `review` are "See your output"; then `activate`, `channels` and `desktop`.
  */
 export type FirstDraftsPhase =
   | 'url'
   | 'working'
   | 'review'
   | 'context'
-  | 'agent'
+  | 'activate'
   | 'channels'
-  | 'prompt';
+  | 'desktop';
+
+/**
+ * The steps in the top bar. `activate` shows only to an organization that
+ * never paid, `desktop` only on a Mac browser outside the desktop app.
+ */
+export type FirstDraftsStepId = 'output' | 'activate' | 'channels' | 'desktop';
+
+/** How the member came back from Stripe Checkout, if they did. */
+export type FirstDraftsCheckout = 'success' | 'cancelled';
 
 /** The member's own answer to "would you post this?" for one draft. */
 export type FirstDraftVerdict = 'up' | 'down';
@@ -42,6 +54,7 @@ export interface FirstDraftsUnderstood {
 
 export interface FirstDraftsState {
   canRetry: boolean;
+  checkout: FirstDraftsCheckout | null;
   /** A missing campaign image can be generated again for this run. */
   canRetryMedia: boolean;
   /** A post can be written again: not while the run is working, and never in a replay. */
@@ -61,6 +74,10 @@ export interface FirstDraftsState {
   /** Drafting rounds allowed for this run, the first included. */
   maxRounds: number;
   phase: FirstDraftsPhase;
+  /** The steps this member sees, in order. */
+  stepIds: readonly FirstDraftsStepId[];
+  /** The top-bar step the current phase belongs to. */
+  stepIndex: number;
   result: IOnboardingFirstDraftsResult | null;
   round: number;
   scan: IOnboardingScanResult | null;
@@ -72,6 +89,7 @@ export interface FirstDraftsState {
   onRewrite: (platform: OnboardingDraftPlatform) => void;
   onNavigate: (step: number) => void;
   onBack: () => void;
+  /** Leaves onboarding from the top bar's Skip onboarding. */
   onContinue: () => void;
   onCancelRedo: () => void;
   onNotRight: () => void;
@@ -146,20 +164,27 @@ export interface FirstDraftMissingCardProps {
 
 export interface FirstDraftsChannelsProps {
   brandId: string;
+  /** Called with how many of the four channels hold an account once they load. */
+  onConnectedChange?: (count: number) => void;
 }
 
-export interface FirstDraftsAgentProps {
-  client: ConnectGenfeedClient;
-  onClientChange: (client: ConnectGenfeedClient) => void;
+export interface FirstDraftsActivateProps {
+  checkout: FirstDraftsCheckout | null;
+  choice: PlanChoice;
+  onChoiceChange: (choice: PlanChoice) => void;
+  options: readonly PlanChoiceOption[];
 }
 
-export interface FirstDraftsPromptProps {
+export interface FirstDraftsDesktopPreviewProps {
   brandName: string;
-  client: ConnectGenfeedClient;
+  /** The member's campaign images, shown as the versions in the drawing. */
+  imageUrls: readonly string[];
 }
 
 export interface ConnectPlatformsProps {
   brandId: string;
+  /** Called with how many of the four channels hold an account once they load. */
+  onConnectedChange?: (count: number) => void;
   /** App path the provider returns to once the account is connected. */
   returnTo: string;
 }

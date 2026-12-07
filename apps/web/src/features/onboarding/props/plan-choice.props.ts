@@ -1,0 +1,18 @@
+/** The first payment of an organization that never paid. */
+export type PlanChoice = 'starter' | 'pro' | 'scale';
+
+export interface PlanChoiceOption {
+  /** The label of the button that opens checkout for this choice. */
+  cta: string;
+  description: string;
+  isUnavailable: boolean;
+  price: string;
+  title: string;
+  value: PlanChoice;
+}
+
+export interface PlanChoiceTilesProps {
+  choice: PlanChoice;
+  onChoiceChange: (choice: PlanChoice) => void;
+  options: readonly PlanChoiceOption[];
+}

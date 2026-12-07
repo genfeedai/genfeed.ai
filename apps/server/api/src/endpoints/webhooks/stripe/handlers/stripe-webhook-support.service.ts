@@ -41,8 +41,8 @@ import {
 } from '@genfeedai/contracts/interfaces/billing';
 import {
   creditPackTotalCredits,
-  PAYG_CREDIT_PACKS,
   PAYG_CREDITS_PER_USD,
+  resolvePaygCreditPack,
 } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -201,7 +201,7 @@ export class StripeWebhookSupportService {
     }
 
     const claimedCredits = Number(rawCredits);
-    const pack = PAYG_CREDIT_PACKS.find((p) => p.credits === paidCredits);
+    const pack = resolvePaygCreditPack(paidCredits, session.metadata?.offer);
     const maxCredits = pack ? creditPackTotalCredits(pack) : paidCredits;
 
     if (
