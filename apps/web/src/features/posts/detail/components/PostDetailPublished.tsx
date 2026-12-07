@@ -5,6 +5,9 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import SettingSwitch from '@/components/ui/setting-switch';
 import PostDetailAnalytics from '@/features/posts/detail/components/PostDetailAnalytics';
+import PostDetailPlatformEdit, {
+  type PostDetailPlatformEditProps,
+} from '@/features/posts/detail/components/PostDetailPlatformEdit';
 
 export interface PostDetailPublishedProps {
   stats: AnalyticsStat[];
@@ -12,6 +15,8 @@ export interface PostDetailPublishedProps {
   isTikTokInboxDelivered?: boolean;
   isHiddenFromProfile?: boolean;
   isUpdatingProfileVisibility?: boolean;
+  /** Set when the network offers an edit call for this post. */
+  platformEdit?: PostDetailPlatformEditProps;
   onHiddenFromProfileChange: (isHidden: boolean) => void;
 }
 
@@ -28,6 +33,7 @@ export default function PostDetailPublished({
   isTikTokInboxDelivered = false,
   isHiddenFromProfile = false,
   isUpdatingProfileVisibility = false,
+  platformEdit,
   onHiddenFromProfileChange,
 }: PostDetailPublishedProps) {
   const translate = useTranslations('pages.posts.detail');
@@ -50,6 +56,7 @@ export default function PostDetailPublished({
       >
         {thread}
       </section>
+      {platformEdit ? <PostDetailPlatformEdit {...platformEdit} /> : null}
       <section aria-label={translate('profileVisibility.ariaLabel')}>
         <SettingSwitch
           description={translate('profileVisibility.hint')}

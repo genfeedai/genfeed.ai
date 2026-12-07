@@ -15,6 +15,10 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   VisualCodeCatalogSerializer,
@@ -59,6 +63,7 @@ export class VisualProjectsController {
       )),
     });
   }
+  @RateLimit(RateLimitPresets.quote)
   @Post('quote')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async quote(

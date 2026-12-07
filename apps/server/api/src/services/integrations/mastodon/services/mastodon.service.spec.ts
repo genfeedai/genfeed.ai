@@ -81,7 +81,7 @@ describe('MastodonService', () => {
         },
         {
           provide: HttpService,
-          useValue: { get: vi.fn(), post: vi.fn() },
+          useValue: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
         },
       ],
     }).compile();
@@ -318,6 +318,39 @@ describe('MastodonService', () => {
         expect.objectContaining({ media_ids: ['media-1', 'media-2'] }),
         expect.anything(),
       );
+    });
+  });
+
+  describe('editStatus', () => {
+    it('puts the new text on the status with the account token', async () => {
+      const edited = { id: 'status-123', url: 'https://mastodon.social/@t/1' };
+      httpService.put.mockReturnValue(of({ data: edited }) as never);
+
+      const result = await service.editStatus(
+        instanceUrl,
+        'token-abc',
+        'status-123',
+        'Fixed text',
+      );
+
+      expect(result).toEqual(edited);
+      expect(httpService.put).toHaveBeenCalledWith(
+        `${instanceUrl}/api/v1/statuses/status-123`,
+        { status: 'Fixed text' },
+        expect.objectContaining({
+          headers: { Authorization: 'Bearer token-abc' },
+        }),
+      );
+    });
+
+    it('lets the failure through so the caller changes nothing', async () => {
+      httpService.put.mockReturnValue(
+        throwError(() => new Error('401')) as never,
+      );
+
+      await expect(
+        service.editStatus(instanceUrl, 'token', 'status-123', 'Text'),
+      ).rejects.toThrow('401');
     });
   });
 

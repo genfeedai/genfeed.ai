@@ -36,6 +36,7 @@ import {
 export class BrandRemixGenerationController {
   constructor(private readonly generation: BrandRemixGenerationService) {}
 
+  @RateLimit(RateLimitPresets.quote)
   @Post('content-runs/:id/remix/generation/quote')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async quote(

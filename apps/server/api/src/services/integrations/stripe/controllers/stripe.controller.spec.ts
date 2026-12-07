@@ -422,11 +422,11 @@ describe('StripeController', () => {
       ).rejects.toThrow(HttpException);
     });
 
-    it('should use custom redirect URLs when provided', async () => {
+    it('should use custom redirect URLs on the app origin', async () => {
       const dtoWithUrls = {
         ...dto,
-        cancelUrl: 'https://cancel.url',
-        successUrl: 'https://success.url',
+        cancelUrl: 'https://app.genfeed.ai/pricing',
+        successUrl: 'https://app.genfeed.ai/welcome',
       };
       await controller.createCheckoutSession(
         mockUser,
@@ -436,11 +436,37 @@ describe('StripeController', () => {
       expect(checkouts).toEqual([
         expect.objectContaining({
           redirects: {
-            cancel: 'https://cancel.url',
-            success: 'https://success.url',
+            cancel: 'https://app.genfeed.ai/pricing',
+            success: 'https://app.genfeed.ai/welcome',
           },
         }),
       ]);
+    });
+
+    it('ignores redirect URLs on another origin', async () => {
+      const dtoWithUrls = {
+        ...dto,
+        cancelUrl: 'https://cancel.example',
+        successUrl: 'https://success.example',
+      };
+      await controller.createCheckoutSession(
+        mockUser,
+        dtoWithUrls,
+        mockRequest,
+      );
+      expect(checkouts).toEqual([
+        expect.objectContaining({ redirects: undefined }),
+      ]);
+    });
+
+    it('refuses a request whose Origin header is not an app origin', async () => {
+      await expect(
+        controller.createCheckoutSession(mockUser, dto, {
+          ...mockRequest,
+          headers: { origin: 'https://evil.example' },
+        } as unknown as Request),
+      ).rejects.toThrow('A valid origin is required');
+      expect(checkouts).toEqual([]);
     });
 
     it('should re-throw HttpExceptions from stripe service', async () => {

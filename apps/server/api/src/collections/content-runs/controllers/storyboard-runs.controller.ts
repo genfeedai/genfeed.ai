@@ -172,6 +172,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.quote)
   @Post(':runId/stills/quote')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   quoteStills(
@@ -222,6 +223,7 @@ export class StoryboardRunsController {
   }
 
   /** Everything the long-form video still costs, before any spend (#8221). */
+  @RateLimit(RateLimitPresets.quote)
   @Post(':runId/long-form/estimate')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   estimateLongForm(
@@ -275,6 +277,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.quote)
   @Post(':runId/a-roll/quote')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   quoteARoll(
@@ -332,6 +335,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.quote)
   @Post(':runId/animatic/quote')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   quoteAnimatic(

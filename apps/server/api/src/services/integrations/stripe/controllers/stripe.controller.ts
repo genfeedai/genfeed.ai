@@ -9,6 +9,11 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
+  getCheckoutRedirectBaseUrls,
+  isAllowedCheckoutUrl,
+  resolveCheckoutRedirects,
+} from '@api/helpers/utils/checkout-redirect/checkout-redirect.util';
+import {
   returnBadRequest,
   returnNotFound,
   serializeSingle,
@@ -49,13 +54,17 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-function readRequestOrigin(request: Request): string | undefined {
+/** The request's Origin header, when it is one of the app origins or loopback. */
+function readRequestOrigin(
+  request: Request,
+  allowedBaseUrls: ReadonlyArray<string | undefined>,
+): string | undefined {
   const origin = request.headers.origin;
   if (typeof origin !== 'string') {
     return undefined;
   }
   const trimmed = origin.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
+  return isAllowedCheckoutUrl(trimmed, allowedBaseUrls) ? trimmed : undefined;
 }
 
 @AutoSwagger()
@@ -105,10 +114,13 @@ export class StripeController {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url, { ...createCheckoutSessionDto });
 
-    const origin = readRequestOrigin(request);
+    const origin = readRequestOrigin(
+      request,
+      getCheckoutRedirectBaseUrls(this.configService),
+    );
     if (!origin) {
       return returnBadRequest({
-        message: 'Origin is required',
+        message: 'A valid origin is required',
         success: false,
       });
     }
@@ -182,14 +194,10 @@ export class StripeController {
         );
       }
 
-      const redirectUrls =
-        createCheckoutSessionDto.successUrl &&
-        createCheckoutSessionDto.cancelUrl
-          ? {
-              cancel: createCheckoutSessionDto.cancelUrl,
-              success: createCheckoutSessionDto.successUrl,
-            }
-          : undefined;
+      const redirectUrls = resolveCheckoutRedirects(
+        createCheckoutSessionDto,
+        getCheckoutRedirectBaseUrls(this.configService),
+      );
 
       const stripeCustomerId = billingAccount.stripeCustomerId;
 
@@ -312,10 +320,13 @@ export class StripeController {
       return returnNotFound('Organization', 'user');
     }
 
-    const origin = readRequestOrigin(request);
+    const origin = readRequestOrigin(
+      request,
+      getCheckoutRedirectBaseUrls(this.configService),
+    );
     if (!origin) {
       return returnBadRequest({
-        message: 'Origin is required',
+        message: 'A valid origin is required',
         success: false,
       });
     }

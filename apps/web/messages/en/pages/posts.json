@@ -144,6 +144,16 @@
       "title": "Title",
       "enterPostTitle": "Enter post title",
       "viewsCount": "{count, plural, one {# view} other {# views}}"
+    },
+    "platformEdit": {
+      "ariaLabel": "Edit on the network",
+      "title": "Edit on {platform}",
+      "hint": "The change goes to the network first. Genfeed keeps the same text once the network accepts it.",
+      "edit": "Edit post",
+      "titleLabel": "Title",
+      "textLabel": "Post text",
+      "save": "Update on {platform}",
+      "cancel": "Cancel"
     }
   },
   "list": {

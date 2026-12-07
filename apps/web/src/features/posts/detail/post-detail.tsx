@@ -20,8 +20,12 @@ import { isTikTokInboxDelivered } from '@genfeedai/contracts/api-types/contracts
 import {
   APP_ROUTES,
   createPublishingApprovalsRoute,
+  getPostEditCapability,
 } from '@genfeedai/contracts/constants';
-import { getPublishingPostHref } from '@helpers/content/posts.helper';
+import {
+  getPostsPlatformLabel,
+  getPublishingPostHref,
+} from '@helpers/content/posts.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
@@ -139,6 +143,7 @@ export default function PostDetail({
     handleDraftThread,
     handleSetGrokQuestion,
     handleDeletePost,
+    handleEditOnPlatform,
     handleDeleteChild,
     handleChangeMedia,
     handleSelectMedia,
@@ -224,6 +229,10 @@ export default function PostDetail({
       post?.platform,
     ],
   );
+  const platformEditCapability = post
+    ? getPostEditCapability(post.platform)
+    : null;
+
   const publishNow = useMemo(
     () => guardTikTokPublish(handlePublishNow),
     [guardTikTokPublish, handlePublishNow],
@@ -768,6 +777,19 @@ export default function PostDetail({
                     isHiddenFromProfile={post.isHiddenFromProfile}
                     isTikTokInboxDelivered={isTikTokInboxDelivered(post)}
                     isUpdatingProfileVisibility={isUpdatingProfileVisibility}
+                    platformEdit={
+                      platformEditCapability && post.externalId
+                        ? {
+                            description: post.description ?? '',
+                            hasTitle: platformEditCapability.title,
+                            label: post.label ?? '',
+                            onSave: handleEditOnPlatform,
+                            platformLabel: getPostsPlatformLabel(
+                              post.platform ?? 'all',
+                            ),
+                          }
+                        : undefined
+                    }
                     onHiddenFromProfileChange={(isHidden) =>
                       void handleHiddenFromProfileChange(isHidden)
                     }
