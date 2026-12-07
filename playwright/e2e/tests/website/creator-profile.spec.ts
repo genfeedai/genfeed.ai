@@ -212,6 +212,19 @@ test.describe('Creator profile: posts', () => {
         .getByRole('link', { name: 'posts' }),
     ).toHaveAttribute('href', '/@genfeedai/posts');
 
+    // On a wide screen the chapters sit in a rail to the left of the title.
+    await page.setViewportSize({ height: 900, width: 1440 });
+    const outline = page.getByRole('navigation', { name: 'On this page' });
+    if ((await outline.count()) > 0) {
+      const outlineBox = await outline.boundingBox();
+      const titleBox = await page
+        .getByRole('heading', { level: 1 })
+        .boundingBox();
+      expect(outlineBox?.x ?? Number.POSITIVE_INFINITY).toBeLessThan(
+        titleBox?.x ?? 0,
+      );
+    }
+
     const body = page.getByTestId('post-body');
     if ((await body.count()) > 0) {
       // The copy is full contrast, not the dimmed muted tone it had.
