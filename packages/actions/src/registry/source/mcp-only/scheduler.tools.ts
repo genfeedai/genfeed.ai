@@ -246,7 +246,7 @@ const confirmedSchema = {
 
 const releasesBatchSchema = {
   description:
-    'A batch of releases for one organization, confirmed once. Use instead of release. Each release is one post on one channel (one target; no recurrence, attachments or target settings): send one release per channel.',
+    'A batch of releases for one organization, confirmed once. Use instead of release. Each release is one post on one channel (one target; no recurrence, attachments or target settings): send one release per channel. Posts with the same title, text, media and time on different accounts are saved as one release with one target per channel.',
   items: releaseCreateSchema,
   maxItems: MAX_BATCH_RELEASES,
   minItems: 1,

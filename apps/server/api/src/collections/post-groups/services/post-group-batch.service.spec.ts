@@ -381,6 +381,127 @@ describe('PostGroupBatchService.create', () => {
     ]);
   });
 
+  it('makes one release with a target per channel for the same content', async () => {
+    const inputs: Record<string, unknown>[] = [];
+    const { service } = build({
+      create: async (input) => {
+        inputs.push(input);
+        return { id: 'release-1' };
+      },
+    });
+    const post = {
+      baseContent: 'how i see every founder by MRR',
+      media: [{ assetId: 'asset-1', order: 0 }],
+      scheduledDate: '2099-01-01T14:00:00.000Z',
+      timezone: 'Europe/Paris',
+      title: 'How I see: founder by MRR',
+    };
+
+    const result = await service.create(
+      'org-1',
+      'user-1',
+      [
+        {
+          ...post,
+          targets: [{ credentialId: 'cred-x', platform: 'twitter' }],
+        },
+        {
+          ...post,
+          targets: [{ credentialId: 'cred-li', platform: 'linkedin' }],
+        },
+      ],
+      { keyBase: 'approval-1' },
+    );
+
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toMatchObject({
+      idempotencyKey: 'approval-1:0',
+      targets: [
+        { credentialId: 'cred-x', platform: 'twitter' },
+        { credentialId: 'cred-li', platform: 'linkedin' },
+      ],
+    });
+    expect(result).toEqual({
+      created: [
+        { index: 0, releaseId: 'release-1' },
+        { index: 1, releaseId: 'release-1' },
+      ],
+      errors: [],
+    });
+  });
+
+  it('keeps different content, and a second post to one account, as separate releases', async () => {
+    const { createdKeys, service } = build();
+    const post = { baseContent: 'same', title: 'same' };
+
+    await service.create(
+      'org-1',
+      'user-1',
+      [
+        { ...post, targets: [{ credentialId: 'cred-x', platform: 'twitter' }] },
+        { ...post, targets: [{ credentialId: 'cred-x', platform: 'twitter' }] },
+        {
+          ...post,
+          baseContent: 'other',
+          targets: [{ credentialId: 'cred-li', platform: 'linkedin' }],
+        },
+      ],
+      { keyBase: 'k' },
+    );
+
+    expect(createdKeys).toEqual(['k:0', 'k:1', 'k:2']);
+  });
+
+  it('keeps accounts of different brands apart when no brand is named', async () => {
+    const { createdKeys, service } = build({
+      credentials: [
+        { brandId: 'brand-a', id: 'cred-x' },
+        { brandId: 'brand-b', id: 'cred-li' },
+      ],
+    });
+    const post = { baseContent: 'same', title: 'same' };
+
+    await service.create(
+      'org-1',
+      'user-1',
+      [
+        { ...post, targets: [{ credentialId: 'cred-x', platform: 'twitter' }] },
+        {
+          ...post,
+          targets: [{ credentialId: 'cred-li', platform: 'linkedin' }],
+        },
+      ],
+      { keyBase: 'k' },
+    );
+
+    expect(createdKeys).toEqual(['k:0', 'k:1']);
+  });
+
+  it('names every position of a merged release that fails', async () => {
+    const { service } = build({
+      create: async () => {
+        throw new BadRequestException('The scheduled time has passed.');
+      },
+    });
+    const post = { baseContent: 'same', title: 'same' };
+
+    const result = await service.create(
+      'org-1',
+      'user-1',
+      [
+        { ...post, targets: [{ credentialId: 'cred-x', platform: 'twitter' }] },
+        {
+          ...post,
+          targets: [{ credentialId: 'cred-li', platform: 'linkedin' }],
+        },
+      ],
+      { keyBase: 'k' },
+    );
+
+    expect(result.created).toEqual([]);
+    expect(result.errors.map((error) => error.index)).toEqual([0, 1]);
+  });
+
   it('names a release that is not an object', async () => {
     const { service } = build();
 
