@@ -27,6 +27,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => ({ toString: () => '' }),
 }));
 
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ brandSlug: 'main', orgSlug: 'acme' }),
+}));
+
 vi.mock('@/hooks/ui/evaluation/use-evaluation/use-evaluation', () => ({
   useEvaluation: () => ({
     evaluate: vi.fn(),
