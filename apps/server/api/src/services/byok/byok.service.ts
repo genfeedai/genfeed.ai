@@ -4,6 +4,7 @@ import { OrganizationPaidAccessService } from '@api/common/subscriptions/organiz
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { encodeJwtToken } from '@api/helpers/utils/jwt/jwt.util';
 import type { ResolvedByokCredential } from '@api/services/byok/byok-credential-identity.interface';
+import { assertTierIncludesByok } from '@api/services/byok/byok-tier-entitlement.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { parseCrunEstimate } from '@api/services/integrations/crun/crun-response.schema';
 import { BflDirectClient } from '@api/services/integrations/direct-media/bfl/bfl-direct.client';
@@ -24,6 +25,7 @@ import type {
   IByokKeyEntry,
   IByokProviderStatus,
 } from '@genfeedai/contracts/interfaces';
+import { isByokBarredTier } from '@genfeedai/pricing';
 import {
   type Prisma,
   type PrismaClient,
@@ -307,7 +309,10 @@ export class ByokService {
     }
 
     if (
-      await this.organizationPaidAccessService.isSubscriptionGatedStrict(orgId)
+      isByokBarredTier(settings.subscriptionTier) ||
+      (await this.organizationPaidAccessService.isSubscriptionGatedStrict(
+        orgId,
+      ))
     ) {
       return undefined;
     }
@@ -348,6 +353,11 @@ export class ByokService {
         'Bring-your-own-key requires a paid subscription. Upgrade your plan to connect provider keys.',
       );
     }
+
+    const settings = await this.organizationSettingsService.findOne({
+      organizationId: orgId,
+    });
+    assertTierIncludesByok(settings?.subscriptionTier);
   }
 
   /**

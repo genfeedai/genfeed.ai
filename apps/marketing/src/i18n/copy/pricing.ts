@@ -10,6 +10,7 @@ import {
   ONBOARDING_TRIAL_CREDITS,
 } from '@genfeedai/contracts/types';
 import {
+  CREATOR_API_RATE_LIMIT,
   DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   FREE_API_RATE_LIMIT,
   getLaunchPrice,
@@ -64,8 +65,12 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
     PLAN_POSTS_PER_DAY_RANGE.split(' to ').map(Number);
 
   return {
+    apiRateCreator: CREATOR_API_RATE_LIMIT,
     apiRateFree: FREE_API_RATE_LIMIT,
     apiRateScale: SCALE_API_RATE_LIMIT,
+    creatorCredits: getPlanByTier('creator').includedCredits ?? 0,
+    creatorName: PLAN_COPY.creator.name,
+    creatorPrice: getPlanByTier('creator').price ?? 0,
     doneWithYouMonthlyPrice: serviceOffering.startingMonthlyPrice,
     fmt: (value) => number.format(value),
     generationMarkupPercent: multiplierToMarkupPercent(
@@ -94,6 +99,7 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
     scaleName: PLAN_COPY.scale.name,
     scalePrice: getPlanByTier('scale').price ?? 0,
     scans: {
+      creator: toScanToken(SubscriptionTier.CREATOR),
       free: toScanToken(SubscriptionTier.FREE),
       pro: toScanToken(SubscriptionTier.PRO),
       scale: toScanToken(SubscriptionTier.SCALE),

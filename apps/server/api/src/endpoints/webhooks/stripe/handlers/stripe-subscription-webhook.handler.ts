@@ -33,6 +33,7 @@ function resolveNegotiatedTier(
 ): SubscriptionTier | null {
   if (negotiatedTier === 'scale') return SubscriptionTier.SCALE;
   if (negotiatedTier === 'pro') return SubscriptionTier.PRO;
+  if (negotiatedTier === 'creator') return SubscriptionTier.CREATOR;
   return null;
 }
 

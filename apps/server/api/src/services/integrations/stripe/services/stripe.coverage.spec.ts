@@ -201,6 +201,75 @@ describe('StripeService — coverage spec', () => {
       ).resolves.toBeUndefined();
     });
 
+    it('accepts the configured Creator price when its Stripe data matches the tier contract', async () => {
+      vi.spyOn(service.stripe.prices, 'retrieve').mockResolvedValue({
+        active: true,
+        currency: 'usd',
+        id: 'creator_id',
+        metadata: { included_monthly_credits: '850' },
+        recurring: { interval: 'month', interval_count: 1 },
+        unit_amount: 1_900,
+      } as unknown as Stripe.Response<Stripe.Price>);
+
+      await expect(
+        service.validateSubscriptionPriceForTier('creator_id', 'creator'),
+      ).resolves.toBeUndefined();
+      expect(loggerMock.log).toHaveBeenCalledWith(
+        expect.stringContaining('subscription price validated'),
+        { outcome: 'valid', tier: 'creator' },
+      );
+    });
+
+    it.each([
+      ['wrong amount', { unit_amount: 4_900 }],
+      [
+        'wrong credit grant',
+        { metadata: { included_monthly_credits: '4900' } },
+      ],
+    ])('fails closed for a Creator price with %s', async (_label, override) => {
+      vi.spyOn(service.stripe.prices, 'retrieve').mockResolvedValue({
+        active: true,
+        currency: 'usd',
+        id: 'creator_id',
+        metadata: { included_monthly_credits: '850' },
+        recurring: { interval: 'month', interval_count: 1 },
+        unit_amount: 1_900,
+        ...override,
+      } as unknown as Stripe.Response<Stripe.Price>);
+
+      await expect(
+        service.validateSubscriptionPriceForTier('creator_id', 'creator'),
+      ).rejects.toThrow(
+        'Production subscription price configuration is invalid',
+      );
+    });
+
+    it('fails production startup when the Creator price identifier is malformed', async () => {
+      const configGet = buildConfigGet();
+      configGet.mockImplementation((key: string) => {
+        if (key === 'NODE_ENV') return 'production';
+        if (key === 'GENFEEDAI_APP_URL') return 'https://app.genfeed.ai';
+        if (key === 'STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY')
+          return 'not-a-price';
+        if (key === 'STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY')
+          return 'price_scale123';
+        return buildConfigGet()(key);
+      });
+      const production = await buildModule(configGet);
+      vi.spyOn(production.service.stripe.prices, 'retrieve').mockResolvedValue({
+        active: true,
+        currency: 'usd',
+        id: 'price_scale123',
+        metadata: { included_monthly_credits: '70000' },
+        recurring: { interval: 'month', interval_count: 1 },
+        unit_amount: 49_900,
+      } as unknown as Stripe.Response<Stripe.Price>);
+
+      await expect(production.service.onApplicationBootstrap()).rejects.toThrow(
+        'Production subscription price configuration is invalid',
+      );
+    });
+
     it.each([
       ['inactive', { active: false }],
       ['wrong currency', { currency: 'eur' }],

@@ -10,14 +10,32 @@ test.describe('Website Pricing Page', () => {
     await expect(heading).toBeVisible({ timeout: 10_000 });
   });
 
-  test('displays at least 2 pricing tiers', async ({ page }) => {
+  test('displays the three plan cards from $19', async ({ page }) => {
     await page.goto('/pricing', {
       waitUntil: 'domcontentloaded',
     });
     // Each paid plan ends in a "Start <plan>" link to sign up.
-    const planLinks = page.getByRole('link', { name: /^start (pro|scale)$/i });
-    await expect(planLinks.first()).toBeVisible({ timeout: 10_000 });
-    expect(await planLinks.count()).toBeGreaterThanOrEqual(2);
+    for (const plan of ['Creator', 'Pro', 'Scale']) {
+      await expect(
+        page.getByRole('link', { name: new RegExp(`^start ${plan}$`, 'i') }),
+      ).toBeVisible({ timeout: 10_000 });
+    }
+  });
+
+  test('Creator is the $19 entry plan without bring-your-own-key', async ({
+    page,
+  }) => {
+    await page.goto('/pricing', {
+      waitUntil: 'domcontentloaded',
+    });
+    const card = page.getByLabel('Creator', { exact: true });
+    await expect(card).toBeVisible({ timeout: 10_000 });
+    await expect(card).toContainText('$19');
+    await expect(card).toContainText('850 credits included');
+    await expect(card).not.toContainText(/bring your own key/i);
+    await expect(
+      card.getByRole('link', { name: 'Start Creator' }),
+    ).toHaveAttribute('href', /plan=creator/);
   });
 
   test('page has correct meta title', async ({ page }) => {

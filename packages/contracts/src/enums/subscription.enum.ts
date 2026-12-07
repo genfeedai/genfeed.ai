@@ -41,6 +41,7 @@ export function parseSubscriptionPlan(
  */
 export enum SubscriptionTier {
   FREE = 'free',
+  CREATOR = 'creator',
   PRO = 'pro',
   SCALE = 'scale',
   ENTERPRISE = 'enterprise', // custom terms, contact sales

@@ -112,7 +112,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
           question: 'Kann ich es testen, bevor ich zahle?',
         },
         {
-          answer: `Mehr Scans Ihrer Nische und der Anzeigen von Wettbewerbern: ${scanLimit(t.scans.pro)} mit Pro und ${scanLimit(t.scans.scale)} mit Scale, gegenüber ${scanLimit(t.scans.free)} bei ${payg}. Ein Tarif scannt außerdem die Wettbewerber neu, die Sie beobachten, spielt Trendvideos in Genfeed ab und bringt den Posteingang, Workflows, mehr Beiträge pro Tag und die Wahl des Agent-Modells mit. Scan-Ergebnisse zu speichern und zu remixen steht jedem Konto offen.`,
+          answer: `Mehr Scans Ihrer Nische und der Anzeigen von Wettbewerbern: ${scanLimit(t.scans.creator)} mit Creator, ${scanLimit(t.scans.pro)} mit Pro und ${scanLimit(t.scans.scale)} mit Scale, gegenüber ${scanLimit(t.scans.free)} bei ${payg}. Ein Tarif scannt außerdem die Wettbewerber neu, die Sie beobachten, spielt Trendvideos in Genfeed ab und bringt den Posteingang, Workflows, mehr Beiträge pro Tag und die Wahl des Agent-Modells mit. Scan-Ergebnisse zu speichern und zu remixen steht jedem Konto offen.`,
           question: 'Was schaltet ein Tarif frei?',
         },
         {
@@ -143,7 +143,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
           question: 'Kann ich meinen eigenen Agenten verwenden?',
         },
         {
-          answer: `Ja, in jedem Tarif. ${t.proName} und ${t.scaleName} haben höhere Limits.`,
+          answer: `Ja, in jedem Tarif. ${t.creatorName}, ${t.proName} und ${t.scaleName} haben höhere Limits.`,
           question: 'Gibt es eine API?',
         },
       ],
@@ -157,6 +157,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         enterprise:
           'Enterprise-Tarif mit individuellen Produktionskonditionen, individuellen API-Limits und persönlichem Support.',
         payg: 'Credits, die pro Ergebnis bezahlt werden, ohne monatliche Gebühr. Kaufen Sie Credit-Pakete für Bilder, Video, Stimme und Artikel.',
+        creator: `Für Solo-Creator: die kostenpflichtigen Apps, ${t.fmt(t.creatorCredits)} Credits pro Monat, saubere Exporte und ein Agent-Modell Ihrer Wahl.`,
         pro: `Für Creator und einzelne Marken: alle Apps, ein Kontingent von ${t.fmt(t.proCredits)} Credits, saubere Exporte und ein Agent-Modell Ihrer Wahl.`,
         scale: `Für Agenturen: unbegrenzte Plätze und Kunden-Workspaces, ein gemeinsames Kontingent von ${t.fmt(t.scaleCredits)} Credits, saubere Exporte, Training des Markenmodells und höhere API-Limits.`,
       },
@@ -185,11 +186,19 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
       title: 'Was Ergebnisse kosten',
     },
     planCtas: {
+      creator: `${t.creatorName} starten`,
       payg: 'Credits kaufen',
       pro: `${t.proName} starten`,
       scale: `${t.scaleName} starten`,
     },
     planFeatures: {
+      creator: [
+        `Trend-Scans und Scans von Wettbewerber-Anzeigen: jeweils ${scanLimit(t.scans.creator)}`,
+        'Posteingang und Workflows',
+        `${t.postsMin} bis ${t.postsMax} Beiträge pro Tag und Konto`,
+        'Wahl des Agent-Modells',
+        `${t.fmt(t.apiRateCreator)} API-Anfragen/Min.`,
+      ],
       payg: [
         freeScans(t.scans.free),
         '1 Platz, 1 Workspace',
