@@ -58,6 +58,7 @@ import { DevtoModule } from '@api/services/integrations/devto/devto.module';
 import { DiscordModule } from '@api/services/integrations/discord/discord.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
 import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.module';
+import { RedditModule } from '@api/services/integrations/reddit/reddit.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { SlackModule } from '@api/services/integrations/slack/slack.module';
 import { TelegramBotApiModule } from '@api/services/integrations/telegram/telegram-bot-api.module';
@@ -101,6 +102,7 @@ import { Module } from '@nestjs/common';
     DiscordModule,
     LinkedInModule,
     MastodonModule,
+    RedditModule,
     SlackModule,
     TelegramBotApiModule,
     TwitterModule,
