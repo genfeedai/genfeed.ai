@@ -27,6 +27,7 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
+import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
 import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
 import { AgentPolicyOverridesService } from '@api/collections/organizations/services/agent-policy-overrides.service';
@@ -127,6 +128,11 @@ describe('OrganizationsSettingsController', () => {
     removeKey: vi.fn().mockResolvedValue(undefined),
     saveKey: vi.fn().mockResolvedValue(undefined),
     validateKey: vi.fn().mockResolvedValue({ isValid: true }),
+  };
+
+  const mockVoyagerOrgModels = {
+    disableAll: vi.fn().mockResolvedValue(undefined),
+    enableForKey: vi.fn().mockResolvedValue(undefined),
   };
 
   const mockWebhookDispatchService = {
@@ -236,6 +242,10 @@ describe('OrganizationsSettingsController', () => {
         {
           provide: ByokService,
           useValue: mockByokService,
+        },
+        {
+          provide: VoyagerOrgModelsService,
+          useValue: mockVoyagerOrgModels,
         },
         {
           provide: WebhookDispatchService,
@@ -1026,6 +1036,46 @@ describe('OrganizationsSettingsController', () => {
         ByokProvider.OPENAI,
       );
       await expectOnlyOrganizationASnapshotDropped();
+    });
+
+    it('opts the organization into its Voyager models when it saves a Voyager key, and out when it removes it', async () => {
+      await controller.saveByokProviderKey(
+        memberRequest(organizationA),
+        organizationA,
+        ByokProvider.VOYAGER,
+        { apiKey: ' vy-test ' },
+      );
+      expect(mockVoyagerOrgModels.enableForKey).toHaveBeenCalledWith(
+        organizationA,
+        'vy-test',
+      );
+
+      await controller.removeByokProviderKey(
+        memberRequest(organizationA),
+        organizationA,
+        ByokProvider.VOYAGER,
+      );
+      expect(mockVoyagerOrgModels.disableAll).toHaveBeenCalledWith(
+        organizationA,
+      );
+    });
+
+    it('leaves model opt-ins alone for other providers', async () => {
+      mockVoyagerOrgModels.enableForKey.mockClear();
+      mockVoyagerOrgModels.disableAll.mockClear();
+      await controller.saveByokProviderKey(
+        memberRequest(organizationA),
+        organizationA,
+        ByokProvider.OPENAI,
+        { apiKey: 'sk-test' },
+      );
+      await controller.removeByokProviderKey(
+        memberRequest(organizationA),
+        organizationA,
+        ByokProvider.OPENAI,
+      );
+      expect(mockVoyagerOrgModels.enableForKey).not.toHaveBeenCalled();
+      expect(mockVoyagerOrgModels.disableAll).not.toHaveBeenCalled();
     });
 
     it('drops the snapshot after recording a webhook test delivery', async () => {
