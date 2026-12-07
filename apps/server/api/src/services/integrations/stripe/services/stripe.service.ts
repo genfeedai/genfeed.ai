@@ -8,6 +8,10 @@ import {
   isStripeSignatureVerificationError,
   StripeBillingConfigurationError,
 } from '@api/services/integrations/stripe/services/stripe-error.util';
+import {
+  assertPaygQuantityWithinBounds,
+  resolvePaygCheckout,
+} from '@api/services/integrations/stripe/services/stripe-payg-checkout.util';
 import { StripeUpcomingInvoiceError } from '@api/services/integrations/stripe/services/stripe-upcoming-invoice.error';
 import {
   assertUpcomingInvoiceRequest,
@@ -24,14 +28,7 @@ import {
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   type CheckoutOffer,
-  creditPackTotalCredits,
   INCLUDED_MONTHLY_CREDITS_METADATA_KEY,
-  ONBOARDING_STARTER_OFFER,
-  ONBOARDING_STARTER_PACK,
-  PAYG_CREDIT_PACKS,
-  PAYG_CREDITS_PER_USD,
-  PAYG_MAX_PURCHASE_USD,
-  PAYG_MIN_PURCHASE_USD,
   parseIncludedMonthlyCredits,
   SUBSCRIPTION_PRICE_CONTRACTS,
   type SubscriptionPriceTier,
@@ -270,33 +267,6 @@ export class StripeService {
   }
 
   /**
-   * Guard a PAYG credit top-up quantity against the flat top-up bounds.
-   *
-   * Credits are billed at 1 credit = $0.01, so the dollar bounds
-   * (`PAYG_MIN_PURCHASE_USD` / `PAYG_MAX_PURCHASE_USD`) map to credit bounds by
-   * the canonical credits-per-dollar rate. Presets and custom amounts both flow through here, so the
-   * server is the single source of truth for min/max — the UI bound is a
-   * convenience, not the enforcement point.
-   *
-   * @throws BadRequestException when `quantity` (in credits) is outside range.
-   */
-  private assertPaygQuantityWithinBounds(quantity: number): void {
-    const minCredits = PAYG_MIN_PURCHASE_USD * PAYG_CREDITS_PER_USD;
-    const maxCredits = PAYG_MAX_PURCHASE_USD * PAYG_CREDITS_PER_USD;
-
-    if (
-      !Number.isInteger(quantity) ||
-      quantity < minCredits ||
-      quantity > maxCredits
-    ) {
-      throw new BadRequestException(
-        `Credit top-up must be between $${PAYG_MIN_PURCHASE_USD.toLocaleString()} and $${PAYG_MAX_PURCHASE_USD.toLocaleString()} ` +
-          `(${minCredits.toLocaleString()}–${maxCredits.toLocaleString()} credits).`,
-      );
-    }
-  }
-
-  /**
    * Checkout only ever sells prices this deployment configured: the monthly
    * tier prices and the PAYG top-up price. The price id arrives from the
    * client, so anything else (a cheaper price, another product's price, a
@@ -478,7 +448,7 @@ export class StripeService {
           'This Stripe price is not available for credit checkout.',
         );
       }
-      this.assertPaygQuantityWithinBounds(quantity);
+      assertPaygQuantityWithinBounds(quantity);
 
       const sessionConfig: StripeCheckoutSessionCreateParams = {
         automatic_tax: {
@@ -570,9 +540,7 @@ export class StripeService {
         metadata.lastName = lastName.trim();
       }
 
-      this.assertPaygQuantityWithinBounds(quantity);
-      const pack = PAYG_CREDIT_PACKS.find((p) => p.credits === quantity);
-      const totalCredits = pack ? creditPackTotalCredits(pack) : quantity;
+      const { totalCredits } = resolvePaygCheckout(quantity);
       metadata.credits = String(totalCredits);
       metadata.plan_type = 'payg';
 
@@ -801,8 +769,7 @@ export class StripeService {
       // is a flat credit top-up. Any other price id is refused.
       const isSubscription =
         this.resolveCheckoutPriceKind(stripePriceId) === 'subscription';
-      const isStarterOffer = offer === ONBOARDING_STARTER_OFFER;
-      if (isStarterOffer && isSubscription) {
+      if (offer && isSubscription) {
         throw new BadRequestException(
           'The $5 start is sold on the credits price only.',
         );
@@ -860,16 +827,10 @@ export class StripeService {
       } else {
         // Pay as you go credits — flat top-up, min/max enforced server-side.
         // No promotion codes: the webhook bounds the grant by the amount paid.
-        // The $5 start sets its own amount below the top-up minimum; the
-        // caller already checked the organization never paid.
-        const paidCredits = isStarterOffer
-          ? ONBOARDING_STARTER_PACK.credits
-          : quantity;
-        if (!isStarterOffer) this.assertPaygQuantityWithinBounds(paidCredits);
-        const pack = isStarterOffer
-          ? ONBOARDING_STARTER_PACK
-          : PAYG_CREDIT_PACKS.find((p) => p.credits === paidCredits);
-        const totalCredits = pack ? creditPackTotalCredits(pack) : paidCredits;
+        const { paidCredits, totalCredits } = resolvePaygCheckout(
+          quantity,
+          offer,
+        );
 
         sessionConfig = {
           ...checkoutDefaults,
@@ -882,7 +843,7 @@ export class StripeService {
           metadata: {
             credits: String(totalCredits),
             plan_type: 'payg',
-            ...(isStarterOffer ? { offer: ONBOARDING_STARTER_OFFER } : {}),
+            ...(offer ? { offer } : {}),
           },
           mode: 'payment',
         };

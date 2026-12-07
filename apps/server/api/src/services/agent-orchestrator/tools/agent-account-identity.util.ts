@@ -16,6 +16,8 @@ const ACCOUNT_BRAND_LIMIT = 25;
 export interface AgentAccountIdentityDeps {
   /** Counts the organization's brands, whatever the caller may use. */
   brandCounter?: AgentBrandCounter;
+  /** Whether the organization never paid: the profile then asks for the $5 start. */
+  isNeverPaid?: (organizationId: string) => Promise<boolean>;
   listBrands: (
     ctx: ToolExecutionContext,
   ) => Promise<AgentBrandSerializedData[]>;
@@ -33,11 +35,13 @@ export async function readAccountIdentity(
   ctx: ToolExecutionContext,
   brandId: string | undefined,
 ): Promise<Record<string, unknown>> {
-  const [isOnboardingCompleted, organization, brands] = await Promise.all([
-    readOnboardingCompleted(deps.usersService, ctx),
-    readOrganizationIdentity(deps.organizationsService, ctx),
-    deps.listBrands(ctx).catch(() => undefined),
-  ]);
+  const [isOnboardingCompleted, organization, brands, needsFirstPayment] =
+    await Promise.all([
+      readOnboardingCompleted(deps.usersService, ctx),
+      readOrganizationIdentity(deps.organizationsService, ctx),
+      deps.listBrands(ctx).catch(() => undefined),
+      readNeedsFirstPayment(deps, ctx),
+    ]);
   const organizationBrandCount =
     brands?.length === 0 && deps.brandCounter
       ? await countOrganizationBrands(deps.brandCounter, ctx)
@@ -70,7 +74,24 @@ export async function readAccountIdentity(
     ...(isOnboardingCompleted === undefined ? {} : { isOnboardingCompleted }),
     ...(organization?.name ? { organizationName: organization.name } : {}),
     ...(organization?.slug ? { organizationSlug: organization.slug } : {}),
+    ...(needsFirstPayment ? { needsFirstPayment: true } : {}),
   };
+}
+
+/**
+ * Cloud has no free tier: an organization that never paid is asked to add $5
+ * to test the agents. Fails soft to "paid", since the API refuses an unpaid
+ * publish on its own.
+ */
+async function readNeedsFirstPayment(
+  deps: AgentAccountIdentityDeps,
+  ctx: ToolExecutionContext,
+): Promise<boolean> {
+  try {
+    return (await deps.isNeverPaid?.(ctx.organizationId)) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** The organization's display name and slug. Omitted when unresolved. */

@@ -17,19 +17,8 @@ vi.mock('@genfeedai/config', async (original) => ({
   ...(await original<typeof import('@genfeedai/config')>()),
   isCloudDeployment: () => brandRuntime.cloud,
 }));
-const neverPaid = vi.hoisted(() => ({ value: false }));
-vi.mock(
-  '@api/collections/credits/services/free-trial-state.util',
-  async (original) => ({
-    ...(await original<
-      typeof import('@api/collections/credits/services/free-trial-state.util')
-    >()),
-    readIsNeverPaid: async () => neverPaid.value,
-  }),
-);
 beforeEach(() => {
   brandRuntime.cloud = false;
-  neverPaid.value = false;
 });
 
 function withBrandAccessFixture(
@@ -754,6 +743,7 @@ describe('AgentWorkspaceToolHandler.getAccount', () => {
   function accountHandler() {
     const credits = {
       getOrganizationCreditsBalance: vi.fn().mockResolvedValue(88),
+      isNeverPaid: vi.fn().mockResolvedValue(false),
     };
     const transactions = {
       getUsageMetrics: vi.fn().mockResolvedValue(metrics),
@@ -792,9 +782,8 @@ describe('AgentWorkspaceToolHandler.getAccount', () => {
   });
 
   it('tells an agent the organization never paid, so it can offer the $5 start', async () => {
-    const { handler } = accountHandler();
-    Object.assign(handler, { prisma: {} });
-    neverPaid.value = true;
+    const { credits, handler } = accountHandler();
+    credits.isNeverPaid.mockResolvedValue(true);
 
     const result = await handler.getAccount({ include: ['profile'] }, baseCtx);
 
@@ -805,7 +794,6 @@ describe('AgentWorkspaceToolHandler.getAccount', () => {
 
   it('says nothing about payment for an organization that paid', async () => {
     const { handler } = accountHandler();
-    Object.assign(handler, { prisma: {} });
 
     const result = await handler.getAccount({ include: ['profile'] }, baseCtx);
 

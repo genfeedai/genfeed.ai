@@ -119,11 +119,7 @@ export default function DraftCard({
               label={t(verdict === 'up' ? 'verdict.kept' : 'verdict.up')}
               onClick={() => onVerdict(draft, 'up')}
               size={ButtonSize.SM}
-              variant={
-                verdict === 'up'
-                  ? ButtonVariant.DEFAULT
-                  : ButtonVariant.SECONDARY
-              }
+              variant={ButtonVariant.SECONDARY}
             />
             <Button
               size={ButtonSize.SM}

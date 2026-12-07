@@ -98,6 +98,22 @@ export class StripeController {
     return account.stripeCustomerId;
   }
 
+  /**
+   * The $5 start is a first-payment offer: an organization that already paid,
+   * or one where billing does not apply, buys credits at the normal rate.
+   */
+  private async refuseStarter(
+    offer: CreateCheckoutSessionDto['offer'],
+    organizationId: string,
+  ): Promise<ReturnType<typeof returnBadRequest> | null> {
+    if (offer !== ONBOARDING_STARTER_OFFER) return null;
+    if (await readIsNeverPaid(this.prisma, organizationId)) return null;
+    return returnBadRequest({
+      message: 'The $5 start is only available for a first payment.',
+      success: false,
+    });
+  }
+
   @RateLimit(RateLimitPresets.checkout)
   @Post('checkout')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -120,19 +136,8 @@ export class StripeController {
     try {
       const { offer, stripePriceId, quantity } = createCheckoutSessionDto;
       const { emailAddresses } = user;
-
-      // The $5 start is a first-payment offer: an organization that already
-      // paid, or one where billing does not apply, buys credits at the normal
-      // rate.
-      if (
-        offer === ONBOARDING_STARTER_OFFER &&
-        !(await readIsNeverPaid(this.prisma, user.organizationId))
-      ) {
-        return returnBadRequest({
-          message: 'The $5 start is only available for a first payment.',
-          success: false,
-        });
-      }
+      const refusal = await this.refuseStarter(offer, user.organizationId);
+      if (refusal) return refusal;
 
       const email = emailAddresses?.[0]?.emailAddress;
 

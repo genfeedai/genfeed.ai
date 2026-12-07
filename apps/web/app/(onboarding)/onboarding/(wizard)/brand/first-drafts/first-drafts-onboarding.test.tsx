@@ -157,6 +157,29 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({ getToken: vi.fn() }),
 }));
+vi.mock('@hooks/auth/use-authed-query/use-authed-query', async () => {
+  const { useEffect, useState } = await import('react');
+  return {
+    useAuthedQuery: <TService, TData>({
+      queryFn,
+      service,
+    }: {
+      queryFn: (service: TService, signal: AbortSignal) => Promise<TData>;
+      service: (token: string) => TService;
+    }) => {
+      const [data, setData] = useState<TData | undefined>(undefined);
+      useEffect(() => {
+        const controller = new AbortController();
+        queryFn(service('token'), controller.signal).then(
+          (value) => setData(value),
+          () => undefined,
+        );
+        return () => controller.abort();
+      }, []);
+      return { data };
+    },
+  };
+});
 vi.mock('@helpers/auth/auth.helper', () => ({
   resolveAuthToken: () => Promise.resolve('token'),
 }));

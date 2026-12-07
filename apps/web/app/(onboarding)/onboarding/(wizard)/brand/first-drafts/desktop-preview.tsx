@@ -50,12 +50,12 @@ const BADGE_COLORS = {
     stroke: 'stroke-muted-foreground',
   },
   primary: {
-    fill: 'fill-primary/15',
+    fill: 'fill-primary/10',
     ink: 'fill-primary',
     stroke: 'stroke-primary',
   },
   success: {
-    fill: 'fill-success/15',
+    fill: 'fill-success/10',
     ink: 'fill-success',
     stroke: 'stroke-success',
   },

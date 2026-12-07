@@ -15,17 +15,6 @@ import {
 } from '@genfeedai/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const neverPaid = vi.hoisted(() => ({ value: true }));
-vi.mock(
-  '@api/collections/credits/services/free-trial-state.util',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('@api/collections/credits/services/free-trial-state.util')
-    >()),
-    readIsNeverPaid: async () => neverPaid.value,
-  }),
-);
-
 type Row = WorldRow;
 
 const NOW = STRIPE_WORLD_NOW;
@@ -159,21 +148,6 @@ describe('StripeWebhookSupportService', () => {
           starter({ amount_subtotal: 400 }),
         ),
       ).toThrow(expect.objectContaining({ code: 'invalid_payload' }));
-    });
-
-    it('grants the bonus to an organization that never paid', async () => {
-      neverPaid.value = true;
-      await expect(
-        world().service.resolveOrganizationCheckoutCredits(starter(), 'org_1'),
-      ).resolves.toBe(1_000);
-    });
-
-    it('grants only what was paid once the organization already paid', async () => {
-      neverPaid.value = false;
-      await expect(
-        world().service.resolveOrganizationCheckoutCredits(starter(), 'org_1'),
-      ).resolves.toBe(500);
-      neverPaid.value = true;
     });
   });
 

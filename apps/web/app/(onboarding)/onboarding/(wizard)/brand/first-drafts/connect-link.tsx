@@ -5,15 +5,14 @@ import {
   type CredentialPlatform,
 } from '@genfeedai/contracts';
 import { groupOAuthConnectPlatforms } from '@genfeedai/helpers/oauth/oauth-connect-platforms';
-import { resolveAuthToken } from '@helpers/auth/auth.helper';
-import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
+import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useOAuthConnectPlatforms } from '@hooks/auth/use-oauth-connect-platforms/use-oauth-connect-platforms';
 import type { BrandDetailSocialConnection } from '@props/pages/brand-detail.props';
 import { CredentialsService } from '@services/organization/credentials.service';
 import { Button } from '@ui/primitives/button';
 import { Link2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import ConnectAccountModal from '@/features/brands/components/integrations/ConnectAccountModal';
 import type { ConnectPlatformsProps } from '@/features/onboarding/props/first-drafts.props';
 import { usePlatformOAuthConnect } from '@/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect';
@@ -29,16 +28,35 @@ export default function ConnectLink({
   returnTo,
 }: ConnectPlatformsProps) {
   const t = useTranslations('pages.onboarding.firstDrafts');
-  const { getToken } = useAuthIdentity();
-  const tokenRef = useRef(getToken);
-  tokenRef.current = getToken;
   const platforms = useOAuthConnectPlatforms();
   const connect = usePlatformOAuthConnect({ brandId, returnTo });
   const [isOpen, setIsOpen] = useState(false);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
-  const [connections, setConnections] = useState<BrandDetailSocialConnection[]>(
-    [],
+  // The count is a hint; the dialog still connects without it.
+  const readinessQuery = useAuthedQuery({
+    queryFn: (service, signal) =>
+      service.listBrandPublishingReadiness(brandId, signal),
+    queryKey: ['onboarding-connected-accounts', brandId],
+    retry: false,
+    service: (token: string) => CredentialsService.getInstance(token),
+  });
+  const connections = useMemo<BrandDetailSocialConnection[]>(
+    () =>
+      (readinessQuery.data ?? []).flatMap((row) =>
+        row.credentialId
+          ? [
+              {
+                credentialId: row.credentialId,
+                isConnected: true,
+                platform: String(
+                  row.providerKey,
+                ).toLowerCase() as CredentialPlatform,
+              },
+            ]
+          : [],
+      ),
+    [readinessQuery.data],
   );
   const groups = useMemo(
     () =>
@@ -58,39 +76,6 @@ export default function ConnectLink({
       ];
     return byPlatform;
   }, [connections]);
-
-  // use-effect-audit: ignore abortable request
-  useEffect(() => {
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const token = await resolveAuthToken(tokenRef.current);
-        if (!token) return;
-        const rows = await CredentialsService.getInstance(
-          token,
-        ).listBrandPublishingReadiness(brandId, controller.signal);
-        if (controller.signal.aborted) return;
-        setConnections(
-          rows.flatMap((row) =>
-            row.credentialId
-              ? [
-                  {
-                    credentialId: row.credentialId,
-                    isConnected: true,
-                    platform: String(
-                      row.providerKey,
-                    ).toLowerCase() as CredentialPlatform,
-                  },
-                ]
-              : [],
-          ),
-        );
-      } catch {
-        // The count is a hint; the dialog still connects without it.
-      }
-    })();
-    return () => controller.abort();
-  }, [brandId]);
 
   const count = connections.length;
   return (

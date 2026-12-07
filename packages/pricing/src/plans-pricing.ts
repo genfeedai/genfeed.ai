@@ -868,6 +868,20 @@ export const ONBOARDING_STARTER_PACK: CreditPackTier = {
   label: '$5',
 };
 
+/**
+ * The pack a PAYG checkout of `paidCredits` sells: the $5 start only with its
+ * offer and its exact amount, otherwise the matching top-up preset, if any.
+ */
+export function resolvePaygCreditPack(
+  paidCredits: number,
+  offer?: string | null,
+): CreditPackTier | undefined {
+  return offer === ONBOARDING_STARTER_OFFER &&
+    paidCredits === ONBOARDING_STARTER_PACK.credits
+    ? ONBOARDING_STARTER_PACK
+    : PAYG_CREDIT_PACKS.find((p) => p.credits === paidCredits);
+}
+
 /** Subset of top-up presets shown on public marketing pages (website, home). */
 export const WEBSITE_CREDIT_PACKS = PAYG_CREDIT_PACKS.filter((p) =>
   ['$10', '$100', '$1,000'].includes(p.label),

@@ -3,7 +3,6 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { resolveGenerationBrand } from '@api/collections/brands/utils/resolve-generation-brand.util';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import {
   IngredientCharacterFilterService,
@@ -42,7 +41,6 @@ import { resolvePublishValidationMedia } from '@api/services/agent-orchestrator/
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { brandReadScope } from '@api/services/agent-orchestrator/utils/agent-brand-read-scope.util';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
   categoryToPlural,
@@ -119,9 +117,6 @@ export class AgentWorkspaceToolHandler {
   @Inject(BrandAccessService)
   private readonly brandAccessService!: BrandAccessService;
 
-  @Inject(PrismaService)
-  private readonly prisma!: PrismaService;
-
   constructor(
     private readonly creditsUtilsService: CreditsUtilsService,
     @Inject('AGENT_BRANDS_SERVICE')
@@ -196,6 +191,7 @@ export class AgentWorkspaceToolHandler {
     const identity = await readAccountIdentity(
       {
         brandCounter: this.brandsService,
+        isNeverPaid: (id) => this.creditsUtilsService.isNeverPaid(id),
         listBrands: (context) => this.listAccessibleBrands(context, options),
         organizationsService: this.organizationsService,
         usersService: this.usersService,
@@ -210,16 +206,10 @@ export class AgentWorkspaceToolHandler {
           identity,
         )
       : undefined;
-    // Cloud has no free tier: an organization that never paid is told once
-    // to add $5 to test the agents (the onboarding's first payment).
-    const needsFirstPayment = this.prisma
-      ? await readIsNeverPaid(this.prisma, ctx.organizationId)
-      : false;
     return {
       ...identity,
       ...(brandId ? { brandId } : {}),
       ...(organizationLogoUrl ? { organizationLogoUrl } : {}),
-      ...(needsFirstPayment ? { needsFirstPayment: true } : {}),
       organizationId: ctx.organizationId,
       role: await resolveOrganizationRole(this.membersService, ctx),
       userId: ctx.userId,
