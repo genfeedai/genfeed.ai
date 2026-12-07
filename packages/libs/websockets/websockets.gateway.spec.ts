@@ -409,6 +409,87 @@ describe('WebSocketGateway', () => {
     );
   });
 
+  describe('rejected connections', () => {
+    const rejectedSocket = (id: string, address = '203.0.113.7') =>
+      createMockSocket({
+        handshake: handshake({
+          address,
+          auth: {},
+          headers: {},
+          query: {},
+        }),
+        id,
+      });
+
+    it('writes a bounded number of log lines for many rejected connections', async () => {
+      for (let index = 0; index < 500; index += 1) {
+        await gateway.handleConnection(
+          rejectedSocket(`socket-${index}`) as Socket,
+        );
+      }
+
+      expect(mockLoggerService.warn.mock.calls.length).toBeLessThanOrEqual(3);
+      expect(mockLoggerService.warn).toHaveBeenCalledWith(
+        expect.stringContaining('without resolvable userId'),
+        expect.objectContaining({ clientAddress: '203.0.113.7' }),
+      );
+    });
+
+    it('writes one line, not two, for a rejected token', async () => {
+      verifyMock.mockRejectedValueOnce(
+        Object.assign(new Error('expired'), { code: 'ERR_JWT_EXPIRED' }),
+      );
+      const socket = createMockSocket({
+        handshake: handshake({
+          address: '203.0.113.8',
+          auth: { token: 'bad.token.here' },
+          headers: {},
+          query: {},
+        }),
+        id: 'socket-token',
+      });
+
+      await gateway.handleConnection(socket as Socket);
+
+      expect(mockLoggerService.warn).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses connections beyond the cap for one address', async () => {
+      verifyMock.mockResolvedValue({ organizationId: 'org-1', sub: 'user-1' });
+      const sockets = Array.from({ length: 251 }, (_, index) =>
+        createMockSocket({
+          handshake: handshake({
+            address: '203.0.113.9',
+            auth: { token: 'good.token' },
+            headers: {},
+            query: {},
+          }),
+          id: `open-${index}`,
+        }),
+      );
+
+      for (const socket of sockets) {
+        await gateway.handleConnection(socket as Socket);
+      }
+
+      expect(sockets[249]?.disconnect).not.toHaveBeenCalled();
+      expect(sockets[250]?.disconnect).toHaveBeenCalledWith(true);
+
+      gateway.handleDisconnect(sockets[0] as Socket);
+      const retry = createMockSocket({
+        handshake: handshake({
+          address: '203.0.113.9',
+          auth: { token: 'good.token' },
+          headers: {},
+          query: {},
+        }),
+        id: 'retry',
+      });
+      await gateway.handleConnection(retry as Socket);
+      expect(retry.disconnect).not.toHaveBeenCalled();
+    });
+  });
+
   it('should handle disconnect of unknown client without throwing', () => {
     const socket = createMockSocket({ id: 'missing-socket' });
 
