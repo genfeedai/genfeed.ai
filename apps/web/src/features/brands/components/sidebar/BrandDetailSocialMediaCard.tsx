@@ -622,6 +622,22 @@ export default function BrandDetailSocialMediaCard({
     </Suspense>
   );
 
+  if (variant === 'dialog') {
+    return (
+      <>
+        <ConnectAccountModal
+          connectingPlatform={connectingPlatform}
+          onConnect={(item) => void handleConnectPlatform(item)}
+          onOpenChange={setIsConnectAccountModalOpen}
+          open={isConnectAccountModalOpen}
+          platformConnections={platformConnections}
+          platformGroups={allPlatformGroups}
+        />
+        {apiKeyConnectDialog}
+      </>
+    );
+  }
+
   if (isPageVariant) {
     return (
       <>

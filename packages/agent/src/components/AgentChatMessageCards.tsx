@@ -14,13 +14,12 @@ import {
   CardVariant,
 } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
   buildResultFollowUps,
+  CONNECT_ACCOUNT_DIALOG_PARAM,
   parseScopedAppPath,
 } from '@genfeedai/contracts/constants';
 import { collectConnectPlatforms } from '@genfeedai/contracts/interfaces';
 import { keyListItems } from '@genfeedai/helpers/ui/list/key-list-items';
-import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import GenerationStatus from '@ui/feedback/generation-status/GenerationStatus';
@@ -28,7 +27,7 @@ import GenerationFeedback from '@ui/generation-receipts/GenerationFeedback';
 import KnowledgeReceiptList from '@ui/knowledge/KnowledgeReceiptList';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { buttonVariants } from '@ui/primitives/button.variants';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 
@@ -65,18 +64,19 @@ function GenericOAuthConnectCard({
   action: AgentUiActionOf<'oauth_connect_card'>;
 }): ReactElement {
   const translate = useTranslations('agent.messageCards');
-  const { orgHref } = useOrgUrl();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const description =
     action.description ??
     'Connect Instagram, X, LinkedIn, TikTok, YouTube, or another supported platform to continue.';
-  const rawIntegrationHref =
-    action.ctas?.find((cta) => cta.href)?.href ??
-    APP_ROUTES.CONNECTORS.API_KEYS;
-  const integrationHref = rawIntegrationHref.startsWith(
-    APP_ROUTES.CONNECTORS.API_KEYS,
-  )
-    ? orgHref(rawIntegrationHref)
-    : rawIntegrationHref;
+  // The card asks for one action, so it opens that action's dialog over the
+  // conversation and nothing else: no Connectors modal, no page change.
+  const openConnectAccountDialog = useCallback(() => {
+    const params = new URLSearchParams(searchParams?.toString() ?? '');
+    params.set(CONNECT_ACCOUNT_DIALOG_PARAM, '1');
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  }, [pathname, router, searchParams]);
 
   return (
     <Card
@@ -91,18 +91,14 @@ function GenericOAuthConnectCard({
       <p className="mb-3 text-xs leading-5 text-muted-foreground">
         {description}
       </p>
-      <a
-        href={integrationHref}
-        className={cn(
-          buttonVariants({
-            size: ButtonSize.SM,
-            variant: ButtonVariant.DEFAULT,
-          }),
-          'inline-flex w-fit',
-        )}
+      <Button
+        className="w-fit"
+        onClick={openConnectAccountDialog}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.DEFAULT}
       >
         {translate('openIntegrations')}
-      </a>
+      </Button>
     </Card>
   );
 }

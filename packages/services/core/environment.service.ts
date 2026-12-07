@@ -3,6 +3,7 @@ import {
   CLOUD_QUALITY_IMAGE_MODEL_KEY,
   CLOUD_QUALITY_VIDEO_MODEL_KEY,
   DEFAULT_THEME,
+  getConnectorsLandingPath,
   isThemePreference,
   LOWEST_COST_IMAGE_MODEL_KEY,
   LOWEST_COST_VIDEO_MODEL_KEY,
@@ -121,7 +122,7 @@ export const EnvironmentService = {
   bookingUrl: 'https://calendar.app.google/S2Crg8uCe1dVnWRN6',
 
   get mcpConnectHref(): string {
-    return `${this.apps.app}/connectors`;
+    return `${this.apps.app}${getConnectorsLandingPath('agents')}`;
   },
 
   get cdnUrl(): string {

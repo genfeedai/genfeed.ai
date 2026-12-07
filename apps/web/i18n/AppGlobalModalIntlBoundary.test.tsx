@@ -52,11 +52,6 @@ const CASES = [
     value: pages.posts.list.loadError,
   },
   {
-    pathname: '/acme/brand/connectors/socials',
-    id: 'brandSocialMedia.accountDisconnected',
-    value: pages.brandSocialMedia.accountDisconnected,
-  },
-  {
     pathname: '/acme/~/settings/identity',
     id: 'identityDefaults.organizationLabel',
     value: pages.identityDefaults.organizationLabel,

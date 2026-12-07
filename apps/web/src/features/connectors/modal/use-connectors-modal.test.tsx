@@ -11,6 +11,15 @@ function currentUrl(): URL {
   return new URL(history.entries.at(-1) ?? '/', 'https://app.test');
 }
 
+const orgScope = vi.hoisted(() => ({ brandSlug: 'moonrise' }));
+
+vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    brandSlug: orgScope.brandSlug,
+    orgHref: (path: string) => `/acme/~${path}`,
+  }),
+}));
+
 vi.mock('next/navigation', () => ({
   usePathname: () => currentUrl().pathname,
   useRouter: () => ({
@@ -24,7 +33,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => currentUrl().searchParams,
 }));
 
-import { useConnectorsModal } from './use-connectors-modal';
+import {
+  useConnectorsModal,
+  useConnectorsModalHref,
+} from './use-connectors-modal';
 
 const PAGE = '/acme/moonrise/agent/t1';
 
@@ -94,5 +106,30 @@ describe('useConnectorsModal', () => {
 
     expect(result.current.section).toBeNull();
     expect(history.entries).toEqual([PAGE]);
+  });
+});
+
+describe('useConnectorsModalHref', () => {
+  beforeEach(() => {
+    orgScope.brandSlug = 'moonrise';
+    startAt(`${PAGE}?tab=drafts&client=cursor`);
+  });
+
+  it('opens the modal over the page the person is on, keeping its query', () => {
+    const { result } = renderHook(() => useConnectorsModalHref());
+
+    expect(result.current('providers')).toBe(
+      `${PAGE}?tab=drafts&connectors=providers`,
+    );
+  });
+
+  it('sends Socials to the brands hub when no brand is in scope', () => {
+    orgScope.brandSlug = '';
+    const { result } = renderHook(() => useConnectorsModalHref());
+
+    expect(result.current('socials')).toBe('/acme/~/settings/brands');
+    expect(result.current('agents')).toBe(
+      `${PAGE}?tab=drafts&connectors=agents`,
+    );
   });
 });

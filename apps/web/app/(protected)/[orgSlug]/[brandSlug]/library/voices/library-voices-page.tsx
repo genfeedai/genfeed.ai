@@ -27,6 +27,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import IngredientsLayout from '@/features/ingredients/layout/ingredients-layout';
 import type { SelectedBrandState } from '@/features/library/props/library-voices-page.props';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
@@ -55,7 +56,8 @@ function LibraryVoicesContent() {
   const searchParams = useSearchParams();
   const searchParamsString = searchParams.toString();
   const { closeUpload, openUpload } = useUploadModal();
-  const { href, orgHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const isAgentAvailable = useIsAppAvailable('agent');
   const translateAccountVoices = useTranslations('pages.library.accountVoices');
   const { organizationId, refreshBrands, selectedBrand } = useBrand();
@@ -349,7 +351,7 @@ function LibraryVoicesContent() {
       </div>
 
       <VoiceCreateCallout
-        connectHref={orgHref(APP_ROUTES.CONNECTORS.PROVIDERS)}
+        connectHref={connectorsHref('providers')}
         onUploadSample={handleOpenCloneModal}
         recordHref={href(APP_ROUTES.LIBRARY.VOICE_STUDIO)}
         twinHref={href(APP_ROUTES.LIBRARY.AVATAR_TWIN)}
@@ -357,7 +359,7 @@ function LibraryVoicesContent() {
 
       {isAccountImportOpen ? (
         <ElevenLabsAccountVoicesDialog
-          connectHref={orgHref(APP_ROUTES.CONNECTORS.PROVIDERS)}
+          connectHref={connectorsHref('providers')}
           onClose={() => setIsAccountImportOpen(false)}
           onImported={handleAccountVoiceImported}
         />

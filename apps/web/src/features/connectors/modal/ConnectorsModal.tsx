@@ -3,6 +3,7 @@
 import ConnectorsShell from '@app/(protected)/[orgSlug]/~/connectors/connectors-shell';
 import AppPageIntlProvider from '@app-i18n/AppPageIntlProvider';
 import messages from '@app-i18n/page-scopes/connect';
+import type { ConnectorsModalSection } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import {
   Dialog,
@@ -21,10 +22,6 @@ import { type ReactElement, Suspense, useMemo, useState } from 'react';
 import PageHeader from '@/components/layouts/app/PageHeader';
 import MenuItem from '@/components/menus/item/MenuItem';
 import { CONNECTORS_MENU_ITEMS } from '@/config/connectors-menu-items.config';
-import {
-  type ConnectorsModalSection,
-  getConnectorsSectionFromPath,
-} from './connectors-modal.constants';
 import { useConnectorsModal } from './use-connectors-modal';
 
 const SECTION_FALLBACK_LOADING = () => null;
@@ -84,7 +81,7 @@ const EMPTY_SLOT: PageHeaderSlotValue = {
  * the dialog instead of the shell's.
  */
 export default function ConnectorsModal(): ReactElement | null {
-  const { close, section, select } = useConnectorsModal();
+  const { close, section: requestedSection, select } = useConnectorsModal();
   const translate = useTranslations('common.appRail');
   const { brandSlug } = useOrgUrl();
   const [slot, setSlot] = useState<PageHeaderSlotValue>(EMPTY_SLOT);
@@ -115,9 +112,14 @@ export default function ConnectorsModal(): ReactElement | null {
     [brandSlug],
   );
 
-  if (!section) {
+  if (!requestedSection) {
     return null;
   }
+
+  // A link to Socials with no brand in scope opens on Agents: Socials is a
+  // brand's own accounts and has nothing to show without one.
+  const section: ConnectorsModalSection =
+    requestedSection === 'socials' && !brandSlug ? 'agents' : requestedSection;
 
   return (
     <Dialog
@@ -144,26 +146,17 @@ export default function ConnectorsModal(): ReactElement | null {
             data-testid="connectors-modal-menu"
           >
             <ul className="flex flex-col gap-px">
-              {items.map((item) => {
-                const target = item.href
-                  ? getConnectorsSectionFromPath(item.href)
-                  : null;
-                if (!target) {
-                  return null;
-                }
-
-                return (
-                  <MenuItem
-                    isActive={target === section}
-                    key={target}
-                    label={item.label}
-                    onClick={() => select(target)}
-                    outline={item.outline}
-                    solid={item.solid}
-                    variant="icon"
-                  />
-                );
-              })}
+              {items.map((item) => (
+                <MenuItem
+                  isActive={item.section === section}
+                  key={item.section}
+                  label={item.label}
+                  onClick={() => select(item.section)}
+                  outline={item.outline}
+                  solid={item.solid}
+                  variant="icon"
+                />
+              ))}
             </ul>
           </nav>
           <PageHeaderSlotContext.Provider value={slot}>

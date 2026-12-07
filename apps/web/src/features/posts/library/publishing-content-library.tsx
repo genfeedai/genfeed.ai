@@ -9,7 +9,6 @@ import {
   ViewType,
 } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
   createArtifactEditorRoute,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
@@ -46,6 +45,7 @@ import { Eye, Files, RotateCcw, Undo2 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 import PublishingContentBoard from '@/features/posts/library/publishing-content-board';
 import PublishingContentCard from '@/features/posts/library/publishing-content-card';
@@ -103,7 +103,8 @@ export default function PublishingContentLibrary() {
   });
   const { setLeadingNode, setIsRefreshing, setRefresh, setViewToggleNode } =
     usePostsLayout();
-  const { href, activeHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -854,7 +855,7 @@ export default function PublishingContentLibrary() {
         release={selectedRelease}
         error={drawerError}
         pendingAction={pendingAction}
-        reconnectHref={activeHref(APP_ROUTES.CONNECTORS.SOCIALS)}
+        reconnectHref={connectorsHref('socials')}
         onChangeCampaign={(campaignId) => {
           if (selectedRelease)
             void mutateRelease('release:campaign', (service) =>

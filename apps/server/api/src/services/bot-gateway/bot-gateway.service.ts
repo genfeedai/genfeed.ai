@@ -6,6 +6,7 @@ import {
   BotResponseType,
   CredentialPlatform,
 } from '@genfeedai/contracts';
+import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
 import type {
   IBotCallbackContext,
   IBotMessage,
@@ -32,7 +33,7 @@ export class BotGatewayService {
     private readonly userResolverService: BotUserResolverService,
     private readonly generationService: BotGenerationService,
   ) {
-    this.settingsUrl = `${this.configService.get('APP_URL')}/connectors/api-keys#telegram-integration`;
+    this.settingsUrl = `${this.configService.get('APP_URL')}${getConnectorsLandingPath('api-keys')}#telegram-integration`;
   }
 
   /**

@@ -197,10 +197,10 @@ describe('AgentOnboardingToolHandler Community behavior', () => {
       ),
     ).toEqual({
       complete_company_info: '/onboarding/brand',
-      connect_social_account: '/connectors/socials',
-      generate_first_image: '/connectors/api-keys',
-      generate_first_video: '/connectors/api-keys',
-      publish_first_post: '/connectors/agents',
+      connect_social_account: '/agent?connectors=socials',
+      generate_first_image: '/agent?connectors=api-keys',
+      generate_first_video: '/agent?connectors=api-keys',
+      publish_first_post: '/agent?connectors=agents',
     });
   });
 
@@ -356,7 +356,7 @@ describe('AgentOnboardingToolHandler Community behavior', () => {
       isReady: true,
     });
     expect(imageStep).toMatchObject({
-      ctaHref: '/connectors/api-keys',
+      ctaHref: '/agent?connectors=api-keys',
       isCompleted: false,
     });
     expect(imageStep?.description).toContain(
@@ -382,7 +382,7 @@ describe('AgentOnboardingToolHandler Community behavior', () => {
       isReady: false,
     });
     expect(imageStep).toMatchObject({
-      ctaHref: '/connectors/api-keys',
+      ctaHref: '/agent?connectors=api-keys',
       isCompleted: false,
       rewardCredits: 0,
     });

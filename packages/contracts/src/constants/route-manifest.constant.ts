@@ -649,21 +649,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     ],
   },
   {
-    scopes: ['organization', 'brand'],
-    surfaceKey: 'connectors',
-    mode: 'canvas',
-    productClass: 'control-plane',
-    telemetryClass: 'management',
-    fallback: '/connectors/agents',
-    pages: [
-      { path: '/connectors/socials', scopes: ['brand'], title: 'Socials' },
-      { path: '/connectors/agents', title: 'Agents' },
-      { path: '/connectors/providers', title: 'Provider keys' },
-      { path: '/connectors/api-keys', title: 'Genfeed API keys' },
-      { path: '/connectors/webhooks', title: 'Webhooks' },
-    ],
-  },
-  {
     scopes: ['organization'],
     surfaceKey: 'connect-social',
     mode: 'canvas',

@@ -1,24 +1,10 @@
+import { isBrandOnlyConnectorsHref } from './connectors-modal.constant';
+
 const LEADING_SLASH_PATTERN = /^\//;
 const QUERY_OR_HASH_PATTERN = /[?#]/u;
 
 export const APP_ROUTES = {
   ROOT: '/',
-  /**
-   * What a workspace connects: a brand's social accounts, agents, AI
-   * providers, API keys and webhooks. Each section is its own page in the
-   * Connectors sidebar; the bare root opens Agents. Every section is per
-   * organization and opens at both scopes, except Socials: a brand's accounts
-   * only exist under `/:org/:brand/connectors/socials`.
-   */
-  CONNECTORS: {
-    AGENTS: '/connectors/agents',
-    API_KEYS: '/connectors/api-keys',
-    PROVIDERS: '/connectors/providers',
-    ROOT: '/connectors',
-    /** A brand's connected accounts, as a table. Brand scope only. */
-    SOCIALS: '/connectors/socials',
-    WEBHOOKS: '/connectors/webhooks',
-  },
   /** Organization page an external client opens to finish connecting an account. */
   CONNECT_SOCIAL: '/connect/social',
   LOGIN: '/login',
@@ -529,7 +515,6 @@ export const RESERVED_APP_ROOT_SEGMENTS: ReadonlySet<string> = new Set(
     ...Object.values(APP_ROUTE_PREFIXES).map(
       (prefix) => prefix.replace(LEADING_SLASH_PATTERN, '').split('/')[0] ?? '',
     ),
-    APP_ROUTES.CONNECTORS.ROOT.replace(/^\//, ''),
     APP_ROUTES.LOGIN.replace(/^\//, ''),
     APP_ROUTES.LOGOUT.replace(/^\//, ''),
     APP_ROUTES.SIGN_UP.replace(/^\//, ''),
@@ -588,7 +573,6 @@ export function parseScopedAppPath(pathname: string): {
 
 const AUTH_CONTINUATION_ROUTE_PREFIXES = [
   ...Object.values(APP_ROUTE_PREFIXES),
-  APP_ROUTES.CONNECTORS.ROOT,
   APP_ROUTES.OAUTH,
   APP_ROUTES.ONBOARDING.ROOT,
   '/agent-auth',
@@ -731,25 +715,12 @@ function workspaceSurfacePath(pathname: string): string {
   return `/${parts.slice(2).join('/')}`;
 }
 
-/**
- * Connectors pages that only exist under `/:org/:brand/connectors/*`: the other
- * sections are per organization and open at both scopes.
- */
-export function isBrandOnlyConnectorsPath(pathname: string): boolean {
-  const path = pathname.split(QUERY_OR_HASH_PATTERN)[0] ?? pathname;
-
-  return (
-    path === APP_ROUTES.CONNECTORS.SOCIALS ||
-    path.startsWith(`${APP_ROUTES.CONNECTORS.SOCIALS}/`)
-  );
-}
-
 function toOrganizationScopePath(brandScopedPath: string): string {
   const path = brandScopedPath.startsWith('/')
     ? brandScopedPath
     : `/${brandScopedPath}`;
 
-  return isBrandOnlySettingsPath(path) || isBrandOnlyConnectorsPath(path)
+  return isBrandOnlySettingsPath(path) || isBrandOnlyConnectorsHref(path)
     ? APP_ROUTES.SETTINGS.BRANDS
     : path;
 }

@@ -1,5 +1,8 @@
 import { McpToolInputError } from '@genfeedai/actions';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
@@ -82,7 +85,7 @@ describe('MCP tool error contract', () => {
       code: 'unauthorized',
       message:
         'Unauthorized. Authorize this client with Genfeed OAuth, or send a Genfeed API key as a bearer token.',
-      nextStepUrl: appUrl(APP_ROUTES.CONNECTORS.ROOT),
+      nextStepUrl: appUrl(getConnectorsLandingPath('agents')),
     });
     expect(
       mcpJsonRpcError(null, -32001, error as McpToolError).error.data,
@@ -247,7 +250,7 @@ describe('MCP tool error contract', () => {
       title: 'Unauthorized',
       detail: 'Sign in again',
       code: 'unauthorized',
-      route: APP_ROUTES.CONNECTORS.ROOT,
+      route: getConnectorsLandingPath('agents'),
     },
     {
       status: 403,

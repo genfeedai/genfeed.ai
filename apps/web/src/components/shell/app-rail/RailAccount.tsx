@@ -124,15 +124,13 @@ function RailLink({
 export default function RailAccount() {
   const translate = useTranslations('common.appRail');
   const pathname = usePathname();
-  const { activeHref, orgHref, orgSlug } = useOrgUrl();
+  const { brandSlug, orgHref, orgSlug } = useOrgUrl();
   const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
   const isAppsActive = APPS_PATH_PATTERN.test(pathname ?? '');
   const connectors = useConnectorsModal();
   // Socials are a brand's own accounts: Connectors opens on them once a brand is
-  // in scope, and on Agents at organization scope, where Socials has no page.
-  const hasBrandScope =
-    activeHref(APP_ROUTES.CONNECTORS.ROOT) !==
-    orgHref(APP_ROUTES.CONNECTORS.ROOT);
+  // in scope, and on Agents at organization scope, where Socials has no section.
+  const hasBrandScope = Boolean(brandSlug);
   const { isSignedIn } = useAuthIdentity();
   const { user } = useAuthUser();
   const isSettingsActive = SETTINGS_PATH_PATTERN.test(pathname ?? '');

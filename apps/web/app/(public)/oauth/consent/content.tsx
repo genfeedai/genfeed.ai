@@ -9,8 +9,8 @@ import {
 } from '@genfeedai/contracts';
 import {
   API_KEY_SCOPE_PRESETS,
-  APP_ROUTES,
   createOrganizationAppRoute,
+  getConnectorsLandingPath,
   MCP_CLAUDE_SCOPE_CEILING,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
@@ -822,7 +822,7 @@ export default function OAuthConsentContent() {
                       <Link
                         href={createOrganizationAppRoute(
                           connectorOrganization.slug,
-                          APP_ROUTES.CONNECTORS.AGENTS,
+                          getConnectorsLandingPath('agents'),
                         )}
                         rel="noopener noreferrer"
                         target="_blank"

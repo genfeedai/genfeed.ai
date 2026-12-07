@@ -1,4 +1,4 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
@@ -13,7 +13,7 @@ import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
  */
-const CONNECTED_ACCOUNTS_ROUTE = brandPath(APP_ROUTES.CONNECTORS.SOCIALS);
+const CONNECTED_ACCOUNTS_ROUTE = brandPath(getConnectorsLandingPath('socials'));
 
 /** Brand with one live X account, so its tile shows the connected state. */
 async function mockBrandWithXAccount(page: Page): Promise<void> {
@@ -131,7 +131,7 @@ test.describe('Connect account modal', () => {
       route.fulfill({ json: { status: 'scheduled' }, status: 202 }),
     );
     await authenticatedPage.goto(
-      `${CONNECTED_ACCOUNTS_ROUTE}?historyImportCredentialId=credential-x-1`,
+      `${CONNECTED_ACCOUNTS_ROUTE}&historyImportCredentialId=credential-x-1`,
     );
 
     await expect(

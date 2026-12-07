@@ -498,7 +498,7 @@ describe('OAuthConsentPage', () => {
     );
     expect(
       screen.getByRole('link', { name: /Connect all tools/ }),
-    ).toHaveAttribute('href', '/first/~/connectors/agents');
+    ).toHaveAttribute('href', '/first/~/agent?connectors=agents');
   });
 
   it.each([
@@ -612,7 +612,7 @@ describe('OAuthConsentPage', () => {
 
     expect(
       screen.getByRole('link', { name: /Connect all tools/ }),
-    ).toHaveAttribute('href', '/second/~/connectors/agents');
+    ).toHaveAttribute('href', '/second/~/agent?connectors=agents');
   });
 
   it('shows human-readable scope labels', async () => {

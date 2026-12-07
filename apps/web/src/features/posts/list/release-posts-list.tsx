@@ -8,7 +8,6 @@ import {
   ViewType,
 } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
   ITEMS_PER_PAGE,
   PUBLISHING_POSTS_QUERY_KEYS,
   type PublishingPostsViewMode,
@@ -37,6 +36,7 @@ import { EmptyState } from '@ui/primitives/empty-state';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import ReleaseBoard from '@/features/posts/board/release-board';
 import AccountGrid from '@/features/posts/grid/account-grid';
 import { usePublishingPostsViewPreference } from '@/features/posts/hooks/use-publishing-posts-view-preference/use-publishing-posts-view-preference';
@@ -126,7 +126,8 @@ export default function ReleasePostsList({
   const translate = useTranslations('pages.posts.list');
   const translateRail = useTranslations('pages.posts.list.rail');
   const { brandId, isReady, organizationId } = useCollectionScope();
-  const { href, activeHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -676,7 +677,7 @@ export default function ReleasePostsList({
           browserTimezone={browserTimezone}
           isLoading={isLoading}
           onSelectRelease={selectRelease}
-          reconnectHref={activeHref(APP_ROUTES.CONNECTORS.SOCIALS)}
+          reconnectHref={connectorsHref('socials')}
           releases={data.releases}
           selectedCredentialIds={credentialIds ?? []}
         />
@@ -791,7 +792,7 @@ export default function ReleasePostsList({
         onRetryTarget={handleRetryTarget}
         onSkipManualPost={handleSkipManualPost}
         pendingAction={pendingAction}
-        reconnectHref={activeHref(APP_ROUTES.CONNECTORS.SOCIALS)}
+        reconnectHref={connectorsHref('socials')}
         release={selectedRelease}
       />
     </div>

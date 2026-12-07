@@ -9,10 +9,7 @@ import {
   isPlatform,
   PageScope,
 } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  isBrandOnlyConnectorsPath,
-} from '@genfeedai/contracts/constants';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IActivity, IIngredient } from '@genfeedai/contracts/interfaces';
 import { getPostsPlatformLabel } from '@helpers/content/posts.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
@@ -117,7 +114,7 @@ export default function ActivitiesList({
     toggleActivityRead,
   } = useActivities({ limit: 20, page, scope, search });
 
-  const { href, orgHref } = useOrgUrl();
+  const { href } = useOrgUrl();
   const { openIngredientSidebar } = useIngredientSidebar();
   const [selectedActivityIds, setSelectedActivityIds] = useState<string[]>([]);
   const [isMarkingRead, setIsMarkingRead] = useState(false);
@@ -138,17 +135,6 @@ export default function ActivitiesList({
     [openIngredientSidebar],
   );
 
-  // Connectors is organization scope, except Socials, a brand's own accounts;
-  // every other destination is a brand page.
-  const resolveDestinationHref = useCallback(
-    (path: string): string =>
-      path.startsWith(APP_ROUTES.CONNECTORS.ROOT) &&
-      !isBrandOnlyConnectorsPath(path)
-        ? orgHref(path)
-        : href(path),
-    [href, orgHref],
-  );
-
   const isHrefAvailable = useIsHrefAvailable();
   const getActivityHref = useCallback(
     (activity: IActivity): string | undefined => {
@@ -159,9 +145,9 @@ export default function ActivitiesList({
       if (!path || !isHrefAvailable(path)) {
         return undefined;
       }
-      return resolveDestinationHref(path);
+      return href(path);
     },
-    [isAdminScope, isHrefAvailable, resolveDestinationHref],
+    [isAdminScope, isHrefAvailable, href],
   );
 
   // The remix a breakout offer asks for opens on the Posts analytics page,
@@ -176,9 +162,9 @@ export default function ActivitiesList({
       ) {
         return undefined;
       }
-      return `${resolveDestinationHref(APP_ROUTES.ANALYTICS.POSTS)}?${remixQuery}`;
+      return `${href(APP_ROUTES.ANALYTICS.POSTS)}?${remixQuery}`;
     },
-    [isAdminScope, isHrefAvailable, resolveDestinationHref],
+    [isAdminScope, isHrefAvailable, href],
   );
 
   const columns = useMemo(
@@ -370,7 +356,7 @@ export default function ActivitiesList({
                   return undefined;
                 }
                 const path = getActivityDestinationPath(a);
-                return path ? resolveDestinationHref(path) : undefined;
+                return path ? href(path) : undefined;
               },
               icon: <ArrowUpRight className="size-4" />,
               tooltip: (a: IActivity) =>
@@ -378,7 +364,7 @@ export default function ActivitiesList({
             },
           ]),
     ],
-    [activityMessageFormatter, isAdminScope, resolveDestinationHref],
+    [activityMessageFormatter, isAdminScope, href],
   );
 
   const handleBulkMarkAsRead = useCallback(async () => {

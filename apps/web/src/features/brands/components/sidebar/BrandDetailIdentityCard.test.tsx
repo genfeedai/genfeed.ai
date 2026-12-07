@@ -34,6 +34,10 @@ const {
   updateAgentConfigMock: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => mockUseBrand(),
 }));
@@ -219,7 +223,7 @@ describe('BrandDetailIdentityCard.tsx', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Reconnect HeyGen');
     expect(
       screen.getByRole('link', { name: 'Reconnect HeyGen' }),
-    ).toHaveAttribute('href', expect.stringContaining('/connectors/providers'));
+    ).toHaveAttribute('href', '?connectors=providers');
   });
 
   it('shows no reconnect link for a plain catalogue outage', () => {

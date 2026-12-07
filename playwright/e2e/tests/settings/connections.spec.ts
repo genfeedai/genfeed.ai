@@ -1,4 +1,7 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import type { IApiKeyAttributes } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
@@ -23,8 +26,8 @@ import { assertRouteRenders } from '../../utils/route-assertions';
  * org+brand) slug. Bare `/settings/brands/:id/*` paths render the 404 page —
  * so each test asserts the surface's real content, never just the URL.
  */
-const API_KEYS_ROUTE = orgPath(APP_ROUTES.CONNECTORS.API_KEYS);
-const CONNECTORS_ROUTE = orgPath(APP_ROUTES.CONNECTORS.AGENTS);
+const API_KEYS_ROUTE = orgPath(getConnectorsLandingPath('api-keys'));
+const CONNECTORS_ROUTE = orgPath(getConnectorsLandingPath('agents'));
 const GENERAL_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.GENERAL);
 const AGENTS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.AGENTS);
 const MODELS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.MODELS);
@@ -279,7 +282,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       );
     });
 
-    test('is reachable from the Connectors sidebar', async ({
+    test('is reachable from the Connectors modal menu', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
@@ -287,13 +290,11 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(CONNECTORS_ROUTE);
       await authenticatedPage
-        .getByRole('link', { exact: true, name: 'Genfeed API keys' })
-        .first()
+        .getByTestId('connectors-modal-menu')
+        .getByRole('button', { exact: true, name: 'Genfeed API keys' })
         .click();
 
-      await expect(authenticatedPage).toHaveURL(
-        new RegExp(`${API_KEYS_ROUTE}$`),
-      );
+      await expect(authenticatedPage).toHaveURL(/\?connectors=api-keys$/);
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
     });
   });

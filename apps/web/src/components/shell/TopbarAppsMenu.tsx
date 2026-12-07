@@ -22,6 +22,7 @@ import AppsMenuCliRow from '@/components/shell/apps-menu/AppsMenuCliRow';
 import AppsMenuConnectorRow from '@/components/shell/apps-menu/AppsMenuConnectorRow';
 import AppsMenuRow from '@/components/shell/apps-menu/AppsMenuRow';
 import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
@@ -36,15 +37,14 @@ import type { TopbarAppsMenuProps } from '@/props/ui/app-rail.props';
 export default function TopbarAppsMenu({ orgSlug }: TopbarAppsMenuProps) {
   const translate = useTranslations('common.appsMenu');
   const { orgSlug: resolvedOrgSlug } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
   const isMacBrowser = useIsMacBrowser();
   const isDesktopClient = useIsDesktopClient();
   const [isOpen, setIsOpen] = useState(false);
   const effectiveOrgSlug = orgSlug ?? resolvedOrgSlug;
 
-  const connectHref = effectiveOrgSlug
-    ? createOrganizationAppRoute(effectiveOrgSlug, APP_ROUTES.CONNECTORS.AGENTS)
-    : null;
+  const connectHref = effectiveOrgSlug ? connectorsHref('agents') : null;
   const appsHref = effectiveOrgSlug
     ? createOrganizationAppRoute(effectiveOrgSlug, APP_ROUTES.APPS.ROOT)
     : null;
