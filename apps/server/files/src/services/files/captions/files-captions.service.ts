@@ -4,6 +4,10 @@ import { promisify } from 'node:util';
 import { ConfigService } from '@files/config/config.service';
 import { resolveFontFile } from '@files/helpers/utils/font/font-file.util';
 import { ffmpegEscapeString } from '@files/helpers/utils/string/string.util';
+import {
+  guardFfmpegArgs,
+  guardFfprobeArgs,
+} from '@files/services/ffmpeg/helpers/ffmpeg-input-guard.helper';
 import { FilesService } from '@files/services/files/files.service';
 import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { SlideText, Word } from '@files/shared/interfaces/caption.interface';
@@ -31,9 +35,10 @@ export class FilesCaptionsService extends FilesService {
 
   private readonly execFileAsync = promisify(execFile);
 
-  private executeFfmpeg(args: string[]): Promise<void> {
+  private async executeFfmpeg(args: string[]): Promise<void> {
+    const guardedArgs = await guardFfmpegArgs(args);
     return new Promise((resolve, reject) => {
-      const proc = spawn(ffmpegPath || '', args);
+      const proc = spawn(ffmpegPath || '', guardedArgs);
       proc.on('close', (code: unknown) => {
         if (code === 0) {
           resolve();
@@ -46,15 +51,20 @@ export class FilesCaptionsService extends FilesService {
   }
 
   private async probeVideo(filePath: string): Promise<FFprobeData> {
-    const { stdout } = await this.execFileAsync('ffprobe', [
-      '-v',
-      'error',
-      '-print_format',
-      'json',
-      '-show_streams',
-      '-show_format',
-      filePath,
-    ]);
+    const { stdout } = await this.execFileAsync(
+      'ffprobe',
+      await guardFfprobeArgs(
+        [
+          '-v',
+          'error',
+          '-print_format',
+          'json',
+          '-show_streams',
+          '-show_format',
+        ],
+        filePath,
+      ),
+    );
     return JSON.parse(stdout) as FFprobeData;
   }
 

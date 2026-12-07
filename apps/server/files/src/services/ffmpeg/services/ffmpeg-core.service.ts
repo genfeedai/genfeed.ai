@@ -6,6 +6,10 @@ import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { SecurityUtil } from '@files/helpers/utils/security/security.util';
 import { BinaryValidationService } from '@files/services/ffmpeg/config/binary-validation.service';
 import {
+  guardFfmpegArgs,
+  guardFfprobeArgs,
+} from '@files/services/ffmpeg/helpers/ffmpeg-input-guard.helper';
+import {
   FFmpegProgress,
   FFprobeData,
 } from '@files/shared/interfaces/ffmpeg.interfaces';
@@ -102,7 +106,7 @@ export class FFmpegCoreService implements OnModuleInit {
   ): Promise<void> {
     await this.ffmpegSemaphore.acquire();
     try {
-      await this.spawnFFmpeg(args, onProgress);
+      await this.spawnFFmpeg(await guardFfmpegArgs(args), onProgress);
     } finally {
       this.ffmpegSemaphore.release();
     }
@@ -170,7 +174,7 @@ export class FFmpegCoreService implements OnModuleInit {
   ): Promise<{ stdout: string; stderr: string; code: number | null }> {
     await this.ffmpegSemaphore.acquire();
     try {
-      return await this.spawnFFmpegCapture(args);
+      return await this.spawnFFmpegCapture(await guardFfmpegArgs(args));
     } finally {
       this.ffmpegSemaphore.release();
     }
@@ -239,16 +243,13 @@ export class FFmpegCoreService implements OnModuleInit {
     await SecurityUtil.validateFileExists(validatedPath);
     await SecurityUtil.validateFileSize(validatedPath);
 
+    const probeArgs = await guardFfprobeArgs(
+      ['-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams'],
+      inputPath,
+    );
+
     return new Promise((resolve, reject) => {
-      const args = SecurityUtil.sanitizeCommandArgs([
-        '-v',
-        'quiet',
-        '-print_format',
-        'json',
-        '-show_format',
-        '-show_streams',
-        inputPath,
-      ]);
+      const args = SecurityUtil.sanitizeCommandArgs(probeArgs);
 
       this.loggerService.debug(
         `${this.constructorName} executing ffprobe: ${ffprobePath} ${args.join(' ')}`,
