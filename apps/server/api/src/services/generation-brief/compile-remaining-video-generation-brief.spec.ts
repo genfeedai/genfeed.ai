@@ -895,6 +895,63 @@ describe('compileRemainingVideoGenerationBrief', () => {
     ).toThrow('at most 4 image references');
   });
 
+  it.each([
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+  ])(
+    'keeps a subject image out of the start frame when %s gets a reference video',
+    (modelKey) => {
+      const brief = videoGenerationBriefSchema.parse({
+        constraints: [],
+        fidelityMode: 'guided',
+        intent: { objective: 'the player returns a lob' },
+        mediaKind: 'video',
+        output: { aspectRatio: '9:16', durationSeconds: 5 },
+        references: [
+          { assetId: 'character-sheet', role: 'subject' },
+          { assetId: 'previs-clip', role: 'reference_video' },
+        ],
+        version: 1,
+      });
+
+      const result = compileRemainingVideoGenerationBrief({
+        brief,
+        family: familyFor(modelKey),
+        modelKey,
+      });
+
+      expect(result.dispatch).not.toHaveProperty('start_image');
+      expect(result.dispatch.reference_images).toEqual(['character-sheet']);
+      expect(result.dispatch.reference_videos).toEqual(['previs-clip']);
+    },
+  );
+
+  it('keeps an explicit first frame as the Kling 4.0 start image beside a reference video', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'the player returns a lob' },
+      mediaKind: 'video',
+      output: { aspectRatio: '9:16', durationSeconds: 5 },
+      references: [
+        { assetId: 'opening-frame', role: 'first_frame' },
+        { assetId: 'character-sheet', role: 'subject' },
+        { assetId: 'previs-clip', role: 'reference_video' },
+      ],
+      version: 1,
+    });
+
+    const result = compileRemainingVideoGenerationBrief({
+      brief,
+      family: familyFor(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4),
+      modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    });
+
+    expect(result.dispatch.start_image).toBe('opening-frame');
+    expect(result.dispatch.reference_images).toEqual(['character-sheet']);
+    expect(result.dispatch.reference_videos).toEqual(['previs-clip']);
+  });
+
   it('compiles only fal-published Gemini Omni Flash fields', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],

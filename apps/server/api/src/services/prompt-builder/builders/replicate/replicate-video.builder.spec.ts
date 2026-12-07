@@ -928,6 +928,18 @@ describe('ReplicateVideoBuilder', () => {
       expect(result.reference_images).toHaveLength(8);
     });
 
+    it('passes one reference video as reference_videos', () => {
+      const result = builder.buildPrompt(
+        MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+        { ...baseParams, video: 'https://cdn.example.com/previs.mp4' },
+        'A product turntable',
+      );
+
+      expect(result).toMatchObject({
+        reference_videos: ['https://cdn.example.com/previs.mp4'],
+      });
+    });
+
     it('keeps duration inside the 3 to 30 second range', () => {
       const build = (duration: number) =>
         builder.buildPrompt(
@@ -999,6 +1011,18 @@ describe('ReplicateVideoBuilder', () => {
       ) as { reference_images?: string[] };
 
       expect(result.reference_images).toHaveLength(9);
+    });
+
+    it('passes one reference video as reference_videos', () => {
+      const result = builder.buildPrompt(
+        MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+        { ...baseParams, video: 'https://cdn.example.com/previs.mp4' },
+        'A product turntable',
+      );
+
+      expect(result).toMatchObject({
+        reference_videos: ['https://cdn.example.com/previs.mp4'],
+      });
     });
 
     it('keeps duration inside the 3 to 20 second range', () => {
