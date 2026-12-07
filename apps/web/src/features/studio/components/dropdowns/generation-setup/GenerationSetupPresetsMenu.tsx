@@ -41,10 +41,9 @@ export default function GenerationSetupPresetsMenu({
   return (
     <>
       {/* The shared label, inset like the rows (mx-1 px-3) so the title lines up with them. */}
-      <DropdownMenuLabel className="flex items-center justify-between gap-2">
-        <span>{translate('presets')}</span>
+      <div className="flex items-center justify-between gap-2 pr-4">
+        <DropdownMenuLabel>{translate('presets')}</DropdownMenuLabel>
         <Button
-          className="-mr-1 tracking-normal"
           label={translate('promptGallery')}
           onClick={() => {
             onDone();
@@ -55,7 +54,7 @@ export default function GenerationSetupPresetsMenu({
           variant={ButtonVariant.LINK}
           withWrapper={false}
         />
-      </DropdownMenuLabel>
+      </div>
       <DropdownMenuSeparator />
       {hasPin ? (
         <DropdownMenuItem

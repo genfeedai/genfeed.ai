@@ -89,23 +89,27 @@ export default function PromptGalleryDetail({
               {outputs.map((example, index) => (
                 <Button
                   ariaLabel={example.alt}
-                  className={cn(
-                    'relative aspect-square h-auto overflow-hidden rounded-md p-0',
-                    index === outputIndex && 'ring-2 ring-primary',
-                  )}
                   aria-pressed={index === outputIndex}
+                  className="aspect-square h-auto w-full p-0"
                   key={example.url}
                   onClick={() => setOutputIndex(index)}
                   variant={ButtonVariant.UNSTYLED}
                 >
-                  <Image
-                    alt=""
-                    className="object-cover"
-                    fill
-                    sizes="12vw"
-                    src={example.posterUrl ?? example.url}
-                    unoptimized
-                  />
+                  <span
+                    className={cn(
+                      'relative block size-full overflow-hidden rounded-md',
+                      index === outputIndex && 'ring-2 ring-primary',
+                    )}
+                  >
+                    <Image
+                      alt=""
+                      className="object-cover"
+                      fill
+                      sizes="12vw"
+                      src={example.posterUrl ?? example.url}
+                      unoptimized
+                    />
+                  </span>
                 </Button>
               ))}
             </div>
