@@ -4,6 +4,7 @@ import { FreeTrialService } from '@api/collections/credits/services/free-trial.s
 import { isFreeTrialEnforced } from '@api/collections/credits/services/free-trial-state.util';
 import {
   type GrantEligibilityOptions,
+  type SignupGrantEligibility,
   SignupGrantEligibilityService,
 } from '@api/collections/credits/services/signup-grant-eligibility.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
@@ -39,6 +40,14 @@ const REWARD_EXPIRY_MS = 365 * 24 * 60 * 60 * 1000;
 const WELCOME_CAMPAIGN = 'onboarding-signup-gift';
 const TRIAL_CAMPAIGN = 'onboarding-trial';
 const ANSWER_CAMPAIGN = 'onboarding-answer';
+const JOURNEY_CAMPAIGN = 'onboarding-journey';
+
+const ALREADY_ELIGIBLE: SignupGrantEligibility = {
+  cardKey: null,
+  emailKey: null,
+  ipKey: null,
+  isEligible: true,
+};
 
 const trialIdempotencyKey = (userId: string): string =>
   `onboarding:trial:${userId}`;
@@ -320,6 +329,14 @@ export class OnboardingCreditGrantsService {
         settings.onboardingJourneyMissions as unknown as IOnboardingJourneyMissionState[],
       );
       const additions = [];
+      // The journey rewards are free credits like the signup gift, so the
+      // first one is paid only to an account that passes the same check. A
+      // mission completed before that stays completed and is paid by a later
+      // call once the account qualifies (a verified mailbox, for instance).
+      let eligibility: SignupGrantEligibility | null | undefined =
+        missions.some((mission) => mission.rewardClaimed)
+          ? ALREADY_ELIGIBLE
+          : undefined;
       for (const mission of missions) {
         if (completedIds.includes(mission.id)) {
           mission.isCompleted = true;
@@ -331,6 +348,13 @@ export class OnboardingCreditGrantsService {
           continue;
         }
         if (!mission.isCompleted || mission.rewardClaimed) continue;
+        eligibility ??= await this.evaluateJourneyEligibility(
+          tx,
+          organizationId,
+        );
+        if (!eligibility?.isEligible) continue;
+        const grantKeys = eligibility;
+        eligibility = ALREADY_ELIGIBLE;
         const result =
           await this.creditsUtilsService.addPromotionalCreditsInTransaction(
             {
@@ -338,16 +362,22 @@ export class OnboardingCreditGrantsService {
               description: `Onboarding journey reward: ${mission.id}`,
               expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
               organizationId,
-              source: 'onboarding-journey',
+              source: JOURNEY_CAMPAIGN,
               options: {
                 actorUserId,
                 idempotencyKey: `onboarding:mission:${organizationId}:${mission.id}`,
                 referenceId: mission.id,
-                referenceType: 'onboarding-journey',
+                referenceType: JOURNEY_CAMPAIGN,
                 metadata: {
                   kind: 'promotional',
-                  campaign: 'onboarding-journey',
+                  campaign: JOURNEY_CAMPAIGN,
                   missionId: mission.id,
+                  // Only the first reward carries the mailbox and IP keys, so
+                  // the per-address cap counts accounts, not missions.
+                  ...(grantKeys.emailKey
+                    ? { emailKey: grantKeys.emailKey }
+                    : {}),
+                  ...(grantKeys.ipKey ? { ipKey: grantKeys.ipKey } : {}),
                 },
               },
             },
@@ -449,6 +479,26 @@ export class OnboardingCreditGrantsService {
         addition.result,
       );
     return additions.map((addition) => addition.fieldId);
+  }
+
+  /**
+   * Whether the organization's owner may collect free credits. Null when the
+   * organization has no owner to judge.
+   */
+  private async evaluateJourneyEligibility(
+    tx: PrismaTransactionClient,
+    organizationId: string,
+  ): Promise<SignupGrantEligibility | null> {
+    if (!this.signupGrantEligibility) return ALREADY_ELIGIBLE;
+    const owner = await tx.organization.findFirst({
+      where: { id: organizationId, isDeleted: false },
+      select: { userId: true },
+    });
+    if (!owner?.userId) return null;
+    return await this.signupGrantEligibility.evaluate(tx, {
+      source: JOURNEY_CAMPAIGN,
+      userId: owner.userId,
+    });
   }
 
   private async findTrialGrant(tx: PrismaTransactionClient, userId: string) {
