@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { IsArray, IsOptional, IsString } from 'class-validator';
 
 /**
@@ -11,7 +12,7 @@ export class PreviewReleasePolicyDto {
   action?: string;
 
   @IsOptional()
-  @IsString()
+  @IsEntityId()
   releaseId?: string;
 
   @IsOptional()

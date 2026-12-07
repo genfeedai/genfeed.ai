@@ -288,4 +288,36 @@ describe('PostGroupPolicyPreviewService.previewRelease', () => {
       targetExecutionState: { notIn: ['publishing', 'published'] },
     });
   });
+
+  it('previews nothing for the release of another organization', async () => {
+    const rows = [
+      { groupId: 'release-1', id: 'post-1', organizationId: 'org-2' },
+    ];
+    const asked: unknown[][] = [];
+    const prisma = {
+      // Answers the way the database does: only rows of the organization
+      // named in the query's where.
+      post: {
+        findMany: async (query: { where: { organizationId: string } }) =>
+          rows
+            .filter((row) => row.organizationId === query.where.organizationId)
+            .map((row) => ({ id: row.id, platform: 'linkedin' })),
+      },
+    };
+    const service = new PostGroupPolicyPreviewService(prisma as never, {
+      previewViolationsForPost: async (...args: unknown[]) => {
+        asked.push(args);
+        return [REVIEW];
+      },
+      previewViolationsForText: async () => [],
+    });
+
+    await expect(
+      service.previewRelease('org-1', 'release-1', 'publish-now'),
+    ).resolves.toEqual([]);
+    await expect(
+      service.previewRelease('org-2', 'release-1', 'publish-now'),
+    ).resolves.toHaveLength(1);
+    expect(asked).toEqual([['org-2', 'post-1', expect.any(Date)]]);
+  });
 });
