@@ -27,6 +27,8 @@ export const POLICY_PREVIEW_ACTIONS = [
   'resume',
 ] as const;
 
+const MAX_RELEASE_TARGETS = 100;
+
 export type ReleasePolicyAction = (typeof POLICY_PREVIEW_ACTIONS)[number];
 
 type PreviewHold = Pick<
@@ -168,6 +170,8 @@ export class PostGroupPolicyPreviewService {
     const posts = await this.prisma.post.findMany({
       orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
       select: { id: true, platform: true },
+      // A release targets a handful of channels; this is a ceiling, not a page.
+      take: MAX_RELEASE_TARGETS,
       where: scopedWhere(organizationId, {
         credentialId: { not: null },
         // A release id, or the id of a post that has no release yet.

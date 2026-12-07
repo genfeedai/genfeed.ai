@@ -1,6 +1,9 @@
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { SchedulerClient } from '@mcp/services/client/scheduler.client';
-import type { McpPolicyPreview } from '@mcp/tools/mcp-tool-error';
+import {
+  confirmationRequiredToolResult,
+  type McpPolicyPreview,
+} from '@mcp/tools/mcp-tool-error';
 
 const CONTROL_TOOL_NAME = 'control_scheduled_release';
 const RELEASE_TOOL_NAME = 'create_scheduled_release';
@@ -8,6 +11,8 @@ const RELEASE_TOOL_NAME = 'create_scheduled_release';
 type PreviewClient = {
   scheduler: Pick<SchedulerClient, 'previewReleasePolicyHolds'>;
 };
+
+type PreviewLogger = { warn(message: string, error?: unknown): void };
 
 function readTitle(release: unknown): string | null {
   return isRecord(release) && typeof release.title === 'string'
@@ -26,7 +31,7 @@ export async function previewPolicyHolds(
   client: PreviewClient,
   name: string,
   args: Record<string, unknown> | undefined,
-  logger: { warn(message: string, error?: unknown): void },
+  logger: PreviewLogger,
 ): Promise<McpPolicyPreview | undefined> {
   try {
     if (name === RELEASE_TOOL_NAME) {
@@ -64,4 +69,22 @@ export async function previewPolicyHolds(
     logger.warn('Could not preview the brand Policy holds', error);
     return { kind: 'unavailable' };
   }
+}
+
+/**
+ * The answer to a publishing call that is not confirmed yet. The person's yes
+ * clears a review-type Policy hold, so it names the holds up front instead of
+ * releasing them unseen.
+ */
+export async function unconfirmedResult(
+  context: { client: PreviewClient; logger: PreviewLogger },
+  name: string,
+  args: Record<string, unknown> | undefined,
+  invalid: Parameters<typeof confirmationRequiredToolResult>[1],
+) {
+  return confirmationRequiredToolResult(
+    name,
+    invalid,
+    await previewPolicyHolds(context.client, name, args, context.logger),
+  );
 }

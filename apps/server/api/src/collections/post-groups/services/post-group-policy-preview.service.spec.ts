@@ -1,6 +1,6 @@
 import { PostGroupPolicyPreviewService } from '@api/collections/post-groups/services/post-group-policy-preview.service';
 import type { IBrandPolicyViolation } from '@genfeedai/contracts/interfaces';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const NOW = new Date('2026-12-07T09:00:00.000Z');
 
@@ -21,26 +21,44 @@ function build(
     violations?: IBrandPolicyViolation[];
   } = {},
 ) {
+  // Fakes that record each request, so a test reads back what was asked.
+  const queries = {
+    credential: [] as unknown[],
+    ingredient: [] as unknown[],
+    post: [] as unknown[],
+  };
+  const asked = {
+    forPost: [] as unknown[][],
+    forText: [] as unknown[],
+  };
+  const answer = (kind: keyof typeof queries, rows: unknown[]) => ({
+    findMany: async (query: unknown) => {
+      queries[kind].push(query);
+      return rows;
+    },
+  });
   const prisma = {
-    credential: {
-      findMany: vi
-        .fn()
-        .mockResolvedValue(
-          input.credentials ?? [{ brandId: 'brand-1', id: 'cred-1' }],
-        ),
-    },
-    ingredient: {
-      findMany: vi.fn().mockResolvedValue(input.ingredients ?? []),
-    },
-    post: { findMany: vi.fn().mockResolvedValue(input.posts ?? []) },
+    credential: answer(
+      'credential',
+      input.credentials ?? [{ brandId: 'brand-1', id: 'cred-1' }],
+    ),
+    ingredient: answer('ingredient', input.ingredients ?? []),
+    post: answer('post', input.posts ?? []),
   };
   const hold = {
-    previewViolationsForPost: vi.fn().mockResolvedValue(input.violations ?? []),
-    previewViolationsForText: vi.fn().mockResolvedValue(input.violations ?? []),
+    previewViolationsForPost: async (...args: unknown[]) => {
+      asked.forPost.push(args);
+      return input.violations ?? [];
+    },
+    previewViolationsForText: async (facts: unknown) => {
+      asked.forText.push(facts);
+      return input.violations ?? [];
+    },
   };
   return {
-    hold,
+    asked,
     prisma,
+    queries,
     service: new PostGroupPolicyPreviewService(prisma as never, hold),
   };
 }
@@ -80,7 +98,7 @@ describe('PostGroupPolicyPreviewService.previewReleases', () => {
   });
 
   it('judges the text a channel publishes, at its own time, for the brand of its account', async () => {
-    const { hold, service } = build({
+    const { asked, service } = build({
       credentials: [{ brandId: 'brand-9', id: 'cred-1' }],
     });
 
@@ -102,18 +120,20 @@ describe('PostGroupPolicyPreviewService.previewReleases', () => {
       NOW,
     );
 
-    expect(hold.previewViolationsForText).toHaveBeenCalledWith({
-      brandId: 'brand-9',
-      format: 'text',
-      organizationId: 'org-1',
-      platform: 'twitter',
-      publishAt: new Date('2026-12-11T08:00:00.000Z'),
-      text: 'Channel caption',
-    });
+    expect(asked.forText).toEqual([
+      {
+        brandId: 'brand-9',
+        format: 'text',
+        organizationId: 'org-1',
+        platform: 'twitter',
+        publishAt: new Date('2026-12-11T08:00:00.000Z'),
+        text: 'Channel caption',
+      },
+    ]);
   });
 
   it('reads the release brand over its account brand, and the release text without a caption', async () => {
-    const { hold, service } = build();
+    const { asked, service } = build();
 
     await service.previewReleases(
       'org-1',
@@ -121,17 +141,17 @@ describe('PostGroupPolicyPreviewService.previewReleases', () => {
       NOW,
     );
 
-    expect(hold.previewViolationsForText).toHaveBeenCalledWith(
+    expect(asked.forText).toEqual([
       expect.objectContaining({
         brandId: 'brand-2',
         publishAt: new Date(release.scheduledDate),
         text: 'Launch day',
       }),
-    );
+    ]);
   });
 
   it('treats a release with a video among its media as a video', async () => {
-    const { hold, service } = build({
+    const { asked, service } = build({
       ingredients: [
         { category: 'IMAGE', id: 'asset-1' },
         { category: 'VIDEO', id: 'asset-2' },
@@ -149,13 +169,13 @@ describe('PostGroupPolicyPreviewService.previewReleases', () => {
       NOW,
     );
 
-    expect(hold.previewViolationsForText).toHaveBeenCalledWith(
+    expect(asked.forText).toEqual([
       expect.objectContaining({ format: 'video' }),
-    );
+    ]);
   });
 
   it('scopes the credential and media lookups to the organization', async () => {
-    const { prisma, service } = build({
+    const { queries, service } = build({
       ingredients: [{ category: 'IMAGE', id: 'asset-1' }],
     });
 
@@ -165,35 +185,32 @@ describe('PostGroupPolicyPreviewService.previewReleases', () => {
       NOW,
     );
 
-    expect(prisma.credential.findMany).toHaveBeenCalledWith(
+    const scoped = [
       expect.objectContaining({
         where: expect.objectContaining({ organizationId: 'org-1' }),
       }),
-    );
-    expect(prisma.ingredient.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ organizationId: 'org-1' }),
-      }),
-    );
+    ];
+    expect(queries.credential).toEqual(scoped);
+    expect(queries.ingredient).toEqual(scoped);
   });
 
   it('skips an undated draft, which publishes nothing', async () => {
-    const { hold, service } = build({ violations: [REVIEW] });
+    const { asked, service } = build({ violations: [REVIEW] });
     const { scheduledDate: _scheduledDate, ...draft } = release;
 
     await expect(
       service.previewReleases('org-1', [draft], NOW),
     ).resolves.toEqual([]);
-    expect(hold.previewViolationsForText).not.toHaveBeenCalled();
+    expect(asked.forText).toEqual([]);
   });
 
   it('skips a release whose brand cannot be told', async () => {
-    const { hold, service } = build({ credentials: [] });
+    const { asked, service } = build({ credentials: [] });
 
     await expect(
       service.previewReleases('org-1', [release], NOW),
     ).resolves.toEqual([]);
-    expect(hold.previewViolationsForText).not.toHaveBeenCalled();
+    expect(asked.forText).toEqual([]);
   });
 });
 
@@ -204,7 +221,7 @@ describe('PostGroupPolicyPreviewService.previewRelease', () => {
   ];
 
   it('previews publish-now as a post going out now, one entry per channel', async () => {
-    const { hold, service } = build({ posts, violations: [REVIEW] });
+    const { asked, service } = build({ posts, violations: [REVIEW] });
 
     const holds = await service.previewRelease(
       'org-1',
@@ -214,7 +231,7 @@ describe('PostGroupPolicyPreviewService.previewRelease', () => {
       NOW,
     );
 
-    expect(hold.previewViolationsForPost.mock.calls).toEqual([
+    expect(asked.forPost).toEqual([
       ['org-1', 'post-1', NOW],
       ['org-1', 'post-2', NOW],
     ]);
@@ -226,7 +243,7 @@ describe('PostGroupPolicyPreviewService.previewRelease', () => {
   });
 
   it('previews a dated reopen at the date it would be scheduled for', async () => {
-    const { hold, service } = build({ posts });
+    const { asked, service } = build({ posts });
 
     await service.previewRelease(
       'org-1',
@@ -236,15 +253,15 @@ describe('PostGroupPolicyPreviewService.previewRelease', () => {
       NOW,
     );
 
-    expect(hold.previewViolationsForPost).toHaveBeenCalledWith(
+    expect(asked.forPost[0]).toEqual([
       'org-1',
       'post-1',
       new Date('2026-12-20T10:00:00.000Z'),
-    );
+    ]);
   });
 
   it('keeps a resumed post at its own time', async () => {
-    const { hold, service } = build({ posts });
+    const { asked, service } = build({ posts });
 
     await service.previewRelease(
       'org-1',
@@ -254,19 +271,15 @@ describe('PostGroupPolicyPreviewService.previewRelease', () => {
       NOW,
     );
 
-    expect(hold.previewViolationsForPost).toHaveBeenCalledWith(
-      'org-1',
-      'post-1',
-      undefined,
-    );
+    expect(asked.forPost[0]).toEqual(['org-1', 'post-1', undefined]);
   });
 
   it('looks only at this organization’s unsent channel posts of the release', async () => {
-    const { prisma, service } = build({ posts });
+    const { queries, service } = build({ posts });
 
     await service.previewRelease('org-1', 'release-1', 'resume');
 
-    const [query] = prisma.post.findMany.mock.calls[0] ?? [];
+    const [query] = queries.post;
     const where = (query as { where: Record<string, unknown> }).where;
     expect(where).toMatchObject({
       OR: [{ groupId: 'release-1' }, { id: 'release-1' }],

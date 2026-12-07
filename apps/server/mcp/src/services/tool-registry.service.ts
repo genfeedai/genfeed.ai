@@ -70,7 +70,7 @@ import { unavailableInConnectorMessage } from '@mcp/services/mcp-connector-messa
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
-import { previewPolicyHolds } from '@mcp/services/mcp-policy-preview.util';
+import { unconfirmedResult } from '@mcp/services/mcp-policy-preview.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import {
   agentGuideResource,
@@ -116,7 +116,6 @@ import {
 import { CONTENT_TOOL_NAMES, handleContentTool } from '@mcp/tools/content.tool';
 import { handleGoogleAdsTool } from '@mcp/tools/google-ads.tool';
 import {
-  confirmationRequiredToolResult,
   isMcpToolRefusal,
   McpUpstreamError,
   mcpToolErrorResult,
@@ -245,6 +244,12 @@ export class ToolRegistryService implements OnModuleInit {
     // keeps the cards of each agent tool call for them.
     @Optional() private readonly localTurn?: McpLocalTurn,
   ) {}
+
+  /** What a call that still awaits the person's yes reads to say what holds it. */
+  private readonly preview = {
+    client: this.clientService,
+    logger: this.logger,
+  };
 
   /**
    * Every MCP-surfaced tool, unfiltered. Prefer {@link getToolsForRole} for
@@ -405,18 +410,7 @@ export class ToolRegistryService implements OnModuleInit {
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
       if (requiresMcpAgentConfirmation(name, args)) {
         if (args?.confirmed !== true) {
-          // The person's yes clears a review-type Policy hold, so it names the
-          // holds up front instead of releasing them unseen.
-          return confirmationRequiredToolResult(
-            name,
-            prepared.invalid,
-            await previewPolicyHolds(
-              this.clientService,
-              name,
-              args,
-              this.logger,
-            ),
-          );
+          return unconfirmedResult(this.preview, name, args, prepared.invalid);
         }
         const { confirmed: _confirmed, ...confirmedArgs } = args;
         args = confirmedArgs;
