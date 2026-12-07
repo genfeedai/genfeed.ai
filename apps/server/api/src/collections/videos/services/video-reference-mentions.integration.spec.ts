@@ -14,6 +14,7 @@ import { TemplatesService } from '@api/collections/templates/services/templates.
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import { CrunVideoGenerationService } from '@api/collections/videos/services/crun-video-generation.service';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
 import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/higgsfield-video-generation-provider.adapter';
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
@@ -264,6 +265,10 @@ async function fixture(preparedText: string) {
       },
       {
         provide: KieVideoGenerationProviderAdapter,
+        useValue: unavailableProvider,
+      },
+      {
+        provide: FliqVideoGenerationProviderAdapter,
         useValue: unavailableProvider,
       },
       {

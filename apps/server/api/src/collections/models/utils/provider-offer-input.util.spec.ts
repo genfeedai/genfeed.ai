@@ -1,4 +1,7 @@
 import {
+  FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
+  FLIQ_SEEDANCE_INPUT_SCHEMA,
+  FLIQ_SEEDANCE_MINI_INPUT_SCHEMA,
   KIE_KLING_INPUT_SCHEMA,
   KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
   KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
@@ -468,5 +471,90 @@ describe('kie Seedance 2.0 Fast offer', () => {
     ['a duration kie lacks', { duration: 20 }],
   ])('leaves a request with %s on Replicate', (_name, extra) => {
     expect(map({ ...TEXT, ...extra })).toBeNull();
+  });
+});
+
+describe('Fliq Seedance 2.0 offers', () => {
+  /** What the Replicate builder sends for a plain text request. */
+  const TEXT = {
+    aspect_ratio: '9:16',
+    duration: 6,
+    generate_audio: false,
+    prompt: 'Sunrise',
+    resolution: '480p',
+  };
+  const { aspect_ratio: ratio, ...REST } = TEXT;
+  const OFFERS = [
+    ['dreamina-seedance-2-0-260128', FLIQ_SEEDANCE_INPUT_SCHEMA],
+    ['dreamina-seedance-2-0-fast-260128', FLIQ_SEEDANCE_FAST_INPUT_SCHEMA],
+    ['dreamina-seedance-2-0-mini-260615', FLIQ_SEEDANCE_MINI_INPUT_SCHEMA],
+  ] as const;
+
+  function map(
+    offer: (typeof OFFERS)[number],
+    providerInput: Record<string, unknown>,
+  ) {
+    return mapProviderOfferInput(
+      offer[1],
+      { providerInput },
+      { endpoint: offer[0] },
+    );
+  }
+
+  it.each(OFFERS)('sends a text request to %s with Fliq names', (...offer) => {
+    expect(map(offer, TEXT)).toEqual({ ...REST, ratio });
+  });
+
+  it.each(OFFERS)(
+    'quotes an omitted field at the Replicate default on %s',
+    (...offer) => {
+      expect(map(offer, { prompt: 'Sunrise' })).toEqual({
+        duration: 5,
+        generate_audio: true,
+        prompt: 'Sunrise',
+        ratio: '16:9',
+        resolution: '720p',
+      });
+    },
+  );
+
+  it.each(OFFERS)(
+    'ignores empty frames and reference lists on %s',
+    (...offer) => {
+      expect(
+        map(offer, {
+          ...TEXT,
+          image: '',
+          last_frame: null,
+          reference_audios: [],
+          reference_images: [],
+          reference_videos: [],
+        }),
+      ).toEqual({ ...REST, ratio });
+    },
+  );
+
+  it.each([
+    ['a start frame', { image: 'https://example.com/first.png' }],
+    ['an end frame', { last_frame: 'https://example.com/last.png' }],
+    ['reference images', { reference_images: ['https://example.com/a.png'] }],
+    ['reference videos', { reference_videos: ['https://example.com/a.mp4'] }],
+    ['reference audio', { reference_audios: ['https://example.com/a.mp3'] }],
+    ['a seed', { seed: 7 }],
+    ['an intelligent duration', { duration: -1 }],
+    ['a ratio Fliq lacks', { aspect_ratio: '9:21' }],
+    ['an adaptive ratio', { aspect_ratio: 'adaptive' }],
+    ['a 4k resolution', { resolution: '4k' }],
+  ])('leaves a request with %s on Replicate', (_name, extra) => {
+    for (const offer of OFFERS)
+      expect(map(offer, { ...TEXT, ...extra })).toBeNull();
+  });
+
+  it('leaves 1080p to the offer that prices it', () => {
+    expect(map(OFFERS[0], { ...TEXT, resolution: '1080p' })).toMatchObject({
+      resolution: '1080p',
+    });
+    expect(map(OFFERS[1], { ...TEXT, resolution: '1080p' })).toBeNull();
+    expect(map(OFFERS[2], { ...TEXT, resolution: '1080p' })).toBeNull();
   });
 });

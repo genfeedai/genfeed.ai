@@ -47,6 +47,30 @@ export const MODEL_PROVIDER_ASSOCIATIONS = [
     provider: 'kie',
     endpoint: 'bytedance/seedance-2-fast',
   },
+  // Seedance 2.0, 2.0 Fast and 2.0 Mini on Fliq, reviewed against
+  // letsfliq.com/docs and letsfliq.com/models (2026-12-07). Fliq's list prices
+  // are 12 to 20% under Replicate's, so the cheapest-offer rule routes every
+  // matching request there once the Fliq routing switch is on. The input
+  // adapter offers text-to-video only: frames and reference media (billed per
+  // second of input video), a seed (Fliq has none) and 4K stay on Replicate.
+  {
+    modelKey: 'bytedance/seedance-2.0',
+    executionModelKey: 'fliq/seedance-2-0',
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-0-260128',
+  },
+  {
+    modelKey: 'bytedance/seedance-2.0-fast',
+    executionModelKey: 'fliq/seedance-2-0-fast',
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-0-fast-260128',
+  },
+  {
+    modelKey: 'bytedance/seedance-2.0-mini',
+    executionModelKey: 'fliq/seedance-2-0-mini',
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-0-mini-260615',
+  },
   // Kling 3.0 on fal: one endpoint per tier (Replicate's `mode`) and per text
   // or image start, reviewed against fal's OpenAPI and Replicate's schema
   // (2026-11-04). The input adapter refuses an offer whose tier or start does

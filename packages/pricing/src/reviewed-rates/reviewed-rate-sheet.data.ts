@@ -157,6 +157,88 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
   },
   {
+    // fliq model page (read 2026-12-07), per second without video input, at
+    // the pay-as-you-go list price (plans are 10% and 20% off). fliq says its
+    // per-second prices are estimates because billing follows the tokens the
+    // API reports; the generation margin covers that gap. Reference video is
+    // billed at a different "with video input" price, so the offer adapter
+    // refuses it. 4K is not priced because it is not offered: fliq's docs do
+    // not spell the 4K resolution value.
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-0-260128',
+    sourceUrl: 'https://letsfliq.com/models/seedance-2.0',
+    verifiedAt: '2026-12-07',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.0703,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1512,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.3742,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+  },
+  {
+    // fliq model page (read 2026-12-07), per second without video input.
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-0-fast-260128',
+    sourceUrl: 'https://letsfliq.com/models/seedance-2.0-fast',
+    verifiedAt: '2026-12-07',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.0562,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.121,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+  },
+  {
+    // fliq model page (read 2026-12-07), per second without video input.
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-0-mini-260615',
+    sourceUrl: 'https://letsfliq.com/models/seedance-2.0-mini',
+    verifiedAt: '2026-12-07',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.0352,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.0756,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+  },
+  {
     // Higgsfield publishes no price page. These rates are the account's own
     // `POST /estimate/<endpoint>` answers (2026-11-15): per second of source
     // video, rounded up to a whole second, by output resolution.
