@@ -71,6 +71,7 @@ export interface FaqTokens {
   agentNames: string;
   apiRateLimit: string;
   enterprise: string;
+  generationMarkup: string;
   imageMaxCredits: string;
   imageMinCredits: string;
   payg: string;

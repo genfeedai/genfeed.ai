@@ -148,7 +148,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
         'Voiceover',
         'Article / SEO post',
       ],
-      note: 'Image prices are for FLUX.3. Other models are priced per model, and Studio shows the exact credits before you run.',
+      note: `Image prices are for FLUX.3. Other models are priced per model at the provider's price plus ${t.generationMarkupPercent}%, and Studio shows the exact credits before you run.`,
       perMinute: '/min',
       title: 'What output costs',
     },

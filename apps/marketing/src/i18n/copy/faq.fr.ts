@@ -141,7 +141,7 @@ export const buildFaqCategoriesFr: FaqCategoriesBuilder = (t) => ({
         question: 'Existe-t-il une offre gratuite ?',
       },
       {
-        answer: `Une image FLUX.3 coûte de ${t.imageMinCredits} à ${t.imageMaxCredits} crédits en 1K à 2K, un reel de 8 secondes 600 crédits (6,00 $), une voix off 17 crédits par minute et un article 25 crédits. Les autres modèles sont tarifés par modèle. Chaque tâche affiche son prix avant son lancement, et vous pouvez recharger le montant de votre choix à partir de ${t.paygMinPurchase}.`,
+        answer: `Une image FLUX.3 coûte de ${t.imageMinCredits} à ${t.imageMaxCredits} crédits en 1K à 2K, un reel de 8 secondes 600 crédits (6,00 $), une voix off 17 crédits par minute et un article 25 crédits. Les autres modèles sont tarifés par modèle au prix du fournisseur plus ${t.generationMarkup} %. Chaque tâche affiche son prix avant son lancement, et vous pouvez recharger le montant de votre choix à partir de ${t.paygMinPurchase}.`,
         question: 'Combien coûte une production ?',
       },
       {

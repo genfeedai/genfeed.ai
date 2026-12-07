@@ -13,6 +13,8 @@ export type ScanLimitToken = {
 export interface PricingTokens {
   /** Number formatted for the page language. */
   fmt: (value: number) => string;
+  /** Markup on provider price that generation is billed at, in percent. */
+  generationMarkupPercent: number;
   /** Dollar amount formatted for the page language. */
   usd: (value: number) => string;
   apiRateFree: number;

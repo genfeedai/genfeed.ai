@@ -141,7 +141,7 @@ export const buildFaqCategoriesDe: FaqCategoriesBuilder = (t) => ({
         question: 'Gibt es eine kostenlose Option?',
       },
       {
-        answer: `Ein FLUX.3-Bild kostet ${t.imageMinCredits} bis ${t.imageMaxCredits} Credits bei 1K bis 2K, ein 8-Sekunden-Reel 600 Credits ($6,00), eine Sprachaufnahme 17 Credits pro Minute und ein Artikel 25 Credits. Andere Modelle werden je Modell berechnet. Jeder Auftrag zeigt seinen Preis vor dem Start, und Sie können jeden Betrag ab ${t.paygMinPurchase} aufladen.`,
+        answer: `Ein FLUX.3-Bild kostet ${t.imageMinCredits} bis ${t.imageMaxCredits} Credits bei 1K bis 2K, ein 8-Sekunden-Reel 600 Credits ($6,00), eine Sprachaufnahme 17 Credits pro Minute und ein Artikel 25 Credits. Andere Modelle werden je Modell zum Preis des Anbieters plus ${t.generationMarkup} % berechnet. Jeder Auftrag zeigt seinen Preis vor dem Start, und Sie können jeden Betrag ab ${t.paygMinPurchase} aufladen.`,
         question: 'Was kosten die Ergebnisse?',
       },
       {

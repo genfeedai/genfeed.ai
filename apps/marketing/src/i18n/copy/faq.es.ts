@@ -140,7 +140,7 @@ export const buildFaqCategoriesEs: FaqCategoriesBuilder = (t) => ({
         question: '¿Hay una opción gratuita?',
       },
       {
-        answer: `Una imagen FLUX.3 cuesta de ${t.imageMinCredits} a ${t.imageMaxCredits} créditos en 1K a 2K, un reel de 8 segundos 600 créditos ($6,00), una locución 17 créditos por minuto y un artículo 25 créditos. Los demás modelos se tarifican por modelo. Cada trabajo muestra su precio antes de ejecutarse, y puedes recargar cualquier importe desde ${t.paygMinPurchase}.`,
+        answer: `Una imagen FLUX.3 cuesta de ${t.imageMinCredits} a ${t.imageMaxCredits} créditos en 1K a 2K, un reel de 8 segundos 600 créditos ($6,00), una locución 17 créditos por minuto y un artículo 25 créditos. Los demás modelos se tarifican por modelo al precio del proveedor más un ${t.generationMarkup} %. Cada trabajo muestra su precio antes de ejecutarse, y puedes recargar cualquier importe desde ${t.paygMinPurchase}.`,
         question: '¿Cuánto cuestan los resultados?',
       },
       {

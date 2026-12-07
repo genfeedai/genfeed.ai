@@ -1,9 +1,11 @@
 import { agentClients } from '@data/agent-clients.data';
 import { FAQ_CATEGORIES } from '@data/faq.data';
 import {
+  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   FREE_API_RATE_LIMIT,
   getPlanByTier,
   IMAGE_CREDIT_COSTS,
+  multiplierToMarkupPercent,
   PAYG_MIN_PURCHASE_USD,
   PLAN_COPY,
 } from '@genfeedai/pricing';
@@ -93,6 +95,7 @@ function buildTokens(locale: TranslatedLocale): FaqTokens {
     agentNames: agentClients.map((client) => client.name).join(', '),
     apiRateLimit: number.format(FREE_API_RATE_LIMIT),
     enterprise: PLAN_COPY.enterprise.name,
+    generationMarkup: `${multiplierToMarkupPercent(DEFAULT_GENERATION_MARGIN_MULTIPLIER)}`,
     imageMaxCredits: number.format(IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits),
     imageMinCredits: number.format(IMAGE_CREDIT_COSTS.image1kTo2k.minCredits),
     payg: PAYG_NAMES[locale],
