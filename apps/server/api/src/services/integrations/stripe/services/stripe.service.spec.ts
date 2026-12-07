@@ -263,7 +263,7 @@ describe('StripeService', () => {
       );
     });
 
-    it('does not apply discounts/coupons, uses allow_promotion_codes', async () => {
+    it('opens no promotion codes and applies no discounts on a credit top-up', async () => {
       const createSpy = vi
         .spyOn(service.stripe.checkout.sessions, 'create')
         .mockResolvedValue(checkoutSessionResponse('sess'));
@@ -276,7 +276,7 @@ describe('StripeService', () => {
       );
 
       const callArg = createSpy.mock.calls[0][0];
-      expect(callArg?.allow_promotion_codes).toBe(true);
+      expect(callArg).not.toHaveProperty('allow_promotion_codes');
       expect(callArg).not.toHaveProperty('discounts');
     });
   });

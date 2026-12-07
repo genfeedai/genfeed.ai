@@ -4,6 +4,7 @@ import {
   type RateLimitOptions,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { DEFAULT_AUTHENTICATED_RATE_LIMITS } from '@api/shared/guards/rate-limit/rate-limit-defaults';
+import { markSecurityEvent } from '@libs/logger/wide-event/wide-event.security';
 import {
   CanActivate,
   ExecutionContext,
@@ -128,6 +129,7 @@ export class RateLimitGuard implements CanActivate {
     }
 
     if (currentCount > limit) {
+      markSecurityEvent('rate_limited');
       response.setHeader('Retry-After', Math.ceil(windowMs / 1000));
 
       throw new HttpException(

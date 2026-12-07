@@ -4,6 +4,7 @@ import {
   resolveAdminClientIp,
 } from '@api/helpers/utils/admin-ip-allowlist/admin-ip-allowlist.util';
 import { LoggerService } from '@libs/logger/logger.service';
+import { markSecurityEvent } from '@libs/logger/wide-event/wide-event.security';
 import {
   CanActivate,
   ExecutionContext,
@@ -23,6 +24,7 @@ export class IpWhitelistGuard implements CanActivate {
       return true;
     }
 
+    markSecurityEvent('admin_access_refused');
     const clientIp = resolveAdminClientIp(request);
     this.loggerService.warn(
       getAdminAllowedIps().length === 0

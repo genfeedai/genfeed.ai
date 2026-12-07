@@ -191,9 +191,9 @@ describe('PricingContent', () => {
     expect(
       pro.getByText('Watched competitors rescanned for you'),
     ).toBeInTheDocument();
-    expect(pro.getByText('4,900 credits included')).toBeInTheDocument();
+    expect(pro.getByText('2,200 credits included')).toBeInTheDocument();
     expect(pro.getAllByRole('listitem')[0]).toHaveTextContent(
-      '4,900 credits included',
+      '2,200 credits included',
     );
     expect(pro.getByText('Bring your own key')).toBeInTheDocument();
   });
@@ -209,7 +209,7 @@ describe('PricingContent', () => {
     [
       'Pro',
       [
-        '4,900 credits included',
+        '2,200 credits included',
         'Trend scans in your niche: 5 a day',
         'Competitor ad scans: 5 a day',
         'Watched competitors rescanned for you',
@@ -223,7 +223,7 @@ describe('PricingContent', () => {
     [
       'Scale',
       [
-        '70,000 credits included',
+        '31,500 credits included',
         'Trend scans and competitor ad scans: 25 a day each',
         'Everything else in Pro',
         'Unlimited seats and client workspaces',
@@ -387,8 +387,8 @@ describe('PricingContent', () => {
       render(<PricingContent />);
 
       expect(screen.getByText('$999')).toBeInTheDocument();
-      expect(screen.getByText('70,000 credits included')).toBeInTheDocument();
-      expect(screen.getByText('4,900 credits included')).toBeInTheDocument();
+      expect(screen.getByText('31,500 credits included')).toBeInTheDocument();
+      expect(screen.getByText('2,200 credits included')).toBeInTheDocument();
     });
   });
 
@@ -413,7 +413,7 @@ describe('PricingContent', () => {
   it('says nothing but the credit grant under the price', () => {
     // Seats, organizations, and API access are bullets. Repeating any of them
     // here is what made the Scale card read "Unlimited seats" twice.
-    expect(getPriceQualifier(getScalePlan())).toBe('70,000 credits included');
+    expect(getPriceQualifier(getScalePlan())).toBe('31,500 credits included');
     expect(getPriceQualifier(getPlanByTier('payg'))).toBe('No monthly fee');
   });
 
@@ -424,8 +424,8 @@ describe('PricingContent', () => {
 
     expect(AVATAR_CREDIT_COSTS.avatar4s).toEqual({ maxCredits, minCredits });
     expect(row).toHaveTextContent(`${minCredits}–${maxCredits} credits`);
-    // Photo animation to Avatar 6 at 2K: 52–183 credits, not the old 400.
-    expect(row).toHaveTextContent('52–183 credits');
+    // Photo animation to Avatar 6 at 2K: 24–87 credits, not the old 400.
+    expect(row).toHaveTextContent('24–87 credits');
     expect(row).not.toHaveTextContent('400 credits');
   });
 
@@ -437,8 +437,8 @@ describe('PricingContent', () => {
     expect(range).toHaveTextContent(
       `${IMAGE_CREDIT_COSTS.image1kTo2k.minCredits}–${IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits} credits`,
     );
-    expect(range).toHaveTextContent('8–17 credits');
-    expect(fourK).toHaveTextContent('102 credits');
+    expect(range).toHaveTextContent('4–8 credits');
+    expect(fourK).toHaveTextContent('46 credits');
     expect(screen.queryByText(/^50 credits/)).not.toBeInTheDocument();
   });
   it('states how long unposted videos are stored on each plan', () => {

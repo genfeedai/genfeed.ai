@@ -409,6 +409,23 @@ describe('YtDlpService', () => {
       );
     });
 
+    it('lowers the download size limit when the caller asks for one', async () => {
+      const url = 'https://youtube.com/watch?v=test';
+      const outputPath = path.join(FILES_TMP_ROOT, 'nested', 'video.mp4');
+      const mockProcess = useMockProcess(spawnMock);
+      fsMock.existsSync.mockReturnValue(true);
+
+      const promise = service.downloadVideo(url, outputPath, {
+        maxFileSize: '500M',
+      });
+
+      closeProcess(mockProcess, 0);
+
+      await promise;
+      const args = spawnMock.mock.calls[0][1] as string[];
+      expect(args[args.indexOf('--max-filesize') + 1]).toBe('500M');
+    });
+
     it('rejects an output path outside the files temp root before spawning', () => {
       // downloadVideo validates the containment path synchronously before
       // returning a promise, so the guard surfaces as a thrown error rather

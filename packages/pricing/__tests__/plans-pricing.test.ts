@@ -5,6 +5,7 @@ import {
   AVATAR_CREDIT_COSTS,
   applyMargin,
   avatarClipCreditRange,
+  BASE_MARGIN_PERCENT,
   BASE_PROVIDER_COST_FRACTION,
   CREDIT_VALUE_DOLLARS,
   creditPackPrice,
@@ -95,17 +96,15 @@ describe('plan price formatting', () => {
   });
 
   it('formats included credits per tier', () => {
-    expect(formatPlanIncludedCredits('pro')).toBe('4,900 credits');
-    expect(formatPlanIncludedCredits('scale')).toBe('70,000 credits');
+    expect(formatPlanIncludedCredits('pro')).toBe('2,200 credits');
+    expect(formatPlanIncludedCredits('scale')).toBe('31,500 credits');
     expect(formatPlanIncludedCredits('payg')).toBe('');
     expect(formatPlanIncludedCredits('enterprise')).toBe('');
   });
 
   it('builds PLAN_COPY tokens from the same sources', () => {
     expect(PLAN_COPY.scale).toEqual({
-      creditRateAdvantage: '~29%',
-      includedCredits: '70,000 credits',
-      includedCreditsValue: '$700',
+      includedCredits: '31,500 credits',
       monthlyPrice: '$499/month',
       name: 'Scale',
       nameWithPrice: 'Scale ($499/month)',
@@ -114,32 +113,28 @@ describe('plan price formatting', () => {
     expect(PLAN_COPY.enterprise.nameWithPrice).toBe('Enterprise (custom)');
   });
 
-  it('leaves derived credit-rate copy empty for tiers without a priced grant', () => {
-    expect(PLAN_COPY.payg.creditRateAdvantage).toBe('');
-    expect(PLAN_COPY.payg.includedCreditsValue).toBe('');
-    expect(PLAN_COPY.enterprise.creditRateAdvantage).toBe('');
-    expect(PLAN_COPY.enterprise.includedCreditsValue).toBe('');
-  });
-
-  // The bonus and the margin are one dial: margin = 1 - 0.3 * (1 + bonus).
-  // Pro is priced at the PAYG rate (no bonus); only Scale carries a bonus.
+  // The plan keeps its margin when the grant is fully spent: the credits cost
+  // `grant × $0.01 ÷ multiplier` in provider fees against the monthly price.
   it.each([
-    { bonus: 0, margin: 0.7, tier: 'pro' },
-    { bonus: 0.4, margin: 0.58, tier: 'scale' },
+    { margin: 0.7, tier: 'pro' },
+    { margin: 0.58, tier: 'scale' },
   ] as const)(
-    'prices $tier at a $bonus credit bonus over the PAYG rate',
-    ({ bonus, margin, tier }) => {
+    'holds about $margin plan margin on $tier when the grant is spent',
+    ({ margin, tier }) => {
       const { includedCredits, price } = getPlanByTier(tier);
-      const actualBonus =
-        (Number(includedCredits) * CREDIT_VALUE_DOLLARS) / Number(price) - 1;
+      const providerCost =
+        Number(includedCredits) *
+        CREDIT_VALUE_DOLLARS *
+        BASE_PROVIDER_COST_FRACTION;
 
-      expect(actualBonus).toBeCloseTo(bonus, 1);
-      expect(1 - BASE_PROVIDER_COST_FRACTION * (1 + actualBonus)).toBeCloseTo(
-        margin,
-        1,
-      );
+      expect(1 - providerCost / Number(price)).toBeCloseTo(margin, 1);
     },
   );
+
+  it('sells generation at 1.5x provider cost, a 33% margin', () => {
+    expect(DEFAULT_GENERATION_MARGIN_MULTIPLIER).toBe(1.5);
+    expect(BASE_MARGIN_PERCENT).toBe(33);
+  });
 
   it.each([
     { expected: 39, tier: 'pro' },
@@ -214,21 +209,27 @@ describe('applyMargin and runtime margin multiplier (generation)', () => {
     setRuntimeMarginMultiplier(DEFAULT_GENERATION_MARGIN_MULTIPLIER);
   });
 
-  it('applies the default 3.33× multiplier (70% margin) and converts to credits', () => {
-    expect(applyMargin(0.15)).toBe(50);
-    expect(applyMargin(0.5)).toBe(167);
-    expect(applyMargin(0.04)).toBe(14);
+  it('applies the default 1.5× multiplier (33% margin) and converts to credits', () => {
+    expect(applyMargin(0.15)).toBe(23);
+    expect(applyMargin(0.5)).toBe(75);
+    expect(applyMargin(0.04)).toBe(6);
   });
 
-  it('tapers the multiplier on the provider cost above the $0.50 knee', () => {
+  it('applies the 1.5× multiplier to every dollar of cost, taper included', () => {
+    expect(applyMargin(0.4)).toBe(60);
+    expect(applyMargin(0.7)).toBe(105);
+    expect(applyMargin(3.2)).toBe(480);
+  });
+
+  it('tapers an operator multiplier above 2× on the cost above the $0.50 knee', () => {
     // $0.50 sits on the knee, so it still carries the full 3.33×.
-    expect(applyMargin(0.5)).toBe(167);
+    expect(applyMargin(0.5, 3.33)).toBe(167);
     // $0.40 x 3.33 = $1.332 for a premium second of Veo with audio.
-    expect(applyMargin(0.4)).toBe(134);
+    expect(applyMargin(0.4, 3.33)).toBe(134);
     // $3.20 clip: $1.665 on the first $0.50 + $2.70 x 2.0 = $7.065.
-    expect(applyMargin(3.2)).toBe(707);
+    expect(applyMargin(3.2, 3.33)).toBe(707);
     // Exact decimal split: $0.70 -> $1.665 + $0.20 x 2.0 = $2.065, no float drift.
-    expect(applyMargin(0.7)).toBe(207);
+    expect(applyMargin(0.7, 3.33)).toBe(207);
   });
 
   it('never lets the taper raise a multiplier below the taper multiplier', () => {
@@ -236,8 +237,8 @@ describe('applyMargin and runtime margin multiplier (generation)', () => {
     expect(applyMargin(3.2, GENERATION_MARGIN_TAPER_MULTIPLIER)).toBe(640);
   });
 
-  it('keeps a premium clip at roughly 55% margin', () => {
-    const sellUsd = applyMargin(3.2) * CREDIT_VALUE_DOLLARS;
+  it('keeps a premium clip at roughly 55% margin under a 3.33× operator multiplier', () => {
+    const sellUsd = applyMargin(3.2, 3.33) * CREDIT_VALUE_DOLLARS;
     expect(1 - 3.2 / sellUsd).toBeCloseTo(0.55, 1);
   });
 
@@ -251,11 +252,11 @@ describe('applyMargin and runtime margin multiplier (generation)', () => {
     expect(applyMargin(0.0001)).toBe(2);
   });
 
-  it('falls back to the 3.33 default for invalid multipliers', () => {
-    expect(applyMargin(0.15, 0)).toBe(50);
-    expect(applyMargin(0.15, -3)).toBe(50);
-    expect(applyMargin(0.15, Number.NaN)).toBe(50);
-    expect(applyMargin(0.15, Number.POSITIVE_INFINITY)).toBe(50);
+  it('falls back to the 1.5 default for invalid multipliers', () => {
+    expect(applyMargin(0.15, 0)).toBe(23);
+    expect(applyMargin(0.15, -3)).toBe(23);
+    expect(applyMargin(0.15, Number.NaN)).toBe(23);
+    expect(applyMargin(0.15, Number.POSITIVE_INFINITY)).toBe(23);
   });
 
   it('clamps multipliers to MAX_MARGIN_MULTIPLIER', () => {
@@ -345,13 +346,13 @@ describe('pricing constants', () => {
   it('publishes Stripe contracts by tier rather than product display name', () => {
     expect(SUBSCRIPTION_PRICE_CONTRACTS.pro).toEqual({
       currency: 'usd',
-      includedMonthlyCredits: 4_900,
+      includedMonthlyCredits: 2_200,
       interval: 'month',
       unitAmount: 4_900,
     });
     expect(SUBSCRIPTION_PRICE_CONTRACTS.scale).toEqual({
       currency: 'usd',
-      includedMonthlyCredits: 70_000,
+      includedMonthlyCredits: 31_500,
       interval: 'month',
       unitAmount: 49_900,
     });
@@ -390,32 +391,32 @@ describe('pricing constants', () => {
       maxCredits: clip(Math.max(...avatarRates)),
       minCredits: clip(Math.min(...avatarRates)),
     });
-    // Photo animation $0.0385/s and Avatar 6 at 2K $0.145/s, 4 s at the 3.33
-    // margin (the $0.58 clip crosses the $0.50 taper knee).
+    // Photo animation $0.0385/s and Avatar 6 at 2K $0.145/s, 4 s at the 1.5
+    // margin.
     expect(AVATAR_CREDIT_COSTS.avatar4s).toEqual({
-      maxCredits: 183,
-      minCredits: 52,
+      maxCredits: 87,
+      minCredits: 24,
     });
     // An Avatar IV digital twin ($0.0805/s) falls inside the range.
-    expect(clip(0.0805)).toBe(108);
+    expect(clip(0.0805)).toBe(49);
   });
 
   it('prices the public FLUX.3 image from the reviewed rates, not a flat 50', () => {
-    // $0.024, $0.05 and $0.3035 per image at the 3.33 margin.
-    expect(flux3ImageCredits('1k')).toBe(8);
-    expect(flux3ImageCredits('2k')).toBe(17);
-    expect(flux3ImageCredits('4k')).toBe(102);
+    // $0.024, $0.05 and $0.3035 per image at the 1.5 margin.
+    expect(flux3ImageCredits('1k')).toBe(4);
+    expect(flux3ImageCredits('2k')).toBe(8);
+    expect(flux3ImageCredits('4k')).toBe(46);
     expect(IMAGE_CREDIT_COSTS).toEqual({
-      image1kTo2k: { maxCredits: 17, minCredits: 8 },
-      image4k: 102,
+      image1kTo2k: { maxCredits: 8, minCredits: 4 },
+      image4k: 46,
     });
   });
 
   it('scales an avatar clip with its length the way admission holds it', () => {
-    // Avatar 6 at 2K, $1.45, crosses the $0.50 taper knee: $1.665 + $0.95 x 2.0.
+    // Avatar 6 at 2K, $1.45 for 10 s, and the photo animation, $0.385.
     expect(avatarClipCreditRange(10)).toEqual({
-      maxCredits: 357,
-      minCredits: 129,
+      maxCredits: 218,
+      minCredits: 58,
     });
   });
 });
@@ -470,7 +471,7 @@ describe('website plan catalogue', () => {
     const scale = getScalePlan();
 
     expect(scale.interval).toBe('month');
-    expect(scale.includedCredits).toBe(70_000);
+    expect(scale.includedCredits).toBe(31_500);
     expect(scale.includedCredits).toBe(TIER_INCLUDED_MONTHLY_CREDITS.scale);
     expect(scale.features).toContain('Unlimited seats and client workspaces');
     expect(scale.features).toContain('Brand model training');

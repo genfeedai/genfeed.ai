@@ -204,7 +204,7 @@ describe('AvatarVideoBillingService.quoteRender', () => {
       MODEL_KEYS.HEYGEN_AVATAR,
       { duration: 12 },
     );
-    // $0.0385/s: 12 s is $0.462, x3.33 margin is 154 credits.
+    // $0.0385/s: 12 s is $0.462, x3.33 margin is 154 credits (the fixture snapshot fixes the multiplier).
     expect(quote.credits).toBe(154);
     expect(quote.durationQuote).toMatchObject({
       estimatedSeconds: 12,
@@ -415,13 +415,13 @@ describe('AvatarVideoBillingService photo animation against the catalog row', ()
     );
   });
 
-  it('quotes the curated row per second at the 3.33x generation margin', async () => {
+  it('quotes the curated row per second at the 1.5x generation margin', async () => {
     const quote = await serviceFor(photoAnimationProfile()).quoteRender(
       { modelKey: MODEL_KEYS.HEYGEN_AVATAR },
       12,
     );
 
-    expect(quote.credits).toBe(154);
+    expect(quote.credits).toBe(70);
     expect(quote.durationQuote?.snapshot).toMatchObject({
       costSource: 'configured-provider',
       providerCostUsd: 0.462,

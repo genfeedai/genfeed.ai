@@ -26,7 +26,7 @@ export class PlatformMarginService {
 
   /**
    * Read the singleton generation margin multiplier and apply it to the
-   * pricing runtime. Non-fatal on failure — pricing falls back to the 3.33
+   * pricing runtime. Non-fatal on failure — pricing falls back to the 1.5
    * default.
    *
    * @returns The multiplier that was applied.

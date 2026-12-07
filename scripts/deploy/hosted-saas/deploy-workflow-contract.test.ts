@@ -678,6 +678,23 @@ describe('hosted SaaS cost hygiene contract', () => {
     expect(alb).toContain('enable_deletion_protection = true');
   });
 
+  test('keeps request evidence: ALB access logs expire in S3, service logs keep 30 days, rejected-request alarms exist', async () => {
+    const alb = await Bun.file('../../../infra/tofu/hosted-saas/alb.tf').text();
+    const logging = await Bun.file(
+      '../../../infra/tofu/hosted-saas/security-logging.tf',
+    ).text();
+    const serviceVariables = await Bun.file(
+      '../../../infra/tofu/modules/service/variables.tf',
+    ).text();
+
+    expect(alb).toMatch(/access_logs\s*{[^}]*enabled = true/);
+    expect(logging).toContain('aws_s3_bucket_lifecycle_configuration');
+    expect(logging).toContain('aws_cloudwatch_metric_alarm');
+    expect(serviceVariables).toMatch(
+      /variable "log_retention_days" {\s*type\s*= number\s*default\s*= 30/,
+    );
+  });
+
   test('gives files 30 GiB ephemeral disk and preserves autoscaled desired_count across deploys', async () => {
     const services = await Bun.file(
       '../../../infra/tofu/hosted-saas/services.tf',

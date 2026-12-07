@@ -6,6 +6,7 @@ import {
   WIDE_EVENT_SLOW_JOB_MS,
   WIDE_EVENT_SLOW_MS,
 } from './wide-event.sampling';
+import { SecurityEventBudget } from './wide-event.security';
 
 function createEvent(fields: Record<string, unknown>): WideEventRecord {
   return {
@@ -62,5 +63,38 @@ describe('shouldKeepWideEvent', () => {
     const kept = createEvent(fields);
     expect(shouldKeepWideEvent(kept, ALWAYS_SAMPLED)).toBe(true);
     expect(kept.sample_rate).toBe(WIDE_EVENT_BASELINE_SAMPLE_RATE);
+  });
+
+  it('keeps a security event in full, even a 429 that is otherwise sampled', () => {
+    const event = createEvent({
+      client_ip: '203.0.113.9',
+      outcome: 'client_error',
+      security_event: 'rate_limited',
+      status_code: 429,
+    });
+
+    expect(
+      shouldKeepWideEvent(event, NEVER_SAMPLED, new SecurityEventBudget()),
+    ).toBe(true);
+    expect(event.sample_rate).toBe(1);
+  });
+
+  it('drops security events from one address once its budget is spent', () => {
+    const budget = new SecurityEventBudget(() => 0);
+    const kept = Array.from({ length: 100 }, () =>
+      shouldKeepWideEvent(
+        createEvent({
+          client_ip: '203.0.113.9',
+          outcome: 'client_error',
+          security_event: 'auth_failed',
+          status_code: 401,
+        }),
+        NEVER_SAMPLED,
+        budget,
+      ),
+    ).filter(Boolean);
+
+    expect(kept.length).toBeLessThan(100);
+    expect(kept.length).toBeGreaterThan(0);
   });
 });

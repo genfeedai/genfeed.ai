@@ -55,9 +55,12 @@ variable "max_percent" {
   type    = number
   default = 200
 }
+# 30 days keeps request evidence long enough to investigate a report. The
+# wide-event sampler keeps ordinary successes at 5%, which holds the storage
+# cost of the longer window down.
 variable "log_retention_days" {
   type    = number
-  default = 7
+  default = 30
 }
 # ECS container stopTimeout in seconds. AWS default (and this module default)
 # is 30. Range is 2–120. Long-running BullMQ services (files, workers) pass 120

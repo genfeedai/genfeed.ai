@@ -207,9 +207,8 @@ export class StripeCheckoutWebhookHandler {
       session.id,
       'organization-payment',
       async () => {
-        const creditsToAdd = await this.supportService.resolveCheckoutCredits(
-          session.metadata,
-        );
+        const creditsToAdd =
+          this.supportService.resolvePaidCheckoutCredits(session);
 
         // Add credits using new credit system
         const didAddCredits = await this.supportService.addPurchasedCredits(
@@ -304,9 +303,7 @@ export class StripeCheckoutWebhookHandler {
       grossAmountCents,
       netAmountCents,
       organizationId: subscription.organizationId,
-      purchasedCredits: await this.supportService.resolveCheckoutCredits(
-        session.metadata,
-      ),
+      purchasedCredits: this.supportService.resolvePaidCheckoutCredits(session),
       stripeCheckoutSessionId: session.id,
       stripePaymentIntentId,
     });
@@ -483,16 +480,8 @@ export class StripeCheckoutWebhookHandler {
     const { brand, organization, orgSetting } =
       await this.resolveManagedCheckoutResources(dbUser);
 
-    const creditsToAdd = await this.supportService.resolveCheckoutCredits(
-      session.metadata,
-      0,
-    );
-
-    if (creditsToAdd <= 0) {
-      throw new Error(
-        `Managed checkout credits missing or invalid for session ${session.id}`,
-      );
-    }
+    const creditsToAdd =
+      this.supportService.resolvePaidCheckoutCredits(session);
 
     const didAddCredits = await this.supportService.addPurchasedCredits(
       String(organization.id),
@@ -883,10 +872,8 @@ export class StripeCheckoutWebhookHandler {
       'user-credit',
       async () => {
         // Calculate credits from payment
-        const creditsToAdd = await this.supportService.resolveCheckoutCredits(
-          session.metadata,
-          1,
-        );
+        const creditsToAdd =
+          this.supportService.resolvePaidCheckoutCredits(session);
 
         // Add credits to organization balance (1 year expiration)
         const didAddCredits = await this.supportService.addPurchasedCredits(
