@@ -194,7 +194,9 @@ describe('VideoGenerationService', () => {
       new FliqVideoGenerationProviderAdapter({
         generateVideo: vi.fn(),
       } as never),
-      new VoyagerVideoGenerationProviderAdapter({ submitJob: vi.fn() } as never),
+      new VoyagerVideoGenerationProviderAdapter({
+        submitJob: vi.fn(),
+      } as never),
     );
     const metadataService = { patch: vi.fn().mockResolvedValue(undefined) };
     const videosService = {
