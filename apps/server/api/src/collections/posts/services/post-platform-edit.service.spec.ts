@@ -1,3 +1,4 @@
+import { ChatMessageEditService } from '@api/collections/posts/services/chat-message-edit.service';
 import { PostPlatformEditService } from '@api/collections/posts/services/post-platform-edit.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -310,6 +311,13 @@ function build(
       }
     },
   };
+  const chatMessageEdit = new ChatMessageEditService(
+    prisma as unknown as PrismaService,
+    slack as unknown as SlackService,
+    telegram as unknown as TelegramBotApiService,
+    discord as unknown as DiscordWebhookService,
+    { get: () => 'bot-token' } as unknown as ConfigService,
+  );
   const service = new PostPlatformEditService(
     prisma as unknown as PrismaService,
     posts as unknown as PostsService,
@@ -321,12 +329,9 @@ function build(
     ghost as unknown as GhostService,
     googleBusiness as unknown as GoogleBusinessService,
     shopify as unknown as ShopifyService,
-    slack as unknown as SlackService,
-    telegram as unknown as TelegramBotApiService,
-    discord as unknown as DiscordWebhookService,
     wordpress as unknown as WordpressService,
     beehiiv as unknown as BeehiivService,
-    { get: () => 'bot-token' } as unknown as ConfigService,
+    chatMessageEdit,
     { error: () => undefined } as unknown as LoggerService,
   );
   return { asked, genfeed, network, service };

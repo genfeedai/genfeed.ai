@@ -37,6 +37,7 @@ import { PostAccountFanoutModule } from '@api/collections/posts/post-account-fan
 import { PostGenerationModule } from '@api/collections/posts/post-generation.module';
 import { PostLifecycleModule } from '@api/collections/posts/post-lifecycle.module';
 import { PostsCoreModule } from '@api/collections/posts/posts-core.module';
+import { ChatMessageEditService } from '@api/collections/posts/services/chat-message-edit.service';
 import { PostPlatformDeletionService } from '@api/collections/posts/services/post-platform-deletion.service';
 import { PostPlatformEditService } from '@api/collections/posts/services/post-platform-edit.service';
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
@@ -152,6 +153,7 @@ import { Module } from '@nestjs/common';
     CreditsGuard,
     CreditsInterceptor,
     PostPlatformDeletionService,
+    ChatMessageEditService,
     PostPlatformEditService,
     PostRemovalService,
     PostRetryService,
