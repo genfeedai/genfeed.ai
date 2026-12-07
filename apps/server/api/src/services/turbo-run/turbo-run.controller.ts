@@ -218,6 +218,9 @@ export class TurboRunController {
   async processTurboRun(@Param('id') id: string, @CurrentUser() user: User) {
     try {
       const organization = user.organizationId;
+      // Throws not-found for a run outside the caller's organization, so only
+      // an existing run is queued.
+      await this.turboRunService.getTurboRun(id, organization);
 
       const jobId = await this.turboRunWorkflowService.queueTurboRun(
         {

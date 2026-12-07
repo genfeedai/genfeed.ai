@@ -10,7 +10,11 @@ import {
   GenerationEntryChannel,
 } from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import type { LoggerService } from '@libs/logger/logger.service';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 
 vi.mock('@api/helpers/utils/error-response/error-response.util', () => ({
   ErrorResponse: {
@@ -38,6 +42,7 @@ describe('Threading AgentThreadRuntimeController', () => {
   };
   const resolveInputRequest = vi.fn();
   const prepareForTurn = vi.fn();
+  const assertAccess = vi.fn();
   let controller: AgentThreadRuntimeController;
   let usersService: { findOne: ReturnType<typeof vi.fn> };
   let agentOrchestratorService: {
@@ -62,6 +67,7 @@ describe('Threading AgentThreadRuntimeController', () => {
         userId,
       },
     });
+    assertAccess.mockResolvedValue({ thread: { userId } });
     usersService = {
       findOne: vi.fn().mockResolvedValue({ id: userId }),
     };
@@ -89,7 +95,7 @@ describe('Threading AgentThreadRuntimeController', () => {
       } as never,
       {} as never,
       {
-        assertAccess: vi.fn().mockResolvedValue({ thread: { userId } }),
+        assertAccess,
       } as never,
       {} as never,
       usersService as never as UsersService,
@@ -549,6 +555,27 @@ describe('Threading AgentThreadRuntimeController', () => {
         userId,
       }),
     );
+  });
+
+  it('queues no UI action for a thread the caller cannot act in', async () => {
+    assertAccess.mockRejectedValue(new NotFoundException('Thread not found'));
+
+    await expect(
+      controller.respondToUiAction(
+        'thread-that-does-not-exist',
+        { action: 'confirm_generate_media' },
+        mockUser,
+      ),
+    ).rejects.toThrow('Thread not found');
+
+    expect(assertAccess).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId, userId }),
+      'thread-that-does-not-exist',
+      'collaborate',
+    );
+    expect(
+      agentOrchestratorService.handleThreadUiAction,
+    ).not.toHaveBeenCalled();
   });
 
   it('rejects unsupported thread UI actions', async () => {

@@ -154,3 +154,52 @@ describe('DocsService', () => {
     });
   });
 });
+
+describe('DocsService.getPublicOpenApiDocument', () => {
+  const buildService = (paths: Record<string, unknown>) => {
+    const service = new DocsService();
+    service.setOpenApiDocument({
+      info: { title: 'API', version: '1.0.0' },
+      openapi: '3.0.0',
+      paths,
+    } as OpenAPIObject);
+    return service;
+  };
+
+  it('leaves out health, webhook, internal and platform-admin routes', () => {
+    const service = buildService({
+      '/admin/fleet': {},
+      '/health': {},
+      '/internal/jobs': {},
+      '/openapi.json': {},
+      '/posts': {},
+      '/telegram-bot/webhook': {},
+      '/webhooks/stripe': {},
+    });
+
+    const result = service.getPublicOpenApiDocument() as OpenAPIObject;
+
+    expect(Object.keys(result.paths)).toEqual(['/posts']);
+  });
+
+  it('keeps a route that only shares letters with the admin prefix', () => {
+    const service = buildService({ '/administrators': {}, '/posts': {} });
+
+    const result = service.getPublicOpenApiDocument() as OpenAPIObject;
+
+    expect(Object.keys(result.paths).sort()).toEqual([
+      '/administrators',
+      '/posts',
+    ]);
+  });
+
+  it('does not change the full document the emit script and validator read', () => {
+    const service = buildService({ '/admin/fleet': {}, '/posts': {} });
+
+    service.getPublicOpenApiDocument();
+
+    expect(
+      Object.keys((service.getOpenApiDocument() as OpenAPIObject).paths),
+    ).toEqual(['/admin/fleet', '/posts']);
+  });
+});

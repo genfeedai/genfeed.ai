@@ -28,6 +28,8 @@ interface PostMediaRouteProps {
 const SOURCE_TIMEOUT_MS = 15_000;
 const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
 const WEBP_QUALITY = 78;
+/** Largest decoded picture (width x height) this route opens, as in the API's `safeSharp`. */
+const MAX_INPUT_PIXELS = 100_000_000;
 
 const NOT_FOUND_HEADERS = {
   'Cache-Control': 'public, max-age=60',
@@ -99,11 +101,24 @@ export async function GET(
     });
   }
 
-  const rendition = await sharp(original, { failOn: 'none' })
-    .rotate()
-    .resize({ width, withoutEnlargement: true })
-    .webp({ quality: WEBP_QUALITY })
-    .toBuffer();
+  let rendition: Buffer;
+  try {
+    rendition = await sharp(original, {
+      failOn: 'error',
+      limitInputPixels: MAX_INPUT_PIXELS,
+    })
+      .rotate()
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality: WEBP_QUALITY })
+      .toBuffer();
+  } catch {
+    // A picture past the pixel limit, or one that does not decode, is
+    // unavailable rather than a server error.
+    return new Response('Image unavailable\n', {
+      headers: { 'Cache-Control': 'no-store' },
+      status: 502,
+    });
+  }
 
   return new Response(new Uint8Array(rendition), {
     headers: {

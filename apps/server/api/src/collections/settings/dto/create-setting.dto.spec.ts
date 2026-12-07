@@ -25,6 +25,16 @@ async function railAppOrderErrorsFor(railAppOrder: unknown) {
 }
 
 describe('CreateSettingDto', () => {
+  it('does not accept a client-set verified flag', async () => {
+    const dto = plainToInstance(CreateSettingDto, { isVerified: true });
+    const errors = await validate(dto, {
+      forbidNonWhitelisted: true,
+      whitelist: true,
+    });
+
+    expect(errors.map((error) => error.property)).toContain('isVerified');
+  });
+
   it('should be defined', () => {
     expect(CreateSettingDto).toBeDefined();
   });

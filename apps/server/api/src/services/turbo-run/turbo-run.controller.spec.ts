@@ -8,6 +8,7 @@ import { TurboRunWorkflowService } from '@api/services/turbo-run/turbo-run-workf
 import { ActivitySource, MemberRole } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
+import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Request } from 'express';
 
@@ -250,6 +251,17 @@ describe('TurboRunController', () => {
       );
       expect(service.processTurboRun).not.toHaveBeenCalled();
       expect(result).toEqual({ jobId: 'job-1', status: 'queued' });
+    });
+
+    it('queues nothing for a run outside the caller organization', async () => {
+      service.getTurboRun.mockRejectedValue(new NotFoundException('Turbo run'));
+      const user = { id: 'user-123', organizationId: 'org', userId: 'usr' };
+
+      await expect(
+        controller.processTurboRun('run-of-another-org', user as never),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(workflowService.queueTurboRun).not.toHaveBeenCalled();
     });
   });
 

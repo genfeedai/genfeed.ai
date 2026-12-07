@@ -1,5 +1,11 @@
+import internalRoutes from '@api/config/openapi-internal-routes.json';
+import { omitInternalOpenApiPaths } from '@api/helpers/utils/openapi/openapi-document.util';
 import { Injectable } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
+
+const INTERNAL_PATH_PREFIXES = internalRoutes.internalRoutes.map(
+  (route) => route.pathPrefix,
+);
 
 @Injectable()
 export class DocsService {
@@ -33,6 +39,14 @@ export class DocsService {
     }
 
     return {};
+  }
+
+  /** The document served without a login: internal routes left out. */
+  getPublicOpenApiDocument(): OpenAPIObject | Record<string, unknown> {
+    return omitInternalOpenApiPaths(
+      this.getOpenApiDocument(),
+      INTERNAL_PATH_PREFIXES,
+    );
   }
 
   getGptActionsSpec(): Record<string, unknown> {

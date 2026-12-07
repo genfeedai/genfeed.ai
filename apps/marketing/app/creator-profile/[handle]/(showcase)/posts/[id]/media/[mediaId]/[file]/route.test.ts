@@ -66,6 +66,30 @@ describe('post media rendition route', () => {
     expect(body.byteLength).toBeLessThan(png.byteLength);
   });
 
+  it('refuses a picture whose decoded size is past the pixel limit', async () => {
+    // 12,000 x 12,000 decodes to 144 million pixels, over the 100 million limit.
+    const png = await sharp({
+      create: {
+        background: '#fff',
+        channels: 3,
+        height: 12_000,
+        width: 12_000,
+      },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    getCreatorPost.mockResolvedValue(publicPost(ingredient('img-1', 'IMAGE')));
+    fetchMock.mockResolvedValue(
+      new Response(new Uint8Array(png), {
+        headers: { 'content-type': 'image/png' },
+      }),
+    );
+
+    const response = await request('img-1', '640.webp');
+
+    expect(response.status).toBe(502);
+  });
+
   it('never enlarges a picture smaller than the width asked for', async () => {
     const png = await sharp({
       create: { background: '#fff', channels: 3, height: 100, width: 200 },
