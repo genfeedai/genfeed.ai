@@ -13,6 +13,7 @@ import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import {
   type MediaPromptEnhancementInput,
   MediaPromptEnhancementService,
@@ -465,6 +466,10 @@ describe('VideosController', () => {
           useValue: { schedule: vi.fn() },
         },
         {
+          provide: VoyagerPollQueueService,
+          useValue: { schedule: vi.fn() },
+        },
+        {
           provide: ReplicatePollQueueService,
           useValue: { schedule: vi.fn().mockResolvedValue('poll-job-1') },
         },
@@ -558,7 +563,7 @@ describe('VideosController', () => {
         },
         { provide: KieService, useValue: { generateVideo: vi.fn() } },
         { provide: FliqService, useValue: { generateVideo: vi.fn() } },
-        { provide: VoyagerService, useValue: { runJob: vi.fn() } },
+        { provide: VoyagerService, useValue: { submitJob: vi.fn() } },
         KieVideoGenerationProviderAdapter,
         FliqVideoGenerationProviderAdapter,
         VoyagerVideoGenerationProviderAdapter,
@@ -2074,6 +2079,10 @@ beforeAll(async () => {
       { provide: PollUntilService, useValue: { poll: vi.fn() } },
       {
         provide: HiggsFieldPollQueueService,
+        useValue: { schedule: vi.fn() },
+      },
+      {
+        provide: VoyagerPollQueueService,
         useValue: { schedule: vi.fn() },
       },
       {

@@ -86,6 +86,7 @@ describe('VideoGenerationExecutionService', () => {
       recordAccepted: vi.fn().mockResolvedValue(undefined),
     };
     const higgsFieldPollQueueService = { schedule: vi.fn() };
+    const voyagerPollQueueService = { schedule: vi.fn() };
     const service = new VideoGenerationExecutionService(
       activitiesService as never,
       failedGenerationService as never,
@@ -100,6 +101,7 @@ describe('VideoGenerationExecutionService', () => {
       webhooksService as never,
       mediaReceipts as never,
       higgsFieldPollQueueService as never,
+      voyagerPollQueueService as never,
     );
 
     return {
@@ -112,6 +114,7 @@ describe('VideoGenerationExecutionService', () => {
       providerDispatchService,
       replicatePollQueueService,
       sharedService,
+      voyagerPollQueueService,
       failedGenerationService,
       service,
     };
@@ -884,6 +887,31 @@ describe('VideoGenerationExecutionService', () => {
       expect(metadataService.patch.mock.invocationCallOrder[0]).toBeLessThan(
         higgsFieldPollQueueService.schedule.mock.invocationCallOrder[0] ?? 0,
       );
+    });
+
+    it('hands a Voyager job that outlived the create request to the Voyager poll queue', async () => {
+      const {
+        higgsFieldPollQueueService,
+        metadataService,
+        providerDispatchService,
+        service,
+        voyagerPollQueueService,
+      } = createHarness();
+      providerDispatchService.dispatch.mockResolvedValue({
+        completion: 'polling',
+        externalId: 'job_1',
+        provider: 'voyager',
+      });
+
+      await service.execute(buildContext());
+
+      expect(voyagerPollQueueService.schedule).toHaveBeenCalledWith({
+        externalId: 'job_1',
+        ingredientId: 'ingredient-1',
+        organizationId: 'org-1',
+      });
+      expect(higgsFieldPollQueueService.schedule).not.toHaveBeenCalled();
+      expect(metadataService.patch).toHaveBeenCalled();
     });
 
     it('sends the same idempotency key every time the same generation is dispatched', async () => {

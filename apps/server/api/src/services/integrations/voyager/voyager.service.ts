@@ -1,4 +1,3 @@
-import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadGatewayException,
@@ -11,11 +10,8 @@ import { z } from 'zod';
 const VOYAGER_API_URL = 'https://api.voyager.so/v1';
 const SUBMIT_TIMEOUT_MS = 70_000;
 const POLL_TIMEOUT_MS = 40_000;
-const JOB_TIMEOUT_MS = 600_000;
 /** Seconds Voyager holds the create request open before returning a queued job. */
 const CREATE_WAIT_SECONDS = 60;
-/** Seconds a long-poll read waits; Voyager allows up to 25. */
-const LONG_POLL_SECONDS = 25;
 
 const jobOutput = z.object({
   content_type: z.string().optional(),
@@ -58,7 +54,7 @@ interface VoyagerJobRequest {
   input: Record<string, unknown>;
 }
 
-interface VoyagerRunOptions {
+interface VoyagerSubmitOptions {
   /** Org's own Voyager key. There is no platform key (Voyager forbids resale). */
   apiKey: string;
   /** Stable identity of this logical generation; a retry never starts a second paid job. */
@@ -70,10 +66,16 @@ interface VoyagerRunOptions {
   onQueued?: (jobId: string) => Promise<void> | void;
 }
 
-interface VoyagerRunResult {
+/** A job Voyager accepted; `outputUrl` is set when it finished inside the create request. */
+interface VoyagerSubmittedJob {
   jobId: string;
-  outputUrl: string;
+  outputUrl?: string;
 }
+
+export type VoyagerJobState =
+  | { state: 'completed'; outputUrl: string }
+  | { state: 'failed'; reason: string }
+  | { state: 'pending' };
 
 /**
  * Voyager media API (its jobs endpoints), BYOK only. Voyager's terms
@@ -83,18 +85,51 @@ interface VoyagerRunResult {
 @Traced()
 @Injectable()
 export class VoyagerService {
-  constructor(private readonly polling: PollUntilService) {}
-
-  /** Submits one job and resolves with the first output's signed URL. */
-  async runJob(
+  /**
+   * Submits one job. Voyager holds the request open for a minute, so a short
+   * job comes back with its output; a longer one comes back pending and is
+   * finished by `readJob` from a durable queue, never from this request.
+   */
+  async submitJob(
     request: VoyagerJobRequest,
-    options: VoyagerRunOptions,
-  ): Promise<VoyagerRunResult> {
+    options: VoyagerSubmitOptions,
+  ): Promise<VoyagerSubmittedJob> {
     options.onSubmissionStarted?.();
     const created = await this.createJob(request, options);
     await options.onQueued?.(created.id);
-    const finished = await this.waitForJob(created, options);
-    return { jobId: finished.id, outputUrl: this.firstOutputUrl(finished) };
+    if (!this.isTerminal(created)) return { jobId: created.id };
+    return {
+      jobId: created.id,
+      outputUrl: this.firstOutputUrl(this.requireSucceeded(created)),
+    };
+  }
+
+  /** One read of a job's state; a read that fails for a moment reads as pending. */
+  async readJob(jobId: string, apiKey: string): Promise<VoyagerJobState> {
+    const response = await fetch(
+      `${VOYAGER_API_URL}/jobs/${encodeURIComponent(jobId)}`,
+      {
+        headers: this.headers(apiKey),
+        signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
+      },
+    );
+    // A read that fails for a moment must not lose a job that may already be
+    // charged: report it as still pending.
+    if (response.status === 429 || response.status >= 500)
+      return { state: 'pending' };
+    if (!response.ok) throw await this.requestError(response);
+    const read = job.parse(await response.json());
+    if (read.id !== jobId)
+      throw new BadGatewayException(
+        'Voyager returned a different job than the one requested',
+      );
+    if (!this.isTerminal(read)) return { state: 'pending' };
+    if (read.status === 'succeeded')
+      return { outputUrl: this.firstOutputUrl(read), state: 'completed' };
+    return {
+      reason: read.error?.message ?? read.error?.code ?? read.status,
+      state: 'failed',
+    };
   }
 
   /**
@@ -135,7 +170,7 @@ export class VoyagerService {
 
   private async createJob(
     request: VoyagerJobRequest,
-    options: VoyagerRunOptions,
+    options: VoyagerSubmitOptions,
   ): Promise<VoyagerJob> {
     const response = await fetch(`${VOYAGER_API_URL}/jobs`, {
       body: JSON.stringify({
@@ -155,38 +190,6 @@ export class VoyagerService {
     });
     if (!response.ok) throw await this.requestError(response);
     return job.parse(await response.json());
-  }
-
-  private async waitForJob(
-    created: VoyagerJob,
-    options: VoyagerRunOptions,
-  ): Promise<VoyagerJob> {
-    if (this.isTerminal(created)) return this.requireSucceeded(created);
-    const result = await this.polling.poll(
-      async () => {
-        const response = await fetch(
-          `${VOYAGER_API_URL}/jobs/${encodeURIComponent(created.id)}?wait=${LONG_POLL_SECONDS}`,
-          {
-            headers: this.headers(options.apiKey),
-            signal: this.signal(POLL_TIMEOUT_MS, options.signal),
-          },
-        );
-        // A read that fails for a moment must not lose a job that may already
-        // be charged: keep waiting until the poll timeout instead.
-        if (response.status === 429 || response.status >= 500)
-          return { ...created, status: 'running' as const };
-        if (!response.ok) throw await this.requestError(response);
-        const read = job.parse(await response.json());
-        if (read.id !== created.id)
-          throw new BadGatewayException(
-            'Voyager returned a different job than the one requested',
-          );
-        return read;
-      },
-      (read) => this.isTerminal(read),
-      { intervalMs: 1_000, signal: options.signal, timeoutMs: JOB_TIMEOUT_MS },
-    );
-    return this.requireSucceeded(result.value);
   }
 
   private isTerminal(value: VoyagerJob): boolean {
