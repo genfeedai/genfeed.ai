@@ -1,4 +1,10 @@
-import { TrendRefreshHealthService } from '@api/collections/trends/services/modules/trend-refresh-health.service';
+import {
+  isTrendRefreshDay,
+  TREND_ITEM_TTL_MS,
+  TREND_REFRESH_INTERVAL_DAYS,
+  TREND_REFRESH_WINDOW_MS,
+  TrendRefreshHealthService,
+} from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import type { TrendRefreshHealth } from '@genfeedai/contracts/interfaces';
 
 const receipt = (
@@ -268,5 +274,44 @@ describe('TrendRefreshHealthService scrape breaker', () => {
       ]),
     ).resolves.toMatchObject({ isOpen: false, lastRunAt: null });
     await expect(breakerFor([])).resolves.toMatchObject({ isOpen: false });
+  });
+});
+
+describe('trend refresh interval', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  it('refreshes every third day and keeps items one day longer than that', () => {
+    expect(TREND_REFRESH_INTERVAL_DAYS).toBe(3);
+    expect(TREND_REFRESH_WINDOW_MS).toBe(3 * DAY_MS);
+    expect(TREND_ITEM_TTL_MS).toBe(4 * DAY_MS);
+  });
+
+  it('is a refresh day once in three, at month and year ends too', () => {
+    const days = [
+      '2026-12-07',
+      '2026-12-08',
+      '2026-12-09',
+      '2026-12-10',
+      '2026-12-11',
+      '2026-12-12',
+    ].map((day) => isTrendRefreshDay(new Date(`${day}T00:15:00.000Z`)));
+    expect(days).toEqual([false, false, true, false, false, true]);
+
+    const runs: string[] = [];
+    for (let day = 0; day < 400; day += 1) {
+      const at = new Date(Date.UTC(2026, 0, 1 + day, 0, 15));
+      if (isTrendRefreshDay(at)) runs.push(at.toISOString());
+    }
+    for (let index = 1; index < runs.length; index += 1) {
+      expect(Date.parse(runs[index]) - Date.parse(runs[index - 1])).toBe(
+        3 * DAY_MS,
+      );
+    }
+  });
+
+  it('is the same answer all day', () => {
+    expect(isTrendRefreshDay(new Date('2026-12-09T00:00:00.000Z'))).toBe(true);
+    expect(isTrendRefreshDay(new Date('2026-12-09T23:59:59.999Z'))).toBe(true);
+    expect(isTrendRefreshDay(new Date('2026-12-10T00:00:00.000Z'))).toBe(false);
   });
 });

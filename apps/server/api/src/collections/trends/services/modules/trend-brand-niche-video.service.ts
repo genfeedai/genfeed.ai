@@ -1,5 +1,6 @@
 import { OutlierCreatorSeedService } from '@api/collections/outlier-library/services/outlier-creator-seed.service';
 import type { TrendingVideoDocument } from '@api/collections/trends/schemas/trending-video.schema';
+import { TREND_ITEM_TTL_MS } from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { ApifyService } from '@api/services/integrations/apify/services/apify.service';
 import { runWithDefaultApifyCaller } from '@api/services/integrations/apify/utils/apify-caller.context';
@@ -15,8 +16,8 @@ const BRAND_NICHE_VIDEOS_LIMIT = 45;
  */
 const BRAND_NICHE_DATE_FILTER = 'PAST_MONTH';
 const BRAND_NICHE_CACHE_PREFIX = 'trends:brand-niche-videos';
-// The scoped refresh runs once a day; keep the snapshot across a missed run.
-const BRAND_NICHE_TTL_SECONDS = 36 * 60 * 60;
+// The scoped refresh runs once per interval; keep the snapshot across a missed run.
+const BRAND_NICHE_TTL_SECONDS = TREND_ITEM_TTL_MS / 1000;
 
 /**
  * Videos found by searching a brand's own niche on TikTok, kept per

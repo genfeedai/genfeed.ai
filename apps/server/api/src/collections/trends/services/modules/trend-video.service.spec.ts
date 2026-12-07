@@ -48,7 +48,7 @@ describe('TrendVideoService', () => {
   const makeVideoDoc = (overrides: Record<string, unknown> = {}) => ({
     createdAt: new Date(),
     data: {
-      expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+      expiresAt: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString(),
       isCurrent: true,
       isDeleted: false,
       ...overrides,
@@ -61,7 +61,7 @@ describe('TrendVideoService', () => {
   const makeHashtagDoc = (overrides: Record<string, unknown> = {}) => ({
     createdAt: new Date(),
     data: {
-      expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+      expiresAt: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString(),
       isCurrent: true,
       isDeleted: false,
       ...overrides,
@@ -74,7 +74,7 @@ describe('TrendVideoService', () => {
   const makeSoundDoc = (overrides: Record<string, unknown> = {}) => ({
     createdAt: new Date(),
     data: {
-      expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+      expiresAt: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString(),
       isCurrent: true,
       isDeleted: false,
       ...overrides,

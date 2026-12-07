@@ -9,7 +9,27 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const TREND_REFRESH_EVENT_TYPE = 'trend_refresh_health';
-export const TREND_REFRESH_WINDOW_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * The shared and scoped trends refresh runs once every this many days
+ * (#11564). Videos, sounds and hashtags turn over in days, and every scheduled
+ * run buys paid scrapes. One constant, no environment variable.
+ */
+export const TREND_REFRESH_INTERVAL_DAYS = 3;
+export const TREND_REFRESH_WINDOW_MS = TREND_REFRESH_INTERVAL_DAYS * DAY_MS;
+/**
+ * Stored trends outlive one missed run: a page is never empty between two
+ * runs, nor after one run that fails.
+ */
+export const TREND_ITEM_TTL_MS = (TREND_REFRESH_INTERVAL_DAYS + 1) * DAY_MS;
+
+/**
+ * True on the days the refresh runs. Windows count from the Unix epoch, so two
+ * runs are exactly 3 days apart at a month end or a year end too.
+ */
+export function isTrendRefreshDay(now: Date): boolean {
+  return Math.floor(now.getTime() / DAY_MS) % TREND_REFRESH_INTERVAL_DAYS === 0;
+}
 export const TREND_REFRESH_DATASETS = [
   ...['instagram', 'linkedin', 'pinterest', 'reddit', 'twitter', 'youtube'].map(
     (platform) => ({ dataset: 'trends' as const, platform }),
@@ -45,17 +65,17 @@ export const TREND_SCRAPE_ACTORS: Readonly<Record<string, string>> = {
   'twitter/trends': APIFY_ACTOR_IDS.TWITTER_TRENDS,
 };
 
-/** Nightly refreshes (distinct UTC days) a paid scrape may return nothing before it is paused. */
+/** Scheduled refreshes (distinct UTC days, one per interval) a paid scrape may return nothing before it is paused. */
 const SCRAPE_EMPTY_DAYS_BEFORE_PAUSE = 3;
-/** A paused scrape is tried once more after this long. */
+/** A paused scrape is tried once more after this long: more than two intervals, so at least two scheduled runs are skipped. */
 const SCRAPE_PAUSE_RETRY_MS = 7 * 24 * 60 * 60 * 1000;
-// Two ticks a day for a week, with room for retries.
+// Receipts to look back over: several runs per interval with retries, for weeks.
 const SCRAPE_HISTORY_LENGTH = 30;
 
 export interface TrendScrapeBreaker {
   /** Distinct UTC days the scrape came back empty in a row. */
   emptyDays: number;
-  /** The paid scrape is in an incident: empty three nights running, or its actor is gone. */
+  /** The paid scrape is in an incident: empty on three scheduled runs in a row, or its actor is gone. */
   isOpen: boolean;
   /** An open scrape is skipped until it has been quiet for a week. */
   isPaused: boolean;
@@ -234,7 +254,7 @@ export class TrendRefreshHealthService {
     };
   }
 
-  /** The nightly refresh skips a paid scrape while this is true. */
+  /** The scheduled refresh skips a paid scrape while this is true. */
   async isScrapePaused(
     dataset: Pick<TrendRefreshHealth, 'platform' | 'dataset'>,
     now: Date = new Date(),
