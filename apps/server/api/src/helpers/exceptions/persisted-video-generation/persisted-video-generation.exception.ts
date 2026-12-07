@@ -49,3 +49,12 @@ export class PersistedVideoGenerationException extends HttpException {
     return new PersistedVideoGenerationException(error, ids);
   }
 }
+
+/** The ids of the video jobs a failed generation left behind, if any. */
+export function readPersistedVideoIngredientIds(
+  error: unknown,
+): readonly string[] {
+  return error instanceof PersistedVideoGenerationException
+    ? error.persistedVideoIngredientIds
+    : [];
+}

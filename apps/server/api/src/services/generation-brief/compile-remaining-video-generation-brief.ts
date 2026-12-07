@@ -326,7 +326,15 @@ export function compileRemainingVideoGenerationBrief(
       )
     : undefined;
   const resolutionOptions = getVideoResolutionsByModel(modelKey);
-  const requestedResolution = brief.output.resolution;
+  // The catalog spells a value one way ('768P', '4k'); accept any case and
+  // dispatch the catalog's spelling. An unknown value stays as sent so the
+  // check below rejects it.
+  const requestedResolution = brief.output.resolution
+    ? (resolutionOptions.find(
+        (option) =>
+          option.value.toLowerCase() === brief.output.resolution?.toLowerCase(),
+      )?.value ?? brief.output.resolution)
+    : undefined;
   const resolution = requestedResolution ?? profile.defaults.resolution;
   const duration = profile.duration.supported
     ? resolveDuration(brief, profile, resolution)

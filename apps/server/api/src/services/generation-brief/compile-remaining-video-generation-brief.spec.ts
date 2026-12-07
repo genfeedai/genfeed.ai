@@ -1361,6 +1361,26 @@ describe('compileRemainingVideoGenerationBrief', () => {
     });
   });
 
+  it('matches the requested resolution to the catalog spelling in any case', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'a street' },
+      mediaKind: 'video',
+      output: { resolution: '480P' },
+      references: [],
+      version: 1,
+    });
+
+    const result = compileRemainingVideoGenerationBrief({
+      brief,
+      family: familyFor(MODEL_KEYS.HIGGSFIELD_CINEMA_STUDIO),
+      modelKey: MODEL_KEYS.HIGGSFIELD_CINEMA_STUDIO,
+    });
+
+    expect(result.dispatch).toMatchObject({ resolution: '480p' });
+  });
+
   it('rejects an unsupported Cinema Studio resolution instead of dropping it', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],

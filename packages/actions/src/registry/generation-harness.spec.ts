@@ -66,6 +66,16 @@ describe('generation harness catalog', () => {
     expect(tool?.parameters.required).not.toContain('harness');
   });
 
+  it('declares idempotencyKey on generate as an optional bounded string', () => {
+    const tool = getToolByName('generate');
+    expect(tool?.parameters.properties.idempotencyKey).toMatchObject({
+      maxLength: 80,
+      minLength: 1,
+      type: 'string',
+    });
+    expect(tool?.parameters.required).not.toContain('idempotencyKey');
+  });
+
   it('declares the explicit raw opt-out on generate as an optional single-value enum', () => {
     const tool = getToolByName('generate');
     expect(tool?.parameters.properties.brandMode).toMatchObject({

@@ -141,12 +141,36 @@ export function toReplicateProviderError(error: unknown): Error {
 }
 
 /**
- * True when Replicate refused the submission outright, so no prediction exists
- * and the credit hold can be released at once.
+ * Replicate created the prediction and then reported it `failed` or
+ * `canceled`. The outcome is known and final: nothing will finish, so the
+ * output is failed and its credit hold released at once, unlike a dropped
+ * connection where the prediction may still be running.
+ */
+export class ReplicatePredictionFailedError extends Error {
+  readonly predictionId: string;
+  readonly status: string;
+
+  constructor(predictionId: string, status: string, providerMessage?: string) {
+    super(
+      `Replicate prediction ${predictionId} ${status} before output${
+        providerMessage ? `: ${providerMessage}` : ''
+      }`,
+    );
+    this.name = ReplicatePredictionFailedError.name;
+    this.predictionId = predictionId;
+    this.status = status;
+  }
+}
+
+/**
+ * True when the outcome is known to be a failure, so the credit hold can be
+ * released at once: Replicate refused the submission outright (no prediction
+ * exists), or it ran the prediction and reported it failed.
  */
 export function isReplicateSubmissionRejected(error: unknown): boolean {
   return (
-    error instanceof ReplicateProviderError &&
-    isDefiniteRejectionStatus(error.statusCode)
+    error instanceof ReplicatePredictionFailedError ||
+    (error instanceof ReplicateProviderError &&
+      isDefiniteRejectionStatus(error.statusCode))
   );
 }
