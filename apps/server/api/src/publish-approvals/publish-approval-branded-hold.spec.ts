@@ -67,9 +67,13 @@ function makeApproval(origin: string) {
   };
 }
 
+interface HoldInput {
+  isConfirmedInConversation?: boolean;
+}
+
 function makeHold(veto?: BrandedPublishHoldException) {
   return {
-    assertPostPublishable: vi.fn(async () => {
+    assertPostPublishable: vi.fn(async (_input?: HoldInput) => {
       if (veto) throw veto;
     }),
   };
@@ -78,11 +82,9 @@ function makeHold(veto?: BrandedPublishHoldException) {
 /** A hold that lets a post through only when the person confirmed it in the conversation. */
 function makeConfirmationHold() {
   return {
-    assertPostPublishable: vi.fn(
-      async (input: { isConfirmedInConversation?: boolean }) => {
-        if (!input.isConfirmedInConversation) throw veto();
-      },
-    ),
+    assertPostPublishable: vi.fn(async (input?: HoldInput) => {
+      if (!input?.isConfirmedInConversation) throw veto();
+    }),
   };
 }
 
