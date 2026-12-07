@@ -54,6 +54,7 @@ import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly
 import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
+import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
 import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
@@ -91,6 +92,7 @@ import { Module } from '@nestjs/common';
   ],
   imports: [
     DevtoModule,
+    LinkedInModule,
     MastodonModule,
     TwitterModule,
     YoutubeModule,

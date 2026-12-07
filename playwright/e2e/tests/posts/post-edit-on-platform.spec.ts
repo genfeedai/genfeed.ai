@@ -20,6 +20,14 @@ const mastodonPost: PublishedPostMock = {
   id: 'post-mastodon-edit',
   platform: 'mastodon',
 };
+const linkedinPost: PublishedPostMock = {
+  id: 'post-linkedin-edit',
+  platform: 'linkedin',
+};
+const youtubePost: PublishedPostMock = {
+  id: 'post-youtube-edit',
+  platform: 'youtube',
+};
 const xPost: PublishedPostMock = { id: 'post-x-edit', platform: 'twitter' };
 
 test.describe('Post Detail — edit a published post on its network', () => {
@@ -113,6 +121,54 @@ test.describe('Post Detail — edit a published post on its network', () => {
       .poll(() => edits)
       .toEqual([{ description: '<p>Fixed text</p>' }]);
     await expect(section.getByLabel('Post text')).toHaveCount(0);
+  });
+
+  test('edits a LinkedIn post text without a title field', async ({
+    authenticatedPage,
+  }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>Old LinkedIn text</p>' };
+    await mockPublishedPost(authenticatedPage, linkedinPost, state, edits);
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(linkedinPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    await expect(section.getByLabel('Title')).toHaveCount(0);
+    await section.getByLabel('Post text').fill('Fixed LinkedIn text');
+    await section.getByRole('button', { name: 'Update on LinkedIn' }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([{ description: '<p>Fixed LinkedIn text</p>' }]);
+  });
+
+  test('edits a YouTube video title and description', async ({
+    authenticatedPage,
+  }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>About the video</p>' };
+    await mockPublishedPost(authenticatedPage, youtubePost, state, edits);
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(youtubePost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    await section.getByLabel('Title').fill('New video title');
+    await section.getByLabel('Post text').fill('New description');
+    await section.getByRole('button', { name: 'Update on YouTube' }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([
+        { description: '<p>New description</p>', label: 'New video title' },
+      ]);
   });
 
   test('offers no edit on a network without an edit call', async ({

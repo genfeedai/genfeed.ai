@@ -9,6 +9,7 @@ import { BrandScraperModule } from '@api/services/brand-scraper/brand-scraper.mo
 import { LinkedInController } from '@api/services/integrations/linkedin/controllers/linkedin.controller';
 import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { LinkedInAuthorizedSignalsService } from '@api/services/integrations/linkedin/services/linkedin-authorized-signals.service';
+import { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import { LinkedInTrendResolverService } from '@api/services/integrations/linkedin/services/linkedin-trend-resolver.service';
 import { createServiceModule } from '@api/shared/service-module.factory';
 import { HttpModule } from '@nestjs/axios';
@@ -34,7 +35,11 @@ const BaseModule = createServiceModule(LinkedInService, {
 
 @Module({
   controllers: [LinkedInController],
-  exports: [...(BaseModule.exports ?? []), LinkedInAuthorizedSignalsService],
+  exports: [
+    ...(BaseModule.exports ?? []),
+    LinkedInAuthorizedSignalsService,
+    LinkedInPostEditService,
+  ],
   imports: [
     PlatformSettingsModule,
     ...(BaseModule.imports ?? []),
@@ -44,6 +49,7 @@ const BaseModule = createServiceModule(LinkedInService, {
   providers: [
     ...(BaseModule.providers ?? []),
     LinkedInAuthorizedSignalsService,
+    LinkedInPostEditService,
   ],
 })
 export class LinkedInModule {}
