@@ -63,6 +63,8 @@ describe('Integrations E2E Tests', () => {
     testOrganization = createTestOrganization({
       id: generateIdString(),
       label: 'Integration Test Org',
+      // Seeding the org upserts its owner user; brand and member FKs need it.
+      userId: 'e2e-test-user',
     });
 
     await dbHelper.seedCollection('organizations', [testOrganization]);
