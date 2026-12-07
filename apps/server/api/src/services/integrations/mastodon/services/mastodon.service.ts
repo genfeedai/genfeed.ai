@@ -545,6 +545,44 @@ export class MastodonService {
   }
 
   /**
+   * Change the text of one of the account's own statuses
+   * (`PUT /api/v1/statuses/:id`, scope `write:statuses`). Mastodon keeps the
+   * edit history and marks the status as edited; media is left as it is.
+   */
+  public async editStatus(
+    instanceUrl: string,
+    accessToken: string,
+    statusId: string,
+    status: string,
+  ): Promise<MastodonStatus> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    const normalizedUrl = this.normalizeInstanceUrl(instanceUrl);
+    const httpsAgent = await createSafeWebhookHttpsAgent(normalizedUrl);
+
+    try {
+      const response = await firstValueFrom(
+        this.httpService.put<MastodonStatus>(
+          `${normalizedUrl}/api/v1/statuses/${encodeURIComponent(statusId)}`,
+          { status },
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            httpsAgent,
+            maxRedirects: 0,
+            timeout: MASTODON_REQUEST_TIMEOUT_MS,
+          },
+        ),
+      );
+      this.loggerService.log(`${url} success`, { statusId });
+      return response.data;
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    } finally {
+      httpsAgent.destroy();
+    }
+  }
+
+  /**
    * Upload media to a Mastodon instance
    */
   public async uploadMedia(

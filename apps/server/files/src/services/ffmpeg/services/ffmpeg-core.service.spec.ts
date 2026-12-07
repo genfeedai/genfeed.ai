@@ -1,5 +1,6 @@
 import { ConfigService } from '@files/config/config.service';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
+import { SecurityUtil } from '@files/helpers/utils/security/security.util';
 import { BinaryValidationService } from '@files/services/ffmpeg/config/binary-validation.service';
 import {
   FFmpegCoreService,
@@ -24,6 +25,8 @@ vi.mock('node:fs', () => ({
 
 import { spawn } from 'node:child_process';
 import { existsSync, promises as fsp } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 describe('FFmpegCoreService', () => {
@@ -140,6 +143,80 @@ describe('FFmpegCoreService', () => {
       (spawn as ReturnType<typeof vi.fn>).mockReturnValue(makeMockProcess(0));
       await service.executeFFmpeg(['-version']);
       expect(spawn).toHaveBeenCalledWith('/usr/bin/ffmpeg', ['-version']);
+    });
+  });
+
+  describe('input hardening', () => {
+    let directory: string;
+
+    beforeEach(async () => {
+      directory = await mkdtemp(path.join(tmpdir(), 'ffmpeg-core-'));
+    });
+
+    afterEach(async () => {
+      await rm(directory, { force: true, recursive: true });
+    });
+
+    it('limits a local input to the file protocol', async () => {
+      const input = path.join(directory, 'in.mp4');
+      await writeFile(input, Buffer.from('....ftypisom'));
+      (spawn as ReturnType<typeof vi.fn>).mockReturnValue(makeMockProcess(0));
+
+      await service.executeFFmpeg(['-i', input, 'out.mp4']);
+
+      expect(spawn).toHaveBeenCalledWith('/usr/bin/ffmpeg', [
+        '-protocol_whitelist',
+        'file',
+        '-i',
+        input,
+        'out.mp4',
+      ]);
+    });
+
+    it('does not start ffmpeg for a playlist saved as a media file', async () => {
+      const input = path.join(directory, 'in.mp4');
+      await writeFile(
+        input,
+        '#EXTM3U\n#EXTINF:1,\nhttp://example.invalid/a.ts\n',
+      );
+
+      await expect(
+        service.executeFFmpeg(['-i', input, 'out.mp4']),
+      ).rejects.toThrow('playlist or manifest');
+      expect(spawn).not.toHaveBeenCalled();
+    });
+
+    it('applies the same checks to captured runs', async () => {
+      const input = path.join(directory, 'in.mp4');
+      await writeFile(input, 'ffconcat version 1.0\nfile /etc/hostname\n');
+
+      await expect(
+        service.executeFFmpegCapture(['-i', input, '-f', 'null', '-']),
+      ).rejects.toThrow('playlist or manifest');
+      expect(spawn).not.toHaveBeenCalled();
+    });
+
+    it('limits ffprobe to the file protocol and refuses a playlist', async () => {
+      const playlist = path.join(directory, 'list.mp4');
+      await writeFile(playlist, '#EXTM3U\n');
+      vi.spyOn(SecurityUtil, 'validateFileExists').mockResolvedValue(undefined);
+      vi.spyOn(SecurityUtil, 'validateFileSize').mockResolvedValue(undefined);
+      const media = path.join(directory, 'ok.mp4');
+      await writeFile(media, Buffer.from('....ftypisom'));
+      (spawn as ReturnType<typeof vi.fn>).mockReturnValue(
+        makeMockProcess(0, '{"format":{},"streams":[]}'),
+      );
+
+      await expect(service.probe(playlist)).rejects.toThrow(
+        'playlist or manifest',
+      );
+      expect(spawn).not.toHaveBeenCalled();
+
+      await service.probe(media);
+      expect(spawn).toHaveBeenCalledWith(
+        '/usr/bin/ffprobe',
+        expect.arrayContaining(['-protocol_whitelist', 'file']),
+      );
     });
   });
 

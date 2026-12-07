@@ -4,6 +4,10 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { ConfigService } from '@files/config/config.service';
 import { escapeDrawtextValue } from '@files/helpers/utils/string/string.util';
+import {
+  guardFfmpegArgs,
+  guardFfprobeArgs,
+} from '@files/services/ffmpeg/helpers/ffmpeg-input-guard.helper';
 import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import type { SlideText } from '@files/shared/interfaces/caption.interface';
 import type { FFprobeData } from '@files/shared/interfaces/ffmpeg.interfaces';
@@ -121,9 +125,10 @@ export class FilesService {
     }
   }
 
-  private runFfmpeg(args: string[]): Promise<void> {
+  private async runFfmpeg(args: string[]): Promise<void> {
+    const guardedArgs = await guardFfmpegArgs(args);
     return new Promise((resolve, reject) => {
-      const proc = spawn(ffmpegPath || '', args);
+      const proc = spawn(ffmpegPath || '', guardedArgs);
       proc.on('close', (code: unknown) => {
         if (code === 0) {
           resolve();
@@ -417,15 +422,20 @@ export class FilesService {
         const execFileAsync = promisify(execFile);
 
         try {
-          const { stdout } = await execFileAsync('ffprobe', [
-            '-v',
-            'error',
-            '-print_format',
-            'json',
-            '-show_streams',
-            '-show_format',
-            inputPath,
-          ]);
+          const { stdout } = await execFileAsync(
+            'ffprobe',
+            await guardFfprobeArgs(
+              [
+                '-v',
+                'error',
+                '-print_format',
+                'json',
+                '-show_streams',
+                '-show_format',
+              ],
+              inputPath,
+            ),
+          );
           const probe = JSON.parse(stdout) as FFprobeData;
           const stream = probe.streams?.find((s) => s.width && s.height);
           videoHeight = stream?.height || 1080;
@@ -656,15 +666,20 @@ export class FilesService {
     const execFileAsync = promisify(execFile);
 
     try {
-      const { stdout } = await execFileAsync('ffprobe', [
-        '-v',
-        'error',
-        '-print_format',
-        'json',
-        '-show_streams',
-        '-show_format',
-        videoPath,
-      ]);
+      const { stdout } = await execFileAsync(
+        'ffprobe',
+        await guardFfprobeArgs(
+          [
+            '-v',
+            'error',
+            '-print_format',
+            'json',
+            '-show_streams',
+            '-show_format',
+          ],
+          videoPath,
+        ),
+      );
       return JSON.parse(stdout);
     } catch (error: unknown) {
       this.loggerService.error('Failed to get video metadata', error);

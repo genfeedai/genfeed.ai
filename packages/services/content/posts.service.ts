@@ -15,6 +15,7 @@ import type {
   IPostVariationResult,
   PostDraftGenerationInput,
   PostDraftGenerationResult,
+  PostPlatformEditResult,
   PostRemovalResult,
   ScoreSeoRequest,
   SocialGenerationFormat,
@@ -389,6 +390,22 @@ export class PostsService extends BaseService<
         deleteOnPlatform: options.deleteOnPlatform === true,
         includeMedia: options.includeMedia === true,
       },
+    );
+    return response.data;
+  }
+
+  /**
+   * Edit a published post on its social network, then store the same text in
+   * Genfeed. The API refuses a network without an edit call and changes
+   * nothing when the network refuses.
+   */
+  public async editOnPlatform(
+    id: string,
+    changes: { description?: string; label?: string },
+  ): Promise<PostPlatformEditResult> {
+    const response = await this.instance.post<PostPlatformEditResult>(
+      `/${id}/platform-edits`,
+      changes,
     );
     return response.data;
   }
