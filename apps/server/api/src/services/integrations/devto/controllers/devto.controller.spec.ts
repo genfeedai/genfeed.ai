@@ -1,4 +1,7 @@
 vi.mock('@api/helpers/utils/response/response.util', () => ({
+  returnNotFound: vi.fn((type: string, id: string) => ({
+    errors: [{ detail: `${type} ${id} doesn't exist` }],
+  })),
   returnBadRequest: vi.fn((payload: Record<string, string>) => ({
     errors: [payload],
   })),
@@ -18,6 +21,7 @@ import { DevtoService } from '@api/services/integrations/devto/services/devto.se
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import type { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Request } from 'express';
@@ -30,9 +34,11 @@ describe('DevtoController', () => {
   let controller: DevtoController;
   let devtoService: {
     getCurrentUser: ReturnType<typeof vi.fn>;
+    updateArticle: ReturnType<typeof vi.fn>;
   };
   let brandsService: { findOne: ReturnType<typeof vi.fn> };
   let credentialsService: {
+    findOne: ReturnType<typeof vi.fn>;
     createPendingForBrand: ReturnType<typeof vi.fn>;
     updateExternalProfile: ReturnType<typeof vi.fn>;
   };
@@ -65,9 +71,11 @@ describe('DevtoController', () => {
   beforeEach(async () => {
     devtoService = {
       getCurrentUser: vi.fn(),
+      updateArticle: vi.fn(),
     };
     brandsService = { findOne: vi.fn() };
     credentialsService = {
+      findOne: vi.fn(),
       createPendingForBrand: vi
         .fn()
         .mockResolvedValue({ id: 'pending-credential-id' }),
@@ -200,5 +208,75 @@ describe('DevtoController', () => {
         expect(credentialsService.createPendingForBrand).not.toHaveBeenCalled();
       },
     );
+  });
+
+  describe('updateArticle', () => {
+    const credentialId = testId('credential');
+
+    it('updates the article with the key of the organization credential', async () => {
+      credentialsService.findOne.mockResolvedValue({
+        accessToken: EncryptionUtil.encrypt('plain-api-key'),
+        id: credentialId,
+      });
+      devtoService.updateArticle.mockResolvedValue({
+        id: 999,
+        url: 'https://dev.to/devfounder/hello-abc',
+      });
+
+      const result = await controller.updateArticle(mockUser, '999', {
+        aiDisclosureLevel: 'some_ai',
+        bodyMarkdown: '  New body  ',
+        credentialId,
+      });
+
+      expect(credentialsService.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: credentialId,
+          organizationId: devtoOrganizationId,
+          platform: CredentialPlatform.DEV_TO,
+        }),
+      );
+      expect(devtoService.updateArticle).toHaveBeenCalledWith(
+        'plain-api-key',
+        999,
+        {
+          aiDisclosureLevel: 'some_ai',
+          bodyMarkdown: 'New body',
+          title: undefined,
+        },
+      );
+      expect(result).toEqual({
+        data: { id: 999, url: 'https://dev.to/devfounder/hello-abc' },
+      });
+    });
+
+    it('does not call dev.to when the credential is not in the organization', async () => {
+      credentialsService.findOne.mockResolvedValue(null);
+
+      const result = await controller.updateArticle(mockUser, '999', {
+        bodyMarkdown: 'New body',
+        credentialId,
+      });
+
+      expect(result).toHaveProperty('errors');
+      expect(devtoService.updateArticle).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an article id that is not a whole number', 'abc', { credentialId }],
+      ['no field to change', '999', { credentialId }],
+      [
+        'an AI disclosure level dev.to does not take',
+        '999',
+        { aiDisclosureLevel: 'mostly_ai', credentialId },
+      ],
+      ['no credential', '999', { bodyMarkdown: 'x', credentialId: '' }],
+    ])('rejects %s', async (_name, articleId, body) => {
+      const result = await controller.updateArticle(mockUser, articleId, body);
+
+      expect(result).toHaveProperty('errors');
+      expect(credentialsService.findOne).not.toHaveBeenCalled();
+      expect(devtoService.updateArticle).not.toHaveBeenCalled();
+    });
   });
 });
