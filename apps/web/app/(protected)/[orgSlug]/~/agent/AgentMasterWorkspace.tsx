@@ -365,9 +365,16 @@ export default function AgentMasterWorkspace({
     !isThreadsDrawerOpen &&
     !host?.isContextOpen;
 
+  // The drawer opens by itself for a thread URL and the list route, and the
+  // top bar toggle closes it again. Focus has no toggle, so an open thread
+  // keeps showing there.
+  const isThreadsShown =
+    outputLayoutMode === 'focus'
+      ? Boolean(openThreadId) || isThreadsDrawerOpen
+      : isThreadsDrawerOpen;
   const activeTabId = host?.isContextOpen
     ? CONTEXT_TAB_ID
-    : openThreadId || isThreadsDrawerOpen
+    : isThreadsShown
       ? THREADS_TAB_ID
       : isFocusMode
         ? FOCUS_TAB_ID

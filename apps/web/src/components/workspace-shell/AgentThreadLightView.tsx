@@ -46,6 +46,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@ui/primitives/dialog';
 import {
   DropdownMenu,
@@ -154,17 +155,11 @@ export default function AgentThreadLightView({
   const status = getThreadStatusMeta(thread);
   const galleryAssets = useMemo(
     () =>
-      collectThreadAssets(thread, messages).flatMap((asset, index) =>
-        asset.kind === 'other'
-          ? []
-          : [
-              {
-                kind: asset.kind,
-                title: `${title} ${index + 1}`,
-                url: asset.url,
-              },
-            ],
-      ),
+      collectThreadAssets(thread, messages).map((asset, index) => ({
+        kind: asset.kind,
+        title: `${title} ${index + 1}`,
+        url: asset.url,
+      })),
     [messages, thread, title],
   );
   const latestPlan = useMemo(
@@ -539,17 +534,34 @@ export default function AgentThreadLightView({
           </span>
         </nav>
         {galleryAssets.length > 0 ? (
-          <Button
-            ariaLabel={translate('gallery')}
-            data-testid="agent-thread-gallery-button"
-            icon={<Images className="size-4" />}
-            label={String(galleryAssets.length)}
-            onClick={() => setIsGalleryOpen(true)}
-            size={ButtonSize.SM}
-            tooltip={translate('gallery')}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
+          <Dialog onOpenChange={setIsGalleryOpen} open={isGalleryOpen}>
+            <DialogTrigger asChild>
+              <Button
+                ariaLabel={translate('gallery')}
+                data-testid="agent-thread-gallery-button"
+                icon={<Images className="size-4" />}
+                label={String(galleryAssets.length)}
+                size={ButtonSize.SM}
+                tooltip={translate('gallery')}
+                variant={ButtonVariant.GHOST}
+                withWrapper={false}
+              />
+            </DialogTrigger>
+            <DialogContent data-testid="agent-thread-gallery" size="2xl">
+              <DialogHeader>
+                <DialogTitle>{title}</DialogTitle>
+                <DialogDescription>
+                  {translate('galleryCount', { count: galleryAssets.length })}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogBody>
+                <AgentMediaArtifactPreview
+                  assets={galleryAssets}
+                  title={title}
+                />
+              </DialogBody>
+            </DialogContent>
+          </Dialog>
         ) : null}
         {canManageShares ? (
           <>
@@ -769,21 +781,6 @@ export default function AgentThreadLightView({
           }}
           thread={thread}
         />
-      ) : null}
-      {galleryAssets.length > 0 ? (
-        <Dialog onOpenChange={setIsGalleryOpen} open={isGalleryOpen}>
-          <DialogContent data-testid="agent-thread-gallery" size="2xl">
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>
-                {translate('galleryCount', { count: galleryAssets.length })}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogBody>
-              <AgentMediaArtifactPreview assets={galleryAssets} title={title} />
-            </DialogBody>
-          </DialogContent>
-        </Dialog>
       ) : null}
       {canManageShares ? (
         <AgentThreadShareDialog

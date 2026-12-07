@@ -301,6 +301,36 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
       );
     });
 
+    it('hides the column even while a thread is open in it', () => {
+      render(
+        <ShellPanelToggleProvider>
+          <TopBarStub />
+          <AgentMasterWorkspace openThreadId="thread-1" />
+        </ShellPanelToggleProvider>,
+      );
+
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+      expect(screen.getByTestId('topbar-panel-toggle')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'brand-hub',
+      );
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+    });
+
     it('offers no toggle in Focus, where the conversation is alone', () => {
       useAgentChatStore.setState({ outputLayoutMode: 'focus' });
       renderInShell();
