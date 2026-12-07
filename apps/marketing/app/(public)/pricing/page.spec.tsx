@@ -81,7 +81,11 @@ describe('pricing metadata', () => {
     const { offers } = PageModule.buildPricingJsonLd().mainEntity;
     const specified = offers.filter((offer) => offer.priceSpecification);
 
-    expect(specified.map((offer) => offer.name)).toEqual(['Pro', 'Scale']);
+    expect(specified.map((offer) => offer.name)).toEqual([
+      'Creator',
+      'Pro',
+      'Scale',
+    ]);
     for (const offer of specified) {
       expect(offer.priceSpecification).toMatchObject({
         '@type': 'UnitPriceSpecification',

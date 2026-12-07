@@ -24,6 +24,7 @@ import type {
   IByokKeyEntry,
   IByokProviderStatus,
 } from '@genfeedai/contracts/interfaces';
+import { isByokBarredTier } from '@genfeedai/pricing';
 import {
   type Prisma,
   type PrismaClient,
@@ -312,6 +313,10 @@ export class ByokService {
       return undefined;
     }
 
+    if (isByokBarredTier(settings.subscriptionTier)) {
+      return undefined;
+    }
+
     return {
       credentialId: quoteSnapshotHash({
         version: 1,
@@ -346,6 +351,15 @@ export class ByokService {
     if (await this.organizationPaidAccessService.isSubscriptionGated(orgId)) {
       throw new ForbiddenException(
         'Bring-your-own-key requires a paid subscription. Upgrade your plan to connect provider keys.',
+      );
+    }
+
+    const settings = await this.organizationSettingsService.findOne({
+      organizationId: orgId,
+    });
+    if (isByokBarredTier(settings?.subscriptionTier)) {
+      throw new ForbiddenException(
+        'Bring-your-own-key is included from the Pro plan. Upgrade your plan to connect provider keys.',
       );
     }
   }

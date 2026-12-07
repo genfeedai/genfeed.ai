@@ -8,7 +8,11 @@ import {
   formatResearchScanLimit,
   RESEARCH_SCAN_LIMITS,
 } from './research-scan-limits';
-import { FREE_API_RATE_LIMIT, SCALE_API_RATE_LIMIT } from './tier-entitlements';
+import {
+  CREATOR_API_RATE_LIMIT,
+  FREE_API_RATE_LIMIT,
+  SCALE_API_RATE_LIMIT,
+} from './tier-entitlements';
 /**
  * Genfeed.ai Pricing Configuration
  *
@@ -18,7 +22,9 @@ import { FREE_API_RATE_LIMIT, SCALE_API_RATE_LIMIT } from './tier-entitlements';
  * Pricing Strategy:
  * - Credits are the user-facing unit of output: 1 credit = $0.01 PAYG.
  * - Pay As You Go has no subscription: buy credit packs, spend on any output
- * - Pro matches the pay-as-you-go rate (Pro $49 → 4,900 credits) and sells
+ * - Creator ($19 → 1,900 credits) and Pro match the pay-as-you-go rate
+ *   (Pro $49 → 4,900 credits). Creator sells the paid modules at the entry
+ *   price; Pro sells
  *   access to every app. Scale sells a better credit rate: its included
  *   monthly credits carry a ~40% bonus (Scale $499 → 70,000 credits ≈ $700
  *   of PAYG output).
@@ -61,12 +67,13 @@ interface PricingOutputsProps {
  * PLAN_LABELS. Nothing outside this file spells a plan name, so renaming a
  * plan is a one-line change here instead of a site-wide find-and-replace.
  */
-export type PlanTier = 'payg' | 'pro' | 'scale' | 'enterprise';
+export type PlanTier = 'payg' | 'creator' | 'pro' | 'scale' | 'enterprise';
 
 /**
  * Canonical display label per tier: the only place a plan name is written.
  */
 export const PLAN_LABELS = {
+  creator: 'Creator',
   enterprise: 'Enterprise',
   payg: 'Pay As You Go',
   pro: 'Pro',
@@ -111,6 +118,7 @@ export interface WebsitePlanProps extends PricingPlanProps {
 }
 
 const STRIPE_PRICE_IDS = {
+  creator: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY,
   enterprise:
     process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY,
   pro: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY,
@@ -119,6 +127,7 @@ const STRIPE_PRICE_IDS = {
 
 /** Monthly USD price per tier (null = contact sales). */
 const PLAN_PRICES = {
+  creator: 19,
   enterprise: null,
   payg: 0,
   pro: 49,
@@ -210,20 +219,28 @@ export function getLaunchPriceTerm(
  * self-hosted deployments can price without a code change. These values are used
  * when a price carries no metadata but its tier is known.
  *
- * Pro includes credits at the $0.01 PAYG rate; Scale adds a bonus on top.
+ * Creator and Pro include credits at the $0.01 PAYG rate; Scale adds a bonus
+ * on top.
  */
 export const TIER_INCLUDED_MONTHLY_CREDITS: Record<string, number> = {
+  creator: 1_900,
   pro: 4_900,
   scale: 70_000,
 };
 
-export type SubscriptionPriceTier = 'pro' | 'scale';
+export type SubscriptionPriceTier = 'creator' | 'pro' | 'scale';
 
 /**
  * Stable Stripe price contracts keyed by Genfeed tier, never by Stripe product
  * display name, so a renamed wrong price is never accepted.
  */
 export const SUBSCRIPTION_PRICE_CONTRACTS = {
+  creator: {
+    currency: 'usd',
+    includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.creator,
+    interval: 'month',
+    unitAmount: PLAN_PRICES.creator * 100,
+  },
   pro: {
     currency: 'usd',
     includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.pro,
@@ -565,6 +582,31 @@ export const websitePlans: WebsitePlanProps[] = [
       'Try Genfeed on one brand. Pay only for what you generate.',
   },
 
+  // Creator Tier - the entry subscription: paid modules at $19
+  {
+    cta: 'Start Creator',
+    ctaHref: `${process.env.NEXT_PUBLIC_APPS_APP_ENDPOINT || 'https://app.genfeed.ai'}/sign-up?plan=creator`,
+    description: 'The paid apps for one creator',
+    features: [
+      describeResearchScans(SubscriptionTier.CREATOR),
+      'Inbox and workflows',
+      `${PLAN_POSTS_PER_DAY_RANGE} posts a day per account`,
+      'Choose your agent model',
+      `${CREATOR_API_RATE_LIMIT} API requests/min`,
+    ],
+    includedCredits: TIER_INCLUDED_MONTHLY_CREDITS.creator,
+    interval: 'month',
+    label: PLAN_LABELS.creator,
+    outputs: null,
+    price: PLAN_PRICES.creator,
+    stripePriceId: STRIPE_PRICE_IDS.creator,
+    target: 'Solo creators',
+    tier: 'creator',
+    type: 'subscription',
+    valueProposition:
+      'Automation, inbox and discovery for one creator, with credits included.',
+  },
+
   // Pro Tier - one creator or brand, every app
   {
     cta: 'Start Pro',
@@ -816,6 +858,7 @@ function buildPlanCopy(tier: PlanTier): PlanCopyProps {
  * so renaming or repricing a plan updates every surface at once.
  */
 export const PLAN_COPY = {
+  creator: buildPlanCopy('creator'),
   enterprise: buildPlanCopy('enterprise'),
   payg: buildPlanCopy('payg'),
   pro: buildPlanCopy('pro'),

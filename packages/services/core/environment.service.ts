@@ -322,6 +322,7 @@ export const EnvironmentService = {
    * See: https://github.com/genfeedai/genfeed.ai/issues?q=is%3Aissue+pricing
    */
   plans: {
+    creator: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY, // Creator $19/mo
     enterprise:
       process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY, // Enterprise custom
     // PAYG one-time credits

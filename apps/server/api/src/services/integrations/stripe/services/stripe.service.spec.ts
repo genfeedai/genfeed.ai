@@ -599,6 +599,51 @@ describe('StripeService', () => {
       });
     });
 
+    it('opens the promo field for the Creator subscription tier', async () => {
+      const configGetMock = vi.fn((key: string) => {
+        const map: Record<string, string> = {
+          GENFEEDAI_APP_URL: 'http://localhost:3000',
+          STRIPE_API_VERSION: '2026-11-18.endive',
+          STRIPE_PRICE_PAYG: 'payg_id',
+          STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY: 'creator_id',
+          STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY: 'scale_id',
+          STRIPE_PROMOTION_CODE_LAUNCH: 'promo_launch123',
+          STRIPE_SECRET_KEY: 'sk_test',
+        };
+        return map[key];
+      });
+
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [
+          StripeService,
+          { provide: ConfigService, useValue: { get: configGetMock } },
+          {
+            provide: LoggerService,
+            useValue: { error: vi.fn(), log: vi.fn() },
+          },
+        ],
+      }).compile();
+
+      const scopedService = module.get<StripeService>(StripeService);
+
+      const createSpy = vi
+        .spyOn(scopedService.stripe.checkout.sessions, 'create')
+        .mockResolvedValue(checkoutSessionResponse('sess'));
+      const listSpy = vi.spyOn(scopedService.stripe.promotionCodes, 'list');
+
+      await scopedService.createPaymentSession(
+        'cust',
+        'creator_id',
+        'http://origin',
+      );
+
+      const callArg = createSpy.mock.calls[0][0];
+      expect(callArg?.mode).toBe('subscription');
+      expect(callArg?.allow_promotion_codes).toBe(true);
+      expect(callArg).not.toHaveProperty('discounts');
+      expect(listSpy).not.toHaveBeenCalled();
+    });
+
     it('opens the promo field for the enterprise subscription tier', async () => {
       const configGetMock = vi.fn((key: string) => {
         const map: Record<string, string> = {

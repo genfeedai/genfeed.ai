@@ -8,6 +8,12 @@ import { QualityTier, SubscriptionTier } from '@genfeedai/contracts';
  */
 export const TIER_QUALITY_ACCESS: Record<SubscriptionTier, QualityTier[]> = {
   [SubscriptionTier.FREE]: [QualityTier.BASIC],
+  [SubscriptionTier.CREATOR]: [
+    QualityTier.BASIC,
+    QualityTier.STANDARD,
+    QualityTier.HIGH,
+    QualityTier.ULTRA,
+  ],
   [SubscriptionTier.PRO]: [
     QualityTier.BASIC,
     QualityTier.STANDARD,

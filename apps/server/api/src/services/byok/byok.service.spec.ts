@@ -235,6 +235,59 @@ describe('ByokService subscription entitlement', () => {
     ).rejects.toThrow('cannot decrypt');
   });
 
+  it('ignores a stored key on the Creator plan, which leaves BYOK out', async () => {
+    organizationPaidAccessService.isSubscriptionGated.mockResolvedValue(false);
+    organizationSettingsService.findOne.mockResolvedValue({
+      byokKeys: {
+        [ByokProvider.REPLICATE]: {
+          apiKey: 'stored-key',
+          isEnabled: true,
+          provider: ByokProvider.REPLICATE,
+        },
+      },
+      subscriptionTier: 'creator',
+    });
+
+    await expect(
+      service.resolveApiKey('org-1', ByokProvider.REPLICATE),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.isByokActiveForProvider('org-1', ByokProvider.REPLICATE),
+    ).resolves.toBe(false);
+  });
+
+  it('keeps a stored key for a paid grant whose tier column reads free', async () => {
+    organizationPaidAccessService.isSubscriptionGated.mockResolvedValue(false);
+    organizationSettingsService.findOne.mockResolvedValue({
+      byokKeys: {
+        [ByokProvider.REPLICATE]: {
+          apiKey: 'stored-key',
+          isEnabled: true,
+          provider: ByokProvider.REPLICATE,
+        },
+      },
+      subscriptionTier: 'free',
+    });
+
+    await expect(
+      service.resolveApiKey('org-1', ByokProvider.REPLICATE),
+    ).resolves.toEqual({
+      apiKey: 'decrypted:stored-key',
+      apiSecret: undefined,
+    });
+  });
+
+  it('refuses to store a key on the Creator plan', async () => {
+    organizationPaidAccessService.isSubscriptionGated.mockResolvedValue(false);
+    organizationSettingsService.findOne.mockResolvedValue({
+      subscriptionTier: 'creator',
+    });
+
+    await expect(
+      service.saveKey('org-1', ByokProvider.REPLICATE, 'new-key'),
+    ).rejects.toThrow('included from the Pro plan');
+  });
+
   it('refuses to store a key without a paid subscription', async () => {
     organizationPaidAccessService.isSubscriptionGated.mockResolvedValue(true);
 
@@ -428,8 +481,11 @@ describe('ByokService saveKey validation (#5294)', () => {
   const prisma = {
     $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(tx)),
   };
+  const organizationSettingsService = {
+    findOne: vi.fn().mockResolvedValue({ subscriptionTier: 'pro' }),
+  };
   const service = new ByokService(
-    {} as never,
+    organizationSettingsService as never,
     organizationPaidAccessService as never,
     {} as never,
     logger as never,
@@ -440,6 +496,9 @@ describe('ByokService saveKey validation (#5294)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     organizationPaidAccessService.isSubscriptionGated.mockResolvedValue(false);
+    organizationSettingsService.findOne.mockResolvedValue({
+      subscriptionTier: 'pro',
+    });
     tx.organizationSetting.findFirst.mockResolvedValue(existingSetting);
     tx.organizationSetting.updateMany.mockResolvedValue({ count: 1 });
   });

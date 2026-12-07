@@ -19,7 +19,8 @@ export function selectSoftwareSubscriptionItem<T extends PricedItem>(
     (item) =>
       configuredPriceIds.some((id) => Boolean(id) && id === item.price.id) ||
       ((item.price.metadata?.genfeed_software_tier === 'scale' ||
-        item.price.metadata?.genfeed_software_tier === 'pro') &&
+        item.price.metadata?.genfeed_software_tier === 'pro' ||
+        item.price.metadata?.genfeed_software_tier === 'creator') &&
         Number.isInteger(
           Number(item.price.metadata?.included_monthly_credits),
         ) &&

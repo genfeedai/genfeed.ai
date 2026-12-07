@@ -75,13 +75,14 @@ describe('plan lookups', () => {
   it('lists exactly one plan per tier', () => {
     const tiers = websitePlans.map((plan) => plan.tier);
 
-    expect(tiers).toEqual(['payg', 'pro', 'scale', 'enterprise']);
+    expect(tiers).toEqual(['payg', 'creator', 'pro', 'scale', 'enterprise']);
   });
 });
 
 describe('plan price formatting', () => {
   it('formats compact price labels per tier', () => {
     expect(formatPlanPriceLabel('payg')).toBe('From $10');
+    expect(formatPlanPriceLabel('creator')).toBe('$19/mo');
     expect(formatPlanPriceLabel('pro')).toBe('$49/mo');
     expect(formatPlanPriceLabel('scale')).toBe('$499/mo');
     expect(formatPlanPriceLabel('enterprise')).toBe('Custom');
@@ -343,6 +344,12 @@ describe('creditsToOutputEstimate', () => {
 
 describe('pricing constants', () => {
   it('publishes Stripe contracts by tier rather than product display name', () => {
+    expect(SUBSCRIPTION_PRICE_CONTRACTS.creator).toEqual({
+      currency: 'usd',
+      includedMonthlyCredits: 1_900,
+      interval: 'month',
+      unitAmount: 1_900,
+    });
     expect(SUBSCRIPTION_PRICE_CONTRACTS.pro).toEqual({
       currency: 'usd',
       includedMonthlyCredits: 4_900,
@@ -421,9 +428,10 @@ describe('pricing constants', () => {
 });
 
 describe('website plan catalogue', () => {
-  it('publishes the four plans in presentation order', () => {
+  it('publishes the five plans in presentation order', () => {
     expect(websitePlans.map((plan) => plan.label)).toEqual([
       'Pay As You Go',
+      'Creator',
       'Pro',
       'Scale',
       'Enterprise',
@@ -432,9 +440,16 @@ describe('website plan catalogue', () => {
       'payg',
       'subscription',
       'subscription',
+      'subscription',
       'enterprise',
     ]);
-    expect(websitePlans.map((plan) => plan.price)).toEqual([0, 49, 499, null]);
+    expect(websitePlans.map((plan) => plan.price)).toEqual([
+      0,
+      19,
+      49,
+      499,
+      null,
+    ]);
   });
 
   it('labels every plan from PLAN_LABELS', () => {
@@ -453,6 +468,20 @@ describe('website plan catalogue', () => {
     expect(payg.features).toContain(
       '1 trend scan and 1 competitor ad scan a week',
     );
+  });
+
+  it('sells Creator at $19 with 1,900 credits, no BYOK and no brand model training', () => {
+    const creator = getPlanByTier('creator');
+
+    expect(creator.price).toBe(19);
+    expect(creator.includedCredits).toBe(1_900);
+    expect(creator.includedCredits).toBe(TIER_INCLUDED_MONTHLY_CREDITS.creator);
+    expect(creator.features).toContain(
+      '2 trend scans and 2 competitor ad scans a day',
+    );
+    expect(creator.features).toContain('120 API requests/min');
+    expect(creator.features).not.toContain('Bring your own key');
+    expect(creator.features).not.toContain('Brand model training');
   });
 
   it('sells Pro with every app and its monthly credits on one seat', () => {

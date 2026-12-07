@@ -151,6 +151,21 @@ export class StripeService {
       }
       await this.validateSubscriptionPriceForTier(proPriceId, 'pro');
     }
+
+    // Creator is optional the same way: unset until its Stripe price exists.
+    const creatorPriceId = this.configService.get(
+      'STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY',
+    );
+    if (creatorPriceId) {
+      if (!isStripePriceId(creatorPriceId)) {
+        this.loggerService.error(
+          `${this.constructorName} production subscription price validation failed`,
+          { category: 'configuration', tier: 'creator' },
+        );
+        throw new StripeBillingConfigurationError();
+      }
+      await this.validateSubscriptionPriceForTier(creatorPriceId, 'creator');
+    }
   }
 
   public async validateSubscriptionPriceForTier(
@@ -226,6 +241,12 @@ export class StripeService {
     );
     if (proPriceId && stripePriceId === proPriceId) {
       return 'pro';
+    }
+    const creatorPriceId = this.configService.get(
+      'STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY',
+    );
+    if (creatorPriceId && stripePriceId === creatorPriceId) {
+      return 'creator';
     }
     return null;
   }
@@ -728,6 +749,8 @@ export class StripeService {
     type: string;
   } {
     const priceToTier: Record<string, string> = {
+      [this.configService.get('STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY') ||
+        '']: 'creator',
       [this.configService.get('STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY') || '']:
         'pro',
       [this.configService.get('STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY') || '']:
@@ -769,8 +792,10 @@ export class StripeService {
 
     try {
       // Determine if this is a subscription or one-time payment.
-      // Tier pricing: Pro ($49/mo), Scale ($499/mo), Enterprise (custom).
+      // Tier pricing: Creator ($19/mo), Pro ($49/mo), Scale ($499/mo),
+      // Enterprise (custom).
       const subscriptionPriceIds = [
+        this.configService.get('STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY'),
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY'),
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY'),
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY'),
@@ -965,6 +990,7 @@ export class StripeService {
       );
 
       const subscriptionItem = requireSoftwareSubscriptionItem(subscription, [
+        this.configService.get('STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY'),
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY'),
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY'),
         this.configService.get('STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY'),
