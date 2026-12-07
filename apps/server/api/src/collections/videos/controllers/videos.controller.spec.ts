@@ -1638,8 +1638,8 @@ describe('VideosController', () => {
 
       expect(
         creditsUtilsService.checkOrganizationCreditsAvailable,
-        // ceil($0.04 × 5 seconds × the configured 3.33 media margin / $0.01 per credit).
-      ).toHaveBeenCalledExactlyOnceWith(mockOrgId.toString(), 67);
+        // ceil($0.04 × 5 seconds × the configured 1.5 media margin / $0.01 per credit).
+      ).toHaveBeenCalledExactlyOnceWith(mockOrgId.toString(), 30);
       expect(
         creditsUtilsService.deductCreditsFromOrganization,
       ).not.toHaveBeenCalled();

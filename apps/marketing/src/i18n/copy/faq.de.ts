@@ -71,7 +71,7 @@ export const buildFaqCategoriesDe: FaqCategoriesBuilder = (t) => ({
     name: 'Funktionen und Zugang',
     questions: [
       {
-        answer: `${t.payg} enthält eine persönliche Organisation, unbegrenzte Brand-Kits, unbegrenzte verbundene Kanäle, automatisch geroutete Premium-Modelle und die Veröffentlichung auf mehreren Plattformen, ohne Monatsgebühr. ${t.scale} bringt zusätzlich ${t.scaleCredits} pro Monat zu einem besseren Preis und höhere API-Limits.`,
+        answer: `${t.payg} enthält eine persönliche Organisation, unbegrenzte Brand-Kits, unbegrenzte verbundene Kanäle, automatisch geroutete Premium-Modelle und die Veröffentlichung auf mehreren Plattformen, ohne Monatsgebühr. ${t.scale} bringt zusätzlich ${t.scaleCredits} pro Monat und höhere API-Limits.`,
         question: `Was ist im Tarif ${t.payg} enthalten?`,
       },
       {
@@ -125,7 +125,7 @@ export const buildFaqCategoriesDe: FaqCategoriesBuilder = (t) => ({
     name: 'Preise',
     questions: [
       {
-        answer: `Mit Credits bezahlen Sie die Ergebnisse: 1 Credit entspricht einem Cent im Tarif ${t.payg}. Sie probieren Genfeed beim Onboarding mit Ihrer Marke aus, und die Veröffentlichung beginnt mit Ihrer ersten Zahlung. Abonnements enthalten monatliche Credits zu einem um ${t.creditAdvantage} besseren Preis, höhere API-Limits und gemeinsame Team-Plätze.`,
+        answer: `Mit Credits bezahlen Sie die Ergebnisse: 1 Credit entspricht einem Cent im Tarif ${t.payg}. Sie probieren Genfeed beim Onboarding mit Ihrer Marke aus, und die Veröffentlichung beginnt mit Ihrer ersten Zahlung. Abonnements enthalten ein monatliches Credit-Kontingent, höhere API-Limits und gemeinsame Team-Plätze.`,
         question: 'Wie funktioniert die Preisgestaltung?',
       },
       {
@@ -141,7 +141,7 @@ export const buildFaqCategoriesDe: FaqCategoriesBuilder = (t) => ({
         question: 'Gibt es eine kostenlose Option?',
       },
       {
-        answer: `Ein FLUX.3-Bild kostet ${t.imageMinCredits} bis ${t.imageMaxCredits} Credits bei 1K bis 2K, ein 8-Sekunden-Reel 600 Credits ($6,00), eine Sprachaufnahme 17 Credits pro Minute und ein Artikel 25 Credits. Andere Modelle werden je Modell berechnet. Jeder Auftrag zeigt seinen Preis vor dem Start, und Sie können jeden Betrag ab ${t.paygMinPurchase} aufladen.`,
+        answer: `Ein FLUX.3-Bild kostet ${t.imageMinCredits} bis ${t.imageMaxCredits} Credits bei 1K bis 2K, ein 8-Sekunden-Reel 600 Credits ($6,00), eine Sprachaufnahme 17 Credits pro Minute und ein Artikel 25 Credits. Andere Modelle werden je Modell zum Preis des Anbieters plus ${t.generationMarkup} % berechnet. Jeder Auftrag zeigt seinen Preis vor dem Start, und Sie können jeden Betrag ab ${t.paygMinPurchase} aufladen.`,
         question: 'Was kosten die Ergebnisse?',
       },
       {

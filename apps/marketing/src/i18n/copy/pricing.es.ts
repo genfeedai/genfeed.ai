@@ -175,7 +175,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         'Locución',
         'Artículo / publicación SEO',
       ],
-      note: 'Los precios de las imágenes son para FLUX.3. Los demás modelos se tarifican por modelo, y Studio muestra los créditos exactos antes de ejecutar.',
+      note: `Los precios de las imágenes son para FLUX.3. Los demás modelos se tarifican por modelo al precio del proveedor más un ${t.generationMarkupPercent} %, y Studio muestra los créditos exactos antes de ejecutar.`,
       perMinute: '/min',
       title: 'Cuánto cuestan los resultados',
     },

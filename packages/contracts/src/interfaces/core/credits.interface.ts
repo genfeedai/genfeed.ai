@@ -10,7 +10,7 @@ import type { ModelBillableQuoteSnapshot } from '../billing/model-pricing.interf
  * not use this metadata shape.
  */
 export interface CreditsPricingMetadata {
-  /** Runtime generation sell/cost ratio applied to provider USD (3.33 = 70% margin). */
+  /** Runtime generation sell/cost ratio applied to provider USD (1.5 = 33% margin). */
   marginMultiplier: number;
   /** Model pricing type (flat / per-second / per-megapixel) used to price. */
   pricingType: string | null;

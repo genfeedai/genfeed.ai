@@ -10,10 +10,12 @@ import {
   ONBOARDING_TRIAL_CREDITS,
 } from '@genfeedai/contracts/types';
 import {
+  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   FREE_API_RATE_LIMIT,
   getLaunchPrice,
   getPlanByTier,
   IMAGE_CREDIT_COSTS,
+  multiplierToMarkupPercent,
   PAYG_MIN_PURCHASE_USD,
   PAYG_POSTS_PER_DAY,
   PLAN_COPY,
@@ -66,6 +68,9 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
     apiRateScale: SCALE_API_RATE_LIMIT,
     doneWithYouMonthlyPrice: serviceOffering.startingMonthlyPrice,
     fmt: (value) => number.format(value),
+    generationMarkupPercent: multiplierToMarkupPercent(
+      DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+    ),
     imageMaxCredits: IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits,
     imageMinCredits: IMAGE_CREDIT_COSTS.image1kTo2k.minCredits,
     launch:

@@ -168,7 +168,7 @@ export interface IPlatformSetting
     IPlatformFeatureSettings {
   /**
    * Sell/cost ratio applied to provider USD for **generation** billing. 1.0 =
-   * provider cost, 3.33 = 70% margin on sell price. See `applyMargin` in
+   * provider cost, 1.5 = 33% margin on sell price. See `applyMargin` in
    * `@genfeedai/pricing`. Independent of `marginMultiplierAgentChat` — see
    * issue #5172.
    */
