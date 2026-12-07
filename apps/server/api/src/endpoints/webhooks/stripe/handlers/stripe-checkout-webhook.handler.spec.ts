@@ -350,6 +350,7 @@ describe('StripeCheckoutWebhookHandler', () => {
     const PAYG = {
       amount_subtotal: 500,
       amount_total: 5900,
+      payment_status: 'paid',
       customer: 'cus_1',
       id: 'cs_payg_1',
       metadata: { credits: '500', userId: 'user_1' },
@@ -568,6 +569,7 @@ describe('StripeCheckoutWebhookHandler', () => {
       amount_total: 500,
       customer: 'cus_1',
       id: 'cs_paid_1',
+      payment_status: 'paid',
       metadata: { credits: '500', userId: 'user_1' },
       mode: 'payment',
       payment_intent: 'pi_1',
@@ -626,6 +628,21 @@ describe('StripeCheckoutWebhookHandler', () => {
         },
       ],
       ['a non-USD payment', { credits: '500' }, { currency: 'jpy' }],
+      [
+        'a 100% discounted session',
+        { credits: '500' },
+        {
+          amount_total: 0,
+          payment_status: 'no_payment_required',
+          total_details: { amount_discount: 500, amount_tax: 0 },
+        },
+      ],
+      [
+        'a fully discounted session reported as paid',
+        { credits: '500' },
+        { total_details: { amount_discount: 500, amount_tax: 0 } },
+      ],
+      ['an unpaid session', { credits: '500' }, { payment_status: 'unpaid' }],
       ['fractional credits', { credits: '10.5' }, {}],
       ['negative credits', { credits: '-5' }, {}],
     ])(
@@ -669,6 +686,7 @@ describe('StripeCheckoutWebhookHandler', () => {
             amount_total: 1,
             customer: 'cus_user',
             id: 'cs_user_inflated',
+            payment_status: 'paid',
             metadata: { credits: '1000000', type: 'user', userId: 'user_1' },
             mode: 'payment',
           }),
@@ -685,6 +703,7 @@ describe('StripeCheckoutWebhookHandler', () => {
     const MANAGED = {
       amount_subtotal: 100,
       amount_total: 2000,
+      payment_status: 'paid',
       customer: 'cus_managed_1',
       customer_details: { email: EMAIL },
       id: 'cs_managed_1',
@@ -998,6 +1017,7 @@ describe('StripeCheckoutWebhookHandler', () => {
     const USER_CHECKOUT = {
       amount_subtotal: 300,
       amount_total: 1500,
+      payment_status: 'paid',
       customer: 'cus_user',
       id: 'cs_user_1',
       metadata: { credits: '300', type: 'user', userId: 'user_1' },

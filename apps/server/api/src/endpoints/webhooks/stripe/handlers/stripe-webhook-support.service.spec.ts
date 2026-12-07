@@ -49,6 +49,7 @@ describe('StripeWebhookSupportService', () => {
       amount_subtotal: 5_000,
       currency: 'usd',
       id: 'cs_1',
+      payment_status: 'paid',
       metadata: { credits: '5000' },
       ...overrides,
     });
@@ -71,9 +72,12 @@ describe('StripeWebhookSupportService', () => {
         5_000,
       ],
       [
-        'the pre-discount subtotal, so a promotion code keeps the pack',
-        paid({ amount_subtotal: 1_000, metadata: { credits: '1000' } }),
-        1_000,
+        'the amount after a discount',
+        paid({
+          metadata: { credits: '4000' },
+          total_details: { amount_discount: 1_000 },
+        }),
+        4_000,
       ],
     ])('grants %s', (_name, session, expected) => {
       const w = world();
@@ -84,6 +88,16 @@ describe('StripeWebhookSupportService', () => {
     it.each([
       ['more credits than paid', paid({ metadata: { credits: '5001' } })],
       ['a zero payment', paid({ amount_subtotal: 0 })],
+      ['an unpaid session', paid({ payment_status: 'unpaid' })],
+      [
+        'a session that needed no payment',
+        paid({ payment_status: 'no_payment_required' }),
+      ],
+      ['a full discount', paid({ total_details: { amount_discount: 5_000 } })],
+      [
+        'credits above the discounted amount',
+        paid({ total_details: { amount_discount: 1_000 } }),
+      ],
       ['a missing payment', paid({ amount_subtotal: null })],
       ['a fractional payment', paid({ amount_subtotal: 10.5 })],
       ['a non-USD payment', paid({ currency: 'eur' })],

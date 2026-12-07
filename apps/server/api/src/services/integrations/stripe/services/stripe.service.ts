@@ -478,7 +478,6 @@ export class StripeService {
       this.assertPaygQuantityWithinBounds(quantity);
 
       const sessionConfig: StripeCheckoutSessionCreateParams = {
-        allow_promotion_codes: true,
         automatic_tax: {
           enabled: true,
         },
@@ -575,7 +574,6 @@ export class StripeService {
       metadata.plan_type = 'payg';
 
       const session = await this.stripe.checkout.sessions.create({
-        allow_promotion_codes: true,
         automatic_tax: {
           enabled: true,
         },
@@ -850,13 +848,13 @@ export class StripeService {
 
         await this.applyPromotionCode(sessionConfig, stripePriceId);
       } else {
-        // Pay as you go credits — flat top-up, min/max enforced server-side
+        // Pay as you go credits — flat top-up, min/max enforced server-side.
+        // No promotion codes: the webhook bounds the grant by the amount paid.
         this.assertPaygQuantityWithinBounds(quantity);
         const pack = PAYG_CREDIT_PACKS.find((p) => p.credits === quantity);
         const totalCredits = pack ? creditPackTotalCredits(pack) : quantity;
 
         sessionConfig = {
-          allow_promotion_codes: true,
           ...checkoutDefaults,
           line_items: [
             {

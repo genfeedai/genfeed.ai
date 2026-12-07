@@ -152,40 +152,46 @@ export class StripeWebhookSupportService {
    * Credits a PAYG checkout session may grant, from what the customer paid.
    *
    * The session metadata only states what the buyer asked for; the amount
-   * Stripe collected is what bounds it. The pre-discount subtotal is used so a
-   * promotion code we issued still grants the full pack. A session with no
-   * paid amount, a non-USD amount, or metadata claiming more credits than the
-   * amount buys (a pack's bonus excepted) is refused with a non-retryable
-   * `invalid_payload`, so a replay cannot succeed and nothing is granted.
-   * Metadata without credits grants exactly what was paid for.
+   * Stripe collected bounds it. The session must be `paid`, and the paid amount
+   * is the subtotal less any discount (tax excluded). A session that is not
+   * paid, has no paid amount, is not in USD, or whose metadata claims more
+   * credits than the amount buys (a pack's bonus excepted) is refused with the
+   * non-retryable `invalid_payload`, so a replay cannot succeed and nothing is
+   * granted. Metadata without credits grants exactly what was paid for.
    */
   resolvePaidCheckoutCredits(session: {
     amount_subtotal?: number | null;
     currency?: string | null;
     id: string;
     metadata?: StripeMetadata | null;
+    payment_status?: string | null;
+    total_details?: { amount_discount?: number | null } | null;
   }): number {
-    const subtotalMinor = session.amount_subtotal;
     const currency = session.currency?.toLowerCase() ?? 'usd';
+    const subtotalMinor = session.amount_subtotal;
+    const paidMinor =
+      typeof subtotalMinor === 'number'
+        ? subtotalMinor - (session.total_details?.amount_discount ?? 0)
+        : null;
 
     if (
-      typeof subtotalMinor !== 'number' ||
-      !Number.isInteger(subtotalMinor) ||
-      subtotalMinor <= 0 ||
+      session.payment_status !== 'paid' ||
+      paidMinor === null ||
+      !Number.isInteger(paidMinor) ||
+      paidMinor <= 0 ||
       currency !== 'usd'
     ) {
       return this.rejectCheckoutCredits(session.id, 'no_usd_payment', {
         currency,
-        subtotalMinor,
+        paidMinor,
+        paymentStatus: session.payment_status,
       });
     }
 
-    const paidCredits = Math.floor(
-      (subtotalMinor * PAYG_CREDITS_PER_USD) / 100,
-    );
+    const paidCredits = Math.floor((paidMinor * PAYG_CREDITS_PER_USD) / 100);
     if (paidCredits <= 0) {
       return this.rejectCheckoutCredits(session.id, 'payment_too_small', {
-        subtotalMinor,
+        paidMinor,
       });
     }
 
@@ -206,7 +212,7 @@ export class StripeWebhookSupportService {
       return this.rejectCheckoutCredits(session.id, 'credits_exceed_payment', {
         claimedCredits: rawCredits,
         maxCredits,
-        subtotalMinor,
+        paidMinor,
       });
     }
 
