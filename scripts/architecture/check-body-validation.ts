@@ -237,10 +237,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/services/integrations/bluesky/controllers/bluesky.controller.ts',
   },
   {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/devto/controllers/devto.controller.ts',
-  },
-  {
     count: 3,
     file: 'apps/server/api/src/services/integrations/facebook/controllers/facebook.controller.ts',
   },
