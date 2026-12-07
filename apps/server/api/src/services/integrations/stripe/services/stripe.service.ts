@@ -23,9 +23,9 @@ import {
 } from '@genfeedai/config/deployment';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
+  type CheckoutOffer,
   creditPackTotalCredits,
   INCLUDED_MONTHLY_CREDITS_METADATA_KEY,
-  type CheckoutOffer,
   ONBOARDING_STARTER_OFFER,
   ONBOARDING_STARTER_PACK,
   PAYG_CREDIT_PACKS,

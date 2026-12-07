@@ -1,5 +1,8 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
-import { type CheckoutOffer, ONBOARDING_STARTER_OFFER } from '@genfeedai/pricing';
+import {
+  type CheckoutOffer,
+  ONBOARDING_STARTER_OFFER,
+} from '@genfeedai/pricing';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {

@@ -1,12 +1,15 @@
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 
 const neverPaid = vi.hoisted(() => ({ value: true }));
-vi.mock('@api/collections/credits/services/free-trial-state.util', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('@api/collections/credits/services/free-trial-state.util')
-  >()),
-  readIsNeverPaid: async () => neverPaid.value,
-}));
+vi.mock(
+  '@api/collections/credits/services/free-trial-state.util',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/collections/credits/services/free-trial-state.util')
+    >()),
+    readIsNeverPaid: async () => neverPaid.value,
+  }),
+);
 
 vi.mock('@api/helpers/utils/response/response.util', async (importOriginal) => {
   const actual =

@@ -16,12 +16,15 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const neverPaid = vi.hoisted(() => ({ value: true }));
-vi.mock('@api/collections/credits/services/free-trial-state.util', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('@api/collections/credits/services/free-trial-state.util')
-  >()),
-  readIsNeverPaid: async () => neverPaid.value,
-}));
+vi.mock(
+  '@api/collections/credits/services/free-trial-state.util',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/collections/credits/services/free-trial-state.util')
+    >()),
+    readIsNeverPaid: async () => neverPaid.value,
+  }),
+);
 
 type Row = WorldRow;
 

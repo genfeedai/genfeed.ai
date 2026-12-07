@@ -1,7 +1,6 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
 import { Button } from '@ui/primitives/button';
-import { Toggle } from '@ui/primitives/toggle';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { FirstDraftCardProps } from '@/features/onboarding/props/first-drafts.props';
@@ -44,6 +43,7 @@ export default function DraftCard({
             id: draft.postId,
             platform: draft.platform,
             caption: draft.text,
+            ...(draft.firstComment ? { firstComment: draft.firstComment } : {}),
             author: { name: brandName || t('brandFallback'), avatarUrl },
             media: mediaUrls.map((url, index) => ({
               id: `${draft.postId}-media-${index}`,
@@ -112,16 +112,19 @@ export default function DraftCard({
           </>
         ) : (
           <>
-            <Toggle
-              disabled={isSaving}
-              onPressedChange={() => onVerdict(draft, 'up')}
-              pressed={verdict === 'up'}
-              size="sm"
-              variant="outline"
-            >
-              <Check />
-              {t(verdict === 'up' ? 'verdict.kept' : 'verdict.up')}
-            </Toggle>
+            <Button
+              aria-pressed={verdict === 'up'}
+              icon={<Check className="size-4" />}
+              isDisabled={isSaving}
+              label={t(verdict === 'up' ? 'verdict.kept' : 'verdict.up')}
+              onClick={() => onVerdict(draft, 'up')}
+              size={ButtonSize.SM}
+              variant={
+                verdict === 'up'
+                  ? ButtonVariant.DEFAULT
+                  : ButtonVariant.SECONDARY
+              }
+            />
             <Button
               size={ButtonSize.SM}
               isDisabled={isSaving}

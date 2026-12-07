@@ -32,7 +32,7 @@ test.describe('Expert Path Onboarding', () => {
       }),
     ).toHaveValue('https://genfeed.ai');
     await expertOnboardingPage
-      .getByRole('button', { name: 'Submit brand link', exact: true })
+      .getByRole('button', { name: 'Build my campaign', exact: true })
       .click();
 
     for (const platform of ['twitter', 'instagram', 'tiktok', 'linkedin']) {

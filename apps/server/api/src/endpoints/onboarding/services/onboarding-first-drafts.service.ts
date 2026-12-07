@@ -48,7 +48,6 @@ import { SignupPrefillService } from '@api/services/signup-prefill/signup-prefil
 import { normalizeOnboardingUrl } from '@api/services/signup-prefill/utils/normalize-onboarding-url.util';
 import { Platform } from '@genfeedai/contracts';
 import { describeChannelHashtagRule } from '@genfeedai/contracts/api-types/contracts/channel-hashtags.contract';
-import { INSTAGRAM_FIRST_COMMENT_MARKER } from '@genfeedai/harness';
 import {
   DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
   ONBOARDING_BRAND_SCANNED_EVENT,
@@ -64,6 +63,7 @@ import type {
   IOnboardingScanResult,
   OnboardingDraftPlatform,
 } from '@genfeedai/contracts/interfaces';
+import { INSTAGRAM_FIRST_COMMENT_MARKER } from '@genfeedai/harness';
 import { normalizeBrandAudience } from '@genfeedai/helpers/brand-audience.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';

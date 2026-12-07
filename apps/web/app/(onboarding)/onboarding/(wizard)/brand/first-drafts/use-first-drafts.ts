@@ -27,15 +27,22 @@ import { OnboardingService } from '@services/onboarding/onboarding.service';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  FirstDraftsCheckout,
   FirstDraftsError,
   FirstDraftsPhase,
   FirstDraftsState,
+  FirstDraftsStepId,
   FirstDraftsUnderstood,
   FirstDraftsWorkingStep,
   FirstDraftVerdict,
 } from '@/features/onboarding/props/first-drafts.props';
+import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
+import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
-import { useCompleteOnboarding } from '../../_expert/use-complete-onboarding.hook';
+import {
+  readIsNeverPaid,
+  useCompleteOnboarding,
+} from '../../_expert/use-complete-onboarding.hook';
 import { isValidOnboardingLink, toOnboardingLink } from './first-drafts.util';
 
 const FULL_REWRITES = Object.fromEntries(
@@ -46,10 +53,20 @@ const FULL_REWRITES = Object.fromEntries(
 ) as FirstDraftsState['draftRewritesRemaining'];
 
 const RESUMABLE_PHASES: readonly FirstDraftsPhase[] = [
-  'agent',
+  'activate',
   'channels',
-  'prompt',
+  'desktop',
 ];
+
+function toStepId(phase: FirstDraftsPhase): FirstDraftsStepId {
+  return phase === 'activate' || phase === 'channels' || phase === 'desktop'
+    ? phase
+    : 'output';
+}
+
+function readCheckout(value: string | null): FirstDraftsCheckout | null {
+  return value === 'success' || value === 'cancelled' ? value : null;
+}
 
 /**
  * The step a member left from or was sent back to (an account provider's
@@ -111,7 +128,11 @@ export function useFirstDrafts(): FirstDraftsState {
   const searchParams = useSearchParams();
   const { replace } = useRouter();
   const [url, setUrl] = useState('');
-  const [phase, setPhase] = useState<FirstDraftsPhase>('url');
+  const [savedPhase, setPhase] = useState<FirstDraftsPhase>('url');
+  const [isNeverPaid, setIsNeverPaid] = useState(false);
+  const [checkout, setCheckout] = useState<FirstDraftsCheckout | null>(null);
+  const isMacBrowser = useIsMacBrowser();
+  const isDesktopClient = useIsDesktopClient();
   const [workingStep, setWorkingStep] =
     useState<FirstDraftsWorkingStep>('scanning');
   const [scan, setScan] = useState<IOnboardingScanResult | null>(null);
@@ -222,11 +243,15 @@ export function useFirstDrafts(): FirstDraftsState {
             : '';
         setUrl(storedUrl || resolved.websiteUrl || '');
         setUnderstood(readUnderstood(view));
-        const run = await (await getService()).readDrafts(
-          brandId,
-          controller.signal,
-        );
+        const returned = readCheckout(searchParams.get('checkout'));
+        if (returned) setCheckout(returned);
+        const token = await resolveAuthToken(tokenRef.current);
+        const [run, neverPaid] = await Promise.all([
+          (await getService()).readDrafts(brandId, controller.signal),
+          token ? readIsNeverPaid(token) : Promise.resolve(false),
+        ]);
         if (controller.signal.aborted || liveScope.current !== epoch) return;
+        setIsNeverPaid(neverPaid);
         if (run) {
           acceptRun(run, true);
           const resumed = resolveResumePhase(searchParams.get('step'), view);
@@ -263,7 +288,7 @@ export function useFirstDrafts(): FirstDraftsState {
     try {
       sessionStorage.setItem(
         storageKey,
-        JSON.stringify({ phase, understood, url }),
+        JSON.stringify({ phase: savedPhase, understood, url }),
       );
     } catch {}
   }, [
@@ -273,7 +298,7 @@ export function useFirstDrafts(): FirstDraftsState {
     storageKey,
     understood,
     url,
-    phase,
+    savedPhase,
   ]);
 
   // use-effect-audit: ignore abortable request
@@ -565,31 +590,61 @@ export function useFirstDrafts(): FirstDraftsState {
   const likedDrafts = (result?.drafts ?? []).filter(
     (item) => verdicts[item.postId] === 'up',
   );
-  const onContinue = useCallback(() => {
-    if (isContinuing) return;
-    setIsContinuing(true);
-    setError(null);
+  const finish = useCallback(
+    (isPlanChoiceSeen: boolean) => {
+      if (isContinuing) return;
+      setIsContinuing(true);
+      setError(null);
 
-    // Someone who just read their first drafts should land on them: the
-    // workspace has no pointer to the drafts, so they never reach a publish.
-    const finish =
-      steps.length > 1
-        ? handleStepComplete('brand')
-        : completeOnboarding({
-            isLandingOnDrafts: (result?.drafts.length ?? 0) > 0,
-          });
-    void finish.catch((caught: unknown) => {
-      logger.error('Failed to finish onboarding', caught);
-      setError('continue');
-      setIsContinuing(false);
-    });
-  }, [
-    completeOnboarding,
-    handleStepComplete,
-    isContinuing,
-    result?.drafts.length,
-    steps.length,
-  ]);
+      // Someone who just read their first drafts should land on them: the
+      // workspace has no pointer to the drafts, so they never reach a publish.
+      const done =
+        steps.length > 1
+          ? handleStepComplete('brand')
+          : completeOnboarding({
+              isLandingOnDrafts: (result?.drafts.length ?? 0) > 0,
+              isPlanChoiceSeen,
+            });
+      void done.catch((caught: unknown) => {
+        logger.error('Failed to finish onboarding', caught);
+        setError('continue');
+        setIsContinuing(false);
+      });
+    },
+    [
+      completeOnboarding,
+      handleStepComplete,
+      isContinuing,
+      result?.drafts.length,
+      steps.length,
+    ],
+  );
+
+  // An organization that never paid is offered its first payment; one that
+  // just paid keeps the step so the stepper does not move under it. Genfeed
+  // Desktop is built for Apple silicon, so only a Mac browser is sent there.
+  const hasActivate = isNeverPaid || checkout === 'success';
+  const stepIds: FirstDraftsStepId[] = [
+    'output',
+    ...(hasActivate ? (['activate'] as const) : []),
+    'channels',
+    ...(isMacBrowser && !isDesktopClient ? (['desktop'] as const) : []),
+  ];
+  // A step saved or linked to that this member does not see falls back to the
+  // channels, which every member has.
+  const phase: FirstDraftsPhase = stepIds.includes(toStepId(savedPhase))
+    ? savedPhase
+    : 'channels';
+  const stepIndex = stepIds.indexOf(toStepId(phase));
+  const phaseOf = (stepId: FirstDraftsStepId): FirstDraftsPhase =>
+    stepId === 'output'
+      ? result
+        ? 'review'
+        : isGenerating
+          ? 'working'
+          : 'url'
+      : stepId;
+  const onContinue = useCallback(() => finish(false), [finish]);
 
   const onStart = () => {
     if (result) setPhase('review');
@@ -600,6 +655,7 @@ export function useFirstDrafts(): FirstDraftsState {
 
   return {
     canRetry: round < ONBOARDING_MAX_DRAFT_ROUNDS && !isReplay,
+    checkout,
     canRetryMedia:
       hasMissingMedia &&
       mediaRetriesRemaining > 0 &&
@@ -626,35 +682,17 @@ export function useFirstDrafts(): FirstDraftsState {
     onNotRight: () => setPhase('context'),
     onNavigate: (step) => {
       if (isRestoring || isContinuing || resolvedScope !== scopeKey) return;
-      const next: FirstDraftsPhase | null =
-        step === 0
-          ? result
-            ? 'review'
-            : isGenerating
-              ? 'working'
-              : 'url'
-          : step === 1 && result
-            ? 'agent'
-            : step === 2 && result
-              ? 'channels'
-              : step === 3 && result
-                ? 'prompt'
-                : null;
-      if (!next) return;
+      const stepId = stepIds[step];
+      if (!stepId || (step > 0 && !result)) return;
+      const next = phaseOf(stepId);
       if (searchParams.get('step') && next !== searchParams.get('step'))
         replace(APP_ROUTES.ONBOARDING.BRAND);
       setPhase(next);
     },
     onBack: () => {
       if (searchParams.get('step')) replace(APP_ROUTES.ONBOARDING.BRAND);
-      setPhase((current) =>
-        current === 'prompt'
-          ? 'channels'
-          : current === 'channels'
-            ? 'agent'
-            : current === 'agent'
-              ? 'review'
-              : 'url',
+      setPhase(
+        stepIndex > 0 ? phaseOf(stepIds[stepIndex - 1] ?? 'output') : 'url',
       );
     },
     onAdvance: () => {
@@ -662,11 +700,12 @@ export function useFirstDrafts(): FirstDraftsState {
         onStart();
         return;
       }
-      if (!brandId || !result) return;
-      if (phase === 'review') setPhase('agent');
-      else if (phase === 'agent') setPhase('channels');
-      else if (phase === 'channels') setPhase('prompt');
-      else if (phase === 'prompt') onContinue();
+      if (!brandId || !result || phase === 'working' || phase === 'context')
+        return;
+      const next = stepIds[stepIndex + 1];
+      if (searchParams.get('step')) replace(APP_ROUTES.ONBOARDING.BRAND);
+      if (next) setPhase(phaseOf(next));
+      else finish(hasActivate);
     },
     onRetryMedia: () => void retryMedia(),
     onRewrite: (platform) => void rewriteDraft(platform),
@@ -681,6 +720,8 @@ export function useFirstDrafts(): FirstDraftsState {
       setError((current) => (current === 'invalidUrl' ? null : current));
     },
     phase,
+    stepIds,
+    stepIndex,
     result,
     round,
     scan,

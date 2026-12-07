@@ -22,11 +22,11 @@ import {
 } from '@api/services/integrations/stripe/services/organization-billing-account.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   RateLimit,
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, BillingAccountMemberRole } from '@genfeedai/contracts';
 import {
   type ISubscriptionsService,

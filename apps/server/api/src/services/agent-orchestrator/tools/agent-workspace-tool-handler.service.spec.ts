@@ -18,12 +18,15 @@ vi.mock('@genfeedai/config', async (original) => ({
   isCloudDeployment: () => brandRuntime.cloud,
 }));
 const neverPaid = vi.hoisted(() => ({ value: false }));
-vi.mock('@api/collections/credits/services/free-trial-state.util', async (original) => ({
-  ...(await original<
-    typeof import('@api/collections/credits/services/free-trial-state.util')
-  >()),
-  readIsNeverPaid: async () => neverPaid.value,
-}));
+vi.mock(
+  '@api/collections/credits/services/free-trial-state.util',
+  async (original) => ({
+    ...(await original<
+      typeof import('@api/collections/credits/services/free-trial-state.util')
+    >()),
+    readIsNeverPaid: async () => neverPaid.value,
+  }),
+);
 beforeEach(() => {
   brandRuntime.cloud = false;
   neverPaid.value = false;
