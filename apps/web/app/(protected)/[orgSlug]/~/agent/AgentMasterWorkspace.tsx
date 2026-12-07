@@ -3,6 +3,7 @@
 import { useAgentOutputHost } from '@contexts/ui/agent-output-host-context';
 import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import {
   type AgentOutputLayoutMode,
   AgentOutputsBoardView,
@@ -350,11 +351,21 @@ export default function AgentMasterWorkspace({
     ],
   );
 
+  // The start screen is the first screen of a new workspace: the brand kit
+  // exists (onboarding is done) and the Orchestrator has started no thread.
+  const { currentUser } = useCurrentUser();
+  const showStartScreen =
+    currentUser?.isOnboardingCompleted === true &&
+    !threads.some((thread) => thread.id !== masterThreadId);
+
   const agentNode =
     isLoading && !hasFailed ? null : (
       <AgentThreadOpenProvider value={openThreadInPanel}>
         <AgentThreadResolutionProvider value={resolution}>
-          <AgentWorkspacePageShell threadId={masterThreadId ?? undefined} />
+          <AgentWorkspacePageShell
+            showStartScreen={showStartScreen}
+            threadId={masterThreadId ?? undefined}
+          />
         </AgentThreadResolutionProvider>
       </AgentThreadOpenProvider>
     );

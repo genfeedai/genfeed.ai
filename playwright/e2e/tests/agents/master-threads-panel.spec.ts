@@ -491,6 +491,9 @@ test.describe('Agent master thread and Threads panel', () => {
       Math.abs((agentBox?.width ?? 0) - (outputBox?.width ?? 0)),
     ).toBeLessThanOrEqual(2);
 
+    // The start screen is for a new workspace only: threads already exist here.
+    await expect(page.getByTestId('agent-start-screen')).toHaveCount(0);
+
     // No nav column beside the agent: the rail, then master and Threads.
     await expect(page.getByTestId('desktop-sidebar-content')).toHaveCount(0);
     await expect(page.getByTestId('agent-thread-list-content')).toHaveCount(0);

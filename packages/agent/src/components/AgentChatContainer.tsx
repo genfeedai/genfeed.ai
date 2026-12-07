@@ -43,6 +43,7 @@ export function AgentChatContainer({
   emptyStateTitle = 'Start a thread',
   emptyStateDescription = 'Ask me to generate images, create posts, check analytics, and more',
   suggestedActions,
+  renderStartScreen,
   showSuggestedActionsWhenNotEmpty = false,
   onCopy,
   onRegenerate,
@@ -438,6 +439,11 @@ export function AgentChatContainer({
               onStop={container.handleStopRun}
               placeholder={container.pendingInputRequest?.prompt ?? placeholder}
               promptBarSuggestions={emptyStatePromptBarSuggestions}
+              startScreen={
+                renderStartScreen && !isReadOnly
+                  ? renderStartScreen({ send: handleSuggestionSend })
+                  : undefined
+              }
               removeAttachment={container.removeAttachment}
               creditsAvailable={creditsRemaining}
             />
