@@ -4,6 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PromptCatalogPrompt } from '@genfeedai/contracts/constants/prompt-catalog.constant';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { CopyButton } from '@ui/buttons/CopyButton';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import { Pre } from '@ui/primitives/pre';
 import { ChevronLeft } from 'lucide-react';
@@ -53,16 +54,23 @@ export default function PromptGalleryDetail({
       <div className="grid min-h-0 gap-6 md:grid-cols-2">
         <div className="flex flex-col gap-3">
           {output?.mediaType === 'video' ? (
-            <video
-              aria-label={output.alt}
-              className="max-h-[50vh] w-full rounded-card bg-muted object-contain"
-              controls
-              key={output.url}
-              loop
-              muted
-              poster={output.posterUrl}
-              src={output.url}
-            />
+            <div className="aspect-video max-h-[50vh] w-full overflow-hidden rounded-card bg-muted">
+              <VideoPlayer
+                ariaLabel={output.alt}
+                className="size-full"
+                config={{
+                  autoPlay: false,
+                  controls: true,
+                  loop: true,
+                  muted: true,
+                  playsInline: true,
+                  preload: 'metadata',
+                }}
+                key={output.url}
+                src={output.url}
+                thumbnail={output.posterUrl}
+              />
+            </div>
           ) : (
             <div className="relative aspect-square max-h-[50vh] w-full overflow-hidden rounded-card bg-muted">
               <Image
@@ -79,16 +87,16 @@ export default function PromptGalleryDetail({
           {outputs.length > 1 ? (
             <div className="grid grid-cols-3 gap-2">
               {outputs.map((example, index) => (
-                <button
-                  aria-label={example.alt}
-                  aria-pressed={index === outputIndex}
+                <Button
+                  ariaLabel={example.alt}
                   className={cn(
-                    'relative aspect-square overflow-hidden rounded-md',
+                    'relative aspect-square h-auto overflow-hidden rounded-md p-0',
                     index === outputIndex && 'ring-2 ring-primary',
                   )}
+                  aria-pressed={index === outputIndex}
                   key={example.url}
                   onClick={() => setOutputIndex(index)}
-                  type="button"
+                  variant={ButtonVariant.UNSTYLED}
                 >
                   <Image
                     alt=""
@@ -98,7 +106,7 @@ export default function PromptGalleryDetail({
                     src={example.posterUrl ?? example.url}
                     unoptimized
                   />
-                </button>
+                </Button>
               ))}
             </div>
           ) : null}
