@@ -22,7 +22,11 @@ import { CredentialPlatform } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
-import type { HttpException } from '@nestjs/common';
+import {
+  BadRequestException,
+  type HttpException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Request } from 'express';
 
@@ -104,6 +108,38 @@ describe('DevtoController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('rejects invalid connect and updateArticle payloads through ValidationPipe using controller metadata', async () => {
+    const pipe = new ValidationPipe({
+      forbidNonWhitelisted: true,
+      transform: true,
+      whitelist: true,
+    });
+    const connectParamTypes = Reflect.getMetadata(
+      'design:paramtypes',
+      DevtoController.prototype,
+      'connect',
+    ) as Array<new () => unknown>;
+    const updateParamTypes = Reflect.getMetadata(
+      'design:paramtypes',
+      DevtoController.prototype,
+      'updateArticle',
+    ) as Array<new () => unknown>;
+
+    await expect(
+      pipe.transform(
+        { apiKey: { nested: true }, brandId: 'not an id' },
+        { metatype: connectParamTypes[2], type: 'body' },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        { title: 42 },
+        { metatype: updateParamTypes[2], type: 'body' },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   describe('connect', () => {
