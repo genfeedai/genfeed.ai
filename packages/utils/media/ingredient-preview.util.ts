@@ -1,5 +1,6 @@
 import { IngredientCategory } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
+import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 
 import { isModel3dIngredient, isVideoIngredient } from './ingredient-type.util';
 
@@ -18,6 +19,19 @@ export function isRasterPreviewUrl(
   }
 
   return !NON_RASTER_EXTENSION.test(url);
+}
+
+/**
+ * The generic Genfeed image the ingredient model returns in place of a poster
+ * (every video without a stored thumbnail, and any item still rendering). It
+ * is a stand-in, not a frame of the media.
+ */
+export function isPlaceholderPreviewUrl(
+  url: string | null | undefined,
+): boolean {
+  return Boolean(
+    url?.startsWith(`${EnvironmentService.assetsEndpoint}/placeholders/`),
+  );
 }
 
 function prefersThumbnail(ingredient: IIngredient): boolean {
