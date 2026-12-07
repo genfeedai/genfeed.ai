@@ -2,6 +2,7 @@ import { CredentialPlatform } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import {
   buildPostTargets,
+  resolvePlatformPreviewTarget,
   UNASSIGNED_PREVIEW_PLATFORM,
 } from '@ui/posts/platform-preview/PlatformPreview.data';
 import { describe, expect, it } from 'vitest';
@@ -36,5 +37,34 @@ describe('buildPostTargets', () => {
 
     expect(targets).toHaveLength(1);
     expect(targets[0]?.platform).toBe(UNASSIGNED_PREVIEW_PLATFORM);
+  });
+});
+
+describe('resolvePlatformPreviewTarget for a draft with no channel', () => {
+  const author = { handle: 'youraccount', name: 'Your Account' };
+
+  it('shows a neutral preview with no unsupported-channel blocker', () => {
+    const resolved = resolvePlatformPreviewTarget({
+      author,
+      caption: 'A draft not yet assigned to a channel',
+      platform: UNASSIGNED_PREVIEW_PLATFORM,
+    });
+
+    expect(resolved.validation).toMatchObject({
+      errors: [],
+      valid: true,
+      warnings: [],
+    });
+  });
+
+  it('still validates once a real channel is selected', () => {
+    const resolved = resolvePlatformPreviewTarget({
+      author,
+      caption: 'A caption with no media',
+      platform: CredentialPlatform.INSTAGRAM,
+    });
+
+    expect(resolved.validation.valid).toBe(false);
+    expect(resolved.validation.errors.length).toBeGreaterThan(0);
   });
 });
