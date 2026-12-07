@@ -1,6 +1,7 @@
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { escapeChatMarkup } from '@api/services/integrations/_shared/chat-markup-escape.util';
+import { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
 import { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
@@ -11,6 +12,7 @@ import {
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
 import { SlackService } from '@api/services/integrations/slack/services/slack.service';
 import { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
+import { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
@@ -57,17 +59,21 @@ interface PostForPlatformEdit extends PostEditContent {
   hasMedia: boolean;
   id: string;
   platform: string | null;
+  /** Set once Genfeed published the post; a provider draft has none. */
+  publishedAt: Date | null;
   targetSettings: unknown;
   url: string | null;
 }
 
 const PLATFORM_LABELS: Record<string, string> = {
+  [CredentialPlatform.BEEHIIV]: 'Beehiiv',
   [CredentialPlatform.DEV_TO]: 'Dev.to',
   [CredentialPlatform.DISCORD]: 'Discord',
   [CredentialPlatform.LINKEDIN]: 'LinkedIn',
   [CredentialPlatform.MASTODON]: 'Mastodon',
   [CredentialPlatform.SLACK]: 'Slack',
   [CredentialPlatform.TELEGRAM]: 'Telegram',
+  [CredentialPlatform.WORDPRESS]: 'WordPress',
   [CredentialPlatform.YOUTUBE]: 'YouTube',
 };
 
@@ -97,6 +103,8 @@ export class PostPlatformEditService {
     private readonly slackService: SlackService,
     private readonly telegramBotApi: TelegramBotApiService,
     private readonly discordWebhook: DiscordWebhookService,
+    private readonly wordpressService: WordpressService,
+    private readonly beehiivService: BeehiivService,
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
   ) {}
@@ -113,6 +121,7 @@ export class PostPlatformEditService {
         id: true,
         label: true,
         platform: true,
+        publishedAt: true,
         targetSettings: true,
         url: true,
       },
@@ -195,6 +204,9 @@ export class PostPlatformEditService {
     const label = PLATFORM_LABELS[platform] ?? platform;
     try {
       switch (platform) {
+        case CredentialPlatform.BEEHIIV:
+          await this.editBeehiivPost(organizationId, post);
+          return;
         case CredentialPlatform.DEV_TO:
           await this.editDevtoArticle(organizationId, post);
           return;
@@ -212,6 +224,9 @@ export class PostPlatformEditService {
           return;
         case CredentialPlatform.TELEGRAM:
           await this.editTelegramMessage(organizationId, post);
+          return;
+        case CredentialPlatform.WORDPRESS:
+          await this.editWordpressPost(organizationId, post);
           return;
         case CredentialPlatform.YOUTUBE:
           await this.editYoutubeVideo(organizationId, post);
@@ -427,5 +442,63 @@ export class PostPlatformEditService {
     return credential?.accessToken
       ? EncryptionUtil.decrypt(credential.accessToken)
       : null;
+  }
+
+  /**
+   * The site is the credential's `externalId`. A post left as a draft on
+   * WordPress (no publish time) stays a draft; any other stays published.
+   */
+  private async editWordpressPost(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    const credential = post.credentialId
+      ? await this.prisma.credential.findFirst({
+          select: { accessToken: true, externalId: true },
+          where: scopedWhere(organizationId, { id: post.credentialId }),
+        })
+      : null;
+    if (
+      !credential?.accessToken ||
+      !credential.externalId ||
+      !post.externalId
+    ) {
+      throw new Error('WordPress credential, site or post not found');
+    }
+    await this.wordpressService.updatePost(
+      EncryptionUtil.decrypt(credential.accessToken),
+      credential.externalId,
+      post.externalId,
+      {
+        content: post.description,
+        status: post.publishedAt ? 'publish' : 'draft',
+        title: post.label ?? 'Untitled',
+      },
+    );
+  }
+
+  /** Title and HTML body; the newsletter post keeps its status. */
+  private async editBeehiivPost(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    if (!post.credentialId || !post.externalId) {
+      throw new Error('Beehiiv account or post not found');
+    }
+    const { apiKey, publicationId } =
+      await this.beehiivService.getDecryptedApiKey(
+        organizationId,
+        post.brandId,
+        post.credentialId,
+      );
+    await this.beehiivService.updatePost(
+      apiKey,
+      publicationId,
+      post.externalId,
+      {
+        contentHtml: post.description,
+        title: post.label ?? 'Untitled',
+      },
+    );
   }
 }

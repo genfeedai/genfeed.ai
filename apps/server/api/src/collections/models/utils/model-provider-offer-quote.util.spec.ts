@@ -2,6 +2,7 @@ import { findModelProviderOfferQuote } from '@api/collections/models/utils/model
 import {
   FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
   FLIQ_SEEDANCE_INPUT_SCHEMA,
+  FLIQ_SEEDREAM_INPUT_SCHEMA,
   KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
   KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
   KIE_SEEDANCE_FAST_INPUT_SCHEMA,
@@ -754,5 +755,97 @@ describe('Seedance 2.0 routing to Fliq', () => {
     const quote = await fast(false)({ ...TEXT, resolution: '720p' });
 
     expect(quote?.provider).toBe('replicate');
+  });
+});
+
+describe('Seedream 5.5 routing to Fliq', () => {
+  const FAL = 'bytedance/seedream/v5.5/text-to-image';
+  const FLIQ = 'dola-seedream-5-5-261028';
+
+  function image(id: string, provider: string, endpoint: string) {
+    const offer = registration(id, provider, 0);
+    const entry = findReviewedRateSheetEntry(provider, endpoint);
+    if (!entry) throw new Error(`missing ${provider} rate for ${endpoint}`);
+    offer.key = provider === 'fal' ? 'fal-ai/seedream-5.5' : `fliq/${id}`;
+    offer.endpoint = endpoint;
+    offer.category = 'image';
+    offer.pricingType = 'conditional';
+    offer.providerContracts[0] = {
+      ...offer.providerContracts[0],
+      endpoint,
+      pricing: {
+        ...offer.providerContracts[0].pricing,
+        rates:
+          entry.rates as (typeof offer.providerContracts)[0]['pricing']['rates'],
+      },
+    };
+    return offer;
+  }
+
+  function fixture(isFliqActive = true) {
+    const fal = image('fal', 'fal', FAL);
+    fal.providerInputSchema = {
+      type: 'object',
+      properties: { prompt: { type: 'string' } },
+      required: ['prompt'],
+      additionalProperties: false,
+    } as typeof fal.providerInputSchema;
+    const fliq = {
+      ...image('fliq', 'fliq', FLIQ),
+      providerInputSchema: FLIQ_SEEDREAM_INPUT_SCHEMA,
+    };
+    const offers = [fal, fliq].map((executionModel, priority) => ({
+      id: executionModel.id,
+      executionModel,
+      isActive: true,
+      priority,
+    }));
+    const prisma = {
+      model: {
+        findFirst: vi.fn().mockResolvedValue({
+          ...fal,
+          pinnedProvider: null,
+          providerOffers: offers,
+        }),
+      },
+      providerRoutingSetting: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue(isFliqActive ? [] : [{ provider: 'fliq' }]),
+      },
+    } as unknown as PrismaService;
+    return (input: { height: number; width: number }) =>
+      findModelProviderOfferQuote(prisma, fal.key, 'org-1', {
+        ...input,
+        outputs: 1,
+        requests: 1,
+      });
+  }
+
+  it('sends a 2K 16:9 request to Fliq at $0.035 with fal as the fallback', async () => {
+    const quote = await fixture()({ height: 1440, width: 2560 });
+
+    expect(quote?.routedDispatch).toMatchObject({
+      endpoint: FLIQ,
+      fallback: { provider: 'fal', providerCostUsd: 0.0405 },
+      provider: 'fliq',
+    });
+    expect(quote?.preparedProviderInput).toEqual({ size: '2736x1536' });
+  });
+
+  it.each([
+    ['a 1080p request, where fal is $0.03', 1920, 1080],
+    ['a request over the 2K tier', 3840, 2160],
+    ['an unlisted ratio', 3000, 1250],
+  ])('keeps %s on fal', async (_label, width, height) => {
+    const quote = await fixture()({ height, width });
+
+    expect(quote?.provider).toBe('fal');
+  });
+
+  it('keeps every request on fal while Fliq is switched off', async () => {
+    const quote = await fixture(false)({ height: 1440, width: 2560 });
+
+    expect(quote?.provider).toBe('fal');
   });
 });

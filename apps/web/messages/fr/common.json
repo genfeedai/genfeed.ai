@@ -1833,6 +1833,12 @@
         "description": "Genfeed Desktop devrait être ouvert et terminer la connexion. S'il ne s'est pas ouvert, copiez le code ci-dessous et collez-le dans l'application.",
         "title": "Vérifiez l'application de bureau"
       },
+      "client": {
+        "cli": "Genfeed CLI",
+        "desktop": "Genfeed Desktop",
+        "label": "Application demandeuse",
+        "returnsTo": "Retourne vers {host}"
+      },
       "error": {
         "title": "Échec de l'authentification",
         "unknown": "Une erreur inconnue s'est produite."

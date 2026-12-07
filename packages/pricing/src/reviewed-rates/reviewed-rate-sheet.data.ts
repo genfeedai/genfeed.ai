@@ -984,6 +984,21 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-21T09:00:00.000Z',
   },
   {
+    // Fliq's 2K tier. The offer asks for that tier only, so the rate is flat.
+    endpoint: 'dola-seedream-5-5-261028',
+    provider: 'fliq',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.035,
+        when: {},
+      },
+    ],
+    sourceUrl: 'https://letsfliq.com/models/seedream-5.5',
+    verifiedAt: '2026-12-07',
+  },
+  {
     endpoint: 'fal-ai/elevenlabs/music',
     provider: 'fal',
     rates: [

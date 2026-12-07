@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 const FLIQ_API_URL = 'https://api.letsfliq.com/api/v3';
 const REQUEST_TIMEOUT_MS = 30_000;
+const IMAGE_TIMEOUT_MS = 120_000;
 const JOB_TIMEOUT_MS = 600_000;
 const POLL_INTERVAL_MS = 3_000;
 
@@ -28,6 +29,11 @@ const taskStatus = z.object({
     'cancelled',
     'expired',
   ]),
+});
+
+/** Images return in the response, so there is no task to poll. */
+const imageResult = z.object({
+  data: z.array(z.object({ url: z.string().optional() })).min(1),
 });
 
 /**
@@ -103,6 +109,45 @@ export class FliqService {
       { intervalMs: POLL_INTERVAL_MS, signal, timeoutMs: JOB_TIMEOUT_MS },
     );
     const output = result.value.content?.video_url;
+    if (!output || new URL(output).protocol !== 'https:')
+      throw new ServiceUnavailableException(
+        'Fliq returned an invalid output URL',
+      );
+    return output;
+  }
+
+  /**
+   * Fliq image API (`/images/generations`), read from
+   * letsfliq.com/models/seedream-5.5/api on 2026-12-07. The call answers once
+   * the image exists, with a link that expires after 24 hours.
+   */
+  async generateImage(
+    model: string,
+    input: Record<string, unknown>,
+    onStarted?: () => void,
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const apiKey = this.config.get<string>('FLIQ_API_KEY');
+    if (!apiKey)
+      throw new ServiceUnavailableException('Fliq is not configured');
+    onStarted?.();
+    const response = await fetch(`${FLIQ_API_URL}/images/generations`, {
+      body: JSON.stringify({ model, ...input }),
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      method: 'POST',
+      signal: AbortSignal.any([
+        AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+        ...(signal ? [signal] : []),
+      ]),
+    });
+    if (!response.ok)
+      throw new ServiceUnavailableException(
+        `Fliq image generation returned ${response.status}`,
+      );
+    const output = imageResult.parse(await response.json()).data[0]?.url;
     if (!output || new URL(output).protocol !== 'https:')
       throw new ServiceUnavailableException(
         'Fliq returned an invalid output URL',

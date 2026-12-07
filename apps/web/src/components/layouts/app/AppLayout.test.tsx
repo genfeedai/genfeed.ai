@@ -350,6 +350,56 @@ describe('AppLayout', () => {
     );
   });
 
+  it("puts a page's controls on the title row when it has no search, and under it when it has one", () => {
+    const { unmount } = render(
+      <AppLayout railComponent={<RailComponent />} topbarComponent={TopbarMock}>
+        <Container
+          label="Inbox"
+          right={<button type="button">Filters</button>}
+          titleVisibility="sr-only"
+        >
+          <div>Rows</div>
+        </Container>
+      </AppLayout>,
+    );
+
+    let header = screen.getByTestId('page-header');
+    expect(
+      within(within(header).getByTestId('page-header-controls')).getByRole(
+        'button',
+        { name: 'Filters' },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByTestId('page-header-tools'),
+    ).toBeEmptyDOMElement();
+    unmount();
+
+    render(
+      <AppLayout railComponent={<RailComponent />} topbarComponent={TopbarMock}>
+        <Container
+          label="Inbox"
+          leading={<input aria-label="Search inbox" />}
+          right={<button type="button">Filters</button>}
+          titleVisibility="sr-only"
+        >
+          <div>Rows</div>
+        </Container>
+      </AppLayout>,
+    );
+
+    header = screen.getByTestId('page-header');
+    expect(
+      within(within(header).getByTestId('page-header-tools')).getByRole(
+        'button',
+        { name: 'Filters' },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByTestId('page-header-controls'),
+    ).toBeEmptyDOMElement();
+  });
+
   it('starts every route at the top of the panel scroll', () => {
     const { rerender } = render(
       <AppLayout railComponent={<RailComponent />}>

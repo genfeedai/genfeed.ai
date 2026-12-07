@@ -12,6 +12,7 @@ vi.mock('@genfeedai/contexts/ui/sidebar-navigation-context', () => ({
 }));
 
 type Slots = {
+  controls: HTMLElement | null;
   icons: HTMLElement | null;
   primary: HTMLElement | null;
   secondary: HTMLElement | null;
@@ -25,6 +26,7 @@ function renderInPageHeader(children: ReactNode, slots: Slots | null) {
       value={
         slots
           ? {
+              controlsElement: slots.controls,
               iconActionsElement: slots.icons,
               primaryElement: slots.primary,
               secondaryElement: slots.secondary,
@@ -41,6 +43,7 @@ function renderInPageHeader(children: ReactNode, slots: Slots | null) {
 
 describe('SectionTopbar in the page header', () => {
   let slots: {
+    controls: HTMLElement;
     icons: HTMLElement;
     primary: HTMLElement;
     secondary: HTMLElement;
@@ -50,6 +53,7 @@ describe('SectionTopbar in the page header', () => {
 
   beforeEach(() => {
     slots = {
+      controls: document.createElement('div'),
       icons: document.createElement('div'),
       primary: document.createElement('div'),
       secondary: document.createElement('div'),
@@ -60,6 +64,7 @@ describe('SectionTopbar in the page header', () => {
       slots.title,
       slots.icons,
       slots.secondary,
+      slots.controls,
       slots.primary,
       slots.tools,
     );
@@ -156,7 +161,7 @@ describe('SectionTopbar in the page header', () => {
     );
   });
 
-  it('puts the main button to the right of the title', () => {
+  it('puts the controls of a page without a search right of the title, with no row under it', () => {
     renderInPageHeader(
       <SectionTopbar
         title="Organizations"
@@ -174,8 +179,41 @@ describe('SectionTopbar in the page header', () => {
       within(slots.primary).getByRole('button', { name: 'Provision account' }),
     ).toBeInTheDocument();
     expect(
+      within(slots.controls).getByRole('button', { name: 'Filters' }),
+    ).toBeInTheDocument();
+    expect(slots.tools).toBeEmptyDOMElement();
+  });
+
+  it('puts a "..." menu passed as actions right of the title when the page has no search', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Jorge recap"
+        titleVisibility="sr-only"
+        actions={<button type="button">More actions</button>}
+      />,
+      slots,
+    );
+
+    expect(
+      within(slots.controls).getByRole('button', { name: 'More actions' }),
+    ).toBeInTheDocument();
+    expect(slots.tools).toBeEmptyDOMElement();
+  });
+
+  it('keeps the controls under the title when the page has a search', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Organizations"
+        leading={<input aria-label="Search organizations" />}
+        actions={<button type="button">Filters</button>}
+      />,
+      slots,
+    );
+
+    expect(
       within(slots.tools).getByRole('button', { name: 'Filters' }),
     ).toBeInTheDocument();
+    expect(slots.controls).toBeEmptyDOMElement();
   });
 
   it('paints nothing until the header has mounted', () => {
@@ -185,6 +223,7 @@ describe('SectionTopbar in the page header', () => {
         actions={<button type="button">Filters</button>}
       />,
       {
+        controls: null,
         icons: null,
         primary: null,
         secondary: null,

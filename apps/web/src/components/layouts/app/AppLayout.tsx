@@ -112,6 +112,9 @@ export default function AppLayout({
   const [secondaryElement, setSecondaryElement] = useState<HTMLElement | null>(
     null,
   );
+  const [controlsElement, setControlsElement] = useState<HTMLElement | null>(
+    null,
+  );
   const [primaryElement, setPrimaryElement] = useState<HTMLElement | null>(
     null,
   );
@@ -122,6 +125,7 @@ export default function AppLayout({
     () =>
       hasPageHeader
         ? {
+            controlsElement,
             iconActionsElement,
             primaryElement,
             secondaryElement,
@@ -130,6 +134,7 @@ export default function AppLayout({
           }
         : null,
     [
+      controlsElement,
       hasPageHeader,
       iconActionsElement,
       primaryElement,
@@ -358,6 +363,7 @@ export default function AppLayout({
                   ) : null}
                   {hasPageHeader ? (
                     <PageHeader
+                      onControlsElement={setControlsElement}
                       onIconActionsElement={setIconActionsElement}
                       onPrimaryElement={setPrimaryElement}
                       onSecondaryElement={setSecondaryElement}

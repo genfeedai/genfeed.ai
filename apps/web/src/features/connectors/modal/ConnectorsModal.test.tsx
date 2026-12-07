@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,10 +30,19 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+// A section is a page: it fills the dialog's page header through SectionTopbar.
 vi.mock('next/dynamic', () => ({
   default: () => {
     return function DynamicStub() {
-      return <div data-testid="section-stub" />;
+      return (
+        <>
+          <SectionTopbar
+            actions={<button type="button">Filters</button>}
+            title="Socials"
+          />
+          <div data-testid="section-stub" />
+        </>
+      );
     };
   },
 }));
@@ -45,8 +55,25 @@ vi.mock('@app/(protected)/[orgSlug]/~/connectors/connectors-shell', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
+// The real header's slots, as plain elements that report themselves.
 vi.mock('@/components/layouts/app/PageHeader', () => ({
-  default: () => <div data-testid="page-header" />,
+  default: ({
+    onControlsElement,
+    onIconActionsElement,
+    onPrimaryElement,
+    onSecondaryElement,
+    onTitleElement,
+    onToolsElement,
+  }: Record<string, (element: HTMLElement | null) => void>) => (
+    <div data-testid="page-header">
+      <div ref={onTitleElement} />
+      <div ref={onIconActionsElement} />
+      <div ref={onSecondaryElement} />
+      <div data-testid="page-header-controls" ref={onControlsElement} />
+      <div ref={onPrimaryElement} />
+      <div data-testid="page-header-tools" ref={onToolsElement} />
+    </div>
+  ),
 }));
 
 vi.mock('@/components/menus/item/MenuItem', () => ({
@@ -124,6 +151,17 @@ describe('ConnectorsModal', () => {
       'aria-current',
       'page',
     );
+  });
+
+  it("puts a section's controls on the title row of the dialog header when it has no search", () => {
+    render(<ConnectorsModal />);
+
+    expect(
+      within(screen.getByTestId('page-header-controls')).getByRole('button', {
+        name: 'Filters',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('page-header-tools')).toBeEmptyDOMElement();
   });
 
   it('closes from the dialog close button', () => {

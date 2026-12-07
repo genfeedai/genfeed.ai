@@ -107,6 +107,38 @@ test.describe('Post Detail — /publishing/posts/[id]', () => {
     await expect(postsPage.mainContent).toBeVisible({ timeout: 15000 });
   });
 
+  test('puts the "..." menu on the title row, with no row under it', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
+    const postsPage = new PostsPage(authenticatedPage);
+
+    await postsPage.gotoPostDetail(post.id);
+
+    // The post has no search, so the page header has one row: the title on
+    // the left, the "..." menu right of it on the same line.
+    const header = authenticatedPage.getByTestId('page-header');
+    const title = header.getByTestId('page-header-title');
+    const more = header
+      .getByTestId('page-header-actions')
+      .getByRole('button', { exact: true, name: 'More actions' });
+    await expect(title).toBeVisible({ timeout: 15000 });
+    await expect(more).toBeVisible();
+
+    const titleBox = await title.boundingBox();
+    const moreBox = await more.boundingBox();
+    expect(titleBox).not.toBeNull();
+    expect(moreBox).not.toBeNull();
+    expect(moreBox?.x ?? 0).toBeGreaterThan(
+      (titleBox?.x ?? 0) + (titleBox?.width ?? 0) - 1,
+    );
+    expect(Math.abs((moreBox?.y ?? 0) - (titleBox?.y ?? 0))).toBeLessThan(24);
+    expect(
+      (await header.getByTestId('page-header-tools').boundingBox())?.height ??
+        0,
+    ).toBeLessThan(2);
+  });
+
   test('should read the post once before it renders', async ({
     authenticatedPage,
   }) => {
