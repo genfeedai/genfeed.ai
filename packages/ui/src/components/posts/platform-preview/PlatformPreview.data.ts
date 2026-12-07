@@ -111,8 +111,14 @@ export function resolvePlatformPreviewTarget(
     target.capability ??
     getChannelCapability(resolvedPlatform ?? target.platform);
   const media = target.media ?? [];
+  // A draft with no channel previews on the generic layout. There is nothing
+  // to validate yet: the channel validator would refuse the placeholder
+  // platform as unsupported and show a blocker the creator cannot act on.
   const validation =
-    target.validation ?? validatePreviewTarget(target, capability, media);
+    target.validation ??
+    (target.platform === UNASSIGNED_PREVIEW_PLATFORM
+      ? buildNeutralValidation(target.platform)
+      : validatePreviewTarget(target, capability, media));
   const threadSegments =
     target.threadSegments && target.threadSegments.length > 0
       ? target.threadSegments
@@ -134,6 +140,18 @@ export function resolvePlatformPreviewTarget(
       String(target.platform),
     threadSegments,
     validation,
+  };
+}
+
+function buildNeutralValidation(
+  platform: CredentialPlatform | string,
+): ChannelTargetValidationResult {
+  return {
+    errors: [],
+    platform,
+    valid: true,
+    validationState: TargetValidationState.VALID,
+    warnings: [],
   };
 }
 
