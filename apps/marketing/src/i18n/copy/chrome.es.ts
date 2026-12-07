@@ -14,7 +14,7 @@ export const CHROME_COPY_ES: ChromeCopy = {
       contact: 'Contacto',
       developerHub: 'Centro para desarrolladores',
       docs: 'Documentación',
-      doneForYou: 'Llave en mano',
+      doneWithYou: 'Hecho contigo',
       hireAgents: 'Contratar agentes',
       integrations: 'Integraciones',
       mcp: 'Servidor MCP',
@@ -150,9 +150,9 @@ export const CHROME_COPY_ES: ChromeCopy = {
         description: 'Encuentra tendencias y oportunidades de contenido',
         label: 'Descubrimiento',
       },
-      doneForYou: {
-        description: 'Nosotros gestionamos tu sistema de contenido',
-        label: 'Llave en mano',
+      doneWithYou: {
+        description: 'Gestionamos tu sistema de contenido contigo',
+        label: 'Hecho contigo',
       },
       ecommerce: {
         description: 'Contenido de producto para cada canal',

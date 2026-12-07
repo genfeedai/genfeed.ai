@@ -1,10 +1,10 @@
-export interface DoneForYouScopeOption {
+export interface DoneWithYouScopeOption {
   description: string;
   features: readonly string[];
   label: string;
 }
 
-export interface DoneForYouFocusLink {
+export interface DoneWithYouFocusLink {
   href: string;
   label: string;
 }

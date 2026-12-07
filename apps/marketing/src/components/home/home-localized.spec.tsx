@@ -131,7 +131,7 @@ describe('the home page in German and Spanish', () => {
       'Nutzungsbasiert',
       'Pro',
       'Scale',
-      'Für Sie erledigt',
+      'Gemeinsam mit Ihnen',
     ]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
@@ -144,7 +144,7 @@ describe('the home page in German and Spanish', () => {
     render(<HomePricing locale="es" />);
 
     expect(screen.getByText('Pago por uso')).toBeInTheDocument();
-    expect(screen.getByText('Hecho para ti')).toBeInTheDocument();
+    expect(screen.getByText('Hecho contigo')).toBeInTheDocument();
     expect(screen.getByText('$49/mes')).toBeInTheDocument();
     expect(screen.getByText('Desde $10')).toBeInTheDocument();
   });

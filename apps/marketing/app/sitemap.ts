@@ -82,7 +82,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     {
       changeFrequency: 'weekly',
       priority: 0.8,
-      url: 'https://genfeed.ai/done-for-you',
+      url: 'https://genfeed.ai/done-with-you',
     },
     {
       changeFrequency: 'weekly',

@@ -9,7 +9,7 @@ describe('HomePricing', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: 'What it costs' }),
     ).toBeInTheDocument();
-    for (const label of ['Pay As You Go', 'Pro', 'Scale', 'Done for you']) {
+    for (const label of ['Pay As You Go', 'Pro', 'Scale', 'Done with you']) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(

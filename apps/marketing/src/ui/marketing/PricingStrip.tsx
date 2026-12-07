@@ -28,7 +28,7 @@ const FEATURED_TIER: PlanTier = 'pro';
 const PILLAR_TIERS = ['payg', 'pro', 'scale', 'enterprise'] as const;
 
 /**
- * The fourth column is the done-for-you service, named and priced as the
+ * The fourth column is the done-with-you service, named and priced as the
  * pricing page names and prices it, not as the Enterprise plan.
  */
 function getColumnCopy(
@@ -52,16 +52,16 @@ function getColumnCopy(
         };
   }
 
-  const { plans, doneForYou } = getPricingCopy(locale);
+  const { plans, doneWithYou } = getPricingCopy(locale);
   const tokens = getPricingTokens(locale);
   const price = {
-    enterprise: `${plans.from} ${tokens.usd(tokens.dfyMonthlyPrice)}${plans.perMonth}`,
+    enterprise: `${plans.from} ${tokens.usd(tokens.doneWithYouMonthlyPrice)}${plans.perMonth}`,
     payg: `${plans.from} ${tokens.usd(tokens.paygMinPurchase)}`,
     pro: `${tokens.usd(tokens.proPrice)}${plans.perMonth}`,
     scale: `${tokens.usd(tokens.scalePrice)}${plans.perMonth}`,
   }[tier];
   const label = {
-    enterprise: doneForYou.name,
+    enterprise: doneWithYou.name,
     payg: plans.paygName,
     pro: tokens.proName,
     scale: tokens.scaleName,

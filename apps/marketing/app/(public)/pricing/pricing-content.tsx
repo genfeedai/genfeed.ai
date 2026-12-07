@@ -56,8 +56,8 @@ import {
 
 /**
  * Subscription cards, in order. Names resolve from @genfeedai/pricing. The
- * third card is the done-for-you service, which includes our team making the content, and
- * PAYG sits in its own block below.
+ * third card is the done-with-you service, sold on a call, and PAYG sits in
+ * its own block below.
  */
 const PLAN_ORDER: PlanTier[] = ['pro', 'scale'];
 
@@ -154,10 +154,7 @@ export default function PricingContent({
   const paygSignUpHref = getAppSignUpUrl('?plan=payg');
   const copy = getPricingCopy(locale);
   const isEnglish = locale === DEFAULT_MARKETING_LOCALE;
-  const compareColumnLabels = getCompareColumnLabels(
-    copy.compare,
-    copy.plans.paygName,
-  );
+  const compareColumnLabels = getCompareColumnLabels(copy.plans.paygName);
   const relatedLinks =
     copy.cta.related?.map((link) => ({
       ...link,
@@ -168,7 +165,7 @@ export default function PricingContent({
     <MarketingEntrance hero={false} sections={false}>
       <PageLayout compact locale={locale} title={copy.title}>
         <WebSection maxWidth="full" py="sm" className="pt-0 md:pt-0">
-          <NeuralGrid columns={3} className="gsap-grid md:grid-cols-3">
+          <NeuralGrid columns={2} className="gsap-grid md:grid-cols-2">
             {getOrderedPlans().map((plan) => {
               const isFeatured = plan.tier === FEATURED_TIER;
               const ctaHref = plan.ctaHref || BOOKING_HREF;
@@ -252,97 +249,105 @@ export default function PricingContent({
               );
             })}
 
-            <NeuralGridItem
-              padding="lg"
-              className="relative gsap-card flex min-w-0 flex-col p-6 sm:p-6"
-              title={copy.doneForYou.name}
-              aria-label={copy.doneForYou.name}
-            >
-              <div className="absolute right-6 top-6">
-                <span className="border border-foreground/20 px-2.5 py-1 text-2xs font-semibold uppercase tracking-label text-foreground/70">
-                  {copy.plans.weRunIt}
-                </span>
-              </div>
-
-              <div className="mb-6 flex items-baseline gap-1.5 whitespace-nowrap">
-                <span className="text-sm font-medium text-foreground/60">
-                  {copy.plans.from}
-                </span>
-                <span className="text-4xl font-semibold tracking-[-0.02em] xl:text-5xl">
-                  {formatPrice(serviceOffering.startingMonthlyPrice)}
-                </span>
-                <span className="text-sm font-medium text-foreground/60">
-                  {copy.plans.perMonth}
-                </span>
-              </div>
-
-              <ul className="mb-auto space-y-3">
-                {copy.doneForYou.includes.map((feature) => (
-                  <li key={feature} className="flex items-start gap-3">
-                    <CircleCheck className="mt-0.5 size-4 shrink-0 text-foreground/60" />
-                    <span className="text-sm text-foreground/60">
-                      {feature}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <ButtonTracked
-                asChild
-                className="mt-8 w-full justify-center"
-                size={ButtonSize.PUBLIC}
-                trackingData={{ plan: 'done_for_you' }}
-                trackingName={PRICING_PLAN_CLICK}
-                variant={ButtonVariant.SECONDARY}
-              >
-                <Link href={BOOKING_HREF}>{copy.doneForYou.cta}</Link>
-              </ButtonTracked>
-            </NeuralGridItem>
           </NeuralGrid>
         </WebSection>
 
         <WebSection maxWidth="full" py="sm" className="pt-0 md:pt-0">
-          <div className="flex flex-col gap-6 border border-foreground/10 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-            <div className="min-w-0">
-              <h2 className="text-lg font-semibold">{copy.plans.paygName}</h2>
-              <p className="mt-1 text-sm text-foreground/60">
-                {getPriceQualifier(getPlanByTier('payg'), copy.plans)} ·{' '}
-                {copy.plans.topUpFrom}
-              </p>
-              <p className="mt-1 text-sm text-foreground/60">
-                {copy.freeCredits}
-              </p>
-              <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
-                {(
-                  copy.planFeatures?.payg ?? getPlanByTier('payg').features
-                ).map((feature) => (
-                  <li key={feature} className="flex items-start gap-2">
-                    <CircleCheck className="mt-0.5 size-4 shrink-0 text-foreground/60" />
-                    <span className="text-sm text-foreground/60">
-                      {feature}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <ButtonTracked
-              asChild
-              className="w-full justify-center sm:w-auto"
-              size={ButtonSize.PUBLIC}
-              trackingData={{ plan: 'payg' }}
-              trackingName={PRICING_PLAN_CLICK}
-              variant={ButtonVariant.SECONDARY}
+          <div className="grid gap-6 md:grid-cols-2">
+            <div
+              aria-label={copy.plans.paygName}
+              className="flex min-w-0 flex-col gap-6 border border-foreground/10 p-6"
+              role="group"
             >
-              <a
-                href={paygSignUpHref}
-                target="_blank"
-                rel="noopener noreferrer"
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold">{copy.plans.paygName}</h2>
+                <p className="mt-1 text-sm text-foreground/60">
+                  {getPriceQualifier(getPlanByTier('payg'), copy.plans)} ·{' '}
+                  {copy.plans.topUpFrom}
+                </p>
+                <p className="mt-1 text-sm text-foreground/60">
+                  {copy.freeCredits}
+                </p>
+                <ul className="mt-4 flex flex-col gap-2">
+                  {(
+                    copy.planFeatures?.payg ?? getPlanByTier('payg').features
+                  ).map((feature) => (
+                    <li key={feature} className="flex items-start gap-2">
+                      <CircleCheck className="mt-0.5 size-4 shrink-0 text-foreground/60" />
+                      <span className="text-sm text-foreground/60">
+                        {feature}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <ButtonTracked
+                asChild
+                className="mt-auto w-full justify-center"
+                size={ButtonSize.PUBLIC}
+                trackingData={{ plan: 'payg' }}
+                trackingName={PRICING_PLAN_CLICK}
+                variant={ButtonVariant.SECONDARY}
               >
-                {copy.planCtas?.payg ||
-                  getPlanByTier('payg').cta ||
-                  copy.plans.getStarted}
-              </a>
-            </ButtonTracked>
+                <a
+                  href={paygSignUpHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {copy.planCtas?.payg ||
+                    getPlanByTier('payg').cta ||
+                    copy.plans.getStarted}
+                </a>
+              </ButtonTracked>
+            </div>
+
+            <div
+              aria-label={copy.doneWithYou.name}
+              className="relative flex min-w-0 flex-col gap-6 border border-foreground/10 p-6"
+              role="group"
+            >
+              <div className="absolute right-6 top-6">
+                <span className="border border-foreground/20 px-2.5 py-1 text-2xs font-semibold uppercase tracking-label text-foreground/70">
+                  {copy.plans.retainer}
+                </span>
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold">
+                  {copy.doneWithYou.name}
+                </h2>
+                <p className="mt-1 flex items-baseline gap-1.5 whitespace-nowrap">
+                  <span className="text-sm text-foreground/60">
+                    {copy.plans.from}
+                  </span>
+                  <span className="text-2xl font-semibold">
+                    {formatPrice(serviceOffering.startingMonthlyPrice)}
+                  </span>
+                  <span className="text-sm text-foreground/60">
+                    {copy.plans.perMonth}
+                  </span>
+                </p>
+                <ul className="mt-4 flex flex-col gap-2">
+                  {copy.doneWithYou.includes.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2">
+                      <CircleCheck className="mt-0.5 size-4 shrink-0 text-foreground/60" />
+                      <span className="text-sm text-foreground/60">
+                        {feature}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <ButtonTracked
+                asChild
+                className="mt-auto w-full justify-center"
+                size={ButtonSize.PUBLIC}
+                trackingData={{ plan: 'done_with_you' }}
+                trackingName={PRICING_PLAN_CLICK}
+                variant={ButtonVariant.SECONDARY}
+              >
+                <Link href={BOOKING_HREF}>{copy.doneWithYou.cta}</Link>
+              </ButtonTracked>
+            </div>
           </div>
         </WebSection>
 

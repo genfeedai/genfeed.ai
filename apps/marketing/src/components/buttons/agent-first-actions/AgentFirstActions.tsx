@@ -9,7 +9,7 @@ import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 /*
   The product pages sell one path: point the agent you already use at Genfeed,
   then open the app for the review and publishing side. Sales demos are not a
-  path; a call exists only for done-for-you work, on the services pages.
+  path; a call exists only for done-with-you work, on the services pages.
 */
 export default function AgentFirstActions({
   connectAgentLabel = 'Connect Agent',

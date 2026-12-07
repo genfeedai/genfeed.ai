@@ -621,9 +621,9 @@ export const websitePlans: WebsitePlanProps[] = [
   // Enterprise Tier - custom deployment
   {
     cta: 'Book a call',
-    // Calls are booked on the website's done-for-you page, never straight on
+    // Calls are booked on the website's done-with-you page, never straight on
     // the booking page, so every booking starts from the same context.
-    ctaHref: '/done-for-you#book',
+    ctaHref: '/done-with-you#book',
     description: 'Custom studio, governance, and support',
     features: [
       'Custom credit terms',

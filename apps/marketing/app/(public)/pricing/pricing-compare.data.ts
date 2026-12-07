@@ -23,12 +23,7 @@ import type {
 } from '@website-src/i18n/copy/pricing-types';
 
 /** Plans shown as columns of the compare table, in display order. */
-export const COMPARE_TIERS: readonly PlanTier[] = [
-  'payg',
-  'pro',
-  'scale',
-  'enterprise',
-];
+export const COMPARE_TIERS: readonly PlanTier[] = ['payg', 'pro', 'scale'];
 
 /** Subscription tier whose entitlements back each public plan. */
 const ENTITLEMENT_TIER: Record<PlanTier, SubscriptionTier> = {
@@ -228,23 +223,17 @@ export function buildPricingCompareRows(
       label: labels.byok,
       values: cells((tier) => formatFlag(entitlementOf(tier).byokAccess)),
     },
-    {
-      label: labels.madeForYou,
-      values: cells((tier) => formatFlag(tier === 'enterprise')),
-    },
   ];
 }
 
 /**
- * The fourth column is the done-for-you service, and the pricing card that sells
- * it carries the same name (`serviceOffering.name`), so a buyer sees one offer.
+ * The compare table lists the self-serve plans only. The done-with-you service
+ * is sold on a call, so it has no column.
  */
 export function getCompareColumnLabels(
-  copy: CompareCopy = ENGLISH_COMPARE,
   paygLabel: string = getPlanLabel('payg'),
 ): string[] {
-  return COMPARE_TIERS.map((tier) => {
-    if (tier === 'enterprise') return copy.columnLabel;
-    return tier === 'payg' ? paygLabel : getPlanLabel(tier);
-  });
+  return COMPARE_TIERS.map((tier) =>
+    tier === 'payg' ? paygLabel : getPlanLabel(tier),
+  );
 }

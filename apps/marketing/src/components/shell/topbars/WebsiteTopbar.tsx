@@ -214,9 +214,9 @@ const SOLUTIONS_LINKS: TopbarLinkDefinition[] = [
   { group: 'automated', href: '/hire-agents', icon: Bot, key: 'hireAgents' },
   {
     group: 'managed',
-    href: '/done-for-you',
+    href: '/done-with-you',
     icon: HeartHandshake,
-    key: 'doneForYou',
+    key: 'doneWithYou',
   },
 ];
 
