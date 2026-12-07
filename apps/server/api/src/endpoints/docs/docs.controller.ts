@@ -11,7 +11,7 @@ export class DocsController {
   @Public()
   @Get('openapi.json')
   getOpenApiSpec() {
-    return this.docsService.getPublicOpenApiDocument();
+    return this.docsService.getOpenApiDocument();
   }
 
   @Public()

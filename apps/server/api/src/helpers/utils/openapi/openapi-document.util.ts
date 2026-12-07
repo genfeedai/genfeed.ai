@@ -191,26 +191,3 @@ export function buildStableOpenApiDocument(
 export function serializeOpenApiDocument(document: OpenAPIObject): string {
   return `${JSON.stringify(sortKeysDeep(document), null, 2)}\n`;
 }
-
-/**
- * The document a caller without a login may read: the same document minus
- * every operation under an internal path prefix (health probes, inbound
- * webhooks, service-to-service and platform-admin routes). The full document
- * is still what the emit script writes and the validator checks.
- */
-export function omitInternalOpenApiPaths<
-  T extends { paths?: Record<string, unknown> },
->(document: T, internalPathPrefixes: readonly string[]): T {
-  if (!document.paths) {
-    return document;
-  }
-
-  const publicPaths = Object.fromEntries(
-    Object.entries(document.paths).filter(
-      ([path]) =>
-        !internalPathPrefixes.some((prefix) => path.startsWith(prefix)),
-    ),
-  );
-
-  return { ...document, paths: publicPaths };
-}

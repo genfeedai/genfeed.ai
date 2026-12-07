@@ -15,7 +15,7 @@ describe('DocsController', () => {
           provide: DocsService,
           useValue: {
             getGptActionsSpec: vi.fn(),
-            getPublicOpenApiDocument: vi.fn(),
+            getOpenApiDocument: vi.fn(),
           },
         },
       ],
@@ -54,13 +54,11 @@ describe('DocsController', () => {
         },
       };
 
-      docsService.getPublicOpenApiDocument.mockReturnValue(
-        mockOpenApiDoc as never,
-      );
+      docsService.getOpenApiDocument.mockReturnValue(mockOpenApiDoc as never);
 
       const result = await controller.getOpenApiSpec();
 
-      expect(docsService.getPublicOpenApiDocument).toHaveBeenCalled();
+      expect(docsService.getOpenApiDocument).toHaveBeenCalled();
       expect(result).toEqual(mockOpenApiDoc);
       expect(result).toHaveProperty('openapi', '3.0.0');
       expect(result).toHaveProperty('info.title', 'GenFeed API');
@@ -80,9 +78,7 @@ describe('DocsController', () => {
         },
       };
 
-      docsService.getPublicOpenApiDocument.mockReturnValue(
-        mockOpenApiDoc as never,
-      );
+      docsService.getOpenApiDocument.mockReturnValue(mockOpenApiDoc as never);
 
       const result = await controller.getOpenApiSpec();
 
