@@ -658,7 +658,7 @@ function CliAuthPageContent() {
               )
             }
             label={translate('client.label')}
-          logoSrc={logoUrl}
+            logoSrc={logoUrl}
             name={translate(isDesktopMode ? 'client.desktop' : 'client.cli')}
           />
           {user?.primaryEmailAddress?.emailAddress && (
