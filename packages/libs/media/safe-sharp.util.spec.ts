@@ -60,6 +60,34 @@ describe('safeSharp', () => {
     );
   });
 
+  it.each([
+    ['a looser limit', 268_402_689],
+    ['no limit', false],
+    ['a zero limit', 0],
+  ])('keeps the ceiling when a caller asks for %s', async (_name, limit) => {
+    const huge = await sharp({
+      create: { background: 'red', channels: 3, height: 10_001, width: 10_001 },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+
+    await expect(
+      safeSharp(huge, { limitInputPixels: limit }).raw().toBuffer(),
+    ).rejects.toThrow(/pixel limit/i);
+  });
+
+  it('applies the ceiling to an array of inputs', async () => {
+    const huge = await sharp({
+      create: { background: 'red', channels: 3, height: 10_001, width: 10_001 },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+
+    await expect(safeSharp([huge, huge]).raw().toBuffer()).rejects.toThrow(
+      /pixel limit/i,
+    );
+  });
+
   it('renders an SVG from a buffer without reading a file it links to', async () => {
     const linked = join(directory, 'linked.png');
     await writeFile(linked, redPng);

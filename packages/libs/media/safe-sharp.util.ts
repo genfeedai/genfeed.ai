@@ -49,6 +49,20 @@ function isByteInput(input: unknown): input is Buffer | Uint8Array | string {
 }
 
 /**
+ * Applies the product defaults to a decode. A caller may ask for a tighter
+ * pixel limit, never a looser one, and may not switch the limit off.
+ */
+function decodeOptions(options: SharpOptions): SharpOptions {
+  const requested = options.limitInputPixels;
+  const limitInputPixels =
+    typeof requested === 'number' && requested > 0
+      ? Math.min(requested, SAFE_SHARP_MAX_INPUT_PIXELS)
+      : SAFE_SHARP_MAX_INPUT_PIXELS;
+
+  return { failOn: 'warning', ...options, limitInputPixels };
+}
+
+/**
  * The one way to open an image from bytes or a file in this codebase. Sets a
  * pixel ceiling and `failOn` unless the caller passes its own, and keeps the
  * loader allow-list in force.
@@ -64,18 +78,14 @@ export function safeSharp(
 ): Sharp {
   restrictSharpLoaders();
 
-  if (isByteInput(input)) {
-    return sharp(input, {
-      failOn: 'warning',
-      limitInputPixels: SAFE_SHARP_MAX_INPUT_PIXELS,
-      ...options,
-    });
+  if (isByteInput(input) || Array.isArray(input)) {
+    return sharp(input, decodeOptions(options));
   }
 
-  // A generated canvas (`create`, `text`) or a multi-input form decodes nothing
-  // from bytes the caller supplied.
-  const passthrough = input as SharpInput | SharpInput[] | undefined;
+  // A generated canvas (`create`, `text`) decodes nothing from bytes the
+  // caller supplied.
+  const passthrough = input as SharpInput | SharpOptions | undefined;
   return Object.keys(options).length > 0
-    ? sharp(passthrough, options)
-    : sharp(passthrough);
+    ? sharp(passthrough as SharpInput, options)
+    : sharp(passthrough as SharpInput);
 }

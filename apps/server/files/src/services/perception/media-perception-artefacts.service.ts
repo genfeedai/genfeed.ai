@@ -8,6 +8,7 @@ import {
   TesseractOcrService,
 } from '@files/services/perception/tesseract-ocr.service';
 import { S3Service } from '@files/services/s3/s3.service';
+import { readImageSource } from '@files/services/upload/svg-input.util';
 import { UploadService } from '@files/services/upload/upload.service';
 import type {
   MediaPerceptionArtefactStatus,
@@ -198,7 +199,7 @@ export class MediaPerceptionArtefactsService {
                 rawPath,
                 timestampSeconds,
               );
-        const info = await safeSharp(input)
+        const info = await safeSharp(await readImageSource(input))
           .rotate()
           .resize(FRAME_MAX_EDGE, FRAME_MAX_EDGE, {
             fit: 'inside',

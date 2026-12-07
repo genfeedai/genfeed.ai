@@ -11,6 +11,9 @@ export async function readSvgBytes(prepared: {
   filePath?: string;
 }): Promise<Buffer | undefined> {
   if (prepared.body) {
+    if (prepared.body.length > SVG_MAX_BYTES) {
+      throw new Error('SVG upload is too large to render');
+    }
     return prepared.body;
   }
   if (!prepared.filePath) {
@@ -21,4 +24,28 @@ export async function readSvgBytes(prepared: {
     throw new Error('SVG upload is too large to render');
   }
   return fs.promises.readFile(prepared.filePath);
+}
+
+const SNIFF_BYTES = 1024;
+
+/**
+ * An image file read from disk: an SVG is returned as a buffer (see
+ * `readSvgBytes`), anything else as its path so the decoder streams it.
+ */
+export async function readImageSource(
+  filePath: string,
+): Promise<Buffer | string> {
+  const handle = await fs.promises.open(filePath, 'r');
+  let header: string;
+  try {
+    const buffer = Buffer.alloc(SNIFF_BYTES);
+    const { bytesRead } = await handle.read(buffer, 0, SNIFF_BYTES, 0);
+    header = buffer.subarray(0, bytesRead).toString('utf8').trimStart();
+  } finally {
+    await handle.close();
+  }
+
+  const isSvg =
+    header.startsWith('<') && /<svg[\s>]/i.test(header.replace(/^\uFEFF/, ''));
+  return isSvg ? ((await readSvgBytes({ filePath })) ?? filePath) : filePath;
 }

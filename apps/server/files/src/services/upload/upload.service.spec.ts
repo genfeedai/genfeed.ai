@@ -341,6 +341,18 @@ describe('UploadService', () => {
       );
     });
 
+    it('renders an SVG whose content type carries a charset from a buffer', async () => {
+      const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
+
+      await service.uploadToS3('brand-asset', 'logos', {
+        contentType: 'image/svg+xml; charset=utf-8',
+        data: svg,
+        type: 'buffer',
+      });
+
+      expect(sharp).toHaveBeenCalledWith(svg, expect.any(Object));
+    });
+
     it.each(['banners', 'logos', 'references'])(
       'stores %s at the CDN root',
       async (type) => {

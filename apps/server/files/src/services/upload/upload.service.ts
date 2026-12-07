@@ -570,7 +570,9 @@ export class UploadService {
       return { ...prepared, imageProcessingDuration: 0 };
     }
 
-    const isSvg = prepared.contentType === SVG_CONTENT_TYPE;
+    const isSvg =
+      prepared.contentType.split(';')[0]?.trim().toLowerCase() ===
+      SVG_CONTENT_TYPE;
     const imageInput = isSvg
       ? await readSvgBytes(prepared)
       : (prepared.filePath ?? prepared.body);
