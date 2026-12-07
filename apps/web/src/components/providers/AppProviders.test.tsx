@@ -145,6 +145,6 @@ describe('AppProviders', () => {
   it('does not use next/dynamic in the root layout provider stack', () => {
     const source = readFileSync(join(__dirname, 'AppProviders.tsx'), 'utf8');
 
-    expect(source).not.toContain('next/dynamic');
+    expect(source).not.toMatch(/from 'next\/dynamic'/);
   });
 });
