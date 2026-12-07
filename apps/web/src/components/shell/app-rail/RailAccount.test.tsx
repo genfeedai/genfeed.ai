@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,6 +39,20 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 }));
 
 const route = vi.hoisted(() => ({ pathname: '/acme/~/workspace/overview' }));
+
+const connectors = vi.hoisted(() => ({
+  open: vi.fn(),
+  section: null as string | null,
+}));
+
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModal: () => ({
+    close: vi.fn(),
+    open: connectors.open,
+    section: connectors.section,
+    select: vi.fn(),
+  }),
+}));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => route.pathname,
@@ -92,6 +106,8 @@ describe('RailAccount', () => {
     orgScope.orgSlug = 'acme';
     apps.hasAppsBeyondDashboard = true;
     route.pathname = '/acme/~/workspace/overview';
+    connectors.open.mockReset();
+    connectors.section = null;
     auth.isSignedIn = true;
     auth.user = {
       fullName: 'Vincent Tellier',
@@ -140,30 +156,33 @@ describe('RailAccount', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('opens Connectors from the rail and marks it current on every section', () => {
+  it('opens the Connectors modal on Agents from the rail and marks it pressed while it is open', () => {
     const { rerender } = render(<RailAccount />);
 
-    const link = screen.getByRole('link', { name: 'Connectors' });
-    expect(link).toHaveAttribute('href', '/acme/~/connectors/agents');
-    expect(link).not.toHaveAttribute('aria-current');
+    const button = screen.getByRole('button', { name: 'Connectors' });
+    expect(screen.queryByRole('link', { name: 'Connectors' })).toBeNull();
+    expect(button).toHaveAttribute('aria-pressed', 'false');
 
-    route.pathname = '/acme/~/connectors/api-keys';
+    fireEvent.click(button);
+    expect(connectors.open).toHaveBeenCalledWith('agents');
+
+    connectors.section = 'webhooks';
     rerender(<RailAccount />);
 
-    expect(screen.getByRole('link', { name: 'Connectors' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    expect(screen.getByRole('button', { name: 'Connectors' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
   });
 
-  it('opens Connectors on the brand Socials once a brand is selected and marks it current there', () => {
+  it('opens the Connectors modal on the brand Socials once a brand is selected', () => {
     orgScope.brandSlug = 'moonrise';
-    route.pathname = '/acme/moonrise/connectors/webhooks';
+    route.pathname = '/acme/moonrise/agent/t1';
     render(<RailAccount />);
 
-    const link = screen.getByRole('link', { name: 'Connectors' });
-    expect(link).toHaveAttribute('href', '/acme/moonrise/connectors/socials');
-    expect(link).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(screen.getByRole('button', { name: 'Connectors' }));
+
+    expect(connectors.open).toHaveBeenCalledWith('socials');
   });
 
   it('pins Settings above Help and links it to the organization settings', () => {

@@ -38,7 +38,7 @@ test.describe('Brand profile, socials and links', () => {
     ).toBeVisible();
   });
 
-  test('opens Socials from the rail Connectors icon, and not from brand settings', async ({
+  test('opens Socials in a modal from the rail Connectors icon, and not from brand settings', async ({
     authenticatedPage,
   }) => {
     const route = brandPath('/settings/profile');
@@ -56,10 +56,20 @@ test.describe('Brand profile, socials and links', () => {
     ).toHaveCount(0);
 
     await authenticatedPage.getByTestId('app-rail-connectors').click();
-    await expect(authenticatedPage).toHaveURL(/\/connectors\/socials$/);
+
+    // The modal opens over brand settings: the page and its place stay.
+    const modal = authenticatedPage.getByTestId('connectors-modal');
+    await expect(modal).toBeVisible({ timeout: 30000 });
+    await expect(authenticatedPage).toHaveURL(
+      /\/settings\/profile\?connectors=socials$/,
+    );
     await expect(
-      authenticatedPage.getByRole('link', { name: 'Socials' }),
-    ).toBeVisible();
+      modal.getByRole('button', { name: 'Socials' }),
+    ).toHaveAttribute('aria-current', 'page');
+
+    await authenticatedPage.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expect(authenticatedPage).toHaveURL(/\/settings\/profile$/);
   });
 
   test('adds website links from the Links page header, in a table', async ({

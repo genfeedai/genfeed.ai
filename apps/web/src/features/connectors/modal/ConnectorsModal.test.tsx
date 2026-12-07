@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const modal = vi.hoisted(() => ({
+  close: vi.fn(),
+  section: 'socials' as string | null,
+  select: vi.fn(),
+}));
+
+vi.mock('./use-connectors-modal', () => ({
+  useConnectorsModal: () => ({
+    close: modal.close,
+    open: vi.fn(),
+    section: modal.section,
+    select: modal.select,
+  }),
+}));
+
+const scope = vi.hoisted(() => ({ brandSlug: 'moonrise' as string }));
+
+vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ brandSlug: scope.brandSlug }),
+}));
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
+vi.mock('next/dynamic', () => ({
+  default: () => {
+    return function DynamicStub() {
+      return <div data-testid="section-stub" />;
+    };
+  },
+}));
+
+vi.mock('@app-i18n/AppPageIntlProvider', () => ({
+  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('@app/(protected)/[orgSlug]/~/connectors/connectors-shell', () => ({
+  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('@/components/layouts/app/PageHeader', () => ({
+  default: () => <div data-testid="page-header" />,
+}));
+
+vi.mock('@/components/menus/item/MenuItem', () => ({
+  default: ({
+    isActive,
+    label,
+    onClick,
+  }: {
+    isActive?: boolean;
+    label: string;
+    onClick?: () => void;
+  }) => (
+    <li>
+      <button
+        aria-current={isActive ? 'page' : undefined}
+        onClick={onClick}
+        type="button"
+      >
+        {label}
+      </button>
+    </li>
+  ),
+}));
+
+import ConnectorsModal from './ConnectorsModal';
+
+describe('ConnectorsModal', () => {
+  beforeEach(() => {
+    modal.close.mockReset();
+    modal.select.mockReset();
+    modal.section = 'socials';
+    scope.brandSlug = 'moonrise';
+  });
+
+  it('renders nothing while no section is open', () => {
+    modal.section = null;
+    render(<ConnectorsModal />);
+
+    expect(screen.queryByTestId('connectors-modal')).toBeNull();
+  });
+
+  it('lists every section with the open one current and switches on click', () => {
+    modal.section = 'agents';
+    render(<ConnectorsModal />);
+
+    const menu = screen.getByTestId('connectors-modal-menu');
+    expect(menu).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Agents' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('button', { name: 'Socials' })).not.toHaveAttribute(
+      'aria-current',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Webhooks' }));
+    expect(modal.select).toHaveBeenCalledWith('webhooks');
+  });
+
+  it('hides the Socials row without a brand in scope', () => {
+    scope.brandSlug = '';
+    modal.section = 'agents';
+    render(<ConnectorsModal />);
+
+    expect(screen.queryByRole('button', { name: 'Socials' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Agents' })).toBeInTheDocument();
+  });
+
+  it('closes from the dialog close button', () => {
+    render(<ConnectorsModal />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(modal.close).toHaveBeenCalled();
+  });
+});
