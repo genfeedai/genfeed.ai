@@ -249,12 +249,13 @@ describe('runCheckProductRouteInventory', () => {
     // models and admin ingredients take `?type=`. Brand Socials and Links
     // became their own settings pages. The creator posts page joined the
     // website routes. The Library's Prompts page left with the prompt gallery,
-    // which opens from the Playground's Presets menu.
+    // which opens from the Playground's Presets menu. The /connectors/* pages
+    // went: Connectors opens as a modal over the current page.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 247,
-      protectedRouteCount: 270,
+      protectedPageCount: 238,
+      protectedRouteCount: 261,
       publicRouteCount: 133,
       websitePublicRouteCount: 108,
     });
