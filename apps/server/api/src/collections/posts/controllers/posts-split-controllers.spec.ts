@@ -3,6 +3,7 @@ import { ContentMentionsController } from '@api/collections/posts/controllers/co
 import { PostsAccountGenerationRetryController } from '@api/collections/posts/controllers/operations/posts-account-generation-retry.controller';
 import { PostsGenerationController } from '@api/collections/posts/controllers/operations/posts-generation.controller';
 import { PostsOperationsController } from '@api/collections/posts/controllers/operations/posts-operations.controller';
+import { PostsPlatformEditController } from '@api/collections/posts/controllers/operations/posts-platform-edit.controller';
 import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
 import { PostsRetryController } from '@api/collections/posts/controllers/operations/posts-retry.controller';
 import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
@@ -45,6 +46,7 @@ describe('Posts split controllers', () => {
   it.each([
     PostsAccountGenerationRetryController,
     PostsOperationsController,
+    PostsPlatformEditController,
     PostsRemovalController,
     PostsRetryController,
     PostsThreadDraftController,
@@ -64,6 +66,7 @@ describe('Posts split controllers', () => {
       PostsAccountGenerationRetryController,
       PostsThreadDraftController,
       PostsOperationsController,
+      PostsPlatformEditController,
       PostsRemovalController,
       PostsRetryController,
       PostsController,
