@@ -32,6 +32,18 @@ const slackPost: PublishedPostMock = {
   id: 'post-slack-edit',
   platform: 'slack',
 };
+const ghostPost: PublishedPostMock = {
+  id: 'post-ghost-edit',
+  platform: 'ghost',
+};
+const googleBusinessPost: PublishedPostMock = {
+  id: 'post-google-business-edit',
+  platform: 'google_business',
+};
+const shopifyPost: PublishedPostMock = {
+  id: 'post-shopify-edit',
+  platform: 'shopify',
+};
 const redditPost: PublishedPostMock = {
   id: 'post-reddit-edit',
   platform: 'reddit',
@@ -204,6 +216,85 @@ test.describe('Post Detail — edit a published post on its network', () => {
     await expect
       .poll(() => edits)
       .toEqual([{ description: '<p>Fixed Slack text</p>' }]);
+  });
+
+  test('edits a Ghost post title and text', async ({ authenticatedPage }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>Old Ghost article</p>' };
+    await mockPublishedPost(authenticatedPage, ghostPost, state, edits);
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(ghostPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    await section.getByLabel('Title').fill('New Ghost title');
+    await section.getByLabel('Post text').fill('Fixed Ghost article');
+    await section.getByRole('button', { name: /Update on/ }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([
+        { description: '<p>Fixed Ghost article</p>', label: 'New Ghost title' },
+      ]);
+  });
+
+  test('edits a Shopify product title and text', async ({
+    authenticatedPage,
+  }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>Old product text</p>' };
+    await mockPublishedPost(authenticatedPage, shopifyPost, state, edits);
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(shopifyPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    await section.getByLabel('Title').fill('New product title');
+    await section.getByLabel('Post text').fill('Fixed product text');
+    await section.getByRole('button', { name: /Update on/ }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([
+        {
+          description: '<p>Fixed product text</p>',
+          label: 'New product title',
+        },
+      ]);
+  });
+
+  test('edits a Google Business update text without a title field', async ({
+    authenticatedPage,
+  }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>Old update</p>' };
+    await mockPublishedPost(
+      authenticatedPage,
+      googleBusinessPost,
+      state,
+      edits,
+    );
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(googleBusinessPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    await expect(section.getByLabel('Title')).toHaveCount(0);
+    await section.getByLabel('Post text').fill('Fixed update');
+    await section.getByRole('button', { name: /Update on/ }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([{ description: '<p>Fixed update</p>' }]);
   });
 
   test('edits a Reddit text post body without a title field', async ({

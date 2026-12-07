@@ -76,6 +76,74 @@ export class GhostService {
     );
   }
 
+  /**
+   * Change the title and body of a post already on the Ghost site. Ghost's
+   * Admin API takes `PUT /admin/posts/{id}/` and requires the post's current
+   * `updated_at` for collision detection, so the post is read first and its
+   * timestamp sent back. The body goes as HTML with `source=html`, the same
+   * way `createPost` sends it.
+   */
+  public async updatePost(
+    ghostUrl: string,
+    apiKey: string,
+    postId: string,
+    changes: { html: string; title: string },
+  ): Promise<void> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    let agent: HttpsAgent | undefined;
+
+    try {
+      const apiUrl = `${this.normalizeUrl(ghostUrl)}/ghost/api/admin/posts/${encodeURIComponent(postId)}/`;
+      agent = await createSafeWebhookHttpsAgent(apiUrl);
+      const headers = {
+        Authorization: `Ghost ${this.generateToken(apiKey)}`,
+        'Content-Type': 'application/json',
+      };
+
+      const current = await firstValueFrom(
+        this.httpService.get<GhostPostsApiResponse>(apiUrl, {
+          headers,
+          httpsAgent: agent,
+          maxRedirects: 0,
+        }),
+      );
+      const updatedAt = current.data.posts[0]?.updated_at;
+      if (!updatedAt) {
+        throw new Error('Ghost returned no post to edit');
+      }
+
+      const response = await firstValueFrom(
+        this.httpService.put<GhostPostsApiResponse>(
+          apiUrl,
+          {
+            posts: [
+              {
+                html: changes.html,
+                title: changes.title,
+                updated_at: updatedAt,
+              },
+            ],
+          },
+          {
+            headers,
+            httpsAgent: agent,
+            maxRedirects: 0,
+            params: { source: 'html' },
+          },
+        ),
+      );
+      if (!response.data.posts[0]?.id) {
+        throw new Error('Ghost did not confirm the edit');
+      }
+      this.loggerService.log(`${url} success`, { postId });
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    } finally {
+      agent?.destroy();
+    }
+  }
+
   async listPublishVerificationPage(
     context: PublishContext,
     startedAt: Date,

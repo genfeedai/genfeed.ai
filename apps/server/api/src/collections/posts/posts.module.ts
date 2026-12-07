@@ -56,10 +56,13 @@ import { ByokModule } from '@api/services/byok/byok.module';
 import { BeehiivModule } from '@api/services/integrations/beehiiv/beehiiv.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
 import { DiscordModule } from '@api/services/integrations/discord/discord.module';
+import { GhostModule } from '@api/services/integrations/ghost/ghost.module';
+import { GoogleBusinessModule } from '@api/services/integrations/google-business/google-business.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
 import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.module';
 import { RedditModule } from '@api/services/integrations/reddit/reddit.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
+import { ShopifyModule } from '@api/services/integrations/shopify/shopify.module';
 import { SlackModule } from '@api/services/integrations/slack/slack.module';
 import { TelegramBotApiModule } from '@api/services/integrations/telegram/telegram-bot-api.module';
 import { WordpressModule } from '@api/services/integrations/wordpress/wordpress.module';
@@ -100,9 +103,12 @@ import { Module } from '@nestjs/common';
     BeehiivModule,
     DevtoModule,
     DiscordModule,
+    GhostModule,
+    GoogleBusinessModule,
     LinkedInModule,
     MastodonModule,
     RedditModule,
+    ShopifyModule,
     SlackModule,
     TelegramBotApiModule,
     TwitterModule,

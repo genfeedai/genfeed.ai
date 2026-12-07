@@ -4,9 +4,12 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import type { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import type { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
+import type { GhostService } from '@api/services/integrations/ghost/services/ghost.service';
+import type { GoogleBusinessService } from '@api/services/integrations/google-business/services/google-business.service';
 import type { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import type { RedditPostEditService } from '@api/services/integrations/reddit/services/reddit-post-edit.service';
+import type { ShopifyService } from '@api/services/integrations/shopify/services/shopify.service';
 import type { SlackService } from '@api/services/integrations/slack/services/slack.service';
 import type { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import type { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
@@ -45,10 +48,13 @@ function build(
     credentialToken?: string;
     devtoFails?: boolean;
     discordFails?: boolean;
+    ghostFails?: boolean;
+    googleBusinessFails?: boolean;
     linkedinFails?: boolean;
     mastodonFails?: boolean;
     post?: Partial<StoredPost> | null;
     redditFails?: boolean;
+    shopifyFails?: boolean;
     slackFails?: boolean;
     telegramFails?: boolean;
     wordpressFails?: boolean;
@@ -76,9 +82,12 @@ function build(
     beehiiv: { content?: string; title?: string };
     devto: { aiDisclosureLevel?: string; body?: string; title?: string };
     discord: string;
+    ghost: { html?: string; title?: string };
+    googleBusiness: string;
     linkedin: string;
     mastodon: string;
     reddit: string;
+    shopify: { bodyHtml?: string; title?: string };
     slack: string;
     telegram: { hasMedia?: boolean; text?: string };
     wordpress: { content?: string; status?: string; title?: string };
@@ -87,9 +96,12 @@ function build(
     beehiiv: {},
     devto: {},
     discord: 'Old text',
+    ghost: {},
+    googleBusiness: 'Old text',
     linkedin: 'Old text',
     mastodon: 'Old text',
     reddit: 'Old text',
+    shopify: {},
     slack: 'Old text',
     telegram: {},
     wordpress: {},
@@ -105,6 +117,7 @@ function build(
       findFirst: async () => ({
         accessToken: options.credentialToken ?? 'secret',
         description: 'https://mastodon.example',
+        externalHandle: 'shop.example',
         externalId: '-100123',
       }),
     },
@@ -167,6 +180,48 @@ function build(
       asked.push(`youtube|${videoId}|${credentialId}`);
       if (options.youtubeFails) throw new Error('403');
       network.youtube = changes;
+    },
+  };
+  const ghost = {
+    getCredentialApiKey: async () => ({
+      apiKey: 'ghost-key',
+      ghostUrl: 'https://blog.example',
+    }),
+    updatePost: async (
+      ghostUrl: string,
+      apiKey: string,
+      postId: string,
+      changes: { html: string; title: string },
+    ) => {
+      asked.push(`ghost|${ghostUrl}|${apiKey}|${postId}`);
+      if (options.ghostFails) throw new Error('409');
+      network.ghost = changes;
+    },
+  };
+  const googleBusiness = {
+    refreshToken: async () => ({ id: 'cred-1' }),
+    updateLocalPostSummary: async (
+      _credential: unknown,
+      postName: string,
+      summary: string,
+    ) => {
+      asked.push(`google|${postName}`);
+      if (options.googleBusinessFails) throw new Error('400');
+      network.googleBusiness = summary;
+    },
+  };
+  const shopify = {
+    updateProduct: async (
+      shop: string,
+      token: string,
+      productId: string,
+      changes: { bodyHtml?: string; title?: string },
+    ) => {
+      asked.push(`shopify|${shop}|${token}|${productId}`);
+      // The service returns null when Shopify answers with user errors.
+      if (options.shopifyFails) return null;
+      network.shopify = changes;
+      return { id: productId };
     },
   };
   const reddit = {
@@ -263,6 +318,9 @@ function build(
     linkedin as unknown as LinkedInPostEditService,
     youtube as unknown as YoutubeService,
     reddit as unknown as RedditPostEditService,
+    ghost as unknown as GhostService,
+    googleBusiness as unknown as GoogleBusinessService,
+    shopify as unknown as ShopifyService,
     slack as unknown as SlackService,
     telegram as unknown as TelegramBotApiService,
     discord as unknown as DiscordWebhookService,
@@ -534,6 +592,123 @@ describe('PostPlatformEditService', () => {
       ).rejects.toBeInstanceOf(BadGatewayException);
 
       expect(asked).toEqual([]);
+    });
+  });
+
+  describe('Ghost', () => {
+    const article = {
+      externalId: 'ghost-1',
+      label: 'Old title',
+      platform: 'ghost',
+    };
+
+    it('edits title and body on the connected site, then stores both', async () => {
+      const { asked, genfeed, network, service } = build({ post: article });
+
+      await service.editPost({
+        ...params,
+        description: '<p>New body</p>',
+        label: 'New title',
+      });
+
+      expect(asked).toEqual(['ghost|https://blog.example|ghost-key|ghost-1']);
+      expect(network.ghost).toEqual({
+        html: '<p>New body</p>',
+        title: 'New title',
+      });
+      expect(genfeed.label).toBe('New title');
+      expect(genfeed.description).toBe('<p>New body</p>');
+    });
+
+    it('changes nothing in Genfeed when Ghost refuses', async () => {
+      const { genfeed, network, service } = build({
+        ghostFails: true,
+        post: article,
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(network.ghost).toEqual({});
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+  });
+
+  describe('Google Business Profile', () => {
+    const update = {
+      externalId: 'accounts/1/locations/10/localPosts/5',
+      platform: 'google_business',
+    };
+
+    it('edits the text of the update and stores it, with no title', async () => {
+      const { asked, genfeed, network, service } = build({ post: update });
+
+      await service.editPost({
+        ...params,
+        description: '<p>New hours</p>',
+        label: 'ignored',
+      });
+
+      expect(asked).toEqual(['google|accounts/1/locations/10/localPosts/5']);
+      expect(network.googleBusiness).toBe('New hours');
+      expect(genfeed.description).toBe('<p>New hours</p>');
+      expect(genfeed.label).toBeNull();
+    });
+
+    it('changes nothing in Genfeed when Google refuses', async () => {
+      const { genfeed, network, service } = build({
+        googleBusinessFails: true,
+        post: update,
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(network.googleBusiness).toBe('Old text');
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+  });
+
+  describe('Shopify', () => {
+    const product = {
+      externalId: 'gid://shopify/Product/9',
+      label: 'Old product',
+      platform: 'shopify',
+    };
+
+    it('edits the product title and description with the shop token, then stores both', async () => {
+      const { asked, genfeed, network, service } = build({ post: product });
+
+      await service.editPost({
+        ...params,
+        description: '<p>New description</p>',
+        label: 'New product',
+      });
+
+      expect(asked).toEqual([
+        'shopify|shop.example|plain:secret|gid://shopify/Product/9',
+      ]);
+      expect(network.shopify).toEqual({
+        bodyHtml: '<p>New description</p>',
+        title: 'New product',
+      });
+      expect(genfeed.label).toBe('New product');
+    });
+
+    it('changes nothing in Genfeed when Shopify answers with errors', async () => {
+      const { genfeed, network, service } = build({
+        post: product,
+        shopifyFails: true,
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(network.shopify).toEqual({});
+      expect(genfeed.description).toBe('<p>Old text</p>');
     });
   });
 

@@ -4,6 +4,8 @@ import { escapeChatMarkup } from '@api/services/integrations/_shared/chat-markup
 import { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
+import { GhostService } from '@api/services/integrations/ghost/services/ghost.service';
+import { GoogleBusinessService } from '@api/services/integrations/google-business/services/google-business.service';
 import { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import {
@@ -11,6 +13,7 @@ import {
   readDevtoAiDisclosureLevel,
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
 import { RedditPostEditService } from '@api/services/integrations/reddit/services/reddit-post-edit.service';
+import { ShopifyService } from '@api/services/integrations/shopify/services/shopify.service';
 import { SlackService } from '@api/services/integrations/slack/services/slack.service';
 import { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
@@ -70,9 +73,12 @@ const PLATFORM_LABELS: Record<string, string> = {
   [CredentialPlatform.BEEHIIV]: 'Beehiiv',
   [CredentialPlatform.DEV_TO]: 'Dev.to',
   [CredentialPlatform.DISCORD]: 'Discord',
+  [CredentialPlatform.GHOST]: 'Ghost',
+  [CredentialPlatform.GOOGLE_BUSINESS]: 'Google Business Profile',
   [CredentialPlatform.LINKEDIN]: 'LinkedIn',
   [CredentialPlatform.MASTODON]: 'Mastodon',
   [CredentialPlatform.REDDIT]: 'Reddit',
+  [CredentialPlatform.SHOPIFY]: 'Shopify',
   [CredentialPlatform.SLACK]: 'Slack',
   [CredentialPlatform.TELEGRAM]: 'Telegram',
   [CredentialPlatform.WORDPRESS]: 'WordPress',
@@ -103,6 +109,9 @@ export class PostPlatformEditService {
     private readonly linkedInPostEditService: LinkedInPostEditService,
     private readonly youtubeService: YoutubeService,
     private readonly redditPostEditService: RedditPostEditService,
+    private readonly ghostService: GhostService,
+    private readonly googleBusinessService: GoogleBusinessService,
+    private readonly shopifyService: ShopifyService,
     private readonly slackService: SlackService,
     private readonly telegramBotApi: TelegramBotApiService,
     private readonly discordWebhook: DiscordWebhookService,
@@ -227,6 +236,12 @@ export class PostPlatformEditService {
         case CredentialPlatform.DISCORD:
           await this.editDiscordMessage(organizationId, post);
           return;
+        case CredentialPlatform.GHOST:
+          await this.editGhostPost(organizationId, post);
+          return;
+        case CredentialPlatform.GOOGLE_BUSINESS:
+          await this.editGoogleBusinessPost(organizationId, post);
+          return;
         case CredentialPlatform.LINKEDIN:
           await this.editLinkedInPost(organizationId, post);
           return;
@@ -235,6 +250,9 @@ export class PostPlatformEditService {
           return;
         case CredentialPlatform.REDDIT:
           await this.editRedditPost(organizationId, post);
+          return;
+        case CredentialPlatform.SHOPIFY:
+          await this.editShopifyProduct(organizationId, post);
           return;
         case CredentialPlatform.SLACK:
           await this.editSlackMessage(organizationId, post);
@@ -375,6 +393,80 @@ export class PostPlatformEditService {
   }
 
   /** The workspace token and channel the message was posted with. */
+  /** The Ghost site is the credential's `externalId`, the Admin API key its token. */
+  private async editGhostPost(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    const account = await this.ghostService.getCredentialApiKey(
+      organizationId,
+      post.brandId,
+      post.credentialId ?? undefined,
+    );
+    if (!account || !post.externalId) {
+      throw new Error('Ghost account or post not found');
+    }
+    await this.ghostService.updatePost(
+      account.ghostUrl,
+      account.apiKey,
+      post.externalId,
+      { html: post.description, title: post.label ?? 'Untitled' },
+    );
+  }
+
+  /** `externalId` is the update's resource name, `accounts/…/localPosts/…`. */
+  private async editGoogleBusinessPost(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    if (!post.externalId) {
+      throw new Error('Google Business post not found');
+    }
+    const credential = await this.googleBusinessService.refreshToken(
+      organizationId,
+      post.brandId,
+      post.credentialId ?? undefined,
+    );
+    await this.googleBusinessService.updateLocalPostSummary(
+      credential,
+      post.externalId,
+      htmlToText(post.description),
+    );
+  }
+
+  /**
+   * Genfeed publishes a Shopify post as a product: the title is the product
+   * title and the text its description. The shop is the credential's
+   * `externalHandle`.
+   */
+  private async editShopifyProduct(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    const credential = post.credentialId
+      ? await this.prisma.credential.findFirst({
+          select: { accessToken: true, externalHandle: true },
+          where: scopedWhere(organizationId, { id: post.credentialId }),
+        })
+      : null;
+    if (
+      !credential?.accessToken ||
+      !credential.externalHandle ||
+      !post.externalId
+    ) {
+      throw new Error('Shopify shop or product not found');
+    }
+    const product = await this.shopifyService.updateProduct(
+      credential.externalHandle,
+      EncryptionUtil.decrypt(credential.accessToken),
+      post.externalId,
+      { bodyHtml: post.description, title: post.label ?? 'Untitled' },
+    );
+    if (!product) {
+      throw new Error('Shopify did not accept the product update');
+    }
+  }
+
   private async editRedditPost(
     organizationId: string,
     post: PostForPlatformEdit,
