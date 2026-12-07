@@ -24,9 +24,9 @@ import type {
   IVisualSandboxMedia,
 } from '@genfeedai/contracts/interfaces';
 import type { VisualRevision } from '@genfeedai/prisma';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import sharp from 'sharp';
 import { z } from 'zod';
 import {
   checkFramePalette,
@@ -175,7 +175,7 @@ export class VisualProjectAuthoringService {
         type: 'image_url',
         image_url: {
           url: `data:image/png;base64,${(
-            await sharp(Buffer.from(frame.bytes, 'base64'), {
+            await safeSharp(Buffer.from(frame.bytes, 'base64'), {
               limitInputPixels: 1920 * 1080,
             })
               .resize({

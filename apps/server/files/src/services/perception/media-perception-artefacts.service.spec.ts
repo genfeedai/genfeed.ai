@@ -160,6 +160,28 @@ describe('MediaPerceptionArtefactsService', () => {
     expect(artefacts.durationSeconds).toBeNull();
   });
 
+  it('keeps the frame of an SVG still image', async () => {
+    const h = await makeHarness();
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="red"/></svg>',
+    );
+    h.s3Service.downloadFromUrl.mockImplementationOnce(
+      async (_url: string, destination: string) => {
+        fs.writeFileSync(destination, svg);
+      },
+    );
+
+    const artefacts = await h.service.extract({
+      assetHash: sha256(svg),
+      frameCount: 6,
+      kind: 'image',
+      organizationId: 'org-1',
+      url: 'https://cdn.example.com/logo.svg',
+    });
+
+    expect(artefacts.frames).toHaveLength(1);
+  });
+
   it('skips frames and OCR for audio assets', async () => {
     const h = await makeHarness();
 

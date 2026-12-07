@@ -19,6 +19,7 @@ import {
   selectCutBeats,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { RedisService } from '@libs/redis/redis.service';
 import { assertSafeObjectKey } from '@libs/security';
 import { assertStoredObjectKey } from '@libs/security/stored-object-key';
@@ -26,7 +27,6 @@ import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { Injectable, Optional } from '@nestjs/common';
 import type { Job } from 'bullmq';
-import sharp from 'sharp';
 
 const MUSIC_INGREDIENT_KEY_PATTERN = /^ingredients\/(musics|audio|audios)\/.+/;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
@@ -610,7 +610,7 @@ export class VideoMergeJobService {
     // Flatten transparency and fix orientation here, once, so the encoder only
     // ever sees an opaque image at the video's own size.
     const cardPath = path.join(tempPath, 'end-card.png');
-    await sharp(downloadedPath, { limitInputPixels: END_CARD_MAX_PIXELS })
+    await safeSharp(downloadedPath, { limitInputPixels: END_CARD_MAX_PIXELS })
       .rotate()
       .resize(width, height, {
         background: endCardBackgroundColor,

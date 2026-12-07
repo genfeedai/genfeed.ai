@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import ffmpegPath from 'ffmpeg-static';
 import sharp from 'sharp';
 
@@ -42,7 +43,7 @@ export interface BrandEncodedVisual {
 const decoderLabel = () => `sharp/libvips-${sharp.versions.vips}`;
 
 function openRaster(bytes: Uint8Array) {
-  return sharp(Buffer.from(bytes), {
+  return safeSharp(Buffer.from(bytes), {
     failOn: 'error',
     limitInputPixels: MAX_INPUT_PIXELS,
   });

@@ -47,9 +47,9 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { assertSafeObjectKey, createStorageProvider } from '@genfeedai/storage';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Logger } from '@nestjs/common';
-import sharp from 'sharp';
 
 const READ_TIMEOUT_MS = 15_000;
 /** Refuse images larger than a 10,000 × 10,000 canvas before decoding them. */
@@ -442,7 +442,7 @@ export class BrandKitBundleService {
     bytes: Buffer,
   ): Promise<BrandKitBundleImageType | undefined> {
     try {
-      const { format } = await sharp(bytes, {
+      const { format } = await safeSharp(bytes, {
         limitInputPixels: IMAGE_MAX_PIXELS,
       }).metadata();
       return format ? IMAGE_TYPE_BY_SHARP_FORMAT[format] : undefined;

@@ -154,7 +154,10 @@ describe('FilesService', () => {
 
       const result = await service.resizeImage(mockBuffer, target);
 
-      expect(sharp).toHaveBeenCalledWith(mockBuffer);
+      expect(sharp).toHaveBeenCalledWith(
+        mockBuffer,
+        expect.objectContaining({ limitInputPixels: expect.any(Number) }),
+      );
       expect(mockSharpInstance.resize).toHaveBeenCalledWith(
         target.width,
         target.height,

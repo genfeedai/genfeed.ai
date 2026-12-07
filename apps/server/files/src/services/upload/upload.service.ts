@@ -9,6 +9,7 @@ import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { generateAndUploadImageThumbnail } from '@files/services/thumbnails/image-thumbnail.util';
+import { readSvgBytes } from '@files/services/upload/svg-input.util';
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import {
   UNATTRIBUTED_FORWARDED_HEADER,
@@ -16,6 +17,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { StorageProvider } from '@genfeedai/storage';
 import { LoggerService } from '@libs/logger/logger.service';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import {
   assertSafeObjectKey,
   resolveContainedObjectKey,
@@ -34,7 +36,6 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import sharp from 'sharp';
 
 const BASE64_DATA_URL_PREFIX_PATTERN = /^data:[^;]+;base64,/;
 
@@ -228,7 +229,7 @@ export class UploadService {
     input: Buffer | string,
   ): Promise<{ width: number; height: number }> {
     // Auto-rotate to get correct dimensions based on EXIF orientation
-    const metadata = await sharp(input).rotate().metadata();
+    const metadata = await safeSharp(input).rotate().metadata();
     return { height: metadata.height || 0, width: metadata.width || 0 };
   }
 
@@ -569,7 +570,12 @@ export class UploadService {
       return { ...prepared, imageProcessingDuration: 0 };
     }
 
-    const imageInput = prepared.filePath ?? prepared.body;
+    const isSvg =
+      prepared.contentType.split(';')[0]?.trim().toLowerCase() ===
+      SVG_CONTENT_TYPE;
+    const imageInput = isSvg
+      ? await readSvgBytes(prepared)
+      : (prepared.filePath ?? prepared.body);
     if (!imageInput) {
       throw new Error('Image upload is missing a file path or buffer');
     }
@@ -577,9 +583,8 @@ export class UploadService {
     const imageProcessingStart = Date.now();
     const originalSizeBytes = prepared.body?.length ?? prepared.size ?? 0;
     const quality = (await this.runtimeSettings.get()).imageCompressionQuality;
-    const isSvg = prepared.contentType === SVG_CONTENT_TYPE;
     const processor = isSvg
-      ? sharp(imageInput, {
+      ? safeSharp(imageInput, {
           density: await this.resolveSvgDensity(imageInput),
         }).resize({
           fit: 'inside',
@@ -587,7 +592,7 @@ export class UploadService {
           width: SVG_RASTER_MAX_SIDE,
           withoutEnlargement: true,
         })
-      : sharp(imageInput).rotate();
+      : safeSharp(imageInput).rotate();
     let body: Buffer;
     let contentType: string;
     let width = prepared.width;
@@ -654,7 +659,7 @@ export class UploadService {
    * so scale up for sharpness but down for a very large drawing.
    */
   private async resolveSvgDensity(input: Buffer | string): Promise<number> {
-    const { height, width } = await sharp(input).metadata();
+    const { height, width } = await safeSharp(input).metadata();
     const longestSide = Math.max(width ?? 0, height ?? 0);
     if (longestSide <= 0) {
       return SVG_MAX_DENSITY;
