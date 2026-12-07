@@ -2,6 +2,7 @@ import type { IngredientsService } from '@api/collections/ingredients/services/i
 import { assertMinimaxH3ReferenceDurations } from '@api/collections/videos/services/minimax-h3-reference.util';
 import { assertReplicateVideoReference } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { presignNamedProviderVideoSource } from '@api/services/media-urls/provider-video-source.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -52,12 +53,16 @@ export async function resolveStoredVideoReference(
   ingredients: Pick<IngredientsService, 'findOne'>,
   files: Pick<
     FilesClientService,
-    'getPresignedDownloadUrlForObjectKey' | 'getPresignedDownloadUrl'
+    | 'copyInS3'
+    | 'getPresignedDownloadUrlForObjectKey'
+    | 'getPresignedDownloadUrl'
   >,
   config: Pick<ConfigService, 'isAuthorizedMediaDeliveryEnabled'>,
   referenceId: string,
   organizationId: string,
   role: string,
+  /** The provider reads the container from the URL path, so it needs an `.mp4` name. */
+  namedSource = false,
 ): Promise<{ duration: number; url: string }> {
   const ingredient = await ingredients.findOne(
     {
@@ -84,6 +89,19 @@ export async function resolveStoredVideoReference(
     config.isAuthorizedMediaDeliveryEnabled,
     role,
   );
+  if (namedSource) {
+    return {
+      duration,
+      url: await presignNamedProviderVideoSource(files, {
+        id: String(ingredient.id),
+        objectKey: config.isAuthorizedMediaDeliveryEnabled
+          ? ingredient.s3Key
+          : null,
+        storageKey: String(ingredient.id),
+        storageType: 'videos',
+      }),
+    };
+  }
   return {
     duration,
     url:
