@@ -5,7 +5,7 @@ import {
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
 import type { ICredential } from '@genfeedai/contracts/interfaces';
-import { SocialUrlHelper } from '@genfeedai/helpers';
+import { SocialUrlHelper } from '@genfeedai/helpers/social-url.helper';
 import type { ConnectedAccountLinks } from '@genfeedai/props/ui/display/connected-account.props';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 
