@@ -34,6 +34,62 @@ function readRecords(value: unknown): Record<string, unknown>[] {
   return (Array.isArray(value) ? value : []).filter(isRecord);
 }
 
+/** What makes two batch posts the same content, whatever channel they go to. */
+function sameContentKey(
+  release: Record<string, unknown>,
+  brandIdOf: (release: Record<string, unknown>) => string | null,
+): string {
+  return JSON.stringify([
+    brandIdOf(release),
+    readString(release.campaignId),
+    readString(release.title),
+    readString(release.baseContent),
+    readString(release.timezone),
+    readString(release.status),
+    readString(release.scheduledDate),
+    readRecords(release.media).map((item) => [
+      readString(item.assetId),
+      readIndex(item.order),
+    ]),
+  ]);
+}
+
+/**
+ * Batch posts that carry the same content, in position order. One account is
+ * never twice in a group: a second post to the same account stays its own
+ * release, as the caller asked.
+ */
+function groupBySameContent(
+  accepted: readonly { index: number; release: Record<string, unknown> }[],
+  brandIdOf: (release: Record<string, unknown>) => string | null,
+): { index: number; release: Record<string, unknown> }[][] {
+  const groups: {
+    credentialIds: Set<string>;
+    key: string;
+    members: { index: number; release: Record<string, unknown> }[];
+  }[] = [];
+  for (const entry of accepted) {
+    const key = sameContentKey(entry.release, brandIdOf);
+    const credentialId =
+      readString(readRecords(entry.release.targets)[0]?.credentialId) ?? '';
+    const group = groups.find(
+      (candidate) =>
+        candidate.key === key && !candidate.credentialIds.has(credentialId),
+    );
+    if (group) {
+      group.members.push(entry);
+      group.credentialIds.add(credentialId);
+    } else {
+      groups.push({
+        credentialIds: new Set([credentialId]),
+        key,
+        members: [entry],
+      });
+    }
+  }
+  return groups.map((group) => group.members);
+}
+
 /**
  * What a reviewer reads is what runs: a batch release is one post on one
  * channel, so a field the review page does not show cannot change what is
@@ -226,9 +282,13 @@ export class PostGroupBatchService {
   }
 
   /**
-   * Creates the releases at `indexes` (all of them when omitted). The key of
-   * release N is `<keyBase>:N`, so running the same batch twice returns the
-   * releases already created instead of making duplicates.
+   * Creates the releases at `indexes` (all of them when omitted). Posts that
+   * carry the same content (brand, campaign, title, text, media, status and
+   * release time) on different channel accounts are one release with one
+   * target per channel, so the Posts library shows one row for them instead of
+   * one per network. The key of a release is `<keyBase>:N`, with N the lowest
+   * position in it, so running the same batch twice returns the releases
+   * already created instead of making duplicates.
    */
   async create(
     organizationId: string,
@@ -242,6 +302,7 @@ export class PostGroupBatchService {
   ): Promise<IScheduledReleaseBatchResult> {
     const result: IScheduledReleaseBatchResult = { created: [], errors: [] };
     const indexes = options.indexes ?? releases.map((_, index) => index);
+    const accepted: { index: number; release: Record<string, unknown> }[] = [];
     for (const index of indexes) {
       const release = releases[index];
       try {
@@ -254,18 +315,7 @@ export class PostGroupBatchService {
             ReleaseStatus.DRAFT,
           new Date(),
         );
-        const created = await this.postGroupsService.create(
-          organizationId,
-          userId,
-          {
-            ...(release as object),
-            idempotencyKey: `${options.keyBase}:${index}`,
-          },
-          undefined,
-          undefined,
-          options.apiKeyContext,
-        );
-        result.created.push({ index, releaseId: created.id });
+        accepted.push({ index, release: release as Record<string, unknown> });
       } catch (error) {
         result.errors.push({
           index,
@@ -273,7 +323,76 @@ export class PostGroupBatchService {
         });
       }
     }
+    const credentialBrands = await this.credentialBrandIds(
+      organizationId,
+      accepted.map(({ release }) => release),
+    );
+    // The brand the release will belong to: the one it names, else its account's.
+    const brandIdOf = (release: Record<string, unknown>): string | null =>
+      readString(release.brandId) ??
+      credentialBrands.get(
+        readString(readRecords(release.targets)[0]?.credentialId) ?? '',
+      ) ??
+      null;
+    for (const group of groupBySameContent(accepted, brandIdOf)) {
+      const lead = group[0];
+      try {
+        const created = await this.postGroupsService.create(
+          organizationId,
+          userId,
+          {
+            ...lead.release,
+            idempotencyKey: `${options.keyBase}:${lead.index}`,
+            targets: group.flatMap(({ release }) =>
+              readRecords(release.targets),
+            ),
+          },
+          undefined,
+          undefined,
+          options.apiKeyContext,
+        );
+        for (const { index } of group) {
+          result.created.push({ index, releaseId: created.id });
+        }
+      } catch (error) {
+        for (const { index } of group) {
+          result.errors.push({
+            index,
+            message: this.failureMessage(error, `creating release ${index}`),
+          });
+        }
+      }
+    }
+    result.created.sort((a, b) => a.index - b.index);
+    result.errors.sort((a, b) => a.index - b.index);
     return result;
+  }
+
+  private async credentialBrandIds(
+    organizationId: string,
+    releases: readonly Record<string, unknown>[],
+  ): Promise<Map<string, string>> {
+    const credentialIds = [
+      ...new Set(
+        releases.flatMap((release) =>
+          readRecords(release.targets).flatMap(
+            (target) => readString(target.credentialId) ?? [],
+          ),
+        ),
+      ),
+    ];
+    if (credentialIds.length === 0) return new Map();
+    const credentials = await this.prisma.credential.findMany({
+      select: { brandId: true, id: true },
+      where: scopedWhere(organizationId, { id: { in: credentialIds } }),
+    });
+    return new Map(
+      credentials.flatMap((credential) =>
+        credential.brandId
+          ? [[credential.id, credential.brandId] as const]
+          : [],
+      ),
+    );
   }
 
   /**
