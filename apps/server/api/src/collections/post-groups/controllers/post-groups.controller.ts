@@ -7,6 +7,7 @@ import { PostGroupReopenService } from '@api/collections/post-groups/services/po
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -85,6 +86,7 @@ export class PostGroupsController {
    * Checks every release of a batch without creating any (#10134). Returns the
    * releases that would be refused, by position.
    */
+  @AnyMemberWrite()
   @Post('batch/validate')
   @RequiredScopes(ApiKeyScope.POSTS_DRAFT, ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -107,6 +109,7 @@ export class PostGroupsController {
   }
 
   /** The posts of a batch as a reviewer reads them (#10134). */
+  @AnyMemberWrite()
   @Post('batch/preview')
   @RequiredScopes(ApiKeyScope.POSTS_DRAFT, ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -182,6 +185,7 @@ export class PostGroupsController {
     return serializeSingle(req, ReleaseGroupSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Post('recurrence/preview')
   @RequiredScopes(ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

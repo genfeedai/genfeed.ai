@@ -16,6 +16,7 @@ import { UpdateWorkflowEmailNotificationPreferenceDto } from '@api/collections/u
 import { UsersService } from '@api/collections/users/services/users.service';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -88,6 +89,7 @@ export class UsersRelationshipsController {
     return serializeSingle(request, NotificationPreferenceSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Patch('me/notification-preferences/workflow-status/email')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -124,6 +126,7 @@ export class UsersRelationshipsController {
     return serializeSingle(request, NotificationPreferenceSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Patch('me/notification-preferences/agent-status/email')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -157,6 +160,7 @@ export class UsersRelationshipsController {
     return serializeSingle(request, NotificationPreferenceSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Patch('me/notification-preferences/product/:topic/email')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async updateProductEmailPreference(
@@ -262,6 +266,7 @@ export class UsersRelationshipsController {
     );
   }
 
+  @AnyMemberWrite()
   @Patch('me/settings')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -326,6 +331,7 @@ export class UsersRelationshipsController {
     return serializeCollection(request, OrganizationSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Patch('me/organizations/:organizationId')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -361,6 +367,7 @@ export class UsersRelationshipsController {
     return serializeSingle(request, OrganizationSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Patch('me/brands/:brandId')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

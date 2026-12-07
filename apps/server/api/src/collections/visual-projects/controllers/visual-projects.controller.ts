@@ -7,6 +7,7 @@ import { RetryVisualProjectDto } from '@api/collections/visual-projects/dto/retr
 import { ReviseVisualProjectDto } from '@api/collections/visual-projects/dto/revise-visual-project.dto';
 import { VisualProjectsService } from '@api/collections/visual-projects/services/visual-projects.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -63,6 +64,7 @@ export class VisualProjectsController {
       )),
     });
   }
+  @AnyMemberWrite()
   @RateLimit(RateLimitPresets.quote)
   @Post('quote')
   @RequiredScopes(ApiKeyScope.ADMIN)

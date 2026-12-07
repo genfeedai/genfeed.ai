@@ -7,6 +7,7 @@ import { StoryboardShotQaService } from '@api/collections/content-runs/services/
 import { StoryboardShotRendersService } from '@api/collections/content-runs/services/storyboard-shot-renders.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -29,6 +30,7 @@ export class StoryboardShotRendersController {
   ) {}
 
   /** Prices a draft or final video render of approved shots (#9618). */
+  @AnyMemberWrite()
   @RateLimit(RateLimitPresets.quote)
   @Post(':runId/renders/quote')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)

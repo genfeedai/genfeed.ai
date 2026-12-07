@@ -1,6 +1,7 @@
 import { SwitchOrganizationDto } from '@api/auth/dto/switch-organization.dto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -17,6 +18,7 @@ import {
  * organization; the choice is recorded on it and re-checked against live
  * membership on every request.
  */
+@AnyMemberWrite()
 @Controller('auth')
 export class AuthSwitchOrganizationController {
   constructor(private readonly apiKeysService: ApiKeysService) {}
