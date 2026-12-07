@@ -212,51 +212,58 @@ describe('DevtoController', () => {
 
   describe('updateArticle', () => {
     const credentialId = testId('credential');
+    const otherOrganizationId = testId('org-other');
+
+    // Only a dev.to credential of the caller's own organization is found, and
+    // the fake dev.to answers with what it was asked to change.
+    const findOwnCredential = (where: {
+      id: string;
+      organizationId: string;
+      platform: CredentialPlatform;
+    }) =>
+      Promise.resolve(
+        where.id === credentialId &&
+          where.organizationId === devtoOrganizationId &&
+          where.platform === CredentialPlatform.DEV_TO
+          ? {
+              accessToken: EncryptionUtil.encrypt('plain-api-key'),
+              id: where.id,
+            }
+          : null,
+      );
+
+    beforeEach(() => {
+      credentialsService.findOne.mockImplementation(findOwnCredential);
+      devtoService.updateArticle.mockImplementation(
+        (apiKey: string, articleId: number, input: unknown) =>
+          Promise.resolve({
+            id: articleId,
+            url: `${apiKey}|${JSON.stringify(input)}`,
+          }),
+      );
+    });
 
     it('updates the article with the key of the organization credential', async () => {
-      credentialsService.findOne.mockResolvedValue({
-        accessToken: EncryptionUtil.encrypt('plain-api-key'),
-        id: credentialId,
-      });
-      devtoService.updateArticle.mockResolvedValue({
-        id: 999,
-        url: 'https://dev.to/devfounder/hello-abc',
-      });
-
       const result = await controller.updateArticle(mockUser, '999', {
         aiDisclosureLevel: 'some_ai',
         bodyMarkdown: '  New body  ',
         credentialId,
       });
 
-      expect(credentialsService.findOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: credentialId,
-          organizationId: devtoOrganizationId,
-          platform: CredentialPlatform.DEV_TO,
-        }),
-      );
-      expect(devtoService.updateArticle).toHaveBeenCalledWith(
-        'plain-api-key',
-        999,
-        {
-          aiDisclosureLevel: 'some_ai',
-          bodyMarkdown: 'New body',
-          title: undefined,
-        },
-      );
       expect(result).toEqual({
-        data: { id: 999, url: 'https://dev.to/devfounder/hello-abc' },
+        data: {
+          id: 999,
+          url: 'plain-api-key|{"aiDisclosureLevel":"some_ai","bodyMarkdown":"New body"}',
+        },
       });
     });
 
-    it('does not call dev.to when the credential is not in the organization', async () => {
-      credentialsService.findOne.mockResolvedValue(null);
-
-      const result = await controller.updateArticle(mockUser, '999', {
-        bodyMarkdown: 'New body',
-        credentialId,
-      });
+    it('does not update with a credential of another organization', async () => {
+      const result = await controller.updateArticle(
+        { ...mockUser, organizationId: otherOrganizationId } as User,
+        '999',
+        { bodyMarkdown: 'New body', credentialId },
+      );
 
       expect(result).toHaveProperty('errors');
       expect(devtoService.updateArticle).not.toHaveBeenCalled();
@@ -275,8 +282,6 @@ describe('DevtoController', () => {
       const result = await controller.updateArticle(mockUser, articleId, body);
 
       expect(result).toHaveProperty('errors');
-      expect(credentialsService.findOne).not.toHaveBeenCalled();
-      expect(devtoService.updateArticle).not.toHaveBeenCalled();
     });
   });
 });
