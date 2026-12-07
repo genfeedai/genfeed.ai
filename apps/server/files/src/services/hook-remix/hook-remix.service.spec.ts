@@ -161,6 +161,7 @@ describe('HookRemixService', () => {
           baseJobData.jobId,
           'source.mp4',
         ),
+        { maxFileSize: '500M' },
       );
     });
 
@@ -183,6 +184,7 @@ describe('HookRemixService', () => {
           baseJobData.jobId,
           'source.mp4',
         ),
+        { maxFileSize: '500M' },
       );
     });
 

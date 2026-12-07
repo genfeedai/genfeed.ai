@@ -83,7 +83,7 @@ export class YtDlpService {
   public downloadVideo(
     url: string,
     outputPath?: string,
-    options: { maxDurationSeconds?: number } = {},
+    options: { maxDurationSeconds?: number; maxFileSize?: string } = {},
   ): Promise<string> {
     const containedOutputPath = outputPath
       ? resolveContainedPath(FILES_TMP_ROOT, outputPath, createBadRequest)
@@ -99,13 +99,13 @@ export class YtDlpService {
     const expectedOutput =
       containedOutputPath || path.join(outputDir, `${timestamp}.mp4`);
 
-    const { maxDurationSeconds } = options;
+    const { maxDurationSeconds, maxFileSize = '10G' } = options;
     const args = [
       '--no-playlist',
       '--socket-timeout',
       '30',
       '--max-filesize',
-      '10G',
+      maxFileSize,
       ...(maxDurationSeconds === undefined
         ? []
         : ['--match-filters', `duration<=?${Math.floor(maxDurationSeconds)}`]),
