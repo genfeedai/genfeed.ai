@@ -1950,6 +1950,24 @@ describe('FilesController', () => {
       expect(result.publicUrl).toBeDefined();
     });
 
+    it.each(['banners', 'logos'])(
+      'copies into the CDN root for %s, where an upload and the brand kit read it',
+      async (destinationType) => {
+        const result = await controller.copyFile({
+          destinationKey: 'asset-1',
+          destinationType,
+          sourceKey: 'image-1.png',
+          sourceType: 'images',
+        });
+
+        expect(s3Service.copyFile).toHaveBeenCalledWith(
+          'ingredients/images/image-1.png',
+          `${destinationType}/asset-1`,
+        );
+        expect(result.destinationKey).toBe(`${destinationType}/asset-1`);
+      },
+    );
+
     it('should copy file without types (full S3 keys)', async () => {
       const body = {
         destinationKey: 'ingredients/video/dest.mp4',
