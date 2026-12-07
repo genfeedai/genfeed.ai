@@ -11,7 +11,7 @@ describe('approvalFailureReason', () => {
         violations: [
           {
             detail: 'Do not sound like: generic AI SaaS landing page copy',
-            rule: 'do_not_sound_like',
+            rule: 'guardrail',
           },
         ],
       }),
@@ -19,7 +19,7 @@ describe('approvalFailureReason', () => {
 
     expect(reason).toContain('Approval of the release failed');
     expect(reason).toContain('policy_violation');
-    expect(reason).toContain('do_not_sound_like');
+    expect(reason).toContain('guardrail');
     expect(reason).toContain('generic AI SaaS landing page copy');
     expect(reason).not.toBe(
       'Approval of the release failed: Branded Publish Hold Exception',
