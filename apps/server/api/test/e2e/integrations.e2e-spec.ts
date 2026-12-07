@@ -75,7 +75,9 @@ describe('Integrations E2E Tests', () => {
       id: generateIdString(),
       label: 'Integration Test Brand',
       organizationId: testOrganization.id,
-      slug: 'integration-test-brand',
+      // Unique per test: brands referenced by immutable content version pins
+      // from other specs survive clearDatabase, so a fixed slug collides.
+      slug: `integration-test-brand-${testOrganization.id}`,
       userId: 'e2e-test-user',
     });
     await dbHelper.seedCollection('brands', [testBrand]);
