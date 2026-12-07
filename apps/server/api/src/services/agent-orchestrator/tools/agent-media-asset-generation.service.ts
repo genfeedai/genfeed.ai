@@ -836,6 +836,9 @@ export class AgentMediaAssetGenerationService {
       if (params.imageUrl) body.references = [params.imageUrl];
     }
     if (params.extraReferences && params.extraReferences.length > 0) {
+      // References sent without an image are character or style references,
+      // not a start frame.
+      if (!params.imageUrl) body.referenceUse = 'identity';
       const existing = Array.isArray(body.references)
         ? (body.references as string[])
         : [];

@@ -1780,6 +1780,43 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
     });
   });
 
+  it('marks references sent without an image as identity references, not a start frame', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockResolvedValue({
+      data: { attributes: { status: 'processing' }, id: 'video-queued' },
+    });
+
+    await handler.generate(
+      {
+        type: 'video',
+        model: 'kwaivgi/kling-v4.0',
+        prompt: 'The player returns a lob',
+        references: ['character-sheet'],
+      },
+      context,
+    );
+    await handler.generate(
+      {
+        type: 'video',
+        imageUrl: 'start-frame',
+        model: 'kwaivgi/kling-v4.0',
+        prompt: 'The player returns a lob',
+        references: ['character-sheet'],
+      },
+      context,
+    );
+
+    const [identityCall, startFrameCall] = gateway.generateVideo.mock.calls;
+    expect(identityCall[0].body).toMatchObject({
+      referenceUse: 'identity',
+      references: ['character-sheet'],
+    });
+    expect(startFrameCall[0].body).toMatchObject({
+      references: ['start-frame', 'character-sheet'],
+    });
+    expect(startFrameCall[0].body).not.toHaveProperty('referenceUse');
+  });
+
   it('preserves avatar provider payloads and attachment ownership', async () => {
     const { gateway, handler } = createHandler();
     gateway.generateVideo.mockResolvedValue({

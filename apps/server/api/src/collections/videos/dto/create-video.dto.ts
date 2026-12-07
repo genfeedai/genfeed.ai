@@ -215,6 +215,16 @@ export class CreateVideoDto extends CreateMediaGenerationDto {
   readonly references?: string[];
 
   @IsOptional()
+  @IsIn(['start_frame', 'identity'])
+  @ApiProperty({
+    description:
+      'How `references` are used. `start_frame` (default): the first image can be the opening frame, as in the Studio. `identity`: the images are character or style references and are never the opening frame.',
+    enum: ['start_frame', 'identity'],
+    required: false,
+  })
+  readonly referenceUse?: 'identity' | 'start_frame';
+
+  @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
   @IsEntityId({ each: true })
