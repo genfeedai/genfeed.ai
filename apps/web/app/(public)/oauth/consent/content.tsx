@@ -46,6 +46,8 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import OAuthConsentLayout, {
   OAuthClientCard,
+  OAuthConsentColumn,
+  OAuthConsentColumns,
 } from '@/components/layouts/auth/OAuthConsentLayout';
 import type {
   ConsentState,
@@ -624,8 +626,8 @@ export default function OAuthConsentContent() {
           </div>
         ) : (
           <>
-            <div className="grid gap-8 md:grid-cols-2">
-              <div className="space-y-6">
+            <OAuthConsentColumns>
+              <OAuthConsentColumn>
                 <OAuthClientCard
                   detail={translate('request.returnsTo', {
                     host: getCallbackHost(
@@ -721,9 +723,9 @@ export default function OAuthConsentContent() {
                     ))}
                   </SelectField>
                 )}
-              </div>
+              </OAuthConsentColumn>
 
-              <div className="space-y-6">
+              <OAuthConsentColumn>
                 <div className="space-y-3">
                   <p className="text-sm font-medium">
                     {translate('request.scopesLabel', { clientName })}
@@ -813,8 +815,8 @@ export default function OAuthConsentContent() {
                     {translate('request.adminNotice')}
                   </p>
                 )}
-              </div>
-            </div>
+              </OAuthConsentColumn>
+            </OAuthConsentColumns>
 
             {consentState.error && (
               <p className="text-sm text-destructive" role="alert">

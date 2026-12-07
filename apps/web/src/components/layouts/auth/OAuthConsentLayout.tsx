@@ -83,3 +83,23 @@ export default function OAuthConsentLayout({
     </AuthFormLayout>
   );
 }
+
+/**
+ * The two columns of a consent screen: who is asking and what they get on one
+ * side, the decision on the other. They stack on small screens.
+ */
+export function OAuthConsentColumns({
+  children,
+}: {
+  children: ReactNode;
+}): ReactNode {
+  return <div className="grid gap-8 md:grid-cols-2">{children}</div>;
+}
+
+export function OAuthConsentColumn({
+  children,
+}: {
+  children: ReactNode;
+}): ReactNode {
+  return <div className="space-y-6">{children}</div>;
+}

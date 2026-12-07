@@ -9,7 +9,6 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { useAuthUser } from '@hooks/auth/use-auth-user/use-auth-user';
 import { ClipboardService } from '@services/core/clipboard.service';
 import { EnvironmentService } from '@services/core/environment.service';
-import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
@@ -20,6 +19,7 @@ import {
   Clipboard,
   ClipboardCheck,
   Terminal,
+  UserRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -27,6 +27,8 @@ import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import OAuthConsentLayout, {
   OAuthClientCard,
+  OAuthConsentColumn,
+  OAuthConsentColumns,
 } from '@/components/layouts/auth/OAuthConsentLayout';
 import type {
   DesktopAuthCodeStatus,
@@ -623,6 +625,7 @@ function CliAuthPageContent() {
 
   return (
     <OAuthConsentLayout
+      isWide
       description={translate(
         isDesktopMode ? 'subtitle.desktop' : 'subtitle.cli',
       )}
@@ -641,176 +644,179 @@ function CliAuthPageContent() {
       }
       title={translate(isDesktopMode ? 'title.desktop' : 'title.cli')}
     >
-      <OAuthClientCard
-        detail={translate('client.returnsTo', { host: callbackHost })}
-        icon={
-          isDesktopMode ? (
-            <AppWindow className="size-4 text-muted-foreground" />
-          ) : (
-            <Terminal className="size-4 text-muted-foreground" />
-          )
-        }
-        label={translate('client.label')}
-        name={translate(isDesktopMode ? 'client.desktop' : 'client.cli')}
-      />
-
-      <div className="space-y-6">
-        {(!isLoaded || flowState.step === 'validating') && (
-          <StepDisplay
-            icon={<Spinner size={ComponentSize.LG} />}
-            title={translate('initializing.title')}
-            description={translate('initializing.description')}
+      <OAuthConsentColumns>
+        <OAuthConsentColumn>
+          <OAuthClientCard
+            detail={translate('client.returnsTo', { host: callbackHost })}
+            icon={
+              isDesktopMode ? (
+                <AppWindow className="size-4 text-muted-foreground" />
+              ) : (
+                <Terminal className="size-4 text-muted-foreground" />
+              )
+            }
+            label={translate('client.label')}
+            name={translate(isDesktopMode ? 'client.desktop' : 'client.cli')}
           />
-        )}
+          {user?.primaryEmailAddress?.emailAddress && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <UserRound aria-hidden="true" className="size-4 shrink-0" />
+              {translate('requesting.signedInAs', {
+                email: user.primaryEmailAddress.emailAddress,
+              })}
+            </p>
+          )}
+        </OAuthConsentColumn>
 
-        {isLoaded && flowState.step === 'signing-in' && (
-          <div className="space-y-4">
-            <StepDisplay
-              icon={<Terminal className="size-8 text-muted-foreground" />}
-              title={translate(`signIn.title.${authIntent}`)}
-              description={translate(`signIn.description.${authIntent}`)}
-            />
-            <Button asChild className="w-full" withWrapper={false}>
-              <Link href={authHref}>
-                {translate(`signIn.action.${authIntent}`)}
-              </Link>
-            </Button>
-          </div>
-        )}
-
-        {flowState.step === 'requesting-token' && (
-          <div className="space-y-4">
+        <OAuthConsentColumn>
+          {(!isLoaded || flowState.step === 'validating') && (
             <StepDisplay
               icon={<Spinner size={ComponentSize.LG} />}
-              title={translate('requesting.title')}
-              description={translate(
-                isDesktopMode
-                  ? 'requesting.description.desktop'
-                  : 'requesting.description.cli',
-              )}
+              title={translate('initializing.title')}
+              description={translate('initializing.description')}
             />
-            {user?.primaryEmailAddress?.emailAddress && (
-              <div className="text-center">
-                <Badge casing="normal" shape="pill" size="xl" variant="outline">
-                  {translate('requesting.signedInAs', {
-                    email: user.primaryEmailAddress.emailAddress,
-                  })}
-                </Badge>
-              </div>
-            )}
-          </div>
-        )}
+          )}
 
-        {flowState.step === 'redirecting' && (
-          <div className="space-y-6">
-            <StepDisplay
-              icon={<Spinner size={ComponentSize.LG} />}
-              title={translate(
-                isDesktopMode
-                  ? 'redirecting.title.desktop'
-                  : 'redirecting.title.cli',
-              )}
-              description={translate(
-                isDesktopMode
-                  ? 'redirecting.description.desktop'
-                  : 'redirecting.description.cli',
-              )}
-            />
-            {flowState.apiKey && (
-              <CopyKeyFallback
-                apiKey={flowState.apiKey}
-                copied={copied}
-                copyError={copyError}
-                isDesktopMode={isDesktopMode}
-                onCopy={handleCopyKey}
+          {isLoaded && flowState.step === 'signing-in' && (
+            <div className="space-y-4">
+              <StepDisplay
+                icon={<Terminal className="size-8 text-muted-foreground" />}
+                title={translate(`signIn.title.${authIntent}`)}
+                description={translate(`signIn.description.${authIntent}`)}
               />
-            )}
-          </div>
-        )}
-
-        {flowState.step === 'awaiting-desktop' && (
-          <div className="space-y-6">
-            <StepDisplay
-              icon={<AppWindow className="size-8 text-muted-foreground" />}
-              title={translate('awaiting.title')}
-              description={translate('awaiting.description')}
-            />
-            {flowState.apiKey && (
-              <CopyKeyFallback
-                apiKey={flowState.apiKey}
-                copied={copied}
-                copyError={copyError}
-                isDesktopMode={isDesktopMode}
-                onCopy={handleCopyKey}
-              />
-            )}
-            <div className="flex justify-center">
-              <Button
-                variant={ButtonVariant.SECONDARY}
-                size={ButtonSize.DEFAULT}
-                onClick={handleRetry}
-              >
-                {translate('actions.tryAgain')}
+              <Button asChild className="w-full" withWrapper={false}>
+                <Link href={authHref}>
+                  {translate(`signIn.action.${authIntent}`)}
+                </Link>
               </Button>
             </div>
-          </div>
-        )}
+          )}
 
-        {flowState.step === 'success' && (
-          <div className="space-y-6">
-            <StepDisplay
-              icon={<CircleCheck className="size-8 text-success" />}
-              title={translate(
-                isDesktopMode ? 'success.desktopTitle' : 'success.title',
-              )}
-              description={translate(
-                isDesktopMode
-                  ? 'success.description.desktop'
-                  : 'success.description.cli',
-              )}
-            />
-            {!isDesktopMode && flowState.apiKey && (
-              <CopyKeyFallback
-                apiKey={flowState.apiKey}
-                copied={copied}
-                copyError={copyError}
-                isDesktopMode={isDesktopMode}
-                onCopy={handleCopyKey}
+          {flowState.step === 'requesting-token' && (
+            <div className="space-y-4">
+              <StepDisplay
+                icon={<Spinner size={ComponentSize.LG} />}
+                title={translate('requesting.title')}
+                description={translate(
+                  isDesktopMode
+                    ? 'requesting.description.desktop'
+                    : 'requesting.description.cli',
+                )}
               />
-            )}
-          </div>
-        )}
+            </div>
+          )}
 
-        {flowState.step === 'error' && (
-          <div className="space-y-6">
-            <StepDisplay
-              icon={<CircleX className="size-8 text-destructive" />}
-              title={translate('error.title')}
-              description={flowState.error || translate('error.unknown')}
-            />
-            {flowState.apiKey && (
-              <CopyKeyFallback
-                apiKey={flowState.apiKey}
-                copied={copied}
-                copyError={copyError}
-                isDesktopMode={isDesktopMode}
-                onCopy={handleCopyKey}
+          {flowState.step === 'redirecting' && (
+            <div className="space-y-6">
+              <StepDisplay
+                icon={<Spinner size={ComponentSize.LG} />}
+                title={translate(
+                  isDesktopMode
+                    ? 'redirecting.title.desktop'
+                    : 'redirecting.title.cli',
+                )}
+                description={translate(
+                  isDesktopMode
+                    ? 'redirecting.description.desktop'
+                    : 'redirecting.description.cli',
+                )}
               />
-            )}
-            {(isDesktopMode || port !== null) && (
+              {flowState.apiKey && (
+                <CopyKeyFallback
+                  apiKey={flowState.apiKey}
+                  copied={copied}
+                  copyError={copyError}
+                  isDesktopMode={isDesktopMode}
+                  onCopy={handleCopyKey}
+                />
+              )}
+            </div>
+          )}
+
+          {flowState.step === 'awaiting-desktop' && (
+            <div className="space-y-6">
+              <StepDisplay
+                icon={<AppWindow className="size-8 text-muted-foreground" />}
+                title={translate('awaiting.title')}
+                description={translate('awaiting.description')}
+              />
+              {flowState.apiKey && (
+                <CopyKeyFallback
+                  apiKey={flowState.apiKey}
+                  copied={copied}
+                  copyError={copyError}
+                  isDesktopMode={isDesktopMode}
+                  onCopy={handleCopyKey}
+                />
+              )}
               <div className="flex justify-center">
                 <Button
-                  variant={ButtonVariant.DEFAULT}
+                  variant={ButtonVariant.SECONDARY}
                   size={ButtonSize.DEFAULT}
                   onClick={handleRetry}
                 >
                   {translate('actions.tryAgain')}
                 </Button>
               </div>
-            )}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+
+          {flowState.step === 'success' && (
+            <div className="space-y-6">
+              <StepDisplay
+                icon={<CircleCheck className="size-8 text-success" />}
+                title={translate(
+                  isDesktopMode ? 'success.desktopTitle' : 'success.title',
+                )}
+                description={translate(
+                  isDesktopMode
+                    ? 'success.description.desktop'
+                    : 'success.description.cli',
+                )}
+              />
+              {!isDesktopMode && flowState.apiKey && (
+                <CopyKeyFallback
+                  apiKey={flowState.apiKey}
+                  copied={copied}
+                  copyError={copyError}
+                  isDesktopMode={isDesktopMode}
+                  onCopy={handleCopyKey}
+                />
+              )}
+            </div>
+          )}
+
+          {flowState.step === 'error' && (
+            <div className="space-y-6">
+              <StepDisplay
+                icon={<CircleX className="size-8 text-destructive" />}
+                title={translate('error.title')}
+                description={flowState.error || translate('error.unknown')}
+              />
+              {flowState.apiKey && (
+                <CopyKeyFallback
+                  apiKey={flowState.apiKey}
+                  copied={copied}
+                  copyError={copyError}
+                  isDesktopMode={isDesktopMode}
+                  onCopy={handleCopyKey}
+                />
+              )}
+              {(isDesktopMode || port !== null) && (
+                <div className="flex justify-center">
+                  <Button
+                    variant={ButtonVariant.DEFAULT}
+                    size={ButtonSize.DEFAULT}
+                    onClick={handleRetry}
+                  >
+                    {translate('actions.tryAgain')}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </OAuthConsentColumn>
+      </OAuthConsentColumns>
     </OAuthConsentLayout>
   );
 }
