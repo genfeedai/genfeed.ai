@@ -165,6 +165,29 @@ describe('DevtoController', () => {
       expect(devtoService.getCurrentUser).not.toHaveBeenCalled();
     });
 
+    it('refuses to connect a brand belonging to another organization and stores nothing', async () => {
+      const otherOrganizationId = testId('org-other');
+      brandsService.findOne.mockImplementation(
+        (where: { id: string; organizationId: string }) =>
+          Promise.resolve(
+            where.id === devtoBrandId &&
+              where.organizationId === devtoOrganizationId
+              ? mockBrand
+              : null,
+          ),
+      );
+
+      const result = await controller.connect(
+        mockRequest,
+        { ...mockUser, organizationId: otherOrganizationId } as User,
+        { apiKey: 'test-api-key', brandId: devtoBrandId },
+      );
+
+      expect(result).toHaveProperty('errors');
+      expect(devtoService.getCurrentUser).not.toHaveBeenCalled();
+      expect(credentialsService.createPendingForBrand).not.toHaveBeenCalled();
+    });
+
     it.each([
       [
         'the key returns no user',
