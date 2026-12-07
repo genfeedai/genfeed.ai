@@ -1,0 +1,138 @@
+import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
+import { expect, test } from '../../fixtures/auth.fixture';
+import { PostsPage } from '../../pages/posts.page';
+
+/**
+ * E2E tests for editing a published post on its network from the post detail
+ * page (/publishing/posts/[id]).
+ *
+ * CRITICAL: All tests use mocked API responses.
+ * No real backend calls occur during tests.
+ */
+const publishedAt = '2026-12-01T09:00:00.000Z';
+
+interface PublishedPostMock {
+  id: string;
+  platform: string;
+}
+
+const mastodonPost: PublishedPostMock = {
+  id: 'post-mastodon-edit',
+  platform: 'mastodon',
+};
+const xPost: PublishedPostMock = { id: 'post-x-edit', platform: 'twitter' };
+
+test.describe('Post Detail — edit a published post on its network', () => {
+  test.beforeEach(async ({ authenticatedPage }) => {
+    await mockActiveSubscription(authenticatedPage, {
+      credits: 1000,
+      plan: 'pro',
+    });
+  });
+
+  async function mockPublishedPost(
+    page: import('@playwright/test').Page,
+    post: PublishedPostMock,
+    state: { description: string },
+    edits: Array<Record<string, unknown>>,
+  ): Promise<void> {
+    await page.route(
+      `**/api.genfeed.ai/**/posts/${post.id}**`,
+      async (route) => {
+        const request = route.request();
+        if (
+          request.method() === 'POST' &&
+          request.url().includes('/platform-edits')
+        ) {
+          const body = request.postDataJSON() as Record<string, unknown>;
+          edits.push(body);
+          state.description = String(body.description ?? state.description);
+          await route.fulfill({
+            body: JSON.stringify({
+              description: state.description,
+              label: null,
+              platform: post.platform,
+              postId: post.id,
+              publishedUrl: 'https://mastodon.example/@a/1',
+            }),
+            contentType: 'application/json',
+            status: 200,
+          });
+          return;
+        }
+        if (request.method() === 'GET') {
+          await route.fulfill({
+            body: JSON.stringify({
+              data: {
+                attributes: {
+                  category: 'text',
+                  createdAt: publishedAt,
+                  description: state.description,
+                  externalId: 'status-1',
+                  label: '',
+                  platform: post.platform,
+                  publicationDate: publishedAt,
+                  status: 'public',
+                  targetExecutionState: 'published',
+                  updatedAt: publishedAt,
+                },
+                id: post.id,
+                type: 'posts',
+              },
+            }),
+            contentType: 'application/json',
+            status: 200,
+          });
+          return;
+        }
+        await route.continue();
+      },
+    );
+  }
+
+  test('edits the text on the network and shows the stored result', async ({
+    authenticatedPage,
+  }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>Old text</p>' };
+    await mockPublishedPost(authenticatedPage, mastodonPost, state, edits);
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(mastodonPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    const text = section.getByLabel('Post text');
+    await expect(text).toHaveValue('Old text');
+    await text.fill('Fixed text');
+    await section.getByRole('button', { name: /Update on/ }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([{ description: '<p>Fixed text</p>' }]);
+    await expect(section.getByLabel('Post text')).toHaveCount(0);
+  });
+
+  test('offers no edit on a network without an edit call', async ({
+    authenticatedPage,
+  }) => {
+    await mockPublishedPost(
+      authenticatedPage,
+      xPost,
+      { description: '<p>Live on X</p>' },
+      [],
+    );
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(xPost.id);
+
+    await expect(
+      authenticatedPage.getByTestId('post-detail-published'),
+    ).toBeVisible({ timeout: 15000 });
+    await expect(
+      authenticatedPage.getByTestId('post-detail-platform-edit'),
+    ).toHaveCount(0);
+  });
+});

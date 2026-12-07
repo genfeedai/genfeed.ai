@@ -599,4 +599,26 @@ describe('PostsService', () => {
       });
     });
   });
+  describe('editOnPlatform', () => {
+    it('sends the new text to the platform edit route', async () => {
+      const edited = {
+        description: 'New text',
+        label: null,
+        platform: 'mastodon',
+        postId: 'post-123',
+        publishedUrl: 'https://mastodon.example/@a/1',
+      };
+      mockInstance.post.mockResolvedValue({ data: edited });
+
+      const result = await service.editOnPlatform('post-123', {
+        description: 'New text',
+      });
+
+      expect(mockInstance.post).toHaveBeenCalledWith(
+        '/post-123/platform-edits',
+        { description: 'New text' },
+      );
+      expect(result).toEqual(edited);
+    });
+  });
 });

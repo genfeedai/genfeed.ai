@@ -60,6 +60,11 @@ export interface UsePostDetailActionsReturn {
   handleRetryPublish: () => Promise<void>;
   handlePublishViaTikTokApp: () => Promise<void>;
   handleDeletePost: () => void;
+  /** Edits the published post on its network. Resolves true once the network confirmed it. */
+  handleEditOnPlatform: (changes: {
+    description?: string;
+    label?: string;
+  }) => Promise<boolean>;
   handleQuickAction: (
     postId: string,
     prompt: string,
@@ -353,6 +358,37 @@ export function usePostDetailActions({
     });
   }, [post, autoSaveRefs, confirmPostRemoval, router, href]);
 
+  // The network copy is edited first; the API stores the same text in Genfeed
+  // only once the network confirmed it, so a refusal leaves both unchanged.
+  const handleEditOnPlatform = useCallback(
+    async (changes: {
+      description?: string;
+      label?: string;
+    }): Promise<boolean> => {
+      if (!post) {
+        return false;
+      }
+
+      try {
+        const service = await getPostsService();
+        await service.editOnPlatform(requirePostId(post), changes);
+        await fetchPost();
+        notificationsService.success('Post updated on the network');
+        return true;
+      } catch (err) {
+        logger.error('Edit on the network failed', err);
+        const detail = getJsonApiErrorMember(err)?.detail?.trim();
+        notificationsService.error(
+          detail && isSafeDiagnosticText(detail)
+            ? detail
+            : 'The network did not accept the edit. Nothing was changed.',
+        );
+        return false;
+      }
+    },
+    [post, getPostsService, fetchPost, notificationsService],
+  );
+
   // AI rewrites return a proposal; the caller decides whether to apply it.
   const requestRewriteDraft = useCallback(
     async (
@@ -460,6 +496,7 @@ export function usePostDetailActions({
     handleContentSave,
     handleDraftThread,
     handleDeletePost,
+    handleEditOnPlatform,
     handlePerTweetEnhance,
     handlePublishNow,
     handleRetryPublish,
