@@ -7,6 +7,7 @@ import { InternalIntegrationsController } from '@api/endpoints/integrations/inte
 import { IntegrationsService } from '@api/endpoints/integrations/integrations.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AdminApiKeyGuard } from '@api/helpers/guards/admin-api-key/admin-api-key.guard';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { IntegrationPlatform, IntegrationStatus } from '@genfeedai/contracts';
 import type { OrgIntegration } from '@genfeedai/prisma';
@@ -70,6 +71,8 @@ describe('OrganizationsIntegrationsController', () => {
       ],
     })
       .overrideGuard(BetterAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
       .useValue({ canActivate: () => true })
       .compile();
 
