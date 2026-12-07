@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  DesktopServerService,
-  type DesktopValueCipher,
-} from './server.service';
+import './test-support/electron.mock';
+import type { DesktopValueCipher } from './server.service';
 import {
   buildDefaultServerProfile,
   buildSelfHostedServerProfile,
@@ -10,8 +8,11 @@ import {
   GENFEED_CLOUD_ENDPOINTS,
   normalizeApiEndpoint,
 } from './server-profile.util';
-import { buildDesktopSessionStorageKey } from './session.service';
 import type { DesktopKeyValueStore } from './store.service';
+
+const { SecureStorageUnavailableError } = await import('./secure-storage.util');
+const { DesktopServerService } = await import('./server.service');
+const { buildDesktopSessionStorageKey } = await import('./session.service');
 
 class MemoryStore implements DesktopKeyValueStore {
   readonly values = new Map<string, string>();
@@ -309,5 +310,41 @@ describe('DesktopServerService', () => {
 
     await service.select({ kind: 'cloud' });
     expect(service.getActiveProfile().id).toBe('cloud');
+  });
+
+  it('keeps a stored server choice when the keychain is unavailable, and does not store a new one', async () => {
+    const store = new MemoryStore();
+    await new DesktopServerService(
+      store,
+      cipher,
+      defaultProfile,
+      healthyFetch,
+    ).select({
+      kind: 'self-hosted',
+      selfHosted: { apiEndpoint: 'https://api.acme.dev' },
+    });
+    const stored = new Map(store.values);
+
+    const noKeychain: DesktopValueCipher = {
+      decrypt: () => {
+        throw new SecureStorageUnavailableError();
+      },
+      encrypt: () => {
+        throw new SecureStorageUnavailableError();
+      },
+    };
+    const service = new DesktopServerService(
+      store,
+      noKeychain,
+      defaultProfile,
+      healthyFetch,
+    );
+
+    expect(service.getActiveProfile()).toEqual(defaultProfile);
+    expect(store.values).toEqual(stored);
+    await expect(service.select({ kind: 'cloud' })).rejects.toThrow(
+      SecureStorageUnavailableError,
+    );
+    expect(store.values).toEqual(stored);
   });
 });

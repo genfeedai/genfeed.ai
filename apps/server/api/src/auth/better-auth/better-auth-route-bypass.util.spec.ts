@@ -48,14 +48,27 @@ describe('isBetterAuthAdminPath', () => {
     '//admin//impersonate-user',
     '/ADMIN/Impersonate-User',
     'admin/list-users?limit=1',
+    '/%61dmin/impersonate-user',
+    '/%41DMIN/set-role',
+    '/%2Fadmin/ban-user',
+    '/session/../admin/list-users',
+    '/session/%2e%2e/admin/list-users',
+    '/%252e%252e/admin/list-users',
+    '/session/%2e%2e%2fadmin/list-users',
+    '\\admin\\list-users',
+    '/admin%',
   ])('treats %s as an admin plugin path', (path) => {
     expect(isBetterAuthAdminPath(path)).toBe(true);
   });
 
-  it.each(['/session', '/administrator', '/sign-in/magic-link', '/'])(
-    'leaves %s alone',
-    (path) => {
-      expect(isBetterAuthAdminPath(path)).toBe(false);
-    },
-  );
+  it.each([
+    '/session',
+    '/administrator',
+    '/sign-in/magic-link',
+    '/',
+    '/%61dministrator',
+    '/session/%2e%2e/sign-in',
+  ])('leaves %s alone', (path) => {
+    expect(isBetterAuthAdminPath(path)).toBe(false);
+  });
 });

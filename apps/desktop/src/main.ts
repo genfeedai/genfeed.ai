@@ -30,7 +30,6 @@ import {
   ipcMain,
   Notification,
   nativeTheme,
-  safeStorage,
   shell,
 } from 'electron';
 import { DesktopAppShellService } from './main/app-shell.service';
@@ -62,6 +61,10 @@ import {
   commitDesktopRuntimeSwitch,
   createDesktopRuntimeContext,
 } from './main/runtime-context.util';
+import {
+  decryptCredential,
+  encryptCredential,
+} from './main/secure-storage.util';
 import {
   DesktopServerService,
   type DesktopValueCipher,
@@ -183,16 +186,14 @@ if (smokeUserDataDir) {
   app.setPath('userData', smokeUserDataDir);
 }
 
-/** Server selection is stored with the same OS-backed encryption as sessions. */
+/**
+ * Server selection is stored with the same OS-backed encryption as sessions,
+ * and is not stored at all when there is no keychain unless the plaintext
+ * opt-in is set.
+ */
 const desktopValueCipher: DesktopValueCipher = {
-  decrypt: (value) =>
-    safeStorage.isEncryptionAvailable()
-      ? safeStorage.decryptString(Buffer.from(value, 'base64'))
-      : value,
-  encrypt: (value) =>
-    safeStorage.isEncryptionAvailable()
-      ? safeStorage.encryptString(value).toString('base64')
-      : value,
+  decrypt: decryptCredential,
+  encrypt: encryptCredential,
 };
 
 const emitQuickGenerate = (): void => {

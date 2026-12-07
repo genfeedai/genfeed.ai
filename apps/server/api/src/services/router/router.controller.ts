@@ -8,6 +8,10 @@ import { EstimateGenerationCreditsDto } from '@api/services/router/dto/estimate-
 import { SelectModelDto } from '@api/services/router/dto/select-model.dto';
 import { ModelRecommendation } from '@api/services/router/interfaces/router.interfaces';
 import { RouterService } from '@api/services/router/router.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type { AgentGenerationQuote } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -127,6 +131,7 @@ export class RouterController {
     return recommendation;
   }
 
+  @RateLimit(RateLimitPresets.quote)
   @Post('estimate-generation-credits')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({

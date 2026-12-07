@@ -219,6 +219,7 @@ export class TurboProjectsController {
     return notice ? { ...serialized, meta: { notice } } : serialized;
   }
 
+  @RateLimit(RateLimitPresets.quote)
   @Post(':id/quote')
   @RequiredScopes(...TURBO_PROJECT_WRITE_SCOPES)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)

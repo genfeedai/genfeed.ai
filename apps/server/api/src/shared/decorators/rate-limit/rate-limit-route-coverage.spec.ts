@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const API_SRC = join(__dirname, '..', '..', '..');
 
 /**
- * Upload, checkout and generation-start routes, each with the preset it must
+ * Upload, checkout, quote and generation-start routes, each with the preset it must
  * carry. The decorator sits on the line directly above the verb decorator.
  */
 const RATE_LIMITED_ROUTES: readonly (readonly [
@@ -101,8 +101,20 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
   [
     'collections/content-runs/controllers/brand-remix-generation.controller.ts',
     'Post',
+    "'content-runs/:id/remix/generation/quote'",
+    'quote',
+  ],
+  [
+    'collections/content-runs/controllers/brand-remix-generation.controller.ts',
+    'Post',
     "'content-runs/:id/remix/generation/execute'",
     'generationStart',
+  ],
+  [
+    'collections/content-runs/controllers/content-runs.controller.ts',
+    'Post',
+    "'content-runs/:id/remix/scenes/quote'",
+    'quote',
   ],
   [
     'collections/content-runs/controllers/content-runs.controller.ts',
@@ -117,10 +129,34 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'generationStart',
   ],
   [
+    'collections/content-runs/controllers/storyboard-asset-bible.controller.ts',
+    'Post',
+    "':runId/assets/quote'",
+    'quote',
+  ],
+  [
+    'collections/content-runs/controllers/storyboard-runs.controller.ts',
+    'Post',
+    "':runId/stills/quote'",
+    'quote',
+  ],
+  [
     'collections/content-runs/controllers/storyboard-runs.controller.ts',
     'Post',
     "':runId/stills'",
     'generationStart',
+  ],
+  [
+    'collections/content-runs/controllers/storyboard-runs.controller.ts',
+    'Post',
+    "':runId/long-form/estimate'",
+    'quote',
+  ],
+  [
+    'collections/content-runs/controllers/storyboard-runs.controller.ts',
+    'Post',
+    "':runId/a-roll/quote'",
+    'quote',
   ],
   [
     'collections/content-runs/controllers/storyboard-runs.controller.ts',
@@ -131,8 +167,20 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
   [
     'collections/content-runs/controllers/storyboard-runs.controller.ts',
     'Post',
+    "':runId/animatic/quote'",
+    'quote',
+  ],
+  [
+    'collections/content-runs/controllers/storyboard-runs.controller.ts',
+    'Post',
     "':runId/animatic'",
     'generationStart',
+  ],
+  [
+    'collections/content-runs/controllers/storyboard-shot-renders.controller.ts',
+    'Post',
+    "':runId/renders/quote'",
+    'quote',
   ],
   [
     'collections/content-runs/controllers/storyboard-shot-renders.controller.ts',
@@ -245,6 +293,12 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
   [
     'collections/turbo-projects/controllers/turbo-projects.controller.ts',
     'Post',
+    "':id/quote'",
+    'quote',
+  ],
+  [
+    'collections/turbo-projects/controllers/turbo-projects.controller.ts',
+    'Post',
     "':id/start'",
     'generationStart',
   ],
@@ -253,6 +307,12 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'Post',
     "'upload'",
     'upload',
+  ],
+  [
+    'collections/visual-projects/controllers/visual-projects.controller.ts',
+    'Post',
+    "'quote'",
+    'quote',
   ],
   [
     'collections/workflows/controllers/workflow-builder.controller.ts',
@@ -277,6 +337,12 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'Post',
     "':workflowId/execute/resume/:runId'",
     'generationStart',
+  ],
+  [
+    'collections/workflows/controllers/workflow-execution.controller.ts',
+    'Post',
+    "':workflowId/variations-quote'",
+    'quote',
   ],
   [
     'endpoints/ads-research/ads-research.controller.ts',
@@ -375,6 +441,12 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'checkout',
   ],
   [
+    'services/router/router.controller.ts',
+    'Post',
+    "'estimate-generation-credits'",
+    'quote',
+  ],
+  [
     'services/uploads/presigned-upload.controller.ts',
     'Post',
     "'upload/presigned'",
@@ -388,7 +460,7 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
   ],
 ];
 
-describe('rate limits on upload, checkout and generation-start routes', () => {
+describe('rate limits on upload, checkout, quote and generation-start routes', () => {
   it.each(RATE_LIMITED_ROUTES)(
     '%s %s(%s) uses the %s preset',
     (file, verb, route, preset) => {
