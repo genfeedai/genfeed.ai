@@ -79,7 +79,12 @@ function buildService(
     brandPersistenceService as never,
   );
 
-  return { brandScraperService, loggerService, service };
+  return {
+    brandScraperService,
+    loggerService,
+    onboardingCreditGrantsService,
+    service,
+  };
 }
 
 const user = {
@@ -134,6 +139,48 @@ describe('BrandSetupService.setupBrand — brand-scrape error classification (#5
 
     expect(result.success).toBe(true);
     expect(result.scrapeWarning).toBeUndefined();
+  });
+
+  it('unlocks the company info reward only when the scan found real content', async () => {
+    const { service, onboardingCreditGrantsService } = buildService();
+
+    await service.setupBrand('brand-1', dto, user);
+
+    expect(onboardingCreditGrantsService.completeMissions).toHaveBeenCalledWith(
+      'org-1',
+      ['complete_company_info'],
+      'user-1',
+    );
+  });
+
+  it('does not unlock the company info reward when the site is unreachable', async () => {
+    const { service, onboardingCreditGrantsService } = buildService({
+      scrapeWebsite: vi.fn().mockRejectedValue(new Error('fetch failed')),
+    });
+
+    const result = await service.setupBrand('brand-1', dto, user);
+
+    expect(result.success).toBe(true);
+    expect(result.scrapeWarning).toBeDefined();
+    expect(
+      onboardingCreditGrantsService.completeMissions,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('does not unlock the company info reward when the scan found nothing usable', async () => {
+    const { service, onboardingCreditGrantsService } = buildService({
+      scrapeWebsite: vi.fn().mockResolvedValue({
+        scrapedAt: new Date(),
+        sourceUrl: 'https://acme.com',
+      }),
+    });
+
+    const result = await service.setupBrand('brand-1', dto, user);
+
+    expect(result.scrapeWarning?.code).toBe(BrandScrapeErrorCode.EMPTY_CONTENT);
+    expect(
+      onboardingCreditGrantsService.completeMissions,
+    ).not.toHaveBeenCalled();
   });
 
   it('returns a safe generic 500 with a stable code for an unexpected failure, without leaking internal detail', async () => {
