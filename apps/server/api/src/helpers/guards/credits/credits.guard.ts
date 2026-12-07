@@ -264,25 +264,14 @@ export class CreditsGuard implements CanActivate {
         width = output.width;
         height = output.height;
       }
-      let videoUpscalePricing:
-        | ReturnType<typeof videoUpscalePricingInput>
-        | undefined;
-      const upscaleModelKey = baseModelKey(pricingModelKey) ?? '';
-      if (isVideoUpscaleModel(upscaleModelKey)) {
-        // Billed per second of the source video at the target resolution and
-        // frame rate, read from the stored video rather than the client.
-        duration = await this.resolveSourceVideoDuration(
-          request,
-          user.organizationId,
-        );
-        videoUpscalePricing = videoUpscalePricingInput(
-          upscaleModelKey,
-          Number(body?.targetFps ?? rawBody?.targetFps ?? 30),
-          String(
-            body?.targetResolution ?? rawBody?.targetResolution ?? '1080p',
-          ),
-        );
-      }
+      const videoUpscalePricing = await this.resolveVideoUpscalePricing(
+        request,
+        user.organizationId,
+        baseModelKey(pricingModelKey),
+        body?.targetFps ?? rawBody?.targetFps,
+        body?.targetResolution ?? rawBody?.targetResolution,
+      );
+      if (videoUpscalePricing) duration = videoUpscalePricing.duration;
       const pricingDuration =
         creditsConfig.source === ActivitySource.MUSIC_GENERATION &&
         pricingModelKey
@@ -739,6 +728,35 @@ export class CreditsGuard implements CanActivate {
         'The source image size is unknown, so this upscale cannot be priced.',
       );
     return { height: height * factor, width: width * factor };
+  }
+
+  /**
+   * Both video upscalers bill per second of the stored source video at the
+   * target resolution and frame rate, so the length comes from the stored
+   * video rather than the client, and the price input matches the dispatch.
+   */
+  private async resolveVideoUpscalePricing(
+    request: CreditsGuardRequest,
+    organizationId: string,
+    modelKey: string | undefined,
+    targetFps: unknown,
+    targetResolution: unknown,
+  ): Promise<
+    (ReturnType<typeof videoUpscalePricingInput> & { duration: number }) | null
+  > {
+    if (!modelKey || !isVideoUpscaleModel(modelKey)) return null;
+    const duration = await this.resolveSourceVideoDuration(
+      request,
+      organizationId,
+    );
+    return {
+      duration,
+      ...videoUpscalePricingInput(
+        modelKey,
+        Number(targetFps ?? 30),
+        String(targetResolution ?? '1080p'),
+      ),
+    };
   }
 
   private async resolveSourceVideoDuration(
