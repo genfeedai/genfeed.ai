@@ -135,6 +135,17 @@ export function compileRemainingVideoGenerationBrief(
       );
       continue;
     }
+    // `identity` references (agent path) are never a start frame by choice. A
+    // model that only has a first-frame input still gets its one image there.
+    if (
+      reference.role === 'character' &&
+      supportsFirstFrame &&
+      !profile.references.roles.includes('character') &&
+      firstFrameAssetId === undefined
+    ) {
+      firstFrameAssetId = reference.assetId;
+      continue;
+    }
     if (!profile.references.roles.includes(reference.role)) {
       recordOmittedGenerationBriefSignal(
         omitted,

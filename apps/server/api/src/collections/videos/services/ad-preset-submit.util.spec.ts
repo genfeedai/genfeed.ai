@@ -2,6 +2,7 @@ import type { CreateVideoDto } from '@api/collections/videos/dto/create-video.dt
 import {
   compileSubmittedAdPreset,
   pendingAdDialogue,
+  resolveAdPresetBriefReferences,
 } from '@api/collections/videos/services/ad-preset-submit.util';
 import { MINIMAX_H3_MODEL_KEY } from '@genfeedai/contracts/api-types/contracts/video-generation-capability-profile.contract';
 import {
@@ -198,5 +199,34 @@ describe('pending ad dialogue check (#7927)', () => {
       script: '  Try this.\nKeep "every" word  ',
       status: 'pending',
     });
+  });
+});
+
+describe('resolveAdPresetBriefReferences', () => {
+  it('turns identity references into character references so none becomes a start frame', () => {
+    expect(
+      resolveAdPresetBriefReferences({
+        createVideoDto: { referenceUse: 'identity' },
+        referenceIds: ['sheet-1', 'sheet-2'],
+      }),
+    ).toEqual([
+      { assetId: 'sheet-1', role: 'character' },
+      { assetId: 'sheet-2', role: 'character' },
+    ]);
+  });
+
+  it('leaves the default start-frame behaviour alone', () => {
+    expect(
+      resolveAdPresetBriefReferences({
+        createVideoDto: {},
+        referenceIds: ['frame-1'],
+      }),
+    ).toBeUndefined();
+    expect(
+      resolveAdPresetBriefReferences({
+        createVideoDto: { referenceUse: 'start_frame' },
+        referenceIds: ['frame-1'],
+      }),
+    ).toBeUndefined();
   });
 });
