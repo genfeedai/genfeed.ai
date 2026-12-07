@@ -1,3 +1,5 @@
+import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { resolveGenerationBrand } from '@api/collections/brands/utils/resolve-generation-brand.util';
@@ -118,6 +120,9 @@ export class AgentWorkspaceToolHandler {
   @Inject(BrandAccessService)
   private readonly brandAccessService!: BrandAccessService;
 
+  @Inject(PrismaService)
+  private readonly prisma!: PrismaService;
+
   constructor(
     private readonly creditsUtilsService: CreditsUtilsService,
     @Inject('AGENT_BRANDS_SERVICE')
@@ -206,10 +211,16 @@ export class AgentWorkspaceToolHandler {
           identity,
         )
       : undefined;
+    // Cloud has no free tier: an organization that never paid is told once
+    // to add $5 to test the agents (the onboarding's first payment).
+    const needsFirstPayment = this.prisma
+      ? await readIsNeverPaid(this.prisma, ctx.organizationId)
+      : false;
     return {
       ...identity,
       ...(brandId ? { brandId } : {}),
       ...(organizationLogoUrl ? { organizationLogoUrl } : {}),
+      ...(needsFirstPayment ? { needsFirstPayment: true } : {}),
       organizationId: ctx.organizationId,
       role: await resolveOrganizationRole(this.membersService, ctx),
       userId: ctx.userId,

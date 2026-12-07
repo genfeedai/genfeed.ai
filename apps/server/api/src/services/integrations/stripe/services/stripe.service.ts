@@ -25,6 +25,9 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   creditPackTotalCredits,
   INCLUDED_MONTHLY_CREDITS_METADATA_KEY,
+  type CheckoutOffer,
+  ONBOARDING_STARTER_OFFER,
+  ONBOARDING_STARTER_PACK,
   PAYG_CREDIT_PACKS,
   PAYG_CREDITS_PER_USD,
   PAYG_MAX_PURCHASE_USD,
@@ -789,6 +792,7 @@ export class StripeService {
     quantity: number = 1000,
     redirectUrls?: { success: string; cancel: string },
     billingContext?: { organizationId: string },
+    offer?: CheckoutOffer,
   ): Promise<StripeCheckoutSession> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -797,6 +801,12 @@ export class StripeService {
       // is a flat credit top-up. Any other price id is refused.
       const isSubscription =
         this.resolveCheckoutPriceKind(stripePriceId) === 'subscription';
+      const isStarterOffer = offer === ONBOARDING_STARTER_OFFER;
+      if (isStarterOffer && isSubscription) {
+        throw new BadRequestException(
+          'The $5 start is sold on the credits price only.',
+        );
+      }
 
       const checkoutDefaults: StripeCheckoutSessionCreateParams = {
         automatic_tax: {
@@ -850,21 +860,29 @@ export class StripeService {
       } else {
         // Pay as you go credits — flat top-up, min/max enforced server-side.
         // No promotion codes: the webhook bounds the grant by the amount paid.
-        this.assertPaygQuantityWithinBounds(quantity);
-        const pack = PAYG_CREDIT_PACKS.find((p) => p.credits === quantity);
-        const totalCredits = pack ? creditPackTotalCredits(pack) : quantity;
+        // The $5 start sets its own amount below the top-up minimum; the
+        // caller already checked the organization never paid.
+        const paidCredits = isStarterOffer
+          ? ONBOARDING_STARTER_PACK.credits
+          : quantity;
+        if (!isStarterOffer) this.assertPaygQuantityWithinBounds(paidCredits);
+        const pack = isStarterOffer
+          ? ONBOARDING_STARTER_PACK
+          : PAYG_CREDIT_PACKS.find((p) => p.credits === paidCredits);
+        const totalCredits = pack ? creditPackTotalCredits(pack) : paidCredits;
 
         sessionConfig = {
           ...checkoutDefaults,
           line_items: [
             {
               price: stripePriceId,
-              quantity,
+              quantity: paidCredits,
             },
           ],
           metadata: {
             credits: String(totalCredits),
             plan_type: 'payg',
+            ...(isStarterOffer ? { offer: ONBOARDING_STARTER_OFFER } : {}),
           },
           mode: 'payment',
         };

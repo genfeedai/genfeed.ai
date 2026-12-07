@@ -19,6 +19,28 @@ describe('MCP readable tool results', () => {
     ).toBe('Connected to Genfeed.\nRole: User\nAccount setup: Complete');
   });
 
+  it('asks an organization that never paid to add $5 to test the agents', () => {
+    expect(
+      accountToolText(
+        {
+          profile: {
+            isOnboardingCompleted: true,
+            needsFirstPayment: true,
+            role: 'user',
+          },
+        },
+        { firstPaymentUrl: 'https://app.genfeed.ai/onboarding/plans' },
+      ),
+    ).toBe(
+      [
+        'Connected to Genfeed.',
+        'Role: User',
+        'Account setup: Complete',
+        'Add $5 to test the agents: it buys $10 of credits and opens publishing and scheduling (https://app.genfeed.ai/onboarding/plans).',
+      ].join('\n'),
+    );
+  });
+
   it('names the organization, active brand and brands next to the ids it hides (#7138)', () => {
     const text = accountToolText({
       profile: {

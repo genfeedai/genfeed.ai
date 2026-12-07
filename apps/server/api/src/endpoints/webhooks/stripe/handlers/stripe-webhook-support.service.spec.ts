@@ -15,6 +15,14 @@ import {
 } from '@genfeedai/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const neverPaid = vi.hoisted(() => ({ value: true }));
+vi.mock('@api/collections/credits/services/free-trial-state.util', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@api/collections/credits/services/free-trial-state.util')
+  >()),
+  readIsNeverPaid: async () => neverPaid.value,
+}));
+
 type Row = WorldRow;
 
 const NOW = STRIPE_WORLD_NOW;
@@ -113,6 +121,56 @@ describe('StripeWebhookSupportService', () => {
           isRetryable: false,
         }),
       );
+    });
+  });
+
+  describe('the $5 start', () => {
+    const starter = (
+      overrides: Partial<
+        Parameters<StripeWebhookSupportService['resolvePaidCheckoutCredits']>[0]
+      > = {},
+    ) => ({
+      amount_subtotal: 500,
+      currency: 'usd',
+      id: 'cs_starter',
+      metadata: { credits: '1000', offer: 'onboarding-starter' },
+      payment_status: 'paid',
+      ...overrides,
+    });
+
+    it('grants $10 of credits for $5 on the starter offer', () => {
+      expect(world().service.resolvePaidCheckoutCredits(starter())).toBe(1_000);
+    });
+
+    it('refuses the bonus on a $5 payment without the starter offer', () => {
+      expect(() =>
+        world().service.resolvePaidCheckoutCredits(
+          starter({ metadata: { credits: '1000' } }),
+        ),
+      ).toThrow(expect.objectContaining({ code: 'invalid_payload' }));
+    });
+
+    it('refuses the bonus when the starter offer paid another amount', () => {
+      expect(() =>
+        world().service.resolvePaidCheckoutCredits(
+          starter({ amount_subtotal: 400 }),
+        ),
+      ).toThrow(expect.objectContaining({ code: 'invalid_payload' }));
+    });
+
+    it('grants the bonus to an organization that never paid', async () => {
+      neverPaid.value = true;
+      await expect(
+        world().service.resolveOrganizationCheckoutCredits(starter(), 'org_1'),
+      ).resolves.toBe(1_000);
+    });
+
+    it('grants only what was paid once the organization already paid', async () => {
+      neverPaid.value = false;
+      await expect(
+        world().service.resolveOrganizationCheckoutCredits(starter(), 'org_1'),
+      ).resolves.toBe(500);
+      neverPaid.value = true;
     });
   });
 

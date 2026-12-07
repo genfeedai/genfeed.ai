@@ -1,9 +1,11 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
+import { type CheckoutOffer, ONBOARDING_STARTER_OFFER } from '@genfeedai/pricing';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsDate,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -66,6 +68,16 @@ export class CreateCheckoutSessionDto {
     required: false,
   })
   readonly cancelUrl?: string;
+
+  @IsOptional()
+  @IsIn([ONBOARDING_STARTER_OFFER])
+  @ApiProperty({
+    description:
+      'A first-payment offer on the PAYG price: onboarding-starter is $5 for $10 of credits. The server sets the amount.',
+    enum: [ONBOARDING_STARTER_OFFER],
+    required: false,
+  })
+  readonly offer?: CheckoutOffer;
 }
 
 export class CreateSubscriptionDto {

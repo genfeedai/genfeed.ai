@@ -30,6 +30,8 @@ export interface PostDraftGenerationResult {
   brandedReceipt: PostDraftBrandedReceiptSummary;
   learningReceipt?: LearningGenerationReceipt;
   description: string;
+  /** Instagram only: the hashtags saved as the draft's first comment. */
+  firstComment?: string;
   /** Text model actually used: the content writing model. */
   model?: string;
 }

@@ -98,6 +98,32 @@ describe('OnboardingDraftRunsService', () => {
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
+  it('replays the first comment of a saved Instagram draft', async () => {
+    const withComment: IOnboardingFirstDraftsResult = {
+      ...result,
+      drafts: [
+        {
+          firstComment: '#coffee #monday',
+          isProvisional: false,
+          platform: 'instagram',
+          postId: 'post-ig',
+          receiptId: 'receipt-ig',
+          requestKey: 'key-ig',
+          text: 'Monday, again.',
+        },
+      ],
+    };
+    prisma.contentRun.createMany.mockResolvedValue({ count: 0 });
+    prisma.contentRun.findFirst.mockResolvedValue({
+      status: 'completed',
+      config: { surface: 'onboarding', result: withComment },
+    });
+
+    await expect(
+      service.execute(user, 'brand-1', undefined, vi.fn()),
+    ).resolves.toEqual(withComment);
+  });
+
   it('deduplicates a request reserved by another process', async () => {
     prisma.contentRun.createMany.mockResolvedValue({ count: 0 });
     prisma.contentRun.findFirst.mockResolvedValue({

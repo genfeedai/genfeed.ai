@@ -854,6 +854,20 @@ export const PAYG_CREDIT_PACKS: CreditPackTier[] = [
   { bonus: null, credits: 100_000, label: '$1,000' },
 ];
 
+/**
+ * The first payment the onboarding offers: pay $5, get $10 of credits. It is
+ * a PAYG checkout of 500 credits with 500 bonus credits, sold only to an
+ * organization that never paid, once. It sits below the PAYG minimum on
+ * purpose, so it is never one of the top-up presets.
+ */
+export const ONBOARDING_STARTER_OFFER = 'onboarding-starter';
+export type CheckoutOffer = typeof ONBOARDING_STARTER_OFFER;
+export const ONBOARDING_STARTER_PACK: CreditPackTier = {
+  bonus: 500,
+  credits: 500,
+  label: '$5',
+};
+
 /** Subset of top-up presets shown on public marketing pages (website, home). */
 export const WEBSITE_CREDIT_PACKS = PAYG_CREDIT_PACKS.filter((p) =>
   ['$10', '$100', '$1,000'].includes(p.label),

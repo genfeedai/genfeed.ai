@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
@@ -41,6 +42,8 @@ import {
 } from '@genfeedai/contracts/interfaces/billing';
 import {
   creditPackTotalCredits,
+  ONBOARDING_STARTER_OFFER,
+  ONBOARDING_STARTER_PACK,
   PAYG_CREDIT_PACKS,
   PAYG_CREDITS_PER_USD,
 } from '@genfeedai/pricing';
@@ -201,7 +204,12 @@ export class StripeWebhookSupportService {
     }
 
     const claimedCredits = Number(rawCredits);
-    const pack = PAYG_CREDIT_PACKS.find((p) => p.credits === paidCredits);
+    const isStarterOffer =
+      session.metadata?.offer === ONBOARDING_STARTER_OFFER &&
+      paidCredits === ONBOARDING_STARTER_PACK.credits;
+    const pack = isStarterOffer
+      ? ONBOARDING_STARTER_PACK
+      : PAYG_CREDIT_PACKS.find((p) => p.credits === paidCredits);
     const maxCredits = pack ? creditPackTotalCredits(pack) : paidCredits;
 
     if (
@@ -217,6 +225,32 @@ export class StripeWebhookSupportService {
     }
 
     return claimedCredits;
+  }
+
+  /**
+   * Credits an organization's PAYG checkout grants. The $5 start carries a
+   * bonus for a first payment only: checkout refuses it once the organization
+   * paid, and if two starter sessions were opened before the first was paid,
+   * the later one grants only what was paid for.
+   */
+  async resolveOrganizationCheckoutCredits(
+    session: Parameters<
+      StripeWebhookSupportService['resolvePaidCheckoutCredits']
+    >[0],
+    organizationId: string,
+  ): Promise<number> {
+    const credits = this.resolvePaidCheckoutCredits(session);
+    if (session.metadata?.offer !== ONBOARDING_STARTER_OFFER) return credits;
+    if (await readIsNeverPaid(this.prisma, organizationId)) return credits;
+    const paidOnly = this.resolvePaidCheckoutCredits({
+      ...session,
+      metadata: { ...session.metadata, credits: '' },
+    });
+    this.loggerService.warn(
+      `${this.constructorName} starter offer after a first payment: bonus withheld`,
+      { credits: paidOnly, organizationId, sessionId: session.id },
+    );
+    return paidOnly;
   }
 
   private rejectCheckoutCredits(

@@ -208,7 +208,10 @@ export class StripeCheckoutWebhookHandler {
       'organization-payment',
       async () => {
         const creditsToAdd =
-          this.supportService.resolvePaidCheckoutCredits(session);
+          await this.supportService.resolveOrganizationCheckoutCredits(
+            session,
+            subscription.organizationId,
+          );
 
         // Add credits using new credit system
         const didAddCredits = await this.supportService.addPurchasedCredits(

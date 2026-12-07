@@ -48,6 +48,7 @@ import { SignupPrefillService } from '@api/services/signup-prefill/signup-prefil
 import { normalizeOnboardingUrl } from '@api/services/signup-prefill/utils/normalize-onboarding-url.util';
 import { Platform } from '@genfeedai/contracts';
 import { describeChannelHashtagRule } from '@genfeedai/contracts/api-types/contracts/channel-hashtags.contract';
+import { INSTAGRAM_FIRST_COMMENT_MARKER } from '@genfeedai/harness';
 import {
   DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
   ONBOARDING_BRAND_SCANNED_EVENT,
@@ -99,7 +100,7 @@ const PLATFORM_FORMAT_BRIEF: Record<
   Exclude<OnboardingDraftPlatform, 'twitter'>,
   string
 > = {
-  instagram: `Write an Instagram caption: a hook on the first line, two or three short lines, and hashtags that name what the post shows (${describeChannelHashtagRule(Platform.INSTAGRAM)}).`,
+  instagram: `Write an Instagram caption: a hook on the first line and two or three short lines. End with a line "${INSTAGRAM_FIRST_COMMENT_MARKER}" followed by hashtags that name what the post shows (${describeChannelHashtagRule(Platform.INSTAGRAM)}); they are posted as the first comment.`,
   linkedin:
     'Write a LinkedIn post: a plain-spoken opener, a few short paragraphs, and no hashtags or emoji.',
   tiktok:
@@ -810,6 +811,7 @@ export class OnboardingFirstDraftsService {
     const text = result.description.trim();
     if (!text) throw new Error('The text generator returned no draft.');
     return {
+      ...(result.firstComment ? { firstComment: result.firstComment } : {}),
       isProvisional: result.brandedReceipt.state !== 'ready',
       platform: input.platform,
       postId: result.postId,
