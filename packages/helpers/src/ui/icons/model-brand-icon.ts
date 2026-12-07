@@ -5,6 +5,7 @@ import {
   CrunIcon,
   HeygenIcon,
   LeonardoIcon,
+  VoyagerIcon,
   WanIcon,
 } from './brands/lazy-raster-brand-icons';
 import {
@@ -60,6 +61,7 @@ const MODEL_BRAND_ICONS: Record<string, IconType> = {
   recraft: RecraftIcon,
   stability: StabilityIcon,
   vidu: ViduIcon,
+  voyager: VoyagerIcon,
   luma: LumaIcon,
   meta: MetaIcon,
   minimax: MinimaxIcon,

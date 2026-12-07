@@ -18,6 +18,7 @@ export type ModelBrandIconKey =
   | 'recraft'
   | 'stability'
   | 'vidu'
+  | 'voyager'
   | 'luma'
   | 'meta'
   | 'minimax'
@@ -72,6 +73,7 @@ export const MODEL_BRANDS: Record<string, ModelBrandConfig> = {
   'recraft-ai': { color: '#6B7280', iconKey: 'recraft', label: 'Recraft' },
   sdxl: { color: '#6B7280', iconKey: 'stability', label: 'SDXL' },
   vidu: { color: '#6B7280', iconKey: 'vidu', label: 'Vidu' },
+  voyager: { color: '#D4A017', iconKey: 'voyager', label: 'Voyager' },
   luma: { color: '#7C3AED', iconKey: 'luma', label: 'Luma' },
   meta: { color: '#0668E1', iconKey: 'meta', label: 'Meta' },
   minimax: { color: '#F97316', iconKey: 'minimax', label: 'MiniMax' },
