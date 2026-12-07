@@ -36,7 +36,6 @@ export class PostsPlatformEditController {
   ): Promise<PostPlatformEditResult> {
     assertApiKeyPublishingScope(user, 'schedule');
     return this.postPlatformEditService.editPost({
-      brandId: dto.brandId,
       description: dto.description,
       label: dto.label,
       organizationId: user.organizationId.toString(),

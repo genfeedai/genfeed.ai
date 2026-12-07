@@ -22,8 +22,6 @@ import {
 } from '@nestjs/common';
 
 export interface PostEditParams {
-  /** When set, a post of another brand is not found. */
-  brandId?: string;
   /** The new body. Omitted keeps the stored one. */
   description?: string;
   /** The new title, on networks that keep one. Omitted keeps the stored one. */
@@ -70,7 +68,7 @@ export class PostPlatformEditService {
   ) {}
 
   async editPost(params: PostEditParams): Promise<PostPlatformEditResult> {
-    const { brandId, organizationId, postId } = params;
+    const { organizationId, postId } = params;
     const post = await this.prisma.post.findFirst({
       select: {
         brandId: true,
@@ -83,10 +81,7 @@ export class PostPlatformEditService {
         targetSettings: true,
         url: true,
       },
-      where: scopedWhere(organizationId, {
-        id: postId,
-        ...(brandId ? { brandId } : {}),
-      }),
+      where: scopedWhere(organizationId, { id: postId }),
     });
     if (!post) {
       throw new NotFoundException('Post', postId);
