@@ -248,16 +248,14 @@ export default function PricingContent({
                 </NeuralGridItem>
               );
             })}
-
           </NeuralGrid>
         </WebSection>
 
         <WebSection maxWidth="full" py="sm" className="pt-0 md:pt-0">
           <div className="grid gap-6 md:grid-cols-2">
-            <div
+            <section
               aria-label={copy.plans.paygName}
               className="flex min-w-0 flex-col gap-6 border border-foreground/10 p-6"
-              role="group"
             >
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold">{copy.plans.paygName}</h2>
@@ -299,12 +297,11 @@ export default function PricingContent({
                     copy.plans.getStarted}
                 </a>
               </ButtonTracked>
-            </div>
+            </section>
 
-            <div
+            <section
               aria-label={copy.doneWithYou.name}
               className="relative flex min-w-0 flex-col gap-6 border border-foreground/10 p-6"
-              role="group"
             >
               <div className="absolute right-6 top-6">
                 <span className="border border-foreground/20 px-2.5 py-1 text-2xs font-semibold uppercase tracking-label text-foreground/70">
@@ -347,7 +344,7 @@ export default function PricingContent({
               >
                 <Link href={BOOKING_HREF}>{copy.doneWithYou.cta}</Link>
               </ButtonTracked>
-            </div>
+            </section>
           </div>
         </WebSection>
 
