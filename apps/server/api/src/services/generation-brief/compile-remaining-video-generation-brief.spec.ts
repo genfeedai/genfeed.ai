@@ -952,6 +952,50 @@ describe('compileRemainingVideoGenerationBrief', () => {
     expect(result.dispatch.reference_videos).toEqual(['previs-clip']);
   });
 
+  it('sends character references to Kling 4.0 as reference images, never as the start frame', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'the player returns a lob' },
+      mediaKind: 'video',
+      output: { aspectRatio: '9:16', durationSeconds: 5 },
+      references: [
+        { assetId: 'sheet-1', role: 'character' },
+        { assetId: 'sheet-2', role: 'character' },
+      ],
+      version: 1,
+    });
+
+    const result = compileRemainingVideoGenerationBrief({
+      brief,
+      family: familyFor(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4),
+      modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    });
+
+    expect(result.dispatch).not.toHaveProperty('start_image');
+    expect(result.dispatch.reference_images).toEqual(['sheet-1', 'sheet-2']);
+  });
+
+  it('still gives a first-frame-only model its one character image as the first frame', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'waves hitting a cliff at dusk' },
+      mediaKind: 'video',
+      output: { aspectRatio: '16:9', durationSeconds: 8 },
+      references: [{ assetId: 'sheet-1', role: 'character' }],
+      version: 1,
+    });
+
+    const result = compileRemainingVideoGenerationBrief({
+      brief,
+      family: familyFor(MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_FAST),
+      modelKey: MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_FAST,
+    });
+
+    expect(result.dispatch.image).toBe('sheet-1');
+  });
+
   it('compiles only fal-published Gemini Omni Flash fields', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],
@@ -1359,6 +1403,26 @@ describe('compileRemainingVideoGenerationBrief', () => {
       reference_video_urls: ['clip-1', 'clip-2', 'clip-3', 'clip-4'],
       resolution: '480p',
     });
+  });
+
+  it('matches the requested resolution to the catalog spelling in any case', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'a street' },
+      mediaKind: 'video',
+      output: { resolution: '480P' },
+      references: [],
+      version: 1,
+    });
+
+    const result = compileRemainingVideoGenerationBrief({
+      brief,
+      family: familyFor(MODEL_KEYS.HIGGSFIELD_CINEMA_STUDIO),
+      modelKey: MODEL_KEYS.HIGGSFIELD_CINEMA_STUDIO,
+    });
+
+    expect(result.dispatch).toMatchObject({ resolution: '480p' });
   });
 
   it('rejects an unsupported Cinema Studio resolution instead of dropping it', () => {

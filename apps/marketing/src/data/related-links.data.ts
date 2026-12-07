@@ -110,7 +110,7 @@ export function getBestHubRelatedLinks(): RelatedLink[] {
   return [ALL_COMPARISONS_LINK];
 }
 
-// --- Platform landing pages and the done-for-you family --------------------
+// --- Platform landing pages and the done-with-you family --------------------
 
 interface LandingEntry {
   readonly slug: string;
@@ -171,7 +171,7 @@ const PLATFORM_LANDINGS: readonly LandingEntry[] = [
   },
 ];
 
-const DONE_FOR_YOU_LANDINGS: readonly LandingEntry[] = [
+const DONE_WITH_YOU_LANDINGS: readonly LandingEntry[] = [
   {
     description: 'Content for a founder who has no time to make it.',
     label: 'Founder content',
@@ -194,8 +194,8 @@ const DONE_FOR_YOU_LANDINGS: readonly LandingEntry[] = [
   },
   {
     description: 'We run the content engine and you approve the posts.',
-    label: 'Done-for-you content',
-    slug: 'done-for-you',
+    label: 'Done-with-you content',
+    slug: 'done-with-you',
   },
 ];
 
@@ -230,8 +230,8 @@ export function getLandingRelatedLinks(slug: string): RelatedLink[] {
       `/${slug}`,
     );
   }
-  if (DONE_FOR_YOU_LANDINGS.some((entry) => entry.slug === slug)) {
-    return dedupe(DONE_FOR_YOU_LANDINGS.map(landingLink), `/${slug}`);
+  if (DONE_WITH_YOU_LANDINGS.some((entry) => entry.slug === slug)) {
+    return dedupe(DONE_WITH_YOU_LANDINGS.map(landingLink), `/${slug}`);
   }
   return [];
 }

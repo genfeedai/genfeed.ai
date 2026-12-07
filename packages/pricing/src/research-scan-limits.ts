@@ -29,7 +29,7 @@ const WEEK_MS = 7 * DAY_MS;
 /**
  * Per-library scan limit by tier. `null` is unlimited. Exhaustive over
  * `SubscriptionTier`, so a new tier cannot ship without a scan limit.
- * Enterprise is the done-for-you tier.
+ * Enterprise backs the done-with-you service.
  */
 export const RESEARCH_SCAN_LIMITS: Record<
   SubscriptionTier,

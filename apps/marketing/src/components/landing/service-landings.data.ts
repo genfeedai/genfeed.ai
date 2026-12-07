@@ -81,32 +81,32 @@ const COMMON_SERVICE_INCLUDES = serviceOffering.includes;
 export const serviceLandingConfigs: ServiceLandingConfig[] = [
   {
     closingDescription:
-      'Run it yourself on Genfeed and pay when you publish, or book a call and we will scope the engagement.',
+      'Book a call and we will look at your channels, your goals and whether this is the right fit.',
     closingTitle: 'If You Need Content Volume Without Building a Team',
     deliverableBuckets: [
       {
         items: [
-          'Monthly content themes',
-          'Weekly production priorities',
+          'Discovery in the first week',
+          'A plan for the weeks after',
           'Platform-level publishing plan',
-          'Review cadence and approvals',
+          'Monthly KPI review',
         ],
         title: 'Planning',
       },
       {
         items: [
-          'Short-form video concepts and edits',
-          'Image generation and visual variations',
-          'Scripts, hooks, and captions',
+          'Content every day',
+          'Short-form video, images and scripts',
+          'Hooks and captions',
           'Repurposed content from raw source material',
         ],
         title: 'Production',
       },
       {
         items: [
-          'Publishing coordination',
-          'Content calendar management',
-          'Revision rounds',
+          'Publishing and calendar in Genfeed',
+          'A weekly recap call',
+          'Your own workspace, always visible',
           'Performance review and iteration',
         ],
         title: 'Operations',
@@ -123,26 +123,31 @@ export const serviceLandingConfigs: ServiceLandingConfig[] = [
       },
       {
         answer:
-          'It covers strategy, content planning, production, revision handling, and publishing coordination. The exact scope is shaped around your channel mix and monthly content volume.',
+          'Week one is discovery and planning. After that we make and schedule content every day in Genfeed, hold a recap call every week and review the KPIs with you at the end of each month.',
         question: 'What does the service actually cover?',
       },
       {
         answer:
-          'No. You stay involved at the approval and direction level. We are deliberately reducing coordination load, not creating another meeting-heavy workflow.',
-        question: 'Do I need to be heavily involved every week?',
+          'No. You can see everything that is planned and published in your own workspace, and you do not sign off on each post.',
+        question: 'Do I approve every post?',
       },
       {
-        answer:
-          'Once aligned on fit, we start with a discovery call and move into calendar planning immediately. The first production cycle starts after that intake is complete.',
-        question: 'How fast can we start?',
-      },
-      {
-        answer: `${serviceOffering.priceLabel}. We agree on deliverables, channels, timing, review rounds, and how software credits are covered before you start.`,
+        answer: `${serviceOffering.priceLabel}, with a 3-month minimum. The retainer pays for the work. Ad budget and running costs such as generation and SEO are billed on top.`,
         question: 'What does pricing look like?',
       },
       {
         answer:
-          'We review your current content bottlenecks, target output, channels, and fit. If the model makes sense, we map the initial engagement scope and next steps.',
+          'Yes. You get your own Genfeed workspace with the plan covered by the retainer. When we stop working together you keep the workspace and pay for it yourself.',
+        question: 'Do I get my own workspace?',
+      },
+      {
+        answer:
+          'It starts with a booked call and a contract for your business. There is no self-serve plan and no checkout.',
+        question: 'How do we start?',
+      },
+      {
+        answer:
+          'We review your current content bottlenecks, target output, channels, and fit. If it makes sense, we map the scope and the next steps.',
         question: 'What happens on the call?',
       },
     ],
@@ -153,18 +158,18 @@ export const serviceLandingConfigs: ServiceLandingConfig[] = [
       'You want an operator who can take rough ideas and turn them into shipped content.',
       'You are replacing internal content coordination, fragmented freelancers, or inconsistent agency execution.',
     ],
-    heroAccent: 'content',
+    heroAccent: 'content with you',
     heroDescription: serviceOffering.description,
     heroTitle: 'We run your',
     includes: COMMON_SERVICE_INCLUDES,
     intro:
-      'You bring the expertise, raw ideas, customer context, and final approvals. We handle strategy, production, and publishing so your brand shows up consistently without creating another layer of internal coordination.',
-    metaDescription: `${serviceOffering.name} content ${serviceOffering.priceLabel.toLowerCase()}. We handle strategy, production, and publishing. Book a call to scope your monthly plan.`,
-    metaTitle: 'Done-For-You Content | Genfeed.ai',
+      'You bring the expertise, raw ideas and customer context. We make, schedule and publish the content with you inside Genfeed, so your brand shows up every day without another layer of internal coordination.',
+    metaDescription: `${serviceOffering.name} content ${serviceOffering.priceLabel.toLowerCase()}, 3-month minimum. We run your content with you inside Genfeed. Book a call to get started.`,
+    metaTitle: 'Done-With-You Content | Genfeed.ai',
     outcomes: [
       {
         description:
-          'Turn founder insights, sales calls, customer questions, and product updates into a weekly publishing system.',
+          'Turn founder insights, sales calls, customer questions, and product updates into a daily publishing system.',
         icon: FileText,
         title: 'Strategy into output',
       },
@@ -176,7 +181,7 @@ export const serviceLandingConfigs: ServiceLandingConfig[] = [
       },
       {
         description:
-          'Keep a consistent voice across channels while moving fast enough to support launches, campaigns, and ongoing demand.',
+          'Keep a consistent voice across channels and track the KPIs every month.',
         icon: Mic,
         title: 'Consistent brand presence',
       },
@@ -189,10 +194,10 @@ export const serviceLandingConfigs: ServiceLandingConfig[] = [
     priceNote: serviceOffering.priceNote,
     priceCtaHint: serviceOffering.cta,
     processDescription:
-      'Share your goals, agree the scope, then we produce and publish. You approve what goes out.',
+      'Book a call, then a week of discovery. After that, content every day, a recap call every week and a KPI review every month.',
     processTitle: 'How it works',
-    slug: 'done-for-you',
-    title: 'Done-for-you content',
+    slug: 'done-with-you',
+    title: 'Done-with-you content',
   },
   {
     isAgentFirst: true,

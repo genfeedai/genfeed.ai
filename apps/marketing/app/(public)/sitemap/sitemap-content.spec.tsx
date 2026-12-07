@@ -24,7 +24,7 @@ const ORIGIN = 'https://genfeed.ai';
  */
 const DIRECTORY_EXEMPT = new Set<string>([
   '/',
-  '/done-for-you',
+  '/done-with-you',
   '/facebook',
   '/custom-models',
   '/founder-content',

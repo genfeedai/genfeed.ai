@@ -196,7 +196,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/custom-models',
     '/cursor/:channel',
     '/developers',
-    '/done-for-you',
+    '/done-with-you',
     '/experts',
     '/download',
     '/desktop',

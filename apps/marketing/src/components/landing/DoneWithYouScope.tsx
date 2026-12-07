@@ -7,9 +7,9 @@ import {
   WebSection,
 } from '@web-components/content/NeuralGrid';
 import {
-  DONE_FOR_YOU_FOCUS_LINKS,
-  DONE_FOR_YOU_SCOPE_OPTIONS,
-} from '@web-components/landing/done-for-you-scope.data';
+  DONE_WITH_YOU_FOCUS_LINKS,
+  DONE_WITH_YOU_SCOPE_OPTIONS,
+} from '@web-components/landing/done-with-you-scope.data';
 import SectionHeader from '@web-components/marketing/SectionHeader';
 import { Check } from 'lucide-react';
 import Link from 'next/link';
@@ -18,7 +18,7 @@ import Link from 'next/link';
   Everything a call can scope, on the page where the call is booked: the
   smaller engagements and the focused pages that used to hang off /services.
 */
-export default function DoneForYouScope(): React.ReactElement {
+export default function DoneWithYouScope(): React.ReactElement {
   return (
     <>
       <WebSection maxWidth="xl" className="gsap-section">
@@ -29,7 +29,7 @@ export default function DoneForYouScope(): React.ReactElement {
         />
 
         <NeuralGrid columns={2}>
-          {DONE_FOR_YOU_SCOPE_OPTIONS.map((option) => (
+          {DONE_WITH_YOU_SCOPE_OPTIONS.map((option) => (
             <NeuralGridItem
               key={option.label}
               padding="lg"
@@ -51,7 +51,7 @@ export default function DoneForYouScope(): React.ReactElement {
                 className="mt-10 w-full"
                 size={ButtonSize.PUBLIC}
                 trackingData={{ action: 'book_call', scope: option.label }}
-                trackingName="done_for_you_scope_click"
+                trackingName="done_with_you_scope_click"
                 variant={ButtonVariant.SECONDARY}
               >
                 <Link href={BOOKING_HREF}>Book a call</Link>
@@ -68,7 +68,7 @@ export default function DoneForYouScope(): React.ReactElement {
           className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
         />
         <div className="grid grid-cols-1 gap-px bg-foreground/10 sm:grid-cols-2">
-          {DONE_FOR_YOU_FOCUS_LINKS.map((item) => (
+          {DONE_WITH_YOU_FOCUS_LINKS.map((item) => (
             <Link
               key={item.href}
               href={item.href}

@@ -206,9 +206,12 @@ export function compileMinimaxH3GenerationBrief(
   }
   const defaults = MINIMAX_H3_CAPABILITY_PROFILE.defaults;
   const requestedResolution = input.brief.output.resolution;
+  // Replicate's enum is `768P` / `2K`; callers send either case, so match
+  // case-insensitively and dispatch the provider's own spelling.
+  const normalizedResolution = requestedResolution?.toUpperCase();
   const resolution =
-    requestedResolution === '768P' || requestedResolution === '2K'
-      ? requestedResolution
+    normalizedResolution === '768P' || normalizedResolution === '2K'
+      ? normalizedResolution
       : requestedResolution === undefined
         ? defaults.resolution
         : null;

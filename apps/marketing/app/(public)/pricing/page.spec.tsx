@@ -7,14 +7,14 @@ import { describe, expect, it } from 'vitest';
 runPageModuleTests('apps/marketing/app/(public)/pricing/page', PageModule);
 
 describe('pricing metadata', () => {
-  it('names Pro, Scale and the Done for you price', async () => {
+  it('names Pro, Scale and the Done with you price', async () => {
     const parent = Promise.resolve({}) as ResolvingMetadata;
 
     const result = await PageModule.generateMetadata({}, parent);
 
     expect(result.description).toContain('Pro ($49/month)');
     expect(result.description).toContain('Scale ($499/month)');
-    expect(result.description).toContain('Done for you from $2,500/month');
+    expect(result.description).toContain('Done with you from $999/month');
   });
 
   it('keeps the meta description inside the search-snippet budget', async () => {
@@ -36,7 +36,7 @@ describe('pricing metadata', () => {
     expect(jsonLd.description).toContain(
       'Scale ($499/month) adds unlimited seats and client workspaces',
     );
-    expect(jsonLd.description).toContain('Done for you is from $2,500/month');
+    expect(jsonLd.description).toContain('Done with you is from $999/month');
   });
   it.each([
     ['fr', 'Paiement à l’usage'],
@@ -65,11 +65,11 @@ describe('pricing metadata', () => {
     });
     expect(jsonLd.about).toMatchObject({
       '@type': 'Service',
-      name: 'Done for you',
+      name: 'Done with you',
       offers: {
         url: BOOKING_HREF,
         priceSpecification: {
-          minPrice: 2500,
+          minPrice: 999,
           billingDuration: 'P1M',
           priceCurrency: 'USD',
         },

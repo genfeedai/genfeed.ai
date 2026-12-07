@@ -110,7 +110,7 @@ describe('related links reach every page of a family from its siblings', () => {
     }
   });
 
-  it('platform landing pages and the done-for-you family', () => {
+  it('platform landing pages and the done-with-you family', () => {
     const platforms = [
       'youtube',
       'tiktok',
@@ -121,14 +121,14 @@ describe('related links reach every page of a family from its siblings', () => {
       'threads',
       'pinterest',
     ];
-    const doneForYou = [
+    const doneWithYou = [
       'founder-content',
       'launch-content',
       'podcast-to-content',
       'custom-models',
-      'done-for-you',
+      'done-with-you',
     ];
-    for (const family of [platforms, doneForYou]) {
+    for (const family of [platforms, doneWithYou]) {
       for (const slug of family) {
         expect(
           inboundCount(`/${slug}`, family, getLandingRelatedLinks),

@@ -255,6 +255,13 @@ export const OVERLAP_TOOLS: SourceTool[] = [
             'Image or video only. Override saved prompt enhancement for this generation. False preserves the prompt text exactly.',
           type: 'boolean',
         },
+        idempotencyKey: {
+          description:
+            'Image or video only. A string you choose and keep for this one request, up to 80 characters. Resend the same key when you retry after an error or a timeout and the existing job is returned instead of a second billed one. A new request needs a new key.',
+          maxLength: 80,
+          minLength: 1,
+          type: 'string',
+        },
         brandMode: {
           description:
             "Image or video only. Pass 'raw' only after the user explicitly chose to generate without brand: the prompt goes to the provider exactly as typed and no brand identity applies. Never set it on your own after a brand enhancement failure.",

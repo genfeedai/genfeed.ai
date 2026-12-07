@@ -13,6 +13,11 @@ import {
   buildMediaAssetData,
   readImageDispatchResult,
 } from '@api/services/agent-orchestrator/tools/agent-image-generation-result';
+import {
+  buildMediaGenerationIncompleteResult,
+  completeFirstMediaMission,
+  describeVideoGenerationFailure,
+} from '@api/services/agent-orchestrator/tools/agent-media-generation-aftermath.util';
 import { pickMediaGenerationOverrides } from '@api/services/agent-orchestrator/tools/agent-media-generation-overrides';
 import {
   readMediaReferenceStrings,
@@ -206,7 +211,7 @@ export class AgentMediaAssetGenerationService {
       this.loggerService.warn(
         `generateImage failed for org=${ctx.organizationId}: ${message}`,
       );
-      return this.buildMediaGenerationIncompleteResult({
+      return buildMediaGenerationIncompleteResult({
         assetKind: 'image',
         error: message,
         promptPreview,
@@ -222,7 +227,7 @@ export class AgentMediaAssetGenerationService {
       this.loggerService.warn(
         `Image generation for org=${ctx.organizationId}: ${output.error}`,
       );
-      return this.buildMediaGenerationIncompleteResult({
+      return buildMediaGenerationIncompleteResult({
         assetKind: 'image',
         assetId: output.id,
         error: output.error,
@@ -233,13 +238,9 @@ export class AgentMediaAssetGenerationService {
     const { id, cdnUrl } = output;
     if (cdnUrl) {
       this.scoreAsset(id, 'image', ctx.organizationId);
-      await this.onboardingHandler.completeJourneyMission(
-        ctx,
-        'generate_first_image',
-      );
     }
     const onboardingNextActions = cdnUrl
-      ? (await this.onboardingHandler.checkOnboardingStatus(ctx)).nextActions
+      ? await this.completeMission(ctx, 'generate_first_image')
       : undefined;
     const result = buildImageGenerationResult(
       id,
@@ -563,14 +564,13 @@ export class AgentMediaAssetGenerationService {
         }),
       );
     } catch (error) {
-      const message =
-        readHttpExceptionDetail(error) || 'Video generation failed';
+      const failure = describeVideoGenerationFailure(error);
       this.loggerService.warn(
-        `generateVideo failed for org=${ctx.organizationId}: ${message}`,
+        `generateVideo failed for org=${ctx.organizationId}: ${failure.error}`,
       );
-      return this.buildMediaGenerationIncompleteResult({
+      return buildMediaGenerationIncompleteResult({
+        ...failure,
         assetKind: 'video',
-        error: message,
         promptPreview,
         status: Status.PROCESSING,
       });
@@ -586,7 +586,7 @@ export class AgentMediaAssetGenerationService {
       this.loggerService.warn(
         `generateVideo returned no asset for org=${ctx.organizationId}`,
       );
-      return this.buildMediaGenerationIncompleteResult({
+      return buildMediaGenerationIncompleteResult({
         assetKind: 'video',
         error,
         promptPreview,
@@ -597,13 +597,11 @@ export class AgentMediaAssetGenerationService {
     if (id && cdnUrl) {
       // Fire-and-forget quality scoring must not delay the generation result.
       this.scoreAsset(id, 'video', ctx.organizationId);
-      await this.onboardingHandler.completeJourneyMission(
-        ctx,
-        'generate_first_video',
-      );
     }
+    // The job exists and is billed from here on. Onboarding bookkeeping is
+    // best effort: its failure must not turn the result into a 500.
     const onboardingNextActions = cdnUrl
-      ? (await this.onboardingHandler.checkOnboardingStatus(ctx)).nextActions
+      ? await this.completeMission(ctx, 'generate_first_video')
       : undefined;
     const status = cdnUrl ? Status.GENERATED : Status.PROCESSING;
 
@@ -836,6 +834,9 @@ export class AgentMediaAssetGenerationService {
       if (params.imageUrl) body.references = [params.imageUrl];
     }
     if (params.extraReferences && params.extraReferences.length > 0) {
+      // References sent without an image are character or style references,
+      // not a start frame.
+      if (!params.imageUrl) body.referenceUse = 'identity';
       const existing = Array.isArray(body.references)
         ? (body.references as string[])
         : [];
@@ -902,47 +903,16 @@ export class AgentMediaAssetGenerationService {
   }
 
   /** Never mint an empty content preview for incomplete media generation. */
-  private buildMediaGenerationIncompleteResult(params: {
-    assetKind: 'image' | 'video';
-    assetId?: string;
-    error: string;
-    promptPreview: string;
-    status: string;
-  }): AgentToolResult {
-    const assetLabel = params.assetKind === 'video' ? 'Video' : 'Image';
-    const category =
-      params.assetKind === 'video'
-        ? IngredientCategory.VIDEO
-        : IngredientCategory.IMAGE;
-
-    return {
-      creditsUsed: 0,
-      data: {
-        ...(params.assetId ? { id: params.assetId } : {}),
-        status: params.status,
-      },
-      error: params.error,
-      isBillingDelegated: true,
-      nextActions: [
-        {
-          ...(params.assetId
-            ? { assetId: params.assetId, assetKind: params.assetKind }
-            : {}),
-          id: `${params.assetKind}-gen-incomplete-${Date.now()}`,
-          primaryCta: params.assetId
-            ? {
-                href: createLibraryAssetRoute(category, params.assetId),
-                label: 'View Library',
-              }
-            : { href: '/library/assets', label: 'Open Library' },
-          status: 'failed',
-          summaryText: `${assetLabel} was not ready: "${params.promptPreview}". ${params.error}`,
-          title: `${assetLabel} not ready`,
-          type: 'completion_summary_card',
-        },
-      ],
-      success: false,
-    };
+  private completeMission(
+    ctx: ToolExecutionContext,
+    missionId: 'generate_first_image' | 'generate_first_video',
+  ) {
+    return completeFirstMediaMission(
+      this.onboardingHandler,
+      this.loggerService,
+      ctx,
+      missionId,
+    );
   }
 
   private withGenerationReceipt(

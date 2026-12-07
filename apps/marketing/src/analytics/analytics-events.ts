@@ -71,7 +71,7 @@ export interface WebsiteAnalyticsEventProperties {
   [WEBSITE_ANALYTICS_EVENTS.BOOK_CALL]: WebsiteCtaPayload;
   /** A slot confirmed in the embedded calendar, not just a click toward it. */
   [WEBSITE_ANALYTICS_EVENTS.CALL_BOOKED]: {
-    readonly surface: 'done_for_you';
+    readonly surface: 'done_with_you';
   };
   [WEBSITE_ANALYTICS_EVENTS.CONNECT_AGENT]: WebsiteCtaPayload;
   [WEBSITE_ANALYTICS_EVENTS.CTA_CLICK]: WebsiteCtaPayload;

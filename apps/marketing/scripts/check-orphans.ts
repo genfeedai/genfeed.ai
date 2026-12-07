@@ -72,7 +72,7 @@ const ORPHAN_ALLOWLIST = new Set<string>([
   '/llms.txt',
   '/llms-full.txt',
   '/custom-models',
-  '/done-for-you',
+  '/done-with-you',
   '/founder-content',
   '/launch-content',
   '/podcast-to-content',

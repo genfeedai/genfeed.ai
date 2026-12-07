@@ -64,14 +64,17 @@ vi.mock('@services/core/environment.service', () => ({
 }));
 
 describe('PricingContent', () => {
-  it('shows Pro, Scale and Done for you side by side, with PAYG in its own block', () => {
+  it('shows Pro and Scale as cards, with PAYG and Done with you side by side below', () => {
     render(<PricingContent />);
-    const cards = ['Pro', 'Scale', 'Done for you'].map((name) =>
+    const cards = ['Pro', 'Scale', 'Done with you'].map((name) =>
       screen.getByLabelText(name),
     );
     expect(cards[0]).toHaveTextContent('$39');
     expect(cards[1]).toHaveTextContent('$499');
-    expect(cards[2]).toHaveTextContent('$2,500');
+    expect(cards[2]).toHaveTextContent('$999');
+    expect(cards[2].parentElement).toContainElement(
+      screen.getByLabelText('Pay As You Go'),
+    );
     expect(
       screen.getByRole('heading', { name: 'Pay As You Go' }),
     ).toBeInTheDocument();
@@ -84,12 +87,12 @@ describe('PricingContent', () => {
     expect(screen.queryByText(/\/credit/)).not.toBeInTheDocument();
   });
 
-  it('compares the four plans in a table', () => {
+  it('compares the self-serve plans in a table', () => {
     render(<PricingContent />);
     const table = within(screen.getByRole('table', { name: 'Compare plans' }));
     expect(
       table.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual(['Feature', 'Pay As You Go', 'Pro', 'Scale', 'Done for you']);
+    ).toEqual(['Feature', 'Pay As You Go', 'Pro', 'Scale']);
     const cells = (name: string) => {
       const row = table.getByRole('row', { name: new RegExp(`^${name}`) });
       expect(within(row).getByRole('rowheader', { name })).toBeInTheDocument();
@@ -98,40 +101,28 @@ describe('PricingContent', () => {
 
     // The shared trends feed is open to every account; what a plan unlocks is
     // named by what it does, not by the app that holds it.
-    expect(cells('Market trends feed')).toEqual(['✓', '✓', '✓', '✓']);
+    expect(cells('Market trends feed')).toEqual(['✓', '✓', '✓']);
     for (const name of [
       'Play trend videos in Genfeed',
       'Watched competitors rescanned for you',
       'Inbox and workflows',
     ]) {
-      expect(cells(name)).toEqual(['—', '✓', '✓', '✓']);
+      expect(cells(name)).toEqual(['—', '✓', '✓']);
     }
     // Scans are limited by plan rather than refused; the numbers are the ones
     // the API enforces.
     for (const name of ['Trend scans in your niche', 'Competitor ad scans']) {
-      expect(cells(name)).toEqual([
-        '1 a week',
-        '5 a day',
-        '25 a day',
-        'Unlimited',
-      ]);
+      expect(cells(name)).toEqual(['1 a week', '5 a day', '25 a day']);
     }
     // Saving and remixing what a scan finds is open to every account.
-    expect(cells('Save and remix what a scan finds')).toEqual([
-      '✓',
-      '✓',
-      '✓',
-      '✓',
-    ]);
+    expect(cells('Save and remix what a scan finds')).toEqual(['✓', '✓', '✓']);
     expect(cells('Posts a day, per account')).toEqual([
       '5 after a top-up',
-      '10 to 25',
       '10 to 25',
       '10 to 25',
     ]);
     expect(cells('Agent model')).toEqual([
       'Default',
-      'Your choice',
       'Your choice',
       'Your choice',
     ]);
@@ -140,8 +131,11 @@ describe('PricingContent', () => {
       'After a top-up',
       '✓',
       '✓',
-      '✓',
     ]);
+    // Done with you is sold on a call, so it has no column.
+    expect(
+      table.queryByRole('row', { name: /^Content made for you/ }),
+    ).toBeNull();
     expect(table.queryByRole('row', { name: /^Ultra quality/ })).toBeNull();
   });
 
@@ -171,19 +165,16 @@ describe('PricingContent', () => {
     expect(screen.queryByText(/100 free credits/)).not.toBeInTheDocument();
   });
 
-  it('prices Done for you, which includes our team making the content, as a from price with a direct booking link', () => {
+  it('prices Done with you as a from price with a direct booking link', () => {
     render(<PricingContent />);
-    const managed = within(screen.getByLabelText('Done for you'));
+    const managed = within(screen.getByLabelText('Done with you'));
     expect(managed.getByText('From')).toBeInTheDocument();
-    expect(managed.getByText('$2,500')).toBeInTheDocument();
-    expect(managed.queryByText(/performance fee per contract/)).toBeNull();
-    expect(managed.getByText('Usage billed at cost')).toBeInTheDocument();
+    expect(managed.getByText('$999')).toBeInTheDocument();
+    expect(managed.getByText('3-month minimum')).toBeInTheDocument();
     expect(
-      managed.getByText('Fee only on winning creatives'),
+      managed.getByText('Usage and ads billed on top'),
     ).toBeInTheDocument();
-    expect(
-      managed.getByText('Custom LoRA quoted separately'),
-    ).toBeInTheDocument();
+    expect(managed.queryByText(/performance fee/i)).toBeNull();
     expect(managed.getByRole('link', { name: 'Book a call' })).toHaveAttribute(
       'href',
       'https://calendar.app.google/S2Crg8uCe1dVnWRN6',
@@ -241,13 +232,13 @@ describe('PricingContent', () => {
       ],
     ],
     [
-      'Done for you',
+      'Done with you',
       [
-        'Everything in Scale',
-        'We run production, publishing',
-        'Usage billed at cost',
-        'Fee only on winning creatives',
-        'Custom LoRA quoted separately',
+        'Content every day',
+        'Weekly recap call',
+        'Monthly KPI review',
+        '3-month minimum',
+        'Usage and ads billed on top',
       ],
     ],
   ])('shows one-line bullets on the %s card', (name, bullets) => {
@@ -285,7 +276,7 @@ describe('PricingContent', () => {
   it.each([
     ['Pro', 'Start Pro', 'pro'],
     ['Scale', 'Start Scale', 'scale'],
-    ['Done for you', 'Book a call', 'done_for_you'],
+    ['Done with you', 'Book a call', 'done_with_you'],
   ])(
     'sends one pricing_plan_click event carrying the plan from the %s card',
     (card, buttonName, plan) => {
@@ -395,7 +386,7 @@ describe('PricingContent', () => {
       await Promise.resolve();
       render(<PricingContent />);
 
-      expect(screen.getByText('$2,500')).toBeInTheDocument();
+      expect(screen.getByText('$999')).toBeInTheDocument();
       expect(screen.getByText('70,000 credits included')).toBeInTheDocument();
       expect(screen.getByText('4,900 credits included')).toBeInTheDocument();
     });
@@ -457,10 +448,9 @@ describe('PricingContent', () => {
         .parentElement as HTMLElement,
     ).getAllByRole('cell');
 
-    // Pay-as-you-go, Pro, Scale, Enterprise.
+    // Pay-as-you-go, Pro, Scale.
     expect(cells.map((cell) => cell.textContent)).toEqual([
       '7 days',
-      '30 days',
       '30 days',
       '30 days',
     ]);

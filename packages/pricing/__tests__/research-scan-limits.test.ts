@@ -16,7 +16,7 @@ describe('RESEARCH_SCAN_LIMITS', () => {
     );
   });
 
-  it('gives no plan one scan a week, Pro 5 a day, Scale 25 a day, and done-for-you no limit', () => {
+  it('gives no plan one scan a week, Pro 5 a day, Scale 25 a day, and done-with-you no limit', () => {
     expect(getResearchScanLimitForTier(SubscriptionTier.FREE)).toEqual({
       maxScans: 1,
       windowMs: 7 * DAY_MS,

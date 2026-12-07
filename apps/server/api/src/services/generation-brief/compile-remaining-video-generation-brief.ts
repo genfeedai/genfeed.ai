@@ -135,6 +135,17 @@ export function compileRemainingVideoGenerationBrief(
       );
       continue;
     }
+    // `identity` references (agent path) are never a start frame by choice. A
+    // model that only has a first-frame input still gets its one image there.
+    if (
+      reference.role === 'character' &&
+      supportsFirstFrame &&
+      !profile.references.roles.includes('character') &&
+      firstFrameAssetId === undefined
+    ) {
+      firstFrameAssetId = reference.assetId;
+      continue;
+    }
     if (!profile.references.roles.includes(reference.role)) {
       recordOmittedGenerationBriefSignal(
         omitted,
@@ -326,7 +337,15 @@ export function compileRemainingVideoGenerationBrief(
       )
     : undefined;
   const resolutionOptions = getVideoResolutionsByModel(modelKey);
-  const requestedResolution = brief.output.resolution;
+  // The catalog spells a value one way ('768P', '4k'); accept any case and
+  // dispatch the catalog's spelling. An unknown value stays as sent so the
+  // check below rejects it.
+  const requestedResolution = brief.output.resolution
+    ? (resolutionOptions.find(
+        (option) =>
+          option.value.toLowerCase() === brief.output.resolution?.toLowerCase(),
+      )?.value ?? brief.output.resolution)
+    : undefined;
   const resolution = requestedResolution ?? profile.defaults.resolution;
   const duration = profile.duration.supported
     ? resolveDuration(brief, profile, resolution)

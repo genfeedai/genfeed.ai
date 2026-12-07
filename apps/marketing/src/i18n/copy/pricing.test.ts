@@ -77,7 +77,7 @@ describe('getPricingCopy', () => {
     const copy = getPricingCopy('en');
 
     expect(copy.plans.launchTerm).toBe('12 months at $39, then $49');
-    expect(copy.meta.title).toBe('Pricing: Pro, Scale, Done for you and PAYG');
+    expect(copy.meta.title).toBe('Pricing: Pro, Scale, Done with you and PAYG');
     expect(copy.planFeatures).toBeNull();
   });
 });

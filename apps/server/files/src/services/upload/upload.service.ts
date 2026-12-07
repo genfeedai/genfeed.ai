@@ -71,7 +71,12 @@ type ProcessedUpload = PreparedUpload & {
   imageProcessingDuration: number;
 };
 
-const CDN_ROOT_UPLOAD_TYPES = new Set(['banners', 'logos', 'references']);
+/** Upload types stored at the CDN root (`banners/<id>`), not under `ingredients/`. */
+export const CDN_ROOT_UPLOAD_TYPES = new Set([
+  'banners',
+  'logos',
+  'references',
+]);
 const REMOTE_DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024;
 const REMOTE_DOWNLOAD_IDLE_TIMEOUT_MS = 60_000;
 const SVG_CONTENT_TYPE = 'image/svg+xml';

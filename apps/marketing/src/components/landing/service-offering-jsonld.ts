@@ -2,7 +2,7 @@ import { BOOKING_HREF } from '@data/booking.data';
 import { buildGenfeedOrganizationJsonLd } from '@data/organization-jsonld';
 import { serviceOffering } from '@web-components/landing/service-offering.data';
 
-export function buildDoneForYouJsonLd() {
+export function buildDoneWithYouJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'Service',
@@ -21,6 +21,6 @@ export function buildDoneForYouJsonLd() {
       url: BOOKING_HREF,
     },
     provider: buildGenfeedOrganizationJsonLd(),
-    url: 'https://genfeed.ai/done-for-you',
+    url: 'https://genfeed.ai/done-with-you',
   };
 }
