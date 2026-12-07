@@ -1,6 +1,7 @@
 import { PostPlatformEditService } from '@api/collections/posts/services/post-platform-edit.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import type { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LoggerService } from '@libs/logger/logger.service';
@@ -25,7 +26,11 @@ interface StoredPost {
 
 /** What the network and Genfeed each hold, so a spec reads state, not calls. */
 function build(
-  options: { mastodonFails?: boolean; post?: Partial<StoredPost> | null } = {},
+  options: {
+    devtoFails?: boolean;
+    mastodonFails?: boolean;
+    post?: Partial<StoredPost> | null;
+  } = {},
 ) {
   const stored: StoredPost | null =
     options.post === null
@@ -42,9 +47,15 @@ function build(
           url: 'https://mastodon.example/@a/1',
           ...options.post,
         };
-  const network = { mastodon: 'Old text' };
+  const network: {
+    devto: { aiDisclosureLevel?: string; body?: string; title?: string };
+    mastodon: string;
+  } = { devto: {}, mastodon: 'Old text' };
   const asked: string[] = [];
-  const genfeed = { description: stored?.description ?? '' };
+  const genfeed: { description: string; label: string | null } = {
+    description: stored?.description ?? '',
+    label: stored?.label ?? null,
+  };
   const prisma = {
     credential: {
       findFirst: async () => ({
@@ -67,10 +78,36 @@ function build(
       return {};
     },
   };
+  const devto = {
+    updateArticle: async (
+      _apiKey: string,
+      articleId: number,
+      input: {
+        aiDisclosureLevel?: string;
+        bodyMarkdown?: string;
+        title?: string;
+      },
+    ) => {
+      asked.push(`devto|${articleId}`);
+      if (options.devtoFails) throw new Error('422');
+      network.devto = {
+        aiDisclosureLevel: input.aiDisclosureLevel,
+        body: input.bodyMarkdown,
+        title: input.title,
+      };
+      return {};
+    },
+  };
   const posts = {
-    patch: async (_id: string, patch: { description?: string }) => {
+    patch: async (
+      _id: string,
+      patch: { description?: string; label?: string },
+    ) => {
       if (patch.description !== undefined) {
         genfeed.description = patch.description;
+      }
+      if (patch.label !== undefined) {
+        genfeed.label = patch.label;
       }
     },
   };
@@ -78,6 +115,7 @@ function build(
     prisma as unknown as PrismaService,
     posts as unknown as PostsService,
     mastodon as unknown as MastodonService,
+    devto as unknown as DevtoService,
     { error: () => undefined } as unknown as LoggerService,
   );
   return { asked, genfeed, network, service };
@@ -160,5 +198,48 @@ describe('PostPlatformEditService', () => {
     await expect(
       service.editPost({ ...params, description: 'New text' }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  describe('Dev.to', () => {
+    const article = {
+      description: '<p>Intro</p>',
+      externalId: '4242',
+      label: 'Old title',
+      platform: 'devto',
+      targetSettings: { aiDisclosureLevel: 'some_ai' },
+    };
+
+    it('updates title, Markdown body and AI disclosure on the article, then stores them', async () => {
+      const { asked, genfeed, network, service } = build({ post: article });
+
+      await service.editPost({
+        ...params,
+        description: '<p>Fixed body</p>',
+        label: 'New title',
+      });
+
+      expect(asked).toEqual(['devto|4242']);
+      expect(network.devto).toEqual({
+        aiDisclosureLevel: 'some_ai',
+        body: 'Fixed body',
+        title: 'New title',
+      });
+      expect(genfeed.description).toBe('<p>Fixed body</p>');
+      expect(genfeed.label).toBe('New title');
+    });
+
+    it('changes nothing in Genfeed when dev.to refuses', async () => {
+      const { genfeed, network, service } = build({
+        devtoFails: true,
+        post: article,
+      });
+
+      await expect(
+        service.editPost({ ...params, label: 'New title' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(network.devto).toEqual({});
+      expect(genfeed.label).toBe('Old title');
+    });
   });
 });
