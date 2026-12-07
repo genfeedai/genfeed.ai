@@ -1,12 +1,13 @@
 'use client';
 
-import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import {
   type AuthTokenGetter,
   resolveAuthToken,
 } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@hooks/auth/use-auth-user/use-auth-user';
+import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { ClipboardService } from '@services/core/clipboard.service';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
@@ -262,6 +263,7 @@ function CliAuthPageContent() {
   const translate = useTranslations('common.oauth.cli');
   const { isSignedIn, isLoaded, getToken } = useAuthIdentity();
   const { user } = useAuthUser();
+  const logoUrl = useThemeLogo();
   const [flowState, setFlowState] = useState<FlowState>({
     error: null,
     step: 'validating',
@@ -656,6 +658,7 @@ function CliAuthPageContent() {
               )
             }
             label={translate('client.label')}
+          logoSrc={logoUrl}
             name={translate(isDesktopMode ? 'client.desktop' : 'client.cli')}
           />
           {user?.primaryEmailAddress?.emailAddress && (
@@ -671,16 +674,15 @@ function CliAuthPageContent() {
         <OAuthConsentColumn>
           {(!isLoaded || flowState.step === 'validating') && (
             <StepDisplay
-              icon={<Spinner size={ComponentSize.LG} />}
+              icon={<Spinner size={ComponentSize.SM} />}
               title={translate('initializing.title')}
               description={translate('initializing.description')}
             />
           )}
 
           {isLoaded && flowState.step === 'signing-in' && (
-            <div className="space-y-4">
+            <>
               <StepDisplay
-                icon={<Terminal className="size-8 text-muted-foreground" />}
                 title={translate(`signIn.title.${authIntent}`)}
                 description={translate(`signIn.description.${authIntent}`)}
               />
@@ -689,27 +691,25 @@ function CliAuthPageContent() {
                   {translate(`signIn.action.${authIntent}`)}
                 </Link>
               </Button>
-            </div>
+            </>
           )}
 
           {flowState.step === 'requesting-token' && (
-            <div className="space-y-4">
-              <StepDisplay
-                icon={<Spinner size={ComponentSize.LG} />}
-                title={translate('requesting.title')}
-                description={translate(
-                  isDesktopMode
-                    ? 'requesting.description.desktop'
-                    : 'requesting.description.cli',
-                )}
-              />
-            </div>
+            <StepDisplay
+              icon={<Spinner size={ComponentSize.SM} />}
+              title={translate('requesting.title')}
+              description={translate(
+                isDesktopMode
+                  ? 'requesting.description.desktop'
+                  : 'requesting.description.cli',
+              )}
+            />
           )}
 
           {flowState.step === 'redirecting' && (
-            <div className="space-y-6">
+            <>
               <StepDisplay
-                icon={<Spinner size={ComponentSize.LG} />}
+                icon={<Spinner size={ComponentSize.SM} />}
                 title={translate(
                   isDesktopMode
                     ? 'redirecting.title.desktop'
@@ -730,13 +730,12 @@ function CliAuthPageContent() {
                   onCopy={handleCopyKey}
                 />
               )}
-            </div>
+            </>
           )}
 
           {flowState.step === 'awaiting-desktop' && (
-            <div className="space-y-6">
+            <>
               <StepDisplay
-                icon={<AppWindow className="size-8 text-muted-foreground" />}
                 title={translate('awaiting.title')}
                 description={translate('awaiting.description')}
               />
@@ -749,22 +748,21 @@ function CliAuthPageContent() {
                   onCopy={handleCopyKey}
                 />
               )}
-              <div className="flex justify-center">
-                <Button
-                  variant={ButtonVariant.SECONDARY}
-                  size={ButtonSize.DEFAULT}
-                  onClick={handleRetry}
-                >
-                  {translate('actions.tryAgain')}
-                </Button>
-              </div>
-            </div>
+              <Button
+                className="w-full"
+                variant={ButtonVariant.SECONDARY}
+                withWrapper={false}
+                onClick={handleRetry}
+              >
+                {translate('actions.tryAgain')}
+              </Button>
+            </>
           )}
 
           {flowState.step === 'success' && (
-            <div className="space-y-6">
+            <>
               <StepDisplay
-                icon={<CircleCheck className="size-8 text-success" />}
+                icon={<CircleCheck className="size-4 text-success" />}
                 title={translate(
                   isDesktopMode ? 'success.desktopTitle' : 'success.title',
                 )}
@@ -783,13 +781,13 @@ function CliAuthPageContent() {
                   onCopy={handleCopyKey}
                 />
               )}
-            </div>
+            </>
           )}
 
           {flowState.step === 'error' && (
-            <div className="space-y-6">
+            <>
               <StepDisplay
-                icon={<CircleX className="size-8 text-destructive" />}
+                icon={<CircleX className="size-4 text-destructive" />}
                 title={translate('error.title')}
                 description={flowState.error || translate('error.unknown')}
               />
@@ -803,17 +801,15 @@ function CliAuthPageContent() {
                 />
               )}
               {(isDesktopMode || port !== null) && (
-                <div className="flex justify-center">
-                  <Button
-                    variant={ButtonVariant.DEFAULT}
-                    size={ButtonSize.DEFAULT}
-                    onClick={handleRetry}
-                  >
-                    {translate('actions.tryAgain')}
-                  </Button>
-                </div>
+                <Button
+                  className="w-full"
+                  withWrapper={false}
+                  onClick={handleRetry}
+                >
+                  {translate('actions.tryAgain')}
+                </Button>
               )}
-            </div>
+            </>
           )}
         </OAuthConsentColumn>
       </OAuthConsentColumns>
@@ -837,8 +833,8 @@ function CopyKeyFallback({
   const translate = useTranslations('common.oauth.cli');
 
   return (
-    <div className="border-t border-border pt-5 mt-2">
-      <p className="text-xs text-muted-foreground text-center mb-3">
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium">
         {translate(
           isDesktopMode ? 'fallback.hint.desktop' : 'fallback.hint.cli',
         )}
@@ -846,14 +842,14 @@ function CopyKeyFallback({
       <div className="flex items-center gap-2">
         <Input
           aria-label={translate('fallback.codeLabel')}
-          className="flex-1 font-mono text-muted-foreground"
+          className="flex-1 font-mono"
           isReadOnly
           value={copyError ? apiKey : previewAuthCode(apiKey)}
           onChange={() => undefined}
         />
         <Button
           variant={ButtonVariant.SECONDARY}
-          size={ButtonSize.SM}
+          withWrapper={false}
           onClick={onCopy}
         >
           {copied ? (
@@ -865,7 +861,7 @@ function CopyKeyFallback({
         </Button>
       </div>
       {copyError && (
-        <p className="mt-2 text-xs text-destructive" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {copyError}
         </p>
       )}
@@ -873,22 +869,23 @@ function CopyKeyFallback({
   );
 }
 
+/** One step of the hand-off: a short status line and what to do next. */
 function StepDisplay({
   icon,
   title,
   description,
 }: {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   title: string;
   description: string;
 }) {
   return (
-    <div className="flex flex-col items-center text-center gap-3">
-      <div className="mb-1">{icon}</div>
-      <h2 className="text-lg font-medium">{title}</h2>
-      <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
-        {description}
-      </p>
+    <div className="space-y-1.5">
+      <h2 className="flex items-center gap-2 text-sm font-medium">
+        {icon}
+        {title}
+      </h2>
+      <p className="text-sm text-muted-foreground">{description}</p>
     </div>
   );
 }
