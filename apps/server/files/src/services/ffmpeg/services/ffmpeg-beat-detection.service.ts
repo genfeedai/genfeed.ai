@@ -4,6 +4,7 @@ import {
   analyzeBeatGrid,
   type BeatGridOptions,
 } from '@files/services/ffmpeg/helpers/beat-grid.helper';
+import { guardFfmpegArgs } from '@files/services/ffmpeg/helpers/ffmpeg-input-guard.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
 
@@ -63,25 +64,28 @@ export class FFmpegBeatDetectionService {
     };
   }
 
-  private decodeMono(audioPath: string): Promise<Float32Array> {
+  private async decodeMono(audioPath: string): Promise<Float32Array> {
+    // The same input guard every other ffmpeg call goes through: a playlist or
+    // manifest is refused and a local input may not open other protocols.
+    const args = await guardFfmpegArgs([
+      '-v',
+      'error',
+      '-nostdin',
+      '-i',
+      audioPath,
+      '-t',
+      String(MAX_ANALYSIS_SECONDS),
+      '-vn',
+      '-ac',
+      '1',
+      '-ar',
+      String(ANALYSIS_SAMPLE_RATE),
+      '-f',
+      'f32le',
+      'pipe:1',
+    ]);
     return new Promise((resolve, reject) => {
-      const decoder = spawn('ffmpeg', [
-        '-v',
-        'error',
-        '-nostdin',
-        '-i',
-        audioPath,
-        '-t',
-        String(MAX_ANALYSIS_SECONDS),
-        '-vn',
-        '-ac',
-        '1',
-        '-ar',
-        String(ANALYSIS_SAMPLE_RATE),
-        '-f',
-        'f32le',
-        'pipe:1',
-      ]);
+      const decoder = spawn('ffmpeg', args);
       const chunks: Buffer[] = [];
       let stderr = '';
       decoder.stdout?.on('data', (data: Buffer) => chunks.push(data));

@@ -1,4 +1,5 @@
 import { MembersService } from '@api/collections/members/services/members.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TurboRewriteCreditsGuard } from '@api/services/turbo-run/turbo-rewrite-credits.guard';
 import { TurboRunController } from '@api/services/turbo-run/turbo-run.controller';
@@ -250,6 +251,17 @@ describe('TurboRunController', () => {
       );
       expect(service.processTurboRun).not.toHaveBeenCalled();
       expect(result).toEqual({ jobId: 'job-1', status: 'queued' });
+    });
+
+    it('queues nothing for a run outside the caller organization', async () => {
+      service.getTurboRun.mockRejectedValue(new NotFoundException('Turbo run'));
+      const user = { id: 'user-123', organizationId: 'org', userId: 'usr' };
+
+      await expect(
+        controller.processTurboRun('run-of-another-org', user as never),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(workflowService.queueTurboRun).not.toHaveBeenCalled();
     });
   });
 
