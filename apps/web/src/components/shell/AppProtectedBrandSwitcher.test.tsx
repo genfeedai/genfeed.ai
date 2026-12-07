@@ -64,13 +64,6 @@ vi.mock('@genfeedai/contracts/constants', () => ({
       NEW: '/agent/new',
       ROOT: '/agent',
     },
-    CONNECTORS: {
-      AGENTS: '/connectors/agents',
-      API_KEYS: '/connectors/api-keys',
-      PROVIDERS: '/connectors/providers',
-      ROOT: '/connectors',
-      WEBHOOKS: '/connectors/webhooks',
-    },
     LOGIN: '/login',
     LOGOUT: '/logout',
     OAUTH: '/oauth',
@@ -88,9 +81,6 @@ vi.mock('@genfeedai/contracts/constants', () => ({
     `/${orgSlug}/${brandSlug}${routePath.startsWith('/') ? routePath : `/${routePath}`}`,
   createOrganizationAppRoute: (orgSlug: string, routePath = '/') =>
     `/${orgSlug}/~${routePath.startsWith('/') ? routePath : `/${routePath}`}`,
-  isBrandOnlyConnectorsPath: (pathname: string) =>
-    pathname === '/connectors/socials' ||
-    pathname.startsWith('/connectors/socials/'),
   isBrandOnlySettingsPath: (pathname: string) =>
     pathname === '/settings/publishing' ||
     pathname.startsWith('/settings/publishing/'),
