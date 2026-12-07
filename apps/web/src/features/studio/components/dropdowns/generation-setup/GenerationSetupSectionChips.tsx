@@ -42,6 +42,7 @@ import { type ReactNode, useState } from 'react';
 import GenerationSetupCustomizePanel from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupCustomizePanel';
 import GenerationSetupLookMenu from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupLookMenu';
 import GenerationSetupOutputMenu from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupOutputMenu';
+import GenerationSetupPresetsMenu from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupPresetsMenu';
 import { resolveGenerationSetupOutputFields } from '@/features/studio/components/dropdowns/generation-setup/generation-setup.output-fields';
 import { summarizeGenerationSetup } from '@/features/studio/components/dropdowns/generation-setup/generation-setup.summary';
 import { usePhoneViewport } from '@/features/studio/components/dropdowns/generation-setup/usePhoneViewport';
@@ -223,11 +224,29 @@ export default function GenerationSetupSectionChips(
       id === 'aspectRatio' ||
       id === 'duration' ||
       id === 'look' ||
-      id === 'output'
+      id === 'output' ||
+      id === 'presets'
     );
   }
 
   function renderMenuBody(id: GenerationSetupChipId): ReactNode {
+    if (id === 'presets')
+      return (
+        <GenerationSetupPresetsMenu
+          isDisabled={isDisabled}
+          isPresetsLoading={props.isPresetsLoading}
+          onApplyPreset={props.onApplyPreset}
+          onApplySystemPreset={props.onApplySystemPreset}
+          onClearPreset={props.onClearPreset}
+          onDeletePreset={props.onDeletePreset}
+          onDone={() => setOpen('presets', false)}
+          onResetAll={props.onResetAll}
+          onSavePreset={props.onSavePreset}
+          presets={props.presets}
+          setup={setup}
+          systemPresets={props.systemPresets}
+        />
+      );
     if (id === 'look')
       return (
         <GenerationSetupLookMenu
@@ -270,7 +289,9 @@ export default function GenerationSetupSectionChips(
             className={
               chip.id === 'aspectRatio' || chip.id === 'duration'
                 ? 'w-52 max-w-[calc(100vw-2rem)] p-0'
-                : 'w-[min(16rem,calc(100vw-2rem))] py-1'
+                : chip.id === 'presets'
+                  ? 'w-[min(18rem,calc(100vw-2rem))] py-1'
+                  : 'w-[min(16rem,calc(100vw-2rem))] py-1'
             }
             collisionPadding={16}
             onCloseAutoFocus={keepFocusOnSwitch}
@@ -321,7 +342,7 @@ export default function GenerationSetupSectionChips(
             {openSection === chip.id ? (
               <GenerationSetupCustomizePanel
                 {...props}
-                initialSection={section as 'brand' | 'model' | 'presets'}
+                initialSection={section as 'brand' | 'model'}
               />
             ) : null}
           </TooltipProvider>
@@ -344,7 +365,9 @@ export default function GenerationSetupSectionChips(
           className={
             chip.id === 'aspectRatio' || chip.id === 'duration'
               ? 'p-0'
-              : chip.id === 'output' || chip.id === 'look'
+              : chip.id === 'output' ||
+                  chip.id === 'look' ||
+                  chip.id === 'presets'
                 ? 'w-[min(16rem,calc(100vw-2rem))] py-1'
                 : PROMPT_BAR_SETUP_MENU_CLASS
           }
@@ -359,7 +382,7 @@ export default function GenerationSetupSectionChips(
             <TooltipProvider delayDuration={200}>
               <GenerationSetupCustomizePanel
                 {...props}
-                initialSection={chip.id as 'brand' | 'model' | 'presets'}
+                initialSection={chip.id as 'brand' | 'model'}
               />
             </TooltipProvider>
           )}

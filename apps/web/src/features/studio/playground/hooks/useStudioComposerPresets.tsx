@@ -1,6 +1,7 @@
 'use client';
 
 import { ModelCategory } from '@genfeedai/contracts';
+import { PRESET_COVER_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
 import {
   resolveStudioSystemPresets,
   type StudioSystemPreset,
@@ -136,6 +137,8 @@ export function useStudioComposerPresets({
   const systemPresetOptions = useMemo(
     () =>
       systemPresets.map((preset) => ({
+        aspectRatio: preset.values.aspectRatio,
+        coverUrl: PRESET_COVER_DATA[preset.key],
         description: preset.description,
         id: studioSystemPresetId(preset.key),
         label: preset.label,

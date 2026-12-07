@@ -362,5 +362,35 @@
   },
   "audioReference": "Référence audio",
   "audioReferenceUnsupported": "Choisissez un modèle à référence audio, joignez au maximum trois clips audio et incluez une image ou une vidéo.",
-  "referenceMentionNotice": "Joints mais non mentionnés : {tokens}. Ils seront tout de même inclus."
+  "referenceMentionNotice": "Joints mais non mentionnés : {tokens}. Ils seront tout de même inclus.",
+  "promptGallery": {
+    "back": "Tous les prompts",
+    "clearFilters": "Effacer les filtres",
+    "copied": "Copié",
+    "copy": "Copier le prompt",
+    "detailsFor": "Détails de {title}",
+    "empty": "Aucun prompt ne correspond à ces filtres.",
+    "exampleAlt": "Exemple de {title}",
+    "filters": {
+      "anything": "Tout",
+      "makes": "Produit"
+    },
+    "kind": {
+      "image": "Prompt d’image",
+      "imageEdit": "Prompt de retouche d’image",
+      "prompt": "Prompt",
+      "video": "Prompt vidéo"
+    },
+    "makes": {
+      "image": "Image",
+      "imageEdit": "Retouche d’image",
+      "video": "Vidéo"
+    },
+    "prompt": "Prompt",
+    "searchLabel": "Rechercher des prompts",
+    "searchPlaceholder": "Rechercher",
+    "title": "Galerie de prompts",
+    "use": "Utiliser",
+    "useInPromptBar": "Utiliser dans la barre de prompts"
+  }
 }

@@ -9,27 +9,26 @@ import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import { Maximize2 } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { libraryPromptTitle } from './library-prompt.util';
-import { useLibraryPromptKind } from './use-library-prompt-kind';
+import { promptGalleryTitle } from './prompt-gallery.util';
+import { usePromptGalleryKind } from './use-prompt-gallery-kind';
 
-interface LibraryPromptTileProps {
+interface PromptGalleryTileProps {
   isSelected: boolean;
   onInspect: (prompt: PromptCatalogPrompt) => void;
-  /** Absent when the organization has no Playground to open a prompt in. */
-  onUse?: (prompt: PromptCatalogPrompt) => void;
+  onUse: (prompt: PromptCatalogPrompt) => void;
   prompt: PromptCatalogPrompt;
 }
 
 /** The shop's picture tile: cover, title and kind, with Details and Use on hover. */
-export default function LibraryPromptTile({
+export default function PromptGalleryTile({
   isSelected,
   onInspect,
   onUse,
   prompt,
-}: LibraryPromptTileProps) {
-  const translate = useTranslations('pages.library.prompts');
-  const kindLabel = useLibraryPromptKind();
-  const title = libraryPromptTitle(prompt);
+}: PromptGalleryTileProps) {
+  const translate = useTranslations('pages.studioPlayground.promptGallery');
+  const kindLabel = usePromptGalleryKind();
+  const title = promptGalleryTitle(prompt);
   const kind = kindLabel(prompt.mediaType);
 
   return (
@@ -40,7 +39,7 @@ export default function LibraryPromptTile({
         isSelected && SELECTED_CARD_CLASS,
       )}
       data-masonry-item="true"
-      data-testid="library-prompt-tile"
+      data-testid="prompt-gallery-tile"
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest('button')) {
           return;
@@ -94,15 +93,13 @@ export default function LibraryPromptTile({
         >
           <Maximize2 aria-hidden="true" className="size-3.5" />
         </Button>
-        {onUse ? (
-          <Button
-            onClick={() => onUse(prompt)}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.DEFAULT}
-          >
-            {translate('use')}
-          </Button>
-        ) : null}
+        <Button
+          onClick={() => onUse(prompt)}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.DEFAULT}
+        >
+          {translate('use')}
+        </Button>
       </div>
     </div>
   );
