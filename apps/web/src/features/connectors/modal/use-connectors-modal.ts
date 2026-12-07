@@ -16,7 +16,7 @@ import { useCallback, useMemo } from 'react';
  * is on: the same page and query, with `?connectors=` set. A section's own
  * parameters belong to that section, so the previous one's are dropped.
  */
-export function buildConnectorsModalHref(
+function buildConnectorsModalHref(
   pathname: string,
   searchString: string,
   section: ConnectorsModalSection | null,
