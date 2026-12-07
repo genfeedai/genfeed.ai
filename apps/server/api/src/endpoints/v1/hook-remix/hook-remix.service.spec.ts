@@ -107,6 +107,26 @@ describe('HookRemixService', () => {
       });
     });
 
+    it.each([
+      'https://169.254.169.254/latest/meta-data/',
+      'https://attacker.example/video.mp4',
+      'http://youtube.com/watch?v=abc',
+    ])(
+      'should refuse %s before touching the CTA or the files service',
+      async (youtubeUrl) => {
+        await expect(
+          service.createHookRemix(
+            { ...baseHookRemixDto, youtubeUrl },
+            userId,
+            organizationId,
+          ),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(ingredientsFindOneMock).not.toHaveBeenCalled();
+        expect(httpPostMock).not.toHaveBeenCalled();
+      },
+    );
+
     it('should use default hookDurationSeconds of 3 when not provided', async () => {
       ingredientsFindOneMock.mockResolvedValue(mockIngredient);
       httpPostMock.mockReturnValue(of({ data: {} }));
@@ -221,6 +241,25 @@ describe('HookRemixService', () => {
       expect(result.queued).toBe(2);
       expect(result.failed).toBe(0);
       expect(result.jobs).toHaveLength(2);
+    });
+
+    it('should refuse the whole batch when any url is not a supported host', async () => {
+      await expect(
+        service.createBatchHookRemix(
+          {
+            ...batchDto,
+            youtubeUrls: [
+              'https://youtube.com/watch?v=abc',
+              'https://169.254.169.254/latest/meta-data/',
+            ],
+          },
+          userId,
+          organizationId,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(ingredientsFindOneMock).not.toHaveBeenCalled();
+      expect(httpPostMock).not.toHaveBeenCalled();
     });
 
     it('should include batchId in result', async () => {

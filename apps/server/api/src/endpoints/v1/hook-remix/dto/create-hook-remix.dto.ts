@@ -1,3 +1,4 @@
+import { HOOK_REMIX_SOURCE_HOSTS } from '@api/endpoints/v1/hook-remix/hook-remix-source-url.util';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -13,18 +14,10 @@ import {
   Min,
 } from 'class-validator';
 
-/** Hosts yt-dlp may be pointed at; it would fetch any other host it is given. */
-const YOUTUBE_HOSTS = [
-  'youtu.be',
-  'youtube.com',
-  'm.youtube.com',
-  'www.youtube.com',
-];
-
 export class CreateHookRemixDto {
   @ApiProperty({ description: 'YouTube video URL' })
   @IsUrl({
-    host_whitelist: YOUTUBE_HOSTS,
+    host_whitelist: HOOK_REMIX_SOURCE_HOSTS,
     protocols: ['https'],
     require_protocol: true,
   })
@@ -64,7 +57,14 @@ export class CreateBatchHookRemixDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(50)
-  @IsUrl({}, { each: true })
+  @IsUrl(
+    {
+      host_whitelist: HOOK_REMIX_SOURCE_HOSTS,
+      protocols: ['https'],
+      require_protocol: true,
+    },
+    { each: true },
+  )
   youtubeUrls!: string[];
 
   @ApiProperty({ description: 'CTA video ingredient ID' })
