@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString } from 'class-validator';
 
@@ -19,7 +20,7 @@ export class UpdateDevtoArticleDto {
   @ApiProperty({
     description: 'Connected dev.to credential that owns the article',
   })
-  @IsString()
+  @IsEntityId()
   readonly credentialId!: string;
 
   @ApiPropertyOptional({
