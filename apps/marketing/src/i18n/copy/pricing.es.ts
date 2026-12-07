@@ -107,7 +107,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       items: [
         { answer: freeCredits, question: '¿Puedo probarlo antes de pagar?' },
         {
-          answer: `Más análisis de tu nicho y de los anuncios de la competencia: ${scanLimit(t.scans.pro)} con Pro y ${scanLimit(t.scans.scale)} con Scale, frente a ${scanLimit(t.scans.free)} con ${payg}. Un plan también reanaliza a los competidores que vigilas, reproduce vídeos de tendencia dentro de Genfeed y añade la bandeja de entrada, los flujos de trabajo, más publicaciones al día y la elección del modelo de tu agente. Guardar y remezclar lo que encuentra un análisis está abierto a todas las cuentas.`,
+          answer: `Más análisis de tu nicho y de los anuncios de la competencia: ${scanLimit(t.scans.creator)} con Creator, ${scanLimit(t.scans.pro)} con Pro y ${scanLimit(t.scans.scale)} con Scale, frente a ${scanLimit(t.scans.free)} con ${payg}. Un plan también reanaliza a los competidores que vigilas, reproduce vídeos de tendencia dentro de Genfeed y añade la bandeja de entrada, los flujos de trabajo, más publicaciones al día y la elección del modelo de tu agente. Guardar y remezclar lo que encuentra un análisis está abierto a todas las cuentas.`,
           question: '¿Qué desbloquea un plan?',
         },
         {
@@ -138,7 +138,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
           question: '¿Puedo usar mi propio agente?',
         },
         {
-          answer: `Sí, en todos los planes. ${t.proName} y ${t.scaleName} tienen límites más altos.`,
+          answer: `Sí, en todos los planes. ${t.creatorName}, ${t.proName} y ${t.scaleName} tienen límites más altos.`,
           question: '¿Hay una API?',
         },
       ],
@@ -152,6 +152,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         enterprise:
           'Plan Enterprise con condiciones de producción a medida, límites de API personalizados y soporte dedicado.',
         payg: 'Créditos que se pagan por resultado, sin cuota mensual. Compra paquetes de créditos para imágenes, vídeo, voz y artículos.',
+        creator: `Para creadores individuales: las apps de pago, ${t.fmt(t.creatorCredits)} créditos al mes, exportaciones limpias y el modelo de agente que elijas.`,
         pro: `Para creadores y marcas individuales: todas las apps, una reserva de ${t.fmt(t.proCredits)} créditos, exportaciones limpias y el modelo de agente que elijas.`,
         scale: `Para agencias: plazas y espacios de trabajo de clientes ilimitados, una reserva compartida de ${t.fmt(t.scaleCredits)} créditos, exportaciones limpias, entrenamiento del modelo de marca y límites de API más altos.`,
       },
@@ -180,11 +181,19 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       title: 'Cuánto cuestan los resultados',
     },
     planCtas: {
+      creator: `Empezar con ${t.creatorName}`,
       payg: 'Comprar créditos',
       pro: `Empezar con ${t.proName}`,
       scale: `Empezar con ${t.scaleName}`,
     },
     planFeatures: {
+      creator: [
+        `Análisis de tendencias y de anuncios de la competencia: ${scanLimit(t.scans.creator)} cada uno`,
+        'Bandeja de entrada y flujos de trabajo',
+        `${t.postsMin} a ${t.postsMax} publicaciones al día por cuenta`,
+        'Elección del modelo del agente',
+        `${t.fmt(t.apiRateCreator)} solicitudes a la API/min`,
+      ],
       payg: [
         freeScans(t.scans.free),
         '1 plaza, 1 espacio de trabajo',

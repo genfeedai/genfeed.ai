@@ -59,7 +59,7 @@ import {
  * third card is the done-with-you service, sold on a call, and PAYG sits in
  * its own block below.
  */
-const PLAN_ORDER: PlanTier[] = ['pro', 'scale'];
+const PLAN_ORDER: PlanTier[] = ['creator', 'pro', 'scale'];
 
 const ENGLISH_PLANS_COPY = getPricingCopy(DEFAULT_MARKETING_LOCALE).plans;
 
@@ -137,7 +137,10 @@ function getCardFeatures(
   copy: PricingPageCopy,
 ): string[] {
   const features =
-    plan.tier === 'payg' || plan.tier === 'pro' || plan.tier === 'scale'
+    plan.tier === 'payg' ||
+    plan.tier === 'creator' ||
+    plan.tier === 'pro' ||
+    plan.tier === 'scale'
       ? (copy.planFeatures?.[plan.tier] ?? plan.features)
       : plan.features;
 
@@ -165,7 +168,7 @@ export default function PricingContent({
     <MarketingEntrance hero={false} sections={false}>
       <PageLayout compact locale={locale} title={copy.title}>
         <WebSection maxWidth="full" py="sm" className="pt-0 md:pt-0">
-          <NeuralGrid columns={2} className="gsap-grid md:grid-cols-2">
+          <NeuralGrid columns={3} className="gsap-grid md:grid-cols-3">
             {getOrderedPlans().map((plan) => {
               const isFeatured = plan.tier === FEATURED_TIER;
               const ctaHref = plan.ctaHref || BOOKING_HREF;
@@ -238,7 +241,9 @@ export default function PricingContent({
                     }
                   >
                     <a href={ctaHref} target="_blank" rel="noopener noreferrer">
-                      {(plan.tier === 'pro' || plan.tier === 'scale'
+                      {(plan.tier === 'creator' ||
+                      plan.tier === 'pro' ||
+                      plan.tier === 'scale'
                         ? copy.planCtas?.[plan.tier]
                         : undefined) ||
                         plan.cta ||
