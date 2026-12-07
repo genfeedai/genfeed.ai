@@ -127,6 +127,7 @@ function createHookData(
     handleContentSave: vi.fn(),
     handleDeleteChild: vi.fn(),
     handleDeletePost: vi.fn(),
+    handleEditOnPlatform: vi.fn(),
     handleDragEnd: vi.fn(),
     handleDragStart: vi.fn(),
     handleDrop: vi.fn(),
