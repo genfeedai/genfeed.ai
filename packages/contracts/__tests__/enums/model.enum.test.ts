@@ -321,8 +321,8 @@ describe('model.enum', () => {
   });
 
   describe('ModelProvider', () => {
-    it('should have 14 members', () => {
-      expect(Object.values(ModelProvider)).toHaveLength(14);
+    it('should have 15 members', () => {
+      expect(Object.values(ModelProvider)).toHaveLength(15);
     });
 
     it('should have correct values', () => {
@@ -340,6 +340,7 @@ describe('model.enum', () => {
       expect(ModelProvider.BFL).toBe('bfl');
       expect(ModelProvider.RUNWAY).toBe('runway');
       expect(ModelProvider.OPENAI).toBe('openai');
+      expect(ModelProvider.VOYAGER).toBe('voyager');
     });
   });
 

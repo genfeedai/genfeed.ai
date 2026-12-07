@@ -384,6 +384,7 @@ export interface KlingV4VideoInput extends BaseVideoInput {
   start_image?: string;
   end_image?: string;
   reference_images?: string[];
+  reference_videos?: string[];
 }
 
 /** Kwaivgi Kling 4.0 Flash */
@@ -392,6 +393,7 @@ export interface KlingV4FlashVideoInput extends BaseVideoInput {
   duration: number;
   start_image?: string;
   reference_images?: string[];
+  reference_videos?: string[];
 }
 
 /** Kwaivgi Kling V3 Omni Video */

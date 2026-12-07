@@ -60,7 +60,7 @@ describe('VoyagerVideoGenerationProviderAdapter', () => {
 
     const [request, options] = runJob.mock.calls[0];
     expect(request).toEqual({
-      input: { duration: 5, prompt: 'A sunrise', resolution: '720p' },
+      input: { duration_seconds: 5, prompt: 'A sunrise', resolution: '720p' },
       model: 'seedance-2-0',
       operation: 'text-to-video',
     });
@@ -89,7 +89,7 @@ describe('VoyagerVideoGenerationProviderAdapter', () => {
     );
 
     expect(runJob.mock.calls[0][0]).toMatchObject({
-      input: { image_url: 'https://f.example/i.png' },
+      input: { image: 'https://f.example/i.png' },
       operation: 'image-to-video',
     });
   });

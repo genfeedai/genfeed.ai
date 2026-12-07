@@ -12,6 +12,7 @@ import {
   filterPricingRows,
   findMissingDiscordChannels,
   findMissingExternalPacks,
+  findModelRow,
   findPendingVersion,
   findPricingFixTargets,
   fixModelPricing,
@@ -31,6 +32,7 @@ import {
   readOrganizationsReport,
   readPublishPipeline,
   readTrainingsReport,
+  retireModel,
   revokeOperatorKey,
   scanOrganizationBrand,
   seedArticles,
@@ -318,6 +320,25 @@ describe('operations/admin', () => {
       expect(adminPost).toHaveBeenCalledWith('/admin/model-pricing/fix', { modelIds: ['m1'] });
       await fixModelPricing();
       expect(adminPost).toHaveBeenLastCalledWith('/admin/model-pricing/fix', {});
+    });
+
+    it('finds a model row by id or by key', () => {
+      const rows = report([row({ id: 'm1', key: 'openai/gpt-image-1.5' }), row({ id: 'm2' })]);
+
+      expect(findModelRow(rows, 'openai/gpt-image-1.5')?.id).toBe('m1');
+      expect(findModelRow(rows, 'm2')?.key).toBe('owner/model');
+      expect(findModelRow(rows, 'missing')).toBeUndefined();
+    });
+
+    it('retires a model by patching its lifecycle', async () => {
+      adminPatch.mockReset();
+      adminPatch.mockResolvedValue({});
+
+      await retireModel('model/with space');
+
+      expect(adminPatch).toHaveBeenCalledWith('/models/model%2Fwith%20space', {
+        lifecycle: 'RETIRED',
+      });
     });
 
     it('posts the article seed input as given', async () => {
