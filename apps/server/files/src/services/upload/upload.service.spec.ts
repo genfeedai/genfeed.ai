@@ -330,7 +330,10 @@ describe('UploadService', () => {
       });
 
       expect(fs.readFileSync).not.toHaveBeenCalled();
-      expect(sharp).toHaveBeenCalledWith(nestedPath);
+      expect(sharp).toHaveBeenCalledWith(
+        nestedPath,
+        expect.objectContaining({ limitInputPixels: expect.any(Number) }),
+      );
       expect(mockStorage.upload).toHaveBeenCalledWith(
         expect.any(Buffer),
         'ingredients/images/nested/image',

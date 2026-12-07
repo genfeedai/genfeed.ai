@@ -4,9 +4,9 @@ import {
   sanitizeSvgLogo,
 } from '@api/collections/assets/utils/svg-logo-sanitizer.util';
 import { ASSET_ORIGINAL_FORMAT_SVG } from '@genfeedai/contracts/constants';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
-import sharp from 'sharp';
 
 const SVG_UPLOAD_MIME_TYPE = 'image/svg+xml';
 const SVG_EXTENSION_PATTERN = /\.svg$/i;
@@ -28,7 +28,7 @@ async function readSize(
   bytes: Buffer,
 ): Promise<{ format?: string; height?: number; width?: number }> {
   try {
-    const { format, height, width } = await sharp(bytes, {
+    const { format, height, width } = await safeSharp(bytes, {
       limitInputPixels: IMAGE_MAX_PIXELS,
     }).metadata();
     return { format, height, width };

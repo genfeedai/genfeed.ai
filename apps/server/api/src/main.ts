@@ -78,6 +78,7 @@ import {
 } from '@libs/logger/wide-event/wide-event.event-loop';
 import { createWideEventMiddleware } from '@libs/logger/wide-event/wide-event.http';
 import { resolveServiceIdentity } from '@libs/logger/wide-event/wide-event.trace';
+import { restrictSharpLoaders } from '@libs/media/safe-sharp.util';
 import {
   buildBullMQConnection,
   parseRedisConnectionForWorkload,
@@ -146,6 +147,7 @@ async function main() {
       process.exit(0);
     }
 
+    restrictSharpLoaders();
     bootstrapLogger.log('API bootstrap: creating Nest application');
     const app = await NestFactory.create<NestExpressApplication>(AppModule, {
       abortOnError: false,

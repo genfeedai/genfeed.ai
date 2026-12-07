@@ -20,11 +20,11 @@ import type {
   MediaReadinessKind,
 } from '@genfeedai/contracts/api-types/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { assertSafeSegment } from '@libs/security';
 import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import sharp from 'sharp';
 
 /** Longest edge of a stored frame; enough for OCR and a vision prompt. */
 const FRAME_MAX_EDGE = 1024;
@@ -198,7 +198,7 @@ export class MediaPerceptionArtefactsService {
                 rawPath,
                 timestampSeconds,
               );
-        const info = await sharp(input)
+        const info = await safeSharp(input)
           .rotate()
           .resize(FRAME_MAX_EDGE, FRAME_MAX_EDGE, {
             fit: 'inside',

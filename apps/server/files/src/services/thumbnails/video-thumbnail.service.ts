@@ -15,6 +15,7 @@ import { overlayTitle } from '@files/services/thumbnails/thumbnail-title-overlay
 import { WatermarkExportService } from '@files/services/watermark-export/watermark-export.service';
 import type { ICoverStyle } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { assertSafeSegment, resolveContainedPath } from '@libs/security';
 import {
   DestinationGuardError,
@@ -23,7 +24,6 @@ import {
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
 import { Injectable, Optional } from '@nestjs/common';
-import sharp from 'sharp';
 
 const FAST_SEEK_PROBE_BYTES = 16;
 const FAST_SEEK_PROBE_TIMEOUT_MS = 5_000;
@@ -397,12 +397,12 @@ export class VideoThumbnailService {
     coverStyle?: ICoverStyle,
   ): Promise<Buffer> {
     if (!title && !coverStyle?.signature) {
-      return sharp(framePath)
+      return safeSharp(framePath)
         .resize(width, null, { withoutEnlargement: true })
         .jpeg({ quality: 85 })
         .toBuffer();
     }
-    const resizedFrame = await sharp(framePath)
+    const resizedFrame = await safeSharp(framePath)
       .resize(width, null, { withoutEnlargement: true })
       .toBuffer();
     const titled = title
@@ -411,7 +411,7 @@ export class VideoThumbnailService {
     const signed = coverStyle?.signature
       ? await this.watermarkExport.applyToImage(titled, [coverStyle.signature])
       : titled;
-    return sharp(signed).jpeg({ quality: 85 }).toBuffer();
+    return safeSharp(signed).jpeg({ quality: 85 }).toBuffer();
   }
 
   private async extractVideoFrame(input: {

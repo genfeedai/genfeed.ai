@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { TextDecoder } from 'node:util';
 import { crc32 } from 'node:zlib';
-import sharp from 'sharp';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -145,7 +145,7 @@ export async function decodeBrandPngBytes(bytes: Uint8Array) {
   const rgba = copy[25] === 6;
   const image = (() => {
     try {
-      return sharp(copy, {
+      return safeSharp(copy, {
         failOn: 'warning',
         limitInputPixels: 2_073_600,
         limitInputChannels: 4,

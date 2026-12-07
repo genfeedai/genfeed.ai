@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { StorageProvider } from '@genfeedai/storage';
 import type { LoggerService } from '@libs/logger/logger.service';
-import sharp from 'sharp';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 
 export const IMAGE_THUMBNAIL_MAX_DIMENSION = 640;
 const IMAGE_THUMBNAIL_QUALITY = 78;
@@ -101,7 +101,7 @@ export function deriveImageThumbnailKey(storagePath: string): string {
 export async function generateImageThumbnail(
   input: Buffer,
 ): Promise<GeneratedImageThumbnail> {
-  const rendered = await sharp(input, {
+  const rendered = await safeSharp(input, {
     limitInputPixels: IMAGE_THUMBNAIL_LIMIT_INPUT_PIXELS,
   })
     .rotate()

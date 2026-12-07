@@ -15,9 +15,10 @@ import {
 import { BRAND_KIT_BUNDLE_IMAGE_MAX_BYTES } from '@genfeedai/contracts/api-types/contracts/brand-kit-bundle.contract';
 import type { BrandLogoDownloadFormat } from '@genfeedai/contracts/constants';
 import { assertSafeObjectKey, createStorageProvider } from '@genfeedai/storage';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import sharp, { type OutputInfo, type Sharp } from 'sharp';
+import type { OutputInfo, Sharp } from 'sharp';
 
 const READ_TIMEOUT_MS = 15_000;
 const RENDER_TIMEOUT_SECONDS = 20;
@@ -152,14 +153,17 @@ export class BrandLogoDownloadService {
     format: Exclude<BrandLogoDownloadFormat, 'svg'>,
   ): Promise<RenderedImage> {
     try {
-      const { height, width } = await sharp(vector).metadata();
+      const { height, width } = await safeSharp(vector).metadata();
       const longestSide = Math.max(width ?? 0, height ?? 0) || size;
       const density = Math.min(
         SVG_MAX_DENSITY,
         Math.max(1, (SVG_BASE_DENSITY * size) / longestSide),
       );
       return await this.encode(
-        sharp(vector, { density, limitInputPixels: IMAGE_MAX_PIXELS }).resize({
+        safeSharp(vector, {
+          density,
+          limitInputPixels: IMAGE_MAX_PIXELS,
+        }).resize({
           fit: 'inside',
           height: size,
           width: size,
@@ -179,7 +183,7 @@ export class BrandLogoDownloadService {
   ): Promise<RenderedImage> {
     try {
       return await this.encode(
-        sharp(bytes, { limitInputPixels: IMAGE_MAX_PIXELS }).resize({
+        safeSharp(bytes, { limitInputPixels: IMAGE_MAX_PIXELS }).resize({
           fit: 'inside',
           height: size,
           width: size,

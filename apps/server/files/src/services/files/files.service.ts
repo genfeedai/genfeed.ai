@@ -10,11 +10,11 @@ import type { FFprobeData } from '@files/shared/interfaces/ffmpeg.interfaces';
 import type { FileFrame } from '@files/shared/interfaces/job.interface';
 import { MetadataExtension } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import ffmpegPath from 'ffmpeg-static';
 import { firstValueFrom, type Observable } from 'rxjs';
-import sharp from 'sharp';
 
 const DIGITS_PATTERN = /\d+/;
 const PREPARE_FILES_CONCURRENCY = 5;
@@ -45,7 +45,7 @@ export class FilesService {
     input: Buffer,
     target: { width: number; height: number },
   ): Promise<Buffer> {
-    return sharp(input)
+    return safeSharp(input)
       .rotate() // Auto-rotate based on EXIF orientation
       .resize(target.width, target.height, { fit: 'cover' })
       .toBuffer();
@@ -329,7 +329,7 @@ export class FilesService {
       const buffer = Buffer.from(response.data);
 
       if (type === 'images' || type === 'trainings') {
-        await sharp(buffer)
+        await safeSharp(buffer)
           .rotate() // Auto-rotate based on EXIF orientation
           .resize({ width: 1080, withoutEnlargement: true })
           .jpeg({

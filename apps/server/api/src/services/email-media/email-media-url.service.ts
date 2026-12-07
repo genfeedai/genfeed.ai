@@ -7,12 +7,12 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Injectable } from '@nestjs/common';
 import axios from 'axios';
-import sharp from 'sharp';
 
 /** An email is read for weeks; the link keeps working that long. */
 export const EMAIL_MEDIA_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000;
@@ -215,7 +215,7 @@ export class EmailMediaUrlService {
         responseType: 'arraybuffer',
         timeout: SOURCE_FETCH_TIMEOUT_MS,
       });
-      const body = await sharp(Buffer.from(data), {
+      const body = await safeSharp(Buffer.from(data), {
         limitInputPixels: SOURCE_MAX_PIXELS,
       })
         .rotate()

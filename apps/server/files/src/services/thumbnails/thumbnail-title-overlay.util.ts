@@ -2,7 +2,8 @@ import { resolveFontFile } from '@files/helpers/utils/font/font-file.util';
 import { readFontDisplayName } from '@files/helpers/utils/font/font-name.util';
 import { FontFamily } from '@genfeedai/contracts';
 import type { ICoverTitleStyle } from '@genfeedai/contracts/interfaces';
-import sharp, { type OverlayOptions } from 'sharp';
+import { safeSharp } from '@libs/media/safe-sharp.util';
+import type { OverlayOptions } from 'sharp';
 
 const MARKUP_SPECIAL_CHARS_PATTERN = /[&<>]/g;
 const WHITESPACE_RUN_PATTERN = /\s+/;
@@ -63,7 +64,7 @@ async function renderTitleText(
 
   let size = options.startSize;
   for (let attempt = 0; ; attempt += 1) {
-    const buffer = await sharp({
+    const buffer = await safeSharp({
       text: {
         align: options.align,
         font: `${options.fontName ?? 'sans'} ${Math.round(size)}`,
@@ -77,7 +78,7 @@ async function renderTitleText(
     })
       .png()
       .toBuffer();
-    const { height = 0, width = 0 } = await sharp(buffer).metadata();
+    const { height = 0, width = 0 } = await safeSharp(buffer).metadata();
     const isTooTall = height > options.maxHeight;
     if (!isTooTall || attempt >= MAX_SHRINKS) {
       return { buffer, height, width };
@@ -101,7 +102,7 @@ export async function overlayTitle(
   const trimmed = title.trim().slice(0, MAX_TITLE_CHARS);
   if (!trimmed) return image;
 
-  const { width, height } = await sharp(image).metadata();
+  const { width, height } = await safeSharp(image).metadata();
   if (!width || !height || width < MIN_COVER_WIDTH) return image;
 
   const text = style.textCase === 'upper' ? trimmed.toUpperCase() : trimmed;
@@ -161,5 +162,5 @@ export async function overlayTitle(
     );
   }
 
-  return sharp(image).composite(composites).toBuffer();
+  return safeSharp(image).composite(composites).toBuffer();
 }

@@ -1,6 +1,6 @@
 import { LoggerService } from '@libs/logger/logger.service';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { Injectable } from '@nestjs/common';
-import sharp from 'sharp';
 
 export interface SplitImageResult {
   index: number;
@@ -45,7 +45,7 @@ export class ImagesSplitService {
     gridCols: number,
     borderInset: number,
   ): Promise<GridCell[]> {
-    const metadata = await sharp(buffer).metadata();
+    const metadata = await safeSharp(buffer).metadata();
 
     if (!metadata.width || !metadata.height) {
       throw new Error('Unable to read image dimensions');
@@ -93,7 +93,7 @@ export class ImagesSplitService {
   ): Promise<SplitImageResult> {
     const { col, height, index, left, row, top, width } = cell;
     try {
-      const frameBuffer = await sharp(buffer)
+      const frameBuffer = await safeSharp(buffer)
         .extract({ height, left, top, width })
         .jpeg({ quality: 95 })
         .toBuffer();

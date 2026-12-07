@@ -1,7 +1,7 @@
 import type { AnnotationShapeData } from '@genfeedai/contracts/types';
 import { buildAnnotationSvg } from '@genfeedai/workflows/engine';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { traced } from '@libs/tracing/traced';
-import sharp from 'sharp';
 
 /** Largest source image an annotation node reads, in bytes and decoded pixels. */
 export const ANNOTATION_SOURCE_MAX_BYTES = 25 * 1024 * 1024;
@@ -43,14 +43,14 @@ export const renderAnnotatedImage = traced(
     source: Buffer,
     shapes: readonly AnnotationShapeData[],
   ): Promise<AnnotatedImage> => {
-    const upright = await sharp(source, {
+    const upright = await safeSharp(source, {
       limitInputPixels: ANNOTATION_SOURCE_MAX_PIXELS,
     })
       .rotate()
       .toBuffer({ resolveWithObject: true });
     const { height, width } = upright.info;
     const svg = buildAnnotationSvg(shapes, width, height);
-    const data = await sharp(upright.data)
+    const data = await safeSharp(upright.data)
       .composite([{ input: Buffer.from(svg) }])
       .png()
       .toBuffer();
