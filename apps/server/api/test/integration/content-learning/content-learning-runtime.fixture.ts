@@ -1139,6 +1139,9 @@ export async function createLearningRuntimeApplication(
   const { BackgroundSystemWorkflowProcessor } = await import(
     '@workers/processors/api/collections/workflows/services/background-system-workflow.processor'
   );
+  const { ScheduledConversationRunnerService } = await import(
+    '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service'
+  );
   const { SchedulerPublishStateService } = await import(
     '@workers/services/scheduler-publish-state.service'
   );
@@ -1179,6 +1182,8 @@ export async function createLearningRuntimeApplication(
     ],
     providers: [
       BackgroundSystemWorkflowProcessor,
+      // The processor takes the scheduled-conversation runner; this gate never fires one.
+      { provide: ScheduledConversationRunnerService, useValue: {} },
       {
         provide: SchedulerPublishStateService,
         inject: [PrismaService, LoggerService, PostLifecycleService],
