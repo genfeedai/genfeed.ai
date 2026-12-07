@@ -266,7 +266,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('app rail lists daily apps with Workspace first and navigates', async ({
+  test('app rail lists daily apps with Agent first and navigates', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
@@ -282,8 +282,10 @@ test.describe('Shell — navigation interactions', () => {
       timeout: 10_000,
     });
 
+    // Agent is the home app, so it leads the rail; Workspace follows it and
+    // stays the current page on /workspace.
     const firstLink = rail.getByRole('link').first();
-    await expect(firstLink).toHaveAttribute('aria-label', /^Workspace/);
+    await expect(firstLink).toHaveAttribute('aria-label', /^Agent/);
     await expect(
       rail.getByRole('link', { name: /^Workspace/ }),
     ).toHaveAttribute('aria-current', 'page');
@@ -323,12 +325,12 @@ test.describe('Shell — navigation interactions', () => {
           ),
       )
       .toEqual([
+        'Agent',
         expect.stringMatching(/^Workspace/),
         'Trends',
         'Library',
         'Publishing',
         'Analytics',
-        'Agent',
         'Playground',
       ]);
     await expect(rail.getByRole('link', { name: 'Discovery' })).toHaveCount(0);

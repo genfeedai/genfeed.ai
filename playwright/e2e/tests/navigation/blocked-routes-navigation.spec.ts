@@ -56,7 +56,7 @@ const ROUTES_OPENED_FROM_A_BRAND_PAGE: BlockedRouteCase[] = [
     name: 'a platform home',
   },
   {
-    destination: brandRoute(APP_ROUTES.WORKSPACE.OVERVIEW),
+    destination: brandRoute(APP_ROUTES.AGENT.ROOT),
     href: `/${ORG}/${BRAND}`,
     name: 'the bare brand address',
   },
@@ -290,7 +290,7 @@ test('the bare organization address commits within the budget after a prefetch',
         .not.toBe(Number.POSITIVE_INFINITY);
       const elapsedMs = await readClickToCommitMs(page);
       await page.waitForURL(
-        (url) => url.pathname === brandRoute(APP_ROUTES.WORKSPACE.OVERVIEW),
+        (url) => url.pathname === brandRoute(APP_ROUTES.AGENT.ROOT),
       );
       return elapsedMs;
     },
