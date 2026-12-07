@@ -11,6 +11,7 @@ vi.mock('@genfeedai/config/deployment', async (importOriginal) => {
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import Stripe from 'stripe';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -531,7 +532,7 @@ describe('StripeService — coverage spec', () => {
   // -----------------------------------------------------------------------
 
   describe('createUserPaymentSession', () => {
-    it('creates a payment-mode session (default)', async () => {
+    it('creates a payment-mode session for the PAYG price', async () => {
       const mockSession = makeMockSession('sess_upay');
       const createSpy = vi
         .spyOn(service.stripe.checkout.sessions, 'create')
@@ -540,7 +541,7 @@ describe('StripeService — coverage spec', () => {
       const result = await service.createUserPaymentSession({
         cancelUrl: 'https://app/cancel',
         stripeCustomerId: 'cus_1',
-        stripePriceId: 'price_abc',
+        stripePriceId: 'payg_id',
         successUrl: 'https://app/success',
         userId: 'user_1',
       });
@@ -549,57 +550,60 @@ describe('StripeService — coverage spec', () => {
         expect.objectContaining({
           customer: 'cus_1',
           line_items: [
-            expect.objectContaining({ price: 'price_abc', quantity: 1 }),
+            expect.objectContaining({ price: 'payg_id', quantity: 1_000 }),
           ],
-          metadata: expect.objectContaining({ type: 'user', userId: 'user_1' }),
+          metadata: expect.objectContaining({
+            credits: '1000',
+            type: 'user',
+            userId: 'user_1',
+          }),
           mode: 'payment',
         }),
       );
       expect(result).toBe(mockSession);
     });
 
-    it('creates a subscription-mode session and adds subscription_data metadata', async () => {
-      const mockSession = makeMockSession('sess_usub');
+    it.each([
+      ['a price that is not configured', 'price_cheap', 1_000],
+      ['a tier subscription price', 'scale_id', 1_000],
+      ['a quantity below the minimum', 'payg_id', 1],
+      ['a quantity above the maximum', 'payg_id', 1_000_001],
+      ['a fractional quantity', 'payg_id', 1_000.5],
+    ])('refuses %s without calling Stripe', async (_label, price, quantity) => {
       const createSpy = vi
         .spyOn(service.stripe.checkout.sessions, 'create')
-        .mockResolvedValue(mockSession);
+        .mockResolvedValue(makeMockSession());
 
-      await service.createUserPaymentSession({
-        cancelUrl: 'https://app/cancel',
-        mode: 'subscription',
-        stripeCustomerId: 'cus_2',
-        stripePriceId: 'price_sub',
-        successUrl: 'https://app/success',
-        userId: 'user_2',
-      });
-
-      expect(createSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          mode: 'subscription',
-          subscription_data: {
-            metadata: { type: 'user', userId: 'user_2' },
-          },
+      await expect(
+        service.createUserPaymentSession({
+          cancelUrl: 'https://app/cancel',
+          quantity,
+          stripeCustomerId: 'cus_x',
+          stripePriceId: price,
+          successUrl: 'https://app/success',
+          userId: 'user_x',
         }),
-      );
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(createSpy).not.toHaveBeenCalled();
     });
 
-    it('passes through a custom quantity', async () => {
+    it('passes through a custom quantity within bounds', async () => {
       vi.spyOn(service.stripe.checkout.sessions, 'create').mockResolvedValue(
         makeMockSession(),
       );
 
       await service.createUserPaymentSession({
         cancelUrl: 'https://app/cancel',
-        quantity: 5,
+        quantity: 5_000,
         stripeCustomerId: 'cus_3',
-        stripePriceId: 'price_abc',
+        stripePriceId: 'payg_id',
         successUrl: 'https://app/success',
         userId: 'user_3',
       });
 
       const call = vi.mocked(service.stripe.checkout.sessions.create).mock
         .calls[0][0] as { line_items: Array<{ quantity: number }> };
-      expect(call.line_items[0].quantity).toBe(5);
+      expect(call.line_items[0].quantity).toBe(5_000);
     });
 
     it('re-throws and logs on Stripe error', async () => {
@@ -611,7 +615,7 @@ describe('StripeService — coverage spec', () => {
         service.createUserPaymentSession({
           cancelUrl: 'https://app/cancel',
           stripeCustomerId: 'cus_x',
-          stripePriceId: 'price_x',
+          stripePriceId: 'payg_id',
           successUrl: 'https://app/success',
           userId: 'user_x',
         }),
@@ -633,7 +637,7 @@ describe('StripeService — coverage spec', () => {
       await service.createManagedPaymentSession({
         email: 'a@b.com',
         lastName: '  Smith  ',
-        stripePriceId: 'some_price',
+        stripePriceId: 'payg_id',
       });
 
       expect(createSpy).toHaveBeenCalledWith(
@@ -652,7 +656,7 @@ describe('StripeService — coverage spec', () => {
         email: 'a@b.com',
         firstName: '   ',
         lastName: '',
-        stripePriceId: 'some_price',
+        stripePriceId: 'payg_id',
       });
 
       const call = createSpy.mock.calls[0][0] as {
@@ -670,7 +674,7 @@ describe('StripeService — coverage spec', () => {
       await service.createManagedPaymentSession({
         cancelUrl: 'https://custom/cancel',
         email: 'a@b.com',
-        stripePriceId: 'some_price',
+        stripePriceId: 'payg_id',
         successUrl: 'https://custom/success',
       });
 
@@ -689,7 +693,7 @@ describe('StripeService — coverage spec', () => {
 
       await service.createManagedPaymentSession({
         email: 'a@b.com',
-        stripePriceId: 'some_price',
+        stripePriceId: 'payg_id',
       });
 
       const call = createSpy.mock.calls[0][0] as {
@@ -700,21 +704,18 @@ describe('StripeService — coverage spec', () => {
       expect(call.success_url).toContain('CHECKOUT_SESSION_ID');
     });
 
-    it('does not set payg metadata for a non-payg price', async () => {
+    it('refuses a price other than the PAYG price without calling Stripe', async () => {
       const createSpy = vi
         .spyOn(service.stripe.checkout.sessions, 'create')
         .mockResolvedValue(makeMockSession());
 
-      await service.createManagedPaymentSession({
-        email: 'a@b.com',
-        stripePriceId: 'non_payg_price',
-      });
-
-      const call = createSpy.mock.calls[0][0] as {
-        metadata: Record<string, string>;
-      };
-      expect(call.metadata).not.toHaveProperty('plan_type');
-      expect(call.metadata).not.toHaveProperty('credits');
+      await expect(
+        service.createManagedPaymentSession({
+          email: 'a@b.com',
+          stripePriceId: 'non_payg_price',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(createSpy).not.toHaveBeenCalled();
     });
 
     it('re-throws and logs on Stripe error', async () => {
@@ -725,7 +726,7 @@ describe('StripeService — coverage spec', () => {
       await expect(
         service.createManagedPaymentSession({
           email: 'a@b.com',
-          stripePriceId: 'some_price',
+          stripePriceId: 'payg_id',
         }),
       ).rejects.toThrow('managed session error');
       expect(loggerMock.error).toHaveBeenCalled();
@@ -976,75 +977,37 @@ describe('StripeService — coverage spec', () => {
   });
 
   // -----------------------------------------------------------------------
-  // createPaymentSession — custom price branch (recurring)
+  // createPaymentSession — price allowlist
   // -----------------------------------------------------------------------
 
-  describe('createPaymentSession — custom price branch', () => {
-    it('uses subscription mode for an unknown recurring price and adds custom plan_type metadata', async () => {
-      vi.spyOn(service.stripe.prices, 'retrieve').mockResolvedValue(
-        makeMockPrice(
-          'price_custom_recurring',
-          true,
-        ) as unknown as Stripe.Response<Stripe.Price>,
-      );
-      const createSpy = vi
-        .spyOn(service.stripe.checkout.sessions, 'create')
-        .mockResolvedValue(makeMockSession());
+  describe('createPaymentSession — price allowlist', () => {
+    it.each([
+      ['an unknown recurring price', 'price_custom_recurring'],
+      ['an unknown one-time price', 'price_custom_onetime'],
+      ['another product price', 'price_other_product'],
+    ])(
+      'refuses %s without reading or charging the price',
+      async (_label, price) => {
+        const retrieveSpy = vi.spyOn(service.stripe.prices, 'retrieve');
+        const createSpy = vi
+          .spyOn(service.stripe.checkout.sessions, 'create')
+          .mockResolvedValue(makeMockSession());
 
-      await service.createPaymentSession(
-        'cus_1',
-        'price_custom_recurring',
-        'http://origin',
-      );
-
-      expect(createSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          mode: 'subscription',
-          subscription_data: expect.objectContaining({
-            metadata: { plan_type: 'custom' },
-          }),
-        }),
-      );
-    });
-
-    it('uses payment mode for an unknown non-recurring price', async () => {
-      vi.spyOn(service.stripe.prices, 'retrieve').mockResolvedValue(
-        makeMockPrice(
-          'price_custom_onetime',
-          false,
-        ) as unknown as Stripe.Response<Stripe.Price>,
-      );
-      const createSpy = vi
-        .spyOn(service.stripe.checkout.sessions, 'create')
-        .mockResolvedValue(makeMockSession());
-
-      await service.createPaymentSession(
-        'cus_1',
-        'price_custom_onetime',
-        'http://origin',
-      );
-
-      const call = createSpy.mock.calls[0][0] as {
-        mode: string;
-        subscription_data?: unknown;
-      };
-      expect(call.mode).toBe('payment');
-      expect(call.subscription_data).toBeUndefined();
-    });
+        await expect(
+          service.createPaymentSession('cus_1', price, 'http://origin'),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(retrieveSpy).not.toHaveBeenCalled();
+        expect(createSpy).not.toHaveBeenCalled();
+      },
+    );
 
     it('re-throws and logs when checkout.sessions.create throws', async () => {
-      vi.spyOn(service.stripe.prices, 'retrieve').mockResolvedValue(
-        makeMockPrice(
-          'price_bad',
-          false,
-        ) as unknown as Stripe.Response<Stripe.Price>,
-      );
       vi.spyOn(service.stripe.checkout.sessions, 'create').mockRejectedValue(
         new Error('session create error'),
       );
 
       await expect(
-        service.createPaymentSession('cus_1', 'price_bad', 'http://origin'),
+        service.createPaymentSession('cus_1', 'scale_id', 'http://origin'),
       ).rejects.toThrow('session create error');
       expect(loggerMock.error).toHaveBeenCalled();
     });
@@ -1105,7 +1068,7 @@ describe('StripeService — coverage spec', () => {
   describe('changeSubscriptionPlan', () => {
     it('retrieves the subscription and updates to the new price', async () => {
       const mockCurrentSub = makeMockSubscription('sub_1', 'si_1', 'old_price');
-      const mockUpdatedSub = makeMockSubscription('sub_1', 'si_1', 'new_price');
+      const mockUpdatedSub = makeMockSubscription('sub_1', 'si_1', 'scale_id');
 
       const retrieveSpy = vi
         .spyOn(service.stripe.subscriptions, 'retrieve')
@@ -1118,7 +1081,7 @@ describe('StripeService — coverage spec', () => {
           mockUpdatedSub as unknown as Stripe.Response<Stripe.Subscription>,
         );
 
-      const result = await service.changeSubscriptionPlan('sub_1', 'new_price');
+      const result = await service.changeSubscriptionPlan('sub_1', 'scale_id');
 
       expect(retrieveSpy).toHaveBeenCalledWith('sub_1', {
         expand: ['items.data.price'],
@@ -1126,11 +1089,25 @@ describe('StripeService — coverage spec', () => {
       expect(updateSpy).toHaveBeenCalledWith(
         'sub_1',
         expect.objectContaining({
-          items: [{ id: 'si_1', price: 'new_price' }],
+          items: [{ id: 'si_1', price: 'scale_id' }],
           proration_behavior: 'create_prorations',
         }),
       );
       expect(result).toBe(mockUpdatedSub);
+    });
+
+    it('refuses a target price that is not a configured tier price', async () => {
+      const retrieveSpy = vi.spyOn(service.stripe.subscriptions, 'retrieve');
+      const updateSpy = vi.spyOn(service.stripe.subscriptions, 'update');
+
+      await expect(
+        service.changeSubscriptionPlan('sub_1', 'price_cheap'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.changeSubscriptionPlan('sub_1', 'payg_id'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(retrieveSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
     });
 
     it('uses provided prorationBehavior', async () => {
@@ -1144,7 +1121,7 @@ describe('StripeService — coverage spec', () => {
           mockSub as unknown as Stripe.Response<Stripe.Subscription>,
         );
 
-      await service.changeSubscriptionPlan('sub_1', 'new_price', 'none');
+      await service.changeSubscriptionPlan('sub_1', 'scale_id', 'none');
 
       expect(updateSpy).toHaveBeenCalledWith(
         'sub_1',
@@ -1163,7 +1140,7 @@ describe('StripeService — coverage spec', () => {
       );
 
       await expect(
-        service.changeSubscriptionPlan('sub_empty', 'new_price'),
+        service.changeSubscriptionPlan('sub_empty', 'scale_id'),
       ).rejects.toThrow('No subscription items found');
       expect(loggerMock.error).toHaveBeenCalled();
     });
@@ -1174,7 +1151,7 @@ describe('StripeService — coverage spec', () => {
       );
 
       await expect(
-        service.changeSubscriptionPlan('sub_x', 'new_price'),
+        service.changeSubscriptionPlan('sub_x', 'scale_id'),
       ).rejects.toThrow('retrieve failed');
       expect(loggerMock.error).toHaveBeenCalled();
     });

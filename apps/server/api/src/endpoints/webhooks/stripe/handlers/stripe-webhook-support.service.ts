@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
-import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
@@ -40,6 +39,11 @@ import {
   type ISubscriptionsService,
   SUBSCRIPTIONS_SERVICE,
 } from '@genfeedai/contracts/interfaces/billing';
+import {
+  creditPackTotalCredits,
+  PAYG_CREDIT_PACKS,
+  PAYG_CREDITS_PER_USD,
+} from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -127,7 +131,6 @@ export class StripeWebhookSupportService {
   private readonly constructorName: string = String(this.constructor.name);
 
   constructor(
-    private readonly platformSettings: PlatformSettingsService,
     private readonly configService: ConfigService,
     private readonly cacheService: CacheService,
     private readonly loggerService: LoggerService,
@@ -146,23 +149,86 @@ export class StripeWebhookSupportService {
   ) {}
 
   /**
-   * Resolve the credit amount for a checkout session: session metadata wins,
-   * then the admin fallback credit default, then the caller's fallback.
-   * Without a fallback this preserves the historical NaN when neither
-   * metadata nor config provide a value.
+   * Credits a PAYG checkout session may grant, from what the customer paid.
+   *
+   * The session metadata only states what the buyer asked for; the amount
+   * Stripe collected bounds it. The session must be `paid`, and the paid amount
+   * is the subtotal less any discount (tax excluded). A session that is not
+   * paid, has no paid amount, is not in USD, or whose metadata claims more
+   * credits than the amount buys (a pack's bonus excepted) is refused with the
+   * non-retryable `invalid_payload`, so a replay cannot succeed and nothing is
+   * granted. Metadata without credits grants exactly what was paid for.
    */
-  async resolveCheckoutCredits(
-    metadata: StripeMetadata | null | undefined,
-    fallback?: number,
-  ): Promise<number> {
-    const configured = (await this.platformSettings.getFeatureSettings())
-      .paygFallbackCredits;
+  resolvePaidCheckoutCredits(session: {
+    amount_subtotal?: number | null;
+    currency?: string | null;
+    id: string;
+    metadata?: StripeMetadata | null;
+    payment_status?: string | null;
+    total_details?: { amount_discount?: number | null } | null;
+  }): number {
+    const currency = session.currency?.toLowerCase() ?? 'usd';
+    const subtotalMinor = session.amount_subtotal;
+    const paidMinor =
+      typeof subtotalMinor === 'number'
+        ? subtotalMinor - (session.total_details?.amount_discount ?? 0)
+        : null;
 
-    if (fallback === undefined) {
-      return Number(metadata?.credits || configured);
+    if (
+      session.payment_status !== 'paid' ||
+      paidMinor === null ||
+      !Number.isInteger(paidMinor) ||
+      paidMinor <= 0 ||
+      currency !== 'usd'
+    ) {
+      return this.rejectCheckoutCredits(session.id, 'no_usd_payment', {
+        currency,
+        paidMinor,
+        paymentStatus: session.payment_status,
+      });
     }
 
-    return Number(metadata?.credits || configured || fallback);
+    const paidCredits = Math.floor((paidMinor * PAYG_CREDITS_PER_USD) / 100);
+    if (paidCredits <= 0) {
+      return this.rejectCheckoutCredits(session.id, 'payment_too_small', {
+        paidMinor,
+      });
+    }
+
+    const rawCredits = session.metadata?.credits;
+    if (rawCredits === undefined || rawCredits === '') {
+      return paidCredits;
+    }
+
+    const claimedCredits = Number(rawCredits);
+    const pack = PAYG_CREDIT_PACKS.find((p) => p.credits === paidCredits);
+    const maxCredits = pack ? creditPackTotalCredits(pack) : paidCredits;
+
+    if (
+      !Number.isInteger(claimedCredits) ||
+      claimedCredits <= 0 ||
+      claimedCredits > maxCredits
+    ) {
+      return this.rejectCheckoutCredits(session.id, 'credits_exceed_payment', {
+        claimedCredits: rawCredits,
+        maxCredits,
+        paidMinor,
+      });
+    }
+
+    return claimedCredits;
+  }
+
+  private rejectCheckoutCredits(
+    sessionId: string,
+    reason: string,
+    details: Record<string, unknown>,
+  ): never {
+    this.loggerService.error(
+      `${this.constructorName} refusing checkout credit grant`,
+      { ...details, reason, sessionId },
+    );
+    throw new StripeWebhookBillingError('invalid_payload');
   }
 
   /**

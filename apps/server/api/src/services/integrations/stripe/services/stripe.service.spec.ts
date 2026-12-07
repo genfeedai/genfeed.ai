@@ -263,7 +263,7 @@ describe('StripeService', () => {
       );
     });
 
-    it('does not apply discounts/coupons, uses allow_promotion_codes', async () => {
+    it('opens no promotion codes and applies no discounts on a credit top-up', async () => {
       const createSpy = vi
         .spyOn(service.stripe.checkout.sessions, 'create')
         .mockResolvedValue(checkoutSessionResponse('sess'));
@@ -276,7 +276,7 @@ describe('StripeService', () => {
       );
 
       const callArg = createSpy.mock.calls[0][0];
-      expect(callArg?.allow_promotion_codes).toBe(true);
+      expect(callArg).not.toHaveProperty('allow_promotion_codes');
       expect(callArg).not.toHaveProperty('discounts');
     });
   });
@@ -431,6 +431,50 @@ describe('StripeService', () => {
       const callArg = createSpy.mock.calls[0][0];
       expect(callArg?.allow_promotion_codes).toBe(true);
       expect(callArg).not.toHaveProperty('discounts');
+    });
+
+    it('sells the Creator price as a subscription and refuses an unconfigured one', async () => {
+      const configGetMock = vi.fn((key: string) => {
+        const map: Record<string, string> = {
+          GENFEEDAI_APP_URL: 'http://localhost:3000',
+          STRIPE_API_VERSION: '2026-11-18.endive',
+          STRIPE_PRICE_PAYG: 'payg_id',
+          STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY: 'creator_id',
+          STRIPE_SECRET_KEY: 'sk_test',
+        };
+        return map[key];
+      });
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [
+          StripeService,
+          { provide: ConfigService, useValue: { get: configGetMock } },
+          {
+            provide: LoggerService,
+            useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
+          },
+        ],
+      }).compile();
+      const creatorService = module.get<StripeService>(StripeService);
+      const createSpy = vi
+        .spyOn(creatorService.stripe.checkout.sessions, 'create')
+        .mockResolvedValue(checkoutSessionResponse('sess_creator'));
+
+      await creatorService.createPaymentSession(
+        'cust',
+        'creator_id',
+        'http://origin',
+      );
+      expect(createSpy.mock.calls[0][0]?.mode).toBe('subscription');
+
+      createSpy.mockClear();
+      await expect(
+        creatorService.createPaymentSession(
+          'cust',
+          'price_not_configured',
+          'http://origin',
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(createSpy).not.toHaveBeenCalled();
     });
 
     describe('Pro launch code', () => {
