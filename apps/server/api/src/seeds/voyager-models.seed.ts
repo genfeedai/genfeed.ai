@@ -1,7 +1,8 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { VOYAGER_CATALOG, type VoyagerCatalogModel } from '@genfeedai/pricing';
+import { traced } from '@libs/tracing/traced';
 
-export const VOYAGER_MODEL_KEY_PREFIX = 'voyager/';
+const VOYAGER_MODEL_KEY_PREFIX = 'voyager/';
 
 const VIDEO_OPERATIONS = ['text-to-video', 'image-to-video'] as const;
 
@@ -22,30 +23,31 @@ export function voyagerVideoModels(): VoyagerCatalogModel[] {
  * its own Voyager key (see VoyagerOrgModelsService). They cost nothing on the
  * platform, because every run is billed to the organization's own account.
  */
-export async function seedVoyagerModels(
-  prisma: PrismaService,
-): Promise<number> {
-  let written = 0;
-  for (const model of voyagerVideoModels()) {
-    const key = `${VOYAGER_MODEL_KEY_PREFIX}${model.id}`;
-    // tenant-scope-ignore: `key` is globally unique; the presence check must also see soft-deleted rows or the create below would violate it.
-    if (await prisma.model.findUnique({ where: { key } })) continue;
-    await prisma.model.create({
-      data: {
-        capabilities: VIDEO_OPERATIONS.filter((operation) =>
-          model.operations.includes(operation),
-        ),
-        category: 'video',
-        cost: 0,
-        endpoint: model.id,
-        isActive: true,
-        isPublic: false,
-        key,
-        label: `${model.name} · Voyager`,
-        provider: 'voyager',
-      },
-    });
-    written++;
-  }
-  return written;
-}
+export const seedVoyagerModels = traced(
+  'seedVoyagerModels',
+  async (prisma: PrismaService): Promise<number> => {
+    let written = 0;
+    for (const model of voyagerVideoModels()) {
+      const key = `${VOYAGER_MODEL_KEY_PREFIX}${model.id}`;
+      // tenant-scope-ignore: `key` is globally unique; the presence check must also see soft-deleted rows or the create below would violate it.
+      if (await prisma.model.findUnique({ where: { key } })) continue;
+      await prisma.model.create({
+        data: {
+          capabilities: VIDEO_OPERATIONS.filter((operation) =>
+            model.operations.includes(operation),
+          ),
+          category: 'video',
+          cost: 0,
+          endpoint: model.id,
+          isActive: true,
+          isPublic: false,
+          key,
+          label: `${model.name} · Voyager`,
+          provider: 'voyager',
+        },
+      });
+      written++;
+    }
+    return written;
+  },
+);

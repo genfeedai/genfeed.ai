@@ -1,6 +1,7 @@
 import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
 import type { VoyagerService } from '@api/services/integrations/voyager/voyager.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { ByokProvider } from '@genfeedai/contracts';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -106,5 +107,29 @@ describe('VoyagerOrgModelsService', () => {
     await service.enableForKey(ORG, 'org-key');
 
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing for a key of another provider', async () => {
+    const { service, update } = fixture(
+      { disabledModelKeys: [], enabledModelKeys: [] },
+      ['seedance-2.0'],
+    );
+
+    await service.onKeySaved(ORG, ByokProvider.OPENAI, 'sk-test');
+    await service.onKeyRemoved(ORG, ByokProvider.OPENAI);
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('acts on a Voyager key save and removal', async () => {
+    const { service, update } = fixture(
+      { disabledModelKeys: [], enabledModelKeys: [] },
+      ['seedance-2.0'],
+    );
+
+    await service.onKeySaved(ORG, ByokProvider.VOYAGER, 'org-key');
+    await service.onKeyRemoved(ORG, ByokProvider.VOYAGER);
+
+    expect(update).toHaveBeenCalledTimes(2);
   });
 });

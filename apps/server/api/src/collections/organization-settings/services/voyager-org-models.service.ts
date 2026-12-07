@@ -1,8 +1,10 @@
 import { VoyagerService } from '@api/services/integrations/voyager/voyager.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { ByokProvider } from '@genfeedai/contracts';
 import { applyOrgModelToggle } from '@genfeedai/helpers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { platformTenantProof } from '@libs/prisma/platform-scope';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 /**
@@ -11,6 +13,7 @@ import { Injectable } from '@nestjs/common';
  * platform rows that no organization sees by default (`isPublic: false`), so
  * the only per-organization write is the opt-in list in its settings.
  */
+@Traced()
 @Injectable()
 export class VoyagerOrgModelsService {
   private readonly context = 'VoyagerOrgModelsService';
@@ -20,6 +23,25 @@ export class VoyagerOrgModelsService {
     private readonly voyager: VoyagerService,
     private readonly logger: LoggerService,
   ) {}
+
+  /** Called after any BYOK key is saved; only a Voyager key changes the model list. */
+  async onKeySaved(
+    organizationId: string,
+    provider: ByokProvider,
+    apiKey: string,
+  ): Promise<void> {
+    if (provider === ByokProvider.VOYAGER)
+      await this.enableForKey(organizationId, apiKey);
+  }
+
+  /** Called after any BYOK key is removed; only a Voyager key changes the model list. */
+  async onKeyRemoved(
+    organizationId: string,
+    provider: ByokProvider,
+  ): Promise<void> {
+    if (provider === ByokProvider.VOYAGER)
+      await this.disableAll(organizationId);
+  }
 
   /** Opts in the models the key's plan can run; every other Voyager model stays off. */
   async enableForKey(organizationId: string, apiKey: string): Promise<void> {

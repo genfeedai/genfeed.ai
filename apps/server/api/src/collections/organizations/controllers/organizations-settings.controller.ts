@@ -465,12 +465,11 @@ export class OrganizationsSettingsController {
       trimmedApiKey,
       body.apiSecret?.trim(),
     );
-    if (provider === ByokProvider.VOYAGER) {
-      await this.voyagerOrgModels.enableForKey(
-        resolvedOrganizationId,
-        trimmedApiKey,
-      );
-    }
+    await this.voyagerOrgModels.onKeySaved(
+      resolvedOrganizationId,
+      provider,
+      trimmedApiKey,
+    );
     await this.invalidateBootstrapSnapshots(resolvedOrganizationId);
 
     return { isSuccess: true };
@@ -492,9 +491,7 @@ export class OrganizationsSettingsController {
       organizationId,
     );
     await this.byokService.removeKey(resolvedOrganizationId, provider);
-    if (provider === ByokProvider.VOYAGER) {
-      await this.voyagerOrgModels.disableAll(resolvedOrganizationId);
-    }
+    await this.voyagerOrgModels.onKeyRemoved(resolvedOrganizationId, provider);
     await this.invalidateBootstrapSnapshots(resolvedOrganizationId);
 
     return { isSuccess: true };

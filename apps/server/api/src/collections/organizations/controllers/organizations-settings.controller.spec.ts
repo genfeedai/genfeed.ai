@@ -131,8 +131,8 @@ describe('OrganizationsSettingsController', () => {
   };
 
   const mockVoyagerOrgModels = {
-    disableAll: vi.fn().mockResolvedValue(undefined),
-    enableForKey: vi.fn().mockResolvedValue(undefined),
+    onKeyRemoved: vi.fn().mockResolvedValue(undefined),
+    onKeySaved: vi.fn().mockResolvedValue(undefined),
   };
 
   const mockWebhookDispatchService = {
@@ -1038,15 +1038,16 @@ describe('OrganizationsSettingsController', () => {
       await expectOnlyOrganizationASnapshotDropped();
     });
 
-    it('opts the organization into its Voyager models when it saves a Voyager key, and out when it removes it', async () => {
+    it('tells the Voyager model opt-in about every saved and removed key', async () => {
       await controller.saveByokProviderKey(
         memberRequest(organizationA),
         organizationA,
         ByokProvider.VOYAGER,
         { apiKey: ' vy-test ' },
       );
-      expect(mockVoyagerOrgModels.enableForKey).toHaveBeenCalledWith(
+      expect(mockVoyagerOrgModels.onKeySaved).toHaveBeenCalledWith(
         organizationA,
+        ByokProvider.VOYAGER,
         'vy-test',
       );
 
@@ -1055,27 +1056,10 @@ describe('OrganizationsSettingsController', () => {
         organizationA,
         ByokProvider.VOYAGER,
       );
-      expect(mockVoyagerOrgModels.disableAll).toHaveBeenCalledWith(
+      expect(mockVoyagerOrgModels.onKeyRemoved).toHaveBeenCalledWith(
         organizationA,
+        ByokProvider.VOYAGER,
       );
-    });
-
-    it('leaves model opt-ins alone for other providers', async () => {
-      mockVoyagerOrgModels.enableForKey.mockClear();
-      mockVoyagerOrgModels.disableAll.mockClear();
-      await controller.saveByokProviderKey(
-        memberRequest(organizationA),
-        organizationA,
-        ByokProvider.OPENAI,
-        { apiKey: 'sk-test' },
-      );
-      await controller.removeByokProviderKey(
-        memberRequest(organizationA),
-        organizationA,
-        ByokProvider.OPENAI,
-      );
-      expect(mockVoyagerOrgModels.enableForKey).not.toHaveBeenCalled();
-      expect(mockVoyagerOrgModels.disableAll).not.toHaveBeenCalled();
     });
 
     it('drops the snapshot after recording a webhook test delivery', async () => {
