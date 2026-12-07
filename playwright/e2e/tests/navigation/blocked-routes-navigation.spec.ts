@@ -47,11 +47,6 @@ const ROUTES_OPENED_FROM_A_BRAND_PAGE: BlockedRouteCase[] = [
     name: 'an automation library type',
   },
   {
-    destination: brandRoute(APP_ROUTES.CONNECTORS.AGENTS),
-    href: brandRoute(APP_ROUTES.CONNECTORS.ROOT),
-    name: 'the bare Connectors address',
-  },
-  {
     href: brandRoute('/platforms/twitter'),
     name: 'a platform home',
   },

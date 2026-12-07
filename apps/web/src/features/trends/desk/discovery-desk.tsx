@@ -22,6 +22,7 @@ import { Button } from '@ui/primitives/button';
 import { LayoutGrid, TableProperties, TrendingUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useReducer, useState } from 'react';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
 import ResearchScanButton from '@/features/research/scans/ResearchScanButton';
@@ -117,7 +118,8 @@ function SignalDesk() {
   const translateDesk = useTranslations('common.trends.desk');
   const brandId = useBrandId();
   const [isFollowOpen, setIsFollowOpen] = useState(false);
-  const { brandSlug, href, orgHref, activeHref } = useOrgUrl();
+  const { brandSlug, href, orgHref } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const surface = useOptionalResearchWorkSurface();
   const [search, setSearch] = useResearchQueryState();
   const [view, setView] = useResearchSearchParamState<
@@ -332,7 +334,7 @@ function SignalDesk() {
   });
 
   const publishingHref = brandSlug
-    ? activeHref(APP_ROUTES.CONNECTORS.SOCIALS)
+    ? connectorsHref('socials')
     : orgHref(APP_ROUTES.SETTINGS.BRANDS);
   const sourceHealthHref = href(APP_ROUTES.DISCOVERY.TRENDS);
 

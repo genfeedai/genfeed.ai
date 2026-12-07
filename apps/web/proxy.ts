@@ -8,7 +8,6 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   hasCompletedBrandOnboardingStep,
-  isBrandOnlyConnectorsPath,
   isBrandOnlySettingsPath,
   isExpertAccountType,
   isPersonalSettingsPath,
@@ -819,18 +818,6 @@ async function resolveCanonicalProtectedPath(
     return { cookieValue, path: `/${slugs.orgSlug}/~${canonicalPath}` };
   }
 
-  // Connectors sections are per organization, except Socials: a brand's own
-  // accounts have no org-level page, so send them to the active brand's copy,
-  // or to the org brand selector when no brand resolves.
-  if (isBrandOnlyConnectorsPath(canonicalPath)) {
-    return {
-      cookieValue,
-      path: slugs.brandSlug
-        ? `/${slugs.orgSlug}/${slugs.brandSlug}${canonicalPath}`
-        : `/${slugs.orgSlug}/~${APP_ROUTES.SETTINGS.BRANDS}`,
-    };
-  }
-
   if (!slugs.brandSlug) {
     return {
       cookieValue,
@@ -1463,7 +1450,7 @@ export const config = {
     },
     {
       source:
-        '/(analytics|agent|library|automation|overview|publishing|discovery|playground|storyboard|turbo|motion|clipper|editor|workspace|settings|connectors)(.*)',
+        '/(analytics|agent|library|automation|overview|publishing|discovery|playground|storyboard|turbo|motion|clipper|editor|workspace|settings)(.*)',
       has: [{ type: 'header', key: 'next-router-prefetch' }],
     },
     '/(api|trpc)(.*)',

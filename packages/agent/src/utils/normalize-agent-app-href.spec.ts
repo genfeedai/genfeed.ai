@@ -75,8 +75,11 @@ describe('normalizeAgentAppHref', () => {
         orgSlug: 'acme',
       }),
     ).toBe('/acme/~/settings/brands?platform=x');
-    expect(normalizeAgentAppHref('/connectors/api-keys', scope)).toBe(
-      '/acme/~/connectors/api-keys',
+    expect(normalizeAgentAppHref('/agent?connectors=api-keys', scope)).toBe(
+      '/acme/~/agent?connectors=api-keys',
+    );
+    expect(normalizeAgentAppHref('/agent?connectors=socials', scope)).toBe(
+      '/acme/launch/agent?connectors=socials',
     );
     expect(normalizeAgentAppHref('/settings/subscription', scope)).toBe(
       '/acme/~/settings/subscription',

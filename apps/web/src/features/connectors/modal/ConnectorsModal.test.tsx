@@ -142,6 +142,17 @@ describe('ConnectorsModal', () => {
     expect(screen.getByRole('button', { name: 'Agents' })).toBeInTheDocument();
   });
 
+  it('opens a Socials link on Agents when no brand is in scope', () => {
+    scope.brandSlug = '';
+    modal.section = 'socials';
+    render(<ConnectorsModal />);
+
+    expect(screen.getByRole('button', { name: 'Agents' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
   it("puts a section's controls on the title row of the dialog header when it has no search", () => {
     render(<ConnectorsModal />);
 

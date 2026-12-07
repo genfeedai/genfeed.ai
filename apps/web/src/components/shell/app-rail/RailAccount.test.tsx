@@ -33,6 +33,7 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
       orgScope.brandSlug
         ? `/${orgScope.orgSlug}/${orgScope.brandSlug}${href}`
         : `/${orgScope.orgSlug}/~${href}`,
+    brandSlug: orgScope.brandSlug,
     orgHref: (href: string) => `/${orgScope.orgSlug}/~${href}`,
     orgSlug: orgScope.orgSlug,
   }),

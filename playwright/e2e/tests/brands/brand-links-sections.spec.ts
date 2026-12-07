@@ -1,3 +1,4 @@
+import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
   mockBrandWithMedia,
@@ -21,7 +22,7 @@ test.describe('Brand profile, socials and links', () => {
   test('connects accounts from the Socials page header', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/connectors/socials');
+    const route = brandPath(getConnectorsLandingPath('socials'));
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -34,7 +35,9 @@ test.describe('Brand profile, socials and links', () => {
         .first(),
     ).toBeVisible({ timeout: 30000 });
     await expect(
-      authenticatedPage.getByRole('link', { name: 'Socials' }),
+      authenticatedPage
+        .getByTestId('connectors-modal')
+        .getByRole('button', { name: 'Socials' }),
     ).toBeVisible();
   });
 

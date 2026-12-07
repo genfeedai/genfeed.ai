@@ -5,7 +5,10 @@ import CurrentBadge, {
 } from '@app/(onboarding)/onboarding/components/current-badge';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import { ButtonSize, ButtonVariant, CardVariant } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import type { OnboardingAccessMode } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -206,7 +209,7 @@ export default function SummaryContent() {
 
     setPendingMode('byok');
     await persistAccessMode('byok');
-    push(APP_ROUTES.CONNECTORS.API_KEYS);
+    push(getConnectorsLandingPath('api-keys'));
   };
 
   const handleContinueSelfHosted = async () => {
@@ -338,7 +341,7 @@ export default function SummaryContent() {
                 <CurrentBadge />
               ) : null}
               <Link
-                href={APP_ROUTES.CONNECTORS.API_KEYS}
+                href={getConnectorsLandingPath('api-keys')}
                 onClick={(event) => {
                   void handleByokClick(event);
                 }}

@@ -8,6 +8,10 @@ import AnalyticsOverview from '@/features/analytics/overview/analytics-overview'
 import type { UseLeaderboardsReturn } from '@/hooks/data/analytics/use-leaderboards/use-leaderboards';
 import type { TopPostData } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -498,7 +502,7 @@ describe('AnalyticsOverview', () => {
         basePath="/admin/customers"
       />,
     );
-    expect(markup).toContain('/acme/~/connectors/providers');
+    expect(markup).toContain('?connectors=providers');
     expect(markup).not.toContain('/acme/brand/settings/profile');
     expect(markup).not.toContain('/acme/brand-x/publishing');
     expect(markup).toContain('href="/publishing');
@@ -511,7 +515,7 @@ describe('AnalyticsOverview', () => {
     const markup = renderOverview();
     mockRoute.brandSlug = 'brand-x';
     expect(markup).toContain('/acme/~/settings/brands');
-    expect(markup).not.toContain('/acme/~/connectors/providers');
+    expect(markup).not.toContain('?connectors=providers');
   });
 
   it('renders warming-up messaging when setup exists but performance is still sparse', () => {
@@ -533,7 +537,7 @@ describe('AnalyticsOverview', () => {
     expect(markup).toContain('Manage connections');
     expect(markup).toContain('/acme/brand-x/publishing');
     expect(markup).toContain('/acme/brand/settings/profile');
-    expect(markup).not.toContain('/connectors/api-keys');
+    expect(markup).not.toContain('?connectors=api-keys');
     expect(markup).not.toContain('Data is starting to come through');
     expect(markup).not.toContain('Coverage so far');
     expect(markup).not.toContain('Setup progress');

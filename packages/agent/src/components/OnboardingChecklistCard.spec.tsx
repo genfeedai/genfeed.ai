@@ -13,7 +13,7 @@ function makeAction(): AgentUiActionOf<'onboarding_checklist_card'> {
         rewardCredits: 25,
       },
       {
-        ctaHref: '/connectors/api-keys',
+        ctaHref: '/agent?connectors=api-keys',
         ctaLabel: 'Add keys',
         id: 'providers',
         isCompleted: false,

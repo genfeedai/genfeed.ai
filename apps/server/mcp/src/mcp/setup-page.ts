@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
 import type { McpResourceIdentifierResolution } from '@genfeedai/contracts/interfaces';
 import {
   CONNECT_CLIENTS,
@@ -41,7 +42,7 @@ const DEFAULT_DOCS_URL = 'https://docs.genfeed.ai';
 const DEFAULT_WEBSITE_URL = 'https://genfeed.ai';
 const DEFAULT_MCP_URL = 'https://mcp.genfeed.ai/mcp';
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
-const CONNECT_GENFEED_PATH = '/connectors';
+const CONNECT_GENFEED_PATH = getConnectorsLandingPath('agents');
 const DOCS_GUIDE_PATH = '/api-reference/mcp';
 const SETUP_PAGE_TITLE = 'Genfeed MCP Server — connect any AI agent';
 const SETUP_PAGE_DESCRIPTION =

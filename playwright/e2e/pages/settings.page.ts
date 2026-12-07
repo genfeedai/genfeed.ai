@@ -1,4 +1,7 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { orgPath, orgSettingsRoute } from '../utils/app-chrome';
@@ -116,7 +119,7 @@ export class SettingsPage {
   }
 
   async goToApiKeys(): Promise<void> {
-    await this.open(orgPath(APP_ROUTES.CONNECTORS.API_KEYS));
+    await this.open(orgPath(getConnectorsLandingPath('api-keys')));
   }
 
   /**

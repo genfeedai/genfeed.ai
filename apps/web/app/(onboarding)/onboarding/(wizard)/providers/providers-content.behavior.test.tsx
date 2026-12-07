@@ -289,7 +289,7 @@ describe('ProvidersContent behavior', () => {
       );
     });
 
-    expect(pushMock).toHaveBeenCalledWith('/connectors/api-keys');
+    expect(pushMock).toHaveBeenCalledWith('/agent?connectors=api-keys');
     expect(handleStepCompleteMock).toHaveBeenCalledWith('providers');
   });
 
