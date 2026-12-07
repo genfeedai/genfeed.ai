@@ -3,7 +3,7 @@ import { buildGenfeedOrganizationJsonLd } from '@data/organization-jsonld';
 import type { PlanTier } from '@genfeedai/pricing';
 import { PAYG_MIN_PURCHASE_USD, websitePlans } from '@genfeedai/pricing';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
-import { buildDoneForYouJsonLd } from '@web-components/landing/service-offering-jsonld';
+import { buildDoneWithYouJsonLd } from '@web-components/landing/service-offering-jsonld';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
 import { getPricingCopy } from '@website-src/i18n/copy/pricing';
 import {
@@ -72,7 +72,7 @@ export function buildPricingJsonLd(
   return {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
-    about: buildDoneForYouJsonLd(),
+    about: buildDoneWithYouJsonLd(),
     description: copy.jsonLd.description,
     inLanguage: locale,
     mainEntity: {

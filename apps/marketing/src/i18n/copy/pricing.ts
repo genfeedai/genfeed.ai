@@ -64,7 +64,7 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
   return {
     apiRateFree: FREE_API_RATE_LIMIT,
     apiRateScale: SCALE_API_RATE_LIMIT,
-    dfyMonthlyPrice: serviceOffering.startingMonthlyPrice,
+    doneWithYouMonthlyPrice: serviceOffering.startingMonthlyPrice,
     fmt: (value) => number.format(value),
     imageMaxCredits: IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits,
     imageMinCredits: IMAGE_CREDIT_COSTS.image1kTo2k.minCredits,

@@ -17,7 +17,7 @@ export interface PricingTokens {
   usd: (value: number) => string;
   apiRateFree: number;
   apiRateScale: number;
-  dfyMonthlyPrice: number;
+  doneWithYouMonthlyPrice: number;
   imageMaxCredits: number;
   imageMinCredits: number;
   /** The Pro launch promotion, or null once it is retired. */
@@ -55,7 +55,6 @@ export interface PricingCompareLabels {
   byok: string;
   credits: string;
   inbox: string;
-  madeForYou: string;
   playTrends: string;
   postsPerDay: string;
   quality: string;
@@ -98,7 +97,6 @@ export interface PricingRelatedLink {
 /** Every word of /pricing that is not a number, in one language. */
 export interface PricingPageCopy {
   compare: {
-    columnLabel: string;
     featureHeader: string;
     included: string;
     labels: PricingCompareLabels;
@@ -112,7 +110,7 @@ export interface PricingPageCopy {
     signUp: string;
     title: string;
   };
-  doneForYou: {
+  doneWithYou: {
     cta: string;
     includes: readonly string[];
     name: string;
@@ -148,7 +146,7 @@ export interface PricingPageCopy {
     paygName: string;
     perMonth: string;
     topUpFrom: string;
-    weRunIt: string;
+    retainer: string;
   };
   title: string;
 }

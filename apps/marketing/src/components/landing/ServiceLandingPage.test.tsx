@@ -59,7 +59,7 @@ vi.mock('@web-components/landing/BookingSection', () => ({
 describe('ServiceLandingPage', () => {
   it.each(
     LANDING_SLUGS.filter(
-      (slug) => slug !== 'done-for-you' && !AGENT_LANDING_SLUGS.includes(slug),
+      (slug) => slug !== 'done-with-you' && !AGENT_LANDING_SLUGS.includes(slug),
     ),
   )(
     'offers self-serve first and a call on /%s, in the hero and the closing CTA',
@@ -89,15 +89,16 @@ describe('ServiceLandingPage', () => {
     },
   );
 
-  it('puts the call first on /done-for-you and closes with a booking link', () => {
-    render(<ServiceLandingPage slug="done-for-you" />);
+  it('offers only a booked call on /done-with-you, with no self-serve button, and closes with a booking link', () => {
+    render(<ServiceLandingPage slug="done-with-you" />);
 
     const heroLinks = within(screen.getByRole('main'))
       .getAllByRole('link')
       .map((link) => link.textContent?.trim())
       .filter((label) => label === 'Book a call' || label === 'Start creating');
 
-    expect(heroLinks.slice(0, 2)).toEqual(['Book a call', 'Start creating']);
+    expect(heroLinks[0]).toBe('Book a call');
+    expect(heroLinks).not.toContain('Start creating');
     for (const link of screen.getAllByRole('link', { name: 'Book a call' })) {
       expect(link).toHaveAttribute('href', 'https://example.com/book');
     }
@@ -105,8 +106,8 @@ describe('ServiceLandingPage', () => {
   });
 
   it('shows the monthly retainer in the service hero and leads the header with a call', () => {
-    render(<ServiceLandingPage slug="done-for-you" />);
-    expect(screen.getAllByText('From $2,500/month').length).toBeGreaterThan(0);
+    render(<ServiceLandingPage slug="done-with-you" />);
+    expect(screen.getAllByText('From $999/month').length).toBeGreaterThan(0);
     const header = within(screen.getByRole('banner'));
     expect(header.getByRole('link', { name: 'Book a call' })).toHaveAttribute(
       'href',
@@ -115,11 +116,11 @@ describe('ServiceLandingPage', () => {
     expect(
       screen.getByRole('heading', { name: 'What does pricing look like?' })
         .parentElement,
-    ).toHaveTextContent('From $2,500/month');
+    ).toHaveTextContent('From $999/month');
   });
 
   it('carries what /services used to: smaller scopes and the focused pages', () => {
-    render(<ServiceLandingPage slug="done-for-you" />);
+    render(<ServiceLandingPage slug="done-with-you" />);
 
     expect(
       screen.getByRole('heading', { name: 'Setup and training' }),

@@ -5,21 +5,21 @@ import {
   type ServiceLandingConfig,
   serviceLandingConfigBySlug,
 } from '@web-components/landing/service-landings.data';
-import { buildDoneForYouJsonLd } from '@web-components/landing/service-offering-jsonld';
+import { buildDoneWithYouJsonLd } from '@web-components/landing/service-offering-jsonld';
 
 const config = serviceLandingConfigBySlug[
-  'done-for-you'
+  'done-with-you'
 ] as ServiceLandingConfig;
 
 export const metadata = createServiceLandingMetadata(config);
 
-export default function DoneForYouPage() {
+export default function DoneWithYouPage() {
   return (
     <>
       <script type="application/ld+json">
-        {stringifyJsonLd(buildDoneForYouJsonLd())}
+        {stringifyJsonLd(buildDoneWithYouJsonLd())}
       </script>
-      <ServiceLandingPage slug="done-for-you" />
+      <ServiceLandingPage slug="done-with-you" />
     </>
   );
 }

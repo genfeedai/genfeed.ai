@@ -191,7 +191,7 @@ const KEY_FACTS = [
   },
   {
     label: 'Pricing',
-    value: `${PLAN_COPY.payg.nameWithPrice}, ${PLAN_COPY.pro.nameWithPrice}, ${PLAN_COPY.scale.nameWithPrice}, ${PLAN_COPY.enterprise.name} (from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month). Credits cost $0.01 each on ${PLAN_COPY.payg.name} and less on subscriptions.`,
+    value: `${PLAN_COPY.payg.nameWithPrice}, ${PLAN_COPY.pro.nameWithPrice}, ${PLAN_COPY.scale.nameWithPrice}, ${serviceOffering.name} (from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month). Credits cost $0.01 each on ${PLAN_COPY.payg.name} and less on subscriptions.`,
   },
   {
     label: 'Contract terms',
@@ -256,7 +256,7 @@ const KEY_FACTS = [
   },
 ] as const;
 
-const ENTERPRISE_PRICE = `${PLAN_COPY.enterprise.name} is from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month`;
+const SERVICE_PRICE = `${serviceOffering.name} is from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month`;
 
 const FAQ_ITEMS = [
   {
@@ -269,7 +269,7 @@ const FAQ_ITEMS = [
     question: 'Is Genfeed really open source?',
   },
   {
-    answer: `There is no free tier on the cloud: you try it on your brand, then pay when you publish. ${PLAN_COPY.payg.name} is pay per output, at one cent per credit. ${PLAN_COPY.pro.name} is ${PLAN_COPY.pro.monthlyPrice}, ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice}, and ${ENTERPRISE_PRICE}.`,
+    answer: `There is no free tier on the cloud: you try it on your brand, then pay when you publish. ${PLAN_COPY.payg.name} is pay per output, at one cent per credit. ${PLAN_COPY.pro.name} is ${PLAN_COPY.pro.monthlyPrice}, ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice}, and ${SERVICE_PRICE}.`,
     question: 'How much does Genfeed cost?',
   },
   {

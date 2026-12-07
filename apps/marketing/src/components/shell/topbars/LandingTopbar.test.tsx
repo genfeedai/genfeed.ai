@@ -55,14 +55,14 @@ describe('LandingTopbar', () => {
       <LandingTopbar
         ctaHref="/sign-up"
         ctaLabel="Start free"
-        secondaryCtaHref="/done-for-you#book"
+        secondaryCtaHref="/done-with-you#book"
         secondaryCtaLabel="Book a call"
       />,
     );
 
     expect(screen.getByRole('link', { name: 'Book a call' })).toHaveAttribute(
       'href',
-      '/done-for-you#book',
+      '/done-with-you#book',
     );
     expect(screen.getByRole('link', { name: 'Start free' })).toHaveAttribute(
       'href',
