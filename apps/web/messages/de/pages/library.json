@@ -318,43 +318,6 @@
     "moreVersions": "+{count} weitere",
     "viewMoreVersions": "Weitere Versionen anzeigen"
   },
-  "prompts": {
-    "clearFilters": "Filter zurücksetzen",
-    "detailsFor": "Details zu {title}",
-    "dialog": {
-      "cancel": "Abbrechen",
-      "description": "Füllen Sie die Werte aus. Der Prompt öffnet sich im Playground und ist bereit zum Generieren.",
-      "open": "Im Playground öffnen"
-    },
-    "details": {
-      "catalog": "Genfeed-Katalog",
-      "makes": "Erzeugt",
-      "prompt": "Prompt",
-      "source": "Quelle",
-      "values": "Werte"
-    },
-    "empty": "Kein Prompt passt zu diesen Filtern.",
-    "exampleAlt": "Beispiel für {title}",
-    "filters": {
-      "anything": "Alles",
-      "makes": "Erzeugt"
-    },
-    "kind": {
-      "image": "Bild-Prompt",
-      "imageEdit": "Bildbearbeitungs-Prompt",
-      "prompt": "Prompt",
-      "video": "Video-Prompt"
-    },
-    "makes": {
-      "image": "Bild",
-      "imageEdit": "Bildbearbeitung",
-      "video": "Video"
-    },
-    "searchLabel": "Prompts suchen",
-    "searchPlaceholder": "Suchen",
-    "title": "Prompts",
-    "use": "Verwenden"
-  },
   "references": {
     "title": "Referenzen",
     "elements": {

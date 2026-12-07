@@ -362,5 +362,35 @@
   },
   "audioReference": "Audio reference",
   "audioReferenceUnsupported": "Choose an audio-reference model, attach at most three audio clips, and include an image or video.",
-  "referenceMentionNotice": "Attached but not mentioned: {tokens}. They will still be included."
+  "referenceMentionNotice": "Attached but not mentioned: {tokens}. They will still be included.",
+  "promptGallery": {
+    "back": "All prompts",
+    "clearFilters": "Clear filters",
+    "copied": "Copied",
+    "copy": "Copy prompt",
+    "detailsFor": "Details for {title}",
+    "empty": "No prompts match these filters.",
+    "exampleAlt": "{title} example",
+    "filters": {
+      "anything": "Anything",
+      "makes": "Makes"
+    },
+    "kind": {
+      "image": "Image prompt",
+      "imageEdit": "Image edit prompt",
+      "prompt": "Prompt",
+      "video": "Video prompt"
+    },
+    "makes": {
+      "image": "Image",
+      "imageEdit": "Image edit",
+      "video": "Video"
+    },
+    "prompt": "Prompt",
+    "searchLabel": "Search prompts",
+    "searchPlaceholder": "Search",
+    "title": "Prompt gallery",
+    "use": "Use",
+    "useInPromptBar": "Use in prompt bar"
+  }
 }

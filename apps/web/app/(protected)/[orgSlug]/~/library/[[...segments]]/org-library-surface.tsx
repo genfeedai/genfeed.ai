@@ -13,7 +13,6 @@ import { Suspense } from 'react';
 import IngredientsList from '@/features/ingredients/list/ingredients-list';
 import LibraryBrowser from '@/features/library/browser/library-browser';
 import LibraryOverview from '@/features/library/overview/library-overview';
-import LibraryPromptsPage from '@/features/library/prompts/library-prompts-page';
 import VoiceStudio from '@/features/voice-studio/voice-studio';
 import type { OrgRootAppEntryPageProps } from '@/props/layout/org-root-app-page.props';
 
@@ -72,15 +71,6 @@ export default async function OrgLibrarySurface({
     return (
       <Suspense fallback={null}>
         <LibraryCharactersPage scope={PageScope.ORGANIZATION} />
-      </Suspense>
-    );
-  }
-
-  // The prompt gallery is the catalog, not brand data, so it needs no brand.
-  if (segments[0] === 'prompts' && segments.length === 1) {
-    return (
-      <Suspense fallback={null}>
-        <LibraryPromptsPage />
       </Suspense>
     );
   }

@@ -362,5 +362,35 @@
   },
   "audioReference": "Audioreferenz",
   "audioReferenceUnsupported": "Wählen Sie ein Modell mit Audioreferenz, hängen Sie höchstens drei Audioclips an und fügen Sie ein Bild oder Video hinzu.",
-  "referenceMentionNotice": "Angehängt, aber nicht erwähnt: {tokens}. Sie werden trotzdem einbezogen."
+  "referenceMentionNotice": "Angehängt, aber nicht erwähnt: {tokens}. Sie werden trotzdem einbezogen.",
+  "promptGallery": {
+    "back": "Alle Prompts",
+    "clearFilters": "Filter zurücksetzen",
+    "copied": "Kopiert",
+    "copy": "Prompt kopieren",
+    "detailsFor": "Details zu {title}",
+    "empty": "Kein Prompt passt zu diesen Filtern.",
+    "exampleAlt": "Beispiel für {title}",
+    "filters": {
+      "anything": "Alles",
+      "makes": "Erzeugt"
+    },
+    "kind": {
+      "image": "Bild-Prompt",
+      "imageEdit": "Bildbearbeitungs-Prompt",
+      "prompt": "Prompt",
+      "video": "Video-Prompt"
+    },
+    "makes": {
+      "image": "Bild",
+      "imageEdit": "Bildbearbeitung",
+      "video": "Video"
+    },
+    "prompt": "Prompt",
+    "searchLabel": "Prompts suchen",
+    "searchPlaceholder": "Suchen",
+    "title": "Prompt-Galerie",
+    "use": "Verwenden",
+    "useInPromptBar": "In der Prompt-Leiste verwenden"
+  }
 }

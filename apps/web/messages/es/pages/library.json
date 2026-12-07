@@ -318,43 +318,6 @@
     "moreVersions": "+{count} más",
     "viewMoreVersions": "Ver más versiones"
   },
-  "prompts": {
-    "clearFilters": "Quitar filtros",
-    "detailsFor": "Detalles de {title}",
-    "dialog": {
-      "cancel": "Cancelar",
-      "description": "Rellena los valores. El prompt se abre en el Playground, listo para generar.",
-      "open": "Abrir en el Playground"
-    },
-    "details": {
-      "catalog": "Catálogo de Genfeed",
-      "makes": "Genera",
-      "prompt": "Prompt",
-      "source": "Fuente",
-      "values": "Valores"
-    },
-    "empty": "Ningún prompt coincide con estos filtros.",
-    "exampleAlt": "Ejemplo de {title}",
-    "filters": {
-      "anything": "Cualquiera",
-      "makes": "Genera"
-    },
-    "kind": {
-      "image": "Prompt de imagen",
-      "imageEdit": "Prompt de edición de imagen",
-      "prompt": "Prompt",
-      "video": "Prompt de vídeo"
-    },
-    "makes": {
-      "image": "Imagen",
-      "imageEdit": "Edición de imagen",
-      "video": "Vídeo"
-    },
-    "searchLabel": "Buscar prompts",
-    "searchPlaceholder": "Buscar",
-    "title": "Prompts",
-    "use": "Usar"
-  },
   "references": {
     "title": "Referencias",
     "elements": {

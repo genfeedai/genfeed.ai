@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { RouterPriority } from '@genfeedai/contracts';
+import { ModalEnum, RouterPriority } from '@genfeedai/contracts';
+import {
+  closeModal,
+  isModalOpen,
+} from '@genfeedai/helpers/ui/modal/modal.helper';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GenerationSetupSectionChips from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupSectionChips';
 import type { GenerationSetupSectionChipsProps } from '@/features/studio/props/generation-setup.props';
 
@@ -79,15 +83,21 @@ describe('GenerationSetupSectionChips', () => {
     ).toHaveTextContent('1:1');
     expect(screen.queryByRole('button', { name: 'Configure Look' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Configure Presets' }));
-    const presetsPanel = screen.getByRole('dialog', { name: 'Presets' });
-    expect(presetsPanel).toBeInTheDocument();
-    // A panel opened from a chip has no back button: the chip is the way in.
-    expect(screen.queryByRole('button', { name: 'Back to setup' })).toBeNull();
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: 'Configure Presets' }),
+      {
+        key: 'Enter',
+      },
+    );
+    expect(
+      screen.getByRole('menu', { name: 'Configure Presets' }),
+    ).toBeInTheDocument();
 
     // Opening another chip closes the one that was open.
     fireEvent.keyDown(outputChip, { key: 'Enter' });
-    expect(screen.queryByRole('dialog', { name: 'Presets' })).toBeNull();
+    expect(
+      screen.queryByRole('menu', { name: 'Configure Presets' }),
+    ).toBeNull();
     expect(screen.getByRole('slider', { name: 'Outputs' })).toBeInTheDocument();
   });
 
@@ -153,18 +163,193 @@ describe('GenerationSetupSectionChips', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers Reset to defaults at the top of the Presets panel', () => {
-    const onResetAll = vi.fn();
-    render(
-      <GenerationSetupSectionChips
-        {...props}
-        onResetAll={onResetAll}
-        showPresets
-      />,
-    );
+  describe('Presets menu', () => {
+    const systemPresets = [
+      {
+        aspectRatio: '21:9',
+        coverUrl:
+          'https://cdn.genfeed.ai/assets/cards/presets/studio-banner.webp',
+        id: 'cpresetbuiltinstudiobanner',
+        label: 'Banner',
+      },
+      { id: 'cpresetbuiltinstudioeditretouch', label: 'Retouch' },
+    ];
+    const savedLook = { id: 'look-1', label: 'Product teaser' };
+    const openPresets = () =>
+      fireEvent.keyDown(
+        screen.getByRole('button', { name: 'Configure Presets' }),
+        { key: 'Enter' },
+      );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Configure Presets' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
-    expect(onResetAll).toHaveBeenCalledTimes(1);
+    afterEach(() => closeModal(ModalEnum.PROMPT_GALLERY));
+
+    it('lists the built-in presets with the ratio each sets, and applies one on pick', () => {
+      const onApplySystemPreset = vi.fn();
+      render(
+        <GenerationSetupSectionChips
+          {...props}
+          onApplySystemPreset={onApplySystemPreset}
+          showPresets
+          systemPresets={systemPresets}
+        />,
+      );
+
+      openPresets();
+      const banner = screen.getByRole('menuitem', {
+        name: 'Apply preset Banner',
+      });
+      expect(banner).toHaveTextContent('21:9');
+      expect(
+        screen.getByRole('menuitem', { name: 'Apply preset Retouch' }),
+      ).not.toHaveTextContent(':');
+
+      fireEvent.click(banner);
+      expect(onApplySystemPreset).toHaveBeenCalledWith(
+        'cpresetbuiltinstudiobanner',
+      );
+      expect(
+        screen.queryByRole('menu', { name: 'Configure Presets' }),
+      ).toBeNull();
+    });
+
+    it('shows the picked preset on the chip', () => {
+      render(
+        <GenerationSetupSectionChips
+          {...props}
+          setup={{
+            ...props.setup,
+            presetId: 'cpresetbuiltinstudiobanner',
+          }}
+          showPresets
+          systemPresets={systemPresets}
+        />,
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'Configure Presets' }),
+      ).toHaveTextContent('Banner');
+    });
+
+    it('applies and deletes a saved preset, under its own heading', () => {
+      const onApplyPreset = vi.fn();
+      const onDeletePreset = vi.fn();
+      render(
+        <GenerationSetupSectionChips
+          {...props}
+          onApplyPreset={onApplyPreset}
+          onDeletePreset={onDeletePreset}
+          presets={[savedLook as never]}
+          showPresets
+          systemPresets={systemPresets}
+        />,
+      );
+
+      openPresets();
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Delete preset Product teaser' }),
+      );
+      expect(onDeletePreset).toHaveBeenCalledWith('look-1');
+      expect(onApplyPreset).not.toHaveBeenCalled();
+
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Apply preset Product teaser' }),
+      );
+      expect(onApplyPreset).toHaveBeenCalledWith(savedLook);
+    });
+
+    it('saves the current setup under a typed name and closes the menu', () => {
+      const onSavePreset = vi.fn();
+      render(
+        <GenerationSetupSectionChips
+          {...props}
+          onSavePreset={onSavePreset}
+          showPresets
+          systemPresets={systemPresets}
+        />,
+      );
+
+      openPresets();
+      fireEvent.change(screen.getByPlaceholderText('Save as preset…'), {
+        target: { value: '  My banner ' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(onSavePreset).toHaveBeenCalledWith('My banner');
+      expect(
+        screen.queryByRole('menu', { name: 'Configure Presets' }),
+      ).toBeNull();
+    });
+
+    it('opens the prompt gallery from the menu header', () => {
+      render(
+        <GenerationSetupSectionChips
+          {...props}
+          showPresets
+          systemPresets={systemPresets}
+        />,
+      );
+
+      openPresets();
+      expect(isModalOpen(ModalEnum.PROMPT_GALLERY)).toBe(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Prompt gallery' }));
+
+      expect(isModalOpen(ModalEnum.PROMPT_GALLERY)).toBe(true);
+      expect(
+        screen.queryByRole('menu', { name: 'Configure Presets' }),
+      ).toBeNull();
+    });
+
+    it('offers Unpin preset only while one is pinned', () => {
+      const onClearPreset = vi.fn();
+      const { rerender } = render(
+        <GenerationSetupSectionChips
+          {...props}
+          onClearPreset={onClearPreset}
+          showPresets
+          systemPresets={systemPresets}
+        />,
+      );
+      openPresets();
+      expect(
+        screen.queryByRole('menuitem', { name: 'Unpin preset' }),
+      ).toBeNull();
+      fireEvent.keyDown(
+        screen.getByRole('menu', { name: 'Configure Presets' }),
+        {
+          key: 'Escape',
+        },
+      );
+
+      rerender(
+        <GenerationSetupSectionChips
+          {...props}
+          onClearPreset={onClearPreset}
+          setup={{ ...props.setup, presetId: 'cpresetbuiltinstudiobanner' }}
+          showPresets
+          systemPresets={systemPresets}
+        />,
+      );
+      openPresets();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Unpin preset' }));
+      expect(onClearPreset).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers Reset to defaults in the menu', () => {
+      const onResetAll = vi.fn();
+      render(
+        <GenerationSetupSectionChips
+          {...props}
+          onResetAll={onResetAll}
+          showPresets
+        />,
+      );
+
+      openPresets();
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Reset to defaults' }),
+      );
+      expect(onResetAll).toHaveBeenCalledTimes(1);
+    });
   });
 });

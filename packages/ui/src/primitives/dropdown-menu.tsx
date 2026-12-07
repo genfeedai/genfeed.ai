@@ -253,7 +253,7 @@ function DropdownMenuLabel({
     <DropdownMenuPrimitive.Label
       ref={ref}
       className={cn(
-        'px-3 py-1.5 text-2xs font-semibold uppercase tracking-label text-muted-foreground',
+        'mx-1 px-3 py-1.5 text-2xs font-semibold uppercase tracking-label text-muted-foreground',
         inset && 'pl-8',
         className,
       )}

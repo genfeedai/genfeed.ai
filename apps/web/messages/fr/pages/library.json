@@ -318,43 +318,6 @@
     "moreVersions": "+{count} de plus",
     "viewMoreVersions": "Voir plus de versions"
   },
-  "prompts": {
-    "clearFilters": "Effacer les filtres",
-    "detailsFor": "Détails de {title}",
-    "dialog": {
-      "cancel": "Annuler",
-      "description": "Renseignez les valeurs. Le prompt s’ouvre dans le Playground, prêt à générer.",
-      "open": "Ouvrir dans le Playground"
-    },
-    "details": {
-      "catalog": "Catalogue Genfeed",
-      "makes": "Produit",
-      "prompt": "Prompt",
-      "source": "Source",
-      "values": "Valeurs"
-    },
-    "empty": "Aucun prompt ne correspond à ces filtres.",
-    "exampleAlt": "Exemple de {title}",
-    "filters": {
-      "anything": "Tout",
-      "makes": "Produit"
-    },
-    "kind": {
-      "image": "Prompt d’image",
-      "imageEdit": "Prompt de retouche d’image",
-      "prompt": "Prompt",
-      "video": "Prompt vidéo"
-    },
-    "makes": {
-      "image": "Image",
-      "imageEdit": "Retouche d’image",
-      "video": "Vidéo"
-    },
-    "searchLabel": "Rechercher des prompts",
-    "searchPlaceholder": "Rechercher",
-    "title": "Prompts",
-    "use": "Utiliser"
-  },
   "references": {
     "title": "Références",
     "elements": {

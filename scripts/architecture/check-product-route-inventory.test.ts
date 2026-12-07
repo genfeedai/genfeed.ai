@@ -248,12 +248,13 @@ describe('runCheckProductRouteInventory', () => {
     // assets, the org-scoped copies of personal settings went, settings
     // models and admin ingredients take `?type=`. Brand Socials and Links
     // became their own settings pages. The creator posts page joined the
-    // website routes.
+    // website routes. The Library's Prompts page left with the prompt gallery,
+    // which opens from the Playground's Presets menu.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 248,
-      protectedRouteCount: 271,
+      protectedPageCount: 247,
+      protectedRouteCount: 270,
       publicRouteCount: 133,
       websitePublicRouteCount: 108,
     });
