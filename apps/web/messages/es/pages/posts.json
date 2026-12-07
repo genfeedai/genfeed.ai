@@ -144,6 +144,16 @@
       "title": "Título",
       "enterPostTitle": "Introduce el título de la publicación",
       "viewsCount": "{count, plural, one {# visualización} other {# visualizaciones}}"
+    },
+    "platformEdit": {
+      "ariaLabel": "Editar en la red",
+      "title": "Editar en {platform}",
+      "hint": "El cambio se envía primero a la red. Genfeed guarda el mismo texto cuando la red lo acepta.",
+      "edit": "Editar publicación",
+      "titleLabel": "Título",
+      "textLabel": "Texto de la publicación",
+      "save": "Actualizar en {platform}",
+      "cancel": "Cancelar"
     }
   },
   "list": {
