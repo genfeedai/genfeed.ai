@@ -2,13 +2,15 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { CreateIntegrationDto } from '@api/endpoints/integrations/dto/create-integration.dto';
 import { UpdateIntegrationDto } from '@api/endpoints/integrations/dto/update-integration.dto';
 import { IntegrationsService } from '@api/endpoints/integrations/integrations.service';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { OrgIntegrationSerializer } from '@genfeedai/serializers';
 import {
   Body,
@@ -22,15 +24,18 @@ import {
   Patch,
   Post,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 
 @Controller('organizations/:organizationId/integrations')
 @RequiredScopes(ApiKeyScope.ADMIN)
+@UseGuards(RolesGuard)
 export class OrganizationsIntegrationsController {
   constructor(private readonly integrationsService: IntegrationsService) {}
 
   @Post()
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Req() request: Request,
@@ -84,6 +89,7 @@ export class OrganizationsIntegrationsController {
   }
 
   @Patch(':id')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   async update(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -104,6 +110,7 @@ export class OrganizationsIntegrationsController {
   }
 
   @Delete(':id')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
     @CurrentUser() user: User,
