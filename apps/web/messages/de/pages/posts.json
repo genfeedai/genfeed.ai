@@ -68,6 +68,7 @@
     "needsYou": {
       "failedAction": "Veröffentlichung wiederholen",
       "failedDescription": "Die Veröffentlichung dieses Beitrags ist fehlgeschlagen.",
+      "failedTargetDescription": "Die Veröffentlichung auf {platform} ist fehlgeschlagen.",
       "overdueAction": "Jetzt veröffentlichen",
       "overdueDescription": "Die geplante Zeit ist verstrichen.",
       "pendingReviewAction": "Prüfen",
