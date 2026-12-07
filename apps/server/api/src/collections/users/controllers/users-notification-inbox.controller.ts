@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -25,6 +26,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+@AnyMemberWrite()
 @Controller('users/me/notification-inbox')
 @UseGuards(RolesGuard)
 export class UsersNotificationInboxController {

@@ -6,6 +6,7 @@ import { ValidateTwitterUsernameDto } from '@api/collections/monitored-accounts/
 import type { MonitoredAccountDocument } from '@api/collections/monitored-accounts/schemas/monitored-account.schema';
 import { MonitoredAccountsService } from '@api/collections/monitored-accounts/services/monitored-accounts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -119,6 +120,7 @@ export class MonitoredAccountsController extends BaseCRUDController<
   /**
    * Validate a Twitter username and fetch user details
    */
+  @AnyMemberWrite()
   @Post('validate')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.OK)

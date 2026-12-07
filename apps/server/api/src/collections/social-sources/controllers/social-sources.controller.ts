@@ -10,6 +10,7 @@ import { SocialSourceHistoryImportService } from '@api/collections/social-source
 import { SocialSourcesService } from '@api/collections/social-sources/services/social-sources.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -55,6 +56,7 @@ export class SocialSourcesController {
     return this.socialSourcesService.getFeed(context, query);
   }
 
+  @AnyMemberWrite()
   @Post('validate')
   @RequiredScopes(...API_KEY_BRAND_EDIT_SCOPES)
   @HttpCode(HttpStatus.OK)
