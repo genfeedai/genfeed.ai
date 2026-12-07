@@ -47,6 +47,7 @@ import {
   createOpenApiBuilderOptions,
 } from '@api/helpers/utils/openapi/openapi-document.util';
 import { maybeEmitOpenApiDocument } from '@api/helpers/utils/openapi/openapi-emit.util';
+import { classifyApiSecurityEvent } from '@api/helpers/wide-event/classify-api-security-event.util';
 import { describeApiRequest } from '@api/helpers/wide-event/describe-api-request.util';
 import { TimeoutInterceptor } from '@api/interceptors/timeout.interceptor';
 import { buildApiCorsOptionsDelegate } from '@api/oauth/oauth-cors.util';
@@ -209,6 +210,7 @@ async function main() {
     // enrichWideEvent; it is emitted once when the response finishes.
     app.use(
       createWideEventMiddleware({
+        classifySecurityEvent: classifyApiSecurityEvent,
         describeRequest: describeApiRequest,
         identity: resolveServiceIdentity('api'),
         redactPath: redactEmailTrackingUrl,

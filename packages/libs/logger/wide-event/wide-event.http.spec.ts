@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enrichWideEvent, recordWideEventError } from './wide-event.context';
 import { createWideEventMiddleware } from './wide-event.http';
 import type { WideEventRecord } from './wide-event.interface';
+import { markSecurityEvent } from './wide-event.security';
 
 const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
 const PARENT_SPAN_ID = '00f067aa0ba902b7';
@@ -44,6 +45,16 @@ describe('createWideEventMiddleware', () => {
         sink: { wideEvent: (event) => events.push(event) },
       }),
     );
+    app.get('/v1/denied', (_req, res) => {
+      res.status(403).json({ error: 'denied' });
+    });
+    app.get('/v1/unauthorized', (_req, res) => {
+      res.status(401).json({ error: 'unauthorized' });
+    });
+    app.get('/v1/blocked', (_req, res) => {
+      markSecurityEvent('outbound_destination_blocked');
+      res.status(400).json({ error: 'blocked' });
+    });
     app.get('/v1/health', (_req, res) => {
       res.json({ status: 'ok' });
     });
@@ -102,6 +113,28 @@ describe('createWideEventMiddleware', () => {
       version: '1.2.3',
     });
     expect(response.headers.get('x-request-id')).toBe(events[0]?.request_id);
+  });
+
+  it('records the client address and names a failed auth or access check as a security event', async () => {
+    await request('/v1/unauthorized');
+    await request('/v1/denied');
+    await request('/v1/posts/p-1');
+
+    expect(events[0]).toMatchObject({
+      client_ip: expect.stringMatching(/127\.0\.0\.1$/),
+      security_event: 'auth_failed',
+    });
+    expect(events[1]).toMatchObject({ security_event: 'access_denied' });
+    expect(events[2]?.security_event).toBeUndefined();
+  });
+
+  it('keeps a security event that code named more precisely than its status', async () => {
+    await request('/v1/blocked');
+
+    expect(events[0]).toMatchObject({
+      security_event: 'outbound_destination_blocked',
+      status_code: 400,
+    });
   });
 
   it('never records query strings, which can carry tokens', async () => {

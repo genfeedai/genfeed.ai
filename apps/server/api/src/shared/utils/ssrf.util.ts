@@ -1,3 +1,4 @@
+import { markSecurityEvent } from '@libs/logger/wide-event/wide-event.security';
 import { BadRequestException } from '@nestjs/common';
 
 const IPV4_PATTERN = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
@@ -27,6 +28,15 @@ const BLOCKED_HOSTNAMES = new Set([
  * Mastodon instance discovery, ...). Extracted from MastodonService.
  */
 export function assertHostNotPrivate(hostname: string): void {
+  try {
+    assertHostIsPublic(hostname);
+  } catch (error) {
+    markSecurityEvent('outbound_destination_blocked');
+    throw error;
+  }
+}
+
+function assertHostIsPublic(hostname: string): void {
   const lowerHost = hostname.toLowerCase();
 
   if (BLOCKED_HOSTNAMES.has(lowerHost)) {
