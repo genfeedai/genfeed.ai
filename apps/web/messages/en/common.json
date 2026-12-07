@@ -1578,7 +1578,17 @@
     "layoutFocus": "Focus",
     "layoutStudio": "Studio",
     "orchestrator": "Orchestrator",
-    "showThreads": "Show threads"
+    "showThreads": "Show threads",
+    "start": {
+      "modeAgent": "Agent",
+      "modeLabel": "How to create",
+      "modeQuickCreate": "Quick create",
+      "runTechnique": "Run the \"{name}\" technique for my brand.",
+      "startHere": "Start here",
+      "techniqueKind": "Technique",
+      "techniques": "Techniques",
+      "title": "What do you want to make?"
+    }
   },
   "agentOutput": {
     "agent": "Agent",

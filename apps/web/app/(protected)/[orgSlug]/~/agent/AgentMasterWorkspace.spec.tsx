@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   },
   pathname: '/acme/moonrise/agent',
   push: vi.fn(),
+  user: { isOnboardingCompleted: true } as {
+    isOnboardingCompleted?: boolean;
+  } | null,
 }));
 
 vi.mock('@/lib/analytics', () => ({
@@ -46,6 +49,10 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     organizationId: 'org-1',
     selectedBrand: { id: 'brand-1', label: 'Moonrise', slug: 'moonrise' },
   }),
+}));
+
+vi.mock('@contexts/user/user-context/user-context', () => ({
+  useCurrentUser: () => ({ currentUser: mocks.user }),
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -103,8 +110,19 @@ vi.mock('@genfeedai/agent/components/useAgentThreadPrefetch', () => ({
 }));
 
 vi.mock('./AgentWorkspacePageShell', () => ({
-  AgentWorkspacePageShell: ({ threadId }: { threadId?: string }) => (
-    <div data-testid="agent-workspace-shell">Shell:{threadId}</div>
+  AgentWorkspacePageShell: ({
+    showStartScreen,
+    threadId,
+  }: {
+    showStartScreen?: boolean;
+    threadId?: string;
+  }) => (
+    <div
+      data-start-screen={String(Boolean(showStartScreen))}
+      data-testid="agent-workspace-shell"
+    >
+      Shell:{threadId}
+    </div>
   ),
 }));
 
@@ -155,6 +173,7 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     vi.clearAllMocks();
     mocks.host.isContextOpen = false;
     mocks.pathname = '/acme/moonrise/agent';
+    mocks.user = { isOnboardingCompleted: true };
     window.localStorage.clear();
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     useAgentChatStore.setState({ outputLayoutMode: 'studio' });
@@ -298,6 +317,35 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
       expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
         'data-active-tab',
         'brand-hub',
+      );
+    });
+
+    it('shows the start screen only in a new workspace with a brand kit', () => {
+      const { rerender } = render(<AgentMasterWorkspace openThreadId={null} />);
+      expect(screen.getByTestId('agent-workspace-shell')).toHaveAttribute(
+        'data-start-screen',
+        'true',
+      );
+
+      // Onboarding (the brand kit) is not finished yet.
+      mocks.user = { isOnboardingCompleted: false };
+      rerender(<AgentMasterWorkspace openThreadId={null} />);
+      expect(screen.getByTestId('agent-workspace-shell')).toHaveAttribute(
+        'data-start-screen',
+        'false',
+      );
+
+      // The Orchestrator has started a thread: the suggestions never return.
+      mocks.user = { isOnboardingCompleted: true };
+      useAgentChatStore.setState({
+        threads: [{ id: 'master-1' }, { id: 'thread-1' }] as ReturnType<
+          typeof useAgentChatStore.getState
+        >['threads'],
+      });
+      rerender(<AgentMasterWorkspace openThreadId={null} />);
+      expect(screen.getByTestId('agent-workspace-shell')).toHaveAttribute(
+        'data-start-screen',
+        'false',
       );
     });
 

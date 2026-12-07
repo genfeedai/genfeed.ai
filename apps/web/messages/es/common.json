@@ -2023,7 +2023,17 @@
     "layoutFocus": "Enfoque",
     "layoutStudio": "Studio",
     "orchestrator": "Orquestador",
-    "showThreads": "Mostrar hilos"
+    "showThreads": "Mostrar hilos",
+    "start": {
+      "modeAgent": "Agente",
+      "modeLabel": "Cómo crear",
+      "modeQuickCreate": "Creación rápida",
+      "runTechnique": "Ejecuta la técnica «{name}» para mi marca.",
+      "startHere": "Empieza aquí",
+      "techniqueKind": "Técnica",
+      "techniques": "Técnicas",
+      "title": "¿Qué quieres crear?"
+    }
   },
   "agentOutput": {
     "agent": "Agente",
