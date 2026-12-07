@@ -276,7 +276,7 @@ describe('BrandedPublishHoldService', () => {
   });
 
   it('vetoes an unattended approval with a visible reason and the receipt id', async () => {
-    const { service } = makeService({
+    const { policy, service } = makeService({
       receipt: { id: 'r-1', mode: 'provisional_brand', state: 'needs_review' },
     });
 
@@ -297,6 +297,13 @@ describe('BrandedPublishHoldService', () => {
       JSON.stringify((error as BrandedPublishHoldException).getResponse()),
     ).toContain('branded_receipt_held');
     expect(String((error as BrandedPublishHoldException).message)).toBeTruthy();
+    // The post carries the reason, so its page can show it to the reviewer.
+    expect(policy.recordViolations).toHaveBeenCalledWith(
+      'org-1',
+      'post-1',
+      [expect.objectContaining({ rule: 'generation_review' })],
+      undefined,
+    );
   });
 
   it('lets a human approval through without reading the receipt', async () => {

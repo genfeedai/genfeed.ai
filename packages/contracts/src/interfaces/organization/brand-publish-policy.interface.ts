@@ -61,7 +61,8 @@ export type BrandPolicyRule =
   | 'quiet_hours'
   | 'min_quality_score'
   | 'required_check'
-  | 'policy_judge_unavailable';
+  | 'policy_judge_unavailable'
+  | 'generation_review';
 
 /** One broken rule, recorded on the held draft so its reviewer sees it. */
 export interface IBrandPolicyViolation {

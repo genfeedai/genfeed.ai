@@ -49,6 +49,7 @@ export const brandPolicyRuleValues = [
   'min_quality_score',
   'required_check',
   'policy_judge_unavailable',
+  'generation_review',
 ] as const;
 
 /**

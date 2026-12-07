@@ -323,16 +323,31 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
     transaction?: Prisma.TransactionClient;
   }): Promise<void> {
     if (input.isHumanApproval) return;
-    const hold =
-      (await this.findHold(input.organizationId, input.postId)) ??
-      (input.isPolicyBound
-        ? await this.findPolicyHold(
-            input.organizationId,
-            input.postId,
-            input.transaction,
-            input.isConfirmedInConversation === true,
-          )
-        : null);
+    const receiptHold = await this.findHold(input.organizationId, input.postId);
+    // A receipt hold has no Policy rule behind it, so the reason is recorded
+    // on the post like one: the post page shows it to the reviewer.
+    if (receiptHold) {
+      await this.policy.recordViolations(
+        input.organizationId,
+        input.postId,
+        [
+          {
+            detail: HOLD_MESSAGES[receiptHold.reason],
+            rule: 'generation_review',
+          },
+        ],
+        input.transaction,
+      );
+      throw new BrandedPublishHoldException(receiptHold);
+    }
+    const hold = input.isPolicyBound
+      ? await this.findPolicyHold(
+          input.organizationId,
+          input.postId,
+          input.transaction,
+          input.isConfirmedInConversation === true,
+        )
+      : null;
     if (hold) throw new BrandedPublishHoldException(hold);
   }
 }
