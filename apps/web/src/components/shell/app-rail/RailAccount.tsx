@@ -23,12 +23,11 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
 import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
+import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
 
 const SETTINGS_PATH_PATTERN = /\/settings(?:\/|$)/;
 /** `/:org/~/apps` and `/:org/:brand/apps`, the page that lists every app. */
 const APPS_PATH_PATTERN = /^\/[^/]+\/[^/]+\/apps(?:\/|$)/;
-/** `/:org/~/connectors/*` and `/:org/:brand/connectors/*`. */
-const CONNECTORS_PATH_PATTERN = /^\/[^/]+\/[^/]+\/connectors(?:\/|$)/;
 
 function resolveDisplayName(
   fullName: string | null | undefined,
@@ -52,10 +51,12 @@ function resolveDisplayName(
 }
 
 interface RailLinkProps {
-  href: string;
+  /** A page to go to. Without it the icon is a button and `onClick` runs. */
+  href?: string;
   icon: LucideIcon;
   isActive?: boolean;
   label: string;
+  onClick?: () => void;
   testId: string;
 }
 
@@ -65,25 +66,42 @@ function RailLink({
   icon: Icon,
   isActive = false,
   label,
+  onClick,
   testId,
 }: RailLinkProps) {
+  const className = cn(
+    'inline-flex size-8 shrink-0 items-center justify-center rounded-lg transition-[background-color,color] duration-150',
+    'hover:bg-foreground/5 hover:text-foreground',
+    SHELL_CHROME_FOCUS_CLASS,
+    isActive ? 'bg-foreground/5 text-foreground' : 'text-foreground/50',
+  );
+  const icon = <Icon aria-hidden="true" className="size-4" />;
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Link
-          aria-current={isActive ? 'page' : undefined}
-          aria-label={label}
-          className={cn(
-            'inline-flex size-8 shrink-0 items-center justify-center rounded-lg transition-[background-color,color] duration-150',
-            'hover:bg-foreground/5 hover:text-foreground',
-            SHELL_CHROME_FOCUS_CLASS,
-            isActive ? 'bg-foreground/5 text-foreground' : 'text-foreground/50',
-          )}
-          data-testid={testId}
-          href={href}
-        >
-          <Icon aria-hidden="true" className="size-4" />
-        </Link>
+        {href ? (
+          <Link
+            aria-current={isActive ? 'page' : undefined}
+            aria-label={label}
+            className={className}
+            data-testid={testId}
+            href={href}
+          >
+            {icon}
+          </Link>
+        ) : (
+          <button
+            aria-label={label}
+            aria-pressed={isActive}
+            className={className}
+            data-testid={testId}
+            onClick={onClick}
+            type="button"
+          >
+            {icon}
+          </button>
+        )}
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={10}>
         {label}
@@ -106,7 +124,7 @@ export default function RailAccount() {
   const { activeHref, orgHref, orgSlug } = useOrgUrl();
   const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
   const isAppsActive = APPS_PATH_PATTERN.test(pathname ?? '');
-  const isConnectorsActive = CONNECTORS_PATH_PATTERN.test(pathname ?? '');
+  const connectors = useConnectorsModal();
   // Socials are a brand's own accounts: Connectors opens on them once a brand is
   // in scope, and on Agents at organization scope, where Socials has no page.
   const hasBrandScope =
@@ -133,14 +151,10 @@ export default function RailAccount() {
         />
       ) : null}
       <RailLink
-        href={activeHref(
-          hasBrandScope
-            ? APP_ROUTES.CONNECTORS.SOCIALS
-            : APP_ROUTES.CONNECTORS.AGENTS,
-        )}
         icon={Plug}
-        isActive={isConnectorsActive}
+        isActive={connectors.section !== null}
         label={translate('connectors')}
+        onClick={() => connectors.open(hasBrandScope ? 'socials' : 'agents')}
         testId="app-rail-connectors"
       />
       {orgSlug ? (

@@ -41,6 +41,7 @@ import {
   WorkspaceNavPanelProvider,
   WorkspaceNavPanelTarget,
 } from '@/components/workspace-shell/WorkspaceNavPanelContext';
+import ConnectorsModal from '@/features/connectors/modal/ConnectorsModal';
 import { useSettingsCommandsRegistration } from '@/features/settings/search/use-settings-commands-registration';
 import StreakNotificationsBridge from '@/features/streaks/components/StreakNotificationsBridge';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
@@ -546,6 +547,7 @@ function AppLayoutWithDynamicMenu({
         <SettingsCommandsBridge currentApp={currentApp} />
         <PageCommandsBridge>{guardedMainLayout}</PageCommandsBridge>
         <GlobalTaskComposer />
+        <ConnectorsModal />
         <LazyCommandPalette />
       </CommandPaletteProvider>
     </>
