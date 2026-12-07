@@ -459,6 +459,7 @@ async function openThreadsPanel(page: Page): Promise<void> {
   await expect(toggle).toBeVisible();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toHaveAccessibleName('Hide threads');
 }
 
 test.describe('Agent master thread and Threads panel', () => {
