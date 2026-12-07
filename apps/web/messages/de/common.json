@@ -2017,11 +2017,13 @@
   },
   "agentWorkspace": {
     "conversation": "Unterhaltung",
-    "exitFullPage": "Zurück zu Master und Threads",
+    "exitFullPage": "Zurück zum Orchestrator und zu den Threads",
+    "hideThreads": "Threads ausblenden",
     "layoutBoard": "Board",
     "layoutFocus": "Fokus",
     "layoutStudio": "Studio",
-    "master": "Master"
+    "orchestrator": "Orchestrator",
+    "showThreads": "Threads einblenden"
   },
   "agentOutput": {
     "agent": "Agent",
@@ -2040,11 +2042,11 @@
     "close": "Agent schließen",
     "description": "Chatten Sie mit dem Agenten, ohne diese Seite zu verlassen.",
     "label": "Agent",
-    "masterThread": "Master",
     "newThread": "Neuer Thread",
     "noThreads": "Noch keine Threads",
     "open": "Agent öffnen",
     "openFullPage": "Ganze Seite öffnen",
+    "orchestratorThread": "Orchestrator",
     "threadOpenFailed": "Der Thread konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
     "threads": "Threads",
     "threadsLoading": "Threads werden geladen",
@@ -2054,13 +2056,15 @@
   "agentThreads": {
     "actions": "Aktionen für {title}",
     "breadcrumb": "Speicherort des Threads",
-    "empty": "Noch keine Threads. Bitten Sie den Master, einen zu starten.",
+    "empty": "Noch keine Threads. Bitten Sie den Orchestrator, einen zu starten.",
     "filters": {
       "owner": "Inhaber",
       "ownerAll": "Alle",
       "ownerMine": "Meine",
       "ownerShared": "Mit mir geteilt"
     },
+    "gallery": "Thread-Galerie",
+    "galleryCount": "{count, plural, one {# Ausgabe} other {# Ausgaben}}",
     "groups": {
       "earlier": "Früher",
       "needsYou": "Braucht Sie",
@@ -2091,8 +2095,6 @@
     "noMessages": "Noch keine Nachrichten.",
     "nothingNeedsYou": "Nichts braucht Sie.",
     "openFull": "Ganze Seite öffnen",
-    "openOutput": "Ausgabe öffnen",
-    "outputs": "Ausgaben",
     "planDecisionFailed": "Ihre Entscheidung konnte nicht gesendet werden. Versuchen Sie es erneut.",
     "reopen": "Wieder öffnen",
     "reopenToSteer": "Öffnen Sie diesen Thread wieder, um ihn zu steuern.",

@@ -28,7 +28,8 @@ function readUrl(value: unknown): string | null {
   return url.length > 0 ? url : null;
 }
 
-function kindFromUrl(url: string): LastGeneratedAssetKind {
+/** What a generated asset is, from its URL: video or audio by extension, else an image. */
+export function kindFromUrl(url: string): LastGeneratedAssetKind {
   const path = (url.split('?')[0] ?? url).toLowerCase();
   if (VIDEO_EXTENSIONS.some((extension) => path.endsWith(extension))) {
     return 'video';

@@ -6,6 +6,7 @@ import {
   type AgentHandoffActions,
   AgentHandoffProvider,
 } from '@genfeedai/agent/components/AgentHandoffContext';
+import { AgentMediaArtifactPreview } from '@genfeedai/agent/components/AgentMediaArtifactPreview';
 import {
   AgentPlanCard,
   type AgentPlanDecision,
@@ -39,6 +40,15 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@ui/primitives/dialog';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -52,12 +62,11 @@ import {
   Ellipsis,
   Expand,
   Forward,
+  Images,
   Lock,
   TriangleAlert,
   Users,
-  Video,
 } from 'lucide-react';
-import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AgentThreadHandoffDialog from '@/components/workspace-shell/AgentThreadHandoffDialog';
@@ -127,6 +136,8 @@ export default function AgentThreadLightView({
   const decidedPlanId = decidedPlan?.id ?? null;
   const updateThread = useAgentChatStore((state) => state.updateThread);
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
+  const title = thread.title?.trim() || translate('untitled');
   const [isHandoffOpen, setIsHandoffOpen] = useState(false);
   const [handoffTo, setHandoffTo] = useState<string | null>(null);
   const canManageShares = thread.canManageShares === true;
@@ -142,9 +153,14 @@ export default function AgentThreadLightView({
     : undefined;
 
   const status = getThreadStatusMeta(thread);
-  const assets = useMemo(
-    () => collectThreadAssets(thread, messages),
-    [messages, thread],
+  const galleryAssets = useMemo(
+    () =>
+      collectThreadAssets(thread, messages).map((asset, index) => ({
+        kind: asset.kind,
+        title: `${title} ${index + 1}`,
+        url: asset.url,
+      })),
+    [messages, thread, title],
   );
   const latestPlan = useMemo(
     () =>
@@ -480,7 +496,6 @@ export default function AgentThreadLightView({
       <Lock className="size-4" />
     );
 
-  const title = thread.title?.trim() || translate('untitled');
   const toggleLabel = translate(isResolved ? 'reopen' : 'resolve');
   const onToggleResolved = isResolved ? onReopen : onResolve;
 
@@ -518,6 +533,36 @@ export default function AgentThreadLightView({
               : (status?.label ?? translate('statusIdle'))}
           </span>
         </nav>
+        {galleryAssets.length > 0 ? (
+          <Dialog onOpenChange={setIsGalleryOpen} open={isGalleryOpen}>
+            <DialogTrigger asChild>
+              <Button
+                ariaLabel={translate('gallery')}
+                data-testid="agent-thread-gallery-button"
+                icon={<Images className="size-4" />}
+                label={String(galleryAssets.length)}
+                size={ButtonSize.SM}
+                tooltip={translate('gallery')}
+                variant={ButtonVariant.GHOST}
+                withWrapper={false}
+              />
+            </DialogTrigger>
+            <DialogContent data-testid="agent-thread-gallery" size="2xl">
+              <DialogHeader>
+                <DialogTitle>{title}</DialogTitle>
+                <DialogDescription>
+                  {translate('galleryCount', { count: galleryAssets.length })}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogBody>
+                <AgentMediaArtifactPreview
+                  assets={galleryAssets}
+                  title={title}
+                />
+              </DialogBody>
+            </DialogContent>
+          </Dialog>
+        ) : null}
         {canManageShares ? (
           <>
             {isShared && participants.length > 1 ? (
@@ -670,39 +715,6 @@ export default function AgentThreadLightView({
           </div>
         </AgentHandoffProvider>
       </div>
-
-      {assets.length > 0 ? (
-        <ul
-          aria-label={translate('outputs')}
-          className="flex flex-wrap gap-2 border-t border-border p-3"
-          data-testid="agent-thread-assets"
-        >
-          {assets.map((asset) => (
-            <li key={asset.url}>
-              <a
-                aria-label={translate('openOutput')}
-                className="relative flex size-16 items-center justify-center overflow-hidden rounded-md border border-border bg-muted"
-                href={asset.url}
-                rel="noreferrer"
-                target="_blank"
-              >
-                {asset.kind === 'image' ? (
-                  <Image
-                    alt=""
-                    className="absolute inset-0 size-full object-cover"
-                    height={64}
-                    src={asset.url}
-                    unoptimized
-                    width={64}
-                  />
-                ) : (
-                  <Video aria-hidden="true" className="size-5" />
-                )}
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       {!canPrompt ? (
         <p

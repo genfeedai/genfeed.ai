@@ -1572,11 +1572,13 @@
   },
   "agentWorkspace": {
     "conversation": "Conversation",
-    "exitFullPage": "Back to master and threads",
+    "exitFullPage": "Back to the orchestrator and threads",
+    "hideThreads": "Hide threads",
     "layoutBoard": "Board",
     "layoutFocus": "Focus",
     "layoutStudio": "Studio",
-    "master": "Master"
+    "orchestrator": "Orchestrator",
+    "showThreads": "Show threads"
   },
   "agentOutput": {
     "agent": "Agent",
@@ -1595,11 +1597,11 @@
     "close": "Close agent",
     "description": "Chat with the agent without leaving this page.",
     "label": "Agent",
-    "masterThread": "Master",
     "newThread": "New thread",
     "noThreads": "No threads yet",
     "open": "Open agent",
     "openFullPage": "Open full page",
+    "orchestratorThread": "Orchestrator",
     "threadOpenFailed": "Failed to open thread. Please try again.",
     "threads": "Threads",
     "threadsLoading": "Loading threads",
@@ -1609,13 +1611,15 @@
   "agentThreads": {
     "actions": "Actions for {title}",
     "breadcrumb": "Thread location",
-    "empty": "No threads yet. Ask the master to start one.",
+    "empty": "No threads yet. Ask the orchestrator to start one.",
     "filters": {
       "owner": "Owner",
       "ownerAll": "All",
       "ownerMine": "Mine",
       "ownerShared": "Shared with me"
     },
+    "gallery": "Thread gallery",
+    "galleryCount": "{count, plural, one {# output} other {# outputs}}",
     "groups": {
       "earlier": "Earlier",
       "needsYou": "Needs you",
@@ -1646,8 +1650,6 @@
     "noMessages": "No messages yet.",
     "nothingNeedsYou": "Nothing needs you.",
     "openFull": "Open full page",
-    "openOutput": "Open output",
-    "outputs": "Outputs",
     "planDecisionFailed": "Could not send your decision. Try again.",
     "reopen": "Reopen",
     "reopenToSteer": "Reopen this thread to steer it.",
