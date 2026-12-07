@@ -788,8 +788,11 @@ describe('OnboardingCreditGrantsService', () => {
           metadata: { emailKey: 'mailbox-key', ipKey: 'ip-key' },
         });
         for (const call of grants.mock.calls.slice(1)) {
-          expect(call[0].options.metadata).not.toHaveProperty('emailKey');
-          expect(call[0].options.metadata).not.toHaveProperty('ipKey');
+          const { metadata } = call[0].options as {
+            metadata?: Record<string, unknown>;
+          };
+          expect(metadata).not.toHaveProperty('emailKey');
+          expect(metadata).not.toHaveProperty('ipKey');
         }
       });
     });
