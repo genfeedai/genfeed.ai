@@ -1,11 +1,16 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import {
   CreateBatchHookRemixDto,
   CreateHookRemixDto,
 } from '@api/endpoints/v1/hook-remix/dto/create-hook-remix.dto';
 import { HookRemixController } from '@api/endpoints/v1/hook-remix/hook-remix.controller';
 import { HookRemixService } from '@api/endpoints/v1/hook-remix/hook-remix.service';
-import { HookRemixCreditsGuard } from '@api/endpoints/v1/hook-remix/hook-remix-credits.guard';
+import {
+  HOOK_REMIX_CREDITS_PER_VIDEO,
+  HookRemixCreditsGuard,
+} from '@api/endpoints/v1/hook-remix/hook-remix-credits.guard';
+import type { CreditsGuardRequest } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -34,6 +39,7 @@ describe('HookRemixController', () => {
     createHookRemix: ReturnType<typeof vi.fn>;
     getJob: ReturnType<typeof vi.fn>;
   };
+  let creditsUtils: { releaseReservation: ReturnType<typeof vi.fn> };
   let logger: {
     error: ReturnType<typeof vi.fn>;
     log: ReturnType<typeof vi.fn>;
@@ -47,17 +53,28 @@ describe('HookRemixController', () => {
     userId: userId,
   } as unknown as User;
 
+  const request = (videos = 1) =>
+    ({
+      creditsConfig: {
+        amount: videos * HOOK_REMIX_CREDITS_PER_VIDEO,
+        description: 'Hook remix',
+        reservationId: 'hold-1',
+      },
+    }) as unknown as CreditsGuardRequest;
+
   beforeEach(async () => {
     hookRemixService = {
       createBatchHookRemix: vi.fn(),
       createHookRemix: vi.fn(),
       getJob: vi.fn(),
     };
+    creditsUtils = { releaseReservation: vi.fn().mockResolvedValue(undefined) };
     logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [HookRemixController],
       providers: [
+        { provide: CreditsUtilsService, useValue: creditsUtils },
         { provide: HookRemixService, useValue: hookRemixService },
         { provide: LoggerService, useValue: logger },
       ],
@@ -163,10 +180,14 @@ describe('HookRemixController', () => {
     } as unknown as CreateBatchHookRemixDto;
 
     it('should call service.createBatchHookRemix with batchDto, userId, orgId', async () => {
-      const serviceResult = [{ jobId: 'job_1' }, { jobId: 'job_2' }];
+      const serviceResult = { queued: 2, total: 2 };
       hookRemixService.createBatchHookRemix.mockResolvedValue(serviceResult);
 
-      const result = await controller.createBatchHookRemix(batchDto, mockUser);
+      const result = await controller.createBatchHookRemix(
+        batchDto,
+        mockUser,
+        request(),
+      );
 
       expect(hookRemixService.createBatchHookRemix).toHaveBeenCalledWith(
         batchDto,
@@ -176,13 +197,46 @@ describe('HookRemixController', () => {
       expect(result).toEqual(serviceResult);
     });
 
+    it('should keep the whole hold when every job queued', async () => {
+      hookRemixService.createBatchHookRemix.mockResolvedValue({
+        queued: 2,
+        total: 2,
+      });
+      const req = request(2);
+
+      await controller.createBatchHookRemix(batchDto, mockUser, req);
+
+      expect(creditsUtils.releaseReservation).not.toHaveBeenCalled();
+      expect(req.creditsConfig).toMatchObject({
+        amount: 2 * HOOK_REMIX_CREDITS_PER_VIDEO,
+        reservationId: 'hold-1',
+      });
+    });
+
+    it('should charge only the queued jobs when part of the batch failed', async () => {
+      hookRemixService.createBatchHookRemix.mockResolvedValue({
+        queued: 1,
+        total: 2,
+      });
+      const req = request(2);
+
+      await controller.createBatchHookRemix(batchDto, mockUser, req);
+
+      expect(creditsUtils.releaseReservation).toHaveBeenCalledWith({
+        organizationId: orgId,
+        reservationId: 'hold-1',
+      });
+      expect(req.creditsConfig?.amount).toBe(HOOK_REMIX_CREDITS_PER_VIDEO);
+      expect(req.creditsConfig?.reservationId).toBeUndefined();
+    });
+
     it('should rethrow HttpException as-is', async () => {
       hookRemixService.createBatchHookRemix.mockRejectedValue(
         new HttpException('Too many requests', HttpStatus.TOO_MANY_REQUESTS),
       );
 
       await expect(
-        controller.createBatchHookRemix(batchDto, mockUser),
+        controller.createBatchHookRemix(batchDto, mockUser, request()),
       ).rejects.toThrow(HttpException);
     });
 
@@ -192,7 +246,7 @@ describe('HookRemixController', () => {
       );
 
       await expect(
-        controller.createBatchHookRemix(batchDto, mockUser),
+        controller.createBatchHookRemix(batchDto, mockUser, request()),
       ).rejects.toThrow(HttpException);
       expect(logger.error).toHaveBeenCalled();
     });
@@ -205,9 +259,9 @@ describe('HookRemixController', () => {
       const job = { jobId, progress: 50, status: 'running' };
       hookRemixService.getJob.mockResolvedValue(job);
 
-      const result = await controller.getJob(jobId);
+      const result = await controller.getJob(jobId, mockUser);
 
-      expect(hookRemixService.getJob).toHaveBeenCalledWith(jobId);
+      expect(hookRemixService.getJob).toHaveBeenCalledWith(jobId, orgId);
       expect(result).toEqual(job);
     });
 
@@ -216,23 +270,27 @@ describe('HookRemixController', () => {
         new HttpException('Not found', HttpStatus.NOT_FOUND),
       );
 
-      await expect(controller.getJob(jobId)).rejects.toThrow(HttpException);
+      await expect(controller.getJob(jobId, mockUser)).rejects.toThrow(
+        HttpException,
+      );
     });
 
     it('should wrap unexpected errors as HttpException via ErrorResponse.handle', async () => {
       hookRemixService.getJob.mockRejectedValue(new Error('Job exploded'));
 
-      await expect(controller.getJob(jobId)).rejects.toThrow(HttpException);
+      await expect(controller.getJob(jobId, mockUser)).rejects.toThrow(
+        HttpException,
+      );
       expect(logger.error).toHaveBeenCalled();
     });
 
     it('should call service exactly once with the provided jobId', async () => {
       hookRemixService.getJob.mockResolvedValue({ status: 'done' });
 
-      await controller.getJob(jobId);
+      await controller.getJob(jobId, mockUser);
 
       expect(hookRemixService.getJob).toHaveBeenCalledOnce();
-      expect(hookRemixService.getJob).toHaveBeenCalledWith(jobId);
+      expect(hookRemixService.getJob).toHaveBeenCalledWith(jobId, orgId);
     });
   });
 });
