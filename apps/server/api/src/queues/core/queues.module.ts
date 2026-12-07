@@ -16,6 +16,7 @@ import { QueueDiagnosticsController } from '@api/queues/core/queue-diagnostics.c
 import { HeygenPollQueueService } from '@api/queues/heygen-poll/heygen-poll-queue.service';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import { WorkspaceTaskWorkflowQueueService } from '@api/services/task-orchestration/workspace-task-workflow-queue.service';
 import {
   AGENT_TURN_QUEUE,
@@ -25,6 +26,7 @@ import {
   PLATFORM_SYSTEM_WORKFLOW_QUEUE,
   REPLICATE_POLL_QUEUE,
   SCHEDULED_PUBLISH_QUEUE,
+  VOYAGER_POLL_QUEUE,
   WORKFLOW_BACKGROUND_QUEUE,
   WORKFLOW_EXECUTION_QUEUE,
 } from '@genfeedai/contracts/queue';
@@ -43,6 +45,7 @@ import { Module } from '@nestjs/common';
   exports: [
     HeygenPollQueueService,
     HiggsFieldPollQueueService,
+    VoyagerPollQueueService,
     ReplicatePollQueueService,
     ScheduledPostWorkflowQueueService,
     QueueService,
@@ -147,6 +150,15 @@ import { Module } from '@nestjs/common';
         },
         name: HIGGSFIELD_POLL_QUEUE,
       },
+      {
+        defaultJobOptions: {
+          attempts: 2,
+          backoff: { delay: 5000, type: 'exponential' },
+          removeOnComplete: 100,
+          removeOnFail: 50,
+        },
+        name: VOYAGER_POLL_QUEUE,
+      },
     ),
   ],
   controllers: [QueueDiagnosticsController],
@@ -155,6 +167,7 @@ import { Module } from '@nestjs/common';
     WorkspaceTaskWorkflowQueueService,
     HeygenPollQueueService,
     HiggsFieldPollQueueService,
+    VoyagerPollQueueService,
     ReplicatePollQueueService,
     ScheduledPostWorkflowQueueService,
     WorkflowExecutionQueueService,

@@ -1,4 +1,3 @@
-import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VoyagerService } from './voyager.service';
 
@@ -21,16 +20,7 @@ function jobBody(
 }
 
 function fixture() {
-  const polling = {
-    poll: vi.fn().mockImplementation(async (read, done) => {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const value = await read();
-        if (done(value)) return { value };
-      }
-      throw new Error('not terminal');
-    }),
-  };
-  return new VoyagerService(polling as unknown as PollUntilService);
+  return new VoyagerService();
 }
 
 const request = {
@@ -47,7 +37,7 @@ describe('VoyagerService', () => {
     const queued = vi.fn();
 
     await expect(
-      fixture().runJob(request, {
+      fixture().submitJob(request, {
         apiKey: 'org-key',
         idempotencyKey: 'gen-1',
         onQueued: queued,
@@ -71,40 +61,17 @@ describe('VoyagerService', () => {
     });
   });
 
-  it('long-polls a queued job until it succeeds, without a second create', async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(jobBody('queued'))
-      .mockResolvedValueOnce(jobBody('running'))
-      .mockResolvedValueOnce(jobBody('succeeded'));
+  it('returns the job id without waiting when the job outlives the create request', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(jobBody('running'));
     vi.stubGlobal('fetch', fetch);
+    const queued = vi.fn();
 
     await expect(
-      fixture().runJob(request, { apiKey: 'org-key' }),
-    ).resolves.toMatchObject({ outputUrl: OUTPUT });
+      fixture().submitJob(request, { apiKey: 'org-key', onQueued: queued }),
+    ).resolves.toEqual({ jobId: 'job_1' });
 
-    expect(fetch.mock.calls.map(([, init]) => init.method ?? 'GET')).toEqual([
-      'POST',
-      'GET',
-      'GET',
-    ]);
-    expect(fetch.mock.calls[1][0]).toBe(
-      'https://api.voyager.so/v1/jobs/job_1?wait=25',
-    );
-  });
-
-  it('keeps waiting through a transient read failure instead of losing the job', async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(jobBody('queued'))
-      .mockResolvedValueOnce(new Response('{}', { status: 503 }))
-      .mockResolvedValueOnce(jobBody('succeeded'));
-    vi.stubGlobal('fetch', fetch);
-
-    await expect(
-      fixture().runJob(request, { apiKey: 'org-key' }),
-    ).resolves.toMatchObject({ outputUrl: OUTPUT });
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(queued).toHaveBeenCalledWith('job_1');
   });
 
   it('refuses a content_policy failure as a client error', async () => {
@@ -118,7 +85,7 @@ describe('VoyagerService', () => {
     );
 
     await expect(
-      fixture().runJob(request, { apiKey: 'org-key' }),
+      fixture().submitJob(request, { apiKey: 'org-key' }),
     ).rejects.toMatchObject({ status: 422 });
   });
 
@@ -129,7 +96,7 @@ describe('VoyagerService', () => {
     );
 
     await expect(
-      fixture().runJob(request, { apiKey: 'secret-org-key' }),
+      fixture().submitJob(request, { apiKey: 'secret-org-key' }),
     ).rejects.toThrow('Voyager rejected the organization API key');
   });
 
@@ -148,7 +115,7 @@ describe('VoyagerService', () => {
     );
 
     await expect(
-      fixture().runJob(request, { apiKey: 'org-key' }),
+      fixture().submitJob(request, { apiKey: 'org-key' }),
     ).rejects.toThrow('no https output URL');
   });
 });
@@ -195,6 +162,72 @@ describe('VoyagerService.listAvailableModelIds', () => {
 
     await expect(fixture().listAvailableModelIds('bad')).rejects.toThrow(
       'Voyager rejected the organization API key',
+    );
+  });
+});
+
+describe('VoyagerService.readJob', () => {
+  it('reads a finished job as completed with its https output', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(jobBody('succeeded'));
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(fixture().readJob('job_1', 'org-key')).resolves.toEqual({
+      outputUrl: OUTPUT,
+      state: 'completed',
+    });
+    expect(fetch.mock.calls[0][0]).toBe('https://api.voyager.so/v1/jobs/job_1');
+    expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer org-key');
+  });
+
+  it('reads queued and running jobs as pending', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jobBody('queued'))
+        .mockResolvedValueOnce(jobBody('running')),
+    );
+
+    await expect(fixture().readJob('job_1', 'k')).resolves.toEqual({
+      state: 'pending',
+    });
+    await expect(fixture().readJob('job_1', 'k')).resolves.toEqual({
+      state: 'pending',
+    });
+  });
+
+  it('keeps a job pending through a transient read failure instead of losing it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(new Response('{}', { status: 503 })),
+    );
+
+    await expect(fixture().readJob('job_1', 'k')).resolves.toEqual({
+      state: 'pending',
+    });
+  });
+
+  it("reads a failed job with Voyager's reason", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        jobBody('failed', {
+          error: { code: 'content_policy', message: 'declined' },
+        }),
+      ),
+    );
+
+    await expect(fixture().readJob('job_1', 'k')).resolves.toEqual({
+      reason: 'declined',
+      state: 'failed',
+    });
+  });
+
+  it('refuses a read that returns a different job', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jobBody('succeeded')));
+
+    await expect(fixture().readJob('job_2', 'k')).rejects.toThrow(
+      'different job',
     );
   });
 });

@@ -190,7 +190,9 @@ describe('VideoGenerationService', () => {
       new KieVideoGenerationProviderAdapter({
         generateVideo: vi.fn(),
       } as never),
-      new VoyagerVideoGenerationProviderAdapter({ runJob: vi.fn() } as never),
+      new VoyagerVideoGenerationProviderAdapter({
+        submitJob: vi.fn(),
+      } as never),
     );
     const metadataService = { patch: vi.fn().mockResolvedValue(undefined) };
     const videosService = {
@@ -320,6 +322,7 @@ describe('VideoGenerationService', () => {
         open: vi.fn().mockResolvedValue(undefined),
         recordAccepted: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { schedule: vi.fn() } as never,
       { schedule: vi.fn() } as never,
     );
     const completionService = new VideoGenerationCompletionService(

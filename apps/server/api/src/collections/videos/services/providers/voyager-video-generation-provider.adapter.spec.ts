@@ -23,24 +23,24 @@ describe('VoyagerVideoGenerationProviderAdapter', () => {
   });
 
   it('refuses to run without the org key, before any request', async () => {
-    const runJob = vi.fn();
+    const submitJob = vi.fn();
     const adapter = new VoyagerVideoGenerationProviderAdapter({
-      runJob,
+      submitJob,
     } as never);
 
     await expect(adapter.generate(params())).rejects.toThrow(
       'your own Voyager API key',
     );
-    expect(runJob).not.toHaveBeenCalled();
+    expect(submitJob).not.toHaveBeenCalled();
   });
 
   it('runs text-to-video on the org key and returns the remote output', async () => {
-    const runJob = vi.fn().mockResolvedValue({
+    const submitJob = vi.fn().mockResolvedValue({
       jobId: 'job_1',
       outputUrl: 'https://f.example/o.mp4',
     });
     const adapter = new VoyagerVideoGenerationProviderAdapter({
-      runJob,
+      submitJob,
     } as never);
     const queued = vi.fn().mockResolvedValue(undefined);
 
@@ -58,7 +58,7 @@ describe('VoyagerVideoGenerationProviderAdapter', () => {
       provider: 'voyager',
     });
 
-    const [request, options] = runJob.mock.calls[0];
+    const [request, options] = submitJob.mock.calls[0];
     expect(request).toEqual({
       input: { duration_seconds: 5, prompt: 'A sunrise', resolution: '720p' },
       model: 'seedance-2-0',
@@ -73,12 +73,12 @@ describe('VoyagerVideoGenerationProviderAdapter', () => {
   });
 
   it('switches to image-to-video when a start image is given', async () => {
-    const runJob = vi.fn().mockResolvedValue({
+    const submitJob = vi.fn().mockResolvedValue({
       jobId: 'job_1',
       outputUrl: 'https://f.example/o.mp4',
     });
     const adapter = new VoyagerVideoGenerationProviderAdapter({
-      runJob,
+      submitJob,
     } as never);
 
     await adapter.generate(
@@ -88,9 +88,24 @@ describe('VoyagerVideoGenerationProviderAdapter', () => {
       }),
     );
 
-    expect(runJob.mock.calls[0][0]).toMatchObject({
+    expect(submitJob.mock.calls[0][0]).toMatchObject({
       input: { image: 'https://f.example/i.png' },
       operation: 'image-to-video',
+    });
+  });
+
+  it('hands a job that outlived the create request to the poll queue by its job id', async () => {
+    const submitJob = vi.fn().mockResolvedValue({ jobId: 'job_9' });
+    const adapter = new VoyagerVideoGenerationProviderAdapter({
+      submitJob,
+    } as never);
+
+    await expect(
+      adapter.generate(params({ apiKeyOverride: 'org-key' })),
+    ).resolves.toEqual({
+      completion: 'polling',
+      externalId: 'job_9',
+      provider: 'voyager',
     });
   });
 });

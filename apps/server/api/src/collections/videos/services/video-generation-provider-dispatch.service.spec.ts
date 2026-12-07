@@ -40,7 +40,7 @@ describe('VideoGenerationProviderDispatchService', () => {
     new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
     new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
     new KieVideoGenerationProviderAdapter({ generateVideo: vi.fn() } as never),
-    new VoyagerVideoGenerationProviderAdapter({ runJob: vi.fn() } as never),
+    new VoyagerVideoGenerationProviderAdapter({ submitJob: vi.fn() } as never),
   );
 
   const buildParams = (
