@@ -42,6 +42,13 @@ describe('resolveImageGenerationProvider', () => {
     ).toBeNull();
   });
 
+  it('sends a routed Fliq offer of a fal model to the Fliq adapter', () => {
+    expect(resolveImageGenerationProvider('fal-ai/seedream-5.5', 'fliq')).toBe(
+      'fliq',
+    );
+    expect(resolveImageGenerationProvider('fal-ai/seedream-5.5')).toBe('fal');
+  });
+
   it('returns null for keys no image adapter dispatches', () => {
     expect(resolveImageGenerationProvider('not a model key')).toBeNull();
     expect(resolveImageGenerationProvider('')).toBeNull();

@@ -66,6 +66,9 @@ export async function findModelProviderOfferQuote(
         'replicate',
         'fal',
         ...(model.category === 'video' ? ['kie'] : []),
+        ...(model.category === 'video' || model.category === 'image'
+          ? ['fliq']
+          : []),
       ].includes(source.provider) ||
       !offer.isActive ||
       disabled.has(source.provider) ||

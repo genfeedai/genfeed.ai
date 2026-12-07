@@ -32,12 +32,15 @@ const PLATFORMS = [
 
 export default function ConnectPlatforms({
   brandId,
+  onConnectedChange,
   returnTo,
 }: ConnectPlatformsProps) {
   const t = useTranslations('pages.onboarding.firstDrafts');
   const { getToken } = useAuthIdentity();
   const tokenRef = useRef(getToken);
   tokenRef.current = getToken;
+  const onConnectedChangeRef = useRef(onConnectedChange);
+  onConnectedChangeRef.current = onConnectedChange;
   const connect = usePlatformOAuthConnect({
     brandId,
     returnTo,
@@ -59,12 +62,14 @@ export default function ConnectPlatforms({
         const rows = await CredentialsService.getInstance(
           token,
         ).listBrandPublishingReadiness(brandId, controller.signal);
-        if (!controller.signal.aborted)
-          setConnected(
-            rows
-              .filter((row) => row.credentialId)
-              .map((row) => String(row.providerKey).toLowerCase()),
-          );
+        if (controller.signal.aborted) return;
+        const providers = rows
+          .filter((row) => row.credentialId)
+          .map((row) => String(row.providerKey).toLowerCase());
+        setConnected(providers);
+        onConnectedChangeRef.current?.(
+          PLATFORMS.filter(({ id }) => providers.includes(id)).length,
+        );
       } catch {
         if (!controller.signal.aborted) setHasError(true);
       } finally {

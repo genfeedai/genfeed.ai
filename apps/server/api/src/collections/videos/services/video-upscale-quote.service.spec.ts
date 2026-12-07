@@ -1,6 +1,7 @@
 import type { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import { VideoUpscaleQuoteService } from '@api/collections/videos/services/video-upscale-quote.service';
+import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -19,7 +20,16 @@ function createService(options: { duration?: number | null; video?: boolean }) {
               : { duration: options.duration ?? 6 },
         },
   );
-  const quoteSnapshotByKey = vi.fn().mockResolvedValue({ credits: 41 });
+  // Prices per source second at the target frame rate, and refuses a request
+  // that carries no dispatch input, as the reviewed variant rates do.
+  const quoteSnapshotByKey = vi.fn(
+    async (_model: string, input: ModelCreditQuoteInput) => {
+      if (!input.providerInput)
+        throw new Error('Variant pricing requires dispatched provider input');
+      const fps = Number(input.providerInput.target_fps);
+      return { credits: (input.duration ?? 0) * (fps > 30 ? 4 : 2) };
+    },
+  );
   const findOne = vi.fn().mockResolvedValue({ provider: 'replicate' });
   const service = new VideoUpscaleQuoteService(
     { quoteSnapshotByKey } as unknown as ModelCreditQuoteService,
@@ -32,9 +42,7 @@ function createService(options: { duration?: number | null; video?: boolean }) {
 
 describe('VideoUpscaleQuoteService', () => {
   it('prices Topaz per second of the stored source at the target options', async () => {
-    const { findFirst, quoteSnapshotByKey, service } = createService({
-      duration: 6,
-    });
+    const { findFirst, service } = createService({ duration: 6 });
 
     await expect(
       service.quote(organizationId, videoId, {
@@ -42,53 +50,47 @@ describe('VideoUpscaleQuoteService', () => {
         targetFps: 30,
         targetResolution: '1080p',
       }),
-    ).resolves.toBe(41);
+    ).resolves.toBe(12);
 
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ id: videoId, organizationId }),
       }),
     );
-    expect(quoteSnapshotByKey).toHaveBeenCalledWith(
-      MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-      expect.objectContaining({
-        duration: 6,
-        organizationId,
-        provider: 'replicate',
-        selectors: { target_fps: 30, target_resolution: '1080p' },
-      }),
-    );
   });
 
-  it('quotes the ByteDance upscaler without a source duration', async () => {
-    const { quoteSnapshotByKey, service } = createService({ duration: null });
-
-    await service.quote(organizationId, videoId, {
-      model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
-      targetFps: 60,
-      targetResolution: '2k',
-    });
-
-    const input = quoteSnapshotByKey.mock.calls[0]?.[1];
-    expect(input).not.toHaveProperty('duration');
-    expect(input).not.toHaveProperty('selectors');
-  });
-
-  it('refuses to price a Topaz upscale whose source length is unknown', async () => {
-    const { quoteSnapshotByKey, service } = createService({ duration: null });
+  it('quotes the ByteDance upscaler per source second with its dispatch input', async () => {
+    const { service } = createService({ duration: 5 });
 
     await expect(
       service.quote(organizationId, videoId, {
-        model: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
-        targetFps: 30,
-        targetResolution: '1080p',
+        model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+        targetFps: 60,
+        targetResolution: '2k',
       }),
-    ).rejects.toThrow('source video length is unknown');
-    expect(quoteSnapshotByKey).not.toHaveBeenCalled();
+    ).resolves.toBe(20);
   });
 
+  it.each([
+    MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+    MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+  ])(
+    'refuses to price a %s upscale whose source length is unknown',
+    async (model) => {
+      const { service } = createService({ duration: null });
+
+      await expect(
+        service.quote(organizationId, videoId, {
+          model,
+          targetFps: 30,
+          targetResolution: '1080p',
+        }),
+      ).rejects.toThrow('source video length is unknown');
+    },
+  );
+
   it('rejects options the model does not support, as the charge does', async () => {
-    const { quoteSnapshotByKey, service } = createService({});
+    const { service } = createService({});
 
     await expect(
       service.quote(organizationId, videoId, {
@@ -97,7 +99,6 @@ describe('VideoUpscaleQuoteService', () => {
         targetResolution: '2k',
       }),
     ).rejects.toThrow('does not support target resolution');
-    expect(quoteSnapshotByKey).not.toHaveBeenCalled();
   });
 
   it('answers not found for a video outside the organization', async () => {

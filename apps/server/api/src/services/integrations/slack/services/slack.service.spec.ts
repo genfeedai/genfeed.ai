@@ -213,4 +213,42 @@ describe('SlackService', () => {
       },
     ]);
   });
+
+  it('updates a message in its channel by timestamp, without touching attachments', async () => {
+    const { requests, service } = buildService({
+      data: { ok: true },
+      status: 200,
+    });
+
+    await service.updateMessage('xoxb-token', {
+      channelId: 'C123',
+      text: 'Fixed',
+      ts: '1700000000.000100',
+    });
+
+    expect(requests).toEqual([
+      {
+        body: { channel: 'C123', text: 'Fixed', ts: '1700000000.000100' },
+        method: 'POST',
+        url: 'https://slack.com/api/chat.update',
+      },
+    ]);
+  });
+
+  it('fails when Slack cannot update the message', async () => {
+    const { service } = buildService({
+      data: { error: 'cant_update_message', ok: false },
+      status: 200,
+    });
+
+    const error = await failureOf(
+      service.updateMessage('xoxb-token', {
+        channelId: 'C123',
+        text: 'Fixed',
+        ts: '1700000000.000100',
+      }),
+    );
+
+    expect(error.kind).toBe('rejected');
+  });
 });

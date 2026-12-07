@@ -27,6 +27,21 @@ test.describe('OAuth Routes', () => {
     await expect(authenticatedPage.locator('body')).toBeVisible();
   });
 
+  test('oauth cli names the requesting app in the consent layout', async ({
+    authenticatedPage,
+  }) => {
+    await assertRouteRenders(
+      authenticatedPage,
+      `${APP_ROUTES.OAUTH}/cli?desktop=1&return_to=genfeedai-desktop://auth&code_challenge=e2e&code_challenge_method=S256&state=e2e`,
+    );
+    await expect(
+      authenticatedPage.getByRole('heading', { name: 'Genfeed Desktop' }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Returns to genfeedai-desktop://auth'),
+    ).toBeVisible();
+  });
+
   test('oauth platform stays interactive', async ({ authenticatedPage }) => {
     await assertRouteRenders(authenticatedPage, `${APP_ROUTES.OAUTH}/tiktok`);
     await tryClick(authenticatedPage, 'button');

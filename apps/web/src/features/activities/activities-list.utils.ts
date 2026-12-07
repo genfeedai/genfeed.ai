@@ -19,6 +19,7 @@ import {
   APP_ROUTES,
   createArtifactEditorRoute,
   createLibraryAssetRoute,
+  getConnectorsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type {
   IActivity,
@@ -487,7 +488,7 @@ export function getActivityDestinationPath(
   // Social account events use the integration subject (`integration-social-*`),
   // including legacy rows that have no brand scope. Both land on the brand's Socials.
   if (subject === 'social' || subject === 'integration') {
-    return APP_ROUTES.CONNECTORS.SOCIALS;
+    return getConnectorsLandingPath('socials');
   }
 
   const entityModel = activity.entityModel?.toLowerCase();

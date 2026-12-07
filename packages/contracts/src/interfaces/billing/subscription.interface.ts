@@ -32,6 +32,11 @@ export interface CreateCheckoutSessionDto {
   stripePriceId: string | undefined;
   successUrl?: string;
   cancelUrl?: string;
+  /**
+   * `onboarding-starter`: the first-payment offer ($5 for $10 of credits) on
+   * the PAYG price. The server sets the amount and refuses it once paid.
+   */
+  offer?: 'onboarding-starter';
 }
 
 export type ICheckoutSessionResponse = IUrlResponse;

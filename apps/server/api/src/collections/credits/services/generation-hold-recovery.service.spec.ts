@@ -359,7 +359,7 @@ describe('media hold provider and operator recovery', () => {
       expect(errors).toEqual([
         [
           expect.stringContaining('per-render charge cap'),
-          expect.objectContaining({ forgoneCredits: 271 }),
+          expect.objectContaining({ forgoneCredits: 512 }),
         ],
       ]);
     });

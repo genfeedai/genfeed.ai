@@ -8,6 +8,7 @@ import type {
   ServerLinkedInTrendResolver,
 } from '@api/services/integrations/linkedin/linkedin-trends.port';
 import {
+  createLinkedInLinkCardPost,
   createLinkedInMultiImagePost,
   putLinkedInMedia,
   uploadLinkedInImageAsset,
@@ -379,23 +380,8 @@ export class LinkedInService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const credential = await this.refreshToken(
-        organizationId,
-        brandId,
-        credentialId,
-      );
-
-      if (!credential?.accessToken) {
-        throw new Error('LinkedIn credential not found or invalid');
-      }
-
-      // Decrypt access token before use
-      const decryptedAccessToken = EncryptionUtil.decrypt(
-        credential.accessToken,
-      );
-
-      const userInfo = await this.getUserProfile(decryptedAccessToken);
-      const personURN = `urn:li:person:${userInfo.id}`;
+      const { accessToken: decryptedAccessToken, authorUrn: personURN } =
+        await this.resolveMemberAuth(organizationId, brandId, credentialId);
 
       // Steps 1 and 2: register the asset, then upload the bytes
       const assetId = await uploadLinkedInImageAsset(
@@ -471,19 +457,14 @@ export class LinkedInService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const credential = await this.refreshToken(
+      const { accessToken, authorUrn } = await this.resolveMemberAuth(
         organizationId,
         brandId,
         credentialId,
       );
-      if (!credential?.accessToken) {
-        throw new Error('LinkedIn credential not found or invalid');
-      }
-      const accessToken = EncryptionUtil.decrypt(credential.accessToken);
-      const userInfo = await this.getUserProfile(accessToken);
       const id = await createLinkedInMultiImagePost(this.uploadContext(), {
         accessToken,
-        authorUrn: `urn:li:person:${userInfo.id}`,
+        authorUrn,
         caption,
         imageUrls,
         mediaSource,
@@ -495,6 +476,25 @@ export class LinkedInService {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
+  }
+
+  /** The decrypted access token and member URN of the account a call runs as. */
+  private async resolveMemberAuth(
+    organizationId: string,
+    brandId: string,
+    credentialId?: string,
+  ): Promise<{ accessToken: string; authorUrn: string }> {
+    const credential = await this.refreshToken(
+      organizationId,
+      brandId,
+      credentialId,
+    );
+    if (!credential?.accessToken) {
+      throw new Error('LinkedIn credential not found or invalid');
+    }
+    const accessToken = EncryptionUtil.decrypt(credential.accessToken);
+    const userInfo = await this.getUserProfile(accessToken);
+    return { accessToken, authorUrn: `urn:li:person:${userInfo.id}` };
   }
 
   private uploadContext() {
@@ -566,27 +566,26 @@ export class LinkedInService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const credential = await this.refreshToken(
+      const { accessToken, authorUrn } = await this.resolveMemberAuth(
         organizationId,
         brandId,
         credentialId,
       );
 
-      if (!credential?.accessToken) {
-        throw new Error('LinkedIn credential not found or invalid');
+      // The Posts API does not scrape links: a link gets a card built here.
+      const cardId = await createLinkedInLinkCardPost(this.uploadContext(), {
+        accessToken,
+        authorUrn,
+        caption: text,
+        visibility: resolveLinkedInVisibility(settings),
+      });
+      if (cardId) {
+        return { id: cardId };
       }
-
-      // Decrypt access token before use
-      const decryptedAccessToken = EncryptionUtil.decrypt(
-        credential.accessToken,
-      );
-
-      const userInfo = await this.getUserProfile(decryptedAccessToken);
-      const personURN = `urn:li:person:${userInfo.id}`;
 
       const shareResponse = await this.integrationHttpClient.request<unknown>({
         body: {
-          author: personURN,
+          author: authorUrn,
           lifecycleState: 'PUBLISHED',
           specificContent: {
             'com.linkedin.ugc.ShareContent': {
@@ -602,7 +601,7 @@ export class LinkedInService {
           },
         },
         headers: {
-          Authorization: `Bearer ${decryptedAccessToken}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         method: 'POST',
         provider: LINKEDIN_PROVIDER,

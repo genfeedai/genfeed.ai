@@ -116,7 +116,7 @@ describe('ScheduledPostFailureService', () => {
       await service.notifyTerminalFailure(
         post(),
         'provider_credits_depleted',
-        'X API credits depleted. Add credits to the X developer account, then retry.',
+        'X API credits depleted or monthly spend cap reached. Add credits or raise the spend cap in the X developer account, then retry.',
       );
 
       expect(state.activities).toHaveLength(1);

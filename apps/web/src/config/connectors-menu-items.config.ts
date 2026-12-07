@@ -1,56 +1,56 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { ConnectorsModalSection } from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import { Bot, Key, PlugZap, Share2, Webhook } from 'lucide-react';
 
+/** A row of the Connectors modal menu: it opens `section`, never a page. */
+export interface ConnectorsMenuItem extends MenuItemConfig {
+  section: ConnectorsModalSection;
+}
+
 /**
- * What a workspace connects: one row per section. The agents are not rows
- * here; the Agents page lists them in its own column with a search field.
+ * What a workspace connects: one row per section of the Connectors modal. The
+ * agents are not rows here; the Agents section lists them in its own column
+ * with a search field.
  *
- * Every section but Socials opens at both `/:org/~/connectors/*` and
- * `/:org/:brand/connectors/*`, so `hrefScope` stays unset and navigation keeps
- * the scope the page was opened in. Socials is a brand's own accounts, so it
- * is brand scope only and its row appears only when a brand is in the URL.
+ * Socials is a brand's own accounts, so it is brand scope only and its row
+ * appears only when a brand is in the URL. Every other section is per
+ * organization.
  */
-export const CONNECTORS_MENU_ITEMS: MenuItemConfig[] = [
+export const CONNECTORS_MENU_ITEMS: ConnectorsMenuItem[] = [
   {
     group: '',
-    href: APP_ROUTES.CONNECTORS.SOCIALS,
     hrefScope: 'brand',
     label: 'Socials',
-    matchPaths: [APP_ROUTES.CONNECTORS.SOCIALS],
     outline: Share2,
+    section: 'socials',
     solid: Share2,
   },
   {
     group: '',
-    href: APP_ROUTES.CONNECTORS.AGENTS,
     label: 'Agents',
-    matchPaths: [APP_ROUTES.CONNECTORS.ROOT, APP_ROUTES.CONNECTORS.AGENTS],
     outline: Bot,
+    section: 'agents',
     solid: Bot,
   },
   {
     group: '',
-    href: APP_ROUTES.CONNECTORS.PROVIDERS,
     label: 'Provider keys',
-    matchPaths: [APP_ROUTES.CONNECTORS.PROVIDERS],
     outline: PlugZap,
+    section: 'providers',
     solid: PlugZap,
   },
   {
     group: '',
-    href: APP_ROUTES.CONNECTORS.API_KEYS,
     label: 'Genfeed API keys',
-    matchPaths: [APP_ROUTES.CONNECTORS.API_KEYS],
     outline: Key,
+    section: 'api-keys',
     solid: Key,
   },
   {
     group: '',
-    href: APP_ROUTES.CONNECTORS.WEBHOOKS,
     label: 'Webhooks',
-    matchPaths: [APP_ROUTES.CONNECTORS.WEBHOOKS],
     outline: Webhook,
+    section: 'webhooks',
     solid: Webhook,
   },
 ];

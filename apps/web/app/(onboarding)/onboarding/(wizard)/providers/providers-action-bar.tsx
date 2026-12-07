@@ -7,7 +7,7 @@ import {
   CardGap,
   CardPadding,
 } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -46,7 +46,7 @@ export default function ProvidersActionBar({
           <div className="relative w-full md:w-auto">
             {selectedMode === 'byok' ? <CurrentBadge /> : null}
             <Link
-              href={APP_ROUTES.CONNECTORS.API_KEYS}
+              href={getConnectorsLandingPath('api-keys')}
               onClick={(event) => {
                 onByokClick(event);
               }}

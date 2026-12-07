@@ -4,7 +4,10 @@ import { CardGap, CardPadding, PostStatus } from '@genfeedai/contracts';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { calculateTweetLength } from '@helpers/formatting/tweet-length/tweet-length.helper';
-import { plainTextToHtml } from '@helpers/security/sanitize-html.helper';
+import {
+  plainTextToEditorHtml,
+  plainTextToHtml,
+} from '@helpers/security/sanitize-html.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import Card from '@ui/card/Card';
 import HtmlContent from '@ui/display/html-content/HtmlContent';
@@ -71,8 +74,9 @@ export default function PostDetailCardBody({
   const translate = useTranslations('pages.posts.detail');
   // A draft written by generation is plain text with blank lines. TipTap and
   // HtmlContent read a string as HTML, where newlines are whitespace, so the
-  // text is turned into paragraphs here. Stored HTML passes through sanitized.
-  const editorValue = plainTextToHtml(descriptionValue);
+  // text is turned into paragraphs here. Stored HTML reaches the editor as is:
+  // rewriting it would make the value differ from what the editor just typed.
+  const editorValue = plainTextToEditorHtml(descriptionValue);
   const tweetLength = calculateTweetLength(stripHtmlToPlainText(editorValue));
   const tweetLimit = 280;
   const isTweetOverLimit = tweetLength > tweetLimit;

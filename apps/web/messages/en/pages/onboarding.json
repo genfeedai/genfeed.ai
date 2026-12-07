@@ -177,16 +177,19 @@
       "description": "Your website or social profile helps us learn what you do and how you sound.",
       "label": "Website or social profile",
       "placeholder": "yourbrand.com or a social profile",
-      "submit": "Submit brand link",
+      "submit": "Build my campaign",
       "noWebsite": "I don't have a link yet",
       "connect": {
-        "title": "Connect your accounts (optional)",
-        "description": "Connecting imports your recent posts so Genfeed can learn how you sound. You can skip this and connect later."
+        "open": "Connect your accounts",
+        "another": "Connect another account",
+        "connected": "{count, plural, one {# account connected.} other {# accounts connected.}} Genfeed reads your recent posts to learn your voice and build your brand kit."
       }
     },
     "working": {
       "scanning": "Reading your brand…",
-      "drafting": "Creating your posts and media…"
+      "drafting": "Creating your posts and media…",
+      "title": "Building your first campaign",
+      "description": "This takes about a minute. Nothing is published."
     },
     "review": {
       "title": "Your first posts",
@@ -264,7 +267,8 @@
       "mediaRetry": "We couldn’t create the media. Your drafts are saved. Try again.",
       "rewrite": "We couldn’t write another post. Your other posts are saved. Try again.",
       "invalidUrl": "That doesn’t look like a web address. Try something like yourbrand.com, or skip the link.",
-      "replay": "You already finished onboarding, so this replay shows your saved posts and doesn’t generate anything new."
+      "replay": "You already finished onboarding, so this replay shows your saved posts and doesn’t generate anything new.",
+      "checkout": "Checkout did not open. Please try again."
     },
     "loading": "Setting up your workspace",
     "verdict": {
@@ -291,9 +295,9 @@
     },
     "steps": {
       "output": "See your output",
-      "agent": "Connect Agent",
       "channels": "Connect your channels",
-      "prompt": "Go to your agent"
+      "activate": "Activate your workspace",
+      "desktop": "Get the desktop app"
     },
     "actions": {
       "label": "Onboarding actions",
@@ -318,58 +322,56 @@
     "brandFallback": "Your brand",
     "masterAlt": "Campaign image for {brand}",
     "appName": "Genfeed",
-    "agent": {
-      "title": "Connect Agent",
-      "description": "From here on your agent does the making. Pick the one you already use.",
-      "clientLabel": "Agent client",
-      "clients": {
-        "claude-code": {
-          "description": "Run one command in Claude Code, then sign in from /mcp."
-        },
-        "codex": {
-          "description": "Run one command, then sign in from your browser."
-        },
-        "generic": {
-          "description": "Paste the server address into any client that supports remote MCP."
-        }
-      },
-      "copyCommand": "Copy command",
-      "copyAddress": "Copy address",
-      "copied": "Copied",
-      "copyFailed": "We couldn’t copy that. Select the text and copy it by hand.",
-      "waiting": "Waiting for {client} to connect",
-      "connectedTitle": "{client} is connected",
-      "connectedDescription": "It can see your brand, its voice and your library.",
-      "statusError": "We couldn’t check the connection. We’ll keep trying."
-    },
     "channels": {
       "title": "Connect your channels",
       "description": "So your agent can publish to them. You can add more later."
     },
-    "prompt": {
-      "title": "Now go to your agent",
-      "description": "Paste this into {client}. What it makes shows up in your workspace.",
-      "copy": "Copy first prompt",
-      "textWithImages": "Look at my Genfeed brand and this week’s trends. Draft three posts for {brand}, generate an image for each, and save them for my review. Do not publish them.",
-      "credits": {
-        "label": "Your credits",
-        "balance": "{count, plural, one {# credit} other {# credits}}",
-        "unavailable": "Your balance isn’t available right now.",
-        "empty": "You are out of credits. Add credits so your agent can keep making.",
-        "topUp": "Add credits",
-        "note": "Your agent spends from the same balance. Free credits expire after 3 days on an account that never paid."
+    "activate": {
+      "title": "Activate your workspace",
+      "description": "Your first payment opens publishing and scheduling. Start with $5 and get {credits} credits, or pick a plan. You can skip this and look around first.",
+      "cancelled": "Checkout was cancelled. Nothing was charged.",
+      "paidTitle": "You are all set",
+      "paidLabel": "Payment received",
+      "paidBody": "Publishing and scheduling are open. Your credits can take a moment to show in your balance."
+    },
+    "desktop": {
+      "title": "Get the desktop app",
+      "description": "Genfeed Desktop is where your agent makes the content. Your brand and the posts you just reviewed are waiting there.",
+      "download": "Download for Mac",
+      "learnMore": "Learn more",
+      "preview": {
+        "label": "Genfeed Desktop on the Agent screen, working on a campaign for {brand}",
+        "app": "Genfeed",
+        "agent": "Agent",
+        "threads": "Threads",
+        "working": "Working · 1",
+        "runningThread": "Reel from your first post",
+        "earlier": "Earlier · 1",
+        "doneThread": "Your first campaign",
+        "tools": "Tools",
+        "request": "Make a Reel from the Instagram post.",
+        "version": "Version {number}",
+        "completed": "COMPLETED",
+        "chosen": "CHOSEN",
+        "use": "Use {version}",
+        "generateMore": "Generate 3 more",
+        "storyboard": "Open in storyboard",
+        "onComputer": "On this computer · finishing version 2",
+        "captionsStep": "Burn captions in the brand font",
+        "captionsTool": "ffmpeg",
+        "exportStep": "Export 1080 × 1920",
+        "processing": "PROCESSING",
+        "waiting": "WAITING",
+        "composer": "Ask the agent to make something"
       }
     }
   },
   "plans": {
-    "title": "Your first posts are ready. Pick a plan to publish them.",
-    "body": "Your drafts stay saved. Publishing and scheduling start with your first payment, a plan or a credit pack.",
+    "title": "Your first posts are ready. Pick how to start publishing.",
+    "body": "Your drafts stay saved. Publishing and scheduling start with your first payment: $5 to start, or a plan.",
     "choiceLabel": "Plan",
     "planCredits": "{target}. {credits} every month.",
     "perMonth": "{price}/mo",
-    "creditsTitle": "Credits only",
-    "creditsDescription": "No subscription. {credits} credits to start, buy more when you need them.",
-    "creditsPrice": "{price} to start",
     "continue": "Continue with {plan}",
     "stripeNote": "Payment runs on Stripe Checkout.",
     "unavailable": "Not available right now.",
@@ -384,7 +386,11 @@
     "paidBody": "Your workspace is paid for. Your first posts are in Publishing, ready to schedule.",
     "openWorkspace": "Open my workspace",
     "loadFailed": "Your plan options did not load.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "starterTitle": "Start with $5",
+    "starterDescription": "Pay {pay}, get {value} of credits ({credits} credits). No subscription.",
+    "starterPrice": "{price} once",
+    "pay": "Pay {price}"
   },
   "success": {
     "starterCredits": "{gift} credits now, {trial} more when you add a verified card. Free credits last {hours} hours.",

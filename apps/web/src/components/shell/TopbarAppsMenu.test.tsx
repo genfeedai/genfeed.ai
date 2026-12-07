@@ -14,6 +14,10 @@ const state = vi.hoisted(() => ({
   isMacBrowser: true,
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
   useHasAppsBeyondDashboard: () => state.hasAppsBeyondDashboard,
 }));
@@ -79,7 +83,7 @@ describe('TopbarAppsMenu', () => {
     ).toHaveAttribute('href', 'https://genfeed.ai/download/mac');
     expect(within(menu).getByRole('link', { name: 'Connect' })).toHaveAttribute(
       'href',
-      '/acme/~/connectors/agents',
+      '?connectors=agents',
     );
     expect(
       within(menu).getByRole('button', { name: 'Install' }),
@@ -120,7 +124,7 @@ describe('TopbarAppsMenu', () => {
     expect(within(menu).getByText(/Codex/)).toBeInTheDocument();
     expect(within(menu).getByRole('link', { name: 'Manage' })).toHaveAttribute(
       'href',
-      '/acme/~/connectors/agents',
+      '?connectors=agents',
     );
     expect(
       within(menu).queryByRole('link', { name: 'Connect' }),

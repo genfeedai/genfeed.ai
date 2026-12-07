@@ -54,6 +54,7 @@ export interface DispatchVideoGenerationParams {
 
 type VideoGenerationProvider =
   | 'kie'
+  | 'fliq'
   | 'fal'
   | 'heygen'
   | 'higgsfield'

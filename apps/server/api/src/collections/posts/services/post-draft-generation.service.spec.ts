@@ -570,6 +570,21 @@ describe('PostDraftGenerationService', () => {
       ]);
     });
 
+    it('returns the caption and the first comment of an Instagram post apart', async () => {
+      mockBrandedText.generate.mockResolvedValue(
+        completed({ text: 'Monday, again.\n\nFirst comment: #coffee #monday' }),
+      );
+      mockPostsService.create.mockResolvedValue({ id: 'post-9' });
+
+      const result = await service.generateDraftText(
+        { ...brandedDto, platform: CredentialPlatform.INSTAGRAM },
+        identity,
+      );
+
+      expect(result.description).toBe('Monday, again.');
+      expect(result.firstComment).toBe('#coffee #monday');
+    });
+
     it('keeps the whole text as the caption when an Instagram post has no first comment line', async () => {
       mockBrandedText.generate.mockResolvedValue(completed());
       mockPostsService.create.mockResolvedValue({ id: 'post-9' });

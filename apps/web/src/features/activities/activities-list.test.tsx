@@ -538,7 +538,7 @@ describe('ActivitiesList', () => {
 
     expect(screen.getAllByRole('link')[0]).toHaveAttribute(
       'href',
-      '/acme/news/connectors/socials',
+      '/acme/news/agent?connectors=socials',
     );
   });
 

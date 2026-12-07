@@ -5,8 +5,6 @@ import {
   AVATAR_CREDIT_COSTS,
   applyMargin,
   avatarClipCreditRange,
-  BASE_MARGIN_PERCENT,
-  BASE_PROVIDER_COST_FRACTION,
   CREDIT_VALUE_DOLLARS,
   creditPackPrice,
   creditPackTotalCredits,
@@ -19,7 +17,6 @@ import {
   formatPlanPriceLabel,
   formatPrice,
   formatTierLabel,
-  GENERATION_MARGIN_TAPER_MULTIPLIER,
   getEnterprisePlan,
   getLaunchPrice,
   getLaunchPriceTerm,
@@ -32,11 +29,14 @@ import {
   INTERNAL_CREDIT_COSTS,
   type LaunchPromotionProps,
   MAX_MARGIN_MULTIPLIER,
+  ONBOARDING_STARTER_OFFER,
+  ONBOARDING_STARTER_PACK,
   PAYG_CREDIT_PACKS,
   PAYG_CREDITS_PER_USD,
   PLAN_COPY,
   PLAN_LABELS,
   PRO_LAUNCH_PROMOTION,
+  resolvePaygCreditPack,
   SUBSCRIPTION_PRICE_CONTRACTS,
   setRuntimeMarginMultiplier,
   TIER_INCLUDED_MONTHLY_CREDITS,
@@ -76,13 +76,14 @@ describe('plan lookups', () => {
   it('lists exactly one plan per tier', () => {
     const tiers = websitePlans.map((plan) => plan.tier);
 
-    expect(tiers).toEqual(['payg', 'pro', 'scale', 'enterprise']);
+    expect(tiers).toEqual(['payg', 'creator', 'pro', 'scale', 'enterprise']);
   });
 });
 
 describe('plan price formatting', () => {
   it('formats compact price labels per tier', () => {
     expect(formatPlanPriceLabel('payg')).toBe('From $10');
+    expect(formatPlanPriceLabel('creator')).toBe('$19/mo');
     expect(formatPlanPriceLabel('pro')).toBe('$49/mo');
     expect(formatPlanPriceLabel('scale')).toBe('$499/mo');
     expect(formatPlanPriceLabel('enterprise')).toBe('Custom');
@@ -123,9 +124,8 @@ describe('plan price formatting', () => {
     ({ margin, tier }) => {
       const { includedCredits, price } = getPlanByTier(tier);
       const providerCost =
-        Number(includedCredits) *
-        CREDIT_VALUE_DOLLARS *
-        BASE_PROVIDER_COST_FRACTION;
+        (Number(includedCredits) * CREDIT_VALUE_DOLLARS) /
+        DEFAULT_GENERATION_MARGIN_MULTIPLIER;
 
       expect(1 - providerCost / Number(price)).toBeCloseTo(margin, 1);
     },
@@ -133,7 +133,6 @@ describe('plan price formatting', () => {
 
   it('sells generation at 1.5x provider cost, a 33% margin', () => {
     expect(DEFAULT_GENERATION_MARGIN_MULTIPLIER).toBe(1.5);
-    expect(BASE_MARGIN_PERCENT).toBe(33);
   });
 
   it.each([
@@ -215,31 +214,18 @@ describe('applyMargin and runtime margin multiplier (generation)', () => {
     expect(applyMargin(0.04)).toBe(6);
   });
 
-  it('applies the 1.5× multiplier to every dollar of cost, taper included', () => {
+  it('applies the multiplier to every dollar of cost', () => {
     expect(applyMargin(0.4)).toBe(60);
     expect(applyMargin(0.7)).toBe(105);
     expect(applyMargin(3.2)).toBe(480);
   });
 
-  it('tapers an operator multiplier above 2× on the cost above the $0.50 knee', () => {
-    // $0.50 sits on the knee, so it still carries the full 3.33×.
+  it('applies an operator multiplier above 2× to the whole cost, with no taper', () => {
     expect(applyMargin(0.5, 3.33)).toBe(167);
-    // $0.40 x 3.33 = $1.332 for a premium second of Veo with audio.
     expect(applyMargin(0.4, 3.33)).toBe(134);
-    // $3.20 clip: $1.665 on the first $0.50 + $2.70 x 2.0 = $7.065.
-    expect(applyMargin(3.2, 3.33)).toBe(707);
-    // Exact decimal split: $0.70 -> $1.665 + $0.20 x 2.0 = $2.065, no float drift.
-    expect(applyMargin(0.7, 3.33)).toBe(207);
-  });
-
-  it('never lets the taper raise a multiplier below the taper multiplier', () => {
-    expect(applyMargin(3.2, 1.5)).toBe(480);
-    expect(applyMargin(3.2, GENERATION_MARGIN_TAPER_MULTIPLIER)).toBe(640);
-  });
-
-  it('keeps a premium clip at roughly 55% margin under a 3.33× operator multiplier', () => {
-    const sellUsd = applyMargin(3.2, 3.33) * CREDIT_VALUE_DOLLARS;
-    expect(1 - 3.2 / sellUsd).toBeCloseTo(0.55, 1);
+    // $3.20 x 3.33 = $10.656, exact decimal math, no float drift.
+    expect(applyMargin(3.2, 3.33)).toBe(1066);
+    expect(applyMargin(0.7, 3.33)).toBe(234);
   });
 
   it('scales by an explicit margin multiplier', () => {
@@ -322,6 +308,15 @@ describe('credit packs', () => {
       expect(PAYG_CREDIT_PACKS).toContain(pack);
     }
   });
+  it('sells the $5 start only with its offer and its exact amount', () => {
+    expect(resolvePaygCreditPack(500, ONBOARDING_STARTER_OFFER)).toBe(
+      ONBOARDING_STARTER_PACK,
+    );
+    expect(resolvePaygCreditPack(500)).toBeUndefined();
+    expect(resolvePaygCreditPack(1_000, ONBOARDING_STARTER_OFFER)).toBe(
+      PAYG_CREDIT_PACKS.find((pack) => pack.credits === 1_000),
+    );
+  });
 });
 
 describe('creditsToOutputEstimate', () => {
@@ -344,6 +339,12 @@ describe('creditsToOutputEstimate', () => {
 
 describe('pricing constants', () => {
   it('publishes Stripe contracts by tier rather than product display name', () => {
+    expect(SUBSCRIPTION_PRICE_CONTRACTS.creator).toEqual({
+      currency: 'usd',
+      includedMonthlyCredits: 850,
+      interval: 'month',
+      unitAmount: 1_900,
+    });
     expect(SUBSCRIPTION_PRICE_CONTRACTS.pro).toEqual({
       currency: 'usd',
       includedMonthlyCredits: 2_200,
@@ -422,9 +423,10 @@ describe('pricing constants', () => {
 });
 
 describe('website plan catalogue', () => {
-  it('publishes the four plans in presentation order', () => {
+  it('publishes the five plans in presentation order', () => {
     expect(websitePlans.map((plan) => plan.label)).toEqual([
       'Pay As You Go',
+      'Creator',
       'Pro',
       'Scale',
       'Enterprise',
@@ -433,9 +435,16 @@ describe('website plan catalogue', () => {
       'payg',
       'subscription',
       'subscription',
+      'subscription',
       'enterprise',
     ]);
-    expect(websitePlans.map((plan) => plan.price)).toEqual([0, 49, 499, null]);
+    expect(websitePlans.map((plan) => plan.price)).toEqual([
+      0,
+      19,
+      49,
+      499,
+      null,
+    ]);
   });
 
   it('labels every plan from PLAN_LABELS', () => {
@@ -454,6 +463,20 @@ describe('website plan catalogue', () => {
     expect(payg.features).toContain(
       '1 trend scan and 1 competitor ad scan a week',
     );
+  });
+
+  it('sells Creator at $19 with 850 credits, no BYOK and no brand model training', () => {
+    const creator = getPlanByTier('creator');
+
+    expect(creator.price).toBe(19);
+    expect(creator.includedCredits).toBe(850);
+    expect(creator.includedCredits).toBe(TIER_INCLUDED_MONTHLY_CREDITS.creator);
+    expect(creator.features).toContain(
+      '2 trend scans and 2 competitor ad scans a day',
+    );
+    expect(creator.features).toContain('120 API requests/min');
+    expect(creator.features).not.toContain('Bring your own key');
+    expect(creator.features).not.toContain('Brand model training');
   });
 
   it('sells Pro with every app and its monthly credits on one seat', () => {

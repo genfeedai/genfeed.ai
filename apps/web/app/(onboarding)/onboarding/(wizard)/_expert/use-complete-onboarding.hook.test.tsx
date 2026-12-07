@@ -164,6 +164,21 @@ describe('useCompleteOnboarding', () => {
     expect(assign).toHaveBeenCalledWith(APP_ROUTES.ONBOARDING.PLANS);
     vi.unstubAllGlobals();
   });
+  it('lands an unpaid organization in its drafts once the onboarding offered the payment', async () => {
+    mocks.billing = true;
+    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
+    mocks.getBootstrap.mockResolvedValue({
+      access: { isSuperAdmin: false, trialEndsAt: '2026-11-30T10:00:00.000Z' },
+    });
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const { result } = renderHook(() => useCompleteOnboarding());
+    await result.current({ isLandingOnDrafts: true, isPlanChoiceSeen: true });
+    expect(assign).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/acme\/main\/publishing\/posts/),
+    );
+    vi.unstubAllGlobals();
+  });
   it('sends a paying Cloud organization straight to its drafts', async () => {
     mocks.billing = true;
     mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };

@@ -15,6 +15,10 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock(
   '@genfeedai/hooks/ui/use-intersection-observer/use-intersection-observer',
   () => ({
@@ -1301,10 +1305,7 @@ describe('AdsResearchPageClient', () => {
 
     expect(
       screen.getByRole('link', { name: 'Manage ad connections' }),
-    ).toHaveAttribute(
-      'href',
-      '/moonrise-org/moonrise-studio/connectors/socials',
-    );
+    ).toHaveAttribute('href', '?connectors=socials');
     expect(
       screen.getByRole('button', { name: 'Competitors' }),
     ).toBeInTheDocument();

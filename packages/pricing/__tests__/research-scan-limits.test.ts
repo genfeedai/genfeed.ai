@@ -25,6 +25,10 @@ describe('RESEARCH_SCAN_LIMITS', () => {
       maxScans: 5,
       windowMs: DAY_MS,
     });
+    expect(getResearchScanLimitForTier(SubscriptionTier.CREATOR)).toEqual({
+      maxScans: 2,
+      windowMs: DAY_MS,
+    });
     expect(getResearchScanLimitForTier(SubscriptionTier.SCALE)).toEqual({
       maxScans: 25,
       windowMs: DAY_MS,
@@ -48,7 +52,7 @@ describe('formatResearchScanLimit', () => {
       Object.values(SubscriptionTier).map((tier) =>
         formatResearchScanLimit(getResearchScanLimitForTier(tier)),
       ),
-    ).toEqual(['1 a week', '5 a day', '25 a day', 'Unlimited']);
+    ).toEqual(['1 a week', '2 a day', '5 a day', '25 a day', 'Unlimited']);
   });
 });
 
@@ -60,6 +64,7 @@ describe('describeResearchScans', () => {
       ),
     ).toEqual([
       '1 trend scan and 1 competitor ad scan a week',
+      '2 trend scans and 2 competitor ad scans a day',
       '5 trend scans and 5 competitor ad scans a day',
       '25 trend scans and 25 competitor ad scans a day',
       'Unlimited trend and competitor ad scans',

@@ -150,7 +150,7 @@ describe('AgentRouteRewriteService', () => {
       {
         nextActions: [
           {
-            ctas: [{ href: '/connectors/api-keys', label: 'Settings' }],
+            ctas: [{ href: '/agent?connectors=api-keys', label: 'Settings' }],
             id: 'connect',
             title: 'Connect',
             type: 'oauth_connect_card',
@@ -163,7 +163,7 @@ describe('AgentRouteRewriteService', () => {
     );
 
     expect(scoped.nextActions?.[0].ctas?.[0]).toMatchObject({
-      href: '/genfeed-ai/~/connectors/api-keys',
+      href: '/genfeed-ai/~/agent?connectors=api-keys',
     });
   });
 
@@ -310,17 +310,31 @@ describe('AgentRouteRewriteService', () => {
     });
   });
 
+  it('keeps Socials on the brand, since the Connectors modal lists it only under a brand', async () => {
+    const scoped = await createService().scopeToolResultHrefs(
+      {
+        creditsUsed: 0,
+        success: true,
+        data: { href: '/agent?connectors=socials' },
+      },
+      context,
+    );
+    expect(scoped.data).toEqual({
+      href: '/genfeed-ai/launch-brand/agent?connectors=socials',
+    });
+  });
+
   it('keeps the other Connectors sections on the organization', async () => {
     const scoped = await createService().scopeToolResultHrefs(
       {
         creditsUsed: 0,
         success: true,
-        data: { href: '/connectors/api-keys' },
+        data: { href: '/agent?connectors=api-keys' },
       },
       context,
     );
     expect(scoped.data).toEqual({
-      href: '/genfeed-ai/~/connectors/api-keys',
+      href: '/genfeed-ai/~/agent?connectors=api-keys',
     });
   });
 
@@ -402,7 +416,7 @@ describe('AgentRouteRewriteService', () => {
       },
       context,
     );
-    // Channels (connect_accounts) is one brand's page, so it is brand-scoped.
+    // Socials (connect_accounts) is one brand's accounts, so it is brand-scoped.
     const organizationKeys = new Set([
       'agent',
       'billing',
@@ -429,7 +443,7 @@ describe('AgentRouteRewriteService', () => {
     const result: AgentToolResult = {
       nextActions: [
         {
-          ctas: [{ href: '/connectors/api-keys', label: 'Settings' }],
+          ctas: [{ href: '/agent?connectors=api-keys', label: 'Settings' }],
           id: 'connect',
           title: 'Connect',
           type: 'oauth_connect_card',

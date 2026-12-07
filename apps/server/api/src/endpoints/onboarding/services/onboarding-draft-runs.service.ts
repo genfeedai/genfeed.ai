@@ -32,6 +32,7 @@ import { z } from 'zod';
 const resultSchema = z.object({
   drafts: z.array(
     z.object({
+      firstComment: z.string().optional(),
       isProvisional: z.boolean(),
       platform: z.enum(['twitter', 'instagram', 'tiktok', 'linkedin']),
       postId: z.string(),

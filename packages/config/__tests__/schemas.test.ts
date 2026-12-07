@@ -4,6 +4,7 @@ import {
   argilSchema,
   elevenlabsSchema,
   falSchema,
+  fliqSchema,
   generalAiSchema,
   hedraSchema,
   heygenSchema,
@@ -445,6 +446,7 @@ describe('Config Schemas', () => {
   describe.each([
     ['higgsfieldSchema', higgsfieldSchema, 'HIGGSFIELD_API_KEY'],
     ['kieSchema', kieSchema, 'KIE_API_KEY'],
+    ['fliqSchema', fliqSchema, 'FLIQ_API_KEY'],
     ['apifySchema', apifySchema, 'APIFY_API_TOKEN'],
   ])('%s', (_name, schema, key) => {
     it('declares only optional Joi credentials', () => {

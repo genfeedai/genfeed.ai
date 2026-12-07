@@ -1,4 +1,7 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 
 export interface AgentNextStepDestination {
   /** Product-language label used when the model supplies no title. */
@@ -45,7 +48,7 @@ export const AGENT_NEXT_STEP_DESTINATIONS = {
   },
   connect_accounts: {
     ctaLabel: 'Open connections',
-    href: APP_ROUTES.CONNECTORS.SOCIALS,
+    href: getConnectorsLandingPath('socials'),
     label: 'Connected accounts',
   },
   credits: {
@@ -80,7 +83,7 @@ export const AGENT_NEXT_STEP_DESTINATIONS = {
   },
   provider_keys: {
     ctaLabel: 'Open provider keys',
-    href: APP_ROUTES.CONNECTORS.PROVIDERS,
+    href: getConnectorsLandingPath('providers'),
     label: 'Provider API keys',
   },
   publishing_settings: {

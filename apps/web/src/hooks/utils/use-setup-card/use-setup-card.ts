@@ -16,6 +16,7 @@ import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useMemo } from 'react';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 
 export interface SetupCardStep {
   key: string;
@@ -68,7 +69,8 @@ export function useSetupCard(): UseSetupCardReturn {
     getBrandOrganizationAccountType(selectedBrand),
   );
 
-  const { orgHref, activeHref } = useOrgUrl();
+  const { orgHref } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
 
   // Cached per brand: coming back to Settings shows the Expert Path progress
   // at once while it refreshes.
@@ -97,7 +99,7 @@ export function useSetupCard(): UseSetupCardReturn {
 
     const stepHrefs: Record<(typeof SETUP_CARD_STEPS)[number]['key'], string> =
       {
-        platforms: activeHref(APP_ROUTES.CONNECTORS.SOCIALS),
+        platforms: connectorsHref('socials'),
         preferences: orgHref(APP_ROUTES.SETTINGS.BRANDS),
       };
 
@@ -134,7 +136,7 @@ export function useSetupCard(): UseSetupCardReturn {
       totalCount,
     };
   }, [
-    activeHref,
+    connectorsHref,
     currentUser,
     expertStatus,
     hasPaygCredits,

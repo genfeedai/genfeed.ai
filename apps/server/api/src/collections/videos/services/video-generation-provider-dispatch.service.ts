@@ -2,6 +2,7 @@ import {
   FalVideoGenerationProviderAdapter,
   prepareFalVideoDispatch,
 } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
 import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/higgsfield-video-generation-provider.adapter';
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
@@ -28,11 +29,13 @@ export class VideoGenerationProviderDispatchService {
     higgsFieldAdapter: HiggsFieldVideoGenerationProviderAdapter,
     heyGenAdapter: HeyGenVideoGenerationProviderAdapter,
     kieAdapter: KieVideoGenerationProviderAdapter,
+    fliqAdapter: FliqVideoGenerationProviderAdapter,
     voyagerAdapter: VoyagerVideoGenerationProviderAdapter,
   ) {
     this.adapters = [
       voyagerAdapter,
       kieAdapter,
+      fliqAdapter,
       klingAiAdapter,
       higgsFieldAdapter,
       heyGenAdapter,

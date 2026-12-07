@@ -48,6 +48,10 @@ const mocks = vi.hoisted(() => ({
   ],
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     organizationId: mocks.organizationId,
@@ -310,7 +314,7 @@ describe('OrganizationIdentityDefaultsCard', () => {
     });
 
     const link = await screen.findByRole('link', { name: 'Reconnect HeyGen' });
-    expect(link).toHaveAttribute('href', '/org/connectors/providers');
+    expect(link).toHaveAttribute('href', '?connectors=providers');
   });
 
   it('falls back to the CDN placeholder when the avatar has no image', () => {

@@ -23,10 +23,16 @@ import type {
 } from '@website-src/i18n/copy/pricing-types';
 
 /** Plans shown as columns of the compare table, in display order. */
-export const COMPARE_TIERS: readonly PlanTier[] = ['payg', 'pro', 'scale'];
+export const COMPARE_TIERS: readonly PlanTier[] = [
+  'payg',
+  'creator',
+  'pro',
+  'scale',
+];
 
 /** Subscription tier whose entitlements back each public plan. */
 const ENTITLEMENT_TIER: Record<PlanTier, SubscriptionTier> = {
+  creator: SubscriptionTier.CREATOR,
   enterprise: SubscriptionTier.ENTERPRISE,
   payg: SubscriptionTier.FREE,
   pro: SubscriptionTier.PRO,

@@ -6,6 +6,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
 
 const mockVideosList = vi.fn();
+const mockVideosUpdate = vi.fn();
 const mockChannelsList = vi.fn();
 const mockPlaylistItemsList = vi.fn();
 const mockPlaylistsList = vi.fn();
@@ -15,7 +16,7 @@ vi.mock('@googleapis/youtube', () => ({
     channels: { list: mockChannelsList },
     playlistItems: { list: mockPlaylistItemsList },
     playlists: { list: mockPlaylistsList },
-    videos: { list: mockVideosList },
+    videos: { list: mockVideosList, update: mockVideosUpdate },
   }),
 }));
 
@@ -406,6 +407,79 @@ describe('YoutubeMetadataService', () => {
     const result = await service.getVideoMetadata('vid-zero');
     expect(result?.duration).toBe(0);
   });
+  describe('updateVideoText', () => {
+    it('sends the stored snippet back with only the title and description changed', async () => {
+      mockVideosList.mockResolvedValue({
+        data: {
+          items: [
+            {
+              snippet: {
+                categoryId: '22',
+                defaultAudioLanguage: 'fr',
+                defaultLanguage: 'fr',
+                description: 'old description',
+                tags: ['one', 'two'],
+                title: 'old title',
+              },
+            },
+          ],
+        },
+      });
+      mockVideosUpdate.mockResolvedValue({ data: {} });
+
+      await service.updateVideoText(
+        'org',
+        'brand',
+        'video-1',
+        { description: 'new description', title: 'new title' },
+        'credential',
+      );
+
+      expect(mockVideosUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          part: ['snippet'],
+          requestBody: {
+            id: 'video-1',
+            snippet: {
+              categoryId: '22',
+              defaultAudioLanguage: 'fr',
+              defaultLanguage: 'fr',
+              description: 'new description',
+              tags: ['one', 'two'],
+              title: 'new title',
+            },
+          },
+        }),
+      );
+    });
+
+    it('does not update a video the channel cannot see', async () => {
+      mockVideosList.mockResolvedValue({ data: { items: [] } });
+
+      await expect(
+        service.updateVideoText('org', 'brand', 'video-1', {
+          description: 'd',
+          title: 't',
+        }),
+      ).rejects.toThrow('YouTube video not found');
+      expect(mockVideosUpdate).not.toHaveBeenCalled();
+    });
+
+    it('rejects when YouTube refuses the update', async () => {
+      mockVideosList.mockResolvedValue({
+        data: { items: [{ snippet: { categoryId: '22' } }] },
+      });
+      mockVideosUpdate.mockRejectedValue(new Error('403 forbidden'));
+
+      await expect(
+        service.updateVideoText('org', 'brand', 'video-1', {
+          description: 'd',
+          title: 't',
+        }),
+      ).rejects.toThrow('403 forbidden');
+    });
+  });
+
   describe('listPublishVerificationPage', () => {
     const startedAt = new Date('2026-10-03T10:00:00Z');
 

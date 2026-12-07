@@ -172,6 +172,22 @@ export class YoutubeService {
     );
   }
 
+  updateVideoText(
+    organizationId: string,
+    brandId: string,
+    videoId: string,
+    changes: { description: string; title: string },
+    credentialId?: string,
+  ): Promise<void> {
+    return this.metadataService.updateVideoText(
+      organizationId,
+      brandId,
+      videoId,
+      changes,
+      credentialId,
+    );
+  }
+
   getVideoStatus(organizationId: string, brandId: string, videoId: string) {
     return this.metadataService.getVideoStatus(
       organizationId,

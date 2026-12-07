@@ -8,7 +8,7 @@ vi.mock('@sentry/nextjs', () => ({
   captureMessage,
   getClient: () => ({ getIntegrationByName }),
 }));
-vi.mock('@genfeedai/agent', () => ({
+vi.mock('@genfeedai/agent/stores/agent-chat.store', () => ({
   useAgentChatStore: {
     getState: () => ({
       messages: new Array(3),

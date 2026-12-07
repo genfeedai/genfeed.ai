@@ -119,6 +119,7 @@ describe('canonical video execution references', () => {
       resolveStoredVideoReference(
         { findOne },
         {
+          copyInS3: vi.fn(),
           getPresignedDownloadUrlForObjectKey,
           getPresignedDownloadUrl: vi.fn(),
         },

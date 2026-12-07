@@ -28,6 +28,7 @@ export const ONBOARDING_ACCESS_SOURCE = 'oss-onboarding';
 
 const SUBSCRIPTION_TIER_LABELS: Record<string, string> = {
   [SubscriptionTier.FREE]: 'Free',
+  [SubscriptionTier.CREATOR]: 'Creator',
   [SubscriptionTier.PRO]: 'Pro',
   [SubscriptionTier.SCALE]: 'Scale',
   [SubscriptionTier.ENTERPRISE]: 'Enterprise',
@@ -163,9 +164,10 @@ const STRIPE_PRICE_ID_PATTERN = /^price_[a-zA-Z0-9]+$/;
  * slug, unknown values) passes through unchanged.
  */
 function buildPlanSlugPriceIdMap(): Record<string, string | undefined> {
-  const { pro, scale } = EnvironmentService.plans;
+  const { creator, pro, scale } = EnvironmentService.plans;
 
   return {
+    creator,
     pro,
     scale,
   };

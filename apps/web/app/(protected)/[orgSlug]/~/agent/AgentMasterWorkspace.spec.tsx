@@ -138,9 +138,17 @@ vi.mock('@ui/layout/agent-output-layout/AgentOutputLayout', () => ({
   ),
 }));
 
+const { ShellPanelToggleProvider, ShellPanelToggleSlot } = await import(
+  '@/components/shell/topbar-leading/shell-panel-toggle.context'
+);
 const { default: AgentMasterWorkspace } = await import(
   './AgentMasterWorkspace'
 );
+
+/** Stands in for the top bar: the slot a page's panel toggle is drawn into. */
+function TopBarStub() {
+  return <ShellPanelToggleSlot />;
+}
 
 describe('AgentMasterWorkspace multi-mode layout switcher', () => {
   beforeEach(() => {
@@ -255,5 +263,91 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     } finally {
       delete (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop;
     }
+  });
+
+  describe('the top bar panel toggle', () => {
+    const renderInShell = () =>
+      render(
+        <ShellPanelToggleProvider>
+          <TopBarStub />
+          <AgentMasterWorkspace openThreadId={null} />
+        </ShellPanelToggleProvider>,
+      );
+
+    it('hides and shows the Threads column', () => {
+      renderInShell();
+
+      const toggle = screen.getByTestId('topbar-panel-toggle');
+      expect(toggle).toHaveAccessibleName('showThreads');
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(toggle);
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+      expect(screen.getByTestId('topbar-panel-toggle')).toHaveAccessibleName(
+        'hideThreads',
+      );
+      expect(screen.getByTestId('topbar-panel-toggle')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'brand-hub',
+      );
+    });
+
+    it('hides the column even while a thread is open in it', () => {
+      render(
+        <ShellPanelToggleProvider>
+          <TopBarStub />
+          <AgentMasterWorkspace openThreadId="thread-1" />
+        </ShellPanelToggleProvider>,
+      );
+
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+      expect(screen.getByTestId('topbar-panel-toggle')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'brand-hub',
+      );
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+    });
+
+    it('offers no toggle in Focus, where the conversation is alone', () => {
+      useAgentChatStore.setState({ outputLayoutMode: 'focus' });
+      renderInShell();
+
+      expect(screen.queryByTestId('topbar-panel-toggle')).toBeNull();
+    });
+
+    it('leaves nothing in the top bar once the Agent is gone', () => {
+      const view = renderInShell();
+      expect(screen.getByTestId('topbar-panel-toggle')).toBeInTheDocument();
+
+      view.rerender(
+        <ShellPanelToggleProvider>
+          <TopBarStub />
+        </ShellPanelToggleProvider>,
+      );
+      expect(screen.queryByTestId('topbar-panel-toggle')).toBeNull();
+    });
   });
 });

@@ -118,4 +118,42 @@ describe('DiscordWebhookService', () => {
 
     expect(error.message).not.toContain('secret-token');
   });
+
+  describe('edit', () => {
+    function buildEditor(status: number, data: unknown) {
+      const requests: Array<{ body: unknown; url: string }> = [];
+      const http = {
+        patch: (url: string, body: unknown) => {
+          requests.push({ body, url });
+          return of({ data, status });
+        },
+      };
+      return {
+        requests,
+        service: new DiscordWebhookService(http as unknown as HttpService),
+      };
+    }
+
+    it('patches the content of the message without pings or attachments', async () => {
+      const { requests, service } = buildEditor(200, { id: '999' });
+
+      await service.edit('111/token-abc', '999', 'Fixed @everyone');
+
+      expect(requests).toEqual([
+        {
+          body: { allowed_mentions: { parse: [] }, content: 'Fixed @everyone' },
+          url: 'https://discord.com/api/webhooks/111/token-abc/messages/999',
+        },
+      ]);
+    });
+
+    it('fails as a gone webhook when Discord answers 404, without the token in the message', async () => {
+      const { service } = buildEditor(404, { message: 'Unknown Webhook' });
+
+      const error = await failureOf(service.edit('111/token-abc', '999', 'x'));
+
+      expect(error.kind).toBe('webhook_gone');
+      expect(error.message).not.toContain('token-abc');
+    });
+  });
 });

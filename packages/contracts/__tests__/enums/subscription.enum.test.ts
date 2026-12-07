@@ -35,9 +35,10 @@ describe('subscription.enum', () => {
   });
 
   describe('SubscriptionTier', () => {
-    it('publishes the four supported subscription tiers', () => {
+    it('publishes the five supported subscription tiers', () => {
       expect(Object.values(SubscriptionTier)).toEqual([
         'free',
+        'creator',
         'pro',
         'scale',
         'enterprise',

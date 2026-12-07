@@ -44,4 +44,29 @@ describe('collectThreadAssets', () => {
 
     expect(assets).toEqual([]);
   });
+
+  it('files an extensionless URL as an image and audio as audio, like the last generated asset', () => {
+    const assets = collectThreadAssets(
+      { lastGeneratedAssetUrl: 'https://cdn.example.com/render/42' },
+      [
+        {
+          metadata: { mediaUrl: 'https://cdn.example.com/voice.mp3?v=2' },
+          role: 'assistant',
+        },
+        {
+          metadata: {
+            contentType: 'audio',
+            mediaUrl: 'https://cdn.example.com/take/7',
+          },
+          role: 'assistant',
+        },
+      ],
+    );
+
+    expect(assets).toEqual([
+      { kind: 'audio', url: 'https://cdn.example.com/voice.mp3?v=2' },
+      { kind: 'audio', url: 'https://cdn.example.com/take/7' },
+      { kind: 'image', url: 'https://cdn.example.com/render/42' },
+    ]);
+  });
 });

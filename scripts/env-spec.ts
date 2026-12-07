@@ -41,9 +41,7 @@ export const DEPRECATED_ENV_KEYS = [
   // constant that is unrelated to what the customer paid.
   'STRIPE_MONTHLY_CREDITS',
   'STRIPE_YEARLY_CREDITS',
-  // Retired: Creator was renamed to Pro. Pro is monthly only, so the yearly
-  // Pro keys stay retired.
-  'STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY',
+  // Pro is monthly only, so the yearly Pro keys stay retired.
   'STRIPE_PRICE_SUBSCRIPTION_PRO_YEARLY',
   'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_PRO_YEARLY',
   // Never read by any service.
@@ -121,6 +119,7 @@ export const ENV_TARGETS: EnvTarget[] = [
     // needs them — the website consumes `@genfeedai/pricing` for display only.
     directKeys: [
       'NEXT_PUBLIC_STRIPE_PRICE_PAYG',
+      'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY',
       'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY',
       'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY',
       'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY',
@@ -221,6 +220,7 @@ export const ENV_TARGETS: EnvTarget[] = [
       'INSTAGRAM_CONFIG_ID',
       'INSTAGRAM_GRAPH_URL',
       'INSTAGRAM_REDIRECT_URI',
+      'FLIQ_API_KEY',
       'KIE_API_KEY',
       'KLINGAI_KEY',
       'KLINGAI_SECRET',
@@ -265,6 +265,7 @@ export const ENV_TARGETS: EnvTarget[] = [
       'STRIPE_API_VERSION',
       'STRIPE_PRICE_PAYG',
       'STRIPE_PRICE_SKILLS_PRO',
+      'STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY',
       'STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY',
       'STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY',
       'STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY',
@@ -604,6 +605,7 @@ export const ROOT_ENV_SECTIONS: EnvSection[] = [
       // classifies an incoming price, this pair is what the customer is
       // actually charged, so the two must never drift apart.
       'NEXT_PUBLIC_STRIPE_PRICE_PAYG',
+      'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY',
       'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY',
       'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY',
       'NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY',
@@ -642,6 +644,7 @@ export const ROOT_ENV_SECTIONS: EnvSection[] = [
       'ELEVENLABS_API_KEY',
       'CRUN_API_KEY',
       'KIE_API_KEY',
+      'FLIQ_API_KEY',
       'HIGGSFIELD_API_KEY',
       'HIGGSFIELD_API_SECRET',
       'HIGGSFIELD_API_BASE_URL',
@@ -733,6 +736,7 @@ export const ROOT_ENV_SECTIONS: EnvSection[] = [
       'STRIPE_WEBHOOK_SIGNING_SECRET',
       'STRIPE_PRICE_PAYG',
       'STRIPE_PRICE_SKILLS_PRO',
+      'STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY',
       'STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY',
       'STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY',
       'STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY',

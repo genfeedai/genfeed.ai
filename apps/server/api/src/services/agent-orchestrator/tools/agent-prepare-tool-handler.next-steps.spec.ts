@@ -60,7 +60,7 @@ describe('AgentPrepareToolHandler.suggestNextSteps', () => {
         label: 'Start',
         payload: { prompt: 'Walk me through connecting my first account.' },
       },
-      { href: '/connectors/socials', label: 'Open connections' },
+      { href: '/agent?connectors=socials', label: 'Open connections' },
     ]);
     expect(result.nextActions?.[0]?.type).toBe('next_steps_card');
   });

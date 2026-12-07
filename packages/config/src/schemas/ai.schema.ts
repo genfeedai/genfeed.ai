@@ -185,6 +185,14 @@ export const kieSchema = {
 };
 
 /**
+ * Fliq Seedance video models. The key alone does not enable anything: Fliq also
+ * starts globally disabled in admin until an operator activates a reviewed model.
+ */
+export const fliqSchema = {
+  FLIQ_API_KEY: Joi.string().optional().allow(''),
+};
+
+/**
  * Apify actors behind social trend and monitored-account ingestion.
  */
 export const apifySchema = {
