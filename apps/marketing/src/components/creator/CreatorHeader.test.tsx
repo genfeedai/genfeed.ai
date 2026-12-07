@@ -44,7 +44,7 @@ describe('CreatorHeader', () => {
     expect(screen.getByText('Living my best life')).toBeVisible();
   });
 
-  it('leads with Subscribe and leaves Join Genfeed to the footer', () => {
+  it('leads with Subscribe and has no sign-up button of its own', () => {
     renderHeader();
 
     expect(screen.queryByRole('link', { name: /join genfeed/i })).toBeNull();
