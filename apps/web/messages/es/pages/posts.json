@@ -68,6 +68,7 @@
     "needsYou": {
       "failedAction": "Reintentar la publicación",
       "failedDescription": "Esta publicación no se pudo publicar.",
+      "failedTargetDescription": "La publicación en {platform} falló.",
       "overdueAction": "Publicar ahora",
       "overdueDescription": "Ya pasó la hora programada.",
       "pendingReviewAction": "Revisar",

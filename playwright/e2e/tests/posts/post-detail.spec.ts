@@ -389,6 +389,153 @@ test.describe('Post Detail — attached media', () => {
   });
 });
 
+test.describe('Post Detail — a failed channel of the same release', () => {
+  const linkedinPostId = 'post-linkedin-published';
+  const xPostId = 'post-x-failed';
+  const releaseId = 'release-two-channels';
+  const spendCapMessage =
+    'Request failed with code 403 - Forbidden: Your monthly spend cap has been reached.';
+
+  test.beforeEach(async ({ authenticatedPage }) => {
+    await mockActiveSubscription(authenticatedPage, {
+      credits: 1000,
+      plan: 'pro',
+    });
+
+    // The page the person opened: the channel that published.
+    await authenticatedPage.route(
+      `**/api.genfeed.ai/**/posts/${linkedinPostId}`,
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            data: {
+              attributes: {
+                category: 'text',
+                createdAt: new Date().toISOString(),
+                description: 'Same content on two channels',
+                groupId: releaseId,
+                label: 'Two channels',
+                platform: 'linkedin',
+                publishedAt: new Date().toISOString(),
+                status: 'public',
+                updatedAt: new Date().toISOString(),
+              },
+              id: linkedinPostId,
+              type: 'posts',
+            },
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    // Its release: LinkedIn published, X failed.
+    const target = (id: string, platform: string, state: string) => ({
+      attributes: {
+        analytics: { snapshot: null, state: 'unavailable' },
+        credentialId: `credential-${id}`,
+        error:
+          state === 'failed'
+            ? {
+                code: 'provider_credits_depleted',
+                isRetryable: false,
+                message: spendCapMessage,
+              }
+            : null,
+        executionState: state,
+        platform,
+        releaseId,
+        settings: {},
+        source: 'manual',
+        validationIssues: [],
+        validationState: 'valid',
+      },
+      id,
+      type: 'channel-target',
+    });
+    const targets = [
+      target(linkedinPostId, 'linkedin', 'published'),
+      target(xPostId, 'twitter', 'failed'),
+    ];
+    await authenticatedPage.route(
+      `**/api.genfeed.ai/**/post-groups/${releaseId}`,
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            data: {
+              attributes: {
+                baseContent: 'Same content on two channels',
+                media: [],
+                status: 'partially-published',
+                timezone: 'Europe/Paris',
+                title: 'Two channels',
+              },
+              id: releaseId,
+              relationships: {
+                targets: {
+                  data: targets.map(({ id }) => ({
+                    id,
+                    type: 'channel-target',
+                  })),
+                },
+              },
+              type: 'release-group',
+            },
+            included: targets,
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+  });
+
+  test('shows the failed X channel with its error and retries it from the published post', async ({
+    authenticatedPage,
+  }) => {
+    const retried: string[] = [];
+    await authenticatedPage.route(
+      `**/api.genfeed.ai/**/posts/${xPostId}/retry`,
+      async (route) => {
+        retried.push(route.request().method());
+        await route.fulfill({
+          body: JSON.stringify({
+            data: {
+              attributes: { status: 'scheduled' },
+              id: xPostId,
+              type: 'posts',
+            },
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(linkedinPostId);
+
+    const row = authenticatedPage.getByTestId(
+      `post-needs-you-row-failed-target-${xPostId}`,
+    );
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await expect(row).toContainText('monthly spend cap has been reached');
+
+    await row.getByRole('button', { name: 'Retry publish' }).click();
+
+    await expect.poll(() => retried).toEqual(['POST']);
+  });
+});
+
 test.describe('Content desk — an id nothing owns', () => {
   const missingId = '000000000000000000000000';
 
