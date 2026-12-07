@@ -163,3 +163,40 @@ variable "permissions_boundary_arn" {
     error_message = "permissions_boundary_arn must be an IAM policy ARN or empty."
   }
 }
+
+# ── Security logging ─────────────────────────────────────────────────
+variable "alb_log_retention_days" {
+  type        = number
+  default     = 30
+  description = "Days the ALB access logs stay in S3 before the lifecycle rule expires them."
+}
+
+variable "alarm_topic_arn" {
+  type        = string
+  default     = ""
+  description = "SNS topic of the existing alerts channel. Empty creates the security alarms without a notification."
+}
+
+variable "security_alarm_401_threshold" {
+  type        = number
+  default     = 50
+  description = "401 responses in five minutes that raise the alarm."
+}
+
+variable "security_alarm_403_threshold" {
+  type        = number
+  default     = 50
+  description = "403 responses in five minutes that raise the alarm."
+}
+
+variable "security_alarm_429_threshold" {
+  type        = number
+  default     = 100
+  description = "429 responses in five minutes that raise the alarm."
+}
+
+variable "security_alarm_event_threshold" {
+  type        = number
+  default     = 100
+  description = "security_event log lines in five minutes that raise the alarm."
+}

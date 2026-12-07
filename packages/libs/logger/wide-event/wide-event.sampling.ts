@@ -1,4 +1,5 @@
 import type { WideEventRecord } from './wide-event.interface';
+import { SecurityEventBudget } from './wide-event.security';
 
 /**
  * Requests slower than this are always kept. One second, because a request in
@@ -15,6 +16,8 @@ const BASELINE_CLIENT_ERROR_STATUSES = new Set([404, 429]);
 
 /** Share of ordinary fast successes kept; every other event is kept in full. */
 export const WIDE_EVENT_BASELINE_SAMPLE_RATE = 0.05;
+
+const processSecurityBudget = new SecurityEventBudget();
 
 const ALWAYS_KEPT_TIERS = new Set(['enterprise']);
 
@@ -48,7 +51,16 @@ function readAlwaysKept(event: WideEventRecord): boolean {
 export function shouldKeepWideEvent(
   event: WideEventRecord,
   random: () => number = Math.random,
+  securityBudget: SecurityEventBudget = processSecurityBudget,
 ): boolean {
+  // Security events are kept in full up to a per-address and per-process
+  // budget, so a flood of rejected requests cannot flood the logs.
+  if (typeof event.security_event === 'string') {
+    if (!securityBudget.admit(event)) return false;
+    event.sample_rate = 1;
+    return true;
+  }
+
   if (readAlwaysKept(event)) {
     event.sample_rate = 1;
     return true;

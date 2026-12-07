@@ -23,7 +23,8 @@ Always present: `timestamp`, `kind`, `request_id`, `trace_id`, `span_id`, `servi
 `environment`, `deployment_id`, `region`, `parent_span_id`.
 
 - HTTP: `method`, `path` (no query string), `route` (the matched pattern, for example
-  `/v1/posts/:id`), `status_code`, `user_agent`, `client_aborted`.
+  `/v1/posts/:id`), `status_code`, `user_agent`, `client_aborted`, `client_ip` (Express `request.ip`,
+  which honours the trusted proxy hop) and `security_event` (see below).
 - Job: `job.queue`, `job.name`, `job.id`, `job.attempt`, `job.max_attempts`. The job payload is never logged.
 - Business context, read after the guards ran: `user.id`, `user.subscription_tier`,
   `user.is_super_admin`, `organization.id`, `brand.id`, `auth_method`, `api_key.id`, `action_origin`.
@@ -50,10 +51,25 @@ Buckets merge one level deep, `undefined` never overwrites, and the call is a no
 request or job. Use snake_case, keep one bucket per concept, and put ids and enums in the event
 rather than free text. Do not log a line to say what you just did: enrich instead.
 
+## Security events
+
+`security_event` is set on a rejected request so one query finds every attempt: `auth_failed` (401),
+`access_denied` (403), `rate_limited` (429), `webhook_signature_invalid` (a 401 or 403 on
+`/webhooks/*`, and a Stripe signature failure), `admin_access_refused` and
+`outbound_destination_blocked` (the server-side URL guard). Code that knows more than the status
+calls `markSecurityEvent` (`wide-event.security.ts`); the first mark wins.
+
+Security events are always kept, within a budget: one address writes at most 30 per minute and one
+process at most 300, so a flood of rejected requests cannot flood the logs. The next event that fits
+carries `suppressed_security_events`, the number dropped before it. Metric filters in
+`infra/tofu/hosted-saas/security-logging.tf` count 401, 403, 429 and `security_event` lines for the
+alarms, so a counted burst is a lower bound.
+
 ## Tail sampling
 
 The decision is made after the work finished (`wide-event.sampling.ts`):
 
+- Security events: kept in full within the budget above.
 - Always kept: `outcome: "error"`, caller errors other than 404 and 429 (401, 403 and 400 stay
   visible), requests over 1 s, jobs over 120 s, enterprise organizations and super admins.
 - Everything else is kept at 5%.
