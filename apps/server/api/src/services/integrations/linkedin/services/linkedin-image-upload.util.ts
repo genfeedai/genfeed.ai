@@ -231,27 +231,30 @@ export async function createLinkedInMultiImagePost(
  * The post URN may be a `urn:li:share:` or a `urn:li:ugcPost:` one. LinkedIn
  * answers 204 on success.
  */
-export async function updateLinkedInPostCommentary(
-  httpService: HttpService,
-  params: { accessToken: string; commentary: string; postUrn: string },
-): Promise<void> {
-  await firstValueFrom(
-    httpService.post(
-      `${LINKEDIN_REST_BASE_URL}/posts/${encodeURIComponent(params.postUrn)}`,
-      {
-        patch: {
-          $set: { commentary: escapeLinkedInCommentary(params.commentary) },
+export const updateLinkedInPostCommentary = traced(
+  'updateLinkedInPostCommentary',
+  async (
+    httpService: HttpService,
+    params: { accessToken: string; commentary: string; postUrn: string },
+  ): Promise<void> => {
+    await firstValueFrom(
+      httpService.post(
+        `${LINKEDIN_REST_BASE_URL}/posts/${encodeURIComponent(params.postUrn)}`,
+        {
+          patch: {
+            $set: { commentary: escapeLinkedInCommentary(params.commentary) },
+          },
         },
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${params.accessToken}`,
-          'Content-Type': 'application/json',
-          'Linkedin-Version': LINKEDIN_REST_VERSION,
-          'X-RestLi-Method': 'PARTIAL_UPDATE',
-          'X-Restli-Protocol-Version': '2.0.0',
+        {
+          headers: {
+            Authorization: `Bearer ${params.accessToken}`,
+            'Content-Type': 'application/json',
+            'Linkedin-Version': LINKEDIN_REST_VERSION,
+            'X-RestLi-Method': 'PARTIAL_UPDATE',
+            'X-Restli-Protocol-Version': '2.0.0',
+          },
         },
-      },
-    ),
-  );
-}
+      ),
+    );
+  },
+);

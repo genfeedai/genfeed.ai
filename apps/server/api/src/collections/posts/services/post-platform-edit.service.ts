@@ -1,7 +1,7 @@
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
-import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
+import { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import {
   htmlToDevtoMarkdown,
@@ -78,7 +78,7 @@ export class PostPlatformEditService {
     private readonly postsService: PostsService,
     private readonly mastodonService: MastodonService,
     private readonly devtoService: DevtoService,
-    private readonly linkedInService: LinkedInService,
+    private readonly linkedInPostEditService: LinkedInPostEditService,
     private readonly youtubeService: YoutubeService,
     private readonly logger: LoggerService,
   ) {}
@@ -281,7 +281,7 @@ export class PostPlatformEditService {
     if (!post.credentialId || !post.externalId?.startsWith('urn:li:')) {
       throw new Error('LinkedIn account or post URN not found');
     }
-    await this.linkedInService.updatePostText(
+    await this.linkedInPostEditService.updatePostText(
       organizationId,
       post.brandId,
       post.externalId,

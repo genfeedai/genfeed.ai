@@ -2,7 +2,7 @@ import { PostPlatformEditService } from '@api/collections/posts/services/post-pl
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { DevtoService } from '@api/services/integrations/devto/services/devto.service';
-import type { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
+import type { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import type { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -148,7 +148,7 @@ function build(
     posts as unknown as PostsService,
     mastodon as unknown as MastodonService,
     devto as unknown as DevtoService,
-    linkedin as unknown as LinkedInService,
+    linkedin as unknown as LinkedInPostEditService,
     youtube as unknown as YoutubeService,
     { error: () => undefined } as unknown as LoggerService,
   );
