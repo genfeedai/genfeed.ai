@@ -4,6 +4,7 @@ import type {
   VideoGenerationProviderResult,
 } from '@api/collections/videos/services/video-generation.types';
 import { isAllowedReplicateOutputUrl } from '@api/endpoints/webhooks/replicate/webhooks.replicate.constants';
+import { ReplicatePredictionFailedError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import {
   assertRequiredSchemaInput,
@@ -55,7 +56,11 @@ export class ReplicateVideoGenerationProviderAdapter
         const result = await this.polling.poll(
           async () => {
             const prediction = z
-              .object({ status: z.string(), output: z.unknown().optional() })
+              .object({
+                error: z.unknown().optional(),
+                output: z.unknown().optional(),
+                status: z.string(),
+              })
               .parse(
                 await this.replicateService.getPrediction(
                   externalId,
@@ -63,7 +68,13 @@ export class ReplicateVideoGenerationProviderAdapter
                 ),
               );
             if (['failed', 'canceled'].includes(prediction.status))
-              throw new Error('Replicate generation failed before output');
+              throw new ReplicatePredictionFailedError(
+                externalId,
+                prediction.status,
+                typeof prediction.error === 'string'
+                  ? prediction.error
+                  : undefined,
+              );
             return prediction;
           },
           (prediction) => prediction.status === 'succeeded',
