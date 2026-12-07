@@ -97,4 +97,38 @@ describe('Fliq twin', () => {
 
     expect(response.status).toBe(404);
   });
+
+  describe('images', () => {
+    const IMAGES_URL = 'https://api.letsfliq.com/api/v3/images/generations';
+    const generate = (body: Record<string, unknown>) =>
+      proxiedRequest(engine, IMAGES_URL, {
+        body: JSON.stringify(body),
+        headers: HEADERS,
+        method: 'POST',
+      });
+
+    it('answers in the same call with an image link', async () => {
+      const response = await generate({
+        model: 'dola-seedream-5-5-261028',
+        prompt: 'A sunrise',
+        size: '2736x1536',
+      });
+
+      expect(response.status).toBe(200);
+      expect(JSON.parse(response.body)).toMatchObject({
+        data: [{ url: 'https://media.example.com/image.png' }],
+      });
+    });
+
+    it('refuses a request without a model or prompt', async () => {
+      expect((await generate({ prompt: 'A sunrise' })).status).toBe(400);
+      expect((await generate({ model: 'm' })).status).toBe(400);
+    });
+
+    it('fails a request whose body holds twin-fail', async () => {
+      const response = await generate({ model: 'm', prompt: 'twin-fail' });
+
+      expect(response.status).toBe(500);
+    });
+  });
 });

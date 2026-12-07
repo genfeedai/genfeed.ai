@@ -57,7 +57,8 @@ function errorBody(code: string, message: string, param = '') {
  * 2026-12-07): create returns the task id, a task finishes by itself after
  * about 300 ms with a fixture video link, and the app polls it. `twin-fail` in
  * the request ends in `failed`. Callbacks are not served: the app
- * reads tasks by polling.
+ * reads tasks by polling. Images (`/api/v3/images/generations`) answer in the
+ * same call with a fixture image link, and `twin-fail` in the request fails.
  */
 export function createFliqTwin(options: FliqTwinOptions = {}): Twin {
   const outputBase = options.outputBase ?? DEFAULT_OUTPUT_BASE;
@@ -133,6 +134,37 @@ export function createFliqTwin(options: FliqTwinOptions = {}): Twin {
           id: task.id,
           model: task.model,
           status: task.status,
+        });
+      });
+      app.post('/api/v3/images/generations', async (c) => {
+        const raw = await c.req.text();
+        const body = (() => {
+          try {
+            return JSON.parse(raw) as Record<string, unknown>;
+          } catch {
+            return {};
+          }
+        })();
+        if (typeof body.model !== 'string' || typeof body.prompt !== 'string') {
+          return c.json(
+            errorBody(
+              'MissingParameter',
+              'model and prompt are required.',
+              typeof body.model === 'string' ? 'prompt' : 'model',
+            ),
+            400,
+          );
+        }
+        if (raw.includes(FAIL_WORD)) {
+          return c.json(
+            errorBody('InternalServiceError', 'The image failed.'),
+            500,
+          );
+        }
+        return c.json({
+          created: Math.floor(Date.now() / 1000),
+          data: [{ size: body.size ?? '2K', url: `${outputBase}/image.png` }],
+          model: body.model,
         });
       });
       app.get('/__twin/tasks', (c) =>

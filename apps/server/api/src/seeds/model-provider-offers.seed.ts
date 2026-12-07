@@ -160,6 +160,19 @@ function fliqSeedanceInputSchema(
   };
 }
 
+/**
+ * Fliq's Seedream 5.5 input (letsfliq.com/models/seedream-5.5/api, read
+ * 2026-12-07). The offer sends the prompt separately and a `WxH` size at the
+ * 2K tier for the requested ratio; references and a seed are never sent.
+ */
+export const FLIQ_SEEDREAM_INPUT_SCHEMA = {
+  $id: 'fliq-seedream-5-5',
+  type: 'object',
+  additionalProperties: false,
+  properties: { size: { type: 'string', minLength: 3 } },
+  required: ['size'],
+};
+
 export const FLIQ_SEEDANCE_INPUT_SCHEMA = fliqSeedanceInputSchema(
   'fliq-seedance-2-0',
   ['480p', '720p', '1080p'],
@@ -174,8 +187,9 @@ export const FLIQ_SEEDANCE_MINI_INPUT_SCHEMA = fliqSeedanceInputSchema(
   4000,
 );
 
-const VIDEO_REGISTRATIONS = [
+const PROVIDER_REGISTRATIONS = [
   {
+    category: 'video',
     provider: 'kie',
     key: 'kie/kling-3.0',
     endpoint: 'kling-3.0/video',
@@ -184,6 +198,7 @@ const VIDEO_REGISTRATIONS = [
     schema: KIE_KLING_INPUT_SCHEMA,
   },
   {
+    category: 'video',
     provider: 'kie',
     key: 'kie/minimax-h3-text-to-video',
     endpoint: 'minimax-h3/text-to-video',
@@ -192,6 +207,7 @@ const VIDEO_REGISTRATIONS = [
     schema: KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
   },
   {
+    category: 'video',
     provider: 'kie',
     key: 'kie/minimax-h3-image-to-video',
     endpoint: 'minimax-h3/image-to-video',
@@ -200,6 +216,7 @@ const VIDEO_REGISTRATIONS = [
     schema: KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
   },
   {
+    category: 'video',
     provider: 'kie',
     key: 'kie/wan-3-0-video',
     endpoint: 'wan/3-0-video',
@@ -208,6 +225,7 @@ const VIDEO_REGISTRATIONS = [
     schema: KIE_WAN_3_INPUT_SCHEMA,
   },
   {
+    category: 'video',
     provider: 'kie',
     key: 'kie/seedance-2-fast',
     endpoint: 'bytedance/seedance-2-fast',
@@ -216,6 +234,7 @@ const VIDEO_REGISTRATIONS = [
     schema: KIE_SEEDANCE_FAST_INPUT_SCHEMA,
   },
   {
+    category: 'video',
     provider: 'fliq',
     key: 'fliq/seedance-2-0',
     endpoint: 'dreamina-seedance-2-0-260128',
@@ -224,6 +243,7 @@ const VIDEO_REGISTRATIONS = [
     schema: FLIQ_SEEDANCE_INPUT_SCHEMA,
   },
   {
+    category: 'video',
     provider: 'fliq',
     key: 'fliq/seedance-2-0-fast',
     endpoint: 'dreamina-seedance-2-0-fast-260128',
@@ -232,12 +252,22 @@ const VIDEO_REGISTRATIONS = [
     schema: FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
   },
   {
+    category: 'video',
     provider: 'fliq',
     key: 'fliq/seedance-2-0-mini',
     endpoint: 'dreamina-seedance-2-0-mini-260615',
     label: 'Seedance 2.0 Mini · Fliq',
     schemaFamily: 'fliq-seedance-2-0-mini',
     schema: FLIQ_SEEDANCE_MINI_INPUT_SCHEMA,
+  },
+  {
+    category: 'image',
+    provider: 'fliq',
+    key: 'fliq/seedream-5-5',
+    endpoint: 'dola-seedream-5-5-261028',
+    label: 'Seedream 5.5 · Fliq',
+    schemaFamily: 'fliq-seedream-5-5',
+    schema: FLIQ_SEEDREAM_INPUT_SCHEMA,
   },
 ] as const;
 
@@ -258,7 +288,7 @@ export async function seedProviderOfferRegistrations(
       written++;
     }
   }
-  for (const registration of VIDEO_REGISTRATIONS) {
+  for (const registration of PROVIDER_REGISTRATIONS) {
     // tenant-scope-ignore: `key` is globally unique; the presence check must also see soft-deleted rows or the create below would violate it.
     if (await prisma.model.findUnique({ where: { key: registration.key } }))
       continue;
@@ -267,7 +297,7 @@ export async function seedProviderOfferRegistrations(
         key: registration.key,
         endpoint: registration.endpoint,
         label: registration.label,
-        category: 'video',
+        category: registration.category,
         provider: registration.provider,
         isActive: true,
         isPublic: false,

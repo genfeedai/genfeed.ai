@@ -33,6 +33,7 @@ import { ImageResizeService } from '@api/collections/images/services/image-resiz
 import { ImageUpscaleService } from '@api/collections/images/services/image-upscale.service';
 import { CrunImageGenerationProviderAdapter } from '@api/collections/images/services/providers/crun-image-generation-provider.adapter';
 import { FalImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fal-image-generation-provider.adapter';
+import { FliqImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fliq-image-generation-provider.adapter';
 import { HiggsFieldImageGenerationProviderAdapter } from '@api/collections/images/services/providers/higgsfield-image-generation-provider.adapter';
 import { KlingAiImageGenerationProviderAdapter } from '@api/collections/images/services/providers/klingai-image-generation-provider.adapter';
 import { LeonardoImageGenerationProviderAdapter } from '@api/collections/images/services/providers/leonardo-image-generation-provider.adapter';
@@ -61,6 +62,7 @@ import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt
 import { CrunCoreModule } from '@api/services/integrations/crun/crun-core.module';
 import { CrunPreviewQuoteService } from '@api/services/integrations/crun/crun-preview-quote.service';
 import { FalModule } from '@api/services/integrations/fal/fal.module';
+import { FliqModule } from '@api/services/integrations/fliq/fliq.module';
 import { HiggsFieldModule } from '@api/services/integrations/higgsfield/higgsfield.module';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { KlingAIModule } from '@api/services/integrations/klingai/klingai.module';
@@ -130,6 +132,7 @@ import { Module } from '@nestjs/common';
     FileQueueModule,
     FilesClientModule,
     FalModule,
+    FliqModule,
     HiggsFieldModule,
     KlingAIModule,
     LeonardoAIModule,
@@ -155,6 +158,7 @@ import { Module } from '@nestjs/common';
     CrunImageGenerationProviderAdapter,
     CrunPreviewQuoteService,
     FalImageGenerationProviderAdapter,
+    FliqImageGenerationProviderAdapter,
     {
       inject: [HiggsFieldService],
       provide: HiggsFieldImageGenerationProviderAdapter,
