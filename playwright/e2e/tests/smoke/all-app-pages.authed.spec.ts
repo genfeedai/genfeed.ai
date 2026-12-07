@@ -211,13 +211,16 @@ test.describe('Authenticated route smoke (real Better Auth session)', () => {
     const networkGuard = await setupStrictNetworkGuard(page, { strict: true });
 
     // `/` resolves the user's selected workspace from the authenticated
-    // bootstrap payload and redirects to its scoped Agent homepage — the
-    // returning-user landing owned by `root-resolver-client.tsx`. Oracle slugs
-    // come from the bootstrap response, not from the redirected URL.
+    // bootstrap payload and redirects to its scoped home app — the
+    // returning-user landing owned by `root-resolver-client.tsx`. That is the
+    // Agent homepage, or Workspace when Agent is not released for the
+    // organization (`resolveHomeAppId`). Oracle slugs come from the bootstrap
+    // response, not from the redirected URL.
     const { brandSlug, orgSlug } = await readWorkspaceOracleFromBootstrap(page);
-    expect(new URL(page.url()).pathname).toBe(
+    expect([
       createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.AGENT.ROOT),
-    );
+      createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.WORKSPACE.OVERVIEW),
+    ]).toContain(new URL(page.url()).pathname);
 
     const failures: string[] = [];
     for (const route of buildProtectedRoutes(orgSlug, brandSlug)) {
