@@ -1,10 +1,12 @@
 'use client';
 
+import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { Button } from '@ui/primitives/button';
 import {
   Tooltip,
   TooltipContent,
@@ -91,16 +93,17 @@ function RailLink({
             {icon}
           </Link>
         ) : (
-          <button
-            aria-label={label}
+          <Button
+            ariaLabel={label}
             aria-pressed={isActive}
             className={className}
             data-testid={testId}
             onClick={onClick}
-            type="button"
+            variant={ButtonVariant.UNSTYLED}
+            withWrapper={false}
           >
             {icon}
-          </button>
+          </Button>
         )}
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={10}>

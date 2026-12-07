@@ -6,6 +6,7 @@ import messages from '@app-i18n/page-scopes/connect';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -136,7 +137,7 @@ export default function ConnectorsModal(): ReactElement | null {
         <DialogHeader className="flex h-12 shrink-0 flex-row items-center border-b border-border px-5">
           <DialogTitle>{translate('connectors')}</DialogTitle>
         </DialogHeader>
-        <div className="flex min-h-0 flex-1">
+        <DialogBody className="flex overflow-hidden" scrollable={false}>
           <nav
             aria-label={translate('connectors')}
             className="w-60 shrink-0 overflow-y-auto border-r border-border bg-menu p-2"
@@ -186,7 +187,7 @@ export default function ConnectorsModal(): ReactElement | null {
               </AppPageIntlProvider>
             </div>
           </PageHeaderSlotContext.Provider>
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
