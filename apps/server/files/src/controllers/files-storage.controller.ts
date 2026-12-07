@@ -8,8 +8,13 @@ import {
 } from '@files/controllers/files-storage.util';
 import { SelfHostedBrowserRoute } from '@files/guards/files-service-key.guard';
 import { S3Service } from '@files/services/s3/s3.service';
-import { UploadService } from '@files/services/upload/upload.service';
+import {
+  CDN_ROOT_UPLOAD_TYPES,
+  UploadService,
+} from '@files/services/upload/upload.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { resolveContainedObjectKey } from '@libs/security';
+import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import {
   Body,
@@ -309,8 +314,17 @@ export class FilesStorageController {
       ? this.s3Service.generateS3Key(sourceType, sourceKey)
       : sourceKey;
 
+    // Logos, banners and references live at the CDN root, the key an upload
+    // writes and the brand kit reads. Prefixing them with `ingredients/` left
+    // a copied banner where no URL points (#12429).
     const finalDestinationKey = destinationType
-      ? this.s3Service.generateS3Key(destinationType, destinationKey)
+      ? CDN_ROOT_UPLOAD_TYPES.has(destinationType)
+        ? resolveContainedObjectKey(
+            destinationType,
+            destinationKey,
+            createBadRequest,
+          )
+        : this.s3Service.generateS3Key(destinationType, destinationKey)
       : destinationKey;
 
     try {
