@@ -484,16 +484,52 @@ describe('BrandedPublishHoldService', () => {
       );
     });
 
-    it('lets a guardrail finding through once the person confirmed the publish', async () => {
+    it('records a tone guardrail finding on the post without holding it (#12523)', async () => {
+      const guardrail = {
+        detail: 'Do not sound like: generic AI SaaS landing page copy.',
+        rule: 'guardrail' as const,
+      };
+      const policy = makePolicy({ judgeViolations: [guardrail] });
+      const { service } = makeService({ policy });
+
+      await expect(
+        service.assertPostPublishable({
+          ...scope,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        }),
+      ).resolves.toBeUndefined();
+      expect(policy.recordViolations).toHaveBeenCalledWith(
+        'org-1',
+        'post-1',
+        [expect.objectContaining(guardrail)],
+        undefined,
+      );
+    });
+
+    it('holds a video with a guardrail note until it is confirmed, and keeps both reasons', async () => {
+      const guardrail = {
+        detail: 'Do not sound like: generic AI SaaS landing page copy.',
+        rule: 'guardrail' as const,
+      };
       const policy = makePolicy({
-        judgeViolations: [
-          {
-            detail: 'Do not sound like: generic AI SaaS landing page copy.',
-            rule: 'guardrail',
-          },
-        ],
+        format: 'video',
+        judgeViolations: [guardrail],
       });
       const { service } = makeService({ policy });
+
+      const error = await service
+        .assertPostPublishable({
+          ...scope,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        })
+        .catch((caught: unknown) => caught);
+      expect(
+        (error as BrandedPublishHoldException).violations.map(
+          (violation) => violation.rule,
+        ),
+      ).toEqual(['video_always_reviewed', 'guardrail']);
 
       await expect(
         service.assertPostPublishable({

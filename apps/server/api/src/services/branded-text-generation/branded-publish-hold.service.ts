@@ -113,12 +113,18 @@ export class BrandedPublishHoldException extends ConflictException {
  * workflow or MCP asked for. Those requests chose to publish, so autonomy,
  * brand and channel are theirs; the Policy is what binds them.
  */
+interface PolicyEvaluation {
+  hold: BrandedPublishHold | null;
+  /** What to record on the post: the broken rules, or the guardrail notes of a post that passes. */
+  recorded: IBrandPolicyViolation[];
+}
+
 async function evaluatePolicyHold(
   policy: HoldPolicy,
   facts: BrandPolicyDraftFacts,
   transaction?: Prisma.TransactionClient,
   isConfirmedInConversation = false,
-): Promise<BrandedPublishHold | null> {
+): Promise<PolicyEvaluation> {
   const brandPolicy = await policy.buildEvaluation(
     facts,
     { isJudgeEnabled: true },
@@ -130,17 +136,29 @@ async function evaluatePolicyHold(
     brandPolicy,
     channelAllowsAutoPublish: true,
   });
-  if (result.decision !== AgentPublishDecision.DENIED) return null;
+  if (result.decision !== AgentPublishDecision.DENIED)
+    return { hold: null, recorded: [] };
   const violations = result.policyViolations ?? [];
+  // A tone guardrail ("do not sound like") is the judge's opinion of style, and
+  // it answers differently on near-identical copy (#12523). It is recorded on
+  // the post for its reviewer and never holds the publish by itself.
+  const blocking = violations.filter(
+    (violation) => violation.rule !== 'guardrail',
+  );
+  if (blocking.length === 0 && violations.length > 0)
+    return { hold: null, recorded: violations };
   // The person confirmed this publish in the conversation: that is the review
   // the soft rules ask for. Any hard rule among the violations still holds it.
   if (
     isConfirmedInConversation &&
-    violations.length > 0 &&
-    withoutConversationClearedViolations(violations).length === 0
+    blocking.length > 0 &&
+    withoutConversationClearedViolations(blocking).length === 0
   )
-    return null;
-  return { brandId: facts.brandId, reason: 'policy_violation', violations };
+    return { hold: null, recorded: [] };
+  return {
+    hold: { brandId: facts.brandId, reason: 'policy_violation', violations },
+    recorded: violations,
+  };
 }
 
 /**
@@ -251,7 +269,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       transaction,
     );
     if (!facts) return null;
-    let hold = await evaluatePolicyHold(
+    let evaluation = await evaluatePolicyHold(
       this.policy,
       facts,
       transaction,
@@ -260,26 +278,27 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
     // Outside a transaction the post is already scheduled, so the caps are
     // counted again behind any publish that is still writing its own post
     // under the brand lock (#7458). A transaction takes the lock itself.
-    if (!hold && !transaction)
-      hold = await this.policy.withPostCapLock(
-        { brandId: facts.brandId, organizationId },
-        async (isLocked) =>
-          isLocked
-            ? evaluatePolicyHold(
-                this.policy,
-                facts,
-                undefined,
-                isConfirmedInConversation,
-              )
-            : null,
-      );
+    if (!evaluation.hold && !transaction)
+      evaluation =
+        (await this.policy.withPostCapLock(
+          { brandId: facts.brandId, organizationId },
+          async (isLocked) =>
+            isLocked
+              ? evaluatePolicyHold(
+                  this.policy,
+                  facts,
+                  undefined,
+                  isConfirmedInConversation,
+                )
+              : null,
+        )) ?? evaluation;
     await this.policy.recordViolations(
       organizationId,
       postId,
-      hold?.reason === 'policy_violation' ? hold.violations : [],
+      evaluation.recorded,
       transaction,
     );
-    return hold;
+    return evaluation.hold;
   }
 
   /**
@@ -293,7 +312,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
   ): Promise<BrandedPublishHold | null> {
     const violations: IBrandPolicyViolation[] = [];
     for (const platform of platforms.length > 0 ? platforms : ['']) {
-      const hold = await evaluatePolicyHold(this.policy, {
+      const { hold } = await evaluatePolicyHold(this.policy, {
         ...facts,
         platform,
       });
