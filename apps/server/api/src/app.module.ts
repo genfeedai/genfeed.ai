@@ -26,6 +26,8 @@ import { FeatureFlagGuard } from '@api/feature-flag/feature-flag.guard';
 import { FeatureFlagModule } from '@api/feature-flag/feature-flag.module';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import { CombinedAuthGuard } from '@api/helpers/guards/combined-auth/combined-auth.guard';
+import { ReadOnlyRoleGuard } from '@api/helpers/guards/read-only-role/read-only-role.guard';
+import { ReadOnlyRoleModule } from '@api/helpers/guards/read-only-role/read-only-role.module';
 import { ActionOriginInterceptor } from '@api/helpers/interceptors/action-origin/action-origin.interceptor';
 import { RequestPrincipalInterceptor } from '@api/helpers/interceptors/request-principal/request-principal.interceptor';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
@@ -84,6 +86,7 @@ import { SentryModule } from '@sentry/nestjs/setup';
     SentryModule.forRoot(),
     FeatureFlagModule,
     OrganizationModuleAccessModule,
+    ReadOnlyRoleModule,
     SystemModule,
     DocsModule,
     AgentAuthModule,
@@ -110,6 +113,8 @@ import { SentryModule } from '@sentry/nestjs/setup';
       useExisting: FeatureFlagGuard,
     },
     { provide: APP_GUARD, useExisting: OrganizationModuleGuard },
+    // Analytics and support members are read-only on write routes.
+    { provide: APP_GUARD, useExisting: ReadOnlyRoleGuard },
     {
       provide: APP_INTERCEPTOR,
       useClass: LocalIdentityInterceptor,
