@@ -14,8 +14,9 @@ import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
 import type { TrendRefreshHealth } from '@genfeedai/contracts/interfaces';
 import { Injectable } from '@nestjs/common';
 
-// The schedule runs once a day at 00:15 UTC. Only closed windows count.
+// The refresh runs at 00:15 UTC on the first day of each 3-day window. Only closed windows count.
 const SCHEDULE_OFFSET_MS = 15 * 60 * 1000;
+const TREND_REFRESH_WINDOW_HOURS = TREND_REFRESH_WINDOW_MS / (60 * 60 * 1000);
 // Upper bound on simultaneous per-scope health queries in one cron run.
 export const HEALTH_LOOKUP_CONCURRENCY = 10;
 const ENROLLMENT_KEY = 'trend-ingestion-health/enrollment-v1';
@@ -39,7 +40,7 @@ export interface PendingIngestionAlert {
   /** The incident closed with no successful refresh recorded: not a recovery. */
   isClosedWithoutSuccess?: boolean;
   isRecovery: boolean;
-  /** A paid scrape paused after empty nights, not a refresh that never ran. */
+  /** A paid scrape paused after empty runs, not a refresh that never ran. */
   isScrape?: boolean;
   key: string;
   sourceId: string;
@@ -235,7 +236,7 @@ export class TrendIngestionHealthService {
     const attempt = `Last attempt: ${receipt?.lastAttemptAt ?? 'not recorded'}. Outcome: ${receipt?.outcome ?? 'not recorded'}.`;
     alerts.push({
       brief: `${dataset.platform} ${dataset.dataset}: no successful refresh. ${attempt}`,
-      description: `${dataset.platform} ${dataset.dataset} has no successful refresh in two completed 24-hour windows. ${attempt} Inspect the trend maintenance queue, provider credentials and rate limits, then retry this dataset.`,
+      description: `${dataset.platform} ${dataset.dataset} has no successful refresh in two completed ${TREND_REFRESH_WINDOW_HOURS}-hour windows. ${attempt} Inspect the trend maintenance queue, provider credentials and rate limits, then retry this dataset.`,
       isRecovery: false,
       key: `${alertPrefix}${episode}`,
       sourceId,
@@ -246,8 +247,8 @@ export class TrendIngestionHealthService {
 
   /**
    * One incident per global dataset whose paid scrape came back empty on three
-   * nights in a row, or whose actor Apify no longer finds. It closes when a
-   * run returns items again. Returns whether the nightly refresh is skipping
+   * scheduled runs in a row, or whose actor Apify no longer finds. It closes when a
+   * run returns items again. Returns whether the scheduled refresh is skipping
    * the scrape now.
    */
   private async reconcileScrapeIncident(
@@ -268,8 +269,8 @@ export class TrendIngestionHealthService {
     const reason =
       breaker.reason === 'actor_unavailable'
         ? `Apify no longer finds the actor ${actor}.`
-        : `${actor} returned no items on ${breaker.emptyDays} nights in a row.`;
-    const description = `${subject}: ${reason} The nightly refresh skips this scrape and tries it again a week after its last run${breaker.lastRunAt ? ` (${breaker.lastRunAt})` : ''}. It closes when a run returns items.`;
+        : `${actor} returned no items on ${breaker.emptyDays} scheduled runs in a row.`;
+    const description = `${subject}: ${reason} The scheduled refresh skips this scrape and tries it again a week after its last run${breaker.lastRunAt ? ` (${breaker.lastRunAt})` : ''}. It closes when a run returns items.`;
     await this.reconcileIncident({
       alerts,
       brief: `${subject}: ${reason}`,
@@ -283,7 +284,7 @@ export class TrendIngestionHealthService {
       ],
       isScrape: true,
       recoveredDescription: () =>
-        `${subject} returned items again; the nightly refresh runs it again.`,
+        `${subject} returned items again; the scheduled refresh runs it again.`,
       sourceId: `${datasetId}/scrape`,
       title: 'Trend scrape paused',
     });
@@ -329,7 +330,7 @@ export class TrendIngestionHealthService {
       await this.reconcileIncident({
         alerts,
         brief: `${platform} trends: no successful refresh for ${aggregateMissed.length} of ${platformTargets.length} connected tenant scopes.`,
-        description: `${platform} trends has no successful refresh in two completed 24-hour windows for ${aggregateMissed.length} of ${platformTargets.length} connected tenant scopes. Inspect the trend maintenance queue, provider credentials and rate limits, then retry this dataset.`,
+        description: `${platform} trends has no successful refresh in two completed ${TREND_REFRESH_WINDOW_HOURS}-hour windows for ${aggregateMissed.length} of ${platformTargets.length} connected tenant scopes. Inspect the trend maintenance queue, provider credentials and rate limits, then retry this dataset.`,
         evaluated: isGlobalOutage ? evaluated : [],
         recoveredDescription: (latestSuccess) =>
           latestSuccess
@@ -353,7 +354,7 @@ export class TrendIngestionHealthService {
         await this.reconcileIncident({
           alerts,
           brief: `${platform} trends: no successful refresh for one connected tenant scope. ${this.describeScopeReceipt(missedScope?.receipt)}`,
-          description: `${platform} trends has no successful refresh in two completed 24-hour windows for one connected tenant scope while the global refresh is healthy. ${this.describeScopeReceipt(missedScope?.receipt)} Inspect that tenant's provider credentials and rate limits, then retry this dataset.`,
+          description: `${platform} trends has no successful refresh in two completed ${TREND_REFRESH_WINDOW_HOURS}-hour windows for one connected tenant scope while the global refresh is healthy. ${this.describeScopeReceipt(missedScope?.receipt)} Inspect that tenant's provider credentials and rate limits, then retry this dataset.`,
           evaluated: isGlobalOutage ? [] : scoped,
           recoveredDescription: (latestSuccess) =>
             latestSuccess

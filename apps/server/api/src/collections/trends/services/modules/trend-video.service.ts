@@ -7,7 +7,10 @@ import {
   type TrendPlaybackFields,
   TrendPlaybackService,
 } from '@api/collections/trends/services/modules/trend-playback.service';
-import { TrendRefreshHealthService } from '@api/collections/trends/services/modules/trend-refresh-health.service';
+import {
+  TREND_ITEM_TTL_MS,
+  TrendRefreshHealthService,
+} from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { isWithinTimeframe } from '@api/collections/trends/utils/brand-niche.util';
 import { logTrendProviderFailure } from '@api/collections/trends/utils/trend-provider-failure-log.util';
 import {
@@ -80,7 +83,7 @@ function renewedCopy(
 export class TrendVideoService {
   private readonly CACHE_PREFIX = 'trends';
   private readonly READ_CACHE_TTL_SECONDS = 1800; // 30 minutes
-  private readonly TREND_SIGNAL_DOCUMENT_TTL_SECONDS = 48 * 60 * 60;
+  private readonly TREND_SIGNAL_DOCUMENT_TTL_SECONDS = TREND_ITEM_TTL_MS / 1000;
 
   constructor(
     private readonly prisma: PrismaService,

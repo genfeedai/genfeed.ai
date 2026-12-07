@@ -4,7 +4,10 @@ import type {
   ApifyTrendItem,
   TrendData,
 } from '@api/collections/trends/interfaces/trend.interfaces';
-import { TrendRefreshHealthService } from '@api/collections/trends/services/modules/trend-refresh-health.service';
+import {
+  TREND_ITEM_TTL_MS,
+  TrendRefreshHealthService,
+} from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { getRejectedGrokTrendReason } from '@api/collections/trends/utils/grok-trend-rejection.util';
 import { fetchInstagramHashtagTrends } from '@api/collections/trends/utils/trend-instagram-hashtag.util';
 import { logTrendProviderFailure } from '@api/collections/trends/utils/trend-provider-failure-log.util';
@@ -72,7 +75,8 @@ export class TrendFetchService {
   private readonly APIFY_EMPTY_TRENDS_TTL_SECONDS = 60 * 60; // 1 hour
   private readonly PERSONALIZED_TWITTER_TRENDS_TTL_SECONDS = 15 * 60; // 15 minutes, matches the inspiration-spec ephemeral cache pattern
   private readonly CACHE_PREFIX = 'trends';
-  private readonly GLOBAL_TREND_DOCUMENT_TTL_MINUTES = 48 * 60;
+  private readonly GLOBAL_TREND_DOCUMENT_TTL_MINUTES =
+    TREND_ITEM_TTL_MS / 60_000;
   private readonly PERSONALIZED_TREND_DOCUMENT_TTL_MINUTES = 10;
 
   constructor(
@@ -513,7 +517,7 @@ export class TrendFetchService {
     if (
       await this.refreshHealth.isScrapePaused({ dataset: 'trends', platform })
     ) {
-      // The scrape came back empty three nights running (or its actor is
+      // The scrape came back empty on three scheduled runs in a row (or its actor is
       // gone); it is tried again a week after its last run.
       skipTrendRefreshAttempt();
       this.loggerService.warn(
