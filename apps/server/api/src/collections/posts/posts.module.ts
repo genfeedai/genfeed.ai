@@ -37,6 +37,7 @@ import { PostAccountFanoutModule } from '@api/collections/posts/post-account-fan
 import { PostGenerationModule } from '@api/collections/posts/post-generation.module';
 import { PostLifecycleModule } from '@api/collections/posts/post-lifecycle.module';
 import { PostsCoreModule } from '@api/collections/posts/posts-core.module';
+import { ChatMessageEditService } from '@api/collections/posts/services/chat-message-edit.service';
 import { PostPlatformDeletionService } from '@api/collections/posts/services/post-platform-deletion.service';
 import { PostPlatformEditService } from '@api/collections/posts/services/post-platform-edit.service';
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
@@ -56,10 +57,13 @@ import { ByokModule } from '@api/services/byok/byok.module';
 import { BeehiivModule } from '@api/services/integrations/beehiiv/beehiiv.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
 import { DiscordModule } from '@api/services/integrations/discord/discord.module';
+import { GhostModule } from '@api/services/integrations/ghost/ghost.module';
+import { GoogleBusinessModule } from '@api/services/integrations/google-business/google-business.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
 import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.module';
 import { RedditModule } from '@api/services/integrations/reddit/reddit.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
+import { ShopifyModule } from '@api/services/integrations/shopify/shopify.module';
 import { SlackModule } from '@api/services/integrations/slack/slack.module';
 import { TelegramBotApiModule } from '@api/services/integrations/telegram/telegram-bot-api.module';
 import { WordpressModule } from '@api/services/integrations/wordpress/wordpress.module';
@@ -100,9 +104,12 @@ import { Module } from '@nestjs/common';
     BeehiivModule,
     DevtoModule,
     DiscordModule,
+    GhostModule,
+    GoogleBusinessModule,
     LinkedInModule,
     MastodonModule,
     RedditModule,
+    ShopifyModule,
     SlackModule,
     TelegramBotApiModule,
     TwitterModule,
@@ -146,6 +153,7 @@ import { Module } from '@nestjs/common';
     CreditsGuard,
     CreditsInterceptor,
     PostPlatformDeletionService,
+    ChatMessageEditService,
     PostPlatformEditService,
     PostRemovalService,
     PostRetryService,

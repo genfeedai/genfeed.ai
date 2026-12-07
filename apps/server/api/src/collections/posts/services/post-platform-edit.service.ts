@@ -1,9 +1,10 @@
+import { ChatMessageEditService } from '@api/collections/posts/services/chat-message-edit.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { escapeChatMarkup } from '@api/services/integrations/_shared/chat-markup-escape.util';
 import { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
-import { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
+import { GhostService } from '@api/services/integrations/ghost/services/ghost.service';
+import { GoogleBusinessService } from '@api/services/integrations/google-business/services/google-business.service';
 import { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import {
@@ -11,8 +12,7 @@ import {
   readDevtoAiDisclosureLevel,
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
 import { RedditPostEditService } from '@api/services/integrations/reddit/services/reddit-post-edit.service';
-import { SlackService } from '@api/services/integrations/slack/services/slack.service';
-import { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
+import { ShopifyService } from '@api/services/integrations/shopify/services/shopify.service';
 import { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -24,10 +24,8 @@ import {
   measurePlatformText,
   resolveChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts';
-import { readChannelSettingString } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { getPostEditCapability } from '@genfeedai/contracts/constants';
 import type { PostPlatformEditResult } from '@genfeedai/contracts/interfaces';
-import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -70,17 +68,17 @@ const PLATFORM_LABELS: Record<string, string> = {
   [CredentialPlatform.BEEHIIV]: 'Beehiiv',
   [CredentialPlatform.DEV_TO]: 'Dev.to',
   [CredentialPlatform.DISCORD]: 'Discord',
+  [CredentialPlatform.GHOST]: 'Ghost',
+  [CredentialPlatform.GOOGLE_BUSINESS]: 'Google Business Profile',
   [CredentialPlatform.LINKEDIN]: 'LinkedIn',
   [CredentialPlatform.MASTODON]: 'Mastodon',
   [CredentialPlatform.REDDIT]: 'Reddit',
+  [CredentialPlatform.SHOPIFY]: 'Shopify',
   [CredentialPlatform.SLACK]: 'Slack',
   [CredentialPlatform.TELEGRAM]: 'Telegram',
   [CredentialPlatform.WORDPRESS]: 'WordPress',
   [CredentialPlatform.YOUTUBE]: 'YouTube',
 };
-
-/** `<webhook id>/<webhook token>`, as stored when a channel is connected. */
-const DISCORD_WEBHOOK_PATH_PATTERN = /^\d+\/[\w-]+$/;
 
 /** The title an upload gets when the post has none; an edit keeps using it. */
 const YOUTUBE_DEFAULT_VIDEO_TITLE = 'Genfeed.ai Video';
@@ -103,12 +101,12 @@ export class PostPlatformEditService {
     private readonly linkedInPostEditService: LinkedInPostEditService,
     private readonly youtubeService: YoutubeService,
     private readonly redditPostEditService: RedditPostEditService,
-    private readonly slackService: SlackService,
-    private readonly telegramBotApi: TelegramBotApiService,
-    private readonly discordWebhook: DiscordWebhookService,
+    private readonly ghostService: GhostService,
+    private readonly googleBusinessService: GoogleBusinessService,
+    private readonly shopifyService: ShopifyService,
     private readonly wordpressService: WordpressService,
     private readonly beehiivService: BeehiivService,
-    private readonly configService: ConfigService,
+    private readonly chatMessageEdit: ChatMessageEditService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -225,7 +223,13 @@ export class PostPlatformEditService {
           await this.editDevtoArticle(organizationId, post);
           return;
         case CredentialPlatform.DISCORD:
-          await this.editDiscordMessage(organizationId, post);
+          await this.chatMessageEdit.editDiscord(organizationId, post);
+          return;
+        case CredentialPlatform.GHOST:
+          await this.editGhostPost(organizationId, post);
+          return;
+        case CredentialPlatform.GOOGLE_BUSINESS:
+          await this.editGoogleBusinessPost(organizationId, post);
           return;
         case CredentialPlatform.LINKEDIN:
           await this.editLinkedInPost(organizationId, post);
@@ -236,11 +240,14 @@ export class PostPlatformEditService {
         case CredentialPlatform.REDDIT:
           await this.editRedditPost(organizationId, post);
           return;
+        case CredentialPlatform.SHOPIFY:
+          await this.editShopifyProduct(organizationId, post);
+          return;
         case CredentialPlatform.SLACK:
-          await this.editSlackMessage(organizationId, post);
+          await this.chatMessageEdit.editSlack(organizationId, post);
           return;
         case CredentialPlatform.TELEGRAM:
-          await this.editTelegramMessage(organizationId, post);
+          await this.chatMessageEdit.editTelegram(organizationId, post);
           return;
         case CredentialPlatform.WORDPRESS:
           await this.editWordpressPost(organizationId, post);
@@ -375,6 +382,80 @@ export class PostPlatformEditService {
   }
 
   /** The workspace token and channel the message was posted with. */
+  /** The Ghost site is the credential's `externalId`, the Admin API key its token. */
+  private async editGhostPost(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    const account = await this.ghostService.getCredentialApiKey(
+      organizationId,
+      post.brandId,
+      post.credentialId ?? undefined,
+    );
+    if (!account || !post.externalId) {
+      throw new Error('Ghost account or post not found');
+    }
+    await this.ghostService.updatePost(
+      account.ghostUrl,
+      account.apiKey,
+      post.externalId,
+      { html: post.description, title: post.label ?? 'Untitled' },
+    );
+  }
+
+  /** `externalId` is the update's resource name, `accounts/…/localPosts/…`. */
+  private async editGoogleBusinessPost(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    if (!post.externalId) {
+      throw new Error('Google Business post not found');
+    }
+    const credential = await this.googleBusinessService.refreshToken(
+      organizationId,
+      post.brandId,
+      post.credentialId ?? undefined,
+    );
+    await this.googleBusinessService.updateLocalPostSummary(
+      credential,
+      post.externalId,
+      htmlToText(post.description),
+    );
+  }
+
+  /**
+   * Genfeed publishes a Shopify post as a product: the title is the product
+   * title and the text its description. The shop is the credential's
+   * `externalHandle`.
+   */
+  private async editShopifyProduct(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    const credential = post.credentialId
+      ? await this.prisma.credential.findFirst({
+          select: { accessToken: true, externalHandle: true },
+          where: scopedWhere(organizationId, { id: post.credentialId }),
+        })
+      : null;
+    if (
+      !credential?.accessToken ||
+      !credential.externalHandle ||
+      !post.externalId
+    ) {
+      throw new Error('Shopify shop or product not found');
+    }
+    const product = await this.shopifyService.updateProduct(
+      credential.externalHandle,
+      EncryptionUtil.decrypt(credential.accessToken),
+      post.externalId,
+      { bodyHtml: post.description, title: post.label ?? 'Untitled' },
+    );
+    if (!product) {
+      throw new Error('Shopify did not accept the product update');
+    }
+  }
+
   private async editRedditPost(
     organizationId: string,
     post: PostForPlatformEdit,
@@ -389,92 +470,6 @@ export class PostPlatformEditService {
       htmlToText(post.description),
       post.credentialId ?? undefined,
     );
-  }
-
-  private async editSlackMessage(
-    organizationId: string,
-    post: PostForPlatformEdit,
-  ): Promise<void> {
-    const credential = await this.findCredentialSecret(
-      organizationId,
-      post.credentialId,
-    );
-    const channelId = readChannelSettingString(
-      resolveChannelTargetSettings(
-        CredentialPlatform.SLACK,
-        post.targetSettings,
-      ),
-      'channelId',
-    );
-    if (!credential || !channelId || !post.externalId) {
-      throw new Error('Slack workspace token, channel or message not found');
-    }
-    await this.slackService.updateMessage(credential, {
-      channelId,
-      text: escapeChatMarkup(htmlToText(post.description)),
-      ts: post.externalId,
-    });
-  }
-
-  /** The connected group is the credential's identity; the platform bot edits. */
-  private async editTelegramMessage(
-    organizationId: string,
-    post: PostForPlatformEdit,
-  ): Promise<void> {
-    const credential = post.credentialId
-      ? await this.prisma.credential.findFirst({
-          select: { externalId: true },
-          where: scopedWhere(organizationId, { id: post.credentialId }),
-        })
-      : null;
-    const botToken = this.configService.get('TELEGRAM_BOT_TOKEN');
-    if (!credential?.externalId || !botToken || !post.externalId) {
-      throw new Error('Telegram group, bot token or message not found');
-    }
-    await this.telegramBotApi.edit(String(botToken), {
-      chatId: credential.externalId,
-      hasMedia: post.hasMedia,
-      messageId: post.externalId,
-      text: escapeChatMarkup(htmlToText(post.description)),
-    });
-  }
-
-  /** The webhook the message was posted through is the credential's token. */
-  private async editDiscordMessage(
-    organizationId: string,
-    post: PostForPlatformEdit,
-  ): Promise<void> {
-    const webhookPath = await this.findCredentialSecret(
-      organizationId,
-      post.credentialId,
-    );
-    if (
-      !webhookPath ||
-      !DISCORD_WEBHOOK_PATH_PATTERN.test(webhookPath) ||
-      !post.externalId
-    ) {
-      throw new Error('Discord webhook or message not found');
-    }
-    await this.discordWebhook.edit(
-      webhookPath,
-      post.externalId,
-      htmlToText(post.description),
-    );
-  }
-
-  /** The decrypted token of a credential, or null when it has none. */
-  private async findCredentialSecret(
-    organizationId: string,
-    credentialId: string | null,
-  ): Promise<string | null> {
-    if (!credentialId) return null;
-    const credential = await this.prisma.credential.findFirst({
-      select: { accessToken: true },
-      where: scopedWhere(organizationId, { id: credentialId }),
-    });
-    return credential?.accessToken
-      ? EncryptionUtil.decrypt(credential.accessToken)
-      : null;
   }
 
   /**

@@ -20,6 +20,9 @@ export const GOOGLE_BUSINESS_TOKEN_REFRESH_BUFFER_MS = 5 * 60 * 1000;
 /** Redirect path under the app URL; the web callback page is `/oauth/[platform]`. */
 export const GOOGLE_BUSINESS_REDIRECT_PATH = '/oauth/google-business';
 
+/** `accounts/{account}/locations/{location}/localPosts/{post}`. */
+export const GOOGLE_BUSINESS_LOCAL_POST_NAME_PATTERN =
+  /^accounts\/[^/]+\/locations\/[^/]+\/localPosts\/[^/]+$/;
 /** `accounts/{account}/locations/{location}`. */
 export const GOOGLE_BUSINESS_LOCATION_NAME_PATTERN =
   /^accounts\/[^/]+\/locations\/[^/]+$/;
