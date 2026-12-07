@@ -11,6 +11,7 @@ import type {
   IScheduleStatusTransition,
 } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
+import { HttpException } from '@nestjs/common';
 
 /**
  * Writes one entry on the release's `statusTransitions`, with who moved it
@@ -108,10 +109,54 @@ export function trackStatus(
     withRecordedStatusChange(tx, contractService, moved, { ...change, from });
 }
 
+const APPROVAL_FAILURE_REASON_LIMIT = 600;
+
+interface HeldApprovalBody {
+  detail?: unknown;
+  holdReason: string;
+  violations?: unknown;
+}
+
+function readHeldApprovalBody(error: Error): HeldApprovalBody | null {
+  if (!(error instanceof HttpException)) return null;
+  const body = error.getResponse();
+  if (body === null || typeof body !== 'object') return null;
+  return typeof (body as HeldApprovalBody).holdReason === 'string'
+    ? (body as HeldApprovalBody)
+    : null;
+}
+
+/**
+ * A publish hold is an HttpException whose message is only its humanised class
+ * name, so the release history would say "Branded Publish Hold Exception" and
+ * nothing about what held it. The hold's own detail and the Policy rules it
+ * broke say it.
+ */
+function describeApprovalFailure(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown error';
+  const hold = readHeldApprovalBody(error);
+  if (!hold) return error.message;
+  const rules = Array.isArray(hold.violations)
+    ? hold.violations
+        .map((violation: { detail?: unknown; rule?: unknown }) =>
+          [violation?.rule, violation?.detail]
+            .filter((part): part is string => typeof part === 'string')
+            .join(': '),
+        )
+        .filter((rule) => rule.length > 0)
+    : [];
+  const detail = typeof hold.detail === 'string' ? hold.detail : error.message;
+  return [
+    `held for review (${hold.holdReason})`,
+    detail,
+    ...(rules.length > 0 ? [`Rules: ${rules.join('; ')}`] : []),
+  ]
+    .join(' ')
+    .slice(0, APPROVAL_FAILURE_REASON_LIMIT);
+}
+
 export function approvalFailureReason(error: unknown): string {
-  return `Approval of the release failed: ${
-    error instanceof Error ? error.message : 'unknown error'
-  }`;
+  return `Approval of the release failed: ${describeApprovalFailure(error)}`;
 }
 
 /**

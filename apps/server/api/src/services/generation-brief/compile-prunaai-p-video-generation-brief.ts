@@ -55,7 +55,12 @@ function resolveFirstFrameAssetId(
   let firstFrameAssetId: string | undefined;
 
   for (const reference of brief.references) {
-    if (reference.role === 'first_frame' && firstFrameAssetId === undefined) {
+    // Identity references from the agent path have no other input here, so the
+    // one image still becomes the first frame.
+    if (
+      (reference.role === 'first_frame' || reference.role === 'character') &&
+      firstFrameAssetId === undefined
+    ) {
       firstFrameAssetId = reference.assetId;
       continue;
     }

@@ -15,8 +15,6 @@ import {
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  createBrandAppRoute,
-  DEFAULT_HOME_APP_ID,
   ONBOARDING_STEPS,
   resolveForcedOnboardingHref,
 } from '@genfeedai/contracts/constants';
@@ -88,19 +86,12 @@ export default function OrgLandingContent() {
   const { currentUser, isLoading: isCurrentUserLoading } = useCurrentUser();
   const { orgSlug, orgHref } = useOrgUrl();
   const { replace } = useRouter();
-  const {
-    appId: homeAppId,
-    isResolved: isHomeAppResolved,
-    resolveHref: resolveHomeHref,
-  } = useHomeApp();
-  // Picking a brand opens the member's home app in it. Workspace keeps its
-  // established brand entry path.
+  const { isResolved: isHomeAppResolved, resolveHref: resolveHomeHref } =
+    useHomeApp();
+  // Picking a brand opens the member's home app (Agent by default) in it.
   const getBrandHomeHref = useCallback(
-    (brandSlug: string) =>
-      homeAppId === DEFAULT_HOME_APP_ID
-        ? createBrandAppRoute(orgSlug, brandSlug, '/workspace')
-        : resolveHomeHref(orgSlug, brandSlug),
-    [homeAppId, orgSlug, resolveHomeHref],
+    (brandSlug: string) => resolveHomeHref(orgSlug, brandSlug),
+    [orgSlug, resolveHomeHref],
   );
   const primaryBrandSlug = brands[0]?.slug ?? '';
   const accountType = getBrandOrganizationAccountType(brands[0]);

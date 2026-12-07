@@ -17,6 +17,8 @@ export enum ModelProvider {
   BFL = 'bfl',
   RUNWAY = 'runway',
   OPENAI = 'openai',
+  /** Direct integration, bring your own key only: no platform key, no credits. */
+  VOYAGER = 'voyager',
 }
 
 /**

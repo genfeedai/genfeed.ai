@@ -22,6 +22,10 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { normalizeAspectRatioForModel } from '@genfeedai/helpers';
 import { getVideoResolutionsByModel } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 
+const KLING_V4_MODEL_KEYS: ReadonlySet<string> = new Set([
+  MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+  MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+]);
 const SEEDANCE_REPLICATE_MODEL_KEYS: ReadonlySet<string> = new Set([
   MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_0,
   MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_0_FAST,
@@ -102,6 +106,7 @@ export function compileRemainingVideoGenerationBrief(
   const required = brief.fidelityMode === 'strict';
 
   let firstFrameAssetId: string | undefined;
+  let firstFrameFromSubject = false;
   let lastFrameAssetId: string | undefined;
   const extraReferenceAssetIds: string[] = [];
   // Roles that landed on the multi-image identity field, so evidence can
@@ -130,6 +135,17 @@ export function compileRemainingVideoGenerationBrief(
       );
       continue;
     }
+    // `identity` references (agent path) are never a start frame by choice. A
+    // model that only has a first-frame input still gets its one image there.
+    if (
+      reference.role === 'character' &&
+      supportsFirstFrame &&
+      !profile.references.roles.includes('character') &&
+      firstFrameAssetId === undefined
+    ) {
+      firstFrameAssetId = reference.assetId;
+      continue;
+    }
     if (!profile.references.roles.includes(reference.role)) {
       recordOmittedGenerationBriefSignal(
         omitted,
@@ -147,6 +163,7 @@ export function compileRemainingVideoGenerationBrief(
       firstFrameAssetId === undefined
     ) {
       firstFrameAssetId = reference.assetId;
+      firstFrameFromSubject = reference.role === 'subject';
       continue;
     }
     if (
@@ -201,6 +218,20 @@ export function compileRemainingVideoGenerationBrief(
       extraReferenceRoles.add('subject');
       firstFrameAssetId = undefined;
     }
+  }
+
+  // Kling 4.0 takes a start frame and reference videos together. A subject
+  // image is a character reference then, not the opening frame; only an
+  // explicit first-frame reference stays a start frame.
+  if (
+    KLING_V4_MODEL_KEYS.has(modelKey) &&
+    videoReferenceAssetIds.length > 0 &&
+    firstFrameAssetId &&
+    firstFrameFromSubject
+  ) {
+    extraReferenceAssetIds.unshift(firstFrameAssetId);
+    extraReferenceRoles.add('subject');
+    firstFrameAssetId = undefined;
   }
 
   const countsFirstFrame =
@@ -306,7 +337,15 @@ export function compileRemainingVideoGenerationBrief(
       )
     : undefined;
   const resolutionOptions = getVideoResolutionsByModel(modelKey);
-  const requestedResolution = brief.output.resolution;
+  // The catalog spells a value one way ('768P', '4k'); accept any case and
+  // dispatch the catalog's spelling. An unknown value stays as sent so the
+  // check below rejects it.
+  const requestedResolution = brief.output.resolution
+    ? (resolutionOptions.find(
+        (option) =>
+          option.value.toLowerCase() === brief.output.resolution?.toLowerCase(),
+      )?.value ?? brief.output.resolution)
+    : undefined;
   const resolution = requestedResolution ?? profile.defaults.resolution;
   const duration = profile.duration.supported
     ? resolveDuration(brief, profile, resolution)

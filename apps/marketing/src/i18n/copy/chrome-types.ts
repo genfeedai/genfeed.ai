@@ -15,7 +15,7 @@ export type TopbarItemKey =
   | 'desktop'
   | 'developers'
   | 'discovery'
-  | 'doneForYou'
+  | 'doneWithYou'
   | 'ecommerce'
   | 'editor'
   | 'features'
@@ -80,7 +80,7 @@ export type FooterLinkKey =
   | 'contact'
   | 'developerHub'
   | 'docs'
-  | 'doneForYou'
+  | 'doneWithYou'
   | 'hireAgents'
   | 'integrations'
   | 'mcp'
@@ -97,6 +97,7 @@ export type FooterLinkKey =
 export interface FooterCopy {
   copyright: string;
   emailAddress: string;
+  emailPlaceholder: string;
   links: Record<FooterLinkKey, string>;
   newsletter: string;
   newsletterDescription: string;

@@ -1,17 +1,22 @@
 'use client';
 
-import { ButtonVariant, DropdownDirection } from '@genfeedai/contracts';
 import {
-  cn,
-  FLOATING_PANEL_SURFACE,
-} from '@genfeedai/helpers/formatting/cn/cn.util';
+  ButtonSize,
+  ButtonVariant,
+  DropdownDirection,
+} from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { PromptDropdownProps } from '@genfeedai/props/prompts/prompt-dropdown.props';
 import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import { Button } from '@ui/primitives/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@ui/primitives/popover';
 import { Clipboard, Copy, RefreshCw } from 'lucide-react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 
 export default function DropdownPrompt({
   promptText,
@@ -22,185 +27,99 @@ export default function DropdownPrompt({
   isDisabled = false,
 }: PromptDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const [dropdownPosition, setDropdownPosition] = useState({
-    buttonHeight: 0,
-    left: 0,
-    right: 0,
-    top: 0,
-    useRight: false,
-  });
 
-  const clipboardService = ClipboardService.getInstance();
-
-  // Calculate dropdown position when it opens
-  // use-effect-audit: ignore measures the button position in the DOM
-  useEffect(() => {
-    if (isOpen && buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      const scrollY = window.scrollY || window.pageYOffset;
-      const scrollX = window.scrollX || window.pageXOffset;
-
-      const dropdownWidth = 320;
-      const viewportWidth = window.innerWidth;
-
-      const wouldOverflowRight = rect.left + dropdownWidth > viewportWidth;
-
-      // Calculate right position (distance from right edge of viewport)
-      const rightPosition = viewportWidth - (rect.right + scrollX);
-
-      setDropdownPosition({
-        buttonHeight: rect.height,
-        left: rect.left + scrollX,
-        right: rightPosition,
-        top: rect.top + scrollY,
-        useRight: wouldOverflowRight,
-      });
-    }
-  }, [isOpen]);
-
-  // Close dropdown when clicking outside
-  // use-effect-audit: ignore subscribes to document mousedown to close the dropdown
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node) &&
-        buttonRef.current &&
-        !buttonRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () =>
-        document.removeEventListener('mousedown', handleClickOutside);
-    }
-  }, [isOpen]);
-
-  const handleCopyPrompt = (e?: ReactMouseEvent) => {
-    if (e) {
-      e.stopPropagation();
-    }
-
-    if (!promptText) {
-      return;
-    }
-
-    void clipboardService.copyToClipboard(promptText);
-    onCopy?.(promptText);
-    setIsOpen(false);
-  };
-
-  const handlePromptTextClick = (e: ReactMouseEvent) => {
-    e.stopPropagation();
-    handleCopyPrompt();
-  };
-
-  // Don't render if no prompt text
   if (!promptText) {
     return null;
   }
 
-  // Dropdown menu via portal
-  const dropdownPortal =
-    isOpen && typeof window !== 'undefined'
-      ? createPortal(
-          <div
-            ref={dropdownRef}
-            data-dropdown="true"
-            style={{
-              position: 'absolute',
-              top:
-                direction === 'up'
-                  ? `${dropdownPosition.top - 8}px`
-                  : `${dropdownPosition.top + dropdownPosition.buttonHeight + 8}px`,
-              ...(dropdownPosition.useRight
-                ? { right: `${dropdownPosition.right}px` }
-                : { left: `${dropdownPosition.left}px` }),
-              transform: direction === 'up' ? 'translateY(-100%)' : 'none',
-              zIndex: 50,
-            }}
-            className={cn(FLOATING_PANEL_SURFACE, 'w-80')}
-          >
-            {/* Header with Copy and Reprompt Buttons */}
-            <div className="p-3 border-b border-white/10 flex items-center justify-between">
-              <div className="text-xs uppercase text-foreground/60">Prompt</div>
-              <div className="flex items-center gap-2">
-                {onReprompt && (
-                  <Button
-                    withWrapper={false}
-                    variant={ButtonVariant.UNSTYLED}
-                    className="h-control-sm px-2 text-xs hover:bg-accent hover:text-accent-foreground"
-                    title="Regenerate with same settings"
-                    ariaLabel="Regenerate"
-                    tooltip="Regenerate with same settings"
-                    tooltipPosition="top"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onReprompt();
-                      setIsOpen(false);
-                    }}
-                  >
-                    <RefreshCw className="size-4" />
-                  </Button>
-                )}
-
-                <Button
-                  withWrapper={false}
-                  variant={ButtonVariant.UNSTYLED}
-                  onClick={handleCopyPrompt}
-                  className="h-control-sm px-2 text-xs hover:bg-accent hover:text-accent-foreground"
-                  title="Copy prompt"
-                  ariaLabel="Copy prompt"
-                  tooltip="Copy prompt"
-                  tooltipPosition="top"
-                >
-                  <Copy className="size-4" />
-                </Button>
-              </div>
-            </div>
-
-            {/* Prompt Text */}
-            <div className="p-4">
-              <Button
-                onClick={handlePromptTextClick}
-                className="text-sm text-foreground cursor-pointer hover:bg-background p-3 transition-colors select-all"
-                title="Click to copy"
-                type="button"
-                variant={ButtonVariant.UNSTYLED}
-                withWrapper={false}
-              >
-                {promptText}
-              </Button>
-            </div>
-          </div>,
-          document.body,
-        )
-      : null;
+  const handleCopyPrompt = (event?: ReactMouseEvent) => {
+    event?.stopPropagation();
+    void ClipboardService.getInstance().copyToClipboard(promptText);
+    onCopy?.(promptText);
+    setIsOpen(false);
+  };
 
   return (
-    <div className="relative">
-      {/* Trigger Button */}
-      <Button
-        ref={buttonRef}
-        withWrapper={false}
-        variant={ButtonVariant.UNSTYLED}
-        onClick={() => !isDisabled && setIsOpen(!isOpen)}
-        isDisabled={isDisabled}
-        className={cn(className, isDisabled && 'opacity-50 cursor-not-allowed')}
-        tooltip="Prompt"
-        tooltipPosition="top"
-        ariaLabel="View prompt"
-      >
-        <Clipboard className="size-4" />
-      </Button>
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          withWrapper={false}
+          variant={ButtonVariant.UNSTYLED}
+          isDisabled={isDisabled}
+          className={cn(
+            className,
+            isDisabled && 'opacity-50 cursor-not-allowed',
+          )}
+          tooltip="Prompt"
+          tooltipPosition="top"
+          ariaLabel="View prompt"
+        >
+          <Clipboard aria-hidden="true" className="size-4" />
+        </Button>
+      </PopoverTrigger>
 
-      {/* Dropdown Menu rendered via portal */}
-      {dropdownPortal}
-    </div>
+      <PopoverContent
+        align="end"
+        collisionPadding={8}
+        data-dropdown="true"
+        side={direction === DropdownDirection.UP ? 'top' : 'bottom'}
+        sideOffset={8}
+        className="w-80 p-0"
+        onClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-border px-3 py-2">
+          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+            Prompt
+          </div>
+          <div className="flex items-center gap-1">
+            {onReprompt && (
+              <Button
+                withWrapper={false}
+                variant={ButtonVariant.GHOST}
+                size={ButtonSize.ICON}
+                ariaLabel="Regenerate"
+                tooltip="Regenerate with same settings"
+                tooltipPosition="top"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onReprompt();
+                  setIsOpen(false);
+                }}
+              >
+                <RefreshCw aria-hidden="true" className="size-4" />
+              </Button>
+            )}
+
+            <Button
+              withWrapper={false}
+              variant={ButtonVariant.GHOST}
+              size={ButtonSize.ICON}
+              onClick={handleCopyPrompt}
+              ariaLabel="Copy prompt"
+              tooltip="Copy prompt"
+              tooltipPosition="top"
+            >
+              <Copy aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+        </div>
+
+        <div className="p-3">
+          <Button
+            onClick={handleCopyPrompt}
+            className="w-full justify-start whitespace-pre-wrap break-words rounded-md p-2 text-left text-xs leading-relaxed text-foreground transition-colors hover:bg-hover select-all"
+            textTransform="none"
+            tooltip="Click to copy"
+            tooltipPosition="bottom"
+            type="button"
+            variant={ButtonVariant.UNSTYLED}
+            withWrapper={false}
+          >
+            {promptText}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

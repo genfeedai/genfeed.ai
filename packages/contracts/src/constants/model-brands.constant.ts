@@ -18,6 +18,7 @@ export type ModelBrandIconKey =
   | 'recraft'
   | 'stability'
   | 'vidu'
+  | 'voyager'
   | 'luma'
   | 'meta'
   | 'minimax'
@@ -72,6 +73,7 @@ export const MODEL_BRANDS: Record<string, ModelBrandConfig> = {
   'recraft-ai': { color: '#6B7280', iconKey: 'recraft', label: 'Recraft' },
   sdxl: { color: '#6B7280', iconKey: 'stability', label: 'SDXL' },
   vidu: { color: '#6B7280', iconKey: 'vidu', label: 'Vidu' },
+  voyager: { color: '#D4A017', iconKey: 'voyager', label: 'Voyager' },
   luma: { color: '#7C3AED', iconKey: 'luma', label: 'Luma' },
   meta: { color: '#0668E1', iconKey: 'meta', label: 'Meta' },
   minimax: { color: '#F97316', iconKey: 'minimax', label: 'MiniMax' },
@@ -90,9 +92,9 @@ export const COST_TIER_DISPLAY: Record<
   string,
   { symbol: string; colorClass: string }
 > = {
-  high: { colorClass: 'text-orange-400 bg-orange-400/10', symbol: '$$$' },
-  low: { colorClass: 'text-green-400 bg-green-400/10', symbol: '$' },
-  medium: { colorClass: 'text-yellow-400 bg-yellow-400/10', symbol: '$$' },
+  high: { colorClass: 'bg-destructive/10 text-destructive', symbol: '$$$' },
+  low: { colorClass: 'bg-success/10 text-success', symbol: '$' },
+  medium: { colorClass: 'bg-warning/10 text-warning', symbol: '$$' },
 };
 
 /**

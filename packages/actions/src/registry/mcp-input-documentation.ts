@@ -235,8 +235,20 @@ const PARAMETER_DOCUMENTATION = new Map([
     'Filter type plus cost/balance; omit for all callable models and settings only.',
   ],
   [
-    'Cost only. Exact models key for this type. Omit or pass Auto: image and video stay unpriced until a model is selected; music quotes the registry default. An unknown alias returns MODEL_UNAVAILABLE.',
-    'Cost: exact type model key. Omit/Auto: image/video unpriced, music registry default. Unknown alias: MODEL_UNAVAILABLE.',
+    'Cost only. Exact models key for this type. Omit or pass Auto: the router picks the model and the estimate prices it (image and video need prompt); music quotes the registry default. An unknown alias returns MODEL_UNAVAILABLE.',
+    'Cost: exact type model key. Omit/Auto: router pick priced (image/video need prompt), music registry default. Unknown alias: MODEL_UNAVAILABLE.',
+  ],
+  [
+    'Cost only, image and video with Auto. The prompt the router picks the model from; ignored when modelKey is named.',
+    'Cost, image/video Auto: prompt the router picks from; ignored with modelKey.',
+  ],
+  [
+    'Cost only, voice. The text to speak; speech is priced per character.',
+    'Voice cost: text to speak, priced per character.',
+  ],
+  [
+    'Cost only, voice. The voice to speak with, as generate takes it.',
+    'Voice cost: voice ID, as generate takes it.',
   ],
   [
     'Cost only, video. Price the clip with audio on; defaults to off, as Studio submits it.',

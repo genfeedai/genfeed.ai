@@ -1,5 +1,5 @@
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
-import MetricCard from '@ui/cards/metric-card/MetricCard';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import { Eye, Heart, Sparkles, TrendingUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';

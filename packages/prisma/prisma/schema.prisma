@@ -2090,7 +2090,7 @@ model WorkflowCatalogPin {
 model PlatformSetting {
   id                         String          @id @default(cuid())
   key                        String          @unique @default("platform")
-  marginMultiplierGeneration Float           @default(3.33)
+  marginMultiplierGeneration Float           @default(1.5)
   marginMultiplierAgentChat  Float           @default(2.0)
   marginInputMode            MarginInputMode @default(MARGIN)
   // Typed-decision provider (#4908): "none" | "jev". A plain string rather

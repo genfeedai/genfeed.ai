@@ -227,12 +227,12 @@ const LAUNCHER_APP_IDS = [
 ];
 
 const CORE_APP_IDS = [
+  'agent',
   'workspace',
   'discovery',
   'library',
   'publishing',
   'analytics',
-  'agent',
   'playground',
 ];
 
@@ -294,12 +294,12 @@ describe('AppRail', () => {
     );
     const registered = commands.registerCommands.mock.lastCall?.[0] ?? [];
     expect(registered.map((entry) => entry.label)).toEqual([
+      'Go to Agent',
       'Go to Workspace',
       'Go to Trends',
       'Go to Library',
       'Go to Publishing',
       'Go to Analytics',
-      'Go to Agent',
       'Go to Playground',
       'Go to Storyboard',
       'Go to Turbo',
@@ -309,11 +309,11 @@ describe('AppRail', () => {
       'Go to Automation',
       'Go to Messages',
     ]);
-    expect(registered[2].shortcut).toEqual(['G', '3']);
+    expect(registered[3].shortcut).toEqual(['G', '4']);
     expect(registered[5].shortcut).toEqual(['G', '6']);
     expect(registered[6].shortcut).toEqual(['G', '7']);
     act(() => {
-      registered[2].action();
+      registered[3].action();
     });
     expect(router.push).toHaveBeenCalledWith(
       '/acme/~/library/assets?taskId=t1&thread=one',
@@ -481,7 +481,7 @@ describe('AppRail', () => {
     fireEvent.keyDown(document, { code: 'Digit9', key: '9' });
     expect(router.push).not.toHaveBeenCalled();
     fireEvent.keyDown(document, { code: 'KeyG', key: 'g' });
-    fireEvent.keyDown(document, { code: 'Digit5', key: '5' });
+    fireEvent.keyDown(document, { code: 'Digit6', key: '6' });
     expect(router.push).toHaveBeenLastCalledWith('/acme/~/analytics/overview');
     expect(onNavigationEvent).toHaveBeenLastCalledWith({
       from_app: null,
@@ -497,8 +497,8 @@ describe('AppRail', () => {
     clientSurface.isDesktop = true;
     rerender(<AppRail orgSlug="acme" showAdmin />);
     fireEvent.keyDown(document, { code: 'Digit1', key: '1', metaKey: true });
-    expect(router.push).toHaveBeenLastCalledWith('/acme/~/workspace/overview');
-    expect(openPreview('workspace')).toHaveTextContent('⌘ 1');
+    expect(router.push).toHaveBeenLastCalledWith('/acme/~/agent');
+    expect(openPreview('agent')).toHaveTextContent('⌘ 1');
     // Admin has no preview, so it keeps its tooltip, and it has no number.
     const tooltips = screen.getAllByTestId('rail-tooltip');
     expect(tooltips.at(-1)?.querySelector('kbd')).toBeNull();
@@ -535,7 +535,7 @@ describe('AppRail', () => {
     );
     expect(commands.registerCommands).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document, { code: 'KeyG', key: 'g' });
-    fireEvent.keyDown(document, { code: 'Digit6', key: '6' });
+    fireEvent.keyDown(document, { code: 'Digit1', key: '1' });
     expect(router.push).toHaveBeenCalledExactlyOnceWith('/acme/~/agent');
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(onNavigationEvent).toHaveBeenCalledExactlyOnceWith({
@@ -606,12 +606,12 @@ describe('AppRail', () => {
     ).toBeInTheDocument();
 
     const labels = [
+      'Agent',
       'Workspace',
       'Trends',
       'Library',
       'Publishing',
       'Analytics',
-      'Agent',
       'Playground',
     ];
     expect(
@@ -650,12 +650,12 @@ describe('AppRail', () => {
         .getAllByTestId(/^app-rail-item-/)
         .map((item) => item.dataset.testid),
     ).toEqual([
+      'app-rail-item-agent',
       'app-rail-item-workspace',
       'app-rail-item-discovery',
       'app-rail-item-library',
       'app-rail-item-publishing',
       'app-rail-item-analytics',
-      'app-rail-item-agent',
       'app-rail-item-playground',
       'app-rail-item-storyboard',
     ]);
@@ -682,12 +682,12 @@ describe('AppRail', () => {
         .getAllByTestId(/^app-rail-item-/)
         .map((item) => item.dataset.testid),
     ).toEqual([
+      'app-rail-item-agent',
       'app-rail-item-workspace',
       'app-rail-item-discovery',
       'app-rail-item-library',
       'app-rail-item-publishing',
       'app-rail-item-analytics',
-      'app-rail-item-agent',
       'app-rail-item-playground',
     ]);
   });
@@ -917,12 +917,12 @@ describe('AppRail', () => {
     expect(
       commands.registerCommands.mock.lastCall?.[0].map((entry) => entry.label),
     ).toEqual([
+      'Go to Agent',
       'Go to Workspace',
       'Go to Trends',
       'Go to Library',
       'Go to Publishing',
       'Go to Analytics',
-      'Go to Agent',
       'Go to Playground',
       'Go to Storyboard',
     ]);
@@ -1365,12 +1365,10 @@ describe('AppRail', () => {
     act(() => {
       initial[0].action();
     });
-    expect(router.push).toHaveBeenLastCalledWith(
-      '/acme/brand-two/workspace/overview',
-    );
+    expect(router.push).toHaveBeenLastCalledWith('/acme/brand-two/agent');
     expect(onNavigationEvent).toHaveBeenLastCalledWith({
       from_app: 'workspace',
-      to_app: 'workspace',
+      to_app: 'agent',
       via: 'palette',
       surface: 'desktop',
     });
@@ -1378,11 +1376,11 @@ describe('AppRail', () => {
     fireEvent.keyDown(document, { code: 'KeyG', key: 'g' });
     fireEvent.keyDown(document, { code: 'Digit1', key: '&' });
     expect(router.push).toHaveBeenCalledExactlyOnceWith(
-      '/acme/brand-two/workspace/overview',
+      '/acme/brand-two/agent',
     );
     expect(onNavigationEvent).toHaveBeenLastCalledWith({
       from_app: 'workspace',
-      to_app: 'workspace',
+      to_app: 'agent',
       via: 'shortcut',
       surface: 'desktop',
     });
@@ -2150,12 +2148,12 @@ describe('AppRail', () => {
       });
 
       expect(onRailAppOrderChange).toHaveBeenCalledWith([
+        'agent',
         'analytics',
         'workspace',
         'discovery',
         'library',
         'publishing',
-        'agent',
         'playground',
       ]);
     });
@@ -2172,16 +2170,16 @@ describe('AppRail', () => {
       });
 
       expect(onRailAppOrderChange).toHaveBeenCalledWith([
+        'agent',
         'workspace',
         'discovery',
         'publishing',
         'library',
         'analytics',
-        'agent',
         'playground',
       ]);
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Library moved to position 4 of 7.',
+        'Library moved to position 5 of 7.',
       );
     });
 
@@ -2222,12 +2220,12 @@ describe('AppRail', () => {
 
       fireEvent.click(screen.getByTestId('app-rail-item-menu-move-up'));
       expect(onRailAppOrderChange).toHaveBeenLastCalledWith([
+        'agent',
         'workspace',
         'library',
         'discovery',
         'publishing',
         'analytics',
-        'agent',
         'playground',
       ]);
       expect(screen.queryByTestId('app-rail-item-menu')).toBeNull();
@@ -2255,7 +2253,7 @@ describe('AppRail', () => {
     it('disables move up on the first item and move down on the last', () => {
       render(<AppRail orgSlug="acme" onRailAppOrderChange={vi.fn()} />);
 
-      fireEvent.contextMenu(screen.getByTestId('app-rail-slot-workspace'));
+      fireEvent.contextMenu(screen.getByTestId('app-rail-slot-agent'));
       expect(screen.getByTestId('app-rail-item-menu-move-up')).toHaveAttribute(
         'data-disabled',
       );
@@ -2306,7 +2304,7 @@ describe('AppRail', () => {
       );
 
       expect(screen.queryByTestId('app-rail-item-discovery')).toBeNull();
-      expect(openPreview('library')).toHaveTextContent('⌘ 2');
+      expect(openPreview('library')).toHaveTextContent('⌘ 3');
       fireEvent.click(screen.getByTestId('app-rail-more'));
       expect(screen.getByTestId('app-rail-more-item-discovery')).toBeVisible();
       fireEvent.click(screen.getByTestId('app-rail-more-pin-discovery'));
@@ -2338,9 +2336,9 @@ describe('AppRail', () => {
 
       expect(onReorderEvent).toHaveBeenCalledWith({
         app: 'library',
-        from_index: 2,
+        from_index: 3,
         surface: 'desktop',
-        to_index: 3,
+        to_index: 4,
       });
     });
 
@@ -2365,9 +2363,9 @@ describe('AppRail', () => {
 
       expect(onReorderEvent).toHaveBeenCalledWith({
         app: 'analytics',
-        from_index: 4,
+        from_index: 5,
         surface: 'desktop',
-        to_index: 0,
+        to_index: 1,
       });
     });
   });

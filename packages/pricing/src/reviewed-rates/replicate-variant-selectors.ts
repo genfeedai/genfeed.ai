@@ -98,8 +98,27 @@ export const REPLICATE_VARIANT_SELECTORS: Readonly<
   'bytedance/seedance-2.0-mini': seedance,
   'bytedance/seedance-2.5': seedance,
   // Public schema and billingConfig, 2026-10-29: video input is priced as its
-  // own tier, and we never send `reference_videos` or `base_video`.
+  // own tier. We send `reference_videos` but never `base_video`.
   'kwaivgi/kling-v4.0': [
+    {
+      criterionTitle: 'model variant',
+      selectorKey: 'model_variant',
+      derive: {
+        kind: 'composite',
+        parts: [
+          { field: 'reference_videos', mode: 'presence' },
+          { field: 'base_video', mode: 'presence' },
+        ],
+        cases: [
+          { when: [false, false], selector: 'no-video-input' },
+          { when: [true, false], selector: 'video-input' },
+          { when: [false, true], selector: 'video-input' },
+          { when: [true, true], selector: 'video-input' },
+        ],
+      },
+    },
+  ],
+  'kwaivgi/kling-v4-flash': [
     {
       criterionTitle: 'model variant',
       selectorKey: 'model_variant',
@@ -232,11 +251,6 @@ export const REPLICATE_UNREACHABLE_BILLING_TIERS: Readonly<
   // Layer decomposition needs `layer_decomposition: true`, which we never send.
   'bytedance/seedream-5-pro': [
     { criterionTitle: 'model variant', values: ['layer-small', 'layer-large'] },
-  ],
-  // Video-input billing is 2x output seconds or more, and the Kling 4.0 request
-  // builder never sends `reference_videos` or `base_video`.
-  'kwaivgi/kling-v4.0': [
-    { criterionTitle: 'model variant', values: ['video-input'] },
   ],
   // Replicate's own fallback route; `resolution` accepts only 1K, 2K and 4K.
   'google/nano-banana-pro': [

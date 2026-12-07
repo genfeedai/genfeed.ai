@@ -79,10 +79,10 @@ export default function ContactPage() {
       <WebSection bg="bordered" maxWidth="lg" py="md">
         <div className="mx-auto max-w-3xl space-y-4 text-center">
           <h2 className="text-3xl font-semibold">
-            Done for you and partnerships
+            Done with you and partnerships
           </h2>
           <p className="text-muted-foreground">
-            For done-for-you content operations, agency programs, enterprise
+            For done-with-you content operations, agency programs, enterprise
             hosting, or partnerships, email hello@genfeed.ai or book a call.
             Include your publishing channels, approximate output needs, and
             whether you prefer managed cloud or self-hosting.

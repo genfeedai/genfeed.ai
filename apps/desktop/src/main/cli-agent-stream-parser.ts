@@ -13,7 +13,7 @@ import type {
   IDesktopCliAgentUsageEvent,
 } from '@genfeedai/contracts/desktop';
 import {
-  type DesktopCliAgentProvider,
+  type DesktopCliStreamProvider,
   GENFEED_MCP_SERVER_NAME,
 } from './cli-agent-runtime.constants';
 
@@ -637,7 +637,7 @@ export function createCodexStreamParser(): CliAgentStreamParser {
 }
 
 export function createCliAgentStreamParser(
-  provider: DesktopCliAgentProvider,
+  provider: DesktopCliStreamProvider,
 ): CliAgentStreamParser {
   return provider === 'claude'
     ? createClaudeStreamParser()

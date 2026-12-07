@@ -18,6 +18,7 @@ import {
   returnNotFound,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { CreateUserCheckoutDto } from '@api/services/integrations/stripe/dto/create-user-checkout.dto';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { classifyStripeFailure } from '@api/services/integrations/stripe/services/stripe-error.util';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
@@ -42,12 +43,6 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
-
-interface CreateUserCheckoutDto {
-  stripePriceId: string;
-  quantity?: number;
-  mode?: 'payment' | 'subscription';
-}
 
 @AutoSwagger()
 @ApiTags('User Stripe')
@@ -88,11 +83,7 @@ export class UserStripeController {
     }
 
     try {
-      const {
-        stripePriceId,
-        quantity = 1,
-        mode = 'payment',
-      } = createCheckoutDto;
+      const { stripePriceId, quantity } = createCheckoutDto;
       const { emailAddresses, firstName, lastName } = user;
       const email = emailAddresses?.[0]?.emailAddress;
 
@@ -141,7 +132,6 @@ export class UserStripeController {
 
       const session = await this.stripeService.createUserPaymentSession({
         cancelUrl,
-        mode,
         quantity,
         stripeCustomerId,
         stripePriceId,

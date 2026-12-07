@@ -63,6 +63,15 @@ describe('terminal program', () => {
     expect(received).toEqual(['alibaba/wan-3', { version: 'sha256:abc', yes: true }]);
   });
 
+  it('registers admin models retire with a dry-run default', () => {
+    const retire = ['admin', 'models', 'retire'].reduce<Command | undefined>(
+      (parent, name) => parent?.commands.find((command) => command.name() === name),
+      createProgram()
+    );
+
+    expect(retire?.options.map((option) => option.long)).toContain('--yes');
+  });
+
   it('still prints the CLI version for a bare --version', async () => {
     const writes: string[] = [];
     const program = createProgram()

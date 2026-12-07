@@ -132,8 +132,19 @@ export class PublicBrandsController {
 
   @Get('slug')
   @Cache({
-    keyGenerator: (req) => `brand:slug:${req.query.slug ?? ''}`,
+    // The `public:` prefix retires entries stored under the old raw-slug key,
+    // including stored misses. The lookup below is case-insensitive, so the key must be too: a raw slug
+    // gave `@VitaeDotAI` and `@vitaedotai` separate entries, and a cached
+    // "not found" for one casing hid a brand that the other casing served.
+    keyGenerator: (req) =>
+      `public:brand:slug:${String(req.query.slug ?? '').toLowerCase()}`,
     tags: ['brands', 'slugs', CACHE_TAGS.PUBLIC_BRAND_CONTENT],
+    // A miss is never stored: the brand may be created or made public within
+    // the hour, and a stored miss would keep returning 404 until the TTL ended.
+    condition: (result) =>
+      typeof result === 'object' && result !== null && 'data' in result
+        ? result.data != null
+        : false,
     ttl: 3600, // 1 hour
   })
   async findOneBySlug(

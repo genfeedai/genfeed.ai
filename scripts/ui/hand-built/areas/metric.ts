@@ -3,7 +3,7 @@ import { SHARED_PACKAGE } from '../jsx';
 import { scanRestyle } from '../restyle';
 
 /**
- * One stat tile: `MetricCard` from `@ui/cards/metric-card/MetricCard`. Call
+ * One stat tile: `MetricCard` from `@ui/card/metric-card/MetricCard`. Call
  * sites pick `appearance`, `size` and `tone`; they never restyle the tile.
  * Hand-built label/value pairs are caught by the `hand-built-stat` rule in
  * `cards.ts`.
@@ -17,8 +17,8 @@ const area: HandBuiltArea = {
     return scanRestyle(source, {
       component: 'MetricCard',
       importPaths: [
-        '@ui/cards/metric-card/MetricCard',
-        '@ui/components/cards/metric-card/MetricCard',
+        '@ui/card/metric-card/MetricCard',
+        '@ui/components/card/metric-card/MetricCard',
       ],
       isDefaultExport: true,
       isScopeLocal: true,

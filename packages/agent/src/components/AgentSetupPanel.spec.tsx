@@ -18,7 +18,7 @@ vi.mock('@helpers/formatting/cn/cn.util', () => ({
     classes.filter(Boolean).join(' '),
 }));
 
-vi.mock('@ui/cards/brand-completeness-card/BrandCompletenessCard', () => ({
+vi.mock('@ui/card/brand-completeness-card/BrandCompletenessCard', () => ({
   default: ({ brand }: { brand: { id?: string } }) => (
     <div data-testid="brand-completeness-card">{brand?.id ?? 'no-brand'}</div>
   ),

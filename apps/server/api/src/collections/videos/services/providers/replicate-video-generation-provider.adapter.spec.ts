@@ -1,6 +1,10 @@
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
 import type { DispatchVideoGenerationParams } from '@api/collections/videos/services/video-generation.types';
-import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import {
+  isReplicateSubmissionRejected,
+  ReplicatePredictionFailedError,
+  ReplicateProviderError,
+} from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { AgentFailureReason, ErrorCode } from '@genfeedai/contracts';
@@ -164,4 +168,47 @@ describe('ReplicateVideoGenerationProviderAdapter Hailuo first-frame', () => {
       ),
     ).rejects.toBe(providerError);
   });
+});
+
+describe('ReplicateVideoGenerationProviderAdapter routed offer prediction outcome', () => {
+  it.each(['failed', 'canceled'])(
+    'throws a known-failure error when the prediction ends %s, after cancelling it',
+    async (status) => {
+      const replicateService = {
+        cancelPrediction: vi.fn().mockResolvedValue(undefined),
+        generateTextToVideo: vi.fn().mockResolvedValue('pred-1'),
+        getPrediction: vi
+          .fn()
+          .mockResolvedValue({ error: 'input refused', status }),
+      };
+      const adapter = new ReplicateVideoGenerationProviderAdapter(
+        replicateService as unknown as ReplicateService,
+        {
+          poll: vi.fn(async (check: () => Promise<unknown>) => ({
+            value: await check(),
+          })),
+        } as unknown as PollUntilService,
+      );
+
+      const thrown: unknown = await adapter
+        .generate(
+          buildParams({
+            isRoutedOffer: true,
+            model: MODEL_KEYS.REPLICATE_MINIMAX_H3,
+          }),
+        )
+        .catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(ReplicatePredictionFailedError);
+      expect((thrown as ReplicatePredictionFailedError).predictionId).toBe(
+        'pred-1',
+      );
+      expect((thrown as Error).message).toContain('input refused');
+      expect(isReplicateSubmissionRejected(thrown)).toBe(true);
+      expect(replicateService.cancelPrediction).toHaveBeenCalledWith(
+        'pred-1',
+        undefined,
+      );
+    },
+  );
 });

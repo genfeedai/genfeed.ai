@@ -27,6 +27,7 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
+import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
 import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
 import { AgentPolicyOverridesService } from '@api/collections/organizations/services/agent-policy-overrides.service';
@@ -127,6 +128,11 @@ describe('OrganizationsSettingsController', () => {
     removeKey: vi.fn().mockResolvedValue(undefined),
     saveKey: vi.fn().mockResolvedValue(undefined),
     validateKey: vi.fn().mockResolvedValue({ isValid: true }),
+  };
+
+  const mockVoyagerOrgModels = {
+    onKeyRemoved: vi.fn().mockResolvedValue(undefined),
+    onKeySaved: vi.fn().mockResolvedValue(undefined),
   };
 
   const mockWebhookDispatchService = {
@@ -236,6 +242,10 @@ describe('OrganizationsSettingsController', () => {
         {
           provide: ByokService,
           useValue: mockByokService,
+        },
+        {
+          provide: VoyagerOrgModelsService,
+          useValue: mockVoyagerOrgModels,
         },
         {
           provide: WebhookDispatchService,
@@ -1026,6 +1036,30 @@ describe('OrganizationsSettingsController', () => {
         ByokProvider.OPENAI,
       );
       await expectOnlyOrganizationASnapshotDropped();
+    });
+
+    it('tells the Voyager model opt-in about every saved and removed key', async () => {
+      await controller.saveByokProviderKey(
+        memberRequest(organizationA),
+        organizationA,
+        ByokProvider.VOYAGER,
+        { apiKey: ' vy-test ' },
+      );
+      expect(mockVoyagerOrgModels.onKeySaved).toHaveBeenCalledWith(
+        organizationA,
+        ByokProvider.VOYAGER,
+        'vy-test',
+      );
+
+      await controller.removeByokProviderKey(
+        memberRequest(organizationA),
+        organizationA,
+        ByokProvider.VOYAGER,
+      );
+      expect(mockVoyagerOrgModels.onKeyRemoved).toHaveBeenCalledWith(
+        organizationA,
+        ByokProvider.VOYAGER,
+      );
     });
 
     it('drops the snapshot after recording a webhook test delivery', async () => {

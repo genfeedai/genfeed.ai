@@ -66,6 +66,29 @@ describe('compileMinimaxH3GenerationBrief', () => {
     expect(dispatch).not.toHaveProperty('last_frame_image');
     expect(dispatch.ratio).not.toBe('adaptive');
   });
+  it('sends a start frame as a reference image when a video reference is attached', () => {
+    const brief = videoGenerationBriefSchema.parse(
+      readFixture('unbranded.input.json'),
+    );
+
+    const { dispatch } = compileMinimaxH3GenerationBrief({
+      brief: {
+        ...brief,
+        output: { ...brief.output, aspectRatio: '9:16' },
+        references: [
+          { assetId: 'player-sheet', role: 'first_frame' },
+          { assetId: 'racket', role: 'subject' },
+          { assetId: 'previs', role: 'reference_video' },
+        ],
+      },
+    });
+
+    expect(dispatch.reference_video_urls).toEqual(['previs']);
+    expect(dispatch.reference_image_urls).toEqual(['player-sheet', 'racket']);
+    expect(dispatch).not.toHaveProperty('first_frame_image');
+    expect(dispatch).not.toHaveProperty('last_frame_image');
+    expect(dispatch.ratio).toBe('9:16');
+  });
   it('matches the committed synthetic three-media dispatch fixture', () => {
     const brief = videoGenerationBriefSchema.parse(
       readFixture('multimodal.input.json'),
@@ -164,6 +187,44 @@ describe('compileMinimaxH3GenerationBrief', () => {
     expect(result.evidence.output.resolution).toBe('2K');
   });
 
+  it.each([
+    ['768p', '768P'],
+    ['768P', '768P'],
+    ['2k', '2K'],
+  ])(
+    'accepts resolution %s in any case and dispatches %s',
+    (sent, sentToProvider) => {
+      const brief = videoGenerationBriefSchema.parse({
+        constraints: [],
+        fidelityMode: 'off',
+        intent: { objective: 'a neon skyline timelapse at dusk' },
+        mediaKind: 'video',
+        output: { aspectRatio: '16:9', resolution: sent },
+        version: 1,
+      });
+
+      const result = compileMinimaxH3GenerationBrief({ brief });
+
+      expect(result.dispatch.resolution).toBe(sentToProvider);
+      expect(result.evidence.output.resolution).toBe(sentToProvider);
+    },
+  );
+
+  it('still rejects a resolution the model does not offer', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'off',
+      intent: { objective: 'a neon skyline timelapse at dusk' },
+      mediaKind: 'video',
+      output: { aspectRatio: '16:9', resolution: '1080p' },
+      version: 1,
+    });
+
+    expect(() => compileMinimaxH3GenerationBrief({ brief })).toThrow(
+      'MiniMax H3 does not support resolution "1080p".',
+    );
+  });
+
   it('dispatches native video references separately from image references', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],
@@ -180,7 +241,10 @@ describe('compileMinimaxH3GenerationBrief', () => {
 
     const result = compileMinimaxH3GenerationBrief({ brief });
 
-    expect(result.dispatch.reference_image_urls).toEqual([]);
+    // Replicate rejects a first frame next to a video reference (E006), so the
+    // frame rides as a reference image.
+    expect(result.dispatch.reference_image_urls).toEqual(['frame-image']);
+    expect(result.dispatch).not.toHaveProperty('first_frame_image');
     expect(result.dispatch.reference_video_urls).toEqual(['source-video']);
   });
 

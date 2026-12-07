@@ -5,176 +5,38 @@ import {
 } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-
-function createAction(id: string, label: string, showInMenu = true) {
-  return {
-    id,
-    label,
-    onClick: vi.fn(),
-    showInMenu,
-  };
-}
-
-vi.mock('@ui/quick-actions/config/quick-actions.config', () => ({
-  createCaptionsAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('captions', 'Add Captions') : null,
-  ),
-  createCloneAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('clone', 'Clone') : null,
-  ),
-  createConvertToPresetAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('convert-to-preset', 'Convert to Preset') : null,
-  ),
-  createDeleteAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('delete', 'Delete') : null,
-  ),
-  createDownloadAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('download', 'Download') : null,
-  ),
-  createEditAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('edit', 'Edit') : null,
-  ),
-  createExtendAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('extend', 'Extend') : null,
-  ),
-  createFavoriteAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('favorite', 'Favorite') : null,
-  ),
-  createGifAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('gif', 'Transform to GIF') : null,
-  ),
-  createLandscapeAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('landscape', 'Landscape') : null,
-  ),
-  createMirrorAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('mirror', 'Mirror') : null,
-  ),
-  createRepostVariantAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('repost-variant', 'Repost variant') : null,
-  ),
-  createCopyPromptAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('copy-prompt', 'Copy Prompt') : null,
-  ),
-  createMarkArchivedAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('mark-archived', 'Archive') : null,
-  ),
-  createMarkRejectedAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('mark-rejected', 'Reject') : null,
-  ),
-  createMarkValidatedAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('mark-validated', 'Validate') : null,
-  ),
-  createMoreOptionsAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('more-options', 'More', false) : null,
-  ),
-  createOpenInEditorAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('open-in-editor', 'Open Editor') : null,
-  ),
-  createPortraitAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('portrait', 'Portrait') : null,
-  ),
-  createPromptAction: vi.fn((ingredient, handler) =>
-    handler && ingredient.promptText ? createAction('prompt', 'Prompt') : null,
-  ),
-  createPublishAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('publish', 'Publish') : null,
-  ),
-  createRemixVideoAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('remix-video', 'Remix Video') : null,
-  ),
-  createResizeAction: vi.fn((_ingredient, format, _label, handler) =>
-    handler ? createAction(`resize-${format}`, `Resize to ${format}`) : null,
-  ),
-  createReverseAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('reverse', 'Reverse') : null,
-  ),
-  createSeeDetailsAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('see-details', 'Open') : null,
-  ),
-  createSetAsBannerAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('set-as-banner', 'Set as Banner') : null,
-  ),
-  createSetAsLogoAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('set-as-logo', 'Set as Logo') : null,
-  ),
-  createShareAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('share', 'Share') : null,
-  ),
-  createSquareAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('square', 'Square') : null,
-  ),
-  createRenameAction: vi.fn((_ingredient, handler, label) =>
-    handler ? createAction('rename', label) : null,
-  ),
-  createTagsAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('manage-tags', 'Tags') : null,
-  ),
-  createTextOverlayAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('text-overlay', 'Add Text Overlay') : null,
-  ),
-  createTrimAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('trim', 'Trim') : null,
-  ),
-  createUpscaleAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('upscale', 'Upscale') : null,
-  ),
-  createUseAsVideoReferenceAction: vi.fn((_ingredient, handler) =>
-    handler
-      ? createAction('use-as-video-reference', 'Add to Storyboard')
-      : null,
-  ),
-  createUsePromptAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('use-prompt', 'Use Prompt') : null,
-  ),
-  createVariationAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('remix', 'Remix') : null,
-  ),
-  createVideoAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('convert-to-video', 'Convert to Video') : null,
-  ),
-  createVoteAction: vi.fn((_ingredient, handler) =>
-    handler ? createAction('vote', 'Vote') : null,
-  ),
-}));
-
 import { useQuickActions } from '@ui/quick-actions/hooks/use-quick-actions/use-quick-actions';
+import { describe, expect, it, vi } from 'vitest';
 
 const mockHandlers = {
   onAddTextOverlay: vi.fn(),
   onClone: vi.fn(),
   onConvertToGif: vi.fn(),
-  onConvertToPreset: vi.fn(),
   onConvertToVideo: vi.fn(),
   onCopy: vi.fn(),
   onCreateVariation: vi.fn(),
   onDelete: vi.fn(),
   onDownload: vi.fn(),
-  onEdit: vi.fn(),
   onGenerateCaptions: vi.fn(),
   onLandscape: vi.fn(),
-  onManageTags: vi.fn(),
   onMarkArchived: vi.fn(),
   onMarkRejected: vi.fn(),
   onMarkValidated: vi.fn(),
   onMirror: vi.fn(),
-  onRepostVariant: vi.fn(),
-  onMoreOptions: vi.fn(),
   onPortrait: vi.fn(),
   onPublish: vi.fn(),
+  onRepostVariant: vi.fn(),
   onReverse: vi.fn(),
   onSeeDetails: vi.fn(),
   onSetAsBanner: vi.fn(),
   onSetAsLogo: vi.fn(),
   onShare: vi.fn(),
-  onShowPrompt: vi.fn(),
   onSquare: vi.fn(),
   onToggleFavorite: vi.fn(),
   onTrim: vi.fn(),
   onUpscale: vi.fn(),
   onUseAsVideoReference: vi.fn(),
   onUsePrompt: vi.fn(),
-  onVote: vi.fn(),
 };
 
 const mockLoadingStates = {
@@ -200,7 +62,6 @@ const mockLoadingStates = {
   isTrimming: false,
   isUpscaling: false,
   isUsingPrompt: false,
-  isVoting: false,
 };
 
 const quickActionCopy = {
@@ -386,7 +247,7 @@ describe('useQuickActions', () => {
     expect(ids.some((id) => id.startsWith('resize-'))).toBe(false);
   });
 
-  it('uses processing-safe primary actions', () => {
+  it('uses processing-safe primary actions with icons', () => {
     const { result } = renderHook(() =>
       useQuickActions({
         handlers: mockHandlers,
@@ -404,7 +265,9 @@ describe('useQuickActions', () => {
       'publish',
     ]);
     expect(result.current.primaryActions[1]?.isDisabled).toBe(true);
+    expect(result.current.primaryActions[1]?.icon).toBeDefined();
     expect(result.current.primaryActions[2]?.isDisabled).toBe(true);
+    expect(result.current.primaryActions[2]?.icon).toBeDefined();
   });
 
   it('does not duplicate primary actions inside the menu', () => {
@@ -626,7 +489,7 @@ describe('useQuickActions', () => {
     ]);
   });
 
-  it('removes prompt from the menu when the prompt context control is visible', () => {
+  it('removes copy-prompt from the menu when the prompt context control is visible', () => {
     const { result } = renderHook(() =>
       useQuickActions({
         handlers: mockHandlers,
@@ -638,11 +501,11 @@ describe('useQuickActions', () => {
     );
 
     expect(
-      result.current.menuActions.some((action) => action.id === 'prompt'),
+      result.current.menuActions.some((action) => action.id === 'copy-prompt'),
     ).toBe(false);
   });
 
-  it('keeps prompt available in the menu when compact mode hides context controls', () => {
+  it('keeps copy-prompt available in the menu when compact mode hides context controls', () => {
     const { result } = renderHook(() =>
       useQuickActions({
         handlers: mockHandlers,
@@ -654,20 +517,7 @@ describe('useQuickActions', () => {
     );
 
     expect(
-      result.current.menuActions.some((action) => action.id === 'prompt'),
+      result.current.menuActions.some((action) => action.id === 'copy-prompt'),
     ).toBe(true);
-  });
-
-  it('preserves mainActions as a compatibility alias of primaryActions', () => {
-    const { result } = renderHook(() =>
-      useQuickActions({
-        handlers: mockHandlers,
-        isVideo: false,
-        loadingStates: mockLoadingStates,
-        selectedIngredient: createMockIngredient(),
-      }),
-    );
-
-    expect(result.current.mainActions).toEqual(result.current.primaryActions);
   });
 });

@@ -187,7 +187,7 @@ export const HOME_COPY_DE: HomeCopy = {
   },
   pricing: {
     subtitles: {
-      enterprise: 'Wir übernehmen',
+      enterprise: 'Retainer',
       payg: 'Nur Credits',
       pro: 'Creator',
       scale: 'Agenturen',

@@ -1,11 +1,9 @@
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import {
-  stripHtmlToPlainText,
-  stripHtmlToSingleLine,
-} from '../security/strip-html.helper';
+import { stripHtmlToSingleLine } from '../security/strip-html.helper';
 
 const PLATFORM_LABELS: Record<string, string> = {
+  devto: 'DEV',
   facebook: 'Facebook',
   instagram: 'Instagram',
   linkedin: 'LinkedIn',
@@ -22,18 +20,13 @@ export function toPlainPostText(value: string | undefined): string {
   return stripHtmlToSingleLine(value);
 }
 
-const PARAGRAPH_BREAK_PATTERN = /\n{2,}/;
+const WORDS_PER_MINUTE = 200;
+const WHITESPACE_PATTERN = /\s+/;
 
-/**
- * A post's copy as paragraphs, for the page that shows it whole. Unlike
- * {@link toPlainPostText} it keeps the author's paragraph breaks, so a long
- * post is not one wall of text.
- */
-export function toPostParagraphs(value: string | undefined): string[] {
-  return stripHtmlToPlainText(value)
-    .split(PARAGRAPH_BREAK_PATTERN)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
+/** Minutes to read a post's text, never less than one. */
+export function postReadingMinutes(text: string): number {
+  const words = text.split(WHITESPACE_PATTERN).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
 }
 
 /** "Posted on X", or nothing for a post published on Genfeed itself. */

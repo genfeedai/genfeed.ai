@@ -3,11 +3,13 @@ import {
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import type { AgentThread } from '@genfeedai/agent';
+import { resetDesktopLocalToolsCache } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import type {
   AgentChatMessage,
   AgentProposedPlan,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
+import type { IDesktopCliAgentTurnEvent } from '@genfeedai/contracts/desktop';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -695,6 +697,106 @@ describe('AgentThreadsPanel', () => {
       await user.keyboard('{Escape}');
 
       expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('local CLI threads in light view', () => {
+    it('blocks steering a local CLI thread in a plain browser instead of billing hosted chatStream', async () => {
+      resetDesktopLocalToolsCache();
+      renderPanel({
+        openThreadId: 'local-thread',
+        threads: [
+          makeThread('local-thread', 'Local Claude draft', {
+            runtimeKey: 'local/claude-cli',
+          }),
+        ],
+      });
+
+      expect(
+        await screen.findByText(/only runs in Genfeed Desktop/i),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Message')).toBeDisabled();
+      expect(chatStream).not.toHaveBeenCalled();
+    });
+
+    it('routes steering a local CLI thread through the Desktop agent runtime bridge', async () => {
+      resetDesktopLocalToolsCache();
+      let listener: ((event: IDesktopCliAgentTurnEvent) => void) | null = null;
+      const startTurn = vi.fn(async (request: { turnId: string }) => {
+        queueMicrotask(() => {
+          listener?.({
+            event: {
+              isPersisted: true,
+              sessionId: 'sess-1',
+              text: 'Updated locally.',
+              toolCalls: [],
+              type: 'completed',
+            },
+            threadId: 'local-thread',
+            turnId: request.turnId,
+          });
+        });
+        return { threadId: 'local-thread', turnId: request.turnId };
+      });
+      (
+        window as Window & {
+          genfeedDesktop?: unknown;
+        }
+      ).genfeedDesktop = {
+        agentRuntime: {
+          cancelTurn: vi.fn(),
+          onEvent: vi.fn((cb: (event: IDesktopCliAgentTurnEvent) => void) => {
+            listener = cb;
+            return () => {
+              listener = null;
+            };
+          }),
+          startTurn,
+        },
+        app: {
+          detectLocalTools: vi.fn().mockResolvedValue({
+            anyDetected: true,
+            claude: true,
+            codex: false,
+            detected: ['claude'],
+            grok: false,
+          }),
+        },
+      };
+
+      try {
+        const user = userEvent.setup();
+        renderPanel({
+          openThreadId: 'local-thread',
+          threads: [
+            makeThread('local-thread', 'Local Claude draft', {
+              brandId: 'brand-a',
+              runtimeKey: 'local/claude-cli',
+            }),
+          ],
+        });
+
+        await waitFor(() => {
+          expect(screen.getByLabelText('Message')).not.toBeDisabled();
+        });
+        await user.type(screen.getByLabelText('Message'), 'Tighten the hook');
+        await user.click(screen.getByRole('button', { name: 'Send message' }));
+
+        await waitFor(() => {
+          expect(startTurn).toHaveBeenCalledWith(
+            expect.objectContaining({
+              brandId: 'brand-a',
+              prompt: 'Tighten the hook',
+              runtimeKey: 'local/claude-cli',
+              threadId: 'local-thread',
+            }),
+          );
+        });
+        expect(chatStream).not.toHaveBeenCalled();
+      } finally {
+        delete (window as Window & { genfeedDesktop?: unknown }).genfeedDesktop;
+        resetDesktopLocalToolsCache();
+      }
     });
   });
 });

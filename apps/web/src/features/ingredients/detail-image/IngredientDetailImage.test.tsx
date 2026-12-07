@@ -59,8 +59,13 @@ vi.mock(
   }),
 );
 
+const quickActionsProps = vi.hoisted(() => vi.fn());
+
 vi.mock('@ui/quick-actions/actions/IngredientQuickActions', () => ({
-  default: () => <div data-testid="ingredient-quick-actions" />,
+  default: (props: Record<string, unknown>) => {
+    quickActionsProps(props);
+    return <div data-testid="ingredient-quick-actions" />;
+  },
 }));
 
 vi.mock('@ui/primitives/loading-overlay', () => ({
@@ -145,5 +150,22 @@ describe('IngredientDetailImage', () => {
       screen.getByRole('heading', { name: 'Refine image details' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Asset Workspace')).not.toBeInTheDocument();
+  });
+
+  it('forwards onPublishImage to IngredientQuickActions as onPublish', () => {
+    const onPublishImage = vi.fn();
+    quickActionsProps.mockClear();
+
+    render(
+      <IngredientDetailImage
+        image={image}
+        childIngredients={childIngredients}
+        onPublishImage={onPublishImage}
+      />,
+    );
+
+    expect(quickActionsProps.mock.calls.at(-1)?.[0]).toMatchObject({
+      onPublish: onPublishImage,
+    });
   });
 });

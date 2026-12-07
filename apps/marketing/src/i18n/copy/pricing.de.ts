@@ -33,7 +33,6 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
 
   return {
     compare: {
-      columnLabel: 'Für Sie erledigt',
       featureHeader: 'Funktion',
       included: 'Enthalten',
       labels: {
@@ -44,7 +43,6 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         byok: 'Eigener Schlüssel',
         credits: 'Enthaltene Credits / Monat',
         inbox: 'Posteingang und Workflows',
-        madeForYou: 'Inhalte für Sie erstellt',
         playTrends: 'Trendvideos in Genfeed abspielen',
         postsPerDay: 'Beiträge pro Tag und Konto',
         quality: 'Alle Qualitätsstufen, Ultra inklusive',
@@ -96,16 +94,16 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
       title:
         'Testen Sie es mit Ihrer Marke, zahlen Sie, wenn Sie veröffentlichen.',
     },
-    doneForYou: {
+    doneWithYou: {
       cta: 'Gespräch buchen',
       includes: [
-        'Alles aus Scale',
-        'Wir übernehmen Produktion und Veröffentlichung',
-        'Nutzung zu Selbstkosten abgerechnet',
-        'Gebühr nur bei erfolgreichen Creatives',
-        'Individuelles LoRA wird separat angeboten',
+        'Täglich neue Inhalte',
+        'Wöchentlicher Recap-Call',
+        'Monatliche KPI-Auswertung',
+        '3 Monate Mindestlaufzeit',
+        'Nutzung und Werbung extra',
       ],
-      name: 'Für Sie erledigt',
+      name: 'Gemeinsam mit Ihnen',
     },
     faq: {
       items: [
@@ -153,7 +151,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
     },
     freeCredits,
     jsonLd: {
-      description: `Testen Sie Genfeed mit Ihrer Marke und zahlen Sie, wenn Sie veröffentlichen, mit Credits ab ${t.usd(t.paygMinPurchase)}. ${proWithPrice} bringt alle Apps und monatliche Credits mit. ${scaleWithPrice} bringt unbegrenzte Plätze und Kunden-Workspaces für Agenturen mit. Für Sie erledigt kostet ab ${t.usd(t.dfyMonthlyPrice)}/Monat, unser Team erstellt Ihre Inhalte.`,
+      description: `Testen Sie Genfeed mit Ihrer Marke und zahlen Sie, wenn Sie veröffentlichen, mit Credits ab ${t.usd(t.paygMinPurchase)}. ${proWithPrice} bringt alle Apps und monatliche Credits mit. ${scaleWithPrice} bringt unbegrenzte Plätze und Kunden-Workspaces für Agenturen mit. Gemeinsam mit Ihnen kostet ab ${t.usd(t.doneWithYouMonthlyPrice)}/Monat bei 3 Monaten Mindestlaufzeit, wir betreuen Ihre Inhalte gemeinsam mit Ihnen.`,
       name: 'Genfeed Preise',
       offers: {
         enterprise:
@@ -166,8 +164,8 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         'Das Content-Studio, das Sie aus Ihrem eigenen Agenten steuern: Videos, Bilder, Stimme und Marketing-Inhalte erstellen, prüfen, veröffentlichen und auswerten.',
     },
     meta: {
-      description: `${proWithPrice} für Creator, ${scaleWithPrice} für Agenturen, Für Sie erledigt ab ${t.usd(t.dfyMonthlyPrice)}/Monat mit Inhalten, die wir für Sie erstellen.`,
-      title: 'Preise: Pro, Scale, Für Sie erledigt und Nutzungsbasiert',
+      description: `${proWithPrice} für Creator, ${scaleWithPrice} für Agenturen, Gemeinsam mit Ihnen ab ${t.usd(t.doneWithYouMonthlyPrice)}/Monat, nach einem Gespräch.`,
+      title: 'Preise: Pro, Scale, Gemeinsam mit Ihnen und Nutzungsbasiert',
     },
     outputs: {
       creditsRange: (credits, maxCredits) =>
@@ -182,7 +180,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         'Sprachaufnahme',
         'Artikel / SEO-Beitrag',
       ],
-      note: 'Die Bildpreise gelten für FLUX.3. Andere Modelle werden je Modell berechnet, und Studio zeigt vor dem Start die genauen Credits an.',
+      note: `Die Bildpreise gelten für FLUX.3. Andere Modelle werden je Modell zum Preis des Anbieters plus ${t.generationMarkupPercent} % berechnet, und Studio zeigt vor dem Start die genauen Credits an.`,
       perMinute: '/Min.',
       title: 'Was Ergebnisse kosten',
     },
@@ -228,7 +226,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
       paygName: payg,
       perMonth: '/Monat',
       topUpFrom: `Aufladen ab ${t.usd(t.paygMinPurchase)}`,
-      weRunIt: 'Wir übernehmen',
+      retainer: 'Retainer',
     },
     title: 'Preise',
   };

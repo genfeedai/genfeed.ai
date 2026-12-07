@@ -13,7 +13,6 @@
 @source "../../../packages/ui/src/components/brand";
 @source "../../../packages/ui/src/components/buttons/CopyButton.tsx";
 @source "../../../packages/ui/src/components/card";
-@source "../../../packages/ui/src/components/cards/metric-card";
 @source "../../../packages/ui/src/components/collection/CollectionGrid.tsx";
 @source "../../../packages/ui/src/components/collection/CollectionSection.tsx";
 @source "../../../packages/ui/src/components/collection/collection.constants.ts";

@@ -432,6 +432,8 @@ genfeed admin pricing sync [--provider fal]       # queue the provider price imp
 genfeed admin pricing report --attention          # models whose provider price needs review
 genfeed admin pricing approve <model>             # preview the pending rates
 genfeed admin pricing approve <model> --yes       # approve them
+genfeed admin models retire <model>             # preview retiring a model its provider removed
+genfeed admin models retire <model> --yes       # retire it (the row stays, no successor)
 genfeed admin seed articles --owner-email you@x.com --brand-slug genfeed   # dry run
 genfeed admin seed articles --owner-email you@x.com --brand-slug genfeed --yes
 genfeed admin seed templates [--yes]                                      # platform (system) templates

@@ -33,7 +33,6 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
 
   return {
     compare: {
-      columnLabel: 'Fait pour vous',
       featureHeader: 'Fonctionnalité',
       included: 'Inclus',
       labels: {
@@ -44,7 +43,6 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
         byok: 'Votre propre clé',
         credits: 'Crédits inclus / mois',
         inbox: 'Boîte de réception et workflows',
-        madeForYou: 'Contenu réalisé pour vous',
         playTrends: 'Lire les vidéos tendance dans Genfeed',
         postsPerDay: 'Publications par jour, par compte',
         quality: 'Tous les niveaux de qualité, Ultra compris',
@@ -95,16 +93,16 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
       signUp: 'Commencer',
       title: 'Essayez sur votre marque, payez quand vous publiez.',
     },
-    doneForYou: {
+    doneWithYou: {
       cta: 'Réserver un appel',
       includes: [
-        'Tout ce qui est inclus dans Scale',
-        'Nous gérons la production et la publication',
-        'Consommation facturée au coût réel',
-        'Commission uniquement sur les créations gagnantes',
-        'LoRA sur mesure : devis séparé',
+        'Du contenu chaque jour',
+        'Appel de bilan hebdomadaire',
+        'Bilan mensuel des KPI',
+        'Engagement de 3 mois',
+        'Usage et pub en supplément',
       ],
-      name: 'Fait pour vous',
+      name: 'Fait avec vous',
     },
     faq: {
       items: [
@@ -149,7 +147,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
     },
     freeCredits,
     jsonLd: {
-      description: `Essayez Genfeed sur votre marque et payez quand vous publiez, avec des crédits dès ${t.usd(t.paygMinPurchase)}. ${proWithPrice} ajoute toutes les applications et des crédits mensuels. ${scaleWithPrice} ajoute des places et des espaces de travail clients illimités pour les agences. L’offre Fait pour vous démarre à ${t.usd(t.dfyMonthlyPrice)}/mois : notre équipe réalise votre contenu.`,
+      description: `Essayez Genfeed sur votre marque et payez quand vous publiez, avec des crédits dès ${t.usd(t.paygMinPurchase)}. ${proWithPrice} ajoute toutes les applications et des crédits mensuels. ${scaleWithPrice} ajoute des places et des espaces de travail clients illimités pour les agences. L’offre Fait avec vous démarre à ${t.usd(t.doneWithYouMonthlyPrice)}/mois, avec un engagement de 3 mois : nous gérons votre contenu avec vous.`,
       name: 'Tarifs Genfeed',
       offers: {
         enterprise:
@@ -162,8 +160,8 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
         'Le studio de contenu que vous pilotez depuis votre propre agent : créez, relisez, publiez et suivez vidéos, images, voix et contenus marketing.',
     },
     meta: {
-      description: `${proWithPrice} pour les créateurs, ${scaleWithPrice} pour les agences, Fait pour vous dès ${t.usd(t.dfyMonthlyPrice)}/mois avec du contenu réalisé pour vous.`,
-      title: 'Tarifs : Pro, Scale, Fait pour vous et paiement à l’usage',
+      description: `${proWithPrice} pour les créateurs, ${scaleWithPrice} pour les agences, Fait avec vous dès ${t.usd(t.doneWithYouMonthlyPrice)}/mois, sur rendez-vous.`,
+      title: 'Tarifs : Pro, Scale, Fait avec vous et paiement à l’usage',
     },
     outputs: {
       creditsRange: (credits, maxCredits) =>
@@ -178,7 +176,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
         'Voix off',
         'Article / publication SEO',
       ],
-      note: 'Les prix des images valent pour FLUX.3. Les autres modèles sont tarifés par modèle, et Studio affiche les crédits exacts avant le lancement.',
+      note: `Les prix des images valent pour FLUX.3. Les autres modèles sont tarifés par modèle au prix du fournisseur plus ${t.generationMarkupPercent} %, et Studio affiche les crédits exacts avant le lancement.`,
       perMinute: '/min',
       title: 'Combien coûte une production',
     },
@@ -224,7 +222,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
       paygName: payg,
       perMonth: '/mois',
       topUpFrom: `Recharge dès ${t.usd(t.paygMinPurchase)}`,
-      weRunIt: 'On s’en charge',
+      retainer: 'Accompagnement',
     },
     title: 'Tarifs',
   };

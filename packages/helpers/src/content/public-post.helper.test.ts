@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   getPostMedia,
   postPlatformLabel,
+  postReadingMinutes,
   postTitle,
   toPlainPostText,
-  toPostParagraphs,
 } from './public-post.helper';
 
 describe('post text', () => {
@@ -20,28 +20,20 @@ describe('post text', () => {
     );
   });
 
-  it('keeps the paragraphs of editor HTML and of plain text', () => {
-    expect(
-      toPostParagraphs('<p>Ship it.</p>\n<p>Today &amp; tomorrow.</p>'),
-    ).toEqual(['Ship it.', 'Today & tomorrow.']);
-    expect(toPostParagraphs('One.\n\n\nTwo.\nStill two.')).toEqual([
-      'One.',
-      'Two.\nStill two.',
-    ]);
-  });
-
-  it('has no paragraphs for an empty post', () => {
-    expect(toPostParagraphs(undefined)).toEqual([]);
-    expect(toPostParagraphs('  ')).toEqual([]);
-  });
-
   it.each([
     ['twitter', 'X'],
+    ['devto', 'DEV'],
     ['YOUTUBE', 'YouTube'],
     ['unknown', null],
     [undefined, null],
   ])('labels platform %j as %j', (platform, expected) => {
     expect(postPlatformLabel(platform)).toBe(expected);
+  });
+
+  it('reads a short post in one minute and a long one by word count', () => {
+    expect(postReadingMinutes('')).toBe(1);
+    expect(postReadingMinutes('word '.repeat(200))).toBe(1);
+    expect(postReadingMinutes('word '.repeat(401))).toBe(3);
   });
 
   it('prefers the label, then clips the copy on a word boundary', () => {

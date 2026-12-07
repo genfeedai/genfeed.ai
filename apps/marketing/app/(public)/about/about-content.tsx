@@ -121,8 +121,8 @@ const DIFFERENTIATORS = [
   {
     body: (
       <>
-        At the {PLAN_COPY.payg.name} rate one credit is one cent, and
-        subscriptions buy credits cheaper. A FLUX.3 image costs{' '}
+        At the {PLAN_COPY.payg.name} rate one credit is one cent, and a credit
+        buys the same output on every plan. A FLUX.3 image costs{' '}
         {IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} credits at 1K and an
         8-second reel costs 600 credits, and you see the price before you
         generate.
@@ -136,8 +136,7 @@ const DIFFERENTIATORS = [
         Try it on your brand, then pay when you publish: {PLAN_COPY.payg.name}{' '}
         tops up from $10 and you pay only for what you generate. Subscriptions
         are month to month, and {PLAN_COPY.scale.nameWithPrice} includes{' '}
-        {PLAN_COPY.scale.includedCredits} at a{' '}
-        {PLAN_COPY.scale.creditRateAdvantage} better rate.
+        {PLAN_COPY.scale.includedCredits} a month.
       </>
     ),
     title: 'No subscription required',
@@ -191,7 +190,7 @@ const KEY_FACTS = [
   },
   {
     label: 'Pricing',
-    value: `${PLAN_COPY.payg.nameWithPrice}, ${PLAN_COPY.pro.nameWithPrice}, ${PLAN_COPY.scale.nameWithPrice}, ${PLAN_COPY.enterprise.name} (from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month). Credits cost $0.01 each on ${PLAN_COPY.payg.name} and less on subscriptions.`,
+    value: `${PLAN_COPY.payg.nameWithPrice}, ${PLAN_COPY.pro.nameWithPrice}, ${PLAN_COPY.scale.nameWithPrice}, ${serviceOffering.name} (from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month). Credits cost $0.01 each on ${PLAN_COPY.payg.name} and less on subscriptions.`,
   },
   {
     label: 'Contract terms',
@@ -256,7 +255,7 @@ const KEY_FACTS = [
   },
 ] as const;
 
-const ENTERPRISE_PRICE = `${PLAN_COPY.enterprise.name} is from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month`;
+const SERVICE_PRICE = `${serviceOffering.name} is from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month`;
 
 const FAQ_ITEMS = [
   {
@@ -269,7 +268,7 @@ const FAQ_ITEMS = [
     question: 'Is Genfeed really open source?',
   },
   {
-    answer: `There is no free tier on the cloud: you try it on your brand, then pay when you publish. ${PLAN_COPY.payg.name} is pay per output, at one cent per credit. ${PLAN_COPY.pro.name} is ${PLAN_COPY.pro.monthlyPrice}, ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice}, and ${ENTERPRISE_PRICE}.`,
+    answer: `There is no free tier on the cloud: you try it on your brand, then pay when you publish. ${PLAN_COPY.payg.name} is pay per output, at one cent per credit. ${PLAN_COPY.pro.name} is ${PLAN_COPY.pro.monthlyPrice}, ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice}, and ${SERVICE_PRICE}.`,
     question: 'How much does Genfeed cost?',
   },
   {

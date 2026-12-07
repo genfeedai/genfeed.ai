@@ -19,9 +19,12 @@ export interface NewsletterSubscribeFormProps {
   sourceRef?: string;
   title?: string;
   description?: string;
+  /** Where "Past issues" goes; the link shows only when both are given. */
+  pastIssuesHref?: string;
+  pastIssuesLabel?: string;
   className?: string;
-  /** Field above the button at every width, for narrow columns. */
-  isStacked?: boolean;
+  /** The form sits in a narrow footer column: the title takes the footer's heading size and mark. */
+  isFooter?: boolean;
 }
 
 export interface NewsletterIssueListProps {

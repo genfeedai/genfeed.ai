@@ -48,7 +48,6 @@ function renderFirstCard({ showActions = true } = {}) {
         handleQuickActionsMouseEnter={vi.fn()}
         handleQuickActionsMouseLeave={vi.fn()}
         isActionsEnabled
-        isSelected={false}
         showActions={showActions}
       />
     </div>,

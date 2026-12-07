@@ -136,7 +136,7 @@ vi.mock(
     default: () => <p>References</p>,
   }),
 );
-vi.mock('@ui/cards/brand-completeness-card/BrandCompletenessCard', () => ({
+vi.mock('@ui/card/brand-completeness-card/BrandCompletenessCard', () => ({
   default: () => <p>Completeness</p>,
 }));
 vi.mock('@ui/layout/container/Container', () => ({

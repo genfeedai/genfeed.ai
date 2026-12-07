@@ -24,7 +24,7 @@ export default function PaginationStepper({
     <div className={cn('flex items-center justify-between gap-3', className)}>
       <Button
         ariaLabel={previousLabel}
-        icon={<ChevronLeft className="size-4" />}
+        icon={<ChevronLeft aria-hidden="true" className="size-4" />}
         isDisabled={isDisabled || !hasPrevious}
         onClick={onPrevious}
         size={ButtonSize.ICON}
@@ -36,7 +36,7 @@ export default function PaginationStepper({
       </span>
       <Button
         ariaLabel={nextLabel}
-        icon={<ChevronRight className="size-4" />}
+        icon={<ChevronRight aria-hidden="true" className="size-4" />}
         isDisabled={isDisabled || !hasNext}
         onClick={onNext}
         size={ButtonSize.ICON}

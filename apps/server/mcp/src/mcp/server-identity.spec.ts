@@ -1,5 +1,6 @@
 import {
   BRIEF_AGENT_INSTRUCTION,
+  GENFEED_CONTENT_AGENT_MISSION,
   WHAT_WORKED_AGENT_INSTRUCTION,
 } from '@genfeedai/contracts/constants';
 import {
@@ -19,6 +20,7 @@ describe('MCP server instructions', () => {
   });
 
   it('asks for what worked before creating, in the shared words', () => {
+    expect(MCP_SERVER_INSTRUCTIONS).toContain(GENFEED_CONTENT_AGENT_MISSION);
     expect(MCP_SERVER_INSTRUCTIONS).toContain(WHAT_WORKED_AGENT_INSTRUCTION);
     expect(MCP_SERVER_INSTRUCTIONS).toContain(BRIEF_AGENT_INSTRUCTION);
   });

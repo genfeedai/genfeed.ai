@@ -261,23 +261,24 @@ describe('UserStripeController', () => {
       ).rejects.toThrow(HttpException);
     });
 
-    it('should use default quantity=1 and mode=payment', async () => {
+    it('should leave the quantity to the service default when none is sent', async () => {
       await controller.createCheckoutSession(mockUser, dto, mockRequest);
       expect(stripeService.createUserPaymentSession).toHaveBeenCalledWith(
-        expect.objectContaining({ mode: 'payment', quantity: 1 }),
+        expect.objectContaining({ quantity: undefined }),
       );
     });
 
-    it('should pass custom quantity and mode', async () => {
+    it('should pass a custom quantity and never a checkout mode', async () => {
       const customDto = {
-        mode: 'subscription' as const,
-        quantity: 5,
+        mode: 'subscription',
+        quantity: 5_000,
         stripePriceId: 'price_x',
       };
       await controller.createCheckoutSession(mockUser, customDto, mockRequest);
-      expect(stripeService.createUserPaymentSession).toHaveBeenCalledWith(
-        expect.objectContaining({ mode: 'subscription', quantity: 5 }),
-      );
+      const params =
+        stripeService.createUserPaymentSession.mock.calls.at(-1)?.[0];
+      expect(params).toEqual(expect.objectContaining({ quantity: 5_000 }));
+      expect(params).not.toHaveProperty('mode');
     });
 
     it('should re-throw HttpExceptions from service', async () => {

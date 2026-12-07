@@ -1,5 +1,5 @@
 import { STATS } from '@public/skills/_data';
-import MetricCard from '@ui/cards/metric-card/MetricCard';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import { WebSection } from '@web-components/content/NeuralGrid';
 

@@ -138,7 +138,7 @@ describe('WebsiteTopbar', () => {
     for (const [label, href] of [
       ['Teams', '/cloud'],
       ['Hire agents', '/hire-agents'],
-      ['Done for you', '/done-for-you'],
+      ['Done with you', '/done-with-you'],
     ]) {
       expect(
         screen.getByRole('link', { name: new RegExp(label, 'i') }),

@@ -538,6 +538,16 @@ const UI_TEST_MESSAGES = {
     },
   },
   ui: {
+    modelSelector: {
+      clear: 'Clear',
+      clearFilters: 'Clear filters',
+      clearSearch: 'Clear search',
+      clearSelectionAria: 'Clear selected models',
+      noModelsAvailable: 'No models available',
+      noModelsFound: 'No models found',
+      searchPlaceholder: 'Search models…',
+      selectedCount: '{count} selected',
+    },
     modelSelectorFilters: {
       capabilities: 'Model capabilities',
       categories: 'Model categories',

@@ -1,3 +1,4 @@
+import { resetDesktopLocalToolsCache } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import type { AgentRunRecord } from '@genfeedai/agent/stores/agent-chat.store.run';
 import { act, render, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
@@ -27,6 +28,7 @@ const navigationState = {
 
 const storeState = {
   activeThreadId: 'thread-existing' as string | null,
+  draftRuntimeKey: null as string | null,
   setError: vi.fn(),
   upsertThread: vi.fn(),
   messages: [] as Array<{ content: string }>,
@@ -159,6 +161,7 @@ describe('AgentWorkspaceLayoutClient', () => {
     navigationState.pathname = '/agent/new';
     navigationState.searchParams = new URLSearchParams();
     storeState.activeThreadId = 'thread-existing';
+    storeState.draftRuntimeKey = null;
     storeState.threads = [];
     storeState.messages = [];
     storeState.runsByThread = {};
@@ -429,6 +432,35 @@ describe('AgentWorkspaceLayoutClient', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for the brand scope before bootstrapping a prefilled prompt (#2702)', async () => {
+    navigationState.searchParams = new URLSearchParams('prompt=hello');
+    brandState.isBrandScopeResolved = false;
+    const view = render(
+      <AgentWorkspaceLayoutClient>
+        <div>child</div>
+      </AgentWorkspaceLayoutClient>,
+    );
+
+    await Promise.resolve();
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    brandState.isBrandScopeResolved = true;
+    view.rerender(
+      <AgentWorkspaceLayoutClient>
+        <div>child</div>
+      </AgentWorkspaceLayoutClient>,
+    );
+
+    await waitFor(() => {
+      expect(sendMessage).toHaveBeenCalledWith('hello', {
+        brandId: 'brand-1',
+        forceNewThread: true,
+        signal: expect.any(AbortSignal),
+        source: 'agent',
+      });
+    });
+  });
+
   it('does not look up a thread to resume when a prefill prompt is bootstrapping one', async () => {
     navigationState.pathname = '/agent/new';
     navigationState.searchParams = new URLSearchParams('prompt=hello');
@@ -445,5 +477,161 @@ describe('AgentWorkspaceLayoutClient', () => {
     });
 
     expect(getThreads).not.toHaveBeenCalled();
+  });
+
+  it('routes a prefilled prompt through the local Desktop CLI when draftRuntimeKey is local', async () => {
+    resetDesktopLocalToolsCache();
+    navigationState.pathname = '/agent/new';
+    navigationState.searchParams = new URLSearchParams('prompt=Draft a hook');
+    storeState.activeThreadId = null;
+    storeState.draftRuntimeKey = 'local/claude-cli';
+
+    const startTurn = vi.fn().mockResolvedValue({
+      threadId: 'thread-local-1',
+      turnId: 'turn-12345678',
+    });
+    (
+      window as Window & {
+        genfeedDesktop?: unknown;
+      }
+    ).genfeedDesktop = {
+      agentRuntime: {
+        cancelTurn: vi.fn().mockResolvedValue(undefined),
+        onEvent: vi.fn(() => () => undefined),
+        startTurn,
+      },
+      app: {
+        detectLocalTools: vi.fn().mockResolvedValue({
+          anyDetected: true,
+          claude: true,
+          codex: false,
+          detected: ['claude'],
+          grok: false,
+        }),
+      },
+    };
+
+    try {
+      render(
+        <AgentWorkspaceLayoutClient>
+          <div>child</div>
+        </AgentWorkspaceLayoutClient>,
+      );
+
+      await waitFor(() => {
+        expect(startTurn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            brandId: 'brand-1',
+            prompt: 'Draft a hook',
+            runtimeKey: 'local/claude-cli',
+          }),
+        );
+      });
+      expect(sendMessage).not.toHaveBeenCalled();
+    } finally {
+      delete (window as Window & { genfeedDesktop?: unknown }).genfeedDesktop;
+      resetDesktopLocalToolsCache();
+    }
+  });
+
+  it('keeps a bootstrapped local Desktop CLI turn running when navigating from /agent/new to the created thread route', async () => {
+    resetDesktopLocalToolsCache();
+    navigationState.pathname = '/agent/new';
+    navigationState.searchParams = new URLSearchParams('prompt=Draft a hook');
+    storeState.activeThreadId = null;
+    storeState.draftRuntimeKey = 'local/claude-cli';
+
+    const listeners = new Set<
+      (payload: { event: { type: string }; turnId: string }) => void
+    >();
+    const cancelTurn = vi.fn().mockResolvedValue(undefined);
+    const startTurn = vi.fn().mockResolvedValue({
+      threadId: 'thread-local-1',
+      turnId: 'turn-12345678',
+    });
+    (
+      window as Window & {
+        genfeedDesktop?: unknown;
+      }
+    ).genfeedDesktop = {
+      agentRuntime: {
+        cancelTurn,
+        onEvent: vi.fn(
+          (
+            listener: (payload: {
+              event: { type: string };
+              turnId: string;
+            }) => void,
+          ) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+        ),
+        startTurn,
+      },
+      app: {
+        detectLocalTools: vi.fn().mockResolvedValue({
+          anyDetected: true,
+          claude: true,
+          codex: false,
+          detected: ['claude'],
+          grok: false,
+        }),
+      },
+    };
+
+    try {
+      const view = render(
+        <AgentWorkspaceLayoutClient>
+          <div>child</div>
+        </AgentWorkspaceLayoutClient>,
+      );
+
+      await waitFor(() => {
+        expect(startTurn).toHaveBeenCalledTimes(1);
+      });
+
+      const startedTurnId = (
+        startTurn.mock.calls[0]?.[0] as { turnId: string } | undefined
+      )?.turnId;
+      expect(startedTurnId).toBeTruthy();
+
+      // Simulate the layout navigating to the newly created thread route while
+      // the local turn is still streaming.
+      navigationState.pathname = '/agent/thread-local-1';
+      navigationState.searchParams = new URLSearchParams('view=full');
+      storeState.activeThreadId = 'thread-local-1';
+      act(() => {
+        view.rerender(
+          <AgentWorkspaceLayoutClient>
+            <div>child</div>
+          </AgentWorkspaceLayoutClient>,
+        );
+      });
+
+      // The route transition must not abort or cancel the in-flight local turn.
+      expect(cancelTurn).not.toHaveBeenCalled();
+      expect(listeners.size).toBe(1);
+
+      // Settle the turn cleanly so no leaked listeners remain.
+      if (startedTurnId) {
+        act(() => {
+          for (const listener of listeners) {
+            listener({
+              event: {
+                isPersisted: true,
+                text: 'Hook ready',
+                toolCalls: [],
+                type: 'completed',
+              } as { type: string },
+              turnId: startedTurnId,
+            });
+          }
+        });
+      }
+    } finally {
+      delete (window as Window & { genfeedDesktop?: unknown }).genfeedDesktop;
+      resetDesktopLocalToolsCache();
+    }
   });
 });

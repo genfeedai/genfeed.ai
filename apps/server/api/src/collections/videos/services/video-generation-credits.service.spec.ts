@@ -284,7 +284,7 @@ describe('VideoGenerationCreditsService', () => {
     );
 
     expect(request.creditsConfig).toMatchObject({
-      amount: 307,
+      amount: 180,
       deferred: false,
       modelKey: 'kling/model',
       pricingMetadata: {

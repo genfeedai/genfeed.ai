@@ -10,7 +10,6 @@ import type { CacheService } from '@api/services/cache/cache.service';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import type { StripePaymentRevenueReferenceService } from '@api/services/integrations/stripe/services/stripe-payment-revenue-reference.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -365,7 +364,6 @@ export function stripeWebhookWorld() {
   } as unknown as AccessBootstrapCacheService;
 
   const support = new StripeWebhookSupportService(
-    runtimeSettingsMock(configService),
     configService,
     cacheService as unknown as CacheService,
     logger,

@@ -10,6 +10,18 @@ import {
   useAgentChatStore,
   useAgentChatStream,
 } from '@genfeedai/agent';
+import { resolveDefaultDesktopRuntimeKey } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import { useDesktopLocalTools } from '@genfeedai/agent/hooks/use-desktop-local-tools';
+import {
+  resolveDesktopCliRuntimeBlocker,
+  resolveDesktopCliRuntimeKey,
+  resolveWebCliRuntimeKey,
+} from '@genfeedai/agent/utils/agent-runtime-options.util';
+import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
+import {
+  type DesktopCliAgentTurnHandleRef,
+  runDesktopCliAgentTurn,
+} from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
 import { AgentThreadMode } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
@@ -51,7 +63,11 @@ function AgentWorkspaceLayoutClientContent({
   const { getToken, isLoaded } = useAuthIdentity();
   const playwrightAuth = getPlaywrightAuthState();
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
+  const draftRuntimeKey = useAgentChatStore((s) => s.draftRuntimeKey);
   const threads = useAgentChatStore((s) => s.threads);
+  const { isResolved: isLocalToolsResolved, tools: desktopTools } =
+    useDesktopLocalTools();
+  const localTurnRef: DesktopCliAgentTurnHandleRef = useRef(null);
   const lastBootstrapKeyRef = useRef<string | null>(null);
   const newRouteBaselineThreadRef = useRef<
     string | null | typeof UNSET_THREAD_BASELINE
@@ -122,11 +138,65 @@ function AgentWorkspaceLayoutClientContent({
 
     if (
       !effectiveIsLoaded ||
+      !isBrandScopeResolved ||
       isJourneyRoute ||
       !isUnthreadedRoute ||
       !bootstrapKey ||
       lastBootstrapKeyRef.current === bootstrapKey
     ) {
+      return () => controller.abort();
+    }
+
+    const desktopBridge = getGenfeedDesktopBridge();
+    if (desktopBridge && !isLocalToolsResolved) {
+      return () => controller.abort();
+    }
+    const effectiveDraftRuntimeKey =
+      draftRuntimeKey ??
+      (desktopBridge ? resolveDefaultDesktopRuntimeKey(desktopTools) : null);
+    const bindingParams = {
+      activeThreadId: null,
+      draftRuntimeKey: effectiveDraftRuntimeKey,
+      hasDesktopBridge: desktopBridge !== null,
+      thread: null,
+    };
+    const localRuntimeKey = resolveDesktopCliRuntimeKey(bindingParams);
+    const webBlockedRuntimeKey = resolveWebCliRuntimeKey(bindingParams);
+
+    if (webBlockedRuntimeKey) {
+      return () => controller.abort();
+    }
+
+    if (localRuntimeKey) {
+      if (!isLocalToolsResolved) {
+        return () => controller.abort();
+      }
+      const blocker = resolveDesktopCliRuntimeBlocker(
+        localRuntimeKey,
+        desktopTools,
+      );
+      if (blocker) {
+        useAgentChatStore.getState().setError(blocker);
+        return () => controller.abort();
+      }
+      if (!desktopBridge) {
+        return () => controller.abort();
+      }
+
+      lastBootstrapKeyRef.current = bootstrapKey;
+
+      void runDesktopCliAgentTurn({
+        activeTurnRef: localTurnRef,
+        bridge: desktopBridge,
+        content: prefillPrompt,
+        options: {
+          ...(brandId ? { brandId } : {}),
+          forceNewThread: true,
+          source: 'agent',
+        },
+        runtimeKey: localRuntimeKey,
+      }).catch(() => undefined);
+
       return () => controller.abort();
     }
 
@@ -144,7 +214,11 @@ function AgentWorkspaceLayoutClientContent({
   }, [
     isJourneyRoute,
     brandId,
+    desktopTools,
+    draftRuntimeKey,
     effectiveIsLoaded,
+    isBrandScopeResolved,
+    isLocalToolsResolved,
     isUnthreadedRoute,
     prefillPrompt,
     useManualBootstrap,

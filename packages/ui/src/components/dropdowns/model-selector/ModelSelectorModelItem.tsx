@@ -5,12 +5,10 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { ModelSelectorModelItemProps } from '@genfeedai/props/ui/model-selector/model-selector.props';
 import ModelSelectorCostBadge from '@ui/dropdowns/model-selector/ModelSelectorCostBadge';
 import ModelSelectorModelSpec from '@ui/dropdowns/model-selector/ModelSelectorModelSpec';
-import ModelSelectorQualityBar from '@ui/dropdowns/model-selector/ModelSelectorQualityBar';
 import { getModelRowCapabilities } from '@ui/dropdowns/model-selector/model-selector.utils';
 import ModelAvatar from '@ui/models/ModelAvatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { Checkbox } from '@ui/primitives/checkbox';
 import { CommandItem } from '@ui/primitives/command';
 import {
   Tooltip,
@@ -19,12 +17,13 @@ import {
 } from '@ui/primitives/tooltip';
 import { Check, Star } from 'lucide-react';
 import type { MouseEvent, PointerEvent } from 'react';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useRef } from 'react';
 
 /**
- * One flat row — brand, name, capability icons, price. No family nesting and
- * no description line: the row's job is to be scanned, and the hover spec
- * carries everything the row drops.
+ * Clean, scannable model row: brand avatar, model label (with inline credit-lock
+ * reason when unavailable), compact capability icons, cost tier, favorite star,
+ * and selection state. Full specs live in the hover spec card so the row stays
+ * readable inside narrow 360–380px popovers.
  */
 const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
   option,
@@ -40,17 +39,22 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
   const { model, brandLabel, costTier, isFavorite } = option;
   const isSingleSelect = selectionMode === 'single';
   const capabilities = getModelRowCapabilities(model);
+  const didSelectOnPointerDownRef = useRef(false);
 
   const handleSelect = useCallback(() => {
     if (isLocked) {
+      return;
+    }
+    if (didSelectOnPointerDownRef.current) {
+      didSelectOnPointerDownRef.current = false;
       return;
     }
     onToggle(model.key);
   }, [isLocked, onToggle, model.key]);
 
   const handleFavoriteClick = useCallback(
-    (e: MouseEvent) => {
-      e.stopPropagation();
+    (event: MouseEvent) => {
+      event.stopPropagation();
       onFavoriteToggle(model.key);
     },
     [onFavoriteToggle, model.key],
@@ -58,22 +62,29 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
 
   const handlePointerDown = useCallback(
     (event: PointerEvent) => {
-      if (!isSingleSelect || isLocked || event.button !== 0) {
+      if (
+        !isSingleSelect ||
+        isLocked ||
+        event.pointerType === 'touch' ||
+        event.button !== 0
+      ) {
         return;
       }
 
-      // cmdk can consume the first pointer click inside a Radix popover before
-      // its onSelect fires. Commit single-select rows at pointer down, matching
-      // the already-reliable Auto rows; keyboard selection still uses onSelect.
+      // cmdk can swallow the first mouse click inside a Radix popover before
+      // its onSelect fires. Commit mouse clicks on pointerdown and suppress the
+      // duplicate follow-up onSelect; touch scrolling stays unaffected.
       event.preventDefault();
-      handleSelect();
+      didSelectOnPointerDownRef.current = true;
+      onToggle(model.key);
+      queueMicrotask(() => {
+        didSelectOnPointerDownRef.current = false;
+      });
     },
-    [handleSelect, isLocked, isSingleSelect],
+    [isLocked, isSingleSelect, model.key, onToggle],
   );
 
   const handleFavoritePointerDown = useCallback((event: PointerEvent) => {
-    // The favorite button is intentionally nested in cmdk's non-button row.
-    // Keep its pointer gesture from selecting the surrounding model.
     event.stopPropagation();
   }, []);
 
@@ -86,12 +97,27 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
           onPointerDown={handlePointerDown}
           disabled={isLocked}
           aria-disabled={isLocked || undefined}
+          aria-selected={isSelected}
           className={cn(
-            'flex min-h-9 cursor-pointer items-center gap-2 rounded-sm px-1.5 py-0.5 text-xs text-foreground transition-colors data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
+            'group/model-row flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs text-foreground transition-colors data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
             isSelected && 'bg-tertiary',
-            isLocked && 'cursor-not-allowed opacity-50',
+            isLocked && 'cursor-not-allowed opacity-60',
           )}
         >
+          {!isSingleSelect ? (
+            <span
+              aria-hidden
+              className={cn(
+                'flex size-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors',
+                isSelected
+                  ? 'border-foreground bg-foreground text-background'
+                  : 'border-border bg-transparent',
+              )}
+            >
+              {isSelected ? <Check className="size-2.5 stroke-[3]" /> : null}
+            </span>
+          ) : null}
+
           <ModelAvatar
             isCategoryVisible={isCategoryVisible}
             isProviderVisible={false}
@@ -99,25 +125,13 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
             testId="model-row-provider-icon"
           />
 
-          <div className="pointer-events-none flex size-5 shrink-0 items-center justify-center">
-            {isSingleSelect ? (
-              isSelected ? (
-                <Check className="size-3.5 text-foreground" aria-hidden />
-              ) : (
-                <span className="size-3.5" aria-hidden />
-              )
-            ) : (
-              <Checkbox
-                name={`model-${model.key}`}
-                isChecked={isSelected}
-                onChange={() => {}}
-                className="size-3.5 !border-border data-checked:!border-foreground data-checked:!bg-foreground data-checked:!text-background"
-              />
-            )}
-          </div>
-
-          <span className="min-w-0 flex-1 truncate font-medium">
-            {model.label}
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-medium">{model.label}</span>
+            {isLocked && lockReason ? (
+              <span className="truncate text-2xs font-normal text-destructive">
+                {lockReason}
+              </span>
+            ) : null}
           </span>
 
           {capabilities.map((capability) => {
@@ -135,7 +149,6 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
             );
           })}
 
-          <ModelSelectorQualityBar qualityTier={model.qualityTier} />
           <ModelSelectorCostBadge costTier={costTier} />
 
           {isLocked ? (
@@ -157,14 +170,21 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
             onClick={handleFavoriteClick}
             onPointerDown={handleFavoritePointerDown}
             className={cn(
-              '-my-1.5 flex size-9 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-accent lg:my-0 lg:size-6',
+              '-my-1 flex size-8 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-hover lg:my-0 lg:size-6',
               isFavorite
                 ? 'text-foreground'
-                : 'text-foreground/20 hover:text-muted-foreground',
+                : 'text-muted-foreground/40 hover:text-foreground',
             )}
           >
-            <Star className={cn('size-3.5', isFavorite && 'fill-current')} />
+            <Star
+              aria-hidden
+              className={cn('size-3.5', isFavorite && 'fill-current')}
+            />
           </Button>
+
+          {isSingleSelect && isSelected ? (
+            <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
+          ) : null}
         </CommandItem>
       </TooltipTrigger>
 
@@ -175,7 +195,10 @@ const ModelSelectorModelItem = memo(function ModelSelectorModelItem({
         collisionPadding={12}
         className="max-w-none p-2.5 font-normal"
       >
-        <ModelSelectorModelSpec option={option} lockReason={lockReason} />
+        <ModelSelectorModelSpec
+          option={option}
+          lockReason={isLocked ? undefined : lockReason}
+        />
       </TooltipContent>
     </Tooltip>
   );

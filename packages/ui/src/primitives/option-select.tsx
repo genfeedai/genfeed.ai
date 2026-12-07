@@ -103,11 +103,22 @@ export function OptionSelect({
         data-testid={testId}
         hideIndicator={isIconOnly || isIndicatorHidden}
       >
-        <span className="flex min-w-0 items-center gap-2">
+        {/*
+          The trigger clamps every direct child span to one line
+          (`[&>span]:line-clamp-1`, display: -webkit-box). That selector is more
+          specific than `flex`, so without `[&&]:flex` the icon stacks above
+          the label. The label truncates inside this row instead of clamping.
+        */}
+        <span className="flex min-w-0 items-center gap-2 [&&]:flex">
           {leadingIcon ? (
             <span className="flex shrink-0 items-center">{leadingIcon}</span>
           ) : null}
-          {isIconOnly ? null : <SelectValue placeholder={placeholder} />}
+          {isIconOnly ? null : (
+            <SelectValue
+              className="min-w-0 truncate"
+              placeholder={placeholder}
+            />
+          )}
         </span>
       </SelectTrigger>
       <SelectContent>

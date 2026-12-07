@@ -2,12 +2,12 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn';
-import { formatDuration } from '@genfeedai/helpers/video-duration.helper';
 import { Button } from '@genfeedai/ui/primitives/button';
 import { Loader2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, SyntheticEvent } from 'react';
 import { useMediaPlayback } from './media-playback';
 import PlayerWaveform from './PlayerWaveform';
+import { formatPlaybackTime } from './playback-utils';
 
 /**
  * - `button`: a play button, for a dense picker.
@@ -41,6 +41,22 @@ const PEAK_COUNT: Record<MediaPlayerVariant, number> = {
   tile: 44,
 };
 
+function stopControlEventPropagation(
+  event: SyntheticEvent,
+  isTile: boolean,
+): void {
+  // A tile is a whole card, so interactions on its caption belong to the card;
+  // only the player's own controls keep their pointer/click events to themselves.
+  if (
+    isTile &&
+    event.target instanceof Element &&
+    !event.target.closest('button, [role="slider"]')
+  ) {
+    return;
+  }
+  event.stopPropagation();
+}
+
 export default function MediaPlayer({
   src,
   label,
@@ -72,10 +88,7 @@ export default function MediaPlayer({
     : `Play preview for ${label}`;
   const PlayIcon = isLoading ? Loader2 : isPlaying ? Pause : Play;
   const total = duration || knownDuration;
-  const timeText =
-    total > 0
-      ? `${formatDuration(currentTime)} / ${formatDuration(total)}`
-      : formatDuration(currentTime);
+  const timeText = formatPlaybackTime(currentTime, total);
   const isTile = variant === 'tile';
   const isInspector = variant === 'inspector';
 
@@ -84,7 +97,7 @@ export default function MediaPlayer({
       ariaLabel={playLabel}
       className={cn(
         'shrink-0 rounded-full',
-        isTile || isInspector ? 'size-10' : 'size-8',
+        (isTile || isInspector) && 'size-10',
       )}
       isDisabled={!src}
       onClick={toggle}
@@ -96,7 +109,11 @@ export default function MediaPlayer({
     >
       <PlayIcon
         aria-hidden="true"
-        className={cn('size-4', isLoading && 'animate-spin')}
+        className={cn(
+          'size-4',
+          isLoading && 'animate-spin',
+          !isLoading && !isPlaying && 'translate-x-px',
+        )}
       />
     </Button>
   );
@@ -127,7 +144,9 @@ export default function MediaPlayer({
   );
 
   const failure = isErrored ? (
-    <span className="shrink-0 text-xs text-destructive">Preview failed</span>
+    <span className="shrink-0 text-xs text-destructive" role="alert">
+      Preview failed
+    </span>
   ) : null;
 
   return (
@@ -142,19 +161,8 @@ export default function MediaPlayer({
         className,
       )}
       data-media-player={variant}
-      onClick={(event) => {
-        // A tile is a whole card, so a click on its caption belongs to the
-        // card; only the player's own controls keep their click to themselves.
-        if (
-          isTile &&
-          event.target instanceof Element &&
-          !event.target.closest('button, [role="slider"]')
-        ) {
-          return;
-        }
-        event.stopPropagation();
-      }}
-      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => stopControlEventPropagation(event, isTile)}
+      onPointerDown={(event) => stopControlEventPropagation(event, isTile)}
     >
       {isTile && badge ? (
         <div className="absolute top-2 left-2">{badge}</div>
@@ -169,15 +177,16 @@ export default function MediaPlayer({
           <div className="flex items-center justify-between gap-2">
             {time}
             <Button
+              aria-pressed={isMuted}
               ariaLabel={
                 isMuted
                   ? `Unmute preview for ${label}`
                   : `Mute preview for ${label}`
               }
-              className="size-7 shrink-0"
+              className="shrink-0"
               isDisabled={!src}
               onClick={toggleMute}
-              size={ButtonSize.ICON}
+              size={ButtonSize.MICRO}
               variant={ButtonVariant.GHOST}
               withWrapper={false}
             >

@@ -69,3 +69,9 @@ export const WanIcon = createLazyRasterBrandIcon('WanIcon', () =>
     default: icons.WanIcon,
   })),
 );
+
+export const VoyagerIcon = createLazyRasterBrandIcon('VoyagerIcon', () =>
+  import('./model-provider-raster-icons').then((icons) => ({
+    default: icons.VoyagerIcon,
+  })),
+);

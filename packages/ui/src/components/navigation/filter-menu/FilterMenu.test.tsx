@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import FilterMenu from './FilterMenu';
@@ -396,5 +396,120 @@ describe('FilterMenu', () => {
         },
       ]),
     ).not.toThrow();
+  });
+
+  it('renders nothing when given no facets', () => {
+    const { container } = render(
+      <FilterMenu
+        allLabel="All"
+        clearLabel="Clear filters"
+        facets={[]}
+        getActiveCountLabel={(count) => `${count} active`}
+        label="Filters"
+        onClear={vi.fn()}
+      />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows empty feedback when search matches no options and clears stale search on Escape or close', async () => {
+    const user = userEvent.setup();
+    const options = Array.from({ length: 10 }, (_, index) => ({
+      label: `Tag ${index}`,
+      value: `tag-${index}`,
+    }));
+    renderMenu([
+      {
+        key: 'tags',
+        label: 'Tags',
+        onChange: vi.fn(),
+        options,
+        searchPlaceholder: 'Search tags',
+        selection: 'multiple',
+        values: [],
+      },
+    ]);
+
+    await openFacet(user, /Tags/);
+    const search = await screen.findByLabelText('Search tags');
+    await user.type(search, 'does-not-exist');
+
+    expect(
+      screen.getByRole('menuitem', { name: 'No results found' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+
+    // First Escape clears the query while keeping the menu open.
+    await user.keyboard('{Escape}');
+    expect(search).toHaveValue('');
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Tag 0' }),
+    ).toBeVisible();
+
+    // Second Escape on an empty input closes the menu instead of trapping focus.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByLabelText('Search tags')).not.toBeInTheDocument();
+
+    // Reopening after typing and closing with Escape resets the search query.
+    await openFacet(user, /Tags/);
+    const reopenedSearch = await screen.findByLabelText('Search tags');
+    await user.type(reopenedSearch, 'Tag 4');
+    await user.keyboard('{ArrowDown}{Escape}');
+    await openFacet(user, /Tags/);
+    expect(await screen.findByLabelText('Search tags')).toHaveValue('');
+  });
+
+  it('omits the limit footer when maxSelected is reached without a message', async () => {
+    const user = userEvent.setup();
+    renderMenu([
+      {
+        key: 'tags',
+        label: 'Tags',
+        maxSelected: 1,
+        onChange: vi.fn(),
+        options: OPTIONS,
+        selection: 'multiple',
+        values: ['image'],
+      },
+    ]);
+
+    await openFacet(user, /Tags/);
+    const disabled = await screen.findByRole('menuitemcheckbox', {
+      name: 'Video',
+    });
+    expect(disabled).toHaveAttribute('aria-disabled', 'true');
+    const subContent = disabled.closest('[data-dropdown-submenu]');
+    expect(subContent?.querySelector('.border-t')).toBeNull();
+  });
+
+  it('emphasizes active facet summaries while keeping inactive summaries muted', async () => {
+    const user = userEvent.setup();
+    renderMenu([
+      {
+        key: 'category',
+        label: 'Category',
+        onChange: vi.fn(),
+        options: OPTIONS,
+        selection: 'multiple',
+        values: ['image'],
+      },
+      {
+        defaultValue: '',
+        key: 'type',
+        label: 'Type',
+        onChange: vi.fn(),
+        options: OPTIONS,
+        selection: 'single',
+        value: '',
+      },
+    ]);
+
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    expect(
+      within(screen.getByRole('menuitem', { name: /Category/ })).getByText('1'),
+    ).toHaveClass('font-medium', 'text-foreground');
+    expect(
+      within(screen.getByRole('menuitem', { name: /Type/ })).getByText('All'),
+    ).toHaveClass('text-muted-foreground');
   });
 });

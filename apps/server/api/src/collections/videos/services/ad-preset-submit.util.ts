@@ -24,7 +24,7 @@ type AdPresetSubmitInput = {
 };
 
 type AdPresetBriefReferenceInput = {
-  createVideoDto: Pick<CreateVideoDto, 'adPreset'>;
+  createVideoDto: Pick<CreateVideoDto, 'adPreset' | 'referenceUse'>;
   referenceIds: string[];
   runReferences?: readonly GenerationBriefReference[];
 };
@@ -33,11 +33,17 @@ type AdPresetBriefReferenceInput = {
 export function resolveAdPresetBriefReferences(
   input: AdPresetBriefReferenceInput,
 ): readonly GenerationBriefReference[] | undefined {
-  return input.createVideoDto.adPreset
-    ? input.referenceIds.map(
-        (assetId): GenerationBriefReference => ({ assetId, role: 'subject' }),
-      )
-    : input.runReferences;
+  if (input.createVideoDto.adPreset)
+    return input.referenceIds.map(
+      (assetId): GenerationBriefReference => ({ assetId, role: 'subject' }),
+    );
+  // The agent path sends character or style references with no start frame, so
+  // none of them may become the opening frame.
+  if (input.createVideoDto.referenceUse === 'identity' && !input.runReferences)
+    return input.referenceIds.map(
+      (assetId): GenerationBriefReference => ({ assetId, role: 'character' }),
+    );
+  return input.runReferences;
 }
 
 /** Recompile saved templates before output admission. No reference audio preservation is promised. */

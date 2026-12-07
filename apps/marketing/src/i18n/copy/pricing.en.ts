@@ -27,7 +27,6 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
 
   return {
     compare: {
-      columnLabel: serviceOffering.name,
       featureHeader: 'Feature',
       included: 'Included',
       labels: {
@@ -38,7 +37,6 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
         byok: 'Bring your own key',
         credits: 'Included credits / month',
         inbox: 'Inbox and workflows',
-        madeForYou: 'Content made for you',
         playTrends: 'Play trend videos in Genfeed',
         postsPerDay: 'Posts a day, per account',
         quality: 'Every quality level, Ultra included',
@@ -73,7 +71,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
       signUp: 'Start creating',
       title: 'Try it on your brand, pay when you publish.',
     },
-    doneForYou: {
+    doneWithYou: {
       cta: serviceOffering.cta,
       includes: serviceOffering.includes,
       name: serviceOffering.name,
@@ -121,7 +119,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
     },
     freeCredits,
     jsonLd: {
-      description: `Try Genfeed on your brand and pay when you publish, with credits from ${t.usd(t.paygMinPurchase)}. ${proWithPrice} adds every app and monthly credits. ${scaleWithPrice} adds unlimited seats and client workspaces for agencies. ${serviceOffering.name} is from ${t.usd(t.dfyMonthlyPrice)}/month, with our team making your content.`,
+      description: `Try Genfeed on your brand and pay when you publish, with credits from ${t.usd(t.paygMinPurchase)}. ${proWithPrice} adds every app and monthly credits. ${scaleWithPrice} adds unlimited seats and client workspaces for agencies. ${serviceOffering.name} is from ${t.usd(t.doneWithYouMonthlyPrice)}/month with a 3-month minimum, and we run your content with you.`,
       name: 'Genfeed Pricing',
       offers: {
         enterprise:
@@ -134,8 +132,8 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
         'The content studio you run from your own agent: create, review, publish, and track videos, images, voice, and marketing content.',
     },
     meta: {
-      description: `${proWithPrice} for creators, ${scaleWithPrice} for agencies, ${serviceOffering.name} from ${t.usd(t.dfyMonthlyPrice)}/month with content made for you.`,
-      title: 'Pricing: Pro, Scale, Done for you and PAYG',
+      description: `${proWithPrice} for creators, ${scaleWithPrice} for agencies, ${serviceOffering.name} from ${t.usd(t.doneWithYouMonthlyPrice)}/month, booked on a call.`,
+      title: 'Pricing: Pro, Scale, Done with you and PAYG',
     },
     outputs: {
       creditsRange: (credits, maxCredits) =>
@@ -150,7 +148,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
         'Voiceover',
         'Article / SEO post',
       ],
-      note: 'Image prices are for FLUX.3. Other models are priced per model, and Studio shows the exact credits before you run.',
+      note: `Image prices are for FLUX.3. Other models are priced per model at the provider's price plus ${t.generationMarkupPercent}%, and Studio shows the exact credits before you run.`,
       perMinute: '/min',
       title: 'What output costs',
     },
@@ -168,7 +166,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
       paygName: getPlanLabel('payg'),
       perMonth: '/mo',
       topUpFrom: `Top up from ${t.usd(t.paygMinPurchase)}`,
-      weRunIt: 'We run it',
+      retainer: 'Retainer',
     },
     title: 'Pricing',
   };

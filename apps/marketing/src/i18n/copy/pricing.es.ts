@@ -32,7 +32,6 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
 
   return {
     compare: {
-      columnLabel: 'Hecho para ti',
       featureHeader: 'Función',
       included: 'Incluido',
       labels: {
@@ -43,7 +42,6 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         byok: 'Tu propia clave',
         credits: 'Créditos incluidos / mes',
         inbox: 'Bandeja de entrada y flujos de trabajo',
-        madeForYou: 'Contenido creado para ti',
         playTrends: 'Reproducir vídeos de tendencia en Genfeed',
         postsPerDay: 'Publicaciones al día, por cuenta',
         quality: 'Todos los niveles de calidad, Ultra incluido',
@@ -94,16 +92,16 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       signUp: 'Empezar',
       title: 'Pruébalo con tu marca y paga cuando publiques.',
     },
-    doneForYou: {
+    doneWithYou: {
       cta: 'Reservar una llamada',
       includes: [
-        'Todo lo de Scale',
-        'Nos encargamos de la producción y la publicación',
-        'Uso facturado a coste',
-        'Comisión solo sobre las piezas ganadoras',
-        'LoRA a medida con presupuesto aparte',
+        'Contenido cada día',
+        'Llamada semanal de resumen',
+        'Revisión mensual de KPI',
+        'Mínimo de 3 meses',
+        'Uso y anuncios aparte',
       ],
-      name: 'Hecho para ti',
+      name: 'Hecho contigo',
     },
     faq: {
       items: [
@@ -148,7 +146,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
     },
     freeCredits,
     jsonLd: {
-      description: `Prueba Genfeed con tu marca y paga cuando publiques, con créditos desde ${t.usd(t.paygMinPurchase)}. ${proWithPrice} añade todas las apps y créditos mensuales. ${scaleWithPrice} añade plazas ilimitadas y espacios de trabajo de clientes para agencias. Hecho para ti cuesta desde ${t.usd(t.dfyMonthlyPrice)}/mes, con nuestro equipo creando tu contenido.`,
+      description: `Prueba Genfeed con tu marca y paga cuando publiques, con créditos desde ${t.usd(t.paygMinPurchase)}. ${proWithPrice} añade todas las apps y créditos mensuales. ${scaleWithPrice} añade plazas ilimitadas y espacios de trabajo de clientes para agencias. Hecho contigo cuesta desde ${t.usd(t.doneWithYouMonthlyPrice)}/mes con un mínimo de 3 meses, y gestionamos tu contenido contigo.`,
       name: 'Precios de Genfeed',
       offers: {
         enterprise:
@@ -161,8 +159,8 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         'El estudio de contenido que manejas desde tu propio agente: crea, revisa, publica y mide vídeos, imágenes, voz y contenido de marketing.',
     },
     meta: {
-      description: `${proWithPrice} para creadores, ${scaleWithPrice} para agencias, Hecho para ti desde ${t.usd(t.dfyMonthlyPrice)}/mes con contenido creado para ti.`,
-      title: 'Precios: Pro, Scale, Hecho para ti y pago por uso',
+      description: `${proWithPrice} para creadores, ${scaleWithPrice} para agencias, Hecho contigo desde ${t.usd(t.doneWithYouMonthlyPrice)}/mes, tras una llamada.`,
+      title: 'Precios: Pro, Scale, Hecho contigo y pago por uso',
     },
     outputs: {
       creditsRange: (credits, maxCredits) =>
@@ -177,7 +175,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         'Locución',
         'Artículo / publicación SEO',
       ],
-      note: 'Los precios de las imágenes son para FLUX.3. Los demás modelos se tarifican por modelo, y Studio muestra los créditos exactos antes de ejecutar.',
+      note: `Los precios de las imágenes son para FLUX.3. Los demás modelos se tarifican por modelo al precio del proveedor más un ${t.generationMarkupPercent} %, y Studio muestra los créditos exactos antes de ejecutar.`,
       perMinute: '/min',
       title: 'Cuánto cuestan los resultados',
     },
@@ -223,7 +221,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       paygName: payg,
       perMonth: '/mes',
       topUpFrom: `Recarga desde ${t.usd(t.paygMinPurchase)}`,
-      weRunIt: 'Lo hacemos nosotros',
+      retainer: 'Acompañamiento',
     },
     title: 'Precios',
   };

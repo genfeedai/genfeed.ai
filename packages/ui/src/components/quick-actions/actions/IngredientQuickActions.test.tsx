@@ -7,14 +7,14 @@ import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickAct
 import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  useQuickActions: vi.fn(),
   push: vi.fn(),
+  useQuickActions: vi.fn(),
 }));
 
 vi.mock('@hooks/ui/use-storyboard-entry/use-storyboard-entry', () => ({
   useStoryboardEntry: () => ({
-    createFromAsset: vi.fn(),
     canCreateFromAsset: () => false,
+    createFromAsset: vi.fn(),
     isCreating: false,
   }),
 }));
@@ -33,12 +33,14 @@ vi.mock('@ui/quick-actions/hooks/use-quick-actions/use-quick-actions', () => ({
   useQuickActions: vi.fn(
     (params: {
       handlers: {
-        onUsePrompt?: (ingredient: IIngredient) => void;
         onDownload?: unknown;
+        onUsePrompt?: (ingredient: IIngredient) => void;
       };
       hasPromptControl?: boolean;
       hasScopeControl?: boolean;
       hasStatusControl?: boolean;
+      isVideo?: boolean;
+      loadingStates?: Record<string, boolean>;
     }) => {
       mocks.useQuickActions(params);
       const primaryAction = {
@@ -67,7 +69,6 @@ vi.mock('@ui/quick-actions/hooks/use-quick-actions/use-quick-actions', () => ({
             ]
           : [primaryAction],
         contextActions,
-        mainActions: [primaryAction],
         menuActions: [],
         primaryActions: [primaryAction],
       };
@@ -231,18 +232,39 @@ describe('IngredientQuickActions', () => {
     const params = mocks.useQuickActions.mock.calls.at(-1)?.[0] as {
       handlers: {
         onUsePrompt?: (ingredient: IIngredient) => void;
-        onDownload?: unknown;
       };
     };
     expect(params.handlers.onUsePrompt).toBe(onReprompt);
   });
+
+  it('forwards isReversing loading state and treats VIDEO_EDIT as video', () => {
+    mocks.useQuickActions.mockClear();
+
+    render(
+      <IngredientQuickActions
+        selectedIngredient={{
+          ...ingredient,
+          category: IngredientCategory.VIDEO_EDIT,
+        }}
+        isReversing
+      />,
+    );
+
+    const params = mocks.useQuickActions.mock.calls.at(-1)?.[0] as {
+      isVideo: boolean;
+      loadingStates: { isReversing: boolean };
+    };
+    expect(params.isVideo).toBe(true);
+    expect(params.loadingStates.isReversing).toBe(true);
+  });
+
   it('opens an image editing draft from a ready Library image', () => {
     render(
       <IngredientQuickActions
         selectedIngredient={{
           ...ingredient,
-          status: IngredientStatus.GENERATED,
           ingredientUrl: 'https://example.com/source.png',
+          status: IngredientStatus.GENERATED,
         }}
         isMasonryCompact
       />,
@@ -256,13 +278,14 @@ describe('IngredientQuickActions', () => {
       '/org/brand/playground?editImage=ingredient-1',
     );
   });
+
   it('offers Save as character in the image overflow menu', () => {
     render(
       <IngredientQuickActions
         selectedIngredient={{
           ...ingredient,
-          status: IngredientStatus.GENERATED,
           ingredientUrl: 'https://example.com/image.png',
+          status: IngredientStatus.GENERATED,
         }}
         isMasonryCompact
       />,

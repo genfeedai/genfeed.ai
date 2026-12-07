@@ -38,6 +38,17 @@ const job = z.object({
 
 type VoyagerJob = z.infer<typeof job>;
 
+const modelPage = z.object({
+  data: z.array(
+    z.object({ available: z.boolean().optional(), id: z.string() }),
+  ),
+  has_more: z.boolean().optional(),
+  next_cursor: z.string().nullish(),
+});
+
+/** More pages than Voyager's catalog has models; stops a cursor that never ends. */
+const MAX_MODEL_PAGES = 10;
+
 interface VoyagerJobRequest {
   /** Voyager model id, as listed by `GET /v1/models`. */
   model: string;
@@ -84,6 +95,35 @@ export class VoyagerService {
     await options.onQueued?.(created.id);
     const finished = await this.waitForJob(created, options);
     return { jobId: finished.id, outputUrl: this.firstOutputUrl(finished) };
+  }
+
+  /**
+   * Ids of the models this key's plan can run now (`available` on
+   * `GET /v1/models`). Throws when the key is rejected or the list cannot be
+   * read, so a caller never mistakes a failed read for an empty plan.
+   */
+  async listAvailableModelIds(apiKey: string): Promise<string[]> {
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < MAX_MODEL_PAGES; page++) {
+      const response: Response = await fetch(
+        `${VOYAGER_API_URL}/models?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+        {
+          headers: this.headers(apiKey),
+          signal: AbortSignal.timeout(POLL_TIMEOUT_MS),
+        },
+      );
+      if (!response.ok) throw await this.requestError(response);
+      const read = modelPage.parse(await response.json());
+      ids.push(
+        ...read.data
+          .filter((model) => model.available)
+          .map((model) => model.id),
+      );
+      if (!read.has_more || !read.next_cursor) return ids;
+      cursor = read.next_cursor;
+    }
+    throw new BadGatewayException('Voyager model list did not end');
   }
 
   private headers(apiKey: string): Record<string, string> {

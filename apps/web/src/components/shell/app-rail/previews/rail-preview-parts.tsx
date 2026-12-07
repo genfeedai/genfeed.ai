@@ -1,6 +1,6 @@
 'use client';
 
-import MetricCard from '@ui/cards/metric-card/MetricCard';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 import { formatThreadTime } from '@ui/lists/thread-list/group-by-recency';
 import {
   ThreadListRow,

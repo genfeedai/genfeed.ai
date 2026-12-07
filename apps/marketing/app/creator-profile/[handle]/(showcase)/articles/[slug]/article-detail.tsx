@@ -27,6 +27,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import ArticleCover from '@web-components/creator/article-cover';
+import ContentPageLayout from '@web-components/creator/ContentPageLayout';
 import CopyLinkButton from '@web-components/creator/CopyLinkButton';
 import MakeYourOwnBanner from '@web-components/creator/MakeYourOwnBanner';
 import SupportCreatorButton from '@web-components/creator/SupportCreatorButton';
@@ -233,14 +234,21 @@ export default function ArticleDetail({
   );
 
   return (
-    <div className="flex min-h-screen flex-col px-4 pb-16 pt-10">
-      {/*
-        One grid owns every block. Column one is the reading column: breadcrumb,
-        title, byline, cover, body and footer all share its left and right edge.
-        Column two is the outline rail, level with the first line of the body.
-      */}
-      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-x-16 lg:grid-cols-[minmax(0,44rem)_13rem] lg:justify-center">
-        <div className="min-w-0 lg:col-start-1">
+    <ContentPageLayout
+      aside={
+        <>
+          <ArticleOutline sections={sections} />
+          {isPreview ? null : (
+            <MakeYourOwnBanner
+              handle={handle}
+              layout="rail"
+              referralCode={referralCode}
+            />
+          )}
+        </>
+      }
+      header={
+        <>
           <nav
             aria-label="Breadcrumb"
             className="mb-8 flex min-w-0 items-center gap-1.5 text-sm text-foreground/60"
@@ -338,83 +346,67 @@ export default function ArticleDetail({
               published or publicly visible yet.
             </Alert>
           )}
-        </div>
-
-        <div className="min-w-0 space-y-12 lg:col-start-1">
-          <div>
-            {isGated ? (
-              <GatedArticleBody
-                applyHref={buildArticleApplyHref(article.label)}
-                articleId={article.id}
-                generations={generations}
-                handle={handle}
-                preview={{ html, sections }}
-                slug={article.slug}
-                unlockPriceCredits={article.unlockPriceCredits ?? null}
-              />
-            ) : (
-              <ArticleContent
-                applyHref={buildArticleApplyHref(article.label)}
-                generations={generations}
-                sanitizedHtml={html}
-                sections={sections}
-                slug={article.slug}
-                resource={resource}
-              />
-            )}
-            {resource ? (
-              <ArticleResource
-                key={article.slug}
-                slug={article.slug}
-                resource={resource}
-              />
-            ) : null}
-          </div>
-
-          <footer className="space-y-6">
-            {isPreview ? null : (
-              <MakeYourOwnBanner handle={handle} referralCode={referralCode} />
-            )}
-            <ArticleAbout
-              actions={
-                brand ? (
-                  <>
-                    <ProfileSubscribe
-                      handle={handle}
-                      layout="compact"
-                      source="article"
-                      sourceRef={article.id}
-                    />
-                    {!isPreview && handle !== GENFEED_BRAND_HANDLE ? (
-                      <SupportCreatorButton
-                        articleId={article.id}
-                        handle={handle}
-                        logoUrl={brand.logoUrl}
-                      />
-                    ) : null}
-                  </>
-                ) : undefined
-              }
-              brand={brand}
-              handle={handle}
-            />
-          </footer>
-        </div>
-
-        <aside className="hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block">
-          {/* Public topbar is h-20; top-24 keeps a 1rem gap, matching heading scroll-mt-24. */}
-          <div className="space-y-8 lg:sticky lg:top-24 lg:mt-[3.25rem] lg:self-start">
-            <ArticleOutline sections={sections} />
-            {isPreview ? null : (
-              <MakeYourOwnBanner
-                handle={handle}
-                layout="rail"
-                referralCode={referralCode}
-              />
-            )}
-          </div>
-        </aside>
+        </>
+      }
+    >
+      <div>
+        {isGated ? (
+          <GatedArticleBody
+            applyHref={buildArticleApplyHref(article.label)}
+            articleId={article.id}
+            generations={generations}
+            handle={handle}
+            preview={{ html, sections }}
+            slug={article.slug}
+            unlockPriceCredits={article.unlockPriceCredits ?? null}
+          />
+        ) : (
+          <ArticleContent
+            applyHref={buildArticleApplyHref(article.label)}
+            generations={generations}
+            sanitizedHtml={html}
+            sections={sections}
+            slug={article.slug}
+            resource={resource}
+          />
+        )}
+        {resource ? (
+          <ArticleResource
+            key={article.slug}
+            slug={article.slug}
+            resource={resource}
+          />
+        ) : null}
       </div>
-    </div>
+
+      <footer className="space-y-6">
+        {isPreview ? null : (
+          <MakeYourOwnBanner handle={handle} referralCode={referralCode} />
+        )}
+        <ArticleAbout
+          actions={
+            brand ? (
+              <>
+                <ProfileSubscribe
+                  handle={handle}
+                  layout="compact"
+                  source="article"
+                  sourceRef={article.id}
+                />
+                {!isPreview && handle !== GENFEED_BRAND_HANDLE ? (
+                  <SupportCreatorButton
+                    articleId={article.id}
+                    handle={handle}
+                    logoUrl={brand.logoUrl}
+                  />
+                ) : null}
+              </>
+            ) : undefined
+          }
+          brand={brand}
+          handle={handle}
+        />
+      </footer>
+    </ContentPageLayout>
   );
 }

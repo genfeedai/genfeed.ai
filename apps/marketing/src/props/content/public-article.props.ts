@@ -60,6 +60,8 @@ export interface ArticleResourceProps {
 
 export interface ArticleContentProps {
   applyHref: string;
+  /** The "Explore this article / Apply this guide" bar; posts leave it out. */
+  hasGuideBar?: boolean;
   /** The article's generation blocks, keyed by asset id. */
   generations?: Record<string, ArticleGenerationBlockData>;
   sanitizedHtml: string;

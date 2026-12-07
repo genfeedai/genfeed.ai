@@ -1557,6 +1557,75 @@ describe('AgentFullPage', () => {
     expect(storeState.setActiveRun).not.toHaveBeenCalled();
   });
 
+  it('hydrates runtimeKey and requestedModel from getThread so local CLI threads survive reload', async () => {
+    const apiService = createApiService({
+      getMessagesPage: vi.fn(
+        (_threadId: string, _params: unknown, signal?: AbortSignal) =>
+          createAbortAwareValue(
+            { hasMore: false, messages: [], nextCursor: null },
+            signal,
+          ),
+      ),
+      getThread: vi.fn((threadId: string, signal?: AbortSignal) =>
+        createAbortAwareValue(
+          {
+            brandId: 'brand-1',
+            contextVersion: 2,
+            createdAt: '2026-03-10T10:00:00.000Z',
+            id: threadId,
+            organizationId: 'org-1',
+            requestedModel: 'opus',
+            runtimeKey: 'local/claude-cli',
+            source: 'desktop-cli',
+            status: AgentThreadStatus.ACTIVE,
+            title: 'Master thread',
+            updatedAt: '2026-03-10T10:00:00.000Z',
+          },
+          signal,
+        ),
+      ),
+      getThreadSnapshot: vi.fn((threadId: string, signal?: AbortSignal) =>
+        createAbortAwareValue(
+          {
+            activeRun: null,
+            lastAssistantMessage: null,
+            lastSequence: 0,
+            latestProposedPlan: null,
+            latestUiBlocks: null,
+            memorySummaryRefs: [],
+            pendingApprovals: [],
+            pendingInputRequests: [],
+            profileSnapshot: null,
+            sessionBinding: null,
+            source: 'desktop-cli',
+            threadId,
+            threadStatus: AgentThreadStatus.ACTIVE,
+            timeline: [],
+            title: 'Master thread',
+          },
+          signal,
+        ),
+      ),
+    });
+
+    render(
+      <AgentFullPage
+        apiService={apiService as never}
+        threadId="master-thread-1"
+      />,
+    );
+
+    await waitFor(() => {
+      expect(storeState.upsertThread).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'master-thread-1',
+          requestedModel: 'opus',
+          runtimeKey: 'local/claude-cli',
+        }),
+      );
+    });
+  });
+
   it('uses chat-first empty state copy outside onboarding', async () => {
     const apiService = createApiService();
 

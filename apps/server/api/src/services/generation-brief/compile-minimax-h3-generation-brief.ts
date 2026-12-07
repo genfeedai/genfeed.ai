@@ -135,19 +135,20 @@ export function compileMinimaxH3GenerationBrief(
       'invalid_brief',
     );
   }
-  // The provider rejects first/last frames next to audio references (E006), so
-  // with audio the frames travel as reference images instead.
-  const isAudioFrameFallback =
-    referenceAudioAssetIds.length > 0 &&
+  // The provider rejects first/last frames next to audio or video references
+  // (E006, "First/last frames cannot be combined with reference media"), so
+  // with either the frames travel as reference images instead.
+  const isReferenceMediaFrameFallback =
+    (referenceAudioAssetIds.length > 0 || referenceVideoAssetIds.length > 0) &&
     (resolved.firstFrameAssetId !== undefined ||
       resolved.lastFrameAssetId !== undefined);
-  const firstFrameAssetId = isAudioFrameFallback
+  const firstFrameAssetId = isReferenceMediaFrameFallback
     ? undefined
     : resolved.firstFrameAssetId;
-  const lastFrameAssetId = isAudioFrameFallback
+  const lastFrameAssetId = isReferenceMediaFrameFallback
     ? undefined
     : resolved.lastFrameAssetId;
-  const referenceImageAssetIds = isAudioFrameFallback
+  const referenceImageAssetIds = isReferenceMediaFrameFallback
     ? [
         ...[resolved.firstFrameAssetId, resolved.lastFrameAssetId].filter(
           (assetId): assetId is string => assetId !== undefined,
@@ -205,9 +206,12 @@ export function compileMinimaxH3GenerationBrief(
   }
   const defaults = MINIMAX_H3_CAPABILITY_PROFILE.defaults;
   const requestedResolution = input.brief.output.resolution;
+  // Replicate's enum is `768P` / `2K`; callers send either case, so match
+  // case-insensitively and dispatch the provider's own spelling.
+  const normalizedResolution = requestedResolution?.toUpperCase();
   const resolution =
-    requestedResolution === '768P' || requestedResolution === '2K'
-      ? requestedResolution
+    normalizedResolution === '768P' || normalizedResolution === '2K'
+      ? normalizedResolution
       : requestedResolution === undefined
         ? defaults.resolution
         : null;

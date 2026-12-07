@@ -1,6 +1,6 @@
 {
   "name": "genfeed.ai",
-  "version": "0.3.14",
+  "version": "0.3.15",
   "description": "The open source AI OS for content creation",
   "private": true,
   "license": "AGPL-3.0-or-later",
@@ -133,6 +133,7 @@
     "check:typescript-toolchain": "bun run scripts/architecture/check-typescript-toolchain.ts",
     "check:ui-guards": "bun run scripts/ui/check-ui-guards.ts",
     "pricing:rates:pull": "bun run scripts/pricing/pull-provider-rates.ts",
+    "pricing:voyager:pull": "bun run scripts/pricing/pull-voyager-catalog.ts",
     "publish:package": "./scripts/publish-package.sh",
     "check:npm-release": "node scripts/npm-release-plan.mjs --validate",
     "check:nested-node-modules": "bun run scripts/check-nested-node-modules.ts",

@@ -4,6 +4,7 @@ export const CHROME_COPY_EN: ChromeCopy = {
   footer: {
     copyright: 'ALL RIGHTS RESERVED.',
     emailAddress: 'Email address',
+    emailPlaceholder: 'Your email',
     links: {
       about: 'About',
       affiliates: 'Affiliates',
@@ -14,7 +15,7 @@ export const CHROME_COPY_EN: ChromeCopy = {
       contact: 'Contact',
       developerHub: 'Developer hub',
       docs: 'Docs',
-      doneForYou: 'Done for you',
+      doneWithYou: 'Done with you',
       hireAgents: 'Hire agents',
       integrations: 'Integrations',
       mcp: 'MCP server',
@@ -136,9 +137,9 @@ export const CHROME_COPY_EN: ChromeCopy = {
         description: 'Find trends and content opportunities',
         label: 'Discovery',
       },
-      doneForYou: {
-        description: 'We run the content system for you',
-        label: 'Done for you',
+      doneWithYou: {
+        description: 'We run the content system with you',
+        label: 'Done with you',
       },
       ecommerce: {
         description: 'Product content for every channel',

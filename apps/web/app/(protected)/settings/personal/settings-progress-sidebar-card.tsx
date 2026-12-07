@@ -1,5 +1,5 @@
 import Card from '@ui/card/Card';
-import { MetricSummary } from '@ui/cards/metric-card/MetricCard';
+import { MetricSummary } from '@ui/card/metric-card/MetricCard';
 import { Switch } from '@ui/primitives/switch';
 import type { Props } from '@/features/settings/props/settings-progress-sidebar-card.props';
 

@@ -362,7 +362,7 @@ export class UpdatePlatformSettingDto {
 
   @ApiProperty({
     description:
-      'Generation sell/cost ratio applied to provider USD. 3.33 = 70% margin on sell price.',
+      'Generation sell/cost ratio applied to provider USD. 1.5 = 33% margin on sell price.',
     maximum: MAX_MARGIN_MULTIPLIER,
     minimum: 0.01,
     required: false,

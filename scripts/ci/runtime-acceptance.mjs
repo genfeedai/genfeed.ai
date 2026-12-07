@@ -551,7 +551,7 @@ export const AGENT_PRODUCTION_FILES = [
   },
   {
     path: 'apps/server/api/test/integration/proactive-agent-production-turn.fixture.ts',
-    sha256: '4a1c645bf13c3f8e65086ecccd53be2f06c48c7dd53afeab895593cae5657470',
+    sha256: '4f03e9749438cd49a3a36bcc5230802b05472a36ddeea46a74083d0aa9dacc19',
   },
   {
     path: 'apps/server/api/test/integration/proactive-agent-production-turn-cleanup.util.ts',
@@ -576,7 +576,7 @@ export const LEARNING_SOURCE_CONTRACT = Object.freeze({
     {
       path: 'apps/server/api/test/integration/content-learning/content-learning-runtime.fixture.ts',
       sha256:
-        '0ff85d3d027fb17bfa08784114f2b8ae98b6ced449bee9447ef314a4818e2492',
+        '70db5c216e34a231c4fbd21f86d46b720e002c14bfd7a80021d416b56ef5c88a',
     },
     {
       path: 'apps/server/api/test/integration/content-learning/content-learning-runtime.integration.spec.ts',

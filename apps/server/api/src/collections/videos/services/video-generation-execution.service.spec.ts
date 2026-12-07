@@ -3,6 +3,7 @@ import { VideoGenerationExecutionService } from '@api/collections/videos/service
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
 import {
+  ReplicatePredictionFailedError,
   ReplicateProviderError,
   toReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
@@ -1249,6 +1250,59 @@ describe('VideoGenerationExecutionService', () => {
         ).toHaveBeenCalledExactlyOnceWith('ingredient-1', 'org-1');
       },
     );
+
+    it('fails the output and releases its credits when Replicate reports the prediction failed', async () => {
+      const state = createHarness();
+      const quote = quoteModelBillablePricing(
+        billableProfile(),
+        {
+          modelKey: 'test/model',
+          provider: 'replicate',
+          outputs: 1,
+          requests: 1,
+        },
+        1,
+        '2026-09-30T00:00:00.000Z',
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          params.onProviderSubmissionStarted();
+          throw new ReplicatePredictionFailedError('pred-1', 'failed');
+        },
+      );
+
+      const thrown: unknown = await state.service
+        .execute(
+          buildContext({
+            pendingIngredientIds: ['ingredient-1'],
+            request: {
+              creditsConfig: {
+                modelQuote: quote.snapshot,
+                amount: quote.snapshot.credits,
+                settlement: 'completion',
+                reservationId: 'hold-1',
+              },
+            } as never,
+          }),
+        )
+        .catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(HttpException);
+      expect((thrown as HttpException).getResponse()).toEqual(
+        expect.objectContaining({ title: 'Provider failed the render' }),
+      );
+      expect(state.videosService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'ingredient-1', status: 'PROCESSING' }),
+        expect.objectContaining({
+          status: 'FAILED',
+          isGenerationFailureConfirmed: true,
+        }),
+      );
+      expect(
+        state.generationBilling.releaseOutput,
+      ).toHaveBeenCalledExactlyOnceWith('ingredient-1', 'org-1');
+    });
 
     it('keeps a Replicate 5xx funded and the output pending because the prediction may exist', async () => {
       const state = createHarness();

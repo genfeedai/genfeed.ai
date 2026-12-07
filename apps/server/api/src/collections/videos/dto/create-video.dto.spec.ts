@@ -28,6 +28,18 @@ async function referencesErrorsFor(referenceCount: number) {
 }
 
 describe('CreateVideoDto', () => {
+  it('keeps referenceUse through whitelist stripping and rejects other values', async () => {
+    const kept = await resolvedRequest(new ValidationPipe(), {
+      referenceUse: 'identity',
+      references: [entityId(1)],
+    });
+    expect(kept.referenceUse).toBe('identity');
+
+    await expect(
+      resolvedRequest(new ValidationPipe(), { referenceUse: 'start-frame' }),
+    ).rejects.toBeDefined();
+  });
+
   it.each(['maskId', 'editMask'])(
     'rejects %s on a preset request before whitelist stripping',
     async (field) => {

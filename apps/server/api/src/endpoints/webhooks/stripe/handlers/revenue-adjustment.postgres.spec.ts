@@ -99,7 +99,6 @@ describe.skipIf(!connectionString)(
       service = new StripeWebhookSupportService(
         unused,
         unused,
-        unused,
         logger,
         database() as unknown as PrismaService,
         unused,

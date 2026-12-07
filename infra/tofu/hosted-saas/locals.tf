@@ -124,6 +124,7 @@ locals {
     mcp = toset([
       "CHROME_EXTENSION_ID",
       "GENFEEDAI_API_KEY",
+      "OPENAI_APPS_CHALLENGE_TOKEN",
       "POSTHOG_HOST",
       "POSTHOG_PROJECT_API_KEY",
       "SENTRY_AUTH_TOKEN",

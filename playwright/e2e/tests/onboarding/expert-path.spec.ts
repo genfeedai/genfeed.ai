@@ -132,7 +132,7 @@ test.describe('Expert Path Onboarding', () => {
       .poll(() => new URL(expertOnboardingPage.url()).pathname, {
         timeout: 60000,
       })
-      .toContain(brandPath(APP_ROUTES.WORKSPACE.ROOT));
+      .toContain(brandPath(APP_ROUTES.AGENT.ROOT));
   });
 
   test('blocks generation until positioning and corpus are done', async ({

@@ -8,6 +8,8 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createPublishingPostsFilterRoute,
+  isPlatformFlagOn,
+  isReleaseItemVisible,
 } from '@genfeedai/contracts/constants';
 import type { IBrand } from '@genfeedai/contracts/interfaces';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
@@ -18,15 +20,18 @@ import { logger } from '@services/core/logger.service';
 import { UsersService } from '@services/organization/users.service';
 import { useCallback } from 'react';
 import type { CompleteOnboardingOptions } from '@/features/onboarding/props/complete-onboarding.props';
+import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 
 /**
  * Where a finished onboarding lands in the brand workspace: its drafts when
- * the onboarding made some, else the workspace overview.
+ * the onboarding made some, else the Agent homepage (or Workspace when Agent
+ * is unavailable for the organization).
  */
 export function resolveOnboardingExitHref(
   brand: IBrand | null | undefined,
   isLandingOnDrafts = false,
+  isAgentAvailable = true,
 ): string {
   const org = brand?.organization;
   const orgSlug =
@@ -34,12 +39,15 @@ export function resolveOnboardingExitHref(
       ? (org as { slug: string }).slug
       : '';
   const brandSlug = brand?.slug ?? '';
+  const defaultRoute = isAgentAvailable
+    ? APP_ROUTES.AGENT.ROOT
+    : APP_ROUTES.WORKSPACE.OVERVIEW;
   const scopedPath = isLandingOnDrafts
     ? createPublishingPostsFilterRoute({ status: PostStatus.DRAFT })
-    : '/workspace';
+    : defaultRoute;
   return orgSlug && brandSlug
     ? createBrandAppRoute(orgSlug, brandSlug, scopedPath)
-    : APP_ROUTES.WORKSPACE.OVERVIEW;
+    : defaultRoute;
 }
 
 /**
@@ -68,9 +76,15 @@ export function useCompleteOnboarding(): (
 ) => Promise<void> {
   const { getToken } = useAuthIdentity();
   const { user } = useAuthUser();
-  const { selectedBrand } = useBrand();
+  const { selectedBrand, settings } = useBrand();
+  const { flags } = useFeatureFlagContext();
   const { currentUser } = useCurrentUser();
   const isReplay = currentUser?.isOnboardingCompleted === true;
+  const isAgentAvailable =
+    isPlatformFlagOn(flags, 'agent') &&
+    (typeof settings?.hasOrganizationBilling === 'boolean'
+      ? isReleaseItemVisible('agent', settings, flags)
+      : true);
 
   return useCallback(
     async (options: CompleteOnboardingOptions = {}) => {
@@ -123,9 +137,13 @@ export function useCompleteOnboarding(): (
       window.location.assign(
         isNeverPaid
           ? APP_ROUTES.ONBOARDING.PLANS
-          : resolveOnboardingExitHref(selectedBrand, options.isLandingOnDrafts),
+          : resolveOnboardingExitHref(
+              selectedBrand,
+              options.isLandingOnDrafts,
+              isAgentAvailable,
+            ),
       );
     },
-    [getToken, isReplay, selectedBrand, user],
+    [getToken, isAgentAvailable, isReplay, selectedBrand, user],
   );
 }

@@ -111,6 +111,23 @@ describe('compilePrunaaiPVideoGenerationBrief', () => {
     );
   });
 
+  it('uses a lone character reference as the first frame', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'Bring the new bottle to life in a studio spin' },
+      mediaKind: 'video',
+      output: {},
+      references: [{ assetId: 'asset_product_123', role: 'character' }],
+      version: 1,
+    });
+
+    const result = compilePrunaaiPVideoGenerationBrief({ brief });
+
+    expect(result.evidence.omittedSignals).toEqual([]);
+    expect(JSON.stringify(result.dispatch)).toContain('asset_product_123');
+  });
+
   it('does not mutate the normalized brief', () => {
     const brief = videoGenerationBriefSchema.parse(
       readFixture('unbranded.input.json'),

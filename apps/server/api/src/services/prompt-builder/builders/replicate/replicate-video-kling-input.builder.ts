@@ -5,6 +5,7 @@ import type {
   KlingO1Input,
   KlingV3OmniVideoInput,
   KlingV3VideoInput,
+  KlingV4FlashVideoInput,
   KlingV4VideoInput,
   KlingV16ProInput,
   KlingV21Input,
@@ -337,6 +338,43 @@ export function buildKlingV4Prompt(
     (input.end_image ? 1 : 0);
   if (referenceImages.length > 0) {
     input.reference_images = referenceImages.slice(0, remainingImages);
+  }
+
+  if (params.video) {
+    input.reference_videos = [params.video];
+  }
+
+  return input;
+}
+
+/** Kling 4.0 Flash: 720p only, 3 to 20 seconds, no end frame or resolution. */
+export function buildKlingV4FlashPrompt(
+  model: string,
+  params: PromptBuilderParams,
+  promptText: string,
+): KlingV4FlashVideoInput {
+  const calculatedRatio = calculateAspectRatio(params.width, params.height);
+  const aspectRatio = normalizeAspectRatioForModel(model, calculatedRatio);
+  const duration = Math.min(Math.max(params.duration ?? 5, 3), 20);
+
+  const input: KlingV4FlashVideoInput = {
+    aspect_ratio: aspectRatio,
+    duration: duration,
+    prompt: promptText,
+  };
+
+  const [startImage, ...referenceImages] = params.references ?? [];
+  if (startImage) {
+    input.start_image = startImage;
+  }
+
+  // The 10 image cap counts the start image too.
+  if (referenceImages.length > 0) {
+    input.reference_images = referenceImages.slice(0, KLING_V4_MAX_IMAGES - 1);
+  }
+
+  if (params.video) {
+    input.reference_videos = [params.video];
   }
 
   return input;

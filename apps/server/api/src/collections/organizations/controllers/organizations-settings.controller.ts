@@ -13,6 +13,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { UpdateOrganizationSettingDto } from '@api/collections/organization-settings/dto/update-organization-setting.dto';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
+import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
 import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
 import { TestOrganizationWebhookDto } from '@api/collections/organizations/dto/test-organization-webhook.dto';
 import type { OrganizationOnboardingFinishedEvent } from '@api/collections/organizations/organization-events.types';
@@ -91,6 +92,7 @@ export class OrganizationsSettingsController {
     @Inject(SUBSCRIPTIONS_SERVICE)
     private readonly subscriptionsService: ISubscriptionsService,
     private readonly byokService: ByokService,
+    private readonly voyagerOrgModels: VoyagerOrgModelsService,
     private readonly webhookDispatchService: WebhookDispatchService,
     private readonly accessBootstrapCacheService: AccessBootstrapCacheService,
     private readonly eventEmitter: EventEmitter2,
@@ -463,6 +465,11 @@ export class OrganizationsSettingsController {
       trimmedApiKey,
       body.apiSecret?.trim(),
     );
+    await this.voyagerOrgModels.onKeySaved(
+      resolvedOrganizationId,
+      provider,
+      trimmedApiKey,
+    );
     await this.invalidateBootstrapSnapshots(resolvedOrganizationId);
 
     return { isSuccess: true };
@@ -484,6 +491,7 @@ export class OrganizationsSettingsController {
       organizationId,
     );
     await this.byokService.removeKey(resolvedOrganizationId, provider);
+    await this.voyagerOrgModels.onKeyRemoved(resolvedOrganizationId, provider);
     await this.invalidateBootstrapSnapshots(resolvedOrganizationId);
 
     return { isSuccess: true };

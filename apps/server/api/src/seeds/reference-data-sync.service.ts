@@ -18,6 +18,7 @@ import { seedReviewedProviderRates } from '@api/seeds/reviewed-provider-rates-se
 import { SkillCatalogSeedService } from '@api/seeds/skill-catalog-seed.service';
 import { StudioElementSeedService } from '@api/seeds/studio-element-seed.service';
 import { StudioPresetSeedService } from '@api/seeds/studio-preset-seed.service';
+import { seedVoyagerModels } from '@api/seeds/voyager-models.seed';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -54,6 +55,7 @@ export class ReferenceDataSyncService {
       await this.runDomain('models', async () => {
         const result = await this.models.reconcileCatalog();
         result.written += await seedProviderOfferRegistrations(this.prisma);
+        result.written += await seedVoyagerModels(this.prisma);
         return {
           failed: [],
           unchanged: result.unchanged,

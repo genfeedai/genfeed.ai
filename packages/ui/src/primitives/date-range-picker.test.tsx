@@ -248,8 +248,101 @@ describe('DateRangePicker', () => {
         'bg-accent',
       );
       expect(
+        screen.getByRole('button', { name: 'Last 7 days' }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      expect(
         screen.getByRole('button', { name: 'Last 30 days' }),
       ).not.toHaveClass('bg-accent');
+      expect(
+        screen.getByRole('button', { name: 'Last 30 days' }),
+      ).toHaveAttribute('aria-pressed', 'false');
+    });
+  });
+
+  describe('accessibility, cross-year formatting, and navigation', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('attaches popover ARIA attributes directly onto the trigger button without capitalize', () => {
+      render(<DateRangePicker />);
+
+      const trigger = screen.getByRole('button');
+      expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(trigger).not.toHaveClass('capitalize');
+
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('includes both years when a selected range spans across calendar years', () => {
+      render(
+        <DateRangePicker
+          value={{
+            endDate: new Date('2026-01-03T00:00:00.000Z'),
+            startDate: new Date('2025-12-28T00:00:00.000Z'),
+          }}
+        />,
+      );
+
+      expect(screen.getByRole('button')).toHaveTextContent(
+        'Dec 28, 2025 - Jan 3, 2026',
+      );
+    });
+
+    it('previews the range on keyboard focus while the second day is being picked', () => {
+      vi.useFakeTimers({
+        now: new Date('2026-11-02T12:00:00Z'),
+        toFake: ['Date'],
+      });
+      render(<DateRangePicker />);
+
+      fireEvent.click(screen.getByRole('button'));
+      fireEvent.click(screen.getByRole('button', { name: /October 5th/ }));
+      fireEvent.focus(screen.getByRole('button', { name: /October 8th/ }));
+
+      const previewed = (day: number) =>
+        screen
+          .getByRole('button', { name: new RegExp(`October ${day}`) })
+          .closest('td');
+      expect(previewed(6)).toHaveClass('bg-accent/50');
+      expect(previewed(8)).toHaveClass('bg-accent/50');
+    });
+
+    it('opens on the selected historical month instead of snapping to the latest months', () => {
+      vi.useFakeTimers({
+        now: new Date('2026-11-02T12:00:00Z'),
+        toFake: ['Date'],
+      });
+      render(
+        <DateRangePicker
+          value={{
+            endDate: new Date('2026-08-10T00:00:00.000Z'),
+            startDate: new Date('2026-08-05T00:00:00.000Z'),
+          }}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button'));
+
+      expect(
+        screen.getByRole('button', { name: /August 5th, 2026/ }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /August 10th, 2026/ }),
+      ).toBeInTheDocument();
+    });
+
+    it('does not open when isDisabled is true', () => {
+      render(<DateRangePicker isDisabled />);
+
+      const trigger = screen.getByRole('button');
+      expect(trigger).toBeDisabled();
+      fireEvent.click(trigger);
+      expect(
+        screen.queryByRole('group', { name: 'Quick date ranges' }),
+      ).toBeNull();
     });
   });
 

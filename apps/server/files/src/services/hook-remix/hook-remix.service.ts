@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
+import { isYoutubeUrl } from '@files/processors/video-processor.util';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type {
   HookRemixJobData,
@@ -20,6 +21,9 @@ import { safeFetch } from '@libs/security/destination-guard';
 import { createBadRequest } from '@libs/utils/error/create-bad-request.util';
 import { Injectable, Optional } from '@nestjs/common';
 
+/** A hook only needs the opening seconds, so a source this large is refused. */
+const HOOK_REMIX_MAX_SOURCE_SIZE = '500M';
+
 @Injectable()
 export class HookRemixService {
   constructor(
@@ -31,6 +35,9 @@ export class HookRemixService {
   ) {}
 
   async processHookRemix(data: HookRemixJobData): Promise<HookRemixResult> {
+    if (!isYoutubeUrl(data.youtubeUrl)) {
+      throw createBadRequest('Only YouTube video URLs are supported');
+    }
     const jobId = assertSafeSegment(data.jobId, 'jobId', createBadRequest);
     const organizationId = assertSafeSegment(
       data.organizationId,
@@ -54,7 +61,9 @@ export class HookRemixService {
     try {
       // Step 1: Download source video from YouTube
       this.logger.log(`[HookRemix] Downloading video: ${data.youtubeUrl}`);
-      await this.ytDlpService.downloadVideo(data.youtubeUrl, sourcePath);
+      await this.ytDlpService.downloadVideo(data.youtubeUrl, sourcePath, {
+        maxFileSize: HOOK_REMIX_MAX_SOURCE_SIZE,
+      });
 
       // Step 2: Trim to hook duration
       this.logger.log(

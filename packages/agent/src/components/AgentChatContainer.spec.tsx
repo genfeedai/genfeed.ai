@@ -360,6 +360,8 @@ type StoreState = {
     source?: string;
     title?: string;
   }>;
+  draftRequestedModel: string | null;
+  setDraftRequestedModel: ReturnType<typeof vi.fn>;
   draftRuntimeKey: string | null;
   setDraftRuntimeKey: ReturnType<typeof vi.fn>;
   conversationCacheByThread: Record<string, unknown>;
@@ -420,6 +422,7 @@ const storeState: StoreState = {
   clearStaleActiveRun: vi.fn(),
   markStreamLive: vi.fn(),
   conversationCacheByThread: {},
+  draftRequestedModel: null,
   draftRuntimeKey: null,
   error: null,
   hasMoreMessages: false,
@@ -457,6 +460,7 @@ const storeState: StoreState = {
   setActiveRunStatus: vi.fn(),
   setActiveThread: vi.fn(),
   setCreditsRemaining: vi.fn(),
+  setDraftRequestedModel: vi.fn(),
   setDraftRuntimeKey: vi.fn(),
   seedComposer: vi.fn(),
   setError: vi.fn(),
@@ -582,6 +586,10 @@ describe('AgentChatContainer', () => {
     storeState.setActiveRun.mockReset();
     storeState.setActiveRunStatus.mockReset();
     storeState.setCreditsRemaining.mockReset();
+    storeState.draftRequestedModel = null;
+    storeState.setDraftRequestedModel.mockReset();
+    storeState.draftRuntimeKey = null;
+    storeState.setDraftRuntimeKey.mockReset();
     storeState.seedComposer.mockReset();
     storeState.setError.mockReset();
     storeState.setLatestProposedPlan.mockReset();
@@ -1261,6 +1269,58 @@ describe('AgentChatContainer', () => {
     }
   });
 
+  it('keeps the composer enabled for a local CLI thread in Desktop even while the hosted socket is offline', async () => {
+    resetDesktopLocalToolsCache();
+    (window as DesktopWindow).genfeedDesktop = {
+      agentRuntime: {
+        cancelTurn: vi.fn(),
+        onEvent: vi.fn(() => () => undefined),
+        startTurn: vi.fn(),
+      },
+      app: {
+        detectLocalTools: vi.fn().mockResolvedValue({
+          anyDetected: true,
+          claude: true,
+          codex: false,
+          detected: ['claude'],
+          grok: false,
+        }),
+      },
+    };
+    storeState.socketConnectionState = 'offline';
+    storeState.threads = [{ id: 'thread-1', runtimeKey: 'local/claude-cli' }];
+    storeState.messages = [
+      {
+        content: 'Existing turn',
+        createdAt: '2026-12-05T10:00:00.000Z',
+        id: 'm1',
+        role: 'user',
+        threadId: 'thread-1',
+      },
+    ];
+    storeState.pendingInputRequest = null;
+    const apiService = createApiService({
+      getInstallReadiness: vi.fn().mockResolvedValue(null),
+    });
+
+    try {
+      render(
+        <AgentChatContainer apiService={apiService as never} isStreaming />,
+      );
+
+      expect(
+        await screen.findByTestId('agent-desktop-runtime-bar'),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Composer paste')).not.toBeDisabled();
+      expect(
+        screen.queryByText(/Offline\. Your draft is safe/),
+      ).not.toBeInTheDocument();
+    } finally {
+      delete (window as DesktopWindow).genfeedDesktop;
+      resetDesktopLocalToolsCache();
+    }
+  });
+
   it('resolves a pasted URL on the same turn while the agent is waiting for input', async () => {
     let resolveAnswer: (() => void) | undefined;
     const apiService = createApiService({
@@ -1299,6 +1359,112 @@ describe('AgentChatContainer', () => {
     );
     expect(sendStreaming).not.toHaveBeenCalled();
     await act(async () => resolveAnswer?.());
+  });
+
+  it('asks a question with options in the prompt bar, which takes the typed answer', () => {
+    const apiService = createApiService();
+    storeState.messages = [buildAssistantMessage()];
+    storeState.pendingInputRequest = {
+      allowFreeText: true,
+      inputRequestId: 'hook-ask',
+      options: [{ id: 'result', label: 'Result first' }],
+      prompt: 'I need one choice before I plan the shots.',
+      runId: 'run-1',
+      threadId: 'thread-1',
+      title: 'Which hook should the reel open on?',
+    };
+    render(<AgentChatContainer apiService={apiService as never} />);
+
+    expect(screen.getByLabelText('Composer paste')).toHaveAttribute(
+      'placeholder',
+      'answerPlaceholder',
+    );
+  });
+
+  it('keeps the plain prompt for a question that allows no free text', () => {
+    const apiService = createApiService();
+    storeState.messages = [buildAssistantMessage()];
+    storeState.pendingInputRequest = {
+      allowFreeText: false,
+      inputRequestId: 'hook-ask',
+      options: [{ id: 'result', label: 'Result first' }],
+      prompt: 'Pick one.',
+      runId: 'run-1',
+      threadId: 'thread-1',
+      title: 'Which hook?',
+    };
+    render(<AgentChatContainer apiService={apiService as never} />);
+
+    expect(screen.getByLabelText('Composer paste')).toHaveAttribute(
+      'placeholder',
+      'Pick one.',
+    );
+  });
+
+  it('turns the prompt bar into the comment field for a waiting generation review', async () => {
+    const apiService = createApiService();
+    storeState.pendingInputRequest = null;
+    storeState.messages = [buildAssistantMessage()];
+    storeState.stream.pendingUiActions = [
+      {
+        generationType: 'image',
+        id: 'review-1',
+        title: 'Generate image',
+        type: 'generation_action_card',
+      },
+    ];
+    render(<AgentChatContainer apiService={apiService as never} />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Composer paste')).toHaveAttribute(
+        'placeholder',
+        'commentPlaceholder',
+      ),
+    );
+    // The review renders into this slot above the prompt (see
+    // GenerationActionCard.spec for the card itself).
+    expect(
+      screen.getByTestId('generation-review-dock-slot'),
+    ).toBeInTheDocument();
+  });
+
+  it('leaves the comment field alone once the review was generated', async () => {
+    const apiService = createApiService();
+    storeState.pendingInputRequest = null;
+    storeState.uiActionStatesByThread = {
+      'thread-1': {
+        'confirm_generate_media:review-1': {
+          action: 'confirm_generate_media',
+          runId: 'exec-1',
+          sequence: 1,
+          sourceId: 'review-1',
+          status: 'pending',
+          updatedAt: '2026-12-06T10:00:00.000Z',
+        },
+      },
+    };
+    storeState.messages = [
+      {
+        ...buildAssistantMessage(),
+        metadata: {
+          uiActions: [
+            {
+              generationType: 'image',
+              id: 'review-1',
+              title: 'Generate image',
+              type: 'generation_action_card',
+            },
+          ],
+        },
+      },
+    ];
+    render(<AgentChatContainer apiService={apiService as never} />);
+
+    expect(screen.getByLabelText('Composer paste')).not.toHaveAttribute(
+      'placeholder',
+      'commentPlaceholder',
+    );
+    expect(screen.queryByTestId('generation-review-dock')).toBeNull();
   });
 
   it('uses the fixed prompt bar shell layout by default', () => {

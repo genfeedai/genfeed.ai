@@ -1567,10 +1567,15 @@
   "agentWorkspace": {
     "conversation": "Conversation",
     "exitFullPage": "Back to master and threads",
+    "layoutBoard": "Board",
+    "layoutFocus": "Focus",
+    "layoutStudio": "Studio",
     "master": "Master"
   },
   "agentOutput": {
     "agent": "Agent",
+    "board": "Board",
+    "brand": "Brand",
     "collapseOutput": "Show agent",
     "context": "Context",
     "expandOutput": "Full size",

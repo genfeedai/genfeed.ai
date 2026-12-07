@@ -59,6 +59,8 @@ export const DESKTOP_IPC_CHANNELS = {
   agentRuntimeChooseWorkspaceFolder:
     'desktop:agentRuntime:chooseWorkspaceFolder',
   agentRuntimeEvent: 'desktop:agentRuntime:event',
+  agentRuntimeListCapabilities: 'desktop:agentRuntime:listCapabilities',
+  agentRuntimeRespondPermission: 'desktop:agentRuntime:respondPermission',
   agentRuntimeRevealWorkspacePath: 'desktop:agentRuntime:revealWorkspacePath',
   agentRuntimeStartTurn: 'desktop:agentRuntime:startTurn',
   appBootstrap: 'desktop:app:bootstrap',
@@ -366,7 +368,13 @@ export interface IDesktopAnalytics {
 
 /* Terminal */
 
-export type DesktopTerminalKind = 'claude' | 'codex' | 'genfeed' | 'shell';
+export type DesktopTerminalKind =
+  | 'antigravity'
+  | 'claude'
+  | 'codex'
+  | 'genfeed'
+  | 'opencode'
+  | 'shell';
 
 export interface IDesktopTerminalCreateOptions {
   cols?: number;
@@ -422,8 +430,33 @@ export interface IDesktopCliAgentPageContext {
   timezone?: string;
 }
 
+export interface IDesktopCliAgentModelOption {
+  description?: string;
+  id: string;
+  label: string;
+}
+
+export interface IDesktopCliAgentConfigOption {
+  currentValue?: string;
+  id: string;
+  label: string;
+  options: Array<{ label: string; value: string }>;
+}
+
+export interface IDesktopCliAgentRuntimeCapabilities {
+  configOptions: IDesktopCliAgentConfigOption[];
+  defaultModelId?: string;
+  models: IDesktopCliAgentModelOption[];
+  runtimeKey: AgentExternalRuntimeKey;
+  transport: DesktopLocalAgentTransport;
+}
+
 export interface IDesktopCliAgentTurnRequest {
   brandId?: string | null;
+  /**
+   * Optional ACP session configuration overrides (e.g. `{ thought_level: 'high' }`).
+   */
+  configValues?: Record<string, string>;
   /**
    * A model of the user's own CLI (the thread's `requestedModel`). Omitted or
    * empty, the CLI picks its own model.
@@ -515,9 +548,45 @@ export interface IDesktopCliAgentUsageEvent {
   usage: IDesktopCliAgentUsage;
 }
 
+export interface IDesktopCliAgentMcpOutput {
+  assetId?: string;
+  kind: 'audio' | 'image' | 'text' | 'video';
+  platform?: string;
+  textContent?: string;
+  threadSegments?: string[];
+  thumbnailUrl?: string;
+  title?: string;
+  toolName: string;
+  url?: string;
+}
+
+export interface IDesktopCliAgentPermissionOption {
+  id: string;
+  kind: string;
+  label: string;
+}
+
+export interface IDesktopCliAgentPermissionRequestEvent {
+  commandPreview?: string;
+  kind: string;
+  options: IDesktopCliAgentPermissionOption[];
+  requestId: string;
+  title: string;
+  type: 'permission-request';
+}
+
+export interface IDesktopCliAgentPermissionResponse {
+  decision: 'allow-always-workspace' | 'allow-once' | 'deny';
+  optionId?: string;
+  requestId: string;
+  turnId: string;
+}
+
 export interface IDesktopCliAgentCompletedEvent {
   /** False when the turn ran but could not be saved to the Genfeed thread. */
   isPersisted: boolean;
+  /** Structured content artifacts extracted from completed `genfeed` MCP tool calls. */
+  mcpOutputs?: IDesktopCliAgentMcpOutput[];
   persistError?: string;
   sessionId: string | null;
   text: string;
@@ -537,6 +606,7 @@ export type DesktopCliAgentEvent =
   | IDesktopCliAgentCompletedEvent
   | IDesktopCliAgentErrorEvent
   | IDesktopCliAgentMessageEvent
+  | IDesktopCliAgentPermissionRequestEvent
   | IDesktopCliAgentSessionEvent
   | IDesktopCliAgentTextDeltaEvent
   | IDesktopCliAgentToolCallEvent
@@ -673,12 +743,27 @@ export interface IDesktopLocalToolUpgrade {
   message: string;
 }
 
+export type DesktopLocalAgentTransport = 'acp' | 'cli-stream';
+
+export interface IDesktopLocalRuntimeStatus {
+  installed: boolean;
+  runtimeKey: AgentExternalRuntimeKey;
+  transport: DesktopLocalAgentTransport;
+}
+
 export interface IDesktopLocalToolReadiness {
+  antigravity?: boolean;
   anyDetected: boolean;
   claude: boolean;
   codex: boolean;
   detected: string[];
   grok: boolean;
+  opencode?: boolean;
+  /**
+   * Per-runtime transport and readiness metadata (ACP vs CLI stream). Optional
+   * because older Desktop builds do not send it.
+   */
+  runtimes?: IDesktopLocalRuntimeStatus[];
   /**
    * Installed CLIs reported as not ready until they are updated. Optional
    * because older Desktop builds do not send it.
@@ -727,9 +812,16 @@ export interface IGenfeedDesktopBridge {
      * first turn in it asks for a native confirmation.
      */
     chooseWorkspaceFolder: () => Promise<string | null>;
+    listCapabilities?: (
+      runtimeKey?: AgentExternalRuntimeKey,
+      forceRefresh?: boolean,
+    ) => Promise<IDesktopCliAgentRuntimeCapabilities[]>;
     onEvent: (
       callback: (event: IDesktopCliAgentTurnEvent) => void,
     ) => () => void;
+    respondPermission?: (
+      response: IDesktopCliAgentPermissionResponse,
+    ) => Promise<void>;
     /**
      * Shows a file a workspace turn made in the file manager. Refused for
      * anything outside a folder the user has approved.

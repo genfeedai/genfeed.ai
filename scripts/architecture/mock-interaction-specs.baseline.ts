@@ -265,7 +265,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/workers/src/services/thread-comment-delivery.service.spec.ts',
   // keep: Initialization order is the behaviour: the SDK loads after idle and held errors are replayed to it.
   'apps/marketing/src/sentry/deferred-sentry.test.ts',
-  'packages/agent/src/components/AgentChatContainer.spec.tsx',
   'packages/agent/src/components/AgentFullPage.spec.tsx',
   'packages/agent/src/components/AgentWorkObjects.spec.tsx',
   'packages/agent/src/components/agent-cli-terminal.desktop-transport.spec.ts',

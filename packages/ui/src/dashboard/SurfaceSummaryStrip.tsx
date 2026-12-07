@@ -1,6 +1,11 @@
+import { CardVariant } from '@genfeedai/contracts';
 import type { SurfaceSummaryItem } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn';
 import { Skeleton } from '@ui/primitives/skeleton';
+import {
+  CARD_SURFACE_BASE_CLASS,
+  CARD_SURFACE_VARIANT_CLASSES,
+} from '@ui/styles/card-surface';
 import { DashboardGrid } from './DashboardGrid';
 
 export type { SurfaceSummaryItem } from '@genfeedai/contracts/interfaces';
@@ -19,7 +24,7 @@ function isSupportedAccent(value: unknown): value is string {
 
 const DENSITY = {
   comfortable: {
-    accent: 'text-sm leading-6 text-foreground/60',
+    accent: 'text-sm leading-6 text-muted-foreground',
     body: 'flex h-full flex-col justify-between gap-6 p-5',
     card: 'min-h-[136px]',
     label:
@@ -30,7 +35,8 @@ const DENSITY = {
     accent: 'text-2xs text-muted-foreground',
     body: 'p-4',
     card: '',
-    label: 'text-2xs font-medium uppercase tracking-label text-foreground/60',
+    label:
+      'text-2xs font-medium uppercase tracking-label text-muted-foreground',
     value: 'text-2xl font-semibold tracking-[-0.02em] text-foreground',
   },
 } as const;
@@ -78,8 +84,10 @@ export function SurfaceSummaryStrip({
           return (
             <div
               key={item.label}
+              aria-busy={item.isLoading || undefined}
               className={cn(
-                'rounded-card bg-card shadow-border',
+                CARD_SURFACE_BASE_CLASS,
+                CARD_SURFACE_VARIANT_CLASSES[CardVariant.DEFAULT],
                 styles.card,
                 styles.body,
                 item.tone,
@@ -87,17 +95,27 @@ export function SurfaceSummaryStrip({
             >
               <div className="flex items-start justify-between gap-3">
                 {item.isLoading ? (
-                  <Skeleton className="h-8 w-16" />
+                  <Skeleton
+                    aria-busy={false}
+                    aria-hidden="true"
+                    className="h-8 w-16"
+                  />
                 ) : (
                   <div className={styles.value}>{item.value}</div>
                 )}
                 {item.icon ? (
-                  <span className="shrink-0">{item.icon}</span>
+                  <span aria-hidden="true" className="shrink-0">
+                    {item.icon}
+                  </span>
                 ) : null}
               </div>
               <p className={cn('mt-1', styles.label)}>{item.label}</p>
               {item.isLoading ? (
-                <Skeleton className="mt-2 h-3 w-28" />
+                <Skeleton
+                  aria-busy={false}
+                  aria-hidden="true"
+                  className="mt-2 h-3 w-28"
+                />
               ) : accent ? (
                 <p className={cn('mt-1.5', styles.accent)}>{accent}</p>
               ) : null}

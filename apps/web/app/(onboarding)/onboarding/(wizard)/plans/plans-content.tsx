@@ -260,12 +260,12 @@ function PlanChoiceScreen() {
           </Link>
         </p>
         <p>
-          {translate('doneForYouPrompt')}{' '}
+          {translate('doneWithYouPrompt')}{' '}
           <a
             className="text-foreground underline underline-offset-4"
-            href={`${EnvironmentService.apps.website}/done-for-you#book`}
+            href={`${EnvironmentService.apps.website}/done-with-you#book`}
           >
-            {translate('doneForYouLink')}
+            {translate('doneWithYouLink')}
           </a>
         </p>
         <p>
