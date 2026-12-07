@@ -71,7 +71,7 @@ export const buildFaqCategoriesFr: FaqCategoriesBuilder = (t) => ({
     name: 'Fonctionnalités et accès',
     questions: [
       {
-        answer: `${t.payg} comprend une organisation personnelle, des kits de marque illimités, des canaux connectés illimités, des modèles premium routés automatiquement et la publication multiplateforme, sans frais mensuels. ${t.scale} ajoute ${t.scaleCredits} par mois à un meilleur tarif et des limites d’API plus élevées.`,
+        answer: `${t.payg} comprend une organisation personnelle, des kits de marque illimités, des canaux connectés illimités, des modèles premium routés automatiquement et la publication multiplateforme, sans frais mensuels. ${t.scale} ajoute ${t.scaleCredits} par mois et des limites d’API plus élevées.`,
         question: `Que comprend l’offre ${t.payg} ?`,
       },
       {
@@ -125,7 +125,7 @@ export const buildFaqCategoriesFr: FaqCategoriesBuilder = (t) => ({
     name: 'Tarifs',
     questions: [
       {
-        answer: `Les crédits achètent la production : 1 crédit vaut un centime au tarif de l’offre ${t.payg}. Vous essayez Genfeed sur votre marque pendant l’onboarding, et la publication commence avec votre premier paiement. Les abonnements incluent des crédits mensuels à un tarif ${t.creditAdvantage} plus avantageux, des limites d’API plus élevées et des places d’équipe partagées.`,
+        answer: `Les crédits achètent la production : 1 crédit vaut un centime au tarif de l’offre ${t.payg}. Vous essayez Genfeed sur votre marque pendant l’onboarding, et la publication commence avec votre premier paiement. Les abonnements incluent un volume de crédits mensuel, des limites d’API plus élevées et des places d’équipe partagées.`,
         question: 'Comment fonctionne la tarification ?',
       },
       {

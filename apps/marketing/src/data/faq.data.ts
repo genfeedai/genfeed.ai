@@ -86,7 +86,7 @@ export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
     category: 'Pricing',
     questions: [
       {
-        answer: `Credits buy output: 1 credit is one cent at the pay-as-you-go rate. You try Genfeed on your brand during onboarding, and publishing starts with your first payment. Subscriptions include monthly credits at a ${PLAN_COPY.scale.creditRateAdvantage} better rate, higher API limits, and shared team seats.`,
+        answer: `Credits buy output: 1 credit is one cent at the pay-as-you-go rate. You try Genfeed on your brand during onboarding, and publishing starts with your first payment. Subscriptions include a monthly credit allowance, higher API limits, and shared team seats.`,
         question: 'How does pricing work?',
       },
       {
@@ -144,7 +144,7 @@ export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
     category: 'Features & Access',
     questions: [
       {
-        answer: `${PLAN_COPY.payg.name} includes one personal organization, unlimited brand kits, unlimited connected channels, auto-routed premium models, and multi-platform publishing, with no monthly fee. ${PLAN_COPY.scale.name} adds ${PLAN_COPY.scale.includedCredits} monthly at a better rate and higher API limits.`,
+        answer: `${PLAN_COPY.payg.name} includes one personal organization, unlimited brand kits, unlimited connected channels, auto-routed premium models, and multi-platform publishing, with no monthly fee. ${PLAN_COPY.scale.name} adds ${PLAN_COPY.scale.includedCredits} a month and higher API limits.`,
         question: `What's included in the ${PLAN_COPY.payg.name} plan?`,
       },
       {

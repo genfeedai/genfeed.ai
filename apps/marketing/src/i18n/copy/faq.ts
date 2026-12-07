@@ -2,7 +2,6 @@ import { agentClients } from '@data/agent-clients.data';
 import { FAQ_CATEGORIES } from '@data/faq.data';
 import {
   FREE_API_RATE_LIMIT,
-  formatPlanCreditRateAdvantage,
   getPlanByTier,
   IMAGE_CREDIT_COSTS,
   PAYG_MIN_PURCHASE_USD,
@@ -93,7 +92,6 @@ function buildTokens(locale: TranslatedLocale): FaqTokens {
   return {
     agentNames: agentClients.map((client) => client.name).join(', '),
     apiRateLimit: number.format(FREE_API_RATE_LIMIT),
-    creditAdvantage: formatPlanCreditRateAdvantage('scale'),
     enterprise: PLAN_COPY.enterprise.name,
     imageMaxCredits: number.format(IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits),
     imageMinCredits: number.format(IMAGE_CREDIT_COSTS.image1kTo2k.minCredits),

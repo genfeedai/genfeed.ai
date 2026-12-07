@@ -18,10 +18,11 @@ import { FREE_API_RATE_LIMIT, SCALE_API_RATE_LIMIT } from './tier-entitlements';
  * Pricing Strategy:
  * - Credits are the user-facing unit of output: 1 credit = $0.01 PAYG.
  * - Pay As You Go has no subscription: buy credit packs, spend on any output
- * - Pro matches the pay-as-you-go rate (Pro $49 → 4,900 credits) and sells
- *   access to every app. Scale sells a better credit rate: its included
- *   monthly credits carry a ~40% bonus (Scale $499 → 70,000 credits ≈ $700
- *   of PAYG output).
+ * - Plans sell access: every app, seats, API limits and BYOK. Their included
+ *   credits are a monthly allowance, not a discount on PAYG credits (Pro $49 →
+ *   2,200 credits, Scale $499 → 31,500). Generation sells at 1.5× provider
+ *   cost, so the allowance holds about 70% margin on Pro and 58% on Scale
+ *   when it is fully spent; PAYG credits carry the 1.5× margin alone.
  * - Seats are never a usage meter: FREE is solo (1 seat); every paid tier
  *   (Scale, Enterprise) has unlimited seats. Multi-organization workflows
  *   start at Scale. Brands and connected channels are unlimited so credits stay
@@ -31,7 +32,7 @@ import { FREE_API_RATE_LIMIT, SCALE_API_RATE_LIMIT } from './tier-entitlements';
  * - Models are never user-selected: the Genfeed router picks the best model
  *   for each format, brief, and budget
  *
- * @updated 2026-11-15
+ * @updated 2026-12-07
  */
 
 import { SubscriptionTier } from '@genfeedai/contracts';
@@ -210,11 +211,12 @@ export function getLaunchPriceTerm(
  * self-hosted deployments can price without a code change. These values are used
  * when a price carries no metadata but its tier is known.
  *
- * Pro includes credits at the $0.01 PAYG rate; Scale adds a bonus on top.
+ * Sized against the 1.5× generation multiplier: Pro 2,200 credits is $22 of
+ * output sold for $49, Scale 31,500 is $315 for $499.
  */
 export const TIER_INCLUDED_MONTHLY_CREDITS: Record<string, number> = {
-  pro: 4_900,
-  scale: 70_000,
+  pro: 2_200,
+  scale: 31_500,
 };
 
 export type SubscriptionPriceTier = 'pro' | 'scale';
@@ -252,7 +254,7 @@ export const SUBSCRIPTION_PRICE_CONTRACTS = {
  * This is the authoritative source: whoever owns the Stripe account decides how
  * many credits a price includes, and a self-hosted operator can reprice without
  * touching code or redeploying. Set it on every recurring price, e.g.
- * `stripe prices update price_xxx --metadata included_monthly_credits=4900`.
+ * `stripe prices update price_xxx --metadata included_monthly_credits=2200`.
  */
 export const INCLUDED_MONTHLY_CREDITS_METADATA_KEY = 'included_monthly_credits';
 
@@ -277,25 +279,30 @@ export function parseIncludedMonthlyCredits(value: unknown): number | null {
 
 /** Exchange rate: 1 credit = $0.01 (the pay-as-you-go credit price). */
 export const CREDIT_VALUE_DOLLARS = 0.01;
-export const BASE_PROVIDER_COST_FRACTION = 0.3;
-export const BASE_MARGIN_PERCENT = 70;
 /**
  * Sell price = provider cost × this multiplier, for **generation** billing
- * (`applyMargin`). 3.33 = 70% margin on sell price (1/0.30, the pre-#5172
- * base markup baked into the default so removing the hidden `/ 0.30` in
- * `applyMargin` did not move a single price). Agent chat carries its own
- * default — see `AGENT_CREDIT_MARGIN_MULTIPLIER` in
- * `@genfeedai/contracts/constants` and `DEFAULT_AGENT_CHAT_MARGIN_MULTIPLIER`
- * in `./agent-chat-margin`.
+ * (`applyMargin`). 1.5 = 33% margin on sell price (decided 2026-12-07; it was
+ * 3.33, a 70% margin, until then). The subscription carries the profit, so
+ * usage only earns a third. Agent chat carries its own default — see
+ * `AGENT_CREDIT_MARGIN_MULTIPLIER` in `@genfeedai/contracts/constants` and
+ * `DEFAULT_AGENT_CHAT_MARGIN_MULTIPLIER` in `./agent-chat-margin`.
  */
-export const DEFAULT_GENERATION_MARGIN_MULTIPLIER = 3.33;
+export const DEFAULT_GENERATION_MARGIN_MULTIPLIER = 1.5;
+/** Share of the sell price that is provider cost at the default multiplier. */
+export const BASE_PROVIDER_COST_FRACTION =
+  1 / DEFAULT_GENERATION_MARGIN_MULTIPLIER;
+/** Margin on the sell price at the default multiplier, in percent. */
+export const BASE_MARGIN_PERCENT = Math.round(
+  (1 - BASE_PROVIDER_COST_FRACTION) * 100,
+);
 /** Shared operator safety cap for every stored margin multiplier. */
 export const MAX_MARGIN_MULTIPLIER = 10;
 /**
  * Provider cost of one priced line (a render, a batch, a clip) up to which the
  * full generation multiplier applies. Only the slice of cost above it is
- * billed at the tapered multiplier, so a $0.40 image keeps 3.33× while a
- * $3.20 premium clip stops carrying 3.33× on every dollar.
+ * billed at the tapered multiplier. The taper only bites when an operator
+ * raises the generation multiplier above `GENERATION_MARGIN_TAPER_MULTIPLIER`:
+ * at the 1.5× default every dollar of cost carries the same multiplier.
  */
 export const GENERATION_MARGIN_TAPER_KNEE_USD = 0.5;
 /**
@@ -405,13 +412,13 @@ export function sellPriceUsdForProviderCost(
  * @param providerCostUsd Raw provider cost in USD for one priced line.
  * @param marginMultiplier Sell/cost ratio configured by platform operators in
  *   /admin (see PlatformSetting.marginMultiplierGeneration). 1.0 = provider
- *   cost, 3.33 = 70% margin on sell price. Defaults to the process-scoped
+ *   cost, 1.5 = 33% margin on sell price. Defaults to the process-scoped
  *   runtime multiplier (see setRuntimeMarginMultiplier). Non-finite or
  *   non-positive values fall back to the default so a misconfigured knob can
  *   never zero out pricing.
- * @example applyMargin(0.15) → 50 credits ($0.4995 sell price on $0.15 cost)
- * @example applyMargin(0.50) → 167 credits ($1.665 sell price on $0.50 cost)
- * @example applyMargin(3.2) → 707 credits ($7.07 on a $3.20 clip, ~55% margin)
+ * @example applyMargin(0.15) → 23 credits ($0.225 sell price on $0.15 cost)
+ * @example applyMargin(0.50) → 75 credits ($0.75 sell price on $0.50 cost)
+ * @example applyMargin(3.2) → 480 credits ($4.80 on a $3.20 clip, ~33% margin)
  * @example applyMargin(0.15, 1.2) → 18 credits ($0.18 sell price)
  */
 export function applyMargin(
@@ -729,7 +736,7 @@ export function formatPlanMonthlyPrice(tier: PlanTier): string {
 }
 
 /**
- * Included monthly credits for prose, e.g. "4,900 credits". Empty string for
+ * Included monthly credits for prose, e.g. "2,200 credits". Empty string for
  * tiers that grant no monthly credits.
  */
 export function formatPlanIncludedCredits(tier: PlanTier): string {
@@ -743,48 +750,11 @@ export function formatPlanIncludedCredits(tier: PlanTier): string {
 }
 
 /**
- * Pay-as-you-go value of a tier's included credits, e.g. "$59". Empty string
- * for tiers that grant no monthly credits.
- */
-export function formatPlanIncludedCreditsValue(tier: PlanTier): string {
-  const { includedCredits } = getPlanByTier(tier);
-
-  if (includedCredits == null) {
-    return '';
-  }
-
-  return `$${formatPricingNumber(includedCredits * CREDIT_VALUE_DOLLARS)}`;
-}
-
-/**
- * How much cheaper a tier's included credits are than the standard PAYG rate,
- * e.g. "~17%". Derived from the tier's own price and credit grant so repricing
- * a plan can never leave a stale percentage in marketing copy. Empty string for
- * tiers with no price or no monthly credits.
- */
-export function formatPlanCreditRateAdvantage(tier: PlanTier): string {
-  const { includedCredits, price } = getPlanByTier(tier);
-
-  if (includedCredits == null || !price) {
-    return '';
-  }
-
-  const effectiveRate = price / includedCredits;
-  const advantage = 1 - effectiveRate / CREDIT_VALUE_DOLLARS;
-
-  return `~${Math.round(advantage * 100)}%`;
-}
-
-/**
  * Ready-to-interpolate copy tokens for one plan.
  */
 export interface PlanCopyProps {
-  /** How much cheaper included credits are than PAYG, e.g. "~17%" ('' when none). */
-  creditRateAdvantage: string;
-  /** Included monthly credits in prose, e.g. "4,900 credits" ('' when none). */
+  /** Included monthly credits in prose, e.g. "2,200 credits" ('' when none). */
   includedCredits: string;
-  /** PAYG value of the included credits, e.g. "$59" ('' when none). */
-  includedCreditsValue: string;
   /** Prose price, e.g. "$49/month", "credits from $10", "custom". */
   monthlyPrice: string;
   /** Display name, e.g. "Scale". */
@@ -800,9 +770,7 @@ function buildPlanCopy(tier: PlanTier): PlanCopyProps {
   const monthlyPrice = formatPlanMonthlyPrice(tier);
 
   return {
-    creditRateAdvantage: formatPlanCreditRateAdvantage(tier),
     includedCredits: formatPlanIncludedCredits(tier),
-    includedCreditsValue: formatPlanIncludedCreditsValue(tier),
     monthlyPrice,
     name,
     nameWithPrice: `${name} (${monthlyPrice})`,
