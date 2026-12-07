@@ -5,9 +5,9 @@ describe('buildExternalAppUrl', () => {
   const authEndpoint = 'https://app.genfeed.ai/oauth/cli';
 
   it('builds same-origin app URLs from relative paths', () => {
-    expect(buildExternalAppUrl('/agent?connectors=api-keys', authEndpoint)).toBe(
-      'https://app.genfeed.ai/agent?connectors=api-keys',
-    );
+    expect(
+      buildExternalAppUrl('/agent?connectors=api-keys', authEndpoint),
+    ).toBe('https://app.genfeed.ai/agent?connectors=api-keys');
   });
 
   it('rejects absolute and protocol-relative URLs', () => {
