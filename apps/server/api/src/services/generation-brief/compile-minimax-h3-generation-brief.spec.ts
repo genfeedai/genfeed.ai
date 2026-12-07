@@ -164,6 +164,44 @@ describe('compileMinimaxH3GenerationBrief', () => {
     expect(result.evidence.output.resolution).toBe('2K');
   });
 
+  it.each([
+    ['768p', '768P'],
+    ['768P', '768P'],
+    ['2k', '2K'],
+  ])(
+    'accepts resolution %s in any case and dispatches %s',
+    (sent, sentToProvider) => {
+      const brief = videoGenerationBriefSchema.parse({
+        constraints: [],
+        fidelityMode: 'off',
+        intent: { objective: 'a neon skyline timelapse at dusk' },
+        mediaKind: 'video',
+        output: { aspectRatio: '16:9', resolution: sent },
+        version: 1,
+      });
+
+      const result = compileMinimaxH3GenerationBrief({ brief });
+
+      expect(result.dispatch.resolution).toBe(sentToProvider);
+      expect(result.evidence.output.resolution).toBe(sentToProvider);
+    },
+  );
+
+  it('still rejects a resolution the model does not offer', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'off',
+      intent: { objective: 'a neon skyline timelapse at dusk' },
+      mediaKind: 'video',
+      output: { aspectRatio: '16:9', resolution: '1080p' },
+      version: 1,
+    });
+
+    expect(() => compileMinimaxH3GenerationBrief({ brief })).toThrow(
+      'MiniMax H3 does not support resolution "1080p".',
+    );
+  });
+
   it('dispatches native video references separately from image references', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],

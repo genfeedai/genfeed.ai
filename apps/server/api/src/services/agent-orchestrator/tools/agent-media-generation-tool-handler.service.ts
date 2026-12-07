@@ -4,6 +4,7 @@ import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrato
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { idempotencySourceActionId } from '@api/services/agent-orchestrator/tools/media-generation-idempotency.util';
 import {
   findInapplicableMediaGenerationParameters,
   isMediaGenerationType,
@@ -83,7 +84,7 @@ export class AgentMediaGenerationToolHandler {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
-    const { type, ...rest } = params;
+    const { type, idempotencyKey, ...rest } = params;
     if (!isMediaGenerationType(type)) {
       return {
         creditsUsed: 0,
@@ -113,8 +114,18 @@ export class AgentMediaGenerationToolHandler {
       return motionError;
     }
 
+    // A retry that repeats the key finds the job the first call created
+    // instead of billing a second one. The Agent's own action id wins.
+    const sourceActionId =
+      ctx.sourceActionId ??
+      idempotencySourceActionId(ctx.organizationId, idempotencyKey);
     return withMediaKind(
-      await this.generateByType(type, rest, prompt, ctx),
+      await this.generateByType(
+        type,
+        rest,
+        prompt,
+        sourceActionId ? { ...ctx, sourceActionId } : ctx,
+      ),
       type,
     );
   }

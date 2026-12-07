@@ -42,6 +42,7 @@ const VISUAL_PARAMETERS = [
   'model',
   'characterHandles',
   'harness',
+  'idempotencyKey',
   'references',
   'requestedSkillSlugs',
   'resolution',

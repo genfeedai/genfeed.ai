@@ -1,4 +1,5 @@
 import { AiActionType } from '@api/endpoints/ai-actions/dto/ai-action.dto';
+import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import { AgentMediaAssetGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-asset-generation.service';
 import { resolveGenerationReferences } from '@api/services/agent-orchestrator/tools/agent-media-generation-references';
 import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrator/tools/agent-media-generation-tool-handler.service';
@@ -505,6 +506,68 @@ describe('AgentMediaGenerationToolHandler generate', () => {
       context,
     );
     expect(assetGeneration.generateImage).not.toHaveBeenCalled();
+  });
+
+  it('maps an idempotencyKey to a stable organization-scoped sourceActionId, never to the type key', async () => {
+    const { assetGeneration, handler } = createRoutingHandler();
+    const params = {
+      idempotencyKey: 'padel-clip-1',
+      prompt: 'A coast at dawn',
+      type: 'video',
+    };
+
+    await handler.generate(params, context);
+    await handler.generate(params, context);
+    await handler.generate(params, { ...context, organizationId: 'org-2' });
+
+    const [first, second, other] = assetGeneration.generateVideo.mock.calls;
+    expect(first[0]).toEqual({ prompt: 'A coast at dawn' });
+    expect(first[1].sourceActionId).toMatch(/^idem:[0-9a-f]{40}$/);
+    expect(second[1].sourceActionId).toBe(first[1].sourceActionId);
+    expect(other[1].sourceActionId).not.toBe(first[1].sourceActionId);
+  });
+
+  it('lets the Agent action id win over a caller idempotencyKey', async () => {
+    const { assetGeneration, handler } = createRoutingHandler();
+
+    await handler.generate(
+      { idempotencyKey: 'k', prompt: 'A coast', type: 'image' },
+      { ...context, sourceActionId: 'action-1' },
+    );
+
+    expect(assetGeneration.generateImage.mock.calls[0][1].sourceActionId).toBe(
+      'action-1',
+    );
+  });
+
+  it('sets no sourceActionId when no usable idempotencyKey is sent', async () => {
+    const { assetGeneration, handler } = createRoutingHandler();
+
+    await handler.generate(
+      { idempotencyKey: '   ', prompt: 'A coast', type: 'video' },
+      context,
+    );
+    await handler.generate(
+      { idempotencyKey: 'x'.repeat(81), prompt: 'A coast', type: 'video' },
+      context,
+    );
+
+    for (const call of assetGeneration.generateVideo.mock.calls) {
+      expect(call[1].sourceActionId).toBeUndefined();
+    }
+  });
+
+  it('rejects idempotencyKey on a voice call like any other field of another type', async () => {
+    const { assetGeneration, handler } = createRoutingHandler();
+
+    const result = await handler.generate(
+      { idempotencyKey: 'k', prompt: 'Hello', type: 'voice' },
+      context,
+    );
+
+    expect(result).toMatchObject({ success: false });
+    expect(result.error).toContain('idempotencyKey');
+    expectNoGeneration(assetGeneration);
   });
 
   it.each([
@@ -1630,6 +1693,82 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
       assetKind: 'video',
       status: 'processing',
     });
+  });
+
+  it('sends the idempotency key to the video endpoint as a sourceActionId', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockResolvedValue({
+      data: { attributes: { status: 'processing' }, id: 'video-queued' },
+    });
+
+    await handler.generate(
+      { idempotencyKey: 'clip-1', prompt: 'red apple', type: 'video' },
+      context,
+    );
+
+    const { body } = gateway.generateVideo.mock.calls[0][0];
+    expect(body.sourceActionId).toMatch(/^idem:[0-9a-f]{40}$/);
+    expect(body).not.toHaveProperty('idempotencyKey');
+  });
+
+  it('returns the job id when the endpoint fails after creating the job', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockRejectedValue(
+      PersistedVideoGenerationException.from(new Error('boom'), [
+        'video-created',
+      ]),
+    );
+
+    const result = await handler.generate(
+      { type: 'video', prompt: 'red apple' },
+      context,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.data).toMatchObject({ id: 'video-created' });
+    expect(result.error).toContain('video-created');
+    expect(result.error).toContain('check_job');
+    expect(result.nextActions?.[0]).toMatchObject({
+      assetId: 'video-created',
+      assetKind: 'video',
+    });
+  });
+
+  it('keeps the plain error when no job was created', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockRejectedValue(
+      new HttpException('Not enough credits', HttpStatus.PAYMENT_REQUIRED),
+    );
+
+    const result = await handler.generate(
+      { type: 'video', prompt: 'red apple' },
+      context,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.data).not.toHaveProperty('id');
+    expect(result.error).toBe('Not enough credits');
+  });
+
+  it('still returns the finished video when onboarding bookkeeping throws', async () => {
+    const { gateway, handler, onboardingHandler } = createHandler();
+    gateway.generateVideo.mockResolvedValue({
+      data: {
+        attributes: { status: 'generated' },
+        id: 'video-done',
+      },
+    });
+    onboardingHandler.completeJourneyMission.mockRejectedValueOnce(
+      new Error('credit grant failed'),
+    );
+
+    const result = await handler.generate(
+      { type: 'video', prompt: 'red apple' },
+      context,
+    );
+
+    expect(result.data).toMatchObject({ id: 'video-done' });
+    expect(result.nextActions?.[0]).toMatchObject({ assetId: 'video-done' });
   });
 
   it('flags the draft run of a video and leaves the full render unflagged (#7727)', async () => {
