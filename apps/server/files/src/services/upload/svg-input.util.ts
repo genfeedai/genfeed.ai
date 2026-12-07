@@ -27,6 +27,8 @@ export async function readSvgBytes(prepared: {
 }
 
 const SNIFF_BYTES = 1024;
+const SVG_ROOT_PATTERN = /<svg[\s>]/i;
+const BYTE_ORDER_MARK = /^\uFEFF/;
 
 /**
  * An image file read from disk: an SVG is returned as a buffer (see
@@ -46,6 +48,7 @@ export async function readImageSource(
   }
 
   const isSvg =
-    header.startsWith('<') && /<svg[\s>]/i.test(header.replace(/^\uFEFF/, ''));
+    header.startsWith('<') &&
+    SVG_ROOT_PATTERN.test(header.replace(BYTE_ORDER_MARK, ''));
   return isSvg ? ((await readSvgBytes({ filePath })) ?? filePath) : filePath;
 }
