@@ -66,9 +66,10 @@ export class AnalyticsPage {
 
     // Filters
     // The layout's `FormDateRangePicker` trigger, labelled with the selected
-    // range (e.g. "Sep 20 - Sep 26, 2026").
+    // range (e.g. "Sep 20 - Sep 26, 2026"). It sits under the title next to the
+    // search, or right of the title on a page without one.
     this.dateRangeSelector = page
-      .getByTestId('page-header-tools')
+      .getByTestId('page-header')
       .getByRole('button', {
         name: /^(Last \d+ days|This month|Last month|[A-Z][a-z]{2} \d{1,2}(, \d{4})? - [A-Z][a-z]{2} \d{1,2}, \d{4})$/,
       });
