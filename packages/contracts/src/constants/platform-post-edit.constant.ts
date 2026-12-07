@@ -18,6 +18,7 @@ export interface PlatformPostEditCapability {
 export const PLATFORMS_WITH_POST_EDIT: Readonly<
   Partial<Record<CredentialPlatform, PlatformPostEditCapability>>
 > = {
+  [CredentialPlatform.DEV_TO]: { title: true },
   [CredentialPlatform.MASTODON]: { title: false },
 };
 

@@ -203,6 +203,16 @@ describe('FilesCaptionsService', () => {
       expect(execFile).toHaveBeenCalled();
       expect(spawn).toHaveBeenCalled();
       expect(result).toContain('captions.mp4');
+
+      const probeArgs = (execFile as unknown as Mock).mock
+        .calls[0][1] as string[];
+      expect(probeArgs.slice(0, 2)).toEqual(['-protocol_whitelist', 'file']);
+      const ffmpegArgs = (spawn as Mock).mock.calls[0][1] as string[];
+      const inputIndex = ffmpegArgs.indexOf('-i');
+      expect(ffmpegArgs.slice(inputIndex - 2, inputIndex)).toEqual([
+        '-protocol_whitelist',
+        'file',
+      ]);
     });
 
     it('propagates ffmpeg failures', async () => {
