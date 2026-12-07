@@ -44,6 +44,10 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import type { ActivityRef } from '@api/services/activity-recording/activity-recording.types';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import {
   ActivityEntityModel,
   ActivityKey,
   ActivitySource,
@@ -100,6 +104,7 @@ export class ArticlesOperationsController {
     private readonly websocketService: NotificationsPublisherService,
   ) {}
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('generations')
   @RequestTimeout(290_000)
   @UseGuards(CreditsGuard)

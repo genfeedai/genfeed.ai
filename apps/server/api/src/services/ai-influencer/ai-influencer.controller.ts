@@ -9,6 +9,10 @@ import {
   ListPostsQueryDto,
   ScheduleDailyPostsDto,
 } from '@api/services/ai-influencer/dto/generate-post.dto';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -33,6 +37,7 @@ export class AiInfluencerController {
     private readonly loggerService: LoggerService,
   ) {}
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('generate')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.CREATED)

@@ -25,6 +25,10 @@ import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { wrapError } from '@api/helpers/utils/controller/wrap-error.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { MemberRole } from '@genfeedai/contracts';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import {
@@ -78,6 +82,7 @@ export class WorkflowExecutionController {
    * uses `POST /workflow-executions`; both must reach executeManualWorkflow
    * so a 1-node prompt actually executes.
    */
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':workflowId/execute')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
@@ -129,6 +134,7 @@ export class WorkflowExecutionController {
     }, 'Failed to execute workflow');
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':workflowId/execute/partial')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
@@ -161,6 +167,7 @@ export class WorkflowExecutionController {
     }, 'Failed to execute partial workflow');
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':workflowId/execute/resume/:runId')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)

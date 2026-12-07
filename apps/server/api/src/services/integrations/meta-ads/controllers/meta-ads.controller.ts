@@ -23,6 +23,10 @@ import type {
 } from '@api/services/integrations/meta-ads/interfaces/meta-ads.interface';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
 import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import {
   ApiKeyScope,
   CredentialPlatform,
   MemberRole,
@@ -350,6 +354,7 @@ export class MetaAdsController {
     return { success: true };
   }
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('media/image')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -368,6 +373,7 @@ export class MetaAdsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('media/video')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)

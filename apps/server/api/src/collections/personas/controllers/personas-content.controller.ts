@@ -15,6 +15,10 @@ import { InputValidationUtil } from '@api/helpers/utils/input-validation/input-v
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
 import { PersonaContentPlanService } from '@api/services/persona-content/persona-content-plan.service';
 import { PersonaPublisherService } from '@api/services/persona-content/persona-publisher.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope, PostCategory } from '@genfeedai/contracts';
 import { PostSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -69,6 +73,7 @@ export class PersonasContentController {
     };
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':id/content-plan')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @HttpCode(HttpStatus.OK)

@@ -36,6 +36,10 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import {
   StoryboardRunSerializer,
   StoryboardRunSummarySerializer,
 } from '@genfeedai/serializers';
@@ -179,6 +183,7 @@ export class StoryboardRunsController {
     return this.stills.quote(user.organizationId, brandId, runId, body);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':runId/stills')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async generateStills(
@@ -288,6 +293,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':runId/a-roll')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async renderARoll(
@@ -344,6 +350,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':runId/animatic')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async renderAnimatic(

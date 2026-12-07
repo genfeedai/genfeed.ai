@@ -9,6 +9,10 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ApiKeyScope,
@@ -44,6 +48,7 @@ export class MusicsUploadController {
     private readonly sharedService: SharedService,
   ) {}
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('upload')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseInterceptors(

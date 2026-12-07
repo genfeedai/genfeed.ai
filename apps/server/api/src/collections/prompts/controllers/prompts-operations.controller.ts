@@ -24,6 +24,10 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { WhisperService } from '@api/services/whisper/whisper.service';
 import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import {
   ActivitySource,
   ApiKeyScope,
   AssetScope,
@@ -116,6 +120,7 @@ export class PromptsOperationsController {
     return { text };
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('tweet')
   @UseGuards(SubscriptionGuard, CreditsGuard)
   @Credits({

@@ -11,6 +11,10 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { StoryboardRunSerializer } from '@genfeedai/serializers';
 import { Body, Controller, Param, Post, Req } from '@nestjs/common';
@@ -36,6 +40,7 @@ export class StoryboardShotRendersController {
     return this.renders.quote(user.organizationId, brandId, runId, body);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':runId/renders')
   @RequiredScopes(ApiKeyScope.VIDEOS_CREATE)
   async startRenders(

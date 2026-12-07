@@ -9,6 +9,10 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { AssetSerializer } from '@genfeedai/serializers';
@@ -37,6 +41,7 @@ export class AssetsIngestionController {
     readonly loggerService: LoggerService,
   ) {}
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('upload')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseInterceptors(

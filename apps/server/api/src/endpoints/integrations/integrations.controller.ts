@@ -3,6 +3,10 @@ import { IntegrationsService } from '@api/endpoints/integrations/integrations.se
 import { AdminApiKeyGuard } from '@api/helpers/guards/admin-api-key/admin-api-key.guard';
 import { InternalCallers } from '@api/helpers/guards/admin-api-key/internal-callers.decorator';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { FileInputType, IntegrationPlatform } from '@genfeedai/contracts';
 import { Public } from '@libs/decorators/public.decorator';
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
@@ -25,6 +29,7 @@ export class InternalIntegrationsController {
    * public URL. Lets channel bots avoid persisting transport URLs that
    * embed credentials (Telegram file URLs contain the bot token).
    */
+  @RateLimit(RateLimitPresets.upload)
   @Post(':platform/media')
   @ApiParam({
     enum: IntegrationPlatform,

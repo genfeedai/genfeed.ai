@@ -29,6 +29,10 @@ import {
 } from '@api/helpers/utils/response/response.util';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
   ActivitySource,
@@ -111,6 +115,7 @@ export class AssetsOperationsController {
     private readonly replicateService: ReplicateService,
   ) {}
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('generate')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @Credits({
