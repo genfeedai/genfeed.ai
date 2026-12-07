@@ -1,3 +1,4 @@
+import type { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
 import type { StripeCheckoutSession } from '@api/services/integrations/stripe/services/stripe.service';
 import {
   STRIPE_WORLD_NOW,
@@ -39,29 +40,66 @@ describe('StripeWebhookSupportService', () => {
     vi.useRealTimers();
   });
 
-  describe('resolveCheckoutCredits', () => {
-    it.each([
-      ['the session metadata credits', { credits: '250' }, undefined, 0, 250],
-      ['the admin-configured checkout credits', {}, '500', 0, 500],
-      ['the persisted default over a caller fallback', {}, undefined, 1, 1000],
-      [
-        'the persisted default without a caller fallback',
-        {},
-        undefined,
-        undefined,
-        1000,
-      ],
-    ])(
-      'resolves %s',
-      async (_name, metadata, configured, fallback, expected) => {
-        const w = world();
-        Object.assign(w.config, { STRIPE_PAYG_CREDITS: configured });
+  describe('resolvePaidCheckoutCredits', () => {
+    const paid = (
+      overrides: Partial<
+        Parameters<StripeWebhookSupportService['resolvePaidCheckoutCredits']>[0]
+      >,
+    ) => ({
+      amount_subtotal: 5_000,
+      currency: 'usd',
+      id: 'cs_1',
+      metadata: { credits: '5000' },
+      ...overrides,
+    });
 
-        await expect(
-          w.service.resolveCheckoutCredits(metadata, fallback),
-        ).resolves.toBe(expected);
-      },
-    );
+    it.each([
+      ['the claimed credits when they match the payment', paid({}), 5_000],
+      [
+        'fewer credits than the payment buys',
+        paid({ metadata: { credits: '250' } }),
+        250,
+      ],
+      [
+        'what was paid when metadata states no credits',
+        paid({ metadata: {} }),
+        5_000,
+      ],
+      [
+        'a session with no currency as USD',
+        paid({ currency: undefined }),
+        5_000,
+      ],
+      [
+        'the pre-discount subtotal, so a promotion code keeps the pack',
+        paid({ amount_subtotal: 1_000, metadata: { credits: '1000' } }),
+        1_000,
+      ],
+    ])('grants %s', (_name, session, expected) => {
+      const w = world();
+
+      expect(w.service.resolvePaidCheckoutCredits(session)).toBe(expected);
+    });
+
+    it.each([
+      ['more credits than paid', paid({ metadata: { credits: '5001' } })],
+      ['a zero payment', paid({ amount_subtotal: 0 })],
+      ['a missing payment', paid({ amount_subtotal: null })],
+      ['a fractional payment', paid({ amount_subtotal: 10.5 })],
+      ['a non-USD payment', paid({ currency: 'eur' })],
+      ['zero credits', paid({ metadata: { credits: '0' } })],
+      ['non-numeric credits', paid({ metadata: { credits: 'lots' } })],
+      ['fractional credits', paid({ metadata: { credits: '1.5' } })],
+    ])('refuses %s with a non-retryable invalid_payload', (_name, session) => {
+      const w = world();
+
+      expect(() => w.service.resolvePaidCheckoutCredits(session)).toThrow(
+        expect.objectContaining({
+          code: 'invalid_payload',
+          isRetryable: false,
+        }),
+      );
+    });
   });
 
   describe('withCheckoutSessionProcessing', () => {

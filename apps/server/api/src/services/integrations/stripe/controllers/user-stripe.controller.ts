@@ -46,7 +46,6 @@ import type { Request } from 'express';
 interface CreateUserCheckoutDto {
   stripePriceId: string;
   quantity?: number;
-  mode?: 'payment' | 'subscription';
 }
 
 @AutoSwagger()
@@ -88,11 +87,7 @@ export class UserStripeController {
     }
 
     try {
-      const {
-        stripePriceId,
-        quantity = 1,
-        mode = 'payment',
-      } = createCheckoutDto;
+      const { stripePriceId, quantity } = createCheckoutDto;
       const { emailAddresses, firstName, lastName } = user;
       const email = emailAddresses?.[0]?.emailAddress;
 
@@ -141,7 +136,6 @@ export class UserStripeController {
 
       const session = await this.stripeService.createUserPaymentSession({
         cancelUrl,
-        mode,
         quantity,
         stripeCustomerId,
         stripePriceId,

@@ -282,7 +282,7 @@ export class StripeService {
     const maxCredits = PAYG_MAX_PURCHASE_USD * PAYG_CREDITS_PER_USD;
 
     if (
-      !Number.isFinite(quantity) ||
+      !Number.isInteger(quantity) ||
       quantity < minCredits ||
       quantity > maxCredits
     ) {
@@ -291,6 +291,34 @@ export class StripeService {
           `(${minCredits.toLocaleString()}–${maxCredits.toLocaleString()} credits).`,
       );
     }
+  }
+
+  /**
+   * Checkout only ever sells prices this deployment configured: the monthly
+   * tier prices and the PAYG top-up price. The price id arrives from the
+   * client, so anything else (a cheaper price, another product's price, a
+   * zero-amount price) is refused before Stripe is called.
+   */
+  private resolveCheckoutPriceKind(
+    stripePriceId: string,
+  ): 'payg' | 'subscription' {
+    const paygPriceId = this.configService.get('STRIPE_PRICE_PAYG');
+    if (paygPriceId && stripePriceId === paygPriceId) {
+      return 'payg';
+    }
+
+    const subscriptionPriceIds = [
+      this.configService.get('STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY'),
+      this.configService.get('STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY'),
+      this.configService.get('STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY'),
+    ].filter(Boolean);
+    if (subscriptionPriceIds.includes(stripePriceId)) {
+      return 'subscription';
+    }
+
+    throw new BadRequestException(
+      'This Stripe price is not available for checkout.',
+    );
   }
 
   /** Owner-and-input-scoped idempotency key for consumer customer creation. */
@@ -426,7 +454,6 @@ export class StripeService {
     successUrl: string;
     cancelUrl: string;
     quantity?: number;
-    mode?: 'payment' | 'subscription';
   }): Promise<StripeCheckoutSession> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -437,9 +464,18 @@ export class StripeService {
         stripePriceId,
         successUrl,
         cancelUrl,
-        quantity = 1,
-        mode = 'payment',
+        quantity = 1000,
       } = params;
+
+      // Consumer checkout sells PAYG credits only. The webhook grants the
+      // metadata credits, so the price and quantity are fixed server-side
+      // here and re-checked against the paid amount there.
+      if (this.resolveCheckoutPriceKind(stripePriceId) !== 'payg') {
+        throw new BadRequestException(
+          'This Stripe price is not available for credit checkout.',
+        );
+      }
+      this.assertPaygQuantityWithinBounds(quantity);
 
       const sessionConfig: StripeCheckoutSessionCreateParams = {
         allow_promotion_codes: true,
@@ -463,7 +499,7 @@ export class StripeService {
           type: 'user',
           userId,
         },
-        mode,
+        mode: 'payment',
         allowed_payment_method_types: ['card'],
         saved_payment_method_options: {
           payment_method_remove: 'enabled',
@@ -475,19 +511,9 @@ export class StripeService {
         },
       };
 
-      if (mode === 'subscription') {
-        sessionConfig.subscription_data = {
-          metadata: {
-            type: 'user',
-            userId,
-          },
-        };
-      }
-
       const session = await this.stripe.checkout.sessions.create(sessionConfig);
 
       this.loggerService.log(`${url} success`, {
-        mode,
         sessionId: session.id,
         stripeCustomerId,
         stripePriceId,
@@ -523,8 +549,11 @@ export class StripeService {
         cancelUrl,
       } = params;
 
-      const isPayg =
-        stripePriceId === this.configService.get('STRIPE_PRICE_PAYG');
+      if (this.resolveCheckoutPriceKind(stripePriceId) !== 'payg') {
+        throw new BadRequestException(
+          'This Stripe price is not available for managed checkout.',
+        );
+      }
 
       const metadata: StripeMetadataParam = {
         email,
@@ -539,13 +568,11 @@ export class StripeService {
         metadata.lastName = lastName.trim();
       }
 
-      if (isPayg) {
-        this.assertPaygQuantityWithinBounds(quantity);
-        const pack = PAYG_CREDIT_PACKS.find((p) => p.credits === quantity);
-        const totalCredits = pack ? creditPackTotalCredits(pack) : quantity;
-        metadata.credits = String(totalCredits);
-        metadata.plan_type = 'payg';
-      }
+      this.assertPaygQuantityWithinBounds(quantity);
+      const pack = PAYG_CREDIT_PACKS.find((p) => p.credits === quantity);
+      const totalCredits = pack ? creditPackTotalCredits(pack) : quantity;
+      metadata.credits = String(totalCredits);
+      metadata.plan_type = 'payg';
 
       const session = await this.stripe.checkout.sessions.create({
         allow_promotion_codes: true,
@@ -768,18 +795,10 @@ export class StripeService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      // Determine if this is a subscription or one-time payment.
-      // Tier pricing: Pro ($49/mo), Scale ($499/mo), Enterprise (custom).
-      const subscriptionPriceIds = [
-        this.configService.get('STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY'),
-        this.configService.get('STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY'),
-        this.configService.get('STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY'),
-      ].filter(Boolean);
-
-      const isSubscription = subscriptionPriceIds.includes(stripePriceId);
-
-      const isPayg =
-        stripePriceId === this.configService.get('STRIPE_PRICE_PAYG');
+      // Tier prices (Pro, Scale, Enterprise) are subscriptions; the PAYG price
+      // is a flat credit top-up. Any other price id is refused.
+      const isSubscription =
+        this.resolveCheckoutPriceKind(stripePriceId) === 'subscription';
 
       const checkoutDefaults: StripeCheckoutSessionCreateParams = {
         automatic_tax: {
@@ -830,7 +849,7 @@ export class StripeService {
         };
 
         await this.applyPromotionCode(sessionConfig, stripePriceId);
-      } else if (isPayg) {
+      } else {
         // Pay as you go credits — flat top-up, min/max enforced server-side
         this.assertPaygQuantityWithinBounds(quantity);
         const pack = PAYG_CREDIT_PACKS.find((p) => p.credits === quantity);
@@ -851,30 +870,6 @@ export class StripeService {
           },
           mode: 'payment',
         };
-      } else {
-        // Use the provided price ID directly (for custom prices)
-        const priceDetails = await this.getPrice(stripePriceId);
-        const isRecurring = !!priceDetails.recurring;
-
-        sessionConfig = {
-          allow_promotion_codes: true,
-          ...checkoutDefaults,
-          line_items: [
-            {
-              price: stripePriceId,
-              quantity,
-            },
-          ],
-          mode: isRecurring ? 'subscription' : 'payment',
-        };
-
-        if (isRecurring) {
-          sessionConfig.subscription_data = {
-            metadata: {
-              plan_type: 'custom',
-            },
-          };
-        }
       }
 
       if (billingContext) {
@@ -956,6 +951,14 @@ export class StripeService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
+      // The target price arrives from the client: only a configured tier
+      // price may be switched to.
+      if (this.resolveCheckoutPriceKind(newPriceId) !== 'subscription') {
+        throw new BadRequestException(
+          'This Stripe price is not available as a plan.',
+        );
+      }
+
       // First, get the current subscription to find the subscription item
       const subscription = await this.stripe.subscriptions.retrieve(
         stripeSubscriptionId,
