@@ -3,6 +3,8 @@ import {
   ACCOUNT_SIGN_IN_MAX_ATTEMPTS,
   assertAccountSignInAllowed,
 } from './better-auth-account-throttle.util';
+import { createFakeRateLimitRedis } from './better-auth-rate-limit.testing';
+import { buildRedisRateLimitStore } from './better-auth-rate-limit.util';
 
 describe('assertAccountSignInAllowed', () => {
   const consume = vi.fn();
@@ -56,5 +58,55 @@ describe('assertAccountSignInAllowed', () => {
     await assertAccountSignInAllowed(store, '   ');
 
     expect(consume).not.toHaveBeenCalled();
+  });
+
+  describe('against the real counter', () => {
+    const MINUTE_MS = 60_000;
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const attempt = (realStore: IBetterAuthRateLimitStore) =>
+      assertAccountSignInAllowed(realStore, 'victim@example.com').then(
+        () => 'allowed',
+        () => 'refused',
+      );
+
+    it('refuses the attempt after the budget when they arrive together', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-07T10:00:30Z'));
+      const realStore = buildRedisRateLimitStore({
+        instance: createFakeRateLimitRedis(),
+        isReady: true,
+      });
+
+      const results: string[] = [];
+      for (let index = 0; index <= ACCOUNT_SIGN_IN_MAX_ATTEMPTS; index += 1) {
+        results.push(await attempt(realStore));
+      }
+
+      expect(results.slice(0, ACCOUNT_SIGN_IN_MAX_ATTEMPTS)).toEqual(
+        Array(ACCOUNT_SIGN_IN_MAX_ATTEMPTS).fill('allowed'),
+      );
+      expect(results.at(-1)).toBe('refused');
+    });
+
+    it('does not add up attempts spread thinly over a long time', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-07T10:00:30Z'));
+      const realStore = buildRedisRateLimitStore({
+        instance: createFakeRateLimitRedis(),
+        isReady: true,
+      });
+
+      const results: string[] = [];
+      for (let index = 0; index <= ACCOUNT_SIGN_IN_MAX_ATTEMPTS; index += 1) {
+        results.push(await attempt(realStore));
+        vi.advanceTimersByTime(9.5 * MINUTE_MS);
+      }
+
+      expect(new Set(results)).toEqual(new Set(['allowed']));
+    });
   });
 });

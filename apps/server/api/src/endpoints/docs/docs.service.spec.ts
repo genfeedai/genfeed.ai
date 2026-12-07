@@ -182,6 +182,19 @@ describe('DocsService.getPublicOpenApiDocument', () => {
     expect(Object.keys(result.paths)).toEqual(['/posts']);
   });
 
+  it('leaves out internal routes on keys that carry the global prefix', () => {
+    const service = buildService({
+      '/v1/admin/fleet': {},
+      '/v1/health': {},
+      '/v1/users': {},
+      '/v1/webhooks/stripe': {},
+    });
+
+    const result = service.getPublicOpenApiDocument() as OpenAPIObject;
+
+    expect(Object.keys(result.paths)).toEqual(['/v1/users']);
+  });
+
   it('keeps a route that only shares letters with the admin prefix', () => {
     const service = buildService({ '/administrators': {}, '/posts': {} });
 

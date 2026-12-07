@@ -3,8 +3,13 @@ import { omitInternalOpenApiPaths } from '@api/helpers/utils/openapi/openapi-doc
 import { Injectable } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
 
-const INTERNAL_PATH_PREFIXES = internalRoutes.internalRoutes.map(
-  (route) => route.pathPrefix,
+// The served document is built after the global prefix is set, so its path
+// keys start with it; the emitted artifact is built before, so they do not.
+// Keep this in step with API_GLOBAL_PREFIX in main.ts.
+const SERVED_PATH_PREFIX = '/v1';
+
+const INTERNAL_PATH_PREFIXES = internalRoutes.internalRoutes.flatMap(
+  (route) => [route.pathPrefix, `${SERVED_PATH_PREFIX}${route.pathPrefix}`],
 );
 
 @Injectable()

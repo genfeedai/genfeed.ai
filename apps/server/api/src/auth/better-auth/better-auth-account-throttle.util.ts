@@ -6,7 +6,6 @@ import type { IBetterAuthRateLimitStore } from './better-auth.types';
 /** Email sign-in attempts one account takes from every address together. */
 export const ACCOUNT_SIGN_IN_MAX_ATTEMPTS = 10;
 const ACCOUNT_SIGN_IN_WINDOW_SECONDS = 10 * 60;
-const ACCOUNT_SIGN_IN_TTL_SECONDS = 24 * 60 * 60;
 
 /**
  * Better Auth's own sign-in limit is per client address, so guesses spread over
@@ -25,14 +24,20 @@ export const assertAccountSignInAllowed = traced(
       .update(email.trim().toLowerCase())
       .digest('hex')}`;
 
+    // One counter per window, so attempts spread thinly over a long time are
+    // not added together (the shared counter only resets after a quiet window).
+    const now = Date.now();
+    const windowMs = ACCOUNT_SIGN_IN_WINDOW_SECONDS * 1_000;
+    const bucket = Math.floor(now / windowMs);
+
     let decision: Awaited<ReturnType<IBetterAuthRateLimitStore['consume']>>;
     try {
-      decision = await store.consume(`ba:ratelimit:${identity}`, {
+      decision = await store.consume(`ba:ratelimit:${identity}:${bucket}`, {
         identity,
         max: ACCOUNT_SIGN_IN_MAX_ATTEMPTS,
-        now: Date.now(),
-        ttlSeconds: ACCOUNT_SIGN_IN_TTL_SECONDS,
-        windowMs: ACCOUNT_SIGN_IN_WINDOW_SECONDS * 1_000,
+        now,
+        ttlSeconds: ACCOUNT_SIGN_IN_WINDOW_SECONDS * 2,
+        windowMs,
       });
     } catch {
       return;
