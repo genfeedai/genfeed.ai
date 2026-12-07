@@ -44,6 +44,10 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     orgHref: (path: string) => `/test-org/~${path}`,
@@ -133,6 +137,26 @@ describe('AgentWorkspacePageShell', () => {
         threadId: 'thread-123',
       }),
     );
+  });
+
+  it('hands AgentFullPage the start screen only when asked to', () => {
+    const { rerender } = render(
+      <AgentWorkspacePageShell threadId="thread-1" />,
+    );
+    const plain = agentFullPageSpy.mock.calls.at(-1)?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(plain.renderStartScreen).toBeUndefined();
+    expect(plain.emptyStateTitle).toBeUndefined();
+
+    rerender(<AgentWorkspacePageShell showStartScreen threadId="thread-1" />);
+    const withStart = agentFullPageSpy.mock.calls.at(-1)?.[0] as {
+      emptyStateTitle: string;
+      renderStartScreen: unknown;
+    };
+    expect(withStart.emptyStateTitle).toBe('title');
+    expect(withStart.renderStartScreen).toEqual(expect.any(Function));
   });
 
   it('routes billing actions to Credits in OSS mode', () => {
