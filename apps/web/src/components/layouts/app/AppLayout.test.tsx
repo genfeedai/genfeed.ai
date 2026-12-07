@@ -11,7 +11,7 @@ import Container from '@ui/layout/container/Container';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from '@/components/layouts/app/AppLayout';
-import { useRegisterShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
+import { ShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 
 const navigationState = vi.hoisted(() => ({
   pathname: '/acme/brand/workspace',
@@ -59,13 +59,14 @@ function MenuToggleTopbar({ onMenuToggle }: TopbarProps): ReactElement {
 }
 
 function PagePanelToggle({ onToggle }: { onToggle: () => void }): ReactElement {
-  useRegisterShellPanelToggle({
-    collapseLabel: 'Hide threads',
-    expandLabel: 'Show threads',
-    isCollapsed: false,
-    onToggle,
-  });
-  return <div>Page with a panel</div>;
+  return (
+    <ShellPanelToggle
+      collapseLabel="Hide threads"
+      expandLabel="Show threads"
+      isCollapsed={false}
+      onToggle={onToggle}
+    />
+  );
 }
 
 function TopbarMock() {

@@ -10,7 +10,7 @@ import { useTranslations } from 'next-intl';
 import { useCommandPalette } from '@/hooks/ui/use-command-palette/use-command-palette';
 import { useHistoryNavigation } from '@/hooks/ui/use-history-navigation/use-history-navigation';
 import SidebarToggleButton from './SidebarToggleButton';
-import { useShellPanelToggle } from './shell-panel-toggle.context';
+import { ShellPanelToggleSlot } from './shell-panel-toggle.context';
 
 type TopbarLeadingControlsProps = {
   /** The desktop app has no browser chrome, so it gets back and forward. */
@@ -35,7 +35,6 @@ export default function TopbarLeadingControls({
   const translateSidebar = useTranslations('common.sidebar');
   const searchLabel = translateSidebar('search');
   const iconButtonClass = cn('size-8 shrink-0', SHELL_CHROME_FOCUS_CLASS);
-  const panelToggle = useShellPanelToggle();
 
   return (
     <div
@@ -52,18 +51,9 @@ export default function TopbarLeadingControls({
           isCollapsed={sidebarToggle.isCollapsed}
           onToggle={sidebarToggle.onToggle}
         />
-      ) : panelToggle ? (
-        <SidebarToggleButton
-          isCollapsed={panelToggle.isCollapsed}
-          labels={{
-            collapse: panelToggle.collapseLabel,
-            expand: panelToggle.expandLabel,
-          }}
-          onToggle={panelToggle.onToggle}
-          side="right"
-          testId="topbar-panel-toggle"
-        />
-      ) : null}
+      ) : (
+        <ShellPanelToggleSlot />
+      )}
       {hasHistoryControls ? (
         <>
           <Button

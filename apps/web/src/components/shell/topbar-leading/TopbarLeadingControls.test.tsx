@@ -4,8 +4,8 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ShellPanelToggle,
   ShellPanelToggleProvider,
-  useRegisterShellPanelToggle,
 } from './shell-panel-toggle.context';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn() }) }));
@@ -24,23 +24,24 @@ const { default: TopbarLeadingControls } = await import(
 );
 
 function PagePanel({
-  isCollapsed,
-  onToggle,
+  isCollapsed = false,
+  onToggle = vi.fn(),
 }: {
-  isCollapsed: boolean;
-  onToggle: () => void;
+  isCollapsed?: boolean;
+  onToggle?: () => void;
 }) {
-  useRegisterShellPanelToggle({
-    collapseLabel: 'Hide threads',
-    expandLabel: 'Show threads',
-    isCollapsed,
-    onToggle,
-  });
-  return null;
+  return (
+    <ShellPanelToggle
+      collapseLabel="Hide threads"
+      expandLabel="Show threads"
+      isCollapsed={isCollapsed}
+      onToggle={onToggle}
+    />
+  );
 }
 
 describe('TopbarLeadingControls', () => {
-  it('draws the toggle a page registered when there is no module menu', () => {
+  it('draws the toggle a page offers when there is no module menu', () => {
     const onToggle = vi.fn();
     render(
       <ShellPanelToggleProvider>
@@ -48,11 +49,14 @@ describe('TopbarLeadingControls', () => {
           hasHistoryControls={false}
           sidebarToggle={null}
         />
-        <PagePanel isCollapsed={false} onToggle={onToggle} />
+        <PagePanel onToggle={onToggle} />
       </ShellPanelToggleProvider>,
     );
 
     const button = screen.getByTestId('topbar-panel-toggle');
+    expect(screen.getByTestId('topbar-leading-controls')).toContainElement(
+      button,
+    );
     expect(button).toHaveAccessibleName('Hide threads');
     expect(button).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(button);
@@ -66,7 +70,7 @@ describe('TopbarLeadingControls', () => {
           hasHistoryControls={false}
           sidebarToggle={null}
         />
-        <PagePanel isCollapsed onToggle={vi.fn()} />
+        <PagePanel isCollapsed />
       </ShellPanelToggleProvider>,
     );
 
@@ -86,11 +90,34 @@ describe('TopbarLeadingControls', () => {
           hasHistoryControls={false}
           sidebarToggle={{ isCollapsed: false, onToggle: vi.fn() }}
         />
-        <PagePanel isCollapsed={false} onToggle={vi.fn()} />
+        <PagePanel />
       </ShellPanelToggleProvider>,
     );
 
     expect(screen.getByTestId('topbar-sidebar-toggle')).toBeInTheDocument();
+    expect(screen.queryByTestId('topbar-panel-toggle')).toBeNull();
+  });
+
+  it('removes the toggle with the page that drew it', () => {
+    const view = render(
+      <ShellPanelToggleProvider>
+        <TopbarLeadingControls
+          hasHistoryControls={false}
+          sidebarToggle={null}
+        />
+        <PagePanel />
+      </ShellPanelToggleProvider>,
+    );
+    expect(screen.getByTestId('topbar-panel-toggle')).toBeInTheDocument();
+
+    view.rerender(
+      <ShellPanelToggleProvider>
+        <TopbarLeadingControls
+          hasHistoryControls={false}
+          sidebarToggle={null}
+        />
+      </ShellPanelToggleProvider>,
+    );
     expect(screen.queryByTestId('topbar-panel-toggle')).toBeNull();
   });
 
