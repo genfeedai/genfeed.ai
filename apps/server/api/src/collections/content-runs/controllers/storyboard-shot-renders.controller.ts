@@ -29,6 +29,7 @@ export class StoryboardShotRendersController {
   ) {}
 
   /** Prices a draft or final video render of approved shots (#9618). */
+  @RateLimit(RateLimitPresets.quote)
   @Post(':runId/renders/quote')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   quoteRenders(

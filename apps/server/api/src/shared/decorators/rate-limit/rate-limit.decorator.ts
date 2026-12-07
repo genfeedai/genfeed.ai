@@ -98,6 +98,13 @@ export const RateLimitPresets = {
     windowMs: getEnvInt('RATE_LIMIT_GENERATION_START_WINDOW_MS', 60 * 1000),
   },
 
+  // Prices a generation without starting one
+  quote: {
+    limit: getEnvInt('RATE_LIMIT_QUOTE_LIMIT', 60),
+    scope: 'organization' as const,
+    windowMs: getEnvInt('RATE_LIMIT_QUOTE_WINDOW_MS', 60 * 1000),
+  },
+
   // Opens a payment checkout session
   checkout: {
     limit: getEnvInt('RATE_LIMIT_CHECKOUT_LIMIT', 10),

@@ -87,6 +87,10 @@ const REPOSITORY_CONTRACTS = [
     name: 'window.open after await',
   },
   {
+    command: ['bun', 'run', 'check:body-validation'],
+    name: 'request body validation',
+  },
+  {
     command: ['bun', 'run', 'check:http-timeout'],
     name: 'outbound HTTP timeout',
   },

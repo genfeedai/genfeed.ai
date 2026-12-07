@@ -94,6 +94,7 @@ export class ContentRunsController {
       ),
     );
   }
+  @RateLimit(RateLimitPresets.quote)
   @Post('content-runs/:id/remix/scenes/quote')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async quoteScenes(

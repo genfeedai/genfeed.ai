@@ -217,6 +217,7 @@ export class WorkflowExecutionController {
     }, 'Failed to estimate credits');
   }
 
+  @RateLimit(RateLimitPresets.quote)
   @Post(':workflowId/variations-quote')
   @HttpCode(200)
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
