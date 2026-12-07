@@ -118,6 +118,7 @@ function CodeBlockActions({
 export default function ArticleContent({
   applyHref,
   generations = {},
+  hasGuideBar = true,
   sanitizedHtml,
   sections = [],
   slug,
@@ -193,68 +194,75 @@ export default function ArticleContent({
 
   return (
     <div>
-      <div className="mb-8 border-y border-foreground/10 py-4">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div className="min-w-0">
-            <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-label text-foreground/50">
-              <ListTree className="size-3.5" aria-hidden="true" />
-              Explore this article
-            </div>
-            {headings.length > 0 ? (
-              <nav
-                aria-label="Article sections"
-                className="flex flex-wrap gap-x-3 gap-y-1 lg:hidden"
+      {hasGuideBar ? (
+        <div className="mb-8 border-y border-foreground/10 py-4">
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div className="min-w-0">
+              <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-label text-foreground/50">
+                <ListTree className="size-3.5" aria-hidden="true" />
+                Explore this article
+              </div>
+              {headings.length > 0 ? (
+                <nav
+                  aria-label="Article sections"
+                  className="flex flex-wrap gap-x-3 gap-y-1 lg:hidden"
+                >
+                  {headings.map((heading) => (
+                    <Link
+                      className="text-left text-sm text-foreground/60 hover:text-foreground"
+                      href={`#${heading.id}`}
+                      key={heading.id}
+                    >
+                      {heading.label}
+                    </Link>
+                  ))}
+                </nav>
+              ) : null}
+              <p
+                className={
+                  headings.length > 0
+                    ? 'hidden text-sm text-foreground/60 lg:block'
+                    : 'text-sm text-foreground/60'
+                }
               >
-                {headings.map((heading) => (
-                  <Link
-                    className="text-left text-sm text-foreground/60 hover:text-foreground"
-                    href={`#${heading.id}`}
-                    key={heading.id}
-                  >
-                    {heading.label}
-                  </Link>
-                ))}
-              </nav>
-            ) : null}
-            <p
-              className={
-                headings.length > 0
-                  ? 'hidden text-sm text-foreground/60 lg:block'
-                  : 'text-sm text-foreground/60'
-              }
-            >
-              Read the guide, then turn it into a concrete plan for your brand.
-            </p>
-          </div>
+                Read the guide, then turn it into a concrete plan for your
+                brand.
+              </p>
+            </div>
 
-          <Button asChild variant={ButtonVariant.SECONDARY} withWrapper={false}>
-            <a
-              className="shrink-0"
-              href={
-                resource
-                  ? `https://github.com/genfeedai/skills/tree/master/${resource.module}/${resource.skill}`
-                  : applyHref
-              }
-              onClick={() => {
-                if (resource && slug)
-                  captureWebsiteAnalyticsEvent(
-                    WEBSITE_ANALYTICS_EVENTS.ARTICLE_CTA_CLICKED,
-                    {
-                      articleSlug: slug,
-                      skillSlug: resource.skill,
-                      action: 'skill',
-                    },
-                  );
-              }}
-              rel="noopener noreferrer"
-              target="_blank"
+            <Button
+              asChild
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
             >
-              {resource ? 'Get the free skill' : 'Apply this guide'}
-              <ArrowUpRight className="size-4" aria-hidden="true" />
-            </a>
-          </Button>
+              <a
+                className="shrink-0"
+                href={
+                  resource
+                    ? `https://github.com/genfeedai/skills/tree/master/${resource.module}/${resource.skill}`
+                    : applyHref
+                }
+                onClick={() => {
+                  if (resource && slug)
+                    captureWebsiteAnalyticsEvent(
+                      WEBSITE_ANALYTICS_EVENTS.ARTICLE_CTA_CLICKED,
+                      {
+                        articleSlug: slug,
+                        skillSlug: resource.skill,
+                        action: 'skill',
+                      },
+                    );
+                }}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {resource ? 'Get the free skill' : 'Apply this guide'}
+                <ArrowUpRight className="size-4" aria-hidden="true" />
+              </a>
+            </Button>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {hasArticleExperience(slug) ? <ArticleExperience slug={slug} /> : null}
 

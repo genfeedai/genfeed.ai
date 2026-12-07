@@ -10,6 +10,7 @@ test.describe('Creator profile: unknown handle', () => {
   for (const path of [
     '/@no-such-creator-handle',
     '/@no-such-creator-handle?type=posts',
+    '/@no-such-creator-handle/posts',
     '/@no-such-creator-handle/articles/no-such-article',
   ]) {
     test(`${path} shows the not found page`, async ({ page }) => {
@@ -163,13 +164,31 @@ for (const viewport of [
 }
 
 /**
- * A public post page reads as an article: the author row sits at the top with
- * no breadcrumb above it, and a long post keeps its paragraphs. Needs the
- * public API with a post on the Genfeed brand's page, so it stands down where
- * there is none.
+ * A public post page sits on the blog article's grid: a breadcrumb back to the
+ * creator and the posts page, the body in a reading column at full contrast,
+ * and a long post's headings in an outline. The posts page lists everything the
+ * creator published. Both need the public API with a post on the Genfeed
+ * brand's page, so they stand down where there is none.
  */
-test.describe('Creator profile: post page', () => {
-  test('opens a post with no breadcrumb and a readable body', async ({
+test.describe('Creator profile: posts', () => {
+  test('lists every post and article at /posts', async ({ page }) => {
+    const response = await page.goto('/@genfeedai/posts', {
+      waitUntil: 'networkidle',
+    });
+    test.skip(
+      response?.status() !== 200,
+      'the Genfeed brand page is not served here',
+    );
+
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      'Posts by',
+    );
+    await expect(
+      page.getByRole('navigation', { name: 'Breadcrumb' }),
+    ).toBeVisible();
+  });
+
+  test('opens a post on the article layout with a readable body', async ({
     page,
   }) => {
     const response = await page.goto('/@genfeedai?type=posts', {
@@ -188,8 +207,10 @@ test.describe('Creator profile: post page', () => {
     await postLink.click();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(
-      page.getByRole('navigation', { name: 'Breadcrumb' }),
-    ).toHaveCount(0);
+      page
+        .getByRole('navigation', { name: 'Breadcrumb' })
+        .getByRole('link', { name: 'posts' }),
+    ).toHaveAttribute('href', '/@genfeedai/posts');
 
     const body = page.getByTestId('post-body');
     if ((await body.count()) > 0) {

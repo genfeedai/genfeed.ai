@@ -247,14 +247,15 @@ describe('runCheckProductRouteInventory', () => {
     // Library types, Starred, Recent and shelves became filters on All
     // assets, the org-scoped copies of personal settings went, settings
     // models and admin ingredients take `?type=`. Brand Socials and Links
-    // became their own settings pages.
+    // became their own settings pages. The creator posts page joined the
+    // website routes.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
       protectedPageCount: 248,
       protectedRouteCount: 271,
-      publicRouteCount: 132,
-      websitePublicRouteCount: 107,
+      publicRouteCount: 133,
+      websitePublicRouteCount: 108,
     });
   });
 });

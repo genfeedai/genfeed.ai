@@ -301,3 +301,20 @@ export interface ClaimHandleBandProps {
   /** Heading id, so the page can link to the band. */
   id?: string;
 }
+
+/** One post or article on a creator's posts page, as plain data for the client feed. */
+export interface CreatorContentItem {
+  category: string;
+  coverUrl?: string;
+  href: string;
+  id: string;
+  kind: 'article' | 'post';
+  minutes: number;
+  publishedAt: string;
+  summary?: string;
+  title: string;
+}
+
+export interface CreatorContentFeedProps {
+  items: CreatorContentItem[];
+}

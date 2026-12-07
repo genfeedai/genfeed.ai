@@ -41,6 +41,11 @@ export function creatorArticlePreviewPath(
   return `${creatorArticlePath(handle, slug)}/preview`;
 }
 
+/** Every public post and article of the creator, newest first. */
+export function creatorPostsPath(handle: string): string {
+  return `${creatorProfilePath(handle)}/posts`;
+}
+
 export function creatorPostPath(handle: string, postId: string): string {
   return `${creatorProfilePath(handle)}/posts/${encodeURIComponent(postId)}`;
 }
