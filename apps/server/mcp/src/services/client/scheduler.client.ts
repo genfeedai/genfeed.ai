@@ -1,6 +1,7 @@
 import type {
   IPublishingProviderReadiness,
   IReleaseGroup,
+  IReleasePolicyHold,
   IScheduledReleaseBatchItemError,
   IScheduledReleaseBatchPost,
   IScheduledReleaseBatchResult,
@@ -89,6 +90,30 @@ export class SchedulerClient {
         return Array.isArray(body?.posts) ? body.posts : [];
       },
       this.base.failWithDetail('Failed to preview scheduled releases'),
+    );
+  }
+
+  /**
+   * The brand Policy holds that releases a call would create, or an existing
+   * release's `action`, would meet. Reads only; nothing is created or changed.
+   */
+  previewReleasePolicyHolds(
+    input:
+      | { releases: readonly unknown[] }
+      | {
+          action: 'publish-now' | 'reopen' | 'resume';
+          releaseId: string;
+          scheduledDate?: string;
+        },
+  ): Promise<IReleasePolicyHold[]> {
+    return this.base.request(
+      'previewing release policy holds',
+      async (http) => {
+        const response = await http.post('/post-groups/policy-preview', input);
+        const body = response.data?.data ?? response.data;
+        return Array.isArray(body?.holds) ? body.holds : [];
+      },
+      this.base.failWithDetail('Failed to preview release policy holds'),
     );
   }
 

@@ -9,6 +9,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { PostGroupsController } from '@api/collections/post-groups/controllers/post-groups.controller';
 import type { PostGroupsQueryDto } from '@api/collections/post-groups/dto/post-groups-query.dto';
 import { PostGroupBatchService } from '@api/collections/post-groups/services/post-group-batch.service';
+import { PostGroupPolicyPreviewService } from '@api/collections/post-groups/services/post-group-policy-preview.service';
 import { PostGroupRecurrenceService } from '@api/collections/post-groups/services/post-group-recurrence.service';
 import { PostGroupReopenService } from '@api/collections/post-groups/services/post-group-reopen.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
@@ -38,6 +39,10 @@ describe('PostGroupsController', () => {
     updateTarget: ReturnType<typeof vi.fn>;
   };
   let reopenService: { reopen: ReturnType<typeof vi.fn> };
+  let policyPreviewService: {
+    previewRelease: ReturnType<typeof vi.fn>;
+    previewReleases: ReturnType<typeof vi.fn>;
+  };
   let recurrenceService: {
     cancelFuture: ReturnType<typeof vi.fn>;
     editFuture: ReturnType<typeof vi.fn>;
@@ -124,6 +129,13 @@ describe('PostGroupsController', () => {
           },
         },
         {
+          provide: PostGroupPolicyPreviewService,
+          useValue: {
+            previewRelease: vi.fn().mockResolvedValue([{ rule: 'release' }]),
+            previewReleases: vi.fn().mockResolvedValue([{ rule: 'releases' }]),
+          },
+        },
+        {
           provide: PostGroupReopenService,
           useValue: { reopen: vi.fn().mockResolvedValue({ id: 'group-1' }) },
         },
@@ -144,6 +156,7 @@ describe('PostGroupsController', () => {
     service = module.get(PostGroupsService);
     recurrenceService = module.get(PostGroupRecurrenceService);
     reopenService = module.get(PostGroupReopenService);
+    policyPreviewService = module.get(PostGroupPolicyPreviewService);
   });
 
   afterEach(() => {
@@ -521,6 +534,60 @@ describe('PostGroupsController', () => {
     });
   });
 
+  describe('policy preview', () => {
+    it('previews the releases a call would create, in the caller organization', async () => {
+      const releases = [{ title: 'a' }];
+
+      expect(await controller.previewPolicy(user, { releases })).toEqual({
+        holds: [{ rule: 'releases' }],
+      });
+      expect(policyPreviewService.previewReleases).toHaveBeenCalledWith(
+        'org-1',
+        releases,
+      );
+    });
+
+    it('previews an action on an existing release, with its date', async () => {
+      expect(
+        await controller.previewPolicy(user, {
+          action: 'reopen',
+          releaseId: 'release-1',
+          scheduledDate: '2026-12-20T10:00:00.000Z',
+        }),
+      ).toEqual({ holds: [{ rule: 'release' }] });
+      expect(policyPreviewService.previewRelease).toHaveBeenCalledWith(
+        'org-1',
+        'release-1',
+        'reopen',
+        '2026-12-20T10:00:00.000Z',
+      );
+    });
+
+    it('refuses an action that does not publish, and a request that names nothing', async () => {
+      await expect(
+        controller.previewPolicy(user, {
+          action: 'cancel',
+          releaseId: 'release-1',
+        }),
+      ).rejects.toThrow('action must be publish-now, resume or reopen.');
+      await expect(controller.previewPolicy(user, {})).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(policyPreviewService.previewRelease).not.toHaveBeenCalled();
+      expect(policyPreviewService.previewReleases).not.toHaveBeenCalled();
+    });
+
+    it('refuses a key limited to other brands', async () => {
+      await expect(
+        controller.previewPolicy(
+          { ...user, allowedBrandIds: ['brand-limited'] },
+          { releases: [{}] },
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(policyPreviewService.previewReleases).not.toHaveBeenCalled();
+    });
+  });
+
   it('declares fail-closed publishing scopes on consequential routes', () => {
     expect(
       Reflect.getMetadata(
@@ -531,6 +598,7 @@ describe('PostGroupsController', () => {
     for (const route of [
       'validateBatch',
       'previewBatch',
+      'previewPolicy',
       'createBatch',
     ] as const) {
       expect(

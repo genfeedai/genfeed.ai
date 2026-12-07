@@ -70,6 +70,7 @@ import { unavailableInConnectorMessage } from '@mcp/services/mcp-connector-messa
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
+import { previewPolicyHolds } from '@mcp/services/mcp-policy-preview.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import {
   agentGuideResource,
@@ -404,7 +405,18 @@ export class ToolRegistryService implements OnModuleInit {
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
       if (requiresMcpAgentConfirmation(name, args)) {
         if (args?.confirmed !== true) {
-          return confirmationRequiredToolResult(name, prepared.invalid);
+          // The person's yes clears a review-type Policy hold, so it names the
+          // holds up front instead of releasing them unseen.
+          return confirmationRequiredToolResult(
+            name,
+            prepared.invalid,
+            await previewPolicyHolds(
+              this.clientService,
+              name,
+              args,
+              this.logger,
+            ),
+          );
         }
         const { confirmed: _confirmed, ...confirmedArgs } = args;
         args = confirmedArgs;

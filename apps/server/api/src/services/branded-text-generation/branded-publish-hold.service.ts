@@ -111,14 +111,14 @@ export class BrandedPublishHoldException extends ConflictException {
 /**
  * The brand Policy, judged through the single publish gate for a publish a
  * workflow or MCP asked for. Those requests chose to publish, so autonomy,
- * brand and channel are theirs; the Policy is what binds them.
+ * brand and channel are theirs; the Policy is what binds them. Null when the
+ * gate permits the publish, else the rules it breaks.
  */
-async function evaluatePolicyHold(
+async function evaluatePolicyViolations(
   policy: HoldPolicy,
   facts: BrandPolicyDraftFacts,
   transaction?: Prisma.TransactionClient,
-  isConfirmedInConversation = false,
-): Promise<BrandedPublishHold | null> {
+): Promise<IBrandPolicyViolation[] | null> {
   const brandPolicy = await policy.buildEvaluation(
     facts,
     { isJudgeEnabled: true },
@@ -130,8 +130,19 @@ async function evaluatePolicyHold(
     brandPolicy,
     channelAllowsAutoPublish: true,
   });
-  if (result.decision !== AgentPublishDecision.DENIED) return null;
-  const violations = result.policyViolations ?? [];
+  return result.decision === AgentPublishDecision.DENIED
+    ? (result.policyViolations ?? [])
+    : null;
+}
+
+async function evaluatePolicyHold(
+  policy: HoldPolicy,
+  facts: BrandPolicyDraftFacts,
+  transaction?: Prisma.TransactionClient,
+  isConfirmedInConversation = false,
+): Promise<BrandedPublishHold | null> {
+  const violations = await evaluatePolicyViolations(policy, facts, transaction);
+  if (!violations) return null;
   // The person confirmed this publish in the conversation: that is the review
   // the soft rules ask for. Any hard rule among the violations still holds it.
   if (
@@ -141,6 +152,15 @@ async function evaluatePolicyHold(
   )
     return null;
   return { brandId: facts.brandId, reason: 'policy_violation', violations };
+}
+
+/** The receipt hold as the rule recorded on a post, so a preview and a hold read alike. */
+function receiptViolations(
+  hold: BrandedPublishHold | null,
+): IBrandPolicyViolation[] {
+  return hold && hold.reason !== 'policy_violation'
+    ? [{ detail: HOLD_MESSAGES[hold.reason], rule: 'generation_review' }]
+    : [];
 }
 
 /**
@@ -313,6 +333,46 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       : null;
   }
 
+  /**
+   * Every rule a post about to publish would break, for a preview: the
+   * generation receipt that is not cleared, then the brand Policy. Nothing is
+   * written, so the post keeps the violations its last real publish recorded.
+   * `publishAt` stands in for the post's own time when the action moves it.
+   */
+  @Traced()
+  async previewViolationsForPost(
+    organizationId: string,
+    postId: string,
+    publishAt?: Date,
+  ): Promise<IBrandPolicyViolation[]> {
+    const facts = await this.policy.describePost(organizationId, postId);
+    if (!facts) return [];
+    const receiptHold = await this.findHold(organizationId, postId);
+    return [
+      ...receiptViolations(receiptHold),
+      ...((await evaluatePolicyViolations(
+        this.policy,
+        publishAt ? { ...facts, publishAt } : facts,
+      )) ?? []),
+    ];
+  }
+
+  /** {@link previewViolationsForPost} for text that is not a saved post yet. */
+  @Traced()
+  async previewViolationsForText(
+    facts: BrandPolicyDraftFacts,
+  ): Promise<IBrandPolicyViolation[]> {
+    const receiptHold = await this.findHoldForText(
+      facts.organizationId,
+      facts.brandId,
+      facts.text,
+    );
+    return [
+      ...receiptViolations(receiptHold),
+      ...((await evaluatePolicyViolations(this.policy, facts)) ?? []),
+    ];
+  }
+
   @Traced()
   async assertPostPublishable(input: {
     organizationId: string;
@@ -330,12 +390,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       await this.policy.recordViolations(
         input.organizationId,
         input.postId,
-        [
-          {
-            detail: HOLD_MESSAGES[receiptHold.reason],
-            rule: 'generation_review',
-          },
-        ],
+        receiptViolations(receiptHold),
         input.transaction,
       );
       throw new BrandedPublishHoldException(receiptHold);

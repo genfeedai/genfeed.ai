@@ -73,6 +73,11 @@ const MOCK_TOOLS: Record<
     name: 'create_scheduled_release',
     surfaces: { mcp: true },
   },
+  control_scheduled_release: {
+    mutationPolicy: 'approval-required',
+    name: 'control_scheduled_release',
+    surfaces: { mcp: true },
+  },
   repurpose_post: {
     creditCost: 1,
     mutationPolicy: 'direct',
@@ -147,6 +152,14 @@ function build(cardApprovalProofs?: CardApprovalProofs) {
     createScheduledRelease: vi
       .fn()
       .mockResolvedValue({ id: 'release-1', status: 'scheduled' }),
+    controlScheduledRelease: vi
+      .fn()
+      .mockResolvedValue({ id: 'release-1', status: 'scheduled' }),
+    scheduler: {
+      previewReleasePolicyHolds: vi
+        .fn<(input: unknown) => Promise<unknown[]>>()
+        .mockResolvedValue([]),
+    },
     // resolve_approval only redeems an approval a reviewer already approved in
     // the review inbox, so by default the approval reads back APPROVED.
     getApproval: vi
@@ -425,6 +438,155 @@ describe('ToolRegistryService — approval queue', () => {
     expect(result.structuredContent?.code).toBe('confirmation_required');
     expect(client.createApproval).not.toHaveBeenCalled();
     expect(client.createScheduledRelease).not.toHaveBeenCalled();
+  });
+
+  describe('the brand Policy hold, stated before the person confirms', () => {
+    const release = {
+      baseContent: 'Hello',
+      scheduledDate: '2026-12-01T10:00:00.000Z',
+      targets: [{ credentialId: 'credential-1', platform: 'linkedin' }],
+      timezone: 'Europe/Malta',
+      title: 'Launch',
+    };
+    const reviewHold = {
+      detail: 'Video is always reviewed by a member before it publishes.',
+      index: 0,
+      isClearedByConfirmation: true,
+      platform: 'linkedin',
+      rule: 'video_always_reviewed',
+    };
+    const hardHold = {
+      detail: 'Contains the banned phrase "guaranteed".',
+      index: 0,
+      isClearedByConfirmation: false,
+      platform: 'linkedin',
+      rule: 'banned_phrase',
+    };
+
+    it('names a review hold, and that the yes clears it, on the first call', async () => {
+      const { client, registry } = build();
+      client.scheduler.previewReleasePolicyHolds.mockResolvedValue([
+        reviewHold,
+      ]);
+
+      const result = (await registry.handleToolCall({
+        arguments: { release },
+        name: 'create_scheduled_release',
+      })) as {
+        content: { text: string }[];
+        structuredContent?: { code?: string; policyHolds?: unknown[] };
+      };
+
+      expect(client.scheduler.previewReleasePolicyHolds).toHaveBeenCalledWith({
+        releases: [release],
+      });
+      expect(result.structuredContent?.code).toBe('confirmation_required');
+      expect(result.structuredContent?.policyHolds).toEqual([reviewHold]);
+      const text = result.content[0].text;
+      expect(text).toContain(
+        '"Launch" on linkedin: Video is always reviewed by a member before it publishes.',
+      );
+      expect(text).toContain('counts as that review');
+      expect(text).not.toContain('keep this held');
+      expect(client.createScheduledRelease).not.toHaveBeenCalled();
+    });
+
+    it('says a hard rule keeps the post held even after the person confirms', async () => {
+      const { client, registry } = build();
+      client.scheduler.previewReleasePolicyHolds.mockResolvedValue([
+        reviewHold,
+        hardHold,
+      ]);
+
+      const result = (await registry.handleToolCall({
+        arguments: { release },
+        name: 'create_scheduled_release',
+      })) as { content: { text: string }[] };
+
+      const text = result.content[0].text;
+      expect(text).toContain('Contains the banned phrase "guaranteed".');
+      expect(text).toContain('keep this held even after they confirm');
+      // The review hold is listed apart, before the hard one.
+      expect(text.indexOf('Video is always reviewed')).toBeLessThan(
+        text.indexOf('banned phrase'),
+      );
+    });
+
+    it('adds nothing to the message when no rule would hold the post', async () => {
+      const { registry } = build();
+
+      const result = (await registry.handleToolCall({
+        arguments: { release },
+        name: 'create_scheduled_release',
+      })) as {
+        content: { text: string }[];
+        structuredContent?: Record<string, unknown>;
+      };
+
+      expect(result.content[0].text).not.toContain('brand Policy');
+      expect(result.structuredContent).not.toHaveProperty('policyHolds');
+      expect(result.structuredContent).not.toHaveProperty(
+        'isPolicyCheckUnavailable',
+      );
+    });
+
+    it('tells the agent when the Policy could not be checked, instead of saying nothing', async () => {
+      const { client, registry } = build();
+      client.scheduler.previewReleasePolicyHolds.mockRejectedValue(
+        new Error('policy preview is down'),
+      );
+
+      const result = (await registry.handleToolCall({
+        arguments: { release },
+        name: 'create_scheduled_release',
+      })) as {
+        content: { text: string }[];
+        structuredContent?: { code?: string; isPolicyCheckUnavailable?: true };
+      };
+
+      expect(result.structuredContent?.code).toBe('confirmation_required');
+      expect(result.structuredContent?.isPolicyCheckUnavailable).toBe(true);
+      expect(result.content[0].text).toContain(
+        'could not be checked just now, so this may still be held',
+      );
+    });
+
+    it('previews publish-now of an existing release with its action', async () => {
+      const { client, registry } = build();
+      client.scheduler.previewReleasePolicyHolds.mockResolvedValue([
+        { ...reviewHold, index: undefined },
+      ]);
+
+      const result = (await registry.handleToolCall({
+        arguments: { action: 'publish-now', releaseId: 'release-9' },
+        name: 'control_scheduled_release',
+      })) as { content: { text: string }[] };
+
+      expect(client.scheduler.previewReleasePolicyHolds).toHaveBeenCalledWith({
+        action: 'publish-now',
+        releaseId: 'release-9',
+      });
+      expect(result.content[0].text).toContain(
+        '- linkedin: Video is always reviewed',
+      );
+      expect(client.controlScheduledRelease).not.toHaveBeenCalled();
+    });
+
+    it('does not preview a call that publishes nothing, or one already confirmed', async () => {
+      const { client, registry } = build();
+
+      await registry.handleToolCall({
+        arguments: { action: 'pause', releaseId: 'release-9' },
+        name: 'control_scheduled_release',
+      });
+      await registry.handleToolCall({
+        arguments: { confirmed: true, release },
+        name: 'create_scheduled_release',
+      });
+
+      expect(client.scheduler.previewReleasePolicyHolds).not.toHaveBeenCalled();
+      expect(client.createScheduledRelease).toHaveBeenCalledOnce();
+    });
   });
 
   it('schedules a release once the agent passes confirmed, with no approval row', async () => {

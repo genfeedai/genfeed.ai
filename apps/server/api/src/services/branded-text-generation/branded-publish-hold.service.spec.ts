@@ -589,5 +589,76 @@ describe('BrandedPublishHoldService', () => {
       });
       expect(policy.buildEvaluation).toHaveBeenCalledTimes(2);
     });
+
+    describe('preview before a conversation confirmation', () => {
+      it('lists the rules a saved post would break and writes nothing', async () => {
+        const policy = makePolicy({ format: 'video' });
+        const { service } = makeService({ policy });
+
+        await expect(
+          service.previewViolationsForPost('org-1', 'post-1'),
+        ).resolves.toEqual([
+          expect.objectContaining({ rule: 'video_always_reviewed' }),
+        ]);
+        expect(policy.recordViolations).not.toHaveBeenCalled();
+        expect(policy.withPostCapLock).not.toHaveBeenCalled();
+      });
+
+      it('judges a saved post at the time the action would move it to', async () => {
+        const policy = makePolicy({});
+        const { service } = makeService({ policy });
+        const now = new Date('2026-12-07T09:00:00.000Z');
+
+        await service.previewViolationsForPost('org-1', 'post-1', now);
+
+        expect(policy.buildEvaluation).toHaveBeenCalledWith(
+          { ...FACTS, publishAt: now },
+          { isJudgeEnabled: true },
+          undefined,
+        );
+      });
+
+      it('puts a receipt that is not cleared first, as the rule a hold records', async () => {
+        const policy = makePolicy({ format: 'video' });
+        const { service } = makeService({
+          policy,
+          receipt: { id: 'receipt-1', mode: 'approved_brand', state: 'review' },
+        });
+
+        const violations = await service.previewViolationsForPost(
+          'org-1',
+          'post-1',
+        );
+
+        expect(violations.map((violation) => violation.rule)).toEqual([
+          'generation_review',
+          'video_always_reviewed',
+        ]);
+        expect(violations[0]?.detail).toContain('generation receipt');
+      });
+
+      it('lists the rules new text would break, and none for a post that is not saved', async () => {
+        const policy = makePolicy({ format: 'video' });
+        const { service } = makeService({ policy });
+        const { postId: _postId, ...draft } = FACTS;
+
+        await expect(service.previewViolationsForText(draft)).resolves.toEqual([
+          expect.objectContaining({ rule: 'video_always_reviewed' }),
+        ]);
+
+        policy.describePost.mockResolvedValue(null);
+        await expect(
+          service.previewViolationsForPost('org-1', 'missing'),
+        ).resolves.toEqual([]);
+      });
+
+      it('finds nothing to say when the Policy and the receipt allow the post', async () => {
+        const { service } = makeService({});
+
+        await expect(
+          service.previewViolationsForPost('org-1', 'post-1'),
+        ).resolves.toEqual([]);
+      });
+    });
   });
 });
