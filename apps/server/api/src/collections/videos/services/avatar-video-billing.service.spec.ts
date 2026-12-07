@@ -204,8 +204,8 @@ describe('AvatarVideoBillingService.quoteRender', () => {
       MODEL_KEYS.HEYGEN_AVATAR,
       { duration: 12 },
     );
-    // $0.0385/s: 12 s is $0.462, x3.33 margin is 154 credits.
-    expect(quote.credits).toBe(70);
+    // $0.0385/s: 12 s is $0.462, x3.33 margin is 154 credits (the fixture snapshot fixes the multiplier).
+    expect(quote.credits).toBe(154);
     expect(quote.durationQuote).toMatchObject({
       estimatedSeconds: 12,
       snapshot: { costSource: 'configured-provider', credits: 154 },
