@@ -13,8 +13,6 @@ import {
   classifyApiKeyConnectError,
   createApiKeyConnectException,
 } from '@api/services/integrations/_shared/api-key-connect-error.util';
-import { ConnectDevtoDto } from '@api/services/integrations/devto/dto/connect-devto.dto';
-import { UpdateDevtoArticleDto } from '@api/services/integrations/devto/dto/update-devto-article.dto';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import { readDevtoAiDisclosureLevel } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -55,7 +53,7 @@ export class DevtoController {
   async connect(
     @Req() request: Request,
     @CurrentUser() user: User,
-    @Body() body: ConnectDevtoDto,
+    @Body() body: { apiKey: string; brandId: string },
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url, { brandId: body.brandId });
@@ -138,7 +136,13 @@ export class DevtoController {
   async updateArticle(
     @CurrentUser() user: User,
     @Param('articleId') articleId: string,
-    @Body() body: UpdateDevtoArticleDto,
+    @Body()
+    body: {
+      aiDisclosureLevel?: string;
+      bodyMarkdown?: string;
+      credentialId: string;
+      title?: string;
+    },
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
