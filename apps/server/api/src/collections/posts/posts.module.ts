@@ -53,6 +53,7 @@ import { QueuesModule } from '@api/queues/core/queues.module';
 import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly/agent-context-assembly.module';
 import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
 import { ByokModule } from '@api/services/byok/byok.module';
+import { BeehiivModule } from '@api/services/integrations/beehiiv/beehiiv.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
 import { DiscordModule } from '@api/services/integrations/discord/discord.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
@@ -60,6 +61,7 @@ import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.mod
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { SlackModule } from '@api/services/integrations/slack/slack.module';
 import { TelegramBotApiModule } from '@api/services/integrations/telegram/telegram-bot-api.module';
+import { WordpressModule } from '@api/services/integrations/wordpress/wordpress.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { QuotaModule } from '@api/services/quota/quota.module';
@@ -94,6 +96,7 @@ import { Module } from '@nestjs/common';
     ReviewablePostsService,
   ],
   imports: [
+    BeehiivModule,
     DevtoModule,
     DiscordModule,
     LinkedInModule,
@@ -101,6 +104,7 @@ import { Module } from '@nestjs/common';
     SlackModule,
     TelegramBotApiModule,
     TwitterModule,
+    WordpressModule,
     YoutubeModule,
     MediaUrlsModule,
     PlatformSettingsModule,

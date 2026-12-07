@@ -1,12 +1,14 @@
 import { PostPlatformEditService } from '@api/collections/posts/services/post-platform-edit.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import type { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import type { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import type { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
 import type { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import type { SlackService } from '@api/services/integrations/slack/services/slack.service';
 import type { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
+import type { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
 import type { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
@@ -30,6 +32,7 @@ interface StoredPost {
   id: string;
   label: string | null;
   platform: string | null;
+  publishedAt: Date | null;
   targetSettings: unknown;
   url: string | null;
 }
@@ -37,6 +40,7 @@ interface StoredPost {
 /** What the network and Genfeed each hold, so a spec reads state, not calls. */
 function build(
   options: {
+    beehiivFails?: boolean;
     credentialToken?: string;
     devtoFails?: boolean;
     discordFails?: boolean;
@@ -45,6 +49,7 @@ function build(
     post?: Partial<StoredPost> | null;
     slackFails?: boolean;
     telegramFails?: boolean;
+    wordpressFails?: boolean;
     youtubeFails?: boolean;
   } = {},
 ) {
@@ -60,25 +65,30 @@ function build(
           id: 'post-1',
           label: null,
           platform: 'mastodon',
+          publishedAt: new Date('2026-12-01T09:00:00.000Z'),
           targetSettings: {},
           url: 'https://mastodon.example/@a/1',
           ...options.post,
         };
   const network: {
+    beehiiv: { content?: string; title?: string };
     devto: { aiDisclosureLevel?: string; body?: string; title?: string };
     discord: string;
     linkedin: string;
     mastodon: string;
     slack: string;
     telegram: { hasMedia?: boolean; text?: string };
+    wordpress: { content?: string; status?: string; title?: string };
     youtube: { description?: string; title?: string };
   } = {
+    beehiiv: {},
     devto: {},
     discord: 'Old text',
     linkedin: 'Old text',
     mastodon: 'Old text',
     slack: 'Old text',
     telegram: {},
+    wordpress: {},
     youtube: {},
   };
   const asked: string[] = [];
@@ -187,6 +197,34 @@ function build(
       network.discord = content;
     },
   };
+  const wordpress = {
+    updatePost: async (
+      token: string,
+      siteId: string,
+      postId: string,
+      changes: { content: string; status: string; title: string },
+    ) => {
+      asked.push(`wordpress|${token}|${siteId}|${postId}`);
+      if (options.wordpressFails) throw new Error('403');
+      network.wordpress = changes;
+    },
+  };
+  const beehiiv = {
+    getDecryptedApiKey: async () => ({
+      apiKey: 'key',
+      publicationId: 'pub-1',
+    }),
+    updatePost: async (
+      apiKey: string,
+      publicationId: string,
+      postId: string,
+      changes: { contentHtml: string; title: string },
+    ) => {
+      asked.push(`beehiiv|${apiKey}|${publicationId}|${postId}`);
+      if (options.beehiivFails) throw new Error('403');
+      network.beehiiv = { content: changes.contentHtml, title: changes.title };
+    },
+  };
   const posts = {
     patch: async (
       _id: string,
@@ -210,6 +248,8 @@ function build(
     slack as unknown as SlackService,
     telegram as unknown as TelegramBotApiService,
     discord as unknown as DiscordWebhookService,
+    wordpress as unknown as WordpressService,
+    beehiiv as unknown as BeehiivService,
     { get: () => 'bot-token' } as unknown as ConfigService,
     { error: () => undefined } as unknown as LoggerService,
   );
@@ -559,6 +599,95 @@ describe('PostPlatformEditService', () => {
       ).rejects.toBeInstanceOf(BadGatewayException);
 
       expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+  });
+
+  describe('WordPress', () => {
+    const article = {
+      description: '<p>Intro</p>',
+      externalId: '42',
+      label: 'Old title',
+      platform: 'wordpress',
+    };
+
+    it('edits the post on the site stored on the credential, keeping it published', async () => {
+      const { asked, genfeed, network, service } = build({ post: article });
+
+      await service.editPost({
+        ...params,
+        description: '<p>Fixed</p>',
+        label: 'New title',
+      });
+
+      expect(asked).toEqual(['wordpress|plain:secret|-100123|42']);
+      expect(network.wordpress).toEqual({
+        content: '<p>Fixed</p>',
+        status: 'publish',
+        title: 'New title',
+      });
+      expect(genfeed.label).toBe('New title');
+    });
+
+    it('keeps a post that was left as a draft on WordPress a draft', async () => {
+      const { network, service } = build({
+        post: { ...article, publishedAt: null },
+      });
+
+      await service.editPost({ ...params, description: '<p>Fixed</p>' });
+
+      expect(network.wordpress.status).toBe('draft');
+    });
+
+    it('changes nothing in Genfeed when WordPress refuses', async () => {
+      const { genfeed, service } = build({
+        post: article,
+        wordpressFails: true,
+      });
+
+      await expect(
+        service.editPost({ ...params, label: 'New title' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(genfeed.label).toBe('Old title');
+    });
+  });
+
+  describe('Beehiiv', () => {
+    const newsletter = {
+      description: '<p>Issue</p>',
+      externalId: 'post_1',
+      label: 'Old title',
+      platform: 'beehiiv',
+    };
+
+    it('edits the title and HTML body of the newsletter post', async () => {
+      const { asked, genfeed, network, service } = build({ post: newsletter });
+
+      await service.editPost({
+        ...params,
+        description: '<p>Fixed issue</p>',
+        label: 'New title',
+      });
+
+      expect(asked).toEqual(['beehiiv|key|pub-1|post_1']);
+      expect(network.beehiiv).toEqual({
+        content: '<p>Fixed issue</p>',
+        title: 'New title',
+      });
+      expect(genfeed.description).toBe('<p>Fixed issue</p>');
+    });
+
+    it('changes nothing in Genfeed when Beehiiv refuses', async () => {
+      const { genfeed, service } = build({
+        beehiivFails: true,
+        post: newsletter,
+      });
+
+      await expect(
+        service.editPost({ ...params, label: 'New title' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(genfeed.label).toBe('Old title');
     });
   });
 });
