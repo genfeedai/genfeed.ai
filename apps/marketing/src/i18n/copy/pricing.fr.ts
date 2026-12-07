@@ -176,7 +176,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
         'Voix off',
         'Article / publication SEO',
       ],
-      note: 'Les prix des images valent pour FLUX.3. Les autres modèles sont tarifés par modèle, et Studio affiche les crédits exacts avant le lancement.',
+      note: `Les prix des images valent pour FLUX.3. Les autres modèles sont tarifés par modèle au prix du fournisseur plus ${t.generationMarkupPercent} %, et Studio affiche les crédits exacts avant le lancement.`,
       perMinute: '/min',
       title: 'Combien coûte une production',
     },

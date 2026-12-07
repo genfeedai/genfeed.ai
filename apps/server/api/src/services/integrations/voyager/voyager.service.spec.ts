@@ -152,3 +152,49 @@ describe('VoyagerService', () => {
     ).rejects.toThrow('no https output URL');
   });
 });
+
+describe('VoyagerService.listAvailableModelIds', () => {
+  const page = (body: Record<string, unknown>) =>
+    new Response(JSON.stringify(body));
+
+  it('follows the cursor and keeps only the models the key can run', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        page({
+          data: [
+            { available: true, id: 'seedance-2.0' },
+            { available: false, id: 'veo-3.1' },
+          ],
+          has_more: true,
+          next_cursor: 'c2',
+        }),
+      )
+      .mockResolvedValueOnce(
+        page({ data: [{ available: true, id: 'kling-3.0' }], has_more: false }),
+      );
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(fixture().listAvailableModelIds('org-key')).resolves.toEqual([
+      'seedance-2.0',
+      'kling-3.0',
+    ]);
+    expect(fetch.mock.calls[1][0]).toContain('cursor=c2');
+    expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer org-key');
+  });
+
+  it('throws on a rejected key instead of returning an empty list', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code: 'unauthorized' } }), {
+          status: 401,
+        }),
+      ),
+    );
+
+    await expect(fixture().listAvailableModelIds('bad')).rejects.toThrow(
+      'Voyager rejected the organization API key',
+    );
+  });
+});

@@ -71,7 +71,7 @@ export const buildFaqCategoriesFr: FaqCategoriesBuilder = (t) => ({
     name: 'Fonctionnalités et accès',
     questions: [
       {
-        answer: `${t.payg} comprend une organisation personnelle, des kits de marque illimités, des canaux connectés illimités, des modèles premium routés automatiquement et la publication multiplateforme, sans frais mensuels. ${t.scale} ajoute ${t.scaleCredits} par mois à un meilleur tarif et des limites d’API plus élevées.`,
+        answer: `${t.payg} comprend une organisation personnelle, des kits de marque illimités, des canaux connectés illimités, des modèles premium routés automatiquement et la publication multiplateforme, sans frais mensuels. ${t.scale} ajoute ${t.scaleCredits} par mois et des limites d’API plus élevées.`,
         question: `Que comprend l’offre ${t.payg} ?`,
       },
       {
@@ -125,7 +125,7 @@ export const buildFaqCategoriesFr: FaqCategoriesBuilder = (t) => ({
     name: 'Tarifs',
     questions: [
       {
-        answer: `Les crédits achètent la production : 1 crédit vaut un centime au tarif de l’offre ${t.payg}. Vous essayez Genfeed sur votre marque pendant l’onboarding, et la publication commence avec votre premier paiement. Les abonnements incluent des crédits mensuels à un tarif ${t.creditAdvantage} plus avantageux, des limites d’API plus élevées et des places d’équipe partagées.`,
+        answer: `Les crédits achètent la production : 1 crédit vaut un centime au tarif de l’offre ${t.payg}. Vous essayez Genfeed sur votre marque pendant l’onboarding, et la publication commence avec votre premier paiement. Les abonnements incluent un volume de crédits mensuel, des limites d’API plus élevées et des places d’équipe partagées.`,
         question: 'Comment fonctionne la tarification ?',
       },
       {
@@ -141,7 +141,7 @@ export const buildFaqCategoriesFr: FaqCategoriesBuilder = (t) => ({
         question: 'Existe-t-il une offre gratuite ?',
       },
       {
-        answer: `Une image FLUX.3 coûte de ${t.imageMinCredits} à ${t.imageMaxCredits} crédits en 1K à 2K, un reel de 8 secondes 600 crédits (6,00 $), une voix off 17 crédits par minute et un article 25 crédits. Les autres modèles sont tarifés par modèle. Chaque tâche affiche son prix avant son lancement, et vous pouvez recharger le montant de votre choix à partir de ${t.paygMinPurchase}.`,
+        answer: `Une image FLUX.3 coûte de ${t.imageMinCredits} à ${t.imageMaxCredits} crédits en 1K à 2K, un reel de 8 secondes 600 crédits (6,00 $), une voix off 17 crédits par minute et un article 25 crédits. Les autres modèles sont tarifés par modèle au prix du fournisseur plus ${t.generationMarkup} %. Chaque tâche affiche son prix avant son lancement, et vous pouvez recharger le montant de votre choix à partir de ${t.paygMinPurchase}.`,
         question: 'Combien coûte une production ?',
       },
       {

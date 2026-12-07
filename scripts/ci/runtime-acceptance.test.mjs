@@ -6801,7 +6801,7 @@ test('actual execution returns its persisted failure outcome after an expired wo
 test('learning fixture inventory freezes canonical persisted target execution state source', () => {
   assert.equal(
     LEARNING_SOURCE_CONTRACT.sourceInputs[0].sha256,
-    '0ff85d3d027fb17bfa08784114f2b8ae98b6ced449bee9447ef314a4818e2492',
+    '70db5c216e34a231c4fbd21f86d46b720e002c14bfd7a80021d416b56ef5c88a',
   );
 });
 

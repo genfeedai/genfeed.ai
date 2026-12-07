@@ -57,7 +57,7 @@ function AgentWorkspaceLayoutClientContent({
     [rawPathname],
   );
   const { replace } = useRouter();
-  const { brandId, brands, organizationId } = useBrand();
+  const { brandId, brands, isBrandScopeResolved, organizationId } = useBrand();
   const { activeHref, orgSlug } = useOrgUrl();
   const searchParams = useSearchParams();
   const { getToken, isLoaded } = useAuthIdentity();
@@ -138,6 +138,7 @@ function AgentWorkspaceLayoutClientContent({
 
     if (
       !effectiveIsLoaded ||
+      !isBrandScopeResolved ||
       isJourneyRoute ||
       !isUnthreadedRoute ||
       !bootstrapKey ||
@@ -216,6 +217,7 @@ function AgentWorkspaceLayoutClientContent({
     desktopTools,
     draftRuntimeKey,
     effectiveIsLoaded,
+    isBrandScopeResolved,
     isLocalToolsResolved,
     isUnthreadedRoute,
     prefillPrompt,

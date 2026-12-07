@@ -204,10 +204,50 @@ const thread = {
   type: 'threads',
 };
 
+/**
+ * A Genfeed Desktop bridge with only what the Agent reads. A thread that runs
+ * on a local CLI cannot send from the browser, so a button that speaks for the
+ * person needs Desktop to be there. Anything else the page asks of the bridge
+ * answers with nothing, and `on…` subscriptions return an unsubscribe function.
+ */
+async function installDesktopBridge(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const tolerant = <T extends object>(known: T): T =>
+      new Proxy(known, {
+        get(target, key) {
+          if (key in target) {
+            return Reflect.get(target, key);
+          }
+          if (typeof key === 'string' && key.startsWith('on')) {
+            return () => () => undefined;
+          }
+          return async () => null;
+        },
+      });
+
+    Object.defineProperty(window, 'genfeedDesktop', {
+      configurable: true,
+      value: tolerant({
+        app: tolerant({
+          getWindowChrome: async () => ({ isFullScreen: false }),
+          detectLocalTools: async () => ({
+            anyDetected: true,
+            claude: true,
+            codex: false,
+            detected: ['claude'],
+            grok: false,
+          }),
+        }),
+      }),
+    });
+  });
+}
+
 async function mockLocalThread(
   page: Page,
   uiActions: unknown[] = [CARD],
 ): Promise<void> {
+  await installDesktopBridge(page);
   await page.route('**/agent/threads**', async (route) => {
     const request = route.request();
     // `/agent/threads` is also a page URL: only API calls are mocked.

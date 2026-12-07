@@ -52,11 +52,32 @@ function missingSlot(identityKey: string, instant: string) {
   };
 }
 
+const BROWSER_TIME_ZONE = 'America/New_York';
+
+/**
+ * Today at the given hour in the browser's time zone (Playwright pins it to
+ * America/New_York). Building the slot in the runner's own zone put it on
+ * tomorrow, and so off the visible week on Sunday nights and early Mondays,
+ * whenever UTC and New York are on different dates.
+ */
+function todayAtBrowserHour(hour: number): Date {
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: BROWSER_TIME_ZONE,
+  }).format(new Date());
+  const guess = new Date(`${today}T${String(hour).padStart(2, '0')}:00:00Z`);
+  const guessHour = Number(
+    new Intl.DateTimeFormat('en-US', {
+      hourCycle: 'h23',
+      hour: 'numeric',
+      timeZone: BROWSER_TIME_ZONE,
+    }).format(guess),
+  );
+  return new Date(guess.getTime() + (hour - guessHour) * 60 * 60 * 1000);
+}
+
 async function mockCadenceCalendar(page: Page): Promise<void> {
-  const firstInstant = new Date();
-  firstInstant.setHours(10, 0, 0, 0);
-  const secondInstant = new Date(firstInstant);
-  secondInstant.setHours(12, 0, 0, 0);
+  const firstInstant = todayAtBrowserHour(10);
+  const secondInstant = todayAtBrowserHour(12);
 
   const slots = [
     missingSlot('ghost-1', firstInstant.toISOString()),

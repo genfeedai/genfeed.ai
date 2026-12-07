@@ -180,7 +180,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         'Sprachaufnahme',
         'Artikel / SEO-Beitrag',
       ],
-      note: 'Die Bildpreise gelten für FLUX.3. Andere Modelle werden je Modell berechnet, und Studio zeigt vor dem Start die genauen Credits an.',
+      note: `Die Bildpreise gelten für FLUX.3. Andere Modelle werden je Modell zum Preis des Anbieters plus ${t.generationMarkupPercent} % berechnet, und Studio zeigt vor dem Start die genauen Credits an.`,
       perMinute: '/Min.',
       title: 'Was Ergebnisse kosten',
     },

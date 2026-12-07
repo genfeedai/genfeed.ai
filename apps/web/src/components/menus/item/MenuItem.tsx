@@ -205,6 +205,7 @@ export default function MenuItem({
       }}
       onMouseLeave={hoverProps.onMouseLeave}
       className={contentClasses}
+      aria-current={isActive ? 'page' : undefined}
       aria-label={accessibleLabel}
     >
       {isHorizontalLayout ? <SidebarRowHighlight isActive={isActive} /> : null}

@@ -3,6 +3,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AgentPage } from '../../pages/agent.page';
+import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 const THREAD_ID = 'thread-review-on-prompt-bar';
@@ -28,11 +29,39 @@ type PendingInput = {
   title: string;
 };
 
+// The prompt bar stays disabled ("Offline") until the agent socket connects:
+// complete only the socket.io handshake.
+async function mockAgentSocketHandshake(page: Page): Promise<void> {
+  await page.addInitScript(() =>
+    Object.assign(window, { __playwright_socket_fixture: true }),
+  );
+  await page.routeWebSocket('**/socket.io/**', (connection) => {
+    connection.send(
+      `0${JSON.stringify({
+        maxPayload: 1000000,
+        pingInterval: 25000,
+        pingTimeout: 20000,
+        sid: 'review-dock-e2e',
+        upgrades: [],
+      })}`,
+    );
+    connection.onMessage((message) => {
+      if (typeof message === 'string' && message.startsWith('40')) {
+        connection.send('40{"sid":"review-dock-e2e"}');
+      }
+      if (message === '2') {
+        connection.send('3');
+      }
+    });
+  });
+}
+
 /** A thread whose last message holds a generation review nothing has acted on. */
 async function mockThread(
   page: Page,
   { pendingInput }: { pendingInput?: PendingInput } = {},
 ): Promise<void> {
+  await mockAgentSocketHandshake(page);
   await page.route('**/agent/credits', (route) =>
     route.fulfill({
       body: JSON.stringify({ balance: 120, modelCosts: {} }),
@@ -141,6 +170,16 @@ async function mockThread(
       status: 200,
     }),
   );
+  // The picker offers only the models the organization turned on.
+  await page.route('**/v1/auth/bootstrap**', (route) => {
+    const bootstrap = buildProtectedAppBootstrapPayload();
+    return route.fulfill({
+      json: {
+        ...bootstrap,
+        settings: { ...bootstrap.settings, enabledModelIds: [MODEL_KEY] },
+      },
+    });
+  });
   await page.route('**/models?**', (route) =>
     route.fulfill({
       body: JSON.stringify(

@@ -4,6 +4,7 @@ import type {
   CreateBatchHookRemixDto,
   CreateHookRemixDto,
 } from '@api/endpoints/v1/hook-remix/dto/create-hook-remix.dto';
+import { assertHookRemixSourceUrl } from '@api/endpoints/v1/hook-remix/hook-remix-source-url.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   FILES_REQUEST_TIMEOUT_MS,
@@ -15,7 +16,11 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+} from '@nestjs/common';
 
 @Traced()
 @Injectable()
@@ -44,6 +49,8 @@ export class HookRemixService {
     userId: string,
     organizationId: string,
   ) {
+    assertHookRemixSourceUrl(dto.youtubeUrl);
+
     this.loggerService.log('Creating hook remix', {
       brandId: dto.brandId,
       service: this.serviceName,
@@ -91,6 +98,17 @@ export class HookRemixService {
         { logger: this.loggerService, operation: 'createHookRemix' },
       );
 
+      // The files service answers 200 with `success: false` when the remix
+      // itself failed. Throwing makes the credits interceptor give the hold
+      // back instead of settling it for a remix that produced nothing.
+      if (response.data?.success === false) {
+        throw new BadGatewayException(
+          typeof response.data.error === 'string'
+            ? response.data.error
+            : 'Hook remix failed',
+        );
+      }
+
       return {
         hookDurationSeconds: hookDuration,
         jobId: response.data.jobId || jobId,
@@ -112,6 +130,8 @@ export class HookRemixService {
     userId: string,
     organizationId: string,
   ) {
+    dto.youtubeUrls.forEach(assertHookRemixSourceUrl);
+
     this.loggerService.log('Creating batch hook remix', {
       brandId: dto.brandId,
       count: dto.youtubeUrls.length,
@@ -166,6 +186,20 @@ export class HookRemixService {
             { logger: this.loggerService, operation: 'createBatchHookRemix' },
           );
 
+          // The files service answers 200 with `success: false` when the
+          // remix itself failed, so only a clean answer counts as queued.
+          if (response.data?.success === false) {
+            return {
+              error:
+                typeof response.data.error === 'string'
+                  ? response.data.error
+                  : 'Hook remix failed',
+              jobId,
+              status: 'failed' as const,
+              youtubeUrl,
+            };
+          }
+
           return {
             jobId: response.data.jobId || jobId,
             status: 'queued' as const,
@@ -196,7 +230,7 @@ export class HookRemixService {
     };
   }
 
-  async getJob(jobId: string) {
+  async getJob(jobId: string, organizationId: string) {
     try {
       const response = await sendFilesRequest(
         () =>
@@ -213,6 +247,14 @@ export class HookRemixService {
           retryPolicy: FilesRetryPolicy.IDEMPOTENT,
         },
       );
+
+      // The files service looks a job up by id alone, so the job's own
+      // organization decides who may read it. A job with no organization is
+      // refused too, and both answers match a job that does not exist.
+      if (response.data?.data?.organizationId !== organizationId) {
+        throw new NotFoundException('Hook remix job');
+      }
+
       return response.data;
     } catch (error: unknown) {
       this.loggerService.error(

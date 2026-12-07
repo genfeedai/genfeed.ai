@@ -533,7 +533,7 @@ export function buildLlmsFull(
   s.push('## Pricing');
   s.push('');
   s.push(
-    `Genfeed Cloud has no free tier: you try it on your brand during onboarding, and publishing starts with your first payment, a plan or a credit pack. Credits buy the output you generate (1 credit = $0.01 at the pay-as-you-go rate). Subscriptions include monthly credits at a ${PLAN_COPY.scale.creditRateAdvantage} better rate, higher API limits, and unlimited team seats. API access is included on every plan. Brands and connected channels are unlimited. ${PLAN_COPY.payg.name} includes one organization; ${PLAN_COPY.scale.name} adds multi-organization workflows. ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice} with unlimited seats and a shared pool of ${PLAN_COPY.scale.includedCredits}. ${PLAN_COPY.enterprise.name} is custom.`,
+    `Genfeed Cloud has no free tier: you try it on your brand during onboarding, and publishing starts with your first payment, a plan or a credit pack. Credits buy the output you generate (1 credit = $0.01 at the pay-as-you-go rate). Subscriptions include a monthly credit allowance, higher API limits, and unlimited team seats. API access is included on every plan. Brands and connected channels are unlimited. ${PLAN_COPY.payg.name} includes one organization; ${PLAN_COPY.scale.name} adds multi-organization workflows. ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice} with unlimited seats and a shared pool of ${PLAN_COPY.scale.includedCredits}. ${PLAN_COPY.enterprise.name} is custom.`,
   );
   s.push('');
 

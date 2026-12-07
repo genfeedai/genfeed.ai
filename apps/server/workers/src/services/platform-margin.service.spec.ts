@@ -42,7 +42,7 @@ describe('PlatformMarginService', () => {
     expect(getRuntimeMarginMultiplier()).toBe(1.4);
   });
 
-  it('falls back to 3.33 when no row exists yet', async () => {
+  it('falls back to the default when no row exists yet', async () => {
     findUnique.mockResolvedValue(null);
 
     await expect(service.hydrate()).resolves.toBe(
@@ -53,7 +53,7 @@ describe('PlatformMarginService', () => {
     );
   });
 
-  it('falls back to 3.33 and warns when the read throws', async () => {
+  it('falls back to the default and warns when the read throws', async () => {
     findUnique.mockRejectedValue(new Error('db down'));
 
     await expect(service.hydrate()).resolves.toBe(

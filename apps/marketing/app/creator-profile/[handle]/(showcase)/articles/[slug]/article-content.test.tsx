@@ -54,6 +54,23 @@ describe('ArticleContent', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Copied');
   });
 
+  it('leaves out the guide bar when the page is not a guide', () => {
+    render(
+      <ArticleContent
+        applyHref="https://app.genfeed.ai/agent/new?prompt=Apply"
+        hasGuideBar={false}
+        sanitizedHtml="<p>Just a post.</p>"
+        slug="a-post"
+      />,
+    );
+
+    expect(
+      screen.queryByRole('link', { name: /apply this guide/i }),
+    ).toBeNull();
+    expect(screen.queryByText('Explore this article')).toBeNull();
+    expect(screen.getByText('Just a post.')).toBeTruthy();
+  });
+
   it('does not announce Copied after a handled clipboard failure', async () => {
     copyToClipboard.mockResolvedValue(false);
     render(

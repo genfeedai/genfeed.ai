@@ -1,7 +1,9 @@
 import { agentClients } from '@data/agent-clients.data';
 import {
+  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   FREE_API_RATE_LIMIT,
   IMAGE_CREDIT_COSTS,
+  multiplierToMarkupPercent,
   PLAN_COPY,
 } from '@genfeedai/pricing';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
@@ -86,7 +88,7 @@ export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
     category: 'Pricing',
     questions: [
       {
-        answer: `Credits buy output: 1 credit is one cent at the pay-as-you-go rate. You try Genfeed on your brand during onboarding, and publishing starts with your first payment. Subscriptions include monthly credits at a ${PLAN_COPY.scale.creditRateAdvantage} better rate, higher API limits, and shared team seats.`,
+        answer: `Credits buy output: 1 credit is one cent at the pay-as-you-go rate. You try Genfeed on your brand during onboarding, and publishing starts with your first payment. Subscriptions include a monthly credit allowance, higher API limits, and shared team seats.`,
         question: 'How does pricing work?',
       },
       {
@@ -102,7 +104,7 @@ export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
         question: 'Is there a free option?',
       },
       {
-        answer: `A FLUX.3 image is ${IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} to ${IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits} credits at 1K to 2K, an 8-second reel is 600 credits ($6.00), a voiceover is 17 credits per minute, and an article is 25 credits. Other models are priced per model. Every job shows its price before you run it, and you can top up any amount from $10.`,
+        answer: `A FLUX.3 image is ${IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} to ${IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits} credits at 1K to 2K, an 8-second reel is 600 credits ($6.00), a voiceover is 17 credits per minute, and an article is 25 credits. Other models are priced per model at the provider's price plus ${multiplierToMarkupPercent(DEFAULT_GENERATION_MARGIN_MULTIPLIER)}%. Every job shows its price before you run it, and you can top up any amount from $10.`,
         question: 'What does output cost?',
       },
       {
@@ -144,7 +146,7 @@ export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
     category: 'Features & Access',
     questions: [
       {
-        answer: `${PLAN_COPY.payg.name} includes one personal organization, unlimited brand kits, unlimited connected channels, auto-routed premium models, and multi-platform publishing, with no monthly fee. ${PLAN_COPY.scale.name} adds ${PLAN_COPY.scale.includedCredits} monthly at a better rate and higher API limits.`,
+        answer: `${PLAN_COPY.payg.name} includes one personal organization, unlimited brand kits, unlimited connected channels, auto-routed premium models, and multi-platform publishing, with no monthly fee. ${PLAN_COPY.scale.name} adds ${PLAN_COPY.scale.includedCredits} a month and higher API limits.`,
         question: `What's included in the ${PLAN_COPY.payg.name} plan?`,
       },
       {
