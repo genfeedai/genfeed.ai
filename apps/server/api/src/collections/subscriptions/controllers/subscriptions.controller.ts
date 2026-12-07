@@ -21,7 +21,7 @@ import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenan
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import type {
   JsonApiCollectionResponse,
   OrganizationBillingResponse,
@@ -141,6 +141,7 @@ export class SubscriptionsController {
   }
 
   @Patch('current')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseFilters(SubscriptionBillingExceptionFilter)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -179,6 +180,7 @@ export class SubscriptionsController {
   }
 
   @Post('current/preview')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseFilters(SubscriptionBillingExceptionFilter)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
