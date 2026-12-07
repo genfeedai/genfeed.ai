@@ -25,7 +25,6 @@ import {
 import { installWideEventJobInstrumentation } from '@libs/jobs/wide-event-jobs';
 import { LoggerService } from '@libs/logger/logger.service';
 import { resolveServiceIdentity } from '@libs/logger/wide-event/wide-event.trace';
-import { restrictSharpLoaders } from '@libs/media/safe-sharp.util';
 import { HttpStatus } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -33,8 +32,6 @@ import type { NextFunction, Request, Response } from 'express';
 import express from 'express';
 
 async function main() {
-  restrictSharpLoaders();
-
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     abortOnError: false,
     logger: ['error'],

@@ -25,8 +25,8 @@ const ALLOWED_LOADERS = [
 
 let loadersRestricted = false;
 
-/** Idempotent. Called at service start and again before every decode. */
-export function restrictSharpLoaders(): void {
+/** Idempotent. Called before every decode by `safeSharp`. */
+function restrictSharpLoaders(): void {
   if (loadersRestricted) {
     return;
   }
