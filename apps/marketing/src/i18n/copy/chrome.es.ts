@@ -4,6 +4,7 @@ export const CHROME_COPY_ES: ChromeCopy = {
   footer: {
     copyright: 'TODOS LOS DERECHOS RESERVADOS.',
     emailAddress: 'Correo electrónico',
+    emailPlaceholder: 'Tu correo',
     links: {
       about: 'Acerca de',
       affiliates: 'Afiliados',

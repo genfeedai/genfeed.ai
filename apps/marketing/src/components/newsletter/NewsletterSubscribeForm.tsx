@@ -1,12 +1,19 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers';
 import type { NewsletterSubscribeFormProps } from '@props/content/newsletter.props';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
+import {
+  InputGroup,
+  inputGroupButtonClassName,
+} from '@ui/primitives/input-group';
 import { Text } from '@ui/typography/text';
 import { useChromeCopy } from '@website-src/i18n/locale-context';
+import { ArrowRight, Check, Mail } from 'lucide-react';
+import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import { loadPublicService } from '../../api/load-public-service';
 
@@ -24,7 +31,9 @@ export default function NewsletterSubscribeForm({
   brandId,
   className,
   description,
-  isStacked = false,
+  isFooter = false,
+  pastIssuesHref,
+  pastIssuesLabel,
   source,
   sourceRef,
   title,
@@ -62,10 +71,19 @@ export default function NewsletterSubscribeForm({
     }
   }
 
+  const isValid = EMAIL_PATTERN.test(email.trim());
+
   return (
     <div className={className}>
       {title ? (
-        <Text as="h3" className="mb-1 text-sm font-semibold text-foreground">
+        <Text
+          as="h3"
+          className={cn(
+            'mb-2 flex items-center gap-2 font-semibold text-foreground',
+            isFooter ? 'text-xs' : 'text-sm',
+          )}
+        >
+          {isFooter ? <Mail className="size-4" /> : null}
           {title}
         </Text>
       ) : null}
@@ -75,47 +93,71 @@ export default function NewsletterSubscribeForm({
         </Text>
       ) : null}
       {state === 'sent' ? (
-        <Text as="p" className="text-sm text-foreground" role="status">
+        <Text
+          as="p"
+          className="flex min-h-12 items-center gap-2 text-sm text-foreground sm:min-h-10"
+          role="status"
+        >
+          <Check className="size-4 shrink-0 text-success" />
           {copy.subscribeSent}
         </Text>
       ) : (
         <Form
           aria-label={copy.subscribeByEmail}
-          className={
-            isStacked
-              ? 'flex flex-col gap-2'
-              : 'flex flex-col gap-2 sm:flex-row'
-          }
           spacing="none"
           onSubmit={(event) => void handleSubmit(event)}
         >
-          <Input
-            aria-label={copy.emailAddress}
-            autoComplete="email"
-            maxLength={254}
-            placeholder="you@example.com"
-            required
-            type="email"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              if (state === 'error') setState('idle');
-            }}
-          />
-          <Button
-            isDisabled={!EMAIL_PATTERN.test(email.trim())}
-            isLoading={state === 'sending'}
-            label={copy.subscribe}
-            size={ButtonSize.SM}
-            type="submit"
-            variant={ButtonVariant.DEFAULT}
-          />
+          {/* One field with the submit arrow inside it, so Enter and the arrow
+              do the same thing. 48px tall on phones (a 44px+ button inside the border), 40px from `sm`. */}
+          <InputGroup
+            className={cn(
+              'h-12 sm:h-10',
+              state === 'error'
+                ? 'border-destructive'
+                : 'focus-within:border-foreground/50',
+            )}
+          >
+            <Input
+              aria-label={copy.emailAddress}
+              autoComplete="email"
+              className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-2.5 text-base shadow-none focus-visible:border-0 focus-visible:ring-0 sm:text-sm"
+              hasError={state === 'error'}
+              maxLength={254}
+              placeholder={copy.emailPlaceholder}
+              required
+              type="email"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (state === 'error') setState('idle');
+              }}
+            />
+            <Button
+              ariaLabel={copy.subscribe}
+              className={cn(inputGroupButtonClassName, 'h-full w-11 sm:w-9')}
+              icon={<ArrowRight className="size-4" />}
+              isDisabled={!isValid}
+              isLoading={state === 'sending'}
+              size={ButtonSize.ICON}
+              type="submit"
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            />
+          </InputGroup>
         </Form>
       )}
       {state === 'error' ? (
         <Text as="p" className="mt-2 text-sm text-destructive" role="alert">
           {copy.subscribeError}
         </Text>
+      ) : null}
+      {pastIssuesHref && pastIssuesLabel ? (
+        <Link
+          className="mt-2 inline-flex min-h-10 items-center text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground sm:mt-3 sm:min-h-0"
+          href={pastIssuesHref}
+        >
+          {pastIssuesLabel}
+        </Link>
       ) : null}
     </div>
   );

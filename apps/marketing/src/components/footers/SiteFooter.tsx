@@ -16,7 +16,6 @@ import {
   type MarketingLocale,
 } from '@website-src/i18n/locale-codes';
 import { localizeHref } from '@website-src/i18n/locale-pages';
-import { Mail } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import PrivacyChoicesButton from './PrivacyChoicesButton';
@@ -167,22 +166,15 @@ export default function SiteFooter({
 
             {showNewsletter && (
               <div>
-                <h3 className="mb-4 flex items-center gap-2 text-xs font-semibold text-foreground">
-                  <Mail className="size-4" />
-                  {copy.newsletter}
-                </h3>
                 <NewsletterSubscribeForm
                   brandHandle={GENFEED_BRAND_HANDLE}
                   description={copy.newsletterDescription}
-                  isStacked
+                  isFooter
+                  pastIssuesHref={localizeHref('/newsletter', locale)}
+                  pastIssuesLabel={copy.pastIssues}
                   source="footer"
+                  title={copy.newsletter}
                 />
-                <Link
-                  href={localizeHref('/newsletter', locale)}
-                  className="mt-3 inline-flex text-sm text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
-                >
-                  {copy.pastIssues}
-                </Link>
               </div>
             )}
           </div>
