@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import NewsletterSubscribeForm from '@web-components/newsletter/NewsletterSubscribeForm';
+import { getChromeCopy } from '@website-src/i18n/copy/chrome';
+import { MarketingLocaleProvider } from '@website-src/i18n/locale-context';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const subscribeToNewsletter = vi.fn();
@@ -88,5 +90,72 @@ describe('NewsletterSubscribeForm', () => {
     expect(
       screen.getByRole('textbox', { name: 'Email address' }),
     ).toBeInTheDocument();
+  });
+
+  it('keeps the submit arrow inside the field and has no separate Subscribe button', () => {
+    render(<NewsletterSubscribeForm brandId="brand-1" source="profile" />);
+
+    const group = screen.getByRole('group');
+    expect(group).toContainElement(
+      screen.getByRole('textbox', { name: 'Email address' }),
+    );
+    expect(group).toContainElement(
+      screen.getByRole('button', { name: 'Subscribe' }),
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByText('Subscribe')).not.toBeInTheDocument();
+  });
+
+  it('subscribes when the form is submitted with Enter', async () => {
+    render(<NewsletterSubscribeForm brandId="brand-1" source="profile" />);
+
+    typeEmail('reader@example.com');
+    fireEvent.submit(screen.getByRole('form', { name: 'Subscribe by email' }));
+
+    expect(
+      await screen.findByText(
+        'Check your inbox and confirm to finish subscribing.',
+      ),
+    ).toBeInTheDocument();
+    expect(subscribeToNewsletter).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not submit an address that is not an email', () => {
+    render(<NewsletterSubscribeForm brandId="brand-1" source="profile" />);
+
+    typeEmail('reader@');
+    fireEvent.submit(screen.getByRole('form', { name: 'Subscribe by email' }));
+
+    expect(subscribeToNewsletter).not.toHaveBeenCalled();
+  });
+
+  it('shows the Past issues link under the field when given one', () => {
+    render(
+      <NewsletterSubscribeForm
+        brandId="brand-1"
+        pastIssuesHref="/newsletter"
+        pastIssuesLabel="Past issues"
+        source="footer"
+        title="Newsletter"
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Newsletter' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Past issues' })).toHaveAttribute(
+      'href',
+      '/newsletter',
+    );
+  });
+
+  it('words the field and the arrow in the reader’s language', () => {
+    render(
+      <MarketingLocaleProvider chrome={getChromeCopy('fr')} locale="fr">
+        <NewsletterSubscribeForm brandId="brand-1" source="profile" />
+      </MarketingLocaleProvider>,
+    );
+
+    expect(screen.getByPlaceholderText('Votre e-mail')).toBeInTheDocument();
   });
 });
