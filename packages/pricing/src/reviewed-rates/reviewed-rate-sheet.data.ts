@@ -996,7 +996,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://letsfliq.com/models/seedream-5.5',
-    verifiedAt: '2026-12-07T09:00:00.000Z',
+    verifiedAt: '2026-12-07',
   },
   {
     endpoint: 'fal-ai/elevenlabs/music',
