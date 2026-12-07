@@ -15,7 +15,7 @@ export const HOOK_REMIX_CREDITS_PER_VIDEO = 1;
 const MAX_SOURCE_VIDEOS = 50;
 
 /**
- * Prices a hook remix at a flat amount per distinct source video and holds the
+ * Prices a hook remix at a flat amount per source video and holds the
  * whole amount before any download starts. The count comes from the request
  * itself, never from a client-supplied `outputs` value. The credits
  * interceptor settles the hold on success and releases it on failure.
@@ -42,7 +42,7 @@ export class HookRemixCreditsGuard implements CanActivate {
     const admission = {
       ...request,
       body: {},
-      creditsOutputCount: new Set(urls).size,
+      creditsOutputCount: urls.length,
     };
     const result = await this.creditsGuard.admit(admission, {
       amount: HOOK_REMIX_CREDITS_PER_VIDEO,

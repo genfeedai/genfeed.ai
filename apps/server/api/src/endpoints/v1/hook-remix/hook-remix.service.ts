@@ -171,6 +171,20 @@ export class HookRemixService {
             { logger: this.loggerService, operation: 'createBatchHookRemix' },
           );
 
+          // The files service answers 200 with `success: false` when the
+          // remix itself failed, so only a clean answer counts as queued.
+          if (response.data?.success === false) {
+            return {
+              error:
+                typeof response.data.error === 'string'
+                  ? response.data.error
+                  : 'Hook remix failed',
+              jobId,
+              status: 'failed' as const,
+              youtubeUrl,
+            };
+          }
+
           return {
             jobId: response.data.jobId || jobId,
             status: 'queued' as const,
@@ -201,7 +215,7 @@ export class HookRemixService {
     };
   }
 
-  async getJob(jobId: string) {
+  async getJob(jobId: string, organizationId: string) {
     try {
       const response = await sendFilesRequest(
         () =>
@@ -218,6 +232,14 @@ export class HookRemixService {
           retryPolicy: FilesRetryPolicy.IDEMPOTENT,
         },
       );
+
+      // The files service looks a job up by id alone, so the job's own
+      // organization decides who may read it. A job with no organization is
+      // refused too, and both answers match a job that does not exist.
+      if (response.data?.data?.organizationId !== organizationId) {
+        throw new NotFoundException('Hook remix job');
+      }
+
       return response.data;
     } catch (error: unknown) {
       this.loggerService.error(

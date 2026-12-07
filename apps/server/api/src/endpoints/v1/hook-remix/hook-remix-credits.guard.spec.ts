@@ -82,7 +82,7 @@ describe('HookRemixCreditsGuard', () => {
     });
   });
 
-  it('holds credits for every distinct batch URL and ignores a client-supplied outputs value', async () => {
+  it('holds credits for every batch URL, repeats included, and ignores a client-supplied outputs value', async () => {
     const { credits, guard } = buildGuard();
     const { context, request } = contextFor({
       outputs: 1,
@@ -97,10 +97,10 @@ describe('HookRemixCreditsGuard', () => {
 
     expect(credits.checkOrganizationCreditsAvailable).toHaveBeenCalledWith(
       'org-1',
-      2 * HOOK_REMIX_CREDITS_PER_VIDEO,
+      3 * HOOK_REMIX_CREDITS_PER_VIDEO,
     );
     expect(request.creditsConfig?.amount).toBe(
-      2 * HOOK_REMIX_CREDITS_PER_VIDEO,
+      3 * HOOK_REMIX_CREDITS_PER_VIDEO,
     );
     expect(request.creditsConfig?.reservationId).toBe('hook-remix-reservation');
   });
