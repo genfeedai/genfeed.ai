@@ -60,10 +60,14 @@ export async function applyRoutedDispatch(
     : undefined;
   context.modelSchemaFamily = routed.schemaFamily ?? undefined;
   if (routed.executionModelKey !== context.model) {
-    const input = mapProviderOfferInput(registration.providerInputSchema, {
-      ...quote.quantities,
-      providerInput: context.compiledDispatch ?? context.providerInput,
-    });
+    const input = mapProviderOfferInput(
+      registration.providerInputSchema,
+      {
+        ...quote.quantities,
+        providerInput: context.compiledDispatch ?? context.providerInput,
+      },
+      { endpoint: registration.endpoint },
+    );
     if (!input)
       throw new ConflictException(
         'Provider input is incompatible with this quote.',
@@ -115,10 +119,11 @@ export function installRoutedFallback(
       const input =
         fallback.executionModelKey === context.model
           ? originalInput
-          : mapProviderOfferInput(registration.providerInputSchema, {
-              ...quote.quantities,
-              providerInput: originalInput,
-            });
+          : mapProviderOfferInput(
+              registration.providerInputSchema,
+              { ...quote.quantities, providerInput: originalInput },
+              { endpoint: registration.endpoint },
+            );
       if (!input) throw error;
       context.routedDispatch = fallback;
       context.routedInput = input;

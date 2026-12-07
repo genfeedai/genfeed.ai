@@ -16,6 +16,10 @@ vi.mock('@api/services/integrations/fal/services/fal.service', () => ({
   FalService: class {},
 }));
 
+vi.mock('@api/services/integrations/fliq/fliq.service', () => ({
+  FliqService: class {},
+}));
+
 vi.mock('@api/services/integrations/higgsfield/higgsfield.service', () => ({
   HiggsFieldService: class {},
 }));
@@ -57,6 +61,7 @@ import { ImageGenerationProviderDispatchService } from '@api/collections/images/
 import { ImageGenerationProviderRegistryService } from '@api/collections/images/services/image-generation-provider-registry.service';
 import { ImagesService } from '@api/collections/images/services/images.service';
 import { FalImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fal-image-generation-provider.adapter';
+import { FliqImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fliq-image-generation-provider.adapter';
 import { HiggsFieldImageGenerationProviderAdapter } from '@api/collections/images/services/providers/higgsfield-image-generation-provider.adapter';
 import { KlingAiImageGenerationProviderAdapter } from '@api/collections/images/services/providers/klingai-image-generation-provider.adapter';
 import { LeonardoImageGenerationProviderAdapter } from '@api/collections/images/services/providers/leonardo-image-generation-provider.adapter';
@@ -85,6 +90,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { ByokService } from '@api/services/byok/byok.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
+import { FliqService } from '@api/services/integrations/fliq/fliq.service';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { KlingAIService } from '@api/services/integrations/klingai/services/klingai.service';
 import { LeonardoAIService } from '@api/services/integrations/leonardoai/services/leonardoai.service';
@@ -272,6 +278,8 @@ describe('ImagesOperationsController', () => {
         // Real service resolved from the mocks below; the controller delegates
         // create() to it, so the DI graph must be able to construct it.
         FalImageGenerationProviderAdapter,
+        FliqImageGenerationProviderAdapter,
+        { provide: FliqService, useValue: { generateImage: vi.fn() } },
         ImageGenerationAdmissionService,
         {
           provide: PersonasService,

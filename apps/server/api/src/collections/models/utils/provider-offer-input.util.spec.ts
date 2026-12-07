@@ -2,6 +2,7 @@ import {
   FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDANCE_MINI_INPUT_SCHEMA,
+  FLIQ_SEEDREAM_INPUT_SCHEMA,
   KIE_KLING_INPUT_SCHEMA,
   KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
   KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
@@ -556,5 +557,62 @@ describe('Fliq Seedance 2.0 offers', () => {
     });
     expect(map(OFFERS[1], { ...TEXT, resolution: '1080p' })).toBeNull();
     expect(map(OFFERS[2], { ...TEXT, resolution: '1080p' })).toBeNull();
+  });
+});
+
+describe('Fliq Seedream 5.5 offer', () => {
+  const ENDPOINT = 'dola-seedream-5-5-261028';
+  const map = (
+    request: Parameters<typeof mapProviderOfferInput>[1],
+    endpoint = ENDPOINT,
+  ) => mapProviderOfferInput(FLIQ_SEEDREAM_INPUT_SCHEMA, request, { endpoint });
+
+  it.each([
+    [2560, 1440, '2736x1536'],
+    [2048, 2048, '2048x2048'],
+    [1440, 2560, '1536x2736'],
+    [2400, 1800, '2368x1776'],
+  ])(
+    'asks for the 2K tier at the ratio of a %sx%s request',
+    (width, height, size) => {
+      expect(map({ height, width })).toEqual({ size });
+    },
+  );
+
+  it('reads the size of a fal image_size and drops the prompt', () => {
+    expect(
+      map({
+        providerInput: {
+          image_size: { height: 1440, width: 2560 },
+          prompt: 'Sunrise',
+        },
+      }),
+    ).toEqual({ size: '2736x1536' });
+  });
+
+  it.each([
+    ['a 1080p size, where fal is cheaper', { height: 1080, width: 1920 }],
+    ['a size over the 2K tier', { height: 2160, width: 3840 }],
+    ['a ratio Fliq does not list', { height: 1250, width: 3000 }],
+    ['no size', {}],
+    [
+      'a reference image',
+      {
+        height: 1440,
+        providerInput: { image_urls: ['https://example.com/a.png'] },
+        width: 2560,
+      },
+    ],
+    ['a seed', { height: 1440, providerInput: { seed: 7 }, width: 2560 }],
+    [
+      'a field the offer does not carry',
+      {
+        height: 1440,
+        providerInput: { enable_safety_checker: true },
+        width: 2560,
+      },
+    ],
+  ])('declines %s', (_label, request) => {
+    expect(map(request)).toBeNull();
   });
 });
