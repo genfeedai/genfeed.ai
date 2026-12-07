@@ -6,6 +6,7 @@ import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrato
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
+import { getToolByName } from '@genfeedai/actions';
 import { AgentGenerationMode } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
@@ -525,6 +526,17 @@ describe('AgentMediaGenerationToolHandler generate', () => {
     expect(first[1].sourceActionId).toMatch(/^idem:[0-9a-f]{40}$/);
     expect(second[1].sourceActionId).toBe(first[1].sourceActionId);
     expect(other[1].sourceActionId).not.toBe(first[1].sourceActionId);
+  });
+
+  it('declares idempotencyKey on the generate tool as an optional bounded string', () => {
+    const tool = getToolByName('generate');
+
+    expect(tool?.parameters.properties.idempotencyKey).toMatchObject({
+      maxLength: 80,
+      minLength: 1,
+      type: 'string',
+    });
+    expect(tool?.parameters.required).not.toContain('idempotencyKey');
   });
 
   it('lets the Agent action id win over a caller idempotencyKey', async () => {
