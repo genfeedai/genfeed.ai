@@ -1,6 +1,7 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { UsersService } from '@api/collections/users/services/users.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { AgentOrchestratorService } from '@api/services/agent-orchestrator/agent-orchestrator.service';
 import { AgentThreadRuntimeController } from '@api/services/agent-threading/controllers/agent-thread-runtime.controller';
 import type { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
@@ -10,11 +11,7 @@ import {
   GenerationEntryChannel,
 } from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import type { LoggerService } from '@libs/logger/logger.service';
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 vi.mock('@api/helpers/utils/error-response/error-response.util', () => ({
   ErrorResponse: {

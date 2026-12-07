@@ -5,7 +5,7 @@ import type { IBetterAuthRateLimitStore } from './better-auth.types';
 
 /** Email sign-in attempts one account takes from every address together. */
 export const ACCOUNT_SIGN_IN_MAX_ATTEMPTS = 10;
-export const ACCOUNT_SIGN_IN_WINDOW_SECONDS = 10 * 60;
+const ACCOUNT_SIGN_IN_WINDOW_SECONDS = 10 * 60;
 const ACCOUNT_SIGN_IN_TTL_SECONDS = 24 * 60 * 60;
 
 /**
