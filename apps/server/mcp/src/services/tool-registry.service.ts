@@ -399,6 +399,7 @@ export class ToolRegistryService implements OnModuleInit {
       if (prepared.kind === 'rejected') return prepared.result;
       args = prepared.args;
 
+      let isConversationConfirmed = false;
       // Publishing is confirmed with the person in the conversation, never queued on
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
       if (requiresMcpAgentConfirmation(name, args)) {
@@ -407,6 +408,7 @@ export class ToolRegistryService implements OnModuleInit {
         }
         const { confirmed: _confirmed, ...confirmedArgs } = args;
         args = confirmedArgs;
+        isConversationConfirmed = true;
       }
 
       if (await requiresMcpToolApproval(this.clientService, name, args)) {
@@ -424,7 +426,14 @@ export class ToolRegistryService implements OnModuleInit {
         return this.pendingResult(approval, args ?? {}, prepared.invalid);
       }
 
-      const done = await this.executeTool(name, args ?? {});
+      // The API only learns of the person's yes through this proof: it clears
+      // the Policy holds that ask for a review, never a hard rule.
+      const toolArgs = args ?? {};
+      const done = isConversationConfirmed
+        ? await this.clientService.runConfirmed(() =>
+            this.executeTool(name, toolArgs),
+          )
+        : await this.executeTool(name, toolArgs);
       return withOmittedReleases(done, prepared.invalid);
     } catch (error: unknown) {
       // A failure the classifier names (publishing held, rate limited, bad

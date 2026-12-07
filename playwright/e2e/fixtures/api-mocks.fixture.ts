@@ -5016,7 +5016,16 @@ export async function mockPostPublishing(
   const { delay = 0, post } = options;
   const postId = post ? String(post.id) : null;
   const groupId = postId ? `mock-release-${postId}` : null;
-  const state: { scheduledAt: string | null; status: string } = {
+  const state: {
+    executionState: string | null;
+    scheduledAt: string | null;
+    status: string;
+  } = {
+    // A post a publish hold paused stays `draft` with a paused target until a
+    // member resumes its release.
+    executionState: post
+      ? ((post.targetExecutionState as string | undefined) ?? null)
+      : null,
     scheduledAt: post ? ((post.scheduledDate as string | null) ?? null) : null,
     status: post ? toReleaseStatus(post.status) : 'draft',
   };
@@ -5096,6 +5105,44 @@ export async function mockPostPublishing(
     });
   });
 
+  // `ReleaseGroupsService.resume` (`PATCH /post-groups/:groupId`, body
+  // `{ action: 'resume' }`): a member's yes in the app, which moves a paused
+  // target back to scheduled.
+  await routeApiPattern(page, '/post-groups/*', async (route) => {
+    const body =
+      route.request().method() === 'PATCH'
+        ? (route.request().postDataJSON() as { action?: string } | undefined)
+        : undefined;
+    if (body?.action !== 'resume') {
+      await route.fallback();
+      return;
+    }
+    state.status = 'scheduled';
+    state.executionState = 'scheduled';
+    const requestedGroupId =
+      new URL(route.request().url()).pathname.split('/').at(-1) ||
+      groupId ||
+      'mock-release-group';
+    const source = post ?? { id: postId ?? 'mock-post-id', status: 'draft' };
+    const target = buildChannelTargetResource(source, requestedGroupId, {
+      id: postId ?? String(source.id),
+      ...state,
+    });
+    const attributes = buildReleaseGroupAttributes(
+      source,
+      requestedGroupId,
+      [target],
+      { scheduledAt: null, status: state.status },
+    );
+    await route.fulfill({
+      body: JSON.stringify(
+        buildReleaseGroupDocument(requestedGroupId, attributes, [target]),
+      ),
+      contentType: 'application/json',
+      status: 200,
+    });
+  });
+
   if (post && postId) {
     await routeApiPattern(page, `/posts/${postId}`, async (route) => {
       if (route.request().method() !== 'GET') {
@@ -5107,6 +5154,9 @@ export async function mockPostPublishing(
       }
       const payload = buildPostAttributes({
         ...post,
+        ...(state.executionState
+          ? { targetExecutionState: state.executionState }
+          : {}),
         scheduledDate: state.scheduledAt,
         // Target execution state -> PostStatus (`published` is `public`).
         status: state.status === 'published' ? PostStatus.PUBLIC : state.status,

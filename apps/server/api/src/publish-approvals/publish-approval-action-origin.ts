@@ -58,6 +58,21 @@ export function isPolicyBoundApprovalOrigin(
   return origin === ActionOrigin.WORKFLOW || origin === ActionOrigin.MCP;
 }
 
+/** Whether this request is an MCP publish the person confirmed in the conversation. */
+export function isConfirmedInConversation(): boolean {
+  return getActionOriginContext().isConfirmedInConversation === true;
+}
+
+/** Whether an approval was minted by an MCP publish the person confirmed. */
+export function readProvenanceConfirmed(provenance: unknown): boolean {
+  return (
+    provenance !== null &&
+    typeof provenance === 'object' &&
+    !Array.isArray(provenance) &&
+    (provenance as Record<string, unknown>).isConfirmedInConversation === true
+  );
+}
+
 export function restoreApprovalProvenance(
   provenance: Record<string, unknown>,
   actorUserId: string,
@@ -69,6 +84,9 @@ export function restoreApprovalProvenance(
         : actorUserId,
     ...(typeof provenance.apiKeyId === 'string'
       ? { apiKeyId: provenance.apiKeyId }
+      : {}),
+    ...(provenance.isConfirmedInConversation === true
+      ? { isConfirmedInConversation: true }
       : {}),
     origin: normalizeActionOrigin(provenance.origin),
   });

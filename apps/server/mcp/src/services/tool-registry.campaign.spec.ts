@@ -13,6 +13,7 @@ async function setup() {
       assetIds: ['asset-1'],
     }),
     isApprovalRequired: vi.fn().mockResolvedValue(true),
+    runConfirmed: vi.fn(async (work: () => Promise<unknown>) => work()),
     createApproval: vi
       .fn()
       .mockImplementation(

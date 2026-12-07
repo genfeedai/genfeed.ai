@@ -48,6 +48,7 @@ describe('usePostDetailActions', () => {
   const mockEnsureFromPost = vi.fn();
   const mockScheduleTarget = vi.fn();
   const mockPublishNow = vi.fn();
+  const mockResume = vi.fn();
   const mockPublishViaTikTokApp = vi.fn();
   const mockGetReleaseGroupsService = vi.fn();
   const mockNotificationsService = {
@@ -113,11 +114,13 @@ describe('usePostDetailActions', () => {
     mockEnsureFromPost.mockResolvedValue({ id: 'group-1' });
     mockScheduleTarget.mockResolvedValue({ id: 'group-1' });
     mockPublishNow.mockResolvedValue({ id: 'group-1' });
+    mockResume.mockResolvedValue({ id: 'group-1' });
     mockPublishViaTikTokApp.mockResolvedValue({ id: 'group-1' });
     mockGetReleaseGroupsService.mockResolvedValue({
       ensureFromPost: mockEnsureFromPost,
       publishTargetNow: mockPublishNow,
       publishTargetViaTikTokApp: mockPublishViaTikTokApp,
+      resume: mockResume,
       scheduleTarget: mockScheduleTarget,
     });
   });
@@ -231,6 +234,36 @@ describe('usePostDetailActions', () => {
       expect(mockNotificationsService.success).toHaveBeenCalledWith(
         'Publishing now',
       );
+    });
+
+    it('approves a held post by resuming its release, as the member in the app', async () => {
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
+
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+
+      expect(mockEnsureFromPost).toHaveBeenCalledWith('post-1');
+      expect(mockResume).toHaveBeenCalledWith('group-1');
+      expect(mockPublishNow).not.toHaveBeenCalled();
+      expect(mockFetchPost).toHaveBeenCalledWith();
+      expect(mockNotificationsService.success).toHaveBeenCalledWith(
+        'Post approved',
+      );
+    });
+
+    it('says so, and clears the saving state, when the approval fails', async () => {
+      mockResume.mockRejectedValue(new Error('held again'));
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
+
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+
+      expect(mockNotificationsService.error).toHaveBeenCalledWith(
+        'Failed to approve this post',
+      );
+      expect(mockSetIsSavingSchedule).toHaveBeenLastCalledWith(false);
     });
 
     it('retries a failed post through the retry endpoint, not the release schedule', async () => {

@@ -7,6 +7,7 @@ import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-re
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { AgentAutonomyMode, AgentPublishDecision } from '@genfeedai/contracts';
 import { evaluateAgentPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
+import { withoutConversationClearedViolations } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import type { IBrandPolicyViolation } from '@genfeedai/contracts/interfaces';
 import {
   BrandOsRevisionStatus,
@@ -116,6 +117,7 @@ async function evaluatePolicyHold(
   policy: HoldPolicy,
   facts: BrandPolicyDraftFacts,
   transaction?: Prisma.TransactionClient,
+  isConfirmedInConversation = false,
 ): Promise<BrandedPublishHold | null> {
   const brandPolicy = await policy.buildEvaluation(
     facts,
@@ -128,13 +130,17 @@ async function evaluatePolicyHold(
     brandPolicy,
     channelAllowsAutoPublish: true,
   });
-  return result.decision === AgentPublishDecision.DENIED
-    ? {
-        brandId: facts.brandId,
-        reason: 'policy_violation',
-        violations: result.policyViolations ?? [],
-      }
-    : null;
+  if (result.decision !== AgentPublishDecision.DENIED) return null;
+  const violations = result.policyViolations ?? [];
+  // The person confirmed this publish in the conversation: that is the review
+  // the soft rules ask for. Any hard rule among the violations still holds it.
+  if (
+    isConfirmedInConversation &&
+    violations.length > 0 &&
+    withoutConversationClearedViolations(violations).length === 0
+  )
+    return null;
+  return { brandId: facts.brandId, reason: 'policy_violation', violations };
 }
 
 /**
@@ -237,6 +243,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
     organizationId: string,
     postId: string,
     transaction?: Prisma.TransactionClient,
+    isConfirmedInConversation = false,
   ): Promise<BrandedPublishHold | null> {
     const facts = await this.policy.describePost(
       organizationId,
@@ -244,7 +251,12 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       transaction,
     );
     if (!facts) return null;
-    let hold = await evaluatePolicyHold(this.policy, facts, transaction);
+    let hold = await evaluatePolicyHold(
+      this.policy,
+      facts,
+      transaction,
+      isConfirmedInConversation,
+    );
     // Outside a transaction the post is already scheduled, so the caps are
     // counted again behind any publish that is still writing its own post
     // under the brand lock (#7458). A transaction takes the lock itself.
@@ -252,7 +264,14 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       hold = await this.policy.withPostCapLock(
         { brandId: facts.brandId, organizationId },
         async (isLocked) =>
-          isLocked ? evaluatePolicyHold(this.policy, facts) : null,
+          isLocked
+            ? evaluatePolicyHold(
+                this.policy,
+                facts,
+                undefined,
+                isConfirmedInConversation,
+              )
+            : null,
       );
     await this.policy.recordViolations(
       organizationId,
@@ -300,6 +319,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
     postId: string;
     isHumanApproval: boolean;
     isPolicyBound: boolean;
+    isConfirmedInConversation?: boolean;
     transaction?: Prisma.TransactionClient;
   }): Promise<void> {
     if (input.isHumanApproval) return;
@@ -310,6 +330,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
             input.organizationId,
             input.postId,
             input.transaction,
+            input.isConfirmedInConversation === true,
           )
         : null);
     if (hold) throw new BrandedPublishHoldException(hold);

@@ -457,6 +457,87 @@ describe('BrandedPublishHoldService', () => {
       expect(transactional.withPostCapLock).not.toHaveBeenCalled();
     });
 
+    it('lets a video through once the person confirmed the MCP publish in the conversation', async () => {
+      const policy = makePolicy({ format: 'video' });
+      const { service } = makeService({ policy });
+
+      await expect(
+        service.assertPostPublishable({
+          ...scope,
+          isConfirmedInConversation: true,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        }),
+      ).resolves.toBeUndefined();
+      expect(policy.recordViolations).toHaveBeenCalledWith(
+        'org-1',
+        'post-1',
+        [],
+        undefined,
+      );
+    });
+
+    it('lets a guardrail finding through once the person confirmed the publish', async () => {
+      const policy = makePolicy({
+        judgeViolations: [
+          {
+            detail: 'Do not sound like: generic AI SaaS landing page copy.',
+            rule: 'guardrail',
+          },
+        ],
+      });
+      const { service } = makeService({ policy });
+
+      await expect(
+        service.assertPostPublishable({
+          ...scope,
+          isConfirmedInConversation: true,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('still holds a hard rule the person confirmed past, and keeps every violation', async () => {
+      const policy = makePolicy({
+        format: 'video',
+        judgeViolations: [
+          { detail: 'Mentions a banned topic.', rule: 'banned_topic' },
+        ],
+      });
+      const { service } = makeService({ policy });
+
+      const error = await service
+        .assertPostPublishable({
+          ...scope,
+          isConfirmedInConversation: true,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(BrandedPublishHoldException);
+      expect(
+        (error as BrandedPublishHoldException).violations.map(
+          (violation) => violation.rule,
+        ),
+      ).toEqual(['video_always_reviewed', 'banned_topic']);
+    });
+
+    it('holds the same video when nobody confirmed it', async () => {
+      const policy = makePolicy({ format: 'video' });
+      const { service } = makeService({ policy });
+
+      await expect(
+        service.assertPostPublishable({
+          ...scope,
+          isConfirmedInConversation: false,
+          isHumanApproval: false,
+          isPolicyBound: true,
+        }),
+      ).rejects.toBeInstanceOf(BrandedPublishHoldException);
+    });
+
     it('does not read the Policy for a human approval or an unbound origin', async () => {
       const policy = makePolicy({ format: 'video' });
       const { service } = makeService({ policy });

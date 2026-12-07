@@ -51,6 +51,30 @@ export const brandPolicyRuleValues = [
   'policy_judge_unavailable',
 ] as const;
 
+/**
+ * Rules that only ask for a person to look at the post before it publishes,
+ * or that rest on the judge's reading of a brand guardrail. A person who
+ * confirms the publish in the conversation has done that review, so it clears
+ * them. The hard rules (banned text, caps, quiet hours, quality score, required
+ * checks, an unavailable check) stay held whoever confirms.
+ */
+export const conversationClearablePolicyRules: readonly IBrandPolicyViolation['rule'][] =
+  [
+    'platform_requires_review',
+    'format_requires_review',
+    'video_always_reviewed',
+    'guardrail',
+  ];
+
+/** Violations a conversation confirmation does not clear. */
+export function withoutConversationClearedViolations(
+  violations: readonly IBrandPolicyViolation[],
+): IBrandPolicyViolation[] {
+  return violations.filter(
+    (violation) => !conversationClearablePolicyRules.includes(violation.rule),
+  );
+}
+
 /** Checks the brand-validation receipt settles; the judge owns `moderation`. */
 const RECEIPT_CHECKS: readonly BrandPublishRequiredCheck[] = [
   'brand_validation',

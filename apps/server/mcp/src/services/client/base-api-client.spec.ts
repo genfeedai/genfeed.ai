@@ -1,4 +1,8 @@
-import { MCP_ACTION_ORIGIN_PROOF_HEADER } from '@genfeedai/contracts';
+import { createHash } from 'node:crypto';
+import {
+  MCP_ACTION_ORIGIN_PROOF_HEADER,
+  MCP_CONFIRMATION_PROOF_HEADER,
+} from '@genfeedai/contracts';
 import {
   UNATTRIBUTED_FORWARDED_HEADER,
   UNATTRIBUTED_FORWARDED_VALUE,
@@ -78,6 +82,51 @@ describe('BaseApiClient MCP origin proof', () => {
     expect(instance.defaults.headers[MCP_ACTION_ORIGIN_PROOF_HEADER]).toBe(
       'Qr4bP6k-qVZGg3vfc9dLxHTynsF-ZfeCH_0bjXWLlaA',
     );
+  });
+});
+
+describe('BaseApiClient confirmation proof', () => {
+  function createClientWithInterceptor() {
+    let intercept:
+      | ((config: { headers: Map<string, string> }) => unknown)
+      | undefined;
+    const instance = {
+      defaults: { headers: {} as Record<string, string> },
+      interceptors: { request: { use: vi.fn((fn) => (intercept = fn)) } },
+    };
+    const client = new BaseApiClient(
+      { error: vi.fn(), warn: vi.fn() } as never,
+      { axiosRef: { create: vi.fn(() => instance) } } as never,
+      {
+        get: vi.fn((key: string) =>
+          key === 'GENFEEDAI_API_KEY' ? 'internal-service-key' : undefined,
+        ),
+      } as never,
+    );
+    const headersFor = () => {
+      const headers = new Map<string, string>();
+      (headers as unknown as { set: Map<string, string>['set'] }).set =
+        headers.set.bind(headers);
+      intercept?.({
+        headers: Object.assign(headers, { set: headers.set.bind(headers) }),
+      });
+      return headers;
+    };
+    return { client, headersFor };
+  }
+
+  it('adds the confirmation proof only inside a confirmed scope', async () => {
+    const { client, headersFor } = createClientWithInterceptor();
+
+    expect(headersFor().has(MCP_CONFIRMATION_PROOF_HEADER)).toBe(false);
+    await client.runConfirmed(async () => {
+      expect(headersFor().get(MCP_CONFIRMATION_PROOF_HEADER)).toBe(
+        createHash('sha256')
+          .update('internal-service-key:confirmed-in-conversation')
+          .digest('base64url'),
+      );
+    });
+    expect(headersFor().has(MCP_CONFIRMATION_PROOF_HEADER)).toBe(false);
   });
 });
 

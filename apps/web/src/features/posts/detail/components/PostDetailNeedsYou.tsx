@@ -19,6 +19,8 @@ import { useEffect, useMemo, useState } from 'react';
 export interface PostDetailNeedsYouProps {
   post: IPost;
   isPublished: boolean;
+  /** Approves a post a publish hold paused; the member's yes is the review. */
+  onApproveHeld?: () => void;
   onPublishNow?: () => void;
   /** Re-arms a failed post; a failed post cannot be published again as new. */
   onRetryPublish?: () => void;
@@ -47,6 +49,7 @@ interface NeedsYouItem {
 export default function PostDetailNeedsYou({
   post,
   isPublished,
+  onApproveHeld,
   onPublishNow,
   onRetryPublish,
   onReviewHref,
@@ -94,6 +97,24 @@ export default function PostDetailNeedsYou({
       });
     }
 
+    const heldRules = (post.policyViolations ?? [])
+      .map((violation) => violation.detail.trim())
+      .filter((detail) => detail.length > 0);
+    // A publish hold pauses the release and records the rules it broke on the
+    // post; the member's approval here is what clears it.
+    if (
+      post.targetExecutionState === TargetExecutionState.PAUSED &&
+      heldRules.length > 0 &&
+      onApproveHeld
+    ) {
+      results.push({
+        action: { label: translate('heldAction'), onClick: onApproveHeld },
+        detail: heldRules.join(' '),
+        id: 'held',
+        message: translate('heldDescription'),
+      });
+    }
+
     if (isPostAwaitingReview(post)) {
       results.push({
         action: { href: onReviewHref, label: translate('pendingReviewAction') },
@@ -119,6 +140,7 @@ export default function PostDetailNeedsYou({
   }, [
     isPublished,
     now,
+    onApproveHeld,
     onPublishNow,
     onRetryPublish,
     onReviewHref,

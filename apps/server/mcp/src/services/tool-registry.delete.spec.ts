@@ -29,6 +29,7 @@ function build(mode: 'standard' | 'claude' = 'standard') {
     }),
     executeAgentTool: vi.fn(),
     isApprovalRequired: vi.fn().mockResolvedValue(true),
+    runConfirmed: vi.fn(async (work: () => Promise<unknown>) => work()),
   };
   const logger = { debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
   const registry = withMergedToolCalls(

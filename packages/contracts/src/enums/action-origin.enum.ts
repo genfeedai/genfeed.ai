@@ -28,11 +28,23 @@ export interface ActionOriginContext {
    * the two services looks exactly like this.
    */
   isMcpOriginProofRejected?: boolean;
+  /**
+   * An MCP publish or schedule call the person confirmed in the conversation
+   * (the adapter sends its confirmation proof only then). It clears the brand
+   * Policy holds that only ask for a person's review, never the hard rules.
+   */
+  isConfirmedInConversation?: boolean;
   origin: ActionOrigin;
 }
 
 /** Server-to-server proof header added only by the MCP adapter. */
 export const MCP_ACTION_ORIGIN_PROOF_HEADER = 'x-genfeed-mcp-origin-proof';
+
+/**
+ * Server-to-server proof header the MCP adapter adds only to a publish or
+ * schedule call the person confirmed in the conversation.
+ */
+export const MCP_CONFIRMATION_PROOF_HEADER = 'x-genfeed-mcp-confirmation-proof';
 
 /** Reserved API-key metadata field populated by trusted issuance paths. */
 export const API_KEY_ACTION_ORIGIN_METADATA_KEY = 'actionOrigin';
