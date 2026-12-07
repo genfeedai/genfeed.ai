@@ -25,6 +25,7 @@ import type {
   ICreateBetterAuthOptions,
 } from './better-auth.types';
 import { isPlatformSuperAdmin } from './better-auth-access.util';
+import { assertAccountSignInAllowed } from './better-auth-account-throttle.util';
 import {
   assertImpersonationTargetHasWorkspace,
   isSuperAdminCaller,
@@ -48,6 +49,7 @@ const BETTER_AUTH_MAGIC_LINK_EXPIRES_IN_SECONDS = 300;
 const SIGN_UP_MAGIC_LINK_INTENT = 'signup';
 const ADMIN_CREATE_USER_PATH = '/admin/create-user';
 const ADMIN_IMPERSONATE_USER_PATH = '/admin/impersonate-user';
+const SIGN_IN_EMAIL_PATH = '/sign-in/email';
 
 type BetterAuthDatabaseHooks = NonNullable<BetterAuthOptions['databaseHooks']>;
 type BetterAuthMagicLinkDependencies = Pick<
@@ -709,11 +711,19 @@ export function applyEmailVerificationPolicy(
  */
 export function buildAuthBeforeHook({
   prisma,
+  rateLimitStore,
   resolveIsEmailVerificationRequired,
-}: Pick<ICreateBetterAuthOptions, 'prisma'> & {
+}: Pick<ICreateBetterAuthOptions, 'prisma' | 'rateLimitStore'> & {
   resolveIsEmailVerificationRequired: () => Promise<boolean>;
 }) {
   return createAuthMiddleware(async (ctx) => {
+    if (ctx.path === SIGN_IN_EMAIL_PATH && rateLimitStore) {
+      await assertAccountSignInAllowed(
+        rateLimitStore,
+        (ctx.body as { email?: unknown } | null)?.email,
+      );
+    }
+
     // A global hook runs before the endpoint's own admin check, so the target
     // is only looked up for a signed-in superadmin. Anyone else falls through
     // to the endpoint's 401 or 403, with no database work and no answer that
@@ -866,6 +876,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     hooks: {
       before: buildAuthBeforeHook({
         prisma,
+        rateLimitStore,
         resolveIsEmailVerificationRequired,
       }),
     },
@@ -874,6 +885,12 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     // Postgres). Omitted when no store is wired so the in-memory default holds.
     rateLimit: {
       enabled: true,
+      // Reset and verification tokens are long random values, but guesses
+      // against them were never limited; they now share the sign-in budget.
+      customRules: {
+        '/reset-password': { max: 5, window: 60 },
+        '/verify-email': { max: 5, window: 60 },
+      },
       ...(rateLimitStore
         ? { customStorage: buildRateLimitStorage(rateLimitStore) }
         : {}),

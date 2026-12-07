@@ -27,6 +27,7 @@ import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generati
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
@@ -138,6 +139,7 @@ export class VideoGenerationExecutionService {
     private readonly webhooksService: WebhooksService,
     private readonly mediaReceipts: MediaGenerationReceiptsService,
     private readonly higgsFieldPollQueueService: HiggsFieldPollQueueService,
+    private readonly voyagerPollQueueService: VoyagerPollQueueService,
   ) {}
 
   async execute(context: VideoGenerationContext): Promise<void> {
@@ -716,6 +718,17 @@ export class VideoGenerationExecutionService {
       generation.provider === 'higgsfield'
     ) {
       await this.higgsFieldPollQueueService.schedule({
+        externalId: generation.externalId,
+        ingredientId,
+        organizationId: context.user.organizationId,
+      });
+      return;
+    }
+    if (
+      generation.completion === 'polling' &&
+      generation.provider === 'voyager'
+    ) {
+      await this.voyagerPollQueueService.schedule({
         externalId: generation.externalId,
         ingredientId,
         organizationId: context.user.organizationId,

@@ -8,6 +8,7 @@ import {
   OAuthExceptionFilter,
   OAuthRegistrationExceptionFilter,
 } from '@api/oauth/filters/oauth-exception.filter';
+import { getDeploymentFromReader } from '@genfeedai/config';
 import type { WorkflowMissingInput } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -41,7 +42,15 @@ export class AllExceptionFilter implements ExceptionFilter {
     this.SENTRY_ENVIRONMENT =
       this.configService.get('SENTRY_ENVIRONMENT') ?? '';
     this.SENTRY_DSN = this.configService.get('SENTRY_DSN') ?? '';
-    this.isProduction = this.configService.get('NODE_ENV') === 'production';
+    // A hosted deployment never returns internal error text, whatever its
+    // NODE_ENV says: a staging or misconfigured hosted API must not show
+    // database queries or stack details to a caller.
+    this.isProduction =
+      this.configService.get('NODE_ENV') === 'production' ||
+      getDeploymentFromReader((key) => {
+        const value: unknown = this.configService.get(key);
+        return typeof value === 'string' ? value : undefined;
+      }) === 'cloud';
   }
 
   public catch(exception: unknown, host: ArgumentsHost) {

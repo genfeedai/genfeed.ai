@@ -2414,7 +2414,7 @@ describe('ScheduledPostDeliveryService', () => {
       const publish = mockPublisherThrowing(
         new PublishError(
           PublishErrorKind.PROVIDER_CREDITS_DEPLETED,
-          'X API credits depleted. Add credits to the X developer account, then retry.',
+          'X API credits depleted or monthly spend cap reached. Add credits or raise the spend cap in the X developer account, then retry.',
         ),
       );
 

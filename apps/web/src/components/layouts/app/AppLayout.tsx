@@ -21,6 +21,7 @@ import {
   useState,
 } from 'react';
 import NavigationProgress from '@/components/shell/NavigationProgress';
+import { ShellPanelToggleProvider } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 import TopbarLeadingControls from '@/components/shell/topbar-leading/TopbarLeadingControls';
 import type { AppLayoutProps } from '@/props/layout/app-layout.props';
 import {
@@ -387,13 +388,17 @@ export default function AppLayout({
     </SidebarNavigationProvider>
   );
 
+  const shellContent = (
+    <ShellPanelToggleProvider>{layoutContent}</ShellPanelToggleProvider>
+  );
+
   return (
     <ErrorBoundary>
       {providers
         ? (cloneElement(providers as ReactElement<{ children: ReactNode }>, {
-            children: layoutContent,
+            children: shellContent,
           }) as ReactElement)
-        : layoutContent}
+        : shellContent}
     </ErrorBoundary>
   );
 }

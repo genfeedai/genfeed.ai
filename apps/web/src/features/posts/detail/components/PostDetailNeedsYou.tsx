@@ -3,6 +3,7 @@
 import {
   ButtonSize,
   ButtonVariant,
+  formatPlatformLabel,
   PostStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -25,7 +26,17 @@ export interface PostDetailNeedsYouProps {
   /** Re-arms a failed post; a failed post cannot be published again as new. */
   onRetryPublish?: () => void;
   onReviewHref: string;
+  /** Other channels of this post's release that failed to publish. */
+  failedTargets?: PostDetailFailedTarget[];
+  onRetryTarget?: (targetId: string) => void;
+  retryingTargetId?: string | null;
   className?: string;
+}
+
+interface PostDetailFailedTarget {
+  id: string;
+  platform: string;
+  message?: string;
 }
 
 interface NeedsYouItem {
@@ -34,6 +45,7 @@ interface NeedsYouItem {
   detail?: string;
   /** The specific condition, e.g. "This post failed to publish." */
   message: string;
+  isActionDisabled?: boolean;
   action: {
     label: string;
     href?: string;
@@ -53,6 +65,9 @@ export default function PostDetailNeedsYou({
   onPublishNow,
   onRetryPublish,
   onReviewHref,
+  failedTargets,
+  onRetryTarget,
+  retryingTargetId,
   className,
 }: PostDetailNeedsYouProps) {
   const translate = useTranslations('pages.posts.detail.needsYou');
@@ -115,6 +130,23 @@ export default function PostDetailNeedsYou({
       });
     }
 
+    if (onRetryTarget) {
+      for (const target of failedTargets ?? []) {
+        results.push({
+          action: {
+            label: translate('failedAction'),
+            onClick: () => onRetryTarget(target.id),
+          },
+          detail: target.message,
+          id: `failed-target-${target.id}`,
+          isActionDisabled: retryingTargetId === target.id,
+          message: translate('failedTargetDescription', {
+            platform: formatPlatformLabel(target.platform) ?? target.platform,
+          }),
+        });
+      }
+    }
+
     if (isPostAwaitingReview(post)) {
       results.push({
         action: { href: onReviewHref, label: translate('pendingReviewAction') },
@@ -138,13 +170,16 @@ export default function PostDetailNeedsYou({
 
     return results;
   }, [
+    failedTargets,
     isPublished,
     now,
     onApproveHeld,
     onPublishNow,
     onRetryPublish,
+    onRetryTarget,
     onReviewHref,
     post,
+    retryingTargetId,
     scheduledAt,
     translate,
   ]);
@@ -173,6 +208,7 @@ export default function PostDetailNeedsYou({
                 </Button>
               ) : (
                 <Button
+                  isDisabled={item.isActionDisabled}
                   label={item.action.label}
                   onClick={item.action.onClick}
                   size={ButtonSize.SM}

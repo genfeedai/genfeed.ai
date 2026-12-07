@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 /** What the MCP adapter hashes with the service key to prove a confirmation. */
-export const MCP_CONFIRMATION_PROOF_SALT = ':confirmed-in-conversation';
+const MCP_CONFIRMATION_PROOF_SALT = ':confirmed-in-conversation';
 
 function matchesProof(
   configuredServiceKey: unknown,

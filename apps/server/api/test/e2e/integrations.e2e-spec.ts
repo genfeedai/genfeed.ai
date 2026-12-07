@@ -6,7 +6,9 @@
 
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import {
+  createTestBrand,
   createTestIntegration,
+  createTestMember,
   createTestOrganization,
   generateIdString,
 } from '@api-test/e2e/e2e-test.utils';
@@ -61,9 +63,33 @@ describe('Integrations E2E Tests', () => {
     testOrganization = createTestOrganization({
       id: generateIdString(),
       label: 'Integration Test Org',
+      // Seeding the org upserts its owner user; brand and member FKs need it.
+      userId: 'e2e-test-user',
     });
 
     await dbHelper.seedCollection('organizations', [testOrganization]);
+
+    // OrganizationsIntegrationsController runs the real RolesGuard, so the
+    // MockBetterAuthGuard user ('e2e-test-user') needs an owner membership.
+    const testBrand = createTestBrand({
+      id: generateIdString(),
+      label: 'Integration Test Brand',
+      organizationId: testOrganization.id,
+      // Unique per test: brands referenced by immutable content version pins
+      // from other specs survive clearDatabase, so a fixed slug collides.
+      slug: `integration-test-brand-${testOrganization.id}`,
+      userId: 'e2e-test-user',
+    });
+    await dbHelper.seedCollection('brands', [testBrand]);
+    await dbHelper.seedCollection('members', [
+      createTestMember({
+        id: generateIdString(),
+        currentBrandId: testBrand.id,
+        organizationId: testOrganization.id,
+        roleId: 'owner',
+        userId: 'e2e-test-user',
+      }),
+    ]);
   });
 
   const orgPath = () => `/v1/organizations/${testOrganization.id}/integrations`;

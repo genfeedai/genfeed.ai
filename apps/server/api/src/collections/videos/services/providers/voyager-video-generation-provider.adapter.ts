@@ -52,7 +52,7 @@ export class VoyagerVideoGenerationProviderAdapter
       ...(params.duration ? { duration_seconds: params.duration } : {}),
       ...(params.imageUrl ? { image: params.imageUrl } : {}),
     };
-    const result = await this.voyager.runJob(
+    const submitted = await this.voyager.submitJob(
       {
         input,
         model: voyagerModelId(params),
@@ -66,10 +66,17 @@ export class VoyagerVideoGenerationProviderAdapter
         signal: params.abortSignal,
       },
     );
-    return {
-      completion: 'remote-output',
-      externalId: result.outputUrl,
-      provider: this.provider,
-    };
+    // A job that outlives the create request is finished by the Voyager poll queue.
+    return submitted.outputUrl
+      ? {
+          completion: 'remote-output',
+          externalId: submitted.outputUrl,
+          provider: this.provider,
+        }
+      : {
+          completion: 'polling',
+          externalId: submitted.jobId,
+          provider: this.provider,
+        };
   }
 }

@@ -759,6 +759,7 @@ export class E2ETestModule {
       ],
       providers: [
         IntegrationsService,
+        MembersService,
         AdminApiKeyGuard,
         {
           provide: CredentialCryptoService,
