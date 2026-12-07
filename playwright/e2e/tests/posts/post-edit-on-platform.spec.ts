@@ -32,6 +32,10 @@ const slackPost: PublishedPostMock = {
   id: 'post-slack-edit',
   platform: 'slack',
 };
+const wordpressPost: PublishedPostMock = {
+  id: 'post-wordpress-edit',
+  platform: 'wordpress',
+};
 const xPost: PublishedPostMock = { id: 'post-x-edit', platform: 'twitter' };
 
 test.describe('Post Detail — edit a published post on its network', () => {
@@ -196,6 +200,31 @@ test.describe('Post Detail — edit a published post on its network', () => {
     await expect
       .poll(() => edits)
       .toEqual([{ description: '<p>Fixed Slack text</p>' }]);
+  });
+
+  test('edits a WordPress post title and body', async ({
+    authenticatedPage,
+  }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>Old article</p>' };
+    await mockPublishedPost(authenticatedPage, wordpressPost, state, edits);
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(wordpressPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    await section.getByLabel('Title').fill('New article title');
+    await section.getByLabel('Post text').fill('Fixed article');
+    await section.getByRole('button', { name: 'Update on WordPress' }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([
+        { description: '<p>Fixed article</p>', label: 'New article title' },
+      ]);
   });
 
   test('offers no edit on a network without an edit call', async ({
