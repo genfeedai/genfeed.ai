@@ -258,3 +258,80 @@ export const updateLinkedInPostCommentary = traced(
     );
   },
 );
+
+/**
+ * Publish a text post with a link card. The Posts API does not scrape links, so
+ * a bare link in `commentary` shows no preview: the card's source, title,
+ * description and thumbnail all have to be sent. The thumbnail is uploaded
+ * through the Images API first and is left out when `thumbnailUrl` is null.
+ * Resolves with the new post's URN, or null when LinkedIn returned none.
+ */
+export async function createLinkedInArticlePost(
+  context: LinkedInUploadContext,
+  params: {
+    accessToken: string;
+    authorUrn: string;
+    caption: string;
+    description: string | null;
+    mediaSource: LinkedInMediaSource;
+    source: string;
+    /** Open Graph image of the linked page; the card goes out without it when null or unusable. */
+    thumbnailUrl: string | null;
+    title: string;
+    visibility: string;
+  },
+): Promise<string | null> {
+  const headers = {
+    Authorization: `Bearer ${params.accessToken}`,
+    'Content-Type': 'application/json',
+    'Linkedin-Version': LINKEDIN_REST_VERSION,
+    'X-Restli-Protocol-Version': '2.0.0',
+  };
+
+  // A thumbnail that cannot be fetched or uploaded costs the card its picture,
+  // not the post: nothing has been published yet, so the card goes out without.
+  let thumbnail: string | null = null;
+  if (params.thumbnailUrl) {
+    try {
+      thumbnail = await uploadLinkedInRestImage(
+        context,
+        headers,
+        params.authorUrn,
+        params.thumbnailUrl,
+        params.mediaSource,
+      );
+    } catch {
+      thumbnail = null;
+    }
+  }
+
+  const response = await firstValueFrom(
+    context.httpService.post(
+      `${LINKEDIN_REST_BASE_URL}/posts`,
+      {
+        author: params.authorUrn,
+        commentary: escapeLinkedInCommentary(params.caption),
+        content: {
+          article: {
+            source: params.source,
+            title: params.title,
+            ...(params.description ? { description: params.description } : {}),
+            ...(thumbnail ? { thumbnail } : {}),
+          },
+        },
+        distribution: {
+          feedDistribution: 'MAIN_FEED',
+          targetEntities: [],
+          thirdPartyDistributionChannels: [],
+        },
+        isReshareDisabledByAuthor: false,
+        lifecycleState: 'PUBLISHED',
+        visibility: params.visibility,
+      },
+      { headers },
+    ),
+  );
+
+  const rawId: unknown = response.headers?.['x-restli-id'];
+  return typeof rawId === 'string' && rawId.length > 0 ? rawId : null;
+}

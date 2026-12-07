@@ -886,6 +886,141 @@ describe('LinkedInService', () => {
     });
   });
 
+  describe('createTextPost with a link', () => {
+    const pageUrl = 'https://www.youtube.com/watch?v=abc123XYZ_-';
+    const pageHtml = `<html><head>
+      <meta property="og:title" content="Jorge recap">
+      <meta property="og:description" content="What shipped this week">
+      <meta property="og:image" content="https://i.ytimg.com/vi/abc123XYZ_-/maxresdefault.jpg">
+    </head><body></body></html>`;
+
+    const respondToFetch = (html: string, imageStatus = 200) => {
+      vi.mocked(safeFetch).mockImplementation(async (input) =>
+        String(input).includes('ytimg.com')
+          ? new Response(new Uint8Array([1, 2, 3]), { status: imageStatus })
+          : new Response(html, { headers: { 'content-type': 'text/html' } }),
+      );
+    };
+
+    beforeEach(() => {
+      vi.spyOn(service, 'refreshToken').mockResolvedValue({
+        accessToken: 'access-token',
+        id: 'credential',
+      });
+      vi.spyOn(service, 'getUserProfile').mockResolvedValue({
+        email: 'test@example.com',
+        firstName: 'Test',
+        id: 'member',
+        lastName: 'Member',
+      });
+      mockHttpService.post.mockImplementation((endpoint: string) =>
+        endpoint.includes('/images?action=initializeUpload')
+          ? of({
+              data: {
+                value: {
+                  image: 'urn:li:image:thumb',
+                  uploadUrl: 'https://www.linkedin.com/dms-uploads/1',
+                },
+              },
+            })
+          : of({ data: '', headers: { 'x-restli-id': 'urn:li:share:42' } }),
+      );
+      mockHttpService.put.mockReturnValue(of({ data: {} }));
+    });
+
+    afterEach(() => {
+      mockHttpService.post.mockReset();
+      mockHttpService.put.mockReset();
+    });
+
+    it('sends an article card with the page title, description and uploaded thumbnail', async () => {
+      respondToFetch(pageHtml);
+
+      const result = await service.createTextPost(
+        'org',
+        'brand',
+        `Weekly recap ${pageUrl}`,
+        {},
+        'credential',
+      );
+
+      expect(result).toEqual({ id: 'urn:li:share:42' });
+      const [endpoint, body] = mockHttpService.post.mock.calls.at(-1) ?? [];
+      expect(endpoint).toBe('https://api.linkedin.com/rest/posts');
+      expect(body).toMatchObject({
+        author: 'urn:li:person:member',
+        content: {
+          article: {
+            description: 'What shipped this week',
+            source: pageUrl,
+            thumbnail: 'urn:li:image:thumb',
+            title: 'Jorge recap',
+          },
+        },
+        lifecycleState: 'PUBLISHED',
+      });
+      expect(mockHttpService.put).toHaveBeenCalledTimes(1);
+    });
+
+    it('still posts the card, without a picture, when the thumbnail cannot be fetched', async () => {
+      respondToFetch(pageHtml, 404);
+
+      await service.createTextPost('org', 'brand', `Recap ${pageUrl}`, {}, 'c');
+
+      const [, body] = mockHttpService.post.mock.calls.at(-1) ?? [];
+      expect(body.content.article).toEqual({
+        description: 'What shipped this week',
+        source: pageUrl,
+        title: 'Jorge recap',
+      });
+    });
+
+    it('falls back to the YouTube thumbnail when the page has no og:image', async () => {
+      respondToFetch(
+        '<head><meta property="og:title" content="Jorge recap"></head>',
+      );
+
+      await service.createTextPost('org', 'brand', `Recap ${pageUrl}`, {}, 'c');
+
+      const fetched = vi
+        .mocked(safeFetch)
+        .mock.calls.map(([input]) => String(input));
+      expect(fetched).toContain(
+        'https://i.ytimg.com/vi/abc123XYZ_-/hqdefault.jpg',
+      );
+      const [, body] = mockHttpService.post.mock.calls.at(-1) ?? [];
+      expect(body.content.article.thumbnail).toBe('urn:li:image:thumb');
+    });
+
+    it('posts the text alone when the linked page cannot be read', async () => {
+      vi.mocked(safeFetch).mockRejectedValue(new Error('blocked'));
+      mockHttpService.post.mockReset();
+      mockHttpService.get.mockReturnValue(of({ data: {}, status: 200 }));
+      const requestSpy = vi
+        .spyOn(
+          (
+            service as unknown as {
+              integrationHttpClient: { request: () => unknown };
+            }
+          ).integrationHttpClient,
+          'request',
+        )
+        .mockResolvedValue({ id: 'urn:li:activity:9' });
+
+      const result = await service.createTextPost(
+        'org',
+        'brand',
+        `Recap ${pageUrl}`,
+        {},
+        'c',
+      );
+
+      expect(result).toEqual({ id: 'urn:li:activity:9' });
+      expect(mockHttpService.post).not.toHaveBeenCalled();
+      expect(requestSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('getTrends', () => {
     it('delegates public trend resolution through the server port', async () => {
       const resolvedTrends = [

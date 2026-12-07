@@ -8,6 +8,7 @@ import type {
   ServerLinkedInTrendResolver,
 } from '@api/services/integrations/linkedin/linkedin-trends.port';
 import {
+  createLinkedInArticlePost,
   createLinkedInMultiImagePost,
   putLinkedInMedia,
   uploadLinkedInImageAsset,
@@ -16,6 +17,10 @@ import {
   LINKEDIN_DM_NOT_IMPLEMENTED_REASON,
   LINKEDIN_DM_UNAVAILABLE_REASON,
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.constants';
+import {
+  extractLinkedInArticleUrl,
+  resolveLinkedInLinkPreview,
+} from '@api/services/integrations/linkedin/services/linkedin-link-preview.util';
 import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
@@ -583,6 +588,28 @@ export class LinkedInService {
 
       const userInfo = await this.getUserProfile(decryptedAccessToken);
       const personURN = `urn:li:person:${userInfo.id}`;
+
+      // LinkedIn does not scrape links in API posts, so a post that carries a
+      // link gets its card built here from the page's Open Graph tags.
+      const articleUrl = extractLinkedInArticleUrl(text);
+      const preview = articleUrl
+        ? await resolveLinkedInLinkPreview(articleUrl)
+        : null;
+      if (preview) {
+        const id = await createLinkedInArticlePost(this.uploadContext(), {
+          accessToken: decryptedAccessToken,
+          authorUrn: personURN,
+          caption: text,
+          description: preview.description,
+          mediaSource: 'external',
+          source: preview.url,
+          thumbnailUrl: preview.imageUrl,
+          title: preview.title,
+          visibility: resolveLinkedInVisibility(settings),
+        });
+        this.loggerService.log(`${url} success`, { id, linkCard: true });
+        return { id };
+      }
 
       const shareResponse = await this.integrationHttpClient.request<unknown>({
         body: {
