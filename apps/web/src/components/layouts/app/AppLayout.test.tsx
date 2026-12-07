@@ -11,6 +11,7 @@ import Container from '@ui/layout/container/Container';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from '@/components/layouts/app/AppLayout';
+import { useRegisterShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 
 const navigationState = vi.hoisted(() => ({
   pathname: '/acme/brand/workspace',
@@ -55,6 +56,16 @@ function MenuToggleTopbar({ onMenuToggle }: TopbarProps): ReactElement {
       Open navigation
     </button>
   );
+}
+
+function PagePanelToggle({ onToggle }: { onToggle: () => void }): ReactElement {
+  useRegisterShellPanelToggle({
+    collapseLabel: 'Hide threads',
+    expandLabel: 'Show threads',
+    isCollapsed: false,
+    onToggle,
+  });
+  return <div>Page with a panel</div>;
 }
 
 function TopbarMock() {
@@ -734,6 +745,29 @@ describe('AppLayout top bar leading controls', () => {
     expect(leading).toHaveStyle({
       paddingLeft: 'max(0.5rem, var(--desktop-traffic-lights-inset))',
     });
+  });
+
+  it("puts a page's panel toggle in the top bar when the page has no menu", () => {
+    const onToggle = vi.fn();
+    render(
+      <AppLayout
+        railComponent={<RailComponent />}
+        topbarComponent={MenuToggleTopbar}
+      >
+        <PagePanelToggle onToggle={onToggle} />
+      </AppLayout>,
+    );
+
+    const leading = screen.getByTestId('topbar-leading-controls');
+    const toggle = within(leading).getByRole('button', {
+      name: 'Hide threads',
+    });
+    const search = within(leading).getByRole('button', { name: 'Search' });
+    expect(
+      toggle.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
   it('puts back and forward after the toggle in the macOS app, past the traffic lights', () => {

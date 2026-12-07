@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl';
 import { useCommandPalette } from '@/hooks/ui/use-command-palette/use-command-palette';
 import { useHistoryNavigation } from '@/hooks/ui/use-history-navigation/use-history-navigation';
 import SidebarToggleButton from './SidebarToggleButton';
+import { useShellPanelToggle } from './shell-panel-toggle.context';
 
 type TopbarLeadingControlsProps = {
   /** The desktop app has no browser chrome, so it gets back and forward. */
@@ -19,7 +20,8 @@ type TopbarLeadingControlsProps = {
 
 /**
  * The start of the top bar, from `md` up: the menu toggle, back and forward
- * in the desktop app, then Search (⌘K). They never move when the menu
+ * in the desktop app, then Search (⌘K). A page without a menu can register one
+ * panel toggle, which takes the menu toggle's place. They never move when the menu
  * closes. On macOS they start after the traffic lights.
  */
 export default function TopbarLeadingControls({
@@ -33,6 +35,7 @@ export default function TopbarLeadingControls({
   const translateSidebar = useTranslations('common.sidebar');
   const searchLabel = translateSidebar('search');
   const iconButtonClass = cn('size-8 shrink-0', SHELL_CHROME_FOCUS_CLASS);
+  const panelToggle = useShellPanelToggle();
 
   return (
     <div
@@ -48,6 +51,17 @@ export default function TopbarLeadingControls({
         <SidebarToggleButton
           isCollapsed={sidebarToggle.isCollapsed}
           onToggle={sidebarToggle.onToggle}
+        />
+      ) : panelToggle ? (
+        <SidebarToggleButton
+          isCollapsed={panelToggle.isCollapsed}
+          labels={{
+            collapse: panelToggle.collapseLabel,
+            expand: panelToggle.expandLabel,
+          }}
+          onToggle={panelToggle.onToggle}
+          side="right"
+          testId="topbar-panel-toggle"
         />
       ) : null}
       {hasHistoryControls ? (

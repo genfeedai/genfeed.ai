@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { useAgentChatStore } from '@genfeedai/agent';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -138,9 +138,27 @@ vi.mock('@ui/layout/agent-output-layout/AgentOutputLayout', () => ({
   ),
 }));
 
+const { ShellPanelToggleProvider, useShellPanelToggle } = await import(
+  '@/components/shell/topbar-leading/shell-panel-toggle.context'
+);
 const { default: AgentMasterWorkspace } = await import(
   './AgentMasterWorkspace'
 );
+
+let probedToggle: ReturnType<typeof useShellPanelToggle> = null;
+
+/** Reads what the top bar would draw for the page's registered toggle. */
+function Probe() {
+  const toggle = useShellPanelToggle();
+  probedToggle = toggle;
+  return (
+    <div
+      data-collapsed={String(toggle?.isCollapsed)}
+      data-registered={String(Boolean(toggle))}
+      data-testid="probe"
+    />
+  );
+}
 
 describe('AgentMasterWorkspace multi-mode layout switcher', () => {
   beforeEach(() => {
@@ -255,5 +273,79 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     } finally {
       delete (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop;
     }
+  });
+
+  describe('the top bar panel toggle', () => {
+    const renderWithProbe = () => {
+      render(
+        <ShellPanelToggleProvider>
+          <Probe />
+          <AgentMasterWorkspace openThreadId={null} />
+        </ShellPanelToggleProvider>,
+      );
+      return () => probedToggle;
+    };
+
+    it('hides and shows the Threads column', () => {
+      const getToggle = renderWithProbe();
+
+      expect(screen.getByTestId('probe')).toHaveAttribute(
+        'data-collapsed',
+        'true',
+      );
+      expect(getToggle()).toMatchObject({
+        collapseLabel: 'hideThreads',
+        expandLabel: 'showThreads',
+      });
+
+      act(() => getToggle()?.onToggle());
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'threads',
+      );
+      expect(screen.getByTestId('probe')).toHaveAttribute(
+        'data-collapsed',
+        'false',
+      );
+
+      act(() => getToggle()?.onToggle());
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-active-tab',
+        'brand-hub',
+      );
+    });
+
+    it('offers no toggle in Focus, where the conversation is alone', () => {
+      useAgentChatStore.setState({ outputLayoutMode: 'focus' });
+      renderWithProbe();
+
+      expect(screen.getByTestId('probe')).toHaveAttribute(
+        'data-registered',
+        'false',
+      );
+    });
+
+    it('leaves nothing registered once the Agent is gone', () => {
+      const view = render(
+        <ShellPanelToggleProvider>
+          <Probe />
+          <AgentMasterWorkspace openThreadId={null} />
+        </ShellPanelToggleProvider>,
+      );
+      expect(screen.getByTestId('probe')).toHaveAttribute(
+        'data-registered',
+        'true',
+      );
+
+      view.rerender(
+        <ShellPanelToggleProvider>
+          <Probe />
+        </ShellPanelToggleProvider>,
+      );
+      expect(screen.getByTestId('probe')).toHaveAttribute(
+        'data-registered',
+        'false',
+      );
+    });
   });
 });

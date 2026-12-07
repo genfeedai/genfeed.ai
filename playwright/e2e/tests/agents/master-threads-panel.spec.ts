@@ -452,13 +452,13 @@ async function mockMasterAndThreads(
 
 /**
  * /agent opens on the Brand project; the Threads panel takes the right side
- * once the Threads toggle in the header is pressed.
+ * once the panel toggle in the top bar is pressed.
  */
 async function openThreadsPanel(page: Page): Promise<void> {
-  const toggle = page.getByTestId('agent-threads-toggle');
+  const toggle = page.getByTestId('topbar-panel-toggle');
   await expect(toggle).toBeVisible();
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 }
 
 test.describe('Agent master thread and Threads panel', () => {
@@ -608,7 +608,7 @@ test.describe('Agent master thread and Threads panel', () => {
     await expect(list).toBeVisible();
 
     await page
-      .getByRole('button', { name: 'Back to master and threads' })
+      .getByRole('button', { name: 'Back to the orchestrator and threads' })
       .click();
     await expect(page).toHaveURL(new RegExp(`/agent/${WORKING_ID}$`));
     await expect(page.getByTestId('agent-output-agent-pane')).toBeVisible();

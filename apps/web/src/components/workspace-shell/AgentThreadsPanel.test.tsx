@@ -29,6 +29,18 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+vi.mock('@genfeedai/agent/components/AgentMediaArtifactPreview', () => ({
+  AgentMediaArtifactPreview: ({ assets }: { assets: { url: string }[] }) => (
+    <div>
+      {assets.map((asset) => (
+        <span data-testid="media-preview-asset" key={asset.url}>
+          {asset.url}
+        </span>
+      ))}
+    </div>
+  ),
+}));
+
 vi.mock('@genfeedai/agent/components/AgentChatInput', async () => {
   const { useState } = await import('react');
   const { Button } = await import('@ui/primitives/button');
@@ -379,8 +391,29 @@ describe('AgentThreadsPanel', () => {
     expect(await screen.findByTestId('agent-thread-status')).toHaveTextContent(
       'Running',
     );
-    const tiles = await screen.findByRole('list', { name: 'Outputs' });
-    expect(within(tiles).getAllByRole('link')).toHaveLength(2);
+    const galleryButton = await screen.findByTestId(
+      'agent-thread-gallery-button',
+    );
+    expect(galleryButton).toHaveTextContent('2');
+    expect(screen.queryByRole('list', { name: 'Outputs' })).toBeNull();
+
+    await user.click(galleryButton);
+
+    const gallery = await screen.findByTestId('agent-thread-gallery');
+    expect(within(gallery).getByText('2 outputs')).toBeVisible();
+    expect(within(gallery).getAllByTestId('media-preview-asset')).toHaveLength(
+      2,
+    );
+  });
+
+  it('shows no gallery button for a thread with nothing generated', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(screen.getByRole('link', { name: /Spring captions/ }));
+    await screen.findByTestId('agent-thread-status');
+
+    expect(screen.queryByTestId('agent-thread-gallery-button')).toBeNull();
   });
 
   it('opens the thread a chip asked for', () => {

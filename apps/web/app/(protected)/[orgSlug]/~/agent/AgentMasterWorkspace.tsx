@@ -23,6 +23,7 @@ import { Columns2, LayoutGrid, MessageSquare, Sparkles } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRegisterShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
 import type { AgentMasterWorkspaceProps } from '@/features/agents/props/agent-master-workspace.props';
 import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
@@ -45,7 +46,9 @@ const FOCUS_TAB_ID = 'focus';
  * left, split 50/50 with the Threads panel on the right. Both read like one
  * conversation design, with no header above the master. The topbar's Context
  * icon swaps the right side to Context. Threads the master starts show up in
- * the panel, where one can be read and steered without leaving the page. The
+ * the panel, where one can be read and steered without leaving the page. The top
+ * bar's panel toggle hides and shows that column, so the orchestrator can take
+ * the full width. The
  * thread open on the right is the one in the URL (`/agent/[id]`), so a reload
  * or a shared link opens it; the list is `/agent/threads`.
  */
@@ -222,6 +225,31 @@ export default function AgentMasterWorkspace({
     [translateWorkspace],
   );
 
+  // On desktop the top bar's panel toggle opens and closes the Threads column;
+  // Focus shows the conversation alone, so it has nothing to toggle.
+  const toggleThreadsPanel = useCallback(() => {
+    host?.onCloseContext();
+    setIsThreadsDrawerOpen((open) => !open);
+  }, [host, setIsThreadsDrawerOpen]);
+  const panelToggle = useMemo(
+    () =>
+      outputLayoutMode === 'focus'
+        ? null
+        : {
+            collapseLabel: translateWorkspace('hideThreads'),
+            expandLabel: translateWorkspace('showThreads'),
+            isCollapsed: !isThreadsDrawerOpen,
+            onToggle: toggleThreadsPanel,
+          },
+    [
+      isThreadsDrawerOpen,
+      outputLayoutMode,
+      toggleThreadsPanel,
+      translateWorkspace,
+    ],
+  );
+  useRegisterShellPanelToggle(panelToggle);
+
   const modeSwitcher = useMemo(
     () => (
       <div
@@ -237,11 +265,9 @@ export default function AgentMasterWorkspace({
         {outputLayoutMode !== 'focus' ? (
           <Button
             aria-pressed={isThreadsDrawerOpen}
+            className="md:hidden"
             data-testid="agent-threads-toggle"
-            onClick={() => {
-              host?.onCloseContext();
-              setIsThreadsDrawerOpen((open) => !open);
-            }}
+            onClick={toggleThreadsPanel}
             size={ButtonSize.SM}
             variant={
               isThreadsDrawerOpen
@@ -258,11 +284,10 @@ export default function AgentMasterWorkspace({
     ),
     [
       handleLayoutModeChange,
-      host,
       isThreadsDrawerOpen,
       layoutModeOptions,
       outputLayoutMode,
-      setIsThreadsDrawerOpen,
+      toggleThreadsPanel,
       translate,
     ],
   );
@@ -383,7 +408,7 @@ export default function AgentMasterWorkspace({
       headerActions={modeSwitcher}
       isOutputExpandable={!isFocusMode}
       labels={{
-        agent: translateWorkspace('master'),
+        agent: translateWorkspace('orchestrator'),
         collapseOutput: translate('collapseOutput'),
         expandOutput: translate('expandOutput'),
         output: translate('output'),
