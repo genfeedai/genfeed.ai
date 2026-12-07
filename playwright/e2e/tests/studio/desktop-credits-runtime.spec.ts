@@ -170,11 +170,21 @@ async function installBridge(
       // hook, shared store and shell components consume it unchanged.
       const app: Pick<
         IGenfeedDesktopBridge['app'],
+        | 'detectLocalTools'
         | 'getBootstrap'
         | 'getRuntimeContext'
         | 'onDidChangeRuntimeContext'
         | 'onDidBootstrapChange'
       > = {
+        // The Agent dock waits for local CLI detection; this fixture has none.
+        detectLocalTools: () =>
+          Promise.resolve({
+            anyDetected: false,
+            claude: false,
+            codex: false,
+            detected: [],
+            grok: false,
+          }),
         getBootstrap: () => Promise.resolve(bootstrapOf(selected)),
         getRuntimeContext: () => {
           target.desktopRuntimeReads++;

@@ -450,6 +450,17 @@ async function mockMasterAndThreads(
   return mock;
 }
 
+/**
+ * /agent opens on the Brand project; the Threads panel takes the right side
+ * once the Threads toggle in the header is pressed.
+ */
+async function openThreadsPanel(page: Page): Promise<void> {
+  const toggle = page.getByTestId('agent-threads-toggle');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+}
+
 test.describe('Agent master thread and Threads panel', () => {
   test.setTimeout(120_000);
 
@@ -463,6 +474,7 @@ test.describe('Agent master thread and Threads panel', () => {
 
     await page.goto(`${ORG}/agent`);
     await assertNoErrorBoundaryFallback(page);
+    await openThreadsPanel(page);
 
     // Master on the left, the Threads panel on the right, each half the page.
     const agent = page.getByTestId('agent-output-agent-pane');
@@ -505,7 +517,11 @@ test.describe('Agent master thread and Threads panel', () => {
     // One conversation design on both sides: no tab strip over the threads and
     // no "Master" header over the conversation.
     await expect(output.getByRole('tab')).toHaveCount(0);
-    await expect(agent.locator(':scope > header')).toHaveCount(0);
+    // The pane keeps an empty bar so the divider lines meet; below xl it holds
+    // the Agent / Output switch, so only the visible text must be empty.
+    await expect(agent.locator(':scope > header')).toHaveText('', {
+      useInnerText: true,
+    });
 
     // Open a thread: it reads in place, and the URL names it.
     await panel.getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`).click();
@@ -610,6 +626,7 @@ test.describe('Agent master thread and Threads panel', () => {
 
     await page.goto(`${ORG}/agent`);
     await assertNoErrorBoundaryFallback(page);
+    await openThreadsPanel(page);
 
     const card = page.getByTestId('agent-transfer-card');
     const panel = page
@@ -678,6 +695,7 @@ test.describe('Agent master thread and Threads panel', () => {
 
     await page.goto(`${ORG}/agent`);
     await assertNoErrorBoundaryFallback(page);
+    await openThreadsPanel(page);
 
     const output = page.getByTestId('agent-output-output-pane');
     const panel = output.getByTestId('agent-threads-panel');

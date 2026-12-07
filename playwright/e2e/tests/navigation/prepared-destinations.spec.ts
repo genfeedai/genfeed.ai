@@ -36,6 +36,23 @@ function recordPrefetchedPaths(page: Page): string[] {
   return pathnames;
 }
 
+/**
+ * Wednesday of the week the calendar opens on, at 11:00 UTC. The week is
+ * Monday to Sunday in the browser's zone (Playwright pins America/New_York),
+ * so counting the days in UTC picked next week's Wednesday on Sunday evenings.
+ */
+function wednesdayOfThisWeekInBrowserZone(): Date {
+  const [year, month, day] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York',
+  })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  const today = new Date(Date.UTC(year, month - 1, day, 11, 0, 0, 0));
+  today.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7) + 2);
+  return today;
+}
+
 test('the post remix link is prepared on hover and opens without a server render', async ({
   authenticatedPage: page,
 }, testInfo) => {
@@ -89,11 +106,7 @@ test('a calendar item is prepared on hover and opens without a server render', a
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
   // An article opens its editor page, so the calendar prepares it on hover. A
   // post opens a drawer, which has no destination to prepare.
-  const wednesday = new Date();
-  wednesday.setUTCDate(
-    wednesday.getUTCDate() - ((wednesday.getUTCDay() + 6) % 7) + 2,
-  );
-  wednesday.setUTCHours(11, 0, 0, 0);
+  const wednesday = wednesdayOfThisWeekInBrowserZone();
   await mockCalendarPosts(
     page,
     [],

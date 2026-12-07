@@ -58,8 +58,9 @@ test.describe('Desktop classic onboarding', () => {
     await expect(wizard.skipButton).toBeVisible();
     await expect(wizard.skipButton).toHaveAttribute('data-brand-os-navigation');
     await wizard.skipStep();
+    // Leaving onboarding lands on the Agent home.
     await expect(desktopOnboardingPage).toHaveURL(
-      /\/test-org\/brand-1\/workspace\/overview$/,
+      /\/test-org\/brand-1\/agent$/,
     );
   });
 });
