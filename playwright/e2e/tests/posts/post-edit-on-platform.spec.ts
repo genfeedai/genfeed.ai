@@ -32,6 +32,10 @@ const slackPost: PublishedPostMock = {
   id: 'post-slack-edit',
   platform: 'slack',
 };
+const redditPost: PublishedPostMock = {
+  id: 'post-reddit-edit',
+  platform: 'reddit',
+};
 const wordpressPost: PublishedPostMock = {
   id: 'post-wordpress-edit',
   platform: 'wordpress',
@@ -200,6 +204,29 @@ test.describe('Post Detail — edit a published post on its network', () => {
     await expect
       .poll(() => edits)
       .toEqual([{ description: '<p>Fixed Slack text</p>' }]);
+  });
+
+  test('edits a Reddit text post body without a title field', async ({
+    authenticatedPage,
+  }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>Old Reddit text</p>' };
+    await mockPublishedPost(authenticatedPage, redditPost, state, edits);
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(redditPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    await expect(section.getByLabel('Title')).toHaveCount(0);
+    await section.getByLabel('Post text').fill('Fixed Reddit text');
+    await section.getByRole('button', { name: 'Update on Reddit' }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([{ description: '<p>Fixed Reddit text</p>' }]);
   });
 
   test('edits a WordPress post title and body', async ({

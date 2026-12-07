@@ -6,6 +6,7 @@ import type { DevtoService } from '@api/services/integrations/devto/services/dev
 import type { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
 import type { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
+import type { RedditPostEditService } from '@api/services/integrations/reddit/services/reddit-post-edit.service';
 import type { SlackService } from '@api/services/integrations/slack/services/slack.service';
 import type { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import type { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
@@ -47,6 +48,7 @@ function build(
     linkedinFails?: boolean;
     mastodonFails?: boolean;
     post?: Partial<StoredPost> | null;
+    redditFails?: boolean;
     slackFails?: boolean;
     telegramFails?: boolean;
     wordpressFails?: boolean;
@@ -76,6 +78,7 @@ function build(
     discord: string;
     linkedin: string;
     mastodon: string;
+    reddit: string;
     slack: string;
     telegram: { hasMedia?: boolean; text?: string };
     wordpress: { content?: string; status?: string; title?: string };
@@ -86,6 +89,7 @@ function build(
     discord: 'Old text',
     linkedin: 'Old text',
     mastodon: 'Old text',
+    reddit: 'Old text',
     slack: 'Old text',
     telegram: {},
     wordpress: {},
@@ -163,6 +167,19 @@ function build(
       asked.push(`youtube|${videoId}|${credentialId}`);
       if (options.youtubeFails) throw new Error('403');
       network.youtube = changes;
+    },
+  };
+  const reddit = {
+    updateSelfText: async (
+      _organizationId: string,
+      _brandId: string,
+      postId: string,
+      text: string,
+      credentialId?: string,
+    ) => {
+      asked.push(`reddit|${postId}|${credentialId}`);
+      if (options.redditFails) throw new Error('403');
+      network.reddit = text;
     },
   };
   const slack = {
@@ -245,6 +262,7 @@ function build(
     devto as unknown as DevtoService,
     linkedin as unknown as LinkedInPostEditService,
     youtube as unknown as YoutubeService,
+    reddit as unknown as RedditPostEditService,
     slack as unknown as SlackService,
     telegram as unknown as TelegramBotApiService,
     discord as unknown as DiscordWebhookService,
@@ -516,6 +534,49 @@ describe('PostPlatformEditService', () => {
       ).rejects.toBeInstanceOf(BadGatewayException);
 
       expect(asked).toEqual([]);
+    });
+  });
+
+  describe('Reddit', () => {
+    const submission = { externalId: 'abc123', platform: 'reddit' };
+
+    it('edits the text post with the account it was published from, then stores the text', async () => {
+      const { asked, genfeed, network, service } = build({
+        post: submission,
+      });
+
+      await service.editPost({ ...params, description: '<p>New body</p>' });
+
+      expect(asked).toEqual(['reddit|abc123|cred-1']);
+      expect(network.reddit).toBe('New body');
+      expect(genfeed.description).toBe('<p>New body</p>');
+    });
+
+    it('changes nothing in Genfeed when Reddit refuses, as for an account without the edit scope', async () => {
+      const { genfeed, network, service } = build({
+        post: submission,
+        redditFails: true,
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
+
+      expect(network.reddit).toBe('Old text');
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+
+    it('refuses a link post with media, without calling Reddit', async () => {
+      const { asked, genfeed, service } = build({
+        post: { ...submission, _count: { ingredientLinks: 1 } },
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(asked).toEqual([]);
+      expect(genfeed.description).toBe('<p>Old text</p>');
     });
   });
 

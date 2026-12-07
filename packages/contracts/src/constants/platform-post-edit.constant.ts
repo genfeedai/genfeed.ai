@@ -23,6 +23,7 @@ export const PLATFORMS_WITH_POST_EDIT: Readonly<
   [CredentialPlatform.DISCORD]: { title: false },
   [CredentialPlatform.LINKEDIN]: { title: false },
   [CredentialPlatform.MASTODON]: { title: false },
+  [CredentialPlatform.REDDIT]: { title: false },
   [CredentialPlatform.SLACK]: { title: false },
   [CredentialPlatform.TELEGRAM]: { title: false },
   [CredentialPlatform.WORDPRESS]: { title: true },

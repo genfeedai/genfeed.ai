@@ -10,6 +10,7 @@ import {
   htmlToDevtoMarkdown,
   readDevtoAiDisclosureLevel,
 } from '@api/services/integrations/publishers/devto-html-to-markdown.util';
+import { RedditPostEditService } from '@api/services/integrations/reddit/services/reddit-post-edit.service';
 import { SlackService } from '@api/services/integrations/slack/services/slack.service';
 import { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
@@ -71,6 +72,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   [CredentialPlatform.DISCORD]: 'Discord',
   [CredentialPlatform.LINKEDIN]: 'LinkedIn',
   [CredentialPlatform.MASTODON]: 'Mastodon',
+  [CredentialPlatform.REDDIT]: 'Reddit',
   [CredentialPlatform.SLACK]: 'Slack',
   [CredentialPlatform.TELEGRAM]: 'Telegram',
   [CredentialPlatform.WORDPRESS]: 'WordPress',
@@ -100,6 +102,7 @@ export class PostPlatformEditService {
     private readonly devtoService: DevtoService,
     private readonly linkedInPostEditService: LinkedInPostEditService,
     private readonly youtubeService: YoutubeService,
+    private readonly redditPostEditService: RedditPostEditService,
     private readonly slackService: SlackService,
     private readonly telegramBotApi: TelegramBotApiService,
     private readonly discordWebhook: DiscordWebhookService,
@@ -140,6 +143,17 @@ export class PostPlatformEditService {
     if (!capability) {
       throw new BadRequestException(
         `Editing a published post on ${post.platform ?? 'this network'} is not supported: the network offers no edit call. Edit it in the network app, or delete and publish again.`,
+      );
+    }
+
+    // A Reddit post with media is a link post, and the description sits in a
+    // comment Genfeed does not keep the id of: there is no text body to change.
+    if (
+      String(post.platform).toLowerCase() === CredentialPlatform.REDDIT &&
+      post._count.ingredientLinks > 0
+    ) {
+      throw new BadRequestException(
+        'A Reddit post with an image or video is a link post, so there is no text to change. Edit it in Reddit, or delete and publish again.',
       );
     }
 
@@ -218,6 +232,9 @@ export class PostPlatformEditService {
           return;
         case CredentialPlatform.MASTODON:
           await this.editMastodonStatus(organizationId, post);
+          return;
+        case CredentialPlatform.REDDIT:
+          await this.editRedditPost(organizationId, post);
           return;
         case CredentialPlatform.SLACK:
           await this.editSlackMessage(organizationId, post);
@@ -358,6 +375,22 @@ export class PostPlatformEditService {
   }
 
   /** The workspace token and channel the message was posted with. */
+  private async editRedditPost(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    if (!post.externalId) {
+      throw new Error('Reddit post id not found');
+    }
+    await this.redditPostEditService.updateSelfText(
+      organizationId,
+      post.brandId,
+      post.externalId,
+      htmlToText(post.description),
+      post.credentialId ?? undefined,
+    );
+  }
+
   private async editSlackMessage(
     organizationId: string,
     post: PostForPlatformEdit,

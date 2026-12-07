@@ -124,7 +124,7 @@ describe('RedditService (coverage)', () => {
       expect(url).toContain('client_id=test-client-id');
       expect(url).toContain('duration=permanent');
       expect(url).toContain('response_type=code');
-      expect(url).toContain('scope=identity+submit');
+      expect(url).toContain('scope=identity+submit+edit');
       expect(url).toContain(
         'redirect_uri=https%3A%2F%2Fapp.example.com%2Freddit%2Fcallback',
       );

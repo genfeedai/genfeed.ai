@@ -292,7 +292,7 @@ export class RedditService {
       duration: 'permanent',
       redirect_uri: this.configService.get('REDDIT_REDIRECT_URI'),
       response_type: 'code',
-      scope: 'identity submit',
+      scope: 'identity submit edit',
       state,
     } as Record<string, string>);
     return `${this.oauthUrl}?${params.toString()}`;
