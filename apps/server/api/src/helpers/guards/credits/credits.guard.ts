@@ -14,6 +14,10 @@ import {
 } from '@api/collections/models/utils/model-key.util';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import {
+  isVideoUpscaleModel,
+  videoUpscalePricingInput,
+} from '@api/collections/videos/utils/video-upscale-options.util';
+import {
   BusinessLogicException,
   InsufficientCreditsException,
 } from '@api/exceptions/business-logic.exception';
@@ -260,11 +264,12 @@ export class CreditsGuard implements CanActivate {
         width = output.width;
         height = output.height;
       }
-      let topazVideoSelectors: Record<string, string | number> | undefined;
+      let videoUpscalePricing:
+        | ReturnType<typeof videoUpscalePricingInput>
+        | undefined;
       if (
         pricingModelKey &&
-        baseModelKey(pricingModelKey) ===
-          MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE
+        isVideoUpscaleModel(baseModelKey(pricingModelKey))
       ) {
         // Billed per second of the source video at the target resolution and
         // frame rate, read from the stored video rather than the client.
@@ -272,12 +277,13 @@ export class CreditsGuard implements CanActivate {
           request,
           user.organizationId,
         );
-        topazVideoSelectors = {
-          target_fps: Number(body?.targetFps ?? rawBody?.targetFps ?? 30),
-          target_resolution: String(
+        videoUpscalePricing = videoUpscalePricingInput(
+          baseModelKey(pricingModelKey),
+          Number(body?.targetFps ?? rawBody?.targetFps ?? 30),
+          String(
             body?.targetResolution ?? rawBody?.targetResolution ?? '1080p',
           ),
-        };
+        );
       }
       const pricingDuration =
         creditsConfig.source === ActivitySource.MUSIC_GENERATION &&
@@ -391,9 +397,14 @@ export class CreditsGuard implements CanActivate {
                   )
                     ? 1
                     : outputs,
-                  selectors:
-                    topazVideoSelectors ??
-                    this.readSelectedPricingDimensions(body),
+                  ...(videoUpscalePricing
+                    ? {
+                        providerInput: videoUpscalePricing.providerInput,
+                        selectors: videoUpscalePricing.selectors,
+                      }
+                    : {
+                        selectors: this.readSelectedPricingDimensions(body),
+                      }),
                 },
               );
               requiredCredits = modelQuote.credits;

@@ -994,6 +994,40 @@ describe('CreditsGuard', () => {
         }),
       );
     });
+
+    it('prices a ByteDance video upscale per source second with its dispatch input', async () => {
+      vi.spyOn(reflector, 'getAllAndOverride').mockImplementation((key) =>
+        key === CREDITS_KEY
+          ? { modelKey: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER }
+          : undefined,
+      );
+      modelsService.findOne.mockResolvedValue({
+        key: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+        provider: ModelProvider.REPLICATE,
+      });
+      const { quoteSnapshotByKey, topaz } = topazGuard({ duration: 5 });
+
+      await topaz
+        .canActivate(
+          contextWith(
+            { videoId: 'video-1' },
+            { targetFps: 60, targetResolution: '1080p' },
+          ),
+        )
+        .catch(() => undefined);
+
+      expect(quoteSnapshotByKey).toHaveBeenCalledWith(
+        MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+        expect.objectContaining({
+          duration: 5,
+          providerInput: {
+            processing_type: 'standard',
+            target_fps: 60,
+            target_resolution: '1080p',
+          },
+        }),
+      );
+    });
   });
 
   it('stores creditsConfig on the request after successful check', async () => {

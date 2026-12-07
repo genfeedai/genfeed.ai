@@ -34,3 +34,37 @@ export function assertSupportedVideoUpscaleOptions(
     );
   }
 }
+
+/**
+ * What the price of an upscale depends on, the way the dispatch will send it.
+ * The reviewed rates pick their variant from `providerInput` (ByteDance bills a
+ * tier and a frame-rate band), so a quote without it cannot be priced.
+ */
+export function videoUpscalePricingInput(
+  model: string,
+  targetFps: number,
+  targetResolution: string,
+): {
+  providerInput: Record<string, string | number>;
+  selectors: Record<string, string | number>;
+} {
+  const selectors = {
+    target_fps: targetFps,
+    target_resolution: targetResolution,
+  };
+  return {
+    providerInput:
+      model === MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER
+        ? { ...selectors, processing_type: 'standard' }
+        : { ...selectors },
+    selectors,
+  };
+}
+
+/** Both upscalers bill per second of the stored source video. */
+export function isVideoUpscaleModel(model: string): boolean {
+  return (
+    model === MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE ||
+    model === MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER
+  );
+}

@@ -55,13 +55,14 @@ describe('VideoUpscaleQuoteService', () => {
         duration: 6,
         organizationId,
         provider: 'replicate',
+        providerInput: { target_fps: 30, target_resolution: '1080p' },
         selectors: { target_fps: 30, target_resolution: '1080p' },
       }),
     );
   });
 
-  it('quotes the ByteDance upscaler without a source duration', async () => {
-    const { quoteSnapshotByKey, service } = createService({ duration: null });
+  it('quotes the ByteDance upscaler per source second with its dispatch input', async () => {
+    const { quoteSnapshotByKey, service } = createService({ duration: 5 });
 
     await service.quote(organizationId, videoId, {
       model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
@@ -69,9 +70,30 @@ describe('VideoUpscaleQuoteService', () => {
       targetResolution: '2k',
     });
 
-    const input = quoteSnapshotByKey.mock.calls[0]?.[1];
-    expect(input).not.toHaveProperty('duration');
-    expect(input).not.toHaveProperty('selectors');
+    expect(quoteSnapshotByKey).toHaveBeenCalledWith(
+      MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+      expect.objectContaining({
+        duration: 5,
+        providerInput: {
+          processing_type: 'standard',
+          target_fps: 60,
+          target_resolution: '2k',
+        },
+      }),
+    );
+  });
+
+  it('refuses to price a ByteDance upscale whose source length is unknown', async () => {
+    const { quoteSnapshotByKey, service } = createService({ duration: null });
+
+    await expect(
+      service.quote(organizationId, videoId, {
+        model: MODEL_KEYS.REPLICATE_BYTEDANCE_VIDEO_UPSCALER,
+        targetFps: 30,
+        targetResolution: '1080p',
+      }),
+    ).rejects.toThrow('source video length is unknown');
+    expect(quoteSnapshotByKey).not.toHaveBeenCalled();
   });
 
   it('refuses to price a Topaz upscale whose source length is unknown', async () => {
