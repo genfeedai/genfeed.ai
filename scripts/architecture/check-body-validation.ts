@@ -35,6 +35,15 @@ export type BodyValidationAllowance = {
   file: string;
 };
 
+/** What an imported name is: a class (validated) or a shape erased at runtime. */
+export type ImportedKind = 'class' | 'shape' | undefined;
+
+export type ImportResolver = (
+  fromFile: string,
+  specifier: string,
+  name: string,
+) => ImportedKind;
+
 export type BodyValidationOptions = {
   allowances?: readonly BodyValidationAllowance[];
   ignoreGlobs?: string[];
@@ -55,7 +64,26 @@ const IGNORE_MARKER = 'body-validation-audit: ignore';
 /** Names that are interfaces by convention. */
 const INTERFACE_NAME = /^I[A-Z]/u;
 
-const BODY_MENTION = /@Body\(/u;
+const BODY_MENTION = /\bBody\b/u;
+
+const DEFAULT_TSCONFIG = 'apps/server/api/tsconfig.json';
+
+/**
+ * Generic wrappers that TypeScript erases at runtime: the compiler emits
+ * `Object` for the parameter, so the pipe has no class to validate against.
+ */
+const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
+  'Partial',
+  'Pick',
+  'Omit',
+  'Required',
+  'Readonly',
+  'NonNullable',
+  'Exclude',
+  'Extract',
+]);
+
+const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 
 /** Controllers that still take an unvalidated body. Tracked in #12466. */
 export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
@@ -114,6 +142,10 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
     count: 2,
     file: 'apps/server/api/src/collections/reply-bot-configs/controllers/reply-bot-configs.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/collections/schedules/controllers/schedules.controller.ts',
   },
   {
     count: 2,
@@ -181,11 +213,15 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   },
   { count: 1, file: 'apps/server/api/src/endpoints/dev/dev.controller.ts' },
   {
+    count: 1,
+    file: 'apps/server/api/src/endpoints/webhooks/argil/webhooks.argil.controller.ts',
+  },
+  {
     count: 4,
     file: 'apps/server/api/src/services/ads-gateway/ads-gateway-write.controller.ts',
   },
   {
-    count: 1,
+    count: 3,
     file: 'apps/server/api/src/services/agent-threading/controllers/agent-thread-runtime.controller.ts',
   },
   {
@@ -198,26 +234,62 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   },
   {
     count: 1,
+    file: 'apps/server/api/src/services/integrations/bluesky/controllers/bluesky.controller.ts',
+  },
+  {
+    count: 1,
     file: 'apps/server/api/src/services/integrations/devto/controllers/devto.controller.ts',
   },
   {
-    count: 2,
+    count: 3,
     file: 'apps/server/api/src/services/integrations/facebook/controllers/facebook.controller.ts',
   },
   {
     count: 1,
+    file: 'apps/server/api/src/services/integrations/fanvue/controllers/fanvue.controller.ts',
+  },
+  {
+    count: 2,
+    file: 'apps/server/api/src/services/integrations/ghost/controllers/ghost.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/google-ads/controllers/google-ads.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/google-business/controllers/google-business.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/google-search-console/controllers/google-search-console.controller.ts',
+  },
+  {
+    count: 2,
     file: 'apps/server/api/src/services/integrations/instagram/controllers/instagram.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/linkedin/controllers/linkedin.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/mastodon/controllers/mastodon.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/medium/controllers/medium.controller.ts',
   },
   {
     count: 2,
     file: 'apps/server/api/src/services/integrations/meta-ads/controllers/meta-ads-bulk.controller.ts',
   },
   {
-    count: 1,
+    count: 2,
     file: 'apps/server/api/src/services/integrations/meta-ads/controllers/meta-ads-optimization.controller.ts',
   },
   {
-    count: 5,
+    count: 7,
     file: 'apps/server/api/src/services/integrations/meta-ads/controllers/meta-ads.controller.ts',
   },
   {
@@ -229,28 +301,60 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/services/integrations/opuspro/controllers/opuspro.controller.ts',
   },
   {
-    count: 1,
+    count: 2,
     file: 'apps/server/api/src/services/integrations/pinterest/controllers/pinterest.controller.ts',
   },
   {
     count: 1,
+    file: 'apps/server/api/src/services/integrations/reddit/controllers/reddit.controller.ts',
+  },
+  {
+    count: 2,
     file: 'apps/server/api/src/services/integrations/shopify/controllers/shopify.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/snapchat/controllers/snapchat.controller.ts',
   },
   {
     count: 1,
     file: 'apps/server/api/src/services/integrations/telegram/controllers/telegram-group-connect.controller.ts',
   },
   {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/telegram/controllers/telegram.controller.ts',
+  },
+  {
     count: 2,
     file: 'apps/server/api/src/services/integrations/threads/controllers/threads-callback.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/threads/controllers/threads.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/tiktok/controllers/tiktok.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/twitter/controllers/twitter.controller.ts',
   },
   {
     count: 2,
     file: 'apps/server/api/src/services/integrations/whatsapp/controllers/whatsapp.controller.ts',
   },
   {
-    count: 1,
+    count: 2,
     file: 'apps/server/api/src/services/integrations/wordpress/controllers/wordpress.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/x-ads/controllers/x-ads.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/services/integrations/youtube/controllers/youtube.controller.ts',
   },
   {
     count: 1,
@@ -269,9 +373,15 @@ function hasBodyDecorator(parameter: ts.ParameterDeclaration): boolean {
   });
 }
 
+type FileShapes = {
+  declared: ReadonlySet<string>;
+  imports: ReadonlyMap<string, { name: string; specifier: string }>;
+};
+
 function describeUnvalidatedType(
   type: ts.TypeNode | undefined,
-  declaredShapes: ReadonlySet<string>,
+  shapes: FileShapes,
+  resolve: (specifier: string, name: string) => ImportedKind,
 ): string | undefined {
   if (type === undefined) return 'no type';
   if (type.kind === ts.SyntaxKind.UnknownKeyword) return '`unknown`';
@@ -283,27 +393,152 @@ function describeUnvalidatedType(
   if (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName)) {
     const name = type.typeName.text;
     if (name === 'Record') return '`Record`';
-    if (declaredShapes.has(name)) return `\`${name}\` (an interface or alias)`;
+    if (ERASED_WRAPPERS.has(name)) {
+      return `\`${name}<...>\` (a utility type)`;
+    }
+    if (shapes.declared.has(name)) {
+      return `\`${name}\` (an interface or alias)`;
+    }
+    const imported = shapes.imports.get(name);
+    if (imported && resolve(imported.specifier, imported.name) === 'shape') {
+      return `\`${name}\` (an imported interface or alias)`;
+    }
     if (INTERFACE_NAME.test(name)) return `\`${name}\` (an interface)`;
   }
   return undefined;
 }
 
-function collectDeclaredShapes(sourceFile: ts.SourceFile): Set<string> {
-  const names = new Set<string>();
+function collectShapes(sourceFile: ts.SourceFile): FileShapes {
+  const declared = new Set<string>();
+  const imports = new Map<string, { name: string; specifier: string }>();
   for (const statement of sourceFile.statements) {
     if (
       ts.isInterfaceDeclaration(statement) ||
       ts.isTypeAliasDeclaration(statement)
     ) {
-      names.add(statement.name.text);
+      declared.add(statement.name.text);
+    } else if (
+      ts.isImportDeclaration(statement) &&
+      ts.isStringLiteral(statement.moduleSpecifier)
+    ) {
+      const bindings = statement.importClause?.namedBindings;
+      if (bindings && ts.isNamedImports(bindings)) {
+        for (const element of bindings.elements) {
+          imports.set(element.name.text, {
+            name: (element.propertyName ?? element.name).text,
+            specifier: statement.moduleSpecifier.text,
+          });
+        }
+      }
     }
   }
-  return names;
+  return { declared, imports };
+}
+
+/** A marker on the parameter's own lines, or on a comment line right above it. */
+function isAudited(
+  lines: readonly string[],
+  startLine: number,
+  endLine: number,
+): boolean {
+  for (let index = startLine; index <= endLine; index += 1) {
+    if ((lines[index] ?? '').includes(IGNORE_MARKER)) return true;
+  }
+  const above = lines[startLine - 1] ?? '';
+  return COMMENT_LINE.test(above) && above.includes(IGNORE_MARKER);
+}
+
+const MAX_RESOLVE_DEPTH = 5;
+
+/**
+ * Resolves an imported name to the declaration it comes from, following
+ * `export * from` and `export { a as b } from` re-exports.
+ */
+export function createImportResolver(rootDir: string): ImportResolver {
+  const configPath = path.join(rootDir, DEFAULT_TSCONFIG);
+  const config = ts.readConfigFile(configPath, ts.sys.readFile);
+  const options = ts.parseJsonConfigFileContent(
+    config.config ?? {},
+    ts.sys,
+    path.dirname(configPath),
+  ).options;
+  const parsed = new Map<string, ts.SourceFile | undefined>();
+
+  const load = (file: string): ts.SourceFile | undefined => {
+    if (!parsed.has(file)) {
+      const text = ts.sys.readFile(file);
+      parsed.set(
+        file,
+        text === undefined
+          ? undefined
+          : ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true),
+      );
+    }
+    return parsed.get(file);
+  };
+
+  const find = (
+    file: string,
+    name: string,
+    depth: number,
+    seen: Set<string>,
+  ): ImportedKind => {
+    const key = `${file}#${name}`;
+    const sourceFile = load(file);
+    if (!sourceFile || depth > MAX_RESOLVE_DEPTH || seen.has(key)) {
+      return undefined;
+    }
+    seen.add(key);
+
+    const follow = (specifier: string, target: string): ImportedKind => {
+      const resolved = ts.resolveModuleName(specifier, file, options, ts.sys)
+        .resolvedModule?.resolvedFileName;
+      return resolved ? find(resolved, target, depth + 1, seen) : undefined;
+    };
+
+    for (const statement of sourceFile.statements) {
+      if (ts.isClassDeclaration(statement) && statement.name?.text === name) {
+        return 'class';
+      }
+      if (
+        (ts.isInterfaceDeclaration(statement) ||
+          ts.isTypeAliasDeclaration(statement)) &&
+        statement.name.text === name
+      ) {
+        return 'shape';
+      }
+      if (
+        ts.isExportDeclaration(statement) &&
+        statement.moduleSpecifier &&
+        ts.isStringLiteral(statement.moduleSpecifier)
+      ) {
+        const specifier = statement.moduleSpecifier.text;
+        const clause = statement.exportClause;
+        if (clause === undefined) {
+          const kind = follow(specifier, name);
+          if (kind) return kind;
+        } else if (ts.isNamedExports(clause)) {
+          const match = clause.elements.find((el) => el.name.text === name);
+          if (match) {
+            return follow(specifier, (match.propertyName ?? match.name).text);
+          }
+        }
+      }
+    }
+    return undefined;
+  };
+
+  return (fromFile, specifier, name) => {
+    const absolute = path.resolve(rootDir, fromFile);
+    const resolved = ts.resolveModuleName(specifier, absolute, options, ts.sys)
+      .resolvedModule?.resolvedFileName;
+    return resolved ? find(resolved, name, 0, new Set()) : undefined;
+  };
 }
 
 export function findBodyValidationViolations(
   sources: readonly BodyValidationSource[],
+  resolveImport: ImportResolver = () => undefined,
 ): BodyValidationViolation[] {
   const violations: BodyValidationViolation[] = [];
 
@@ -315,20 +550,22 @@ export function findBodyValidationViolations(
       ts.ScriptTarget.Latest,
       true,
     );
-    const declaredShapes = collectDeclaredShapes(sourceFile);
+    const shapes = collectShapes(sourceFile);
     const lines = source.split('\n');
 
     const visit = (node: ts.Node): void => {
       if (ts.isParameter(node) && hasBodyDecorator(node)) {
-        const kind = describeUnvalidatedType(node.type, declaredShapes);
+        const kind = describeUnvalidatedType(node.type, shapes, (spec, name) =>
+          resolveImport(file, spec, name),
+        );
         if (kind !== undefined) {
           const { line } = sourceFile.getLineAndCharacterOfPosition(
             node.getStart(),
           );
-          const audited = [lines[line - 1], lines[line]].some((text) =>
-            (text ?? '').includes(IGNORE_MARKER),
+          const { line: endLine } = sourceFile.getLineAndCharacterOfPosition(
+            node.getEnd(),
           );
-          if (!audited) {
+          if (!isAudited(lines, line, endLine)) {
             violations.push({
               file,
               line: line + 1,
@@ -405,6 +642,7 @@ export function listBodyValidationViolations(
         file,
         source: readFileSync(path.join(rootDir, file), 'utf8'),
       })),
+      createImportResolver(rootDir),
     ),
   };
 }

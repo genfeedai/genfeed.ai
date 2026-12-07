@@ -35,11 +35,12 @@ export function shouldBypassBetterAuthHandler(
 const MAX_DECODE_PASSES = 3;
 
 /**
- * Percent-decodes until the path stops changing, so `%61dmin` and `%2e%2e`
- * are seen as the characters the router will treat them as. A path that cannot
- * be decoded is returned as undefined.
+ * Every form of the path the router could end up reading: the raw text and
+ * each percent-decoded pass. A path that cannot be decoded is returned as
+ * undefined.
  */
-function decodePath(path: string): string | undefined {
+function pathForms(path: string): string[] | undefined {
+  const forms = [path];
   let current = path;
   for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
     let next: string;
@@ -49,11 +50,12 @@ function decodePath(path: string): string | undefined {
       return undefined;
     }
     if (next === current) {
-      return current;
+      return forms;
     }
+    forms.push(next);
     current = next;
   }
-  return current;
+  return forms;
 }
 
 function resolveDotSegments(path: string): string {
@@ -68,24 +70,29 @@ function resolveDotSegments(path: string): string {
   return `/${segments.join('/')}`;
 }
 
-/**
- * Better Auth's admin plugin (impersonation, role and ban management) is
- * served outside the Nest guard chain, so `main.ts` applies the admin IP
- * allowlist to these paths before the handler runs. The path is decoded and
- * its dot segments resolved first, and one that cannot be decoded counts as an
- * admin path.
- */
-export function isBetterAuthAdminPath(mountedPath: string): boolean {
-  const decoded = decodePath(normalizeMountedPath(mountedPath));
-  if (decoded === undefined) {
-    return true;
-  }
-
-  const path = resolveDotSegments(
-    decoded
+function isAdminShape(path: string): boolean {
+  const resolved = resolveDotSegments(
+    path
       .replace(BACKSLASHES_PATTERN, '/')
       .replace(REPEATED_SLASHES_PATTERN, '/'),
   ).toLowerCase();
+  return resolved === '/admin' || resolved.startsWith('/admin/');
+}
 
-  return path === '/admin' || path.startsWith('/admin/');
+/**
+ * Better Auth's admin plugin (impersonation, role and ban management) is
+ * served outside the Nest guard chain, so `main.ts` applies the admin IP
+ * allowlist to these paths before the handler runs. The router resolves dot
+ * segments on the raw URL and only then decodes, so the raw path and every
+ * decoded form are each checked with their dot segments resolved, and the
+ * path counts as admin if any of them is. One that cannot be decoded counts
+ * as an admin path.
+ */
+export function isBetterAuthAdminPath(mountedPath: string): boolean {
+  const forms = pathForms(normalizeMountedPath(mountedPath));
+  if (forms === undefined) {
+    return true;
+  }
+
+  return forms.some(isAdminShape);
 }

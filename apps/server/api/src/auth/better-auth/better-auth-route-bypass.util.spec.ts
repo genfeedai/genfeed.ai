@@ -57,6 +57,10 @@ describe('isBetterAuthAdminPath', () => {
     '/session/%2e%2e%2fadmin/list-users',
     '\\admin\\list-users',
     '/admin%',
+    // The router resolves dots on the raw path first, so the encoded slash
+    // is a segment that the `..` removes.
+    '/admin/%2f/../list-users',
+    '/admin/%2F/%2e%2e/impersonate-user',
   ])('treats %s as an admin plugin path', (path) => {
     expect(isBetterAuthAdminPath(path)).toBe(true);
   });
