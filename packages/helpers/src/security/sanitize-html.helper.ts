@@ -224,6 +224,16 @@ export function createMarkup(html: string): { __html: string } {
 
 const HTML_TAG_PATTERN = /<\/?[a-z][^>]*>/i;
 
+function textToParagraphs(text: string): string {
+  return text
+    .split(PARAGRAPH_BREAK_PATTERN)
+    .map(
+      (block) =>
+        `<p>${escapeHtmlText(block).replace(NEWLINES_PATTERN, '<br>')}</p>`,
+    )
+    .join('');
+}
+
 /**
  * Turn AI or pasted text into editor HTML. Text that already carries markup is
  * sanitized and kept; plain text becomes one paragraph per blank-line block,
@@ -237,11 +247,23 @@ export function plainTextToHtml(value?: string | null): string {
   if (HTML_TAG_PATTERN.test(text)) {
     return sanitizeHtml(text);
   }
-  return text
-    .split(PARAGRAPH_BREAK_PATTERN)
-    .map(
-      (block) =>
-        `<p>${escapeHtmlText(block).replace(NEWLINES_PATTERN, '<br>')}</p>`,
-    )
-    .join('');
+  return textToParagraphs(text);
+}
+
+/**
+ * The same conversion for a controlled rich text editor. Text that carries
+ * markup is handed over untouched: the editor's schema already drops what it
+ * does not allow, and a sanitizer pass would rewrite the editor's own output
+ * (`<br>` as `<br />`, link attributes), so the value fed back after every
+ * keystroke would differ from the document and reset the caret.
+ */
+export function plainTextToEditorHtml(value?: string | null): string {
+  const text = (value ?? '').replace(CR_LINE_ENDINGS_PATTERN, '\n').trim();
+  if (!text) {
+    return '';
+  }
+  if (HTML_TAG_PATTERN.test(text)) {
+    return text;
+  }
+  return textToParagraphs(text);
 }
