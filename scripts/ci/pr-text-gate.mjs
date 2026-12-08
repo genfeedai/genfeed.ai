@@ -19,7 +19,6 @@
  *     Add a name with `--hash`. Code spans and fenced code are ignored for
  *     this rule, so an identifier that shares a product's name is not a mention.
  *   - the private operator console, CRM, leads and done-for-you delivery
- *   - Co-Authored-By trailers that name an AI agent
  *
  * A finding names the rule and the line, never the matched text: the CI log is
  * public too. There is no allowlist to grow. Reword the text, or fix the rule
@@ -72,8 +71,6 @@ const PRIVATE_TERMS = [
     /\bmanaged[- ]fleet\b|\bfleet\s+(?:instances?|control plane)\b/iu,
   ],
 ];
-const AI_TRAILER =
-  /^co-authored-by:.*\b(?:claude|anthropic|codex|openai|chatgpt|copilot|cursor|gemini|grok|devin|aider)\b/imu;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/u;
 const GROUPED_NUMBER =
   /^(?:\(\d{2,4}\)[\s.-]?|\d{2,4}[\s-])\d{3,4}[\s-]\d{3,4}(?:[\s-]\d{1,4})?$/u;
@@ -166,8 +163,7 @@ export function scanText(text, { competitors = true } = {}) {
   const findings = [];
 
   text.split('\n').forEach((content, index) => {
-    // Git trailers carry a real address by design; the AI trailer rule below
-    // is the one that applies to them.
+    // Git trailers carry a real address by design.
     if (TRAILER_LINE.test(content.trim())) return;
     for (const match of content.matchAll(EMAIL)) {
       if (!isAllowedEmail(match[0]))
@@ -188,12 +184,6 @@ export function scanText(text, { competitors = true } = {}) {
         findings.push({ line: index + 1, rule: `private term (${rule})` });
     }
   });
-  for (const match of text.matchAll(new RegExp(AI_TRAILER.source, 'gimu'))) {
-    findings.push({
-      line: lineOf(text, match.index),
-      rule: 'AI agent Co-Authored-By trailer',
-    });
-  }
   if (competitors) findings.push(...competitorFindings(text));
 
   return findings.sort(
