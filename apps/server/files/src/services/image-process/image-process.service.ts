@@ -15,7 +15,7 @@ import {
 import sharp, { type Sharp } from 'sharp';
 
 /** Largest input, after base64 decoding. The API's own upload caps are lower. */
-export const IMAGE_PROCESS_MAX_INPUT_BYTES = 64 * 1024 * 1024;
+const IMAGE_PROCESS_MAX_INPUT_BYTES = 64 * 1024 * 1024;
 
 /** One encode may not run longer than this; libvips stops the work. */
 const ENCODE_TIMEOUT_SECONDS = 30;
