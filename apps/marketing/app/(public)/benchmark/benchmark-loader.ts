@@ -1,4 +1,5 @@
 import { isRecord } from '@genfeedai/utils/data/extract.util';
+import { EnvironmentService } from '@services/core/environment.service';
 import { cache } from 'react';
 
 /**
@@ -17,10 +18,18 @@ const BENCHMARK_RAW_BASE =
 
 /** Season data changes when a season is published, not on a page view. */
 const REVALIDATE_SECONDS = 3600;
+const ARENA_REVALIDATE_SECONDS = 30;
 const FETCH_TIMEOUT_MS = 8000;
 
 export type BenchmarkMedium = 'image' | 'video';
 export type SeasonState = 'announced' | 'open' | 'closed';
+export type BenchmarkVerdict = 'a' | 'b' | 'void';
+export type BenchmarkMatchState =
+  | 'queued'
+  | 'generated'
+  | 'judging'
+  | 'recorded'
+  | 'void';
 
 export interface BenchmarkTaskVariant {
   id: string;
@@ -66,6 +75,31 @@ export interface BenchmarkLadderEntry {
   voids: number;
 }
 
+export interface BenchmarkMatchAnswer {
+  contestantId: string;
+  artifactUrl: string;
+  seed: number | null;
+}
+
+export interface BenchmarkMatchVote {
+  judgeModelId: string;
+  choice: BenchmarkVerdict;
+  rationale: string;
+}
+
+export interface BenchmarkMatch {
+  id: string;
+  seasonId: string;
+  taskId: string;
+  taskVersion: number;
+  state: BenchmarkMatchState;
+  a: BenchmarkMatchAnswer;
+  b: BenchmarkMatchAnswer;
+  votes: BenchmarkMatchVote[];
+  verdict: BenchmarkVerdict | null;
+  recordedAt: string | null;
+}
+
 export interface BenchmarkSeason {
   id: string;
   title: string;
@@ -85,10 +119,44 @@ export interface BenchmarkData {
   season: BenchmarkSeason;
   contestants: BenchmarkContestant[];
   tasks: BenchmarkTask[];
+  matches?: BenchmarkMatch[];
+}
+
+export interface BenchmarkArenaLadderEntry {
+  rank: number;
+  contestantId: string;
+  rating: number;
+  votes: number;
+  wins: number;
+  losses: number;
+  ties: number;
+}
+
+export interface BenchmarkArenaMatchTally {
+  a: number;
+  b: number;
+  tie: number;
+  total: number;
+}
+
+export interface BenchmarkArenaData {
+  seasonId: string;
+  totalVotes: number;
+  matchCount: number;
+  ladder: BenchmarkArenaLadderEntry[];
+  matchTallies: Record<string, BenchmarkArenaMatchTally>;
 }
 
 const SEASON_STATES: SeasonState[] = ['announced', 'open', 'closed'];
 const MEDIUMS: BenchmarkMedium[] = ['image', 'video'];
+const MATCH_STATES: BenchmarkMatchState[] = [
+  'queued',
+  'generated',
+  'judging',
+  'recorded',
+  'void',
+];
+const VERDICTS: BenchmarkVerdict[] = ['a', 'b', 'void'];
 
 async function fetchJson(path: string): Promise<unknown> {
   const response = await fetch(`${BENCHMARK_RAW_BASE}/${path}`, {
@@ -102,6 +170,22 @@ async function fetchJson(path: string): Promise<unknown> {
   }
 
   return await response.json();
+}
+
+async function fetchOptionalText(path: string): Promise<string> {
+  try {
+    const response = await fetch(`${BENCHMARK_RAW_BASE}/${path}`, {
+      headers: { Accept: 'text/plain' },
+      next: { revalidate: REVALIDATE_SECONDS },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (!response.ok || typeof response.text !== 'function') {
+      return '';
+    }
+    return await response.text();
+  } catch {
+    return '';
+  }
 }
 
 const asString = (value: unknown): string =>
@@ -228,6 +312,113 @@ function parseTasks(value: unknown): BenchmarkTask[] {
   });
 }
 
+function parseMatchAnswer(value: unknown): BenchmarkMatchAnswer | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const contestantId = asString(value.contestantId);
+  const artifactUrl = asString(value.artifactUrl);
+  if (!contestantId || !artifactUrl.startsWith('https://')) {
+    return null;
+  }
+  return {
+    artifactUrl,
+    contestantId,
+    seed: typeof value.seed === 'number' ? value.seed : null,
+  };
+}
+
+export function parseBenchmarkMatchesJsonl(raw: string): BenchmarkMatch[] {
+  const matches: BenchmarkMatch[] = [];
+
+  for (const line of raw.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      continue;
+    }
+
+    if (!isRecord(parsed) || typeof parsed.id !== 'string') continue;
+    const state = MATCH_STATES.find((one) => one === parsed.state);
+    const a = parseMatchAnswer(parsed.a);
+    const b = parseMatchAnswer(parsed.b);
+    if (!state || !a || !b) continue;
+
+    const verdict = VERDICTS.find((one) => one === parsed.verdict) ?? null;
+
+    const votes = Array.isArray(parsed.votes)
+      ? parsed.votes.filter(isRecord).flatMap((vote) => {
+          const choice = VERDICTS.find((one) => one === vote.choice);
+          const judgeModelId = asString(vote.judgeModelId);
+          const rationale = asString(vote.rationale);
+          if (!choice || !judgeModelId || !rationale) {
+            return [];
+          }
+          return [{ choice, judgeModelId, rationale }];
+        })
+      : [];
+
+    matches.push({
+      a,
+      b,
+      id: parsed.id,
+      recordedAt:
+        typeof parsed.recordedAt === 'string' ? parsed.recordedAt : null,
+      seasonId: asString(parsed.seasonId),
+      state,
+      taskId: asString(parsed.taskId),
+      taskVersion: asNumber(parsed.taskVersion) || 1,
+      verdict,
+      votes,
+    });
+  }
+
+  return matches;
+}
+
+export function parseArenaData(value: unknown): BenchmarkArenaData | null {
+  if (!isRecord(value) || typeof value.seasonId !== 'string') {
+    return null;
+  }
+
+  const ladder = Array.isArray(value.ladder)
+    ? value.ladder.filter(isRecord).map((entry) => ({
+        contestantId: asString(entry.contestantId),
+        losses: asNumber(entry.losses),
+        rank: asNumber(entry.rank),
+        rating: asNumber(entry.rating),
+        ties: asNumber(entry.ties),
+        votes: asNumber(entry.votes),
+        wins: asNumber(entry.wins),
+      }))
+    : [];
+
+  const matchTallies: Record<string, BenchmarkArenaMatchTally> = {};
+  if (isRecord(value.matchTallies)) {
+    for (const [matchId, rawTally] of Object.entries(value.matchTallies)) {
+      if (!isRecord(rawTally)) continue;
+      matchTallies[matchId] = {
+        a: asNumber(rawTally.a),
+        b: asNumber(rawTally.b),
+        tie: asNumber(rawTally.tie),
+        total: asNumber(rawTally.total),
+      };
+    }
+  }
+
+  return {
+    ladder,
+    matchCount: asNumber(value.matchCount),
+    matchTallies,
+    seasonId: value.seasonId,
+    totalVotes: asNumber(value.totalVotes),
+  };
+}
+
 /**
  * Returns null when the bench cannot be read. The page says so rather than
  * rendering a stale or invented ladder — the one thing a benchmark cannot do
@@ -236,17 +427,46 @@ function parseTasks(value: unknown): BenchmarkTask[] {
 export const getBenchmarkData = cache(
   async (seasonId = 's1-image'): Promise<BenchmarkData | null> => {
     try {
-      const [season, contestants, tasks] = await Promise.all([
+      const [season, contestants, tasks, rawJournal] = await Promise.all([
         fetchJson(`data/seasons/${seasonId}.json`).then(parseSeason),
         fetchJson('data/contestants.json').then(parseContestants),
         fetchJson('data/tasks.json').then(parseTasks),
+        fetchOptionalText(`data/matches/${seasonId}.jsonl`),
       ]);
 
       if (!season) {
         return null;
       }
 
-      return { contestants, season, tasks };
+      const matches = parseBenchmarkMatchesJsonl(rawJournal);
+
+      return { contestants, matches, season, tasks };
+    } catch {
+      return null;
+    }
+  },
+);
+
+/**
+ * Reads the live Human Arena standings from the public API. Degrades cleanly
+ * to null when the API is unavailable so the static bench page never breaks.
+ */
+export const getBenchmarkArenaData = cache(
+  async (seasonId = 's1-image'): Promise<BenchmarkArenaData | null> => {
+    try {
+      const response = await fetch(
+        `${EnvironmentService.apiEndpoint}/public/benchmark/seasons/${encodeURIComponent(seasonId)}/arena`,
+        {
+          headers: { Accept: 'application/json' },
+          next: { revalidate: ARENA_REVALIDATE_SECONDS },
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        },
+      );
+      if (!response.ok) {
+        return null;
+      }
+      const body = (await response.json()) as { data?: unknown };
+      return parseArenaData(body?.data);
     } catch {
       return null;
     }

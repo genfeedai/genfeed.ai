@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -114,11 +114,13 @@ function mockFetchOnce(responses: Record<string, unknown>, status = 200): void {
     'fetch',
     vi.fn(async (url: string) => {
       const key = Object.keys(responses).find((one) => url.includes(one));
+      const payload = key ? responses[key] : null;
 
       return {
-        json: async () => (key ? responses[key] : null),
+        json: async () => payload,
         ok: status === 200 && key !== undefined,
         status: key === undefined ? 404 : status,
+        text: async () => (typeof payload === 'string' ? payload : ''),
       };
     }),
   );
@@ -300,5 +302,110 @@ describe('benchmark page', () => {
     expect(
       screen.getByText('The bench could not be read.'),
     ).toBeInTheDocument();
+  });
+
+  it('switches between Automated Bench and Human Arena tabs and updates Human Elo after a blind vote', async () => {
+    const match = {
+      a: {
+        artifactUrl: 'https://cdn.genfeed.ai/benchmark/s1-image/a.png',
+        contestantId: 'genfeed-compiled.model',
+        seed: 7,
+      },
+      b: {
+        artifactUrl: 'https://cdn.genfeed.ai/benchmark/s1-image/b.png',
+        contestantId: 'raw.model',
+        seed: 7,
+      },
+      id: 's1-image:text-in-image:genfeed-compiled.model~raw.model',
+      recordedAt: '2026-12-08T10:00:00.000Z',
+      seasonId: 's1-image',
+      state: 'recorded' as const,
+      taskId: 'text-in-image',
+      taskVersion: 1,
+      verdict: 'a' as const,
+      votes: [
+        {
+          choice: 'a' as const,
+          judgeModelId: 'anthropic/claude-sonnet-4.6',
+          rationale: 'Crisp lettering and accurate layout.',
+        },
+      ],
+    };
+
+    const fetchMock = vi.fn(async () => ({
+      json: async () => ({
+        data: {
+          accepted: true,
+          duplicate: false,
+          ladder: [
+            {
+              contestantId: 'genfeed-compiled.model',
+              losses: 0,
+              rank: 1,
+              rating: 1512,
+              ties: 0,
+              votes: 1,
+              wins: 1,
+            },
+            {
+              contestantId: 'raw.model',
+              losses: 1,
+              rank: 2,
+              rating: 1488,
+              ties: 0,
+              votes: 1,
+              wins: 0,
+            },
+          ],
+          matchCount: 1,
+          matchId: match.id,
+          matchTallies: { [match.id]: { a: 1, b: 0, tie: 0, total: 1 } },
+          matchTally: { a: 1, b: 0, tie: 0, total: 1 },
+          seasonId: 's1-image',
+          totalVotes: 1,
+        },
+      }),
+      ok: true,
+      status: 200,
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <BenchmarkContent
+        data={{
+          contestants: CONTESTANTS,
+          matches: [match],
+          season: { ...SEASON, matchCount: 1 },
+          tasks: TASKS,
+        }}
+        initialArena={null}
+      />,
+    );
+
+    // Blind before voting: Output A and Output B buttons exist; judge rationales are hidden.
+    expect(screen.getByText(/Pick Output A/)).toBeInTheDocument();
+    expect(screen.getByText(/Pick Output B/)).toBeInTheDocument();
+    expect(
+      screen.queryByText('Crisp lettering and accurate layout.'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Pick Output A/ }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Crisp lettering and accurate layout.'),
+      ).toBeInTheDocument();
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.genfeed.test/v1/public/benchmark/votes',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(screen.getByText('Human crowd split')).toBeInTheDocument();
+
+    // Switch to the Human Arena tab and verify the live Elo rating rendered.
+    fireEvent.click(screen.getByRole('radio', { name: /Human Arena/ }));
+    expect(screen.getByText('1512')).toBeInTheDocument();
+    expect(screen.getByText('1488')).toBeInTheDocument();
   });
 });

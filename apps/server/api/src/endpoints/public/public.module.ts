@@ -15,6 +15,7 @@ import { WaitlistModule } from '@api/collections/waitlist/waitlist.module';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { PublicArticlesController } from '@api/endpoints/public/controllers/articles/public.articles.controller';
+import { PublicBenchmarkArenaController } from '@api/endpoints/public/controllers/benchmark/public-benchmark-arena.controller';
 import { PublicBrandOsController } from '@api/endpoints/public/controllers/brand-os/public.brand-os.controller';
 import { PublicBrandReachController } from '@api/endpoints/public/controllers/brands/public.brand-reach.controller';
 import { PublicBrandsController } from '@api/endpoints/public/controllers/brands/public.brands.controller';
@@ -33,6 +34,7 @@ import { PublicYoutubeLongFormController } from '@api/endpoints/public/controlle
 import { PublicYoutubeOutliersController } from '@api/endpoints/public/controllers/youtube-outliers/public-youtube-outliers.controller';
 import { PublicCacheControlInterceptor } from '@api/endpoints/public/interceptors/public-cache-control.interceptor';
 import { PublicArticleGenerationsService } from '@api/endpoints/public/services/public-article-generations.service';
+import { PublicBenchmarkArenaService } from '@api/endpoints/public/services/public-benchmark-arena.service';
 import { PublicBrandSocialsService } from '@api/endpoints/public/services/public-brand-socials.service';
 import { PublicMediaService } from '@api/endpoints/public/services/public-media.service';
 import { PublicViewsService } from '@api/endpoints/public/services/public-views.service';
@@ -51,6 +53,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 @Module({
   controllers: [
     PublicArticlesController,
+    PublicBenchmarkArenaController,
     PublicBrandReachController,
     PublicBrandsController,
     PublicBrandOsController,
@@ -96,6 +99,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
     { provide: APP_INTERCEPTOR, useClass: PublicCacheControlInterceptor },
     PublicMediaService,
     PublicArticleGenerationsService,
+    PublicBenchmarkArenaService,
     PublicBrandSocialsService,
     PublicViewsService,
     PublicYoutubeClipperService,

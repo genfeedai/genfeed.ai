@@ -1135,6 +1135,22 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       user: 'userId',
     },
   },
+  BenchmarkVote: {
+    allFields: [
+      'choice',
+      'contestantA',
+      'contestantB',
+      'createdAt',
+      'id',
+      'matchId',
+      'seasonId',
+      'taskId',
+      'voterKey',
+    ],
+    listFields: [],
+    enumFields: {},
+    relationIdFields: {},
+  },
   BillingAccount: {
     allFields: [
       'createdAt',
