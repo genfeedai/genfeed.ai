@@ -109,10 +109,39 @@ export class BrandedPublishHoldException extends ConflictException {
 }
 
 /**
- * The brand Policy, judged through the single publish gate for a publish a
- * workflow or MCP asked for. Those requests chose to publish, so autonomy,
- * brand and channel are theirs; the Policy is what binds them.
+ * The rules the brand Policy says a draft breaks, judged through the single
+ * publish gate for a publish a workflow or MCP asked for. Those requests chose
+ * to publish, so autonomy, brand and channel are theirs; the Policy is what
+ * binds them. Null when the gate permits the publish.
  */
+async function judgePolicy(
+  policy: HoldPolicy,
+  facts: BrandPolicyDraftFacts,
+  transaction?: Prisma.TransactionClient,
+): Promise<IBrandPolicyViolation[] | null> {
+  const brandPolicy = await policy.buildEvaluation(
+    facts,
+    { isJudgeEnabled: true },
+    transaction,
+  );
+  const result = evaluateAgentPublishPolicy({
+    autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
+    brandAllowsAutoPublish: true,
+    brandPolicy,
+    channelAllowsAutoPublish: true,
+  });
+  return result.decision === AgentPublishDecision.DENIED
+    ? (result.policyViolations ?? [])
+    : null;
+}
+
+/** A tone guardrail is the judge's opinion of style: recorded, never a hold by itself (#12523). */
+function blockingViolations(
+  violations: readonly IBrandPolicyViolation[],
+): IBrandPolicyViolation[] {
+  return violations.filter((violation) => violation.rule !== 'guardrail');
+}
+
 interface PolicyEvaluation {
   hold: BrandedPublishHold | null;
   /** What to record on the post: the broken rules, or the guardrail notes of a post that passes. */
@@ -125,26 +154,12 @@ async function evaluatePolicyHold(
   transaction?: Prisma.TransactionClient,
   isConfirmedInConversation = false,
 ): Promise<PolicyEvaluation> {
-  const brandPolicy = await policy.buildEvaluation(
-    facts,
-    { isJudgeEnabled: true },
-    transaction,
-  );
-  const result = evaluateAgentPublishPolicy({
-    autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
-    brandAllowsAutoPublish: true,
-    brandPolicy,
-    channelAllowsAutoPublish: true,
-  });
-  if (result.decision !== AgentPublishDecision.DENIED)
-    return { hold: null, recorded: [] };
-  const violations = result.policyViolations ?? [];
+  const violations = await judgePolicy(policy, facts, transaction);
+  if (!violations) return { hold: null, recorded: [] };
   // A tone guardrail ("do not sound like") is the judge's opinion of style, and
   // it answers differently on near-identical copy (#12523). It is recorded on
   // the post for its reviewer and never holds the publish by itself.
-  const blocking = violations.filter(
-    (violation) => violation.rule !== 'guardrail',
-  );
+  const blocking = blockingViolations(violations);
   if (blocking.length === 0 && violations.length > 0)
     return { hold: null, recorded: violations };
   // The person confirmed this publish in the conversation: that is the review
@@ -159,6 +174,15 @@ async function evaluatePolicyHold(
     hold: { brandId: facts.brandId, reason: 'policy_violation', violations },
     recorded: violations,
   };
+}
+
+/** The receipt hold as the rule recorded on a post, so a preview and a hold read alike. */
+function receiptViolations(
+  hold: BrandedPublishHold | null,
+): IBrandPolicyViolation[] {
+  return hold && hold.reason !== 'policy_violation'
+    ? [{ detail: HOLD_MESSAGES[hold.reason], rule: 'generation_review' }]
+    : [];
 }
 
 /**
@@ -332,6 +356,49 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       : null;
   }
 
+  /**
+   * Every rule a post about to publish would hold it for, for a preview: the
+   * generation receipt that is not cleared, then the brand Policy (a tone
+   * guardrail is only recorded, so it is not listed). Nothing is written, so
+   * the post keeps what its last real publish recorded. `publishAt` stands in
+   * for the post's own time when the action moves it.
+   */
+  @Traced()
+  async previewViolationsForPost(
+    organizationId: string,
+    postId: string,
+    publishAt?: Date,
+  ): Promise<IBrandPolicyViolation[]> {
+    const facts = await this.policy.describePost(organizationId, postId);
+    if (!facts) return [];
+    const receiptHold = await this.findHold(organizationId, postId);
+    return [
+      ...receiptViolations(receiptHold),
+      ...blockingViolations(
+        (await judgePolicy(
+          this.policy,
+          publishAt ? { ...facts, publishAt } : facts,
+        )) ?? [],
+      ),
+    ];
+  }
+
+  /** {@link previewViolationsForPost} for text that is not a saved post yet. */
+  @Traced()
+  async previewViolationsForText(
+    facts: BrandPolicyDraftFacts,
+  ): Promise<IBrandPolicyViolation[]> {
+    const receiptHold = await this.findHoldForText(
+      facts.organizationId,
+      facts.brandId,
+      facts.text,
+    );
+    return [
+      ...receiptViolations(receiptHold),
+      ...blockingViolations((await judgePolicy(this.policy, facts)) ?? []),
+    ];
+  }
+
   @Traced()
   async assertPostPublishable(input: {
     organizationId: string;
@@ -349,12 +416,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       await this.policy.recordViolations(
         input.organizationId,
         input.postId,
-        [
-          {
-            detail: HOLD_MESSAGES[receiptHold.reason],
-            rule: 'generation_review',
-          },
-        ],
+        receiptViolations(receiptHold),
         input.transaction,
       );
       throw new BrandedPublishHoldException(receiptHold);

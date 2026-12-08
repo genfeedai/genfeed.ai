@@ -1,3 +1,5 @@
+import type { BrandPolicyRule } from '../organization/brand-publish-policy.interface';
+
 /**
  * A week of releases scheduled over MCP with one approval (#10134). The MCP
  * client sends `releases` to `create_scheduled_release`; one approval covers
@@ -109,4 +111,21 @@ export interface IScheduledReleaseBatchPending {
   posts: IScheduledReleaseBatchPost[];
   /** Releases queued for approval. */
   total: number;
+}
+
+/**
+ * A brand Policy hold a release would meet when it publishes, stated before
+ * the person confirms it in the conversation.
+ */
+export interface IReleasePolicyHold {
+  detail: string;
+  /** Position in the request's releases; absent for an existing release. */
+  index?: number;
+  /**
+   * True when the person's yes in the conversation counts as the review the
+   * rule asks for. False when a member must still approve it in the app.
+   */
+  isClearedByConfirmation: boolean;
+  platform: string;
+  rule: BrandPolicyRule;
 }

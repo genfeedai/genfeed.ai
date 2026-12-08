@@ -478,7 +478,9 @@ export default function PostDetail({
             description,
             credential,
           );
-          return preview ? <TargetPreview key={item.id} {...preview} /> : null;
+          return preview ? (
+            <TargetPreview hasAccountLinks key={item.id} {...preview} />
+          ) : null;
         })}
         {firstCommentText ? (
           <Card
@@ -536,6 +538,7 @@ export default function PostDetail({
     ) : targetPreview ? (
       <TargetPreview
         {...targetPreview}
+        hasAccountLinks
         presentation={presentation === 'sidebar' ? 'compact' : 'full'}
       />
     ) : undefined;

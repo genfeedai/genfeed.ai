@@ -7,6 +7,7 @@ import {
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AuthDesktopService } from '@api/auth/services/auth-desktop.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -28,6 +29,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@AnyMemberWrite()
 @ApiTags('Auth')
 @Controller('auth/desktop')
 export class AuthDesktopController {
