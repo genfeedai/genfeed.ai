@@ -3,11 +3,15 @@ import {
   canonicalStructuredPromptSchema,
   getStructuredPromptJsonSchema,
   type ImageStructuredPrompt,
+  type MusicStructuredPrompt,
+  type StructuredPromptAssetType,
   type StructuredPromptJsonSchemaSpec,
   type StructuredPromptSlotProvenance,
   type VideoStructuredPrompt,
+  type VoiceStructuredPrompt,
 } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
 import {
+  type CompiledVoiceSettings,
   mergeCanonicalStructuredPrompts,
   normalizeCanonicalStructuredPrompt,
   renderModelWirePrompt,
@@ -15,11 +19,13 @@ import {
 
 const JSON_FENCE_PATTERN = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
-export type StructuredMediaContentType = 'image' | 'video';
+export type StructuredMediaContentType = StructuredPromptAssetType;
 
 export type StructuredMediaLockedSlots =
   | Partial<Omit<ImageStructuredPrompt, 'assetType'>>
-  | Partial<Omit<VideoStructuredPrompt, 'assetType'>>;
+  | Partial<Omit<VideoStructuredPrompt, 'assetType'>>
+  | Partial<Omit<MusicStructuredPrompt, 'assetType'>>
+  | Partial<Omit<VoiceStructuredPrompt, 'assetType'>>;
 
 export const STRUCTURED_IMAGE_PROMPT_CONTRACT = `Structured output contract (overrides any output format described above):
 Return ONLY a valid JSON object matching the structured_image_prompt schema. No markdown, commentary or prose outside the JSON.
@@ -58,12 +64,43 @@ Describe one continuous clip whose combined visual fields read naturally in 80 t
 - avoid: array of concrete artifacts/defects to exclude, or null when nothing needs excluding.
 Stay strictly on what the user asked for. Respect every locked user pick verbatim and never contradict it. Never mention model names, aspect ratios, resolution or generation settings.`;
 
+export const STRUCTURED_MUSIC_PROMPT_CONTRACT = `Structured output contract (overrides any output format described above):
+Return ONLY a valid JSON object matching the structured_music_prompt schema. No markdown, commentary or prose outside the JSON.
+Fill the musical categories cleanly from the user's request and any advisory sound guidance:
+- intent: concise 1-sentence goal for humans and evaluations (never sung or spoken).
+- genre: primary genre and sub-genre in concrete musical terms.
+- mood: emotional tone and energy level.
+- tempo: BPM and rhythmic feel (e.g., "118 BPM, steady driving pulse").
+- instruments: array of specific instruments and sonic textures.
+- structure: arrangement arc suited to the track duration (intro, build, hook/chorus, outro).
+- vocals: "Instrumental only" when no vocals are requested, or concrete vocal style/character.
+- avoid: array of sonic clichés or artifacts to avoid, or null.
+The user's genre, mood, lyrics and instrumental choices always take precedence. Respect every locked user pick verbatim and never invent brand names in lyrics.`;
+
+export const STRUCTURED_VOICE_PROMPT_CONTRACT = `Structured output contract (overrides any output format described above):
+Return ONLY a valid JSON object matching the structured_voice_prompt schema. No markdown, commentary or prose outside the JSON.
+Fill the voiceover/TTS categories cleanly from the user's request:
+- intent: concise 1-sentence goal for humans and evaluations (never spoken aloud).
+- script: the spoken words. When isVerbatim is true, return the user's script verbatim without changing a single word or punctuation mark. Only polish phrasing and natural spoken cadence when isVerbatim is explicitly false.
+- isVerbatim: boolean matching the caller's verbatim setting (true by default).
+- delivery: concrete vocal tone and emotion (e.g., "warm, conversational, confident").
+- pacing: speaking pace (e.g., "measured 0.95x", "natural 1.0x", "energetic 1.1x").
+- emphasis: array of key words or short phrases to stress, or null.
+Respect every locked user pick verbatim and never add meta-commentary or stage directions inside the script.`;
+
+const STRUCTURED_PROMPT_CONTRACTS: Readonly<
+  Record<StructuredMediaContentType, string>
+> = {
+  image: STRUCTURED_IMAGE_PROMPT_CONTRACT,
+  music: STRUCTURED_MUSIC_PROMPT_CONTRACT,
+  video: STRUCTURED_VIDEO_PROMPT_CONTRACT,
+  voice: STRUCTURED_VOICE_PROMPT_CONTRACT,
+};
+
 export function resolveStructuredMediaPromptContract(
   contentType: StructuredMediaContentType,
 ): string {
-  return contentType === 'video'
-    ? STRUCTURED_VIDEO_PROMPT_CONTRACT
-    : STRUCTURED_IMAGE_PROMPT_CONTRACT;
+  return STRUCTURED_PROMPT_CONTRACTS[contentType];
 }
 
 export function resolveStructuredMediaJsonSchema(
@@ -75,6 +112,7 @@ export function resolveStructuredMediaJsonSchema(
 export interface ParsedStructuredMediaPrompt {
   prompt: string;
   negativePrompt?: string;
+  voiceSettings?: CompiledVoiceSettings;
   structuredPrompt: CanonicalStructuredPrompt;
   slotProvenance: StructuredPromptSlotProvenance;
 }
@@ -98,8 +136,9 @@ function tryParseJsonObject(raw: string): Record<string, unknown> | null {
 
 /**
  * Parse a structured JSON enhancement reply, hard-lock explicit user picks
- * server-side, validate against the canonical schema, and compile a clean,
- * header-free wire prompt for the target model.
+ * server-side (including verbatim voice scripts), validate against the
+ * canonical schema, and compile a clean, header-free wire prompt for the
+ * target model.
  *
  * Returns `null` when the raw reply is not a JSON object (allowing callers to
  * fall back cleanly to legacy prose parsing).
@@ -110,6 +149,7 @@ export function parseStructuredMediaPromptResponse(
   options?: {
     hasAudio?: boolean;
     lockedSlots?: StructuredMediaLockedSlots;
+    supportsExpressionTags?: boolean;
   },
 ): ParsedStructuredMediaPrompt | null {
   const parsedObject = tryParseJsonObject(raw);
@@ -139,6 +179,7 @@ export function parseStructuredMediaPromptResponse(
 
   const compiled = renderModelWirePrompt(validated.data, {
     hasAudio: contentType === 'video' ? (options?.hasAudio ?? true) : false,
+    supportsExpressionTags: options?.supportsExpressionTags ?? false,
     supportsNegativePrompt: true,
   });
   if (!compiled.prompt) {
@@ -148,6 +189,9 @@ export function parseStructuredMediaPromptResponse(
   return {
     ...(compiled.negativePrompt
       ? { negativePrompt: compiled.negativePrompt }
+      : {}),
+    ...(compiled.voiceSettings
+      ? { voiceSettings: compiled.voiceSettings }
       : {}),
     prompt: compiled.prompt,
     slotProvenance: merged.provenance,
