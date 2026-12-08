@@ -493,6 +493,7 @@ const UI_TEST_MESSAGES = {
       signatures: 'Posting signature',
     },
     postSidebarSchedule: {
+      approveAndSchedule: 'Approve and schedule',
       localTimezone: 'Local timezone',
       chooseDateTime: 'Choose a date and time',
       connectChannel: 'Connect a channel to publish',

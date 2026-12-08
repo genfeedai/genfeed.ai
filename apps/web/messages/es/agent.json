@@ -338,6 +338,7 @@
     "useSet": "Usar el conjunto"
   },
   "postSidebarSchedule": {
+    "approveAndSchedule": "Aprobar y programar",
     "chooseDateTime": "Elige una fecha y una hora",
     "connectChannel": "Conecta un canal para publicar",
     "connectChannelAction": "Conectar un canal",

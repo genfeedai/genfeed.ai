@@ -35,6 +35,7 @@ export default function PostSidebarDestination({
   post,
   credential,
   isPublished,
+  isAccountShown = true,
 }: PostSidebarDestinationProps) {
   const translate = useTranslations('ui.postDetailInspector');
   const platformLabel = getPlatformLabel(
@@ -82,18 +83,20 @@ export default function PostSidebarDestination({
       data-testid="post-destination"
     >
       <div className="flex items-center justify-between gap-3">
-        <ConnectedAccount
-          account={
-            credential
-              ? {
-                  ...toConnectedAccount(credential),
-                  platform: post.platform ?? credential.platform,
-                }
-              : { name: platformLabel, platform: post.platform ?? '' }
-          }
-          layout="stacked"
-          size="lg"
-        />
+        {isAccountShown ? (
+          <ConnectedAccount
+            account={
+              credential
+                ? {
+                    ...toConnectedAccount(credential),
+                    platform: post.platform ?? credential.platform,
+                  }
+                : { name: platformLabel, platform: post.platform ?? '' }
+            }
+            layout="stacked"
+            size="lg"
+          />
+        ) : null}
 
         <div className="flex shrink-0 items-center gap-2">
           {isTikTokInboxDelivered(post) ? (

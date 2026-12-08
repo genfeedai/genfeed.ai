@@ -223,7 +223,9 @@ export function usePostDetailActions({
   );
 
   const handleScheduleSave = useCallback(async () => {
-    if (!post || !isScheduleDirty) {
+    // A paused post keeps its time; saving it again is the member's approval.
+    const isPaused = post?.targetExecutionState === TargetExecutionState.PAUSED;
+    if (!post || (!isScheduleDirty && !isPaused)) {
       return;
     }
 

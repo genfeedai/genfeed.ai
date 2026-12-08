@@ -74,6 +74,8 @@ export interface PostSidebarDestinationProps {
   post: IPost;
   credential: ICredential | undefined;
   isPublished: boolean;
+  /** False when the post preview above already names the account. */
+  isAccountShown?: boolean;
 }
 
 export interface PostSidebarWhenDockProps {
