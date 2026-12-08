@@ -4,6 +4,7 @@ import {
 } from '@contexts/ui/context-sidebar-context';
 import { AgentChatContainer } from '@genfeedai/agent/components/AgentChatContainer';
 import { AgentContextCoveragePanel } from '@genfeedai/agent/components/AgentContextCoveragePanel';
+import { AgentCreativeDecisionInbox } from '@genfeedai/agent/components/AgentCreativeDecisionInbox';
 import { AgentFullPageMobileBar } from '@genfeedai/agent/components/AgentFullPageMobileBar';
 import { AgentFullPageMobileDrawers } from '@genfeedai/agent/components/AgentFullPageMobileDrawers';
 import { AgentOutputsPanel } from '@genfeedai/agent/components/AgentOutputsPanel';
@@ -173,6 +174,7 @@ export function AgentFullPage({
         }}
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <AgentCreativeDecisionInbox />
           <AgentContextCoveragePanel
             apiService={apiService}
             brandId={threadBrandId}

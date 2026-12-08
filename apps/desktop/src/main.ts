@@ -5,10 +5,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
+  DesktopCreativeDecisionStatus,
+  DesktopRemoteSessionScope,
   IDesktopBootstrap,
+  IDesktopCreativeDecisionAnswerRequest,
   IDesktopDataResult,
   IDesktopDataService,
   IDesktopGenerationOptions,
+  IDesktopLocalDelegateTaskRequest,
+  IDesktopLocalThreadForkRequest,
   IDesktopRuntimeContext,
   IDesktopSelfHostedServerConfig,
   IDesktopServerSelection,
@@ -1170,6 +1175,85 @@ const registerIpcHandlers = (): void => {
         }
       }),
   );
+
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioGetStatus,
+    async () => localControlPlaneServer?.getStatus() ?? null,
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioListSpecialists,
+    async () => localControlPlaneServer?.listSpecialists() ?? [],
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioListDelegations,
+    async (_event, parentThreadId?: string) =>
+      localControlPlaneServer?.listDelegations(parentThreadId) ?? [],
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioDelegateTask,
+    async (_event, request: IDesktopLocalDelegateTaskRequest) => {
+      if (!localControlPlaneServer) {
+        throw new Error('The local control plane is still starting.');
+      }
+      return localControlPlaneServer.delegateTask(request);
+    },
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioCancelDelegation,
+    async (_event, taskId: string) =>
+      localControlPlaneServer?.cancelDelegation(taskId) ?? null,
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioListDecisions,
+    async (_event, status?: DesktopCreativeDecisionStatus) =>
+      localControlPlaneServer?.listDecisions(status) ?? [],
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioAnswerDecision,
+    async (_event, request: IDesktopCreativeDecisionAnswerRequest) =>
+      localControlPlaneServer?.answerDecision(request) ?? null,
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioWithdrawDecision,
+    async (_event, decisionId: string, reason?: string) =>
+      localControlPlaneServer?.withdrawDecision(decisionId, reason) ?? null,
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioForkThread,
+    async (_event, request: IDesktopLocalThreadForkRequest) => {
+      if (!localControlPlaneServer) {
+        throw new Error('The local control plane is still starting.');
+      }
+      return localControlPlaneServer.forkThread(request);
+    },
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioGetThreadLineage,
+    async (_event, threadId: string) => {
+      if (!localControlPlaneServer) {
+        throw new Error('The local control plane is still starting.');
+      }
+      return localControlPlaneServer.getThreadLineage(threadId);
+    },
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioCreateRemotePairing,
+    async (_event, scopes: DesktopRemoteSessionScope[]) => {
+      if (!localControlPlaneServer) {
+        throw new Error('The local control plane is still starting.');
+      }
+      return localControlPlaneServer.createRemotePairing(scopes);
+    },
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioListRemoteSessions,
+    async () => localControlPlaneServer?.listRemoteSessions() ?? [],
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.studioRevokeRemoteSession,
+    async (_event, sessionId: string) =>
+      localControlPlaneServer?.revokeRemoteSession(sessionId) ?? false,
+  );
   registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.agentRuntimeChooseWorkspaceFolder,
     async () => {
@@ -1616,6 +1700,9 @@ void app
           log: (level, message) => logService?.write(level, message),
         });
         await localControlPlaneServer.start();
+        localControlPlaneServer.onStateChanged(() => {
+          mainWindow?.webContents.send(DESKTOP_IPC_CHANNELS.studioStateChanged);
+        });
         cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
           cloud: cloudService,
           confirmWorkspaceFolder: (folder) =>

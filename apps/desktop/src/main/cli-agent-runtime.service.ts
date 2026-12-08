@@ -31,8 +31,11 @@ import type {
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
 import {
   buildMcpOutputKey,
+  getContentSpecialist,
+  isContentSpecialistRole,
   type LocalControlPlaneServer,
   type McpGatewayTurnHandle,
+  resolveProviderFeatures,
 } from '@genfeedai/local-server';
 import { AcpPermissionBroker } from './acp/acp-permission-broker';
 import { AcpSessionManager } from './acp/acp-session-manager';
@@ -115,7 +118,7 @@ const MAX_CONCURRENT_CLI_AGENT_TURNS = 8;
 
 type DesktopCliAgentLocalControlPlane = Pick<
   LocalControlPlaneServer,
-  'bindTurn' | 'recordRunFinish' | 'recordRunStart'
+  'bindTurn' | 'planThreadProviderSwitch' | 'recordRunFinish' | 'recordRunStart'
 >;
 
 export interface DesktopCliAgentRuntimeServiceOptions {
@@ -271,6 +274,19 @@ export function parseDesktopCliAgentTurnRequest(
     }
   }
 
+  const specialistRole =
+    value.specialistRole === undefined ||
+    value.specialistRole === null ||
+    value.specialistRole === ''
+      ? null
+      : isContentSpecialistRole(value.specialistRole)
+        ? value.specialistRole
+        : (() => {
+            throw new DesktopCliAgentRequestError(
+              'Unsupported content specialist role.',
+            );
+          })();
+
   return {
     brandId: readOptionalEntityId(value.brandId, 'brand id'),
     ...(configValues ? { configValues } : {}),
@@ -278,6 +294,7 @@ export function parseDesktopCliAgentTurnRequest(
     ...(pageContext ? { pageContext } : {}),
     prompt,
     runtimeKey: value.runtimeKey,
+    ...(specialistRole ? { specialistRole } : {}),
     threadId: readOptionalEntityId(value.threadId, 'thread id'),
     turnId: value.turnId,
     ...(typeof value.workspaceFolder === 'string' &&
@@ -489,10 +506,46 @@ export class DesktopCliAgentRuntimeService {
         return { threadId: thread.id, turnId: request.turnId };
       }
 
+      const switchPlan = this.options.localControlPlane
+        ? this.options.localControlPlane.planThreadProviderSwitch({
+            targetModel: request.model ?? null,
+            targetRuntimeKey: request.runtimeKey,
+            threadId: thread.id,
+          })
+        : null;
       const resumeSessionId =
-        thread.externalRuntime?.runtimeKey === request.runtimeKey
-          ? thread.externalRuntime.sessionId
-          : null;
+        switchPlan !== null
+          ? (switchPlan.resumeSessionId ??
+            (thread.externalRuntime?.runtimeKey === request.runtimeKey
+              ? thread.externalRuntime.sessionId
+              : null))
+          : thread.externalRuntime?.runtimeKey === request.runtimeKey
+            ? thread.externalRuntime.sessionId
+            : null;
+
+      const baseSystemPrompt = buildDesktopCliAgentSystemPrompt({
+        brandId: thread.brandId,
+        organizationId: thread.organizationId,
+        runtimeLabel: runtime.label,
+        threadId: thread.id,
+        ...(workspaceFolder
+          ? {
+              workspaceRule: buildWorkspaceAgentPromptRule({
+                folder: workspaceFolder,
+              }),
+            }
+          : {}),
+      });
+      const specialistPrompt = request.specialistRole
+        ? getContentSpecialist(request.specialistRole).steeringPrompt
+        : null;
+      const systemPrompt = [
+        baseSystemPrompt,
+        specialistPrompt,
+        switchPlan?.handoffPrompt ?? null,
+      ]
+        .filter((part): part is string => Boolean(part))
+        .join('\n\n');
 
       await this.launch({
         emit: (event) =>
@@ -501,19 +554,7 @@ export class DesktopCliAgentRuntimeService {
         request,
         resumeSessionId,
         runtime,
-        systemPrompt: buildDesktopCliAgentSystemPrompt({
-          brandId: thread.brandId,
-          organizationId: thread.organizationId,
-          runtimeLabel: runtime.label,
-          threadId: thread.id,
-          ...(workspaceFolder
-            ? {
-                workspaceRule: buildWorkspaceAgentPromptRule({
-                  folder: workspaceFolder,
-                }),
-              }
-            : {}),
-        }),
+        systemPrompt,
         threadId: thread.id,
         token,
         workspaceFolder,
@@ -665,9 +706,15 @@ export class DesktopCliAgentRuntimeService {
     for (const key of keys) {
       const runtime = DESKTOP_CLI_AGENT_RUNTIMES[key];
       const adapter = await this.resolveRuntimeAdapter(runtime);
+      const features = resolveProviderFeatures({
+        platform: this.options.platform,
+        runtimeKey: key,
+        transport: adapter.transport,
+      });
       if (adapter.transport !== 'acp') {
         results.push({
           configOptions: [],
+          features,
           models: [],
           runtimeKey: key,
           transport: 'cli-stream',
@@ -685,7 +732,7 @@ export class DesktopCliAgentRuntimeService {
           spawnProcess: this.spawnProcess,
           workspaceDir: this.workspaceDir,
         });
-        results.push(capabilities);
+        results.push({ ...capabilities, features });
       } catch {
         // Provider binary absent or unauthenticated; omit live models gracefully.
       }
@@ -757,6 +804,7 @@ export class DesktopCliAgentRuntimeService {
         model: request.model ?? null,
         runtimeKey: request.runtimeKey,
         sessionId: params.resumeSessionId,
+        specialistRole: request.specialistRole ?? null,
         startedAt,
         threadId: params.threadId,
         turnId: request.turnId,
@@ -782,6 +830,9 @@ export class DesktopCliAgentRuntimeService {
       });
     }
 
+    if (localControlPlane) {
+      params.emit({ phase: 'launching', type: 'startup-phase' });
+    }
     let handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
     try {
       handle = await adapter.executeTurn({
@@ -868,6 +919,9 @@ export class DesktopCliAgentRuntimeService {
     };
     activeTurn = turn;
     this.turns.set(request.turnId, turn);
+    if (localControlPlane) {
+      params.emit({ phase: 'ready', type: 'startup-phase' });
+    }
     this.options.log?.(
       'info',
       `cli agent turn started runtime=${request.runtimeKey} transport=${adapter.transport} thread=${params.threadId} resume=${params.resumeSessionId ? 'yes' : 'no'}`,

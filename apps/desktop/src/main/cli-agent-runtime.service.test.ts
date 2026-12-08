@@ -1464,4 +1464,90 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
       fs.rmSync(workDir, { force: true, recursive: true });
     }
   });
+
+  it('publishes declared provider features, applies specialist steering, and injects portable handoff context on mid-thread provider switch', async () => {
+    const workDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'genfeed-cli-switch-'),
+    );
+    const localControlPlane = new LocalControlPlaneServer({
+      databasePath: ':memory:',
+    });
+
+    try {
+      await localControlPlane.start();
+      localControlPlane.recordRunStart({
+        model: 'gpt-6.1',
+        runtimeKey: 'local/codex-cli',
+        sessionId: 'codex-prev-1',
+        threadId: 'thread-1',
+        turnId: 'turn-prev-001',
+      });
+      localControlPlane.recordRunFinish({
+        sessionId: 'codex-prev-1',
+        status: 'completed',
+        turnId: 'turn-prev-001',
+      });
+
+      const child = new FakeChild();
+      const capturedArgs: string[] = [];
+      const events: IDesktopCliAgentTurnEvent[] = [];
+
+      const service = new DesktopCliAgentRuntimeService({
+        cloud: {
+          appendExternalAgentTurn: async () => thread(),
+          createAgentThread: async () => thread(),
+          getAgentThread: async () => thread(),
+          getLocalTurnCards: async () => [],
+        },
+        getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
+        getSessionToken: () => TOKEN,
+        localControlPlane,
+        platform: 'darwin',
+        spawnProcess: (_command, args) => {
+          capturedArgs.push(...args);
+          return child as unknown as ChildProcess;
+        },
+        workDir,
+      });
+
+      const caps = await service.listCapabilities('local/claude-cli');
+      expect(caps[0]?.features?.supportsWorkspaceFolder).toBe(true);
+      expect(caps[0]?.features?.supportsFork).toBe(true);
+
+      await service.startTurn(
+        {
+          prompt: 'Design 3 launch thumbnails',
+          runtimeKey: 'local/claude-cli',
+          specialistRole: 'visual_thumbnail',
+          threadId: 'thread-1',
+          turnId: 'turn-switch-002',
+        },
+        (event) => events.push(event),
+      );
+
+      const sysPromptIndex = capturedArgs.indexOf('--append-system-prompt');
+      const systemPrompt = capturedArgs[sysPromptIndex + 1] ?? '';
+      expect(systemPrompt).toContain('Visual & Thumbnail Director');
+      expect(systemPrompt).toContain('Context handoff');
+      expect(systemPrompt).toContain('local/codex-cli');
+      expect(
+        events.some(
+          (entry) =>
+            entry.event.type === 'startup-phase' &&
+            entry.event.phase === 'launching',
+        ),
+      ).toBe(true);
+
+      child.emitLines([
+        { result: 'Done.', session_id: 'claude-new-2', type: 'result' },
+      ]);
+      child.close(0);
+      await waitFor(() =>
+        events.some((entry) => entry.event.type === 'completed'),
+      );
+    } finally {
+      await localControlPlane.stop();
+      fs.rmSync(workDir, { force: true, recursive: true });
+    }
+  });
 });

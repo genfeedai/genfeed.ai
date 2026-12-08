@@ -7,9 +7,37 @@ import http, {
 import {
   AGENT_LOCAL_TURN_THREAD_HEADER,
   AGENT_LOCAL_TURN_TURN_HEADER,
+  type AgentExternalRuntimeKey,
+  isAgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
-import type { IDesktopCliAgentMcpOutput } from '@genfeedai/contracts/desktop';
+import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
+import type {
+  DesktopCreativeDecisionStatus,
+  DesktopLocalDelegationStatus,
+  DesktopRemoteSessionScope,
+  IDesktopCliAgentMcpOutput,
+  IDesktopContentSpecialistDefinition,
+  IDesktopCreativeDecisionAnswerRequest,
+  IDesktopCreativeDecisionItem,
+  IDesktopLocalDelegateTaskRequest,
+  IDesktopLocalDelegationRecord,
+  IDesktopLocalThreadForkRecord,
+  IDesktopLocalThreadForkRequest,
+  IDesktopLocalThreadLineage,
+  IDesktopRemotePairingResult,
+  IDesktopRemoteSessionRecord,
+  IDesktopStudioStatus,
+} from '@genfeedai/contracts/desktop';
 import {
+  isContentSpecialistRole,
+  listContentSpecialists,
+} from './content-specialist-roster';
+import {
+  type EphemeralOutputChunk,
+  EphemeralOutputHub,
+} from './ephemeral-output-hub';
+import {
+  type CreateCreativeDecisionInput,
   type ListLocalRunsOptions,
   type LocalRunEventRecord,
   type LocalRunRecord,
@@ -28,13 +56,35 @@ import {
   extractMcpOutputsFromHttpResponse,
   indexMcpToolCallRequests,
 } from './mcp-output-extractor';
+import {
+  type LocalProviderSwitchPlan,
+  planProviderSwitch,
+} from './provider-capabilities';
+import {
+  type RemoteExchangeResult,
+  RemoteSessionAuthManager,
+} from './remote-session-auth';
+import { handleStudioMcpJsonRpc } from './studio-mcp-router';
 
 export const GENFEED_MCP_GATEWAY_PATH = '/mcp/up/genfeed';
+export const GENFEED_STUDIO_MCP_PATH = '/mcp/studio';
+
 const LOOPBACK_HOST = '127.0.0.1';
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 120_000;
 const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024;
 const RUN_EVENTS_PATH_PATTERN = /^\/v1\/runs\/([^/]+)\/events$/;
 const SINGLE_RUN_PATH_PATTERN = /^\/v1\/runs\/([^/]+)$/;
+const THREAD_FORK_PATH_PATTERN = /^\/v1\/threads\/([^/]+)\/fork$/;
+const THREAD_LINEAGE_PATH_PATTERN = /^\/v1\/threads\/([^/]+)\/lineage$/;
+const DELEGATION_CANCEL_PATH_PATTERN =
+  /^\/v1\/studio\/delegations\/([^/]+)\/cancel$/;
+const DECISION_ANSWER_PATH_PATTERN =
+  /^\/v1\/studio\/decisions\/([^/]+)\/answer$/;
+const DECISION_WITHDRAW_PATH_PATTERN =
+  /^\/v1\/studio\/decisions\/([^/]+)\/withdraw$/;
+const STREAM_PATH_PATTERN = /^\/v1\/streams\/([^/]+)$/;
+const REMOTE_SESSION_PATH_PATTERN = /^\/v1\/remote\/sessions\/([^/]+)$/;
+
 const FORWARDED_REQUEST_HEADERS = [
   'accept',
   'content-type',
@@ -78,6 +128,7 @@ export interface LocalControlPlaneServerAddress {
   readonly controlToken: string;
   readonly mcpGatewayUrl: string;
   readonly port: number;
+  readonly studioMcpUrl: string;
 }
 
 function readBearerToken(request: IncomingMessage): string | null {
@@ -140,6 +191,15 @@ function readRequestBody(request: IncomingMessage): Promise<string> {
   });
 }
 
+function parseJsonObject(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function isLocalRunStatus(value: string | null): value is LocalRunStatus {
   return (
     value === 'running' ||
@@ -149,16 +209,44 @@ function isLocalRunStatus(value: string | null): value is LocalRunStatus {
   );
 }
 
+function isDecisionStatus(
+  value: string | null,
+): value is DesktopCreativeDecisionStatus {
+  return value === 'pending' || value === 'answered' || value === 'withdrawn';
+}
+
+function parseRemoteScopes(raw: unknown): DesktopRemoteSessionScope[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const scopes: DesktopRemoteSessionScope[] = [];
+  for (const item of raw) {
+    if (
+      item === 'studio:read' ||
+      item === 'studio:decide' ||
+      item === 'studio:operate'
+    ) {
+      scopes.push(item);
+    }
+  }
+  return scopes;
+}
+
 /**
  * Standalone loopback control-plane server for Genfeed Desktop and localhost
- * mode. Owns the SQLite WAL run store and the last-hop Genfeed MCP Gateway
- * (`/mcp/up/genfeed`) so child CLI/ACP agents never see raw `gf_` tokens.
+ * mode. Owns the SQLite WAL run/delegation/decision store, the last-hop
+ * Genfeed MCP Gateway (`/mcp/up/genfeed`), the thread-scoped local studio MCP
+ * server (`/mcp/studio`), the ephemeral tool output stream hub, and scoped
+ * remote companion session authentication.
  */
 export class LocalControlPlaneServer {
   private readonly controlToken =
     `gfc_${crypto.randomBytes(24).toString('base64url')}`;
   private readonly fetchImpl: LocalControlPlaneFetch;
   private readonly gateway: McpGatewayRegistry;
+  private readonly outputHub: EphemeralOutputHub;
+  private readonly remoteAuth: RemoteSessionAuthManager;
+  private readonly stateListeners = new Set<() => void>();
   private readonly store: LocalRunStore;
   private readonly upstreamTimeoutMs: number;
   private address: LocalControlPlaneServerAddress | null = null;
@@ -169,6 +257,8 @@ export class LocalControlPlaneServer {
       now: options.now,
     });
     this.gateway = new McpGatewayRegistry({ now: options.now });
+    this.outputHub = new EphemeralOutputHub({ now: options.now });
+    this.remoteAuth = new RemoteSessionAuthManager({ now: options.now });
     this.fetchImpl =
       options.fetchImpl ??
       ((input, init) =>
@@ -229,6 +319,7 @@ export class LocalControlPlaneServer {
       controlToken: this.controlToken,
       mcpGatewayUrl: `${baseUrl}${GENFEED_MCP_GATEWAY_PATH}`,
       port: bound.port,
+      studioMcpUrl: `${baseUrl}${GENFEED_STUDIO_MCP_PATH}`,
     };
 
     this.options.log?.('info', `local control plane listening on ${baseUrl}`);
@@ -237,6 +328,33 @@ export class LocalControlPlaneServer {
 
   getAddress(): LocalControlPlaneServerAddress | null {
     return this.address;
+  }
+
+  getStatus(): IDesktopStudioStatus | null {
+    if (!this.address) {
+      return null;
+    }
+    return {
+      activeTurns: this.gateway.activeCount(),
+      baseUrl: this.address.baseUrl,
+      mcpGatewayUrl: this.address.mcpGatewayUrl,
+      pendingDecisions: this.store.countPendingDecisions(),
+      port: this.address.port,
+      studioMcpUrl: this.address.studioMcpUrl,
+    };
+  }
+
+  onStateChanged(listener: () => void): () => void {
+    this.stateListeners.add(listener);
+    return () => {
+      this.stateListeners.delete(listener);
+    };
+  }
+
+  private emitStateChanged(): void {
+    for (const listener of this.stateListeners) {
+      listener();
+    }
   }
 
   /**
@@ -248,17 +366,39 @@ export class LocalControlPlaneServer {
       throw new Error('Local control plane server has not been started.');
     }
     const binding = this.gateway.bindTurn(input);
+    this.emitStateChanged();
     return {
       endpoint: this.address.mcpGatewayUrl,
       revoke: () => {
-        this.gateway.revokeTurn(binding.turnId);
+        if (this.gateway.revokeTurn(binding.turnId)) {
+          this.emitStateChanged();
+        }
       },
       turnToken: binding.turnToken,
     };
   }
 
+  planThreadProviderSwitch(input: {
+    targetModel?: string | null;
+    targetRuntimeKey: AgentExternalRuntimeKey;
+    threadId: string;
+  }): LocalProviderSwitchPlan {
+    const lineage = this.store.getThreadLineage(input.threadId);
+    return planProviderSwitch({
+      currentModel: lineage.activeModel,
+      currentRuntimeKey: lineage.activeRuntimeKey,
+      currentSessionId: lineage.activeSessionId,
+      specialistRole: lineage.specialistRole,
+      targetModel: input.targetModel ?? null,
+      targetRuntimeKey: input.targetRuntimeKey,
+      threadId: input.threadId,
+    });
+  }
+
   recordRunStart(input: RecordRunStartInput): LocalRunRecord {
-    return this.store.recordRunStart(input);
+    const record = this.store.recordRunStart(input);
+    this.emitStateChanged();
+    return record;
   }
 
   recordRunEvent(
@@ -279,7 +419,9 @@ export class LocalControlPlaneServer {
   }
 
   recordRunFinish(input: RecordRunFinishInput): LocalRunRecord | null {
-    return this.store.recordRunFinish(input);
+    const record = this.store.recordRunFinish(input);
+    this.emitStateChanged();
+    return record;
   }
 
   getRun(turnId: string): LocalRunRecord | null {
@@ -298,8 +440,133 @@ export class LocalControlPlaneServer {
     return this.store.listRunOutputs(turnId);
   }
 
+  forkThread(
+    input: IDesktopLocalThreadForkRequest,
+  ): IDesktopLocalThreadForkRecord {
+    const record = this.store.forkThread(input);
+    this.emitStateChanged();
+    return record;
+  }
+
+  getThreadLineage(threadId: string): IDesktopLocalThreadLineage {
+    return this.store.getThreadLineage(threadId);
+  }
+
+  listSpecialists(): IDesktopContentSpecialistDefinition[] {
+    return listContentSpecialists();
+  }
+
+  delegateTask(
+    input: IDesktopLocalDelegateTaskRequest,
+  ): IDesktopLocalDelegationRecord {
+    const record = this.store.createDelegation(input);
+    this.emitStateChanged();
+    return record;
+  }
+
+  updateDelegationStatus(input: {
+    status: DesktopLocalDelegationStatus;
+    summary?: string | null;
+    taskId: string;
+  }): IDesktopLocalDelegationRecord | null {
+    const record = this.store.updateDelegationStatus(input);
+    if (record) {
+      this.emitStateChanged();
+    }
+    return record;
+  }
+
+  cancelDelegation(taskId: string): IDesktopLocalDelegationRecord | null {
+    return this.updateDelegationStatus({
+      status: 'cancelled',
+      summary: 'Cancelled by operator.',
+      taskId,
+    });
+  }
+
+  getDelegation(taskId: string): IDesktopLocalDelegationRecord | null {
+    return this.store.getDelegation(taskId);
+  }
+
+  listDelegations(parentThreadId?: string): IDesktopLocalDelegationRecord[] {
+    return this.store.listDelegations(parentThreadId);
+  }
+
+  createDecision(
+    input: CreateCreativeDecisionInput,
+  ): IDesktopCreativeDecisionItem {
+    const item = this.store.createDecision(input);
+    this.emitStateChanged();
+    return item;
+  }
+
+  listDecisions(
+    status?: DesktopCreativeDecisionStatus,
+  ): IDesktopCreativeDecisionItem[] {
+    return this.store.listDecisions(status);
+  }
+
+  answerDecision(
+    input: IDesktopCreativeDecisionAnswerRequest,
+  ): IDesktopCreativeDecisionItem | null {
+    const item = this.store.answerDecision(input);
+    if (item) {
+      this.emitStateChanged();
+    }
+    return item;
+  }
+
+  withdrawDecision(
+    decisionId: string,
+    reason?: string,
+  ): IDesktopCreativeDecisionItem | null {
+    const item = this.store.withdrawDecision(decisionId, reason);
+    if (item) {
+      this.emitStateChanged();
+    }
+    return item;
+  }
+
+  appendEphemeralOutput(
+    turnId: string,
+    text: string,
+    stream: 'stderr' | 'stdout' = 'stdout',
+  ): EphemeralOutputChunk {
+    return this.outputHub.append(turnId, text, stream);
+  }
+
+  getEphemeralOutput(turnId: string): EphemeralOutputChunk[] {
+    return this.outputHub.getBuffered(turnId);
+  }
+
+  createRemotePairing(
+    scopes: readonly DesktopRemoteSessionScope[],
+  ): IDesktopRemotePairingResult {
+    return this.remoteAuth.createPairing(scopes);
+  }
+
+  exchangeRemotePairing(
+    code: string,
+    label: string,
+    requestedScopes?: readonly DesktopRemoteSessionScope[],
+  ): RemoteExchangeResult | null {
+    return this.remoteAuth.exchangePairing(code, label, requestedScopes);
+  }
+
+  listRemoteSessions(): IDesktopRemoteSessionRecord[] {
+    return this.remoteAuth.listSessions();
+  }
+
+  revokeRemoteSession(sessionId: string): boolean {
+    return this.remoteAuth.revokeSession(sessionId);
+  }
+
   async stop(): Promise<void> {
     this.gateway.revokeAll();
+    this.remoteAuth.revokeAll();
+    this.outputHub.clearAll();
+    this.stateListeners.clear();
+
     const activeServer = this.server;
     this.server = null;
     this.address = null;
@@ -311,6 +578,24 @@ export class LocalControlPlaneServer {
     }
 
     this.store.close();
+  }
+
+  private authorizeApiRequest(
+    request: IncomingMessage,
+    requiredScope: DesktopRemoteSessionScope,
+    allowRemote = true,
+  ): boolean {
+    const token = readBearerToken(request);
+    if (!token) {
+      return false;
+    }
+    if (timingSafeTokenEqual(token, this.controlToken)) {
+      return true;
+    }
+    if (!allowRemote) {
+      return false;
+    }
+    return this.remoteAuth.authorize(token, requiredScope) !== null;
   }
 
   private async handleRequest(
@@ -325,6 +610,7 @@ export class LocalControlPlaneServer {
       writeJson(response, 200, {
         activeTurns: this.gateway.activeCount(),
         ok: true,
+        pendingDecisions: this.store.countPendingDecisions(),
         service: 'genfeed-local-control-plane',
       });
       return;
@@ -335,8 +621,33 @@ export class LocalControlPlaneServer {
       return;
     }
 
+    if (pathname === GENFEED_STUDIO_MCP_PATH) {
+      await this.handleStudioMcpRequest(method, request, response);
+      return;
+    }
+
     if (pathname.startsWith('/v1/runs')) {
       this.handleRunsInspectionRequest(method, parsedUrl, request, response);
+      return;
+    }
+
+    if (pathname.startsWith('/v1/threads/')) {
+      await this.handleThreadsRequest(method, pathname, request, response);
+      return;
+    }
+
+    if (pathname.startsWith('/v1/studio/')) {
+      await this.handleStudioApiRequest(method, parsedUrl, request, response);
+      return;
+    }
+
+    if (pathname.startsWith('/v1/streams/')) {
+      this.handleEphemeralStreamRequest(method, pathname, request, response);
+      return;
+    }
+
+    if (pathname.startsWith('/v1/remote/')) {
+      await this.handleRemoteAuthRequest(method, pathname, request, response);
       return;
     }
 
@@ -349,8 +660,7 @@ export class LocalControlPlaneServer {
     request: IncomingMessage,
     response: ServerResponse,
   ): void {
-    const token = readBearerToken(request);
-    if (!token || !timingSafeTokenEqual(token, this.controlToken)) {
+    if (!this.authorizeApiRequest(request, 'studio:read')) {
       writeJson(response, 401, { error: 'Unauthorized.' });
       return;
     }
@@ -411,6 +721,393 @@ export class LocalControlPlaneServer {
     }
 
     writeJson(response, 404, { error: 'Not found.' });
+  }
+
+  private async handleThreadsRequest(
+    method: string,
+    pathname: string,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    const lineageMatch = THREAD_LINEAGE_PATH_PATTERN.exec(pathname);
+    if (lineageMatch?.[1]) {
+      if (!this.authorizeApiRequest(request, 'studio:read')) {
+        writeJson(response, 401, { error: 'Unauthorized.' });
+        return;
+      }
+      if (method !== 'GET') {
+        writeJson(response, 405, { error: 'Method not allowed.' });
+        return;
+      }
+      const threadId = decodeURIComponent(lineageMatch[1]);
+      writeJson(response, 200, { lineage: this.getThreadLineage(threadId) });
+      return;
+    }
+
+    const forkMatch = THREAD_FORK_PATH_PATTERN.exec(pathname);
+    if (forkMatch?.[1]) {
+      if (!this.authorizeApiRequest(request, 'studio:operate')) {
+        writeJson(response, 401, { error: 'Unauthorized.' });
+        return;
+      }
+      if (method !== 'POST') {
+        writeJson(response, 405, { error: 'Method not allowed.' });
+        return;
+      }
+      const parentThreadId = decodeURIComponent(forkMatch[1]);
+      const body = parseJsonObject(await readRequestBody(request)) ?? {};
+      const fork = this.forkThread({
+        ...(typeof body.childThreadId === 'string'
+          ? { childThreadId: body.childThreadId }
+          : {}),
+        parentThreadId,
+        ...(typeof body.sourceTurnId === 'string'
+          ? { sourceTurnId: body.sourceTurnId }
+          : {}),
+        ...(typeof body.title === 'string' ? { title: body.title } : {}),
+      });
+      writeJson(response, 201, { fork });
+      return;
+    }
+
+    writeJson(response, 404, { error: 'Not found.' });
+  }
+
+  private async handleStudioApiRequest(
+    method: string,
+    parsedUrl: URL,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    const pathname = parsedUrl.pathname;
+
+    if (pathname === '/v1/studio/status' && method === 'GET') {
+      if (!this.authorizeApiRequest(request, 'studio:read')) {
+        writeJson(response, 401, { error: 'Unauthorized.' });
+        return;
+      }
+      writeJson(response, 200, { status: this.getStatus() });
+      return;
+    }
+
+    if (pathname === '/v1/studio/specialists' && method === 'GET') {
+      if (!this.authorizeApiRequest(request, 'studio:read')) {
+        writeJson(response, 401, { error: 'Unauthorized.' });
+        return;
+      }
+      writeJson(response, 200, { specialists: this.listSpecialists() });
+      return;
+    }
+
+    if (pathname === '/v1/studio/delegations') {
+      if (method === 'GET') {
+        if (!this.authorizeApiRequest(request, 'studio:read')) {
+          writeJson(response, 401, { error: 'Unauthorized.' });
+          return;
+        }
+        const parentThreadId =
+          parsedUrl.searchParams.get('parentThreadId') ?? undefined;
+        writeJson(response, 200, {
+          delegations: this.listDelegations(parentThreadId),
+        });
+        return;
+      }
+      if (method === 'POST') {
+        if (!this.authorizeApiRequest(request, 'studio:operate')) {
+          writeJson(response, 401, { error: 'Unauthorized.' });
+          return;
+        }
+        const body = parseJsonObject(await readRequestBody(request));
+        if (
+          !body ||
+          !isContentSpecialistRole(body.role) ||
+          typeof body.parentThreadId !== 'string' ||
+          typeof body.title !== 'string' ||
+          typeof body.brief !== 'string'
+        ) {
+          writeJson(response, 400, { error: 'Invalid delegation payload.' });
+          return;
+        }
+        const delegation = this.delegateTask({
+          brief: body.brief,
+          ...(typeof body.childThreadId === 'string'
+            ? { childThreadId: body.childThreadId }
+            : {}),
+          ...(typeof body.model === 'string' ? { model: body.model } : {}),
+          parentThreadId: body.parentThreadId,
+          role: body.role,
+          ...(isAgentExternalRuntimeKey(body.runtimeKey)
+            ? { runtimeKey: body.runtimeKey }
+            : {}),
+          title: body.title,
+          ...(typeof body.workflowSlug === 'string'
+            ? { workflowSlug: body.workflowSlug }
+            : {}),
+        });
+        writeJson(response, 201, { delegation });
+        return;
+      }
+      writeJson(response, 405, { error: 'Method not allowed.' });
+      return;
+    }
+
+    const cancelMatch = DELEGATION_CANCEL_PATH_PATTERN.exec(pathname);
+    if (cancelMatch?.[1] && method === 'POST') {
+      if (!this.authorizeApiRequest(request, 'studio:operate')) {
+        writeJson(response, 401, { error: 'Unauthorized.' });
+        return;
+      }
+      const cancelled = this.cancelDelegation(
+        decodeURIComponent(cancelMatch[1]),
+      );
+      if (!cancelled) {
+        writeJson(response, 404, { error: 'Delegation not found.' });
+        return;
+      }
+      writeJson(response, 200, { delegation: cancelled });
+      return;
+    }
+
+    if (pathname === '/v1/studio/decisions' && method === 'GET') {
+      if (!this.authorizeApiRequest(request, 'studio:read')) {
+        writeJson(response, 401, { error: 'Unauthorized.' });
+        return;
+      }
+      const statusParam = parsedUrl.searchParams.get('status');
+      const decisions = this.listDecisions(
+        isDecisionStatus(statusParam) ? statusParam : undefined,
+      );
+      writeJson(response, 200, { decisions });
+      return;
+    }
+
+    const answerMatch = DECISION_ANSWER_PATH_PATTERN.exec(pathname);
+    if (answerMatch?.[1] && method === 'POST') {
+      if (!this.authorizeApiRequest(request, 'studio:decide')) {
+        writeJson(response, 401, { error: 'Unauthorized.' });
+        return;
+      }
+      const body = parseJsonObject(await readRequestBody(request));
+      if (!body || typeof body.optionId !== 'string') {
+        writeJson(response, 400, { error: '`optionId` is required.' });
+        return;
+      }
+      try {
+        const answered = this.answerDecision({
+          decisionId: decodeURIComponent(answerMatch[1]),
+          optionId: body.optionId,
+          ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+        });
+        if (!answered) {
+          writeJson(response, 404, {
+            error: 'Pending decision not found.',
+          });
+          return;
+        }
+        writeJson(response, 200, { decision: answered });
+      } catch (error) {
+        writeJson(response, 400, {
+          error:
+            error instanceof Error ? error.message : 'Invalid decision answer.',
+        });
+      }
+      return;
+    }
+
+    const withdrawMatch = DECISION_WITHDRAW_PATH_PATTERN.exec(pathname);
+    if (withdrawMatch?.[1] && method === 'POST') {
+      if (!this.authorizeApiRequest(request, 'studio:decide')) {
+        writeJson(response, 401, { error: 'Unauthorized.' });
+        return;
+      }
+      const body = parseJsonObject(await readRequestBody(request)) ?? {};
+      const withdrawn = this.withdrawDecision(
+        decodeURIComponent(withdrawMatch[1]),
+        typeof body.reason === 'string' ? body.reason : undefined,
+      );
+      if (!withdrawn) {
+        writeJson(response, 404, { error: 'Pending decision not found.' });
+        return;
+      }
+      writeJson(response, 200, { decision: withdrawn });
+      return;
+    }
+
+    writeJson(response, 404, { error: 'Not found.' });
+  }
+
+  private handleEphemeralStreamRequest(
+    method: string,
+    pathname: string,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): void {
+    if (!this.authorizeApiRequest(request, 'studio:read')) {
+      writeJson(response, 401, { error: 'Unauthorized.' });
+      return;
+    }
+    if (method !== 'GET') {
+      writeJson(response, 405, { error: 'Method not allowed.' });
+      return;
+    }
+
+    const match = STREAM_PATH_PATTERN.exec(pathname);
+    if (!match?.[1]) {
+      writeJson(response, 404, { error: 'Not found.' });
+      return;
+    }
+
+    const turnId = decodeURIComponent(match[1]);
+    const buffered = this.outputHub.getBuffered(turnId);
+    const accept = (request.headers.accept ?? '').toLowerCase();
+
+    if (!accept.includes('text/event-stream')) {
+      writeJson(response, 200, { chunks: buffered, turnId });
+      return;
+    }
+
+    response.writeHead(200, {
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+      'content-type': 'text/event-stream; charset=utf-8',
+    });
+    for (const chunk of buffered) {
+      response.write(`data: ${JSON.stringify(chunk)}\n\n`);
+    }
+    const unsubscribe = this.outputHub.subscribe(turnId, (chunk) => {
+      if (!response.writableEnded) {
+        response.write(`data: ${JSON.stringify(chunk)}\n\n`);
+      }
+    });
+    request.once('close', () => {
+      unsubscribe();
+      if (!response.writableEnded) {
+        response.end();
+      }
+    });
+  }
+
+  private async handleRemoteAuthRequest(
+    method: string,
+    pathname: string,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    // One-time pairing code exchange is authenticated by the pairing code itself.
+    if (pathname === '/v1/remote/exchange' && method === 'POST') {
+      const body = parseJsonObject(await readRequestBody(request));
+      if (!body || typeof body.code !== 'string') {
+        writeJson(response, 400, { error: '`code` is required.' });
+        return;
+      }
+      const label =
+        typeof body.label === 'string' ? body.label : 'Companion device';
+      const requestedScopes = Array.isArray(body.scopes)
+        ? parseRemoteScopes(body.scopes)
+        : undefined;
+      const exchanged = this.exchangeRemotePairing(
+        body.code,
+        label,
+        requestedScopes,
+      );
+      if (!exchanged) {
+        writeJson(response, 401, {
+          error: 'Invalid, expired, or already used pairing code.',
+        });
+        return;
+      }
+      writeJson(response, 200, {
+        session: exchanged.session,
+        token: exchanged.token,
+      });
+      return;
+    }
+
+    // Pairing creation and session management require local control-plane auth.
+    if (!this.authorizeApiRequest(request, 'studio:operate', false)) {
+      writeJson(response, 401, { error: 'Unauthorized.' });
+      return;
+    }
+
+    if (pathname === '/v1/remote/pairings' && method === 'POST') {
+      const body = parseJsonObject(await readRequestBody(request)) ?? {};
+      const scopes = parseRemoteScopes(body.scopes);
+      if (scopes.length === 0) {
+        writeJson(response, 400, {
+          error: 'At least one valid scope is required.',
+        });
+        return;
+      }
+      writeJson(response, 201, { pairing: this.createRemotePairing(scopes) });
+      return;
+    }
+
+    if (pathname === '/v1/remote/sessions' && method === 'GET') {
+      writeJson(response, 200, { sessions: this.listRemoteSessions() });
+      return;
+    }
+
+    const sessionMatch = REMOTE_SESSION_PATH_PATTERN.exec(pathname);
+    if (sessionMatch?.[1] && method === 'DELETE') {
+      const revoked = this.revokeRemoteSession(
+        decodeURIComponent(sessionMatch[1]),
+      );
+      if (!revoked) {
+        writeJson(response, 404, { error: 'Remote session not found.' });
+        return;
+      }
+      writeJson(response, 200, { revoked: true });
+      return;
+    }
+
+    writeJson(response, 404, { error: 'Not found.' });
+  }
+
+  private async handleStudioMcpRequest(
+    method: string,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    if (method !== 'POST') {
+      writeJson(response, 405, { error: 'Method not allowed.' });
+      return;
+    }
+
+    const presentedToken = readBearerToken(request);
+    if (!presentedToken) {
+      writeJson(response, 401, { error: 'Missing studio MCP bearer token.' });
+      return;
+    }
+
+    const binding = this.gateway.resolveByToken(presentedToken);
+    if (!binding) {
+      writeJson(response, 401, {
+        error: 'Unknown or revoked studio MCP turn token.',
+      });
+      return;
+    }
+
+    const bodyText = await readRequestBody(request);
+    const result = handleStudioMcpJsonRpc({
+      bodyText,
+      caller: { threadId: binding.threadId, turnId: binding.turnId },
+      host: {
+        cancelDelegation: (taskId) => this.cancelDelegation(taskId),
+        createDecision: (input) => this.createDecision(input),
+        delegateTask: (input) => this.delegateTask(input),
+        getDelegation: (taskId) => this.getDelegation(taskId),
+        listDelegations: (parentThreadId) =>
+          this.listDelegations(parentThreadId),
+      },
+    });
+
+    if (result.body === null) {
+      response.writeHead(result.statusCode);
+      response.end();
+      return;
+    }
+
+    writeJson(response, result.statusCode, result.body);
   }
 
   private async handleMcpGatewayRequest(

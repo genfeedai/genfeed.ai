@@ -191,4 +191,46 @@ describe('AgentOutputsPanel', () => {
     expect(seeded).toContain('…"): ');
     expect(seeded).not.toContain('\n');
   });
+
+  it('switches to a side-by-side 3-up compare view for multi-variation visual groups and picks a winner', () => {
+    messages = [
+      {
+        content: 'assistant',
+        createdAt: '2026-12-08T10:00:00.000Z',
+        id: 'message-thumbs',
+        metadata: {
+          uiActions: [
+            {
+              id: 'thumbs-1',
+              images: [
+                'https://cdn.test/thumb-1.png',
+                'https://cdn.test/thumb-2.png',
+                'https://cdn.test/thumb-3.png',
+              ],
+              title: 'YouTube Thumbnails',
+              type: 'content_preview_card',
+            },
+          ],
+        },
+        role: 'assistant',
+        threadId: 'thread-1',
+      },
+    ];
+
+    render(<AgentOutputsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+
+    expect(
+      screen.getByTestId('agent-outputs-compare-grid'),
+    ).toBeInTheDocument();
+
+    const pickButtons = screen.getAllByRole('button', { name: 'Pick' });
+    expect(pickButtons).toHaveLength(3);
+    fireEvent.click(pickButtons[1]);
+
+    expect(seedComposer).toHaveBeenCalledWith(
+      'Use Variant 2 · YouTube Thumbnails (https://cdn.test/thumb-2.png): ',
+      'thread-1',
+    );
+  });
 });

@@ -99,6 +99,7 @@ describe('LocalControlPlaneServer', () => {
     expect(await healthResponse.json()).toEqual({
       activeTurns: 0,
       ok: true,
+      pendingDecisions: 0,
       service: 'genfeed-local-control-plane',
     });
 

@@ -60,8 +60,11 @@ export function AgentDesktopRuntimeBar({
     ];
   }, [capabilities, translate]);
 
-  // Only Claude Code can work in a project folder and use local tools.
-  const isLocalClaude = selectedRuntime.key === 'local/claude-cli';
+  // Gate workspace/tooling controls from declared provider capabilities rather
+  // than branching on provider names; fall back only before capabilities load.
+  const supportsWorkspaceFolder =
+    capabilities?.features?.supportsWorkspaceFolder ??
+    selectedRuntime.key === 'local/claude-cli';
 
   return (
     <div
@@ -78,8 +81,8 @@ export function AgentDesktopRuntimeBar({
           onRuntimeChange={onRuntimeChange}
         />
 
-        {isLocalClaude ? <AgentWorkspaceFolderControl /> : null}
-        {isLocalClaude ? <AgentDesktopToolsButton /> : null}
+        {supportsWorkspaceFolder ? <AgentWorkspaceFolderControl /> : null}
+        {supportsWorkspaceFolder ? <AgentDesktopToolsButton /> : null}
 
         {hasLiveModels && capabilities ? (
           <OptionSelect
