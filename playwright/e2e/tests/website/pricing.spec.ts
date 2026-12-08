@@ -31,7 +31,7 @@ test.describe('Website Pricing Page', () => {
     const card = page.getByLabel('Creator', { exact: true });
     await expect(card).toBeVisible({ timeout: 10_000 });
     await expect(card).toContainText('$19');
-    await expect(card).toContainText('850 credits included');
+    await expect(card).toContainText('1,900 credits included');
     await expect(card).not.toContainText(/bring your own key/i);
     await expect(
       card.getByRole('link', { name: 'Start Creator' }),
