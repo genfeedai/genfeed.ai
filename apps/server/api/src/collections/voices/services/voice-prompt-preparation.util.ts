@@ -18,6 +18,7 @@ import {
   normalizeCanonicalStructuredPrompt,
   renderModelWirePrompt,
 } from '@genfeedai/harness';
+import { traced } from '@libs/tracing/traced';
 
 export type VoiceLockedSlots = Partial<
   Omit<VoiceStructuredPrompt, 'assetType'>
@@ -87,94 +88,97 @@ export interface PreparedVoicePrompt {
  * - Persists a canonical `Prompt` row (`assetType: 'voice'`) when
  *   `promptsService` is wired.
  */
-export async function prepareVoiceStructuredPrompt(params: {
-  dto: GenerateVoiceDto;
-  enhancementService?: MediaPromptEnhancementService;
-  model: string;
-  promptsService?: PromptsService;
-  user: User;
-}): Promise<PreparedVoicePrompt> {
-  const { dto, enhancementService, model, promptsService, user } = params;
-  const { enhancer, isVerbatim, lockedSlots } = buildVoiceDirection(dto);
-  const brandId = user.brandId;
+export const prepareVoiceStructuredPrompt = traced(
+  'prepareVoiceStructuredPrompt',
+  async (params: {
+    dto: GenerateVoiceDto;
+    enhancementService?: MediaPromptEnhancementService;
+    model: string;
+    promptsService?: PromptsService;
+    user: User;
+  }): Promise<PreparedVoicePrompt> => {
+    const { dto, enhancementService, model, promptsService, user } = params;
+    const { enhancer, isVerbatim, lockedSlots } = buildVoiceDirection(dto);
+    const brandId = user.brandId;
 
-  let generationHarness: GenerationHarnessReceipt | undefined;
-  if (enhancementService && brandId) {
-    generationHarness = await enhancementService.enhance({
-      actorUserId: user.userId ?? user.id,
-      apiKeyId: user.apiKeyId,
-      brandId,
-      ...(dto.brandMode ? { brandMode: dto.brandMode } : {}),
-      contentType: 'voice',
-      creativeDirection: enhancer,
-      harness: dto.harness,
-      isApiKey: user.isApiKey,
-      lockedSlots,
-      model,
-      organizationId: user.organizationId,
-      prompt: dto.text,
-      ...(dto.requestedSkillSlugs?.length
-        ? { requestedSkillSlugs: dto.requestedSkillSlugs }
-        : {}),
-      scopes: user.scopes,
-    });
-  }
-
-  const canonical: VoiceStructuredPrompt =
-    generationHarness?.structuredPrompt?.assetType === 'voice'
-      ? {
-          ...generationHarness.structuredPrompt,
-          isVerbatim,
-          ...(isVerbatim ? { script: dto.text } : {}),
-        }
-      : ({
-          assetType: 'voice',
-          ...lockedSlots,
-          isVerbatim,
-          script: dto.text,
-        } as VoiceStructuredPrompt);
-
-  const compiled = renderModelWirePrompt(canonical);
-  // Belt-and-suspenders: verbatim speech is NEVER altered by any downstream step.
-  const spokenText = isVerbatim ? dto.text : compiled.prompt || dto.text;
-  const speed = dto.speed ?? compiled.voiceSettings?.speed;
-
-  if (generationHarness) {
-    generationHarness.enhancedPrompt = spokenText;
-    generationHarness.structuredPrompt = canonical;
-  }
-
-  const provenance: StructuredPromptSlotProvenance | undefined =
-    generationHarness?.slotProvenance ??
-    (Object.keys(lockedSlots).length > 0
-      ? Object.fromEntries(
-          Object.keys(lockedSlots)
-            .filter((key) => key !== 'isVerbatim')
-            .map((key) => [key, 'user' as const]),
-        )
-      : undefined);
-
-  let promptId: string | undefined;
-  if (promptsService) {
-    const createdPrompt = await promptsService.create(
-      new PromptEntity({
-        brandId: brandId ?? null,
+    let generationHarness: GenerationHarnessReceipt | undefined;
+    if (enhancementService && brandId) {
+      generationHarness = await enhancementService.enhance({
+        actorUserId: user.userId ?? user.id,
+        apiKeyId: user.apiKeyId,
+        brandId,
+        ...(dto.brandMode ? { brandMode: dto.brandMode } : {}),
+        contentType: 'voice',
+        creativeDirection: enhancer,
+        harness: dto.harness,
+        isApiKey: user.isApiKey,
+        lockedSlots,
         model,
         organizationId: user.organizationId,
-        original: dto.text,
-        speech: spokenText,
-        userId: user.userId ?? user.id,
-        ...canonicalPromptSlotColumns(canonical, provenance),
-        ...promptRenderRecord(spokenText),
-      }),
-    );
-    promptId = String(createdPrompt.id);
-  }
+        prompt: dto.text,
+        ...(dto.requestedSkillSlugs?.length
+          ? { requestedSkillSlugs: dto.requestedSkillSlugs }
+          : {}),
+        scopes: user.scopes,
+      });
+    }
 
-  return {
-    ...(generationHarness ? { generationHarness } : {}),
-    ...(promptId ? { promptId } : {}),
-    ...(speed !== undefined ? { speed } : {}),
-    spokenText,
-  };
-}
+    const canonical: VoiceStructuredPrompt =
+      generationHarness?.structuredPrompt?.assetType === 'voice'
+        ? {
+            ...generationHarness.structuredPrompt,
+            isVerbatim,
+            ...(isVerbatim ? { script: dto.text } : {}),
+          }
+        : ({
+            assetType: 'voice',
+            ...lockedSlots,
+            isVerbatim,
+            script: dto.text,
+          } as VoiceStructuredPrompt);
+
+    const compiled = renderModelWirePrompt(canonical);
+    // Belt-and-suspenders: verbatim speech is NEVER altered by any downstream step.
+    const spokenText = isVerbatim ? dto.text : compiled.prompt || dto.text;
+    const speed = dto.speed ?? compiled.voiceSettings?.speed;
+
+    if (generationHarness) {
+      generationHarness.enhancedPrompt = spokenText;
+      generationHarness.structuredPrompt = canonical;
+    }
+
+    const provenance: StructuredPromptSlotProvenance | undefined =
+      generationHarness?.slotProvenance ??
+      (Object.keys(lockedSlots).length > 0
+        ? Object.fromEntries(
+            Object.keys(lockedSlots)
+              .filter((key) => key !== 'isVerbatim')
+              .map((key) => [key, 'user' as const]),
+          )
+        : undefined);
+
+    let promptId: string | undefined;
+    if (promptsService) {
+      const createdPrompt = await promptsService.create(
+        new PromptEntity({
+          brandId: brandId ?? null,
+          model,
+          organizationId: user.organizationId,
+          original: dto.text,
+          speech: spokenText,
+          userId: user.userId ?? user.id,
+          ...canonicalPromptSlotColumns(canonical, provenance),
+          ...promptRenderRecord(spokenText),
+        }),
+      );
+      promptId = String(createdPrompt.id);
+    }
+
+    return {
+      ...(generationHarness ? { generationHarness } : {}),
+      ...(promptId ? { promptId } : {}),
+      ...(speed !== undefined ? { speed } : {}),
+      spokenText,
+    };
+  },
+);

@@ -64,7 +64,7 @@ Describe one continuous clip whose combined visual fields read naturally in 80 t
 - avoid: array of concrete artifacts/defects to exclude, or null when nothing needs excluding.
 Stay strictly on what the user asked for. Respect every locked user pick verbatim and never contradict it. Never mention model names, aspect ratios, resolution or generation settings.`;
 
-export const STRUCTURED_MUSIC_PROMPT_CONTRACT = `Structured output contract (overrides any output format described above):
+const STRUCTURED_MUSIC_PROMPT_CONTRACT = `Structured output contract (overrides any output format described above):
 Return ONLY a valid JSON object matching the structured_music_prompt schema. No markdown, commentary or prose outside the JSON.
 Fill the musical categories cleanly from the user's request and any advisory sound guidance:
 - intent: concise 1-sentence goal for humans and evaluations (never sung or spoken).
@@ -77,7 +77,7 @@ Fill the musical categories cleanly from the user's request and any advisory sou
 - avoid: array of sonic clichés or artifacts to avoid, or null.
 The user's genre, mood, lyrics and instrumental choices always take precedence. Respect every locked user pick verbatim and never invent brand names in lyrics.`;
 
-export const STRUCTURED_VOICE_PROMPT_CONTRACT = `Structured output contract (overrides any output format described above):
+const STRUCTURED_VOICE_PROMPT_CONTRACT = `Structured output contract (overrides any output format described above):
 Return ONLY a valid JSON object matching the structured_voice_prompt schema. No markdown, commentary or prose outside the JSON.
 Fill the voiceover/TTS categories cleanly from the user's request:
 - intent: concise 1-sentence goal for humans and evaluations (never spoken aloud).
