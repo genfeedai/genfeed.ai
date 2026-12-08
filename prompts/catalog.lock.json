@@ -51,10 +51,14 @@
     {
       "path": "studio-youtube-thumbnail/prompt.json",
       "sha256": "391a906fcf2c666ba2a85844267cc142d03f2aa50029cc33e81d17e4aca0f0fc"
+    },
+    {
+      "path": "talking-influencer-armchair/prompt.json",
+      "sha256": "3a1feac03a9d01752f20d194d380b6b9a87adef4a628367532e77f92927433c1"
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "99dae4d3fa2fe12f4a625032f19b12a29ef100b2",
-  "sourceCommittedAt": "2026-12-01T20:23:11.000Z",
+  "sourceCommit": "c007f9fe964d51ace04e11f6fa3c86fe2e64ab81",
+  "sourceCommittedAt": "2026-12-04T23:09:56.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

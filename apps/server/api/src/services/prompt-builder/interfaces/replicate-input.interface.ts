@@ -546,6 +546,21 @@ export interface Wan3Input extends BaseVideoInput {
   seed?: number;
 }
 
+/**
+ * Alibaba HappyWan (text-to-video, first/last frame image-to-video, or up to
+ * 50 reference images with native audio; frames cannot combine with references).
+ */
+export interface HappyWanInput extends BaseVideoInput {
+  aspect_ratio: string;
+  duration: number;
+  first_frame_image?: string;
+  generate_audio?: boolean;
+  last_frame_image?: string;
+  reference_images?: string[];
+  resolution: string;
+  task_type?: 'auto' | 'reference' | 'edit' | 'extend';
+}
+
 /** Google Veo 3.1 Lite */
 export interface Veo31LiteInput extends BaseVideoInput {
   aspect_ratio: string;
@@ -585,6 +600,7 @@ export type ReplicateVideoInput =
   | ViduQ3Input
   | Wan27T2VInput
   | Wan3Input
+  | HappyWanInput
   | Veo31LiteInput;
 
 /** DeepSeek R1 */

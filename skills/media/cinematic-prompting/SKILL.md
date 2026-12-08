@@ -6,6 +6,7 @@ metadata:
   author: genfeedai
   version: 1.1.1
   short-description: "Rewrite naive image and video prompts with precise cinematography vocabulary across camera, framing, lighting, lens, color grade, editing, and style."
+  cover: "https://cdn.genfeed.ai/assets/cards/skills/video-tools.webp"
   tags: cinematography, prompt-engineering, image-generation, video-generation, camera, lighting, framing, lens, color-grade
   outputs: text
   triggers: "cinematic prompt; film language; camera movement; make it cinematic; shot from above; enhance this image prompt; enhance this video prompt; cinematography vocabulary; rewrite with camera terms; high angle shot; lens and aperture words; color grade words"

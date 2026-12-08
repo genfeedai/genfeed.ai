@@ -79,7 +79,7 @@ export class AdminCustomerInstancesController {
     const parsed = adminCustomerInstanceInputSchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException(
-        'apiUrl, role (images, voices, videos or full) and status (provisioning, running, stopped or terminated) are required',
+        'apiUrl, role (images, voices, videos, llm or full) and status (provisioning, running, stopped or terminated) are required',
       );
     }
 

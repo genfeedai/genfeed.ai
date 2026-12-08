@@ -13,6 +13,10 @@ import {
   prepareFalModelContract,
 } from '@workers/services/fal-model-contract.util';
 import { observeFalRateSheet } from '@workers/services/fal-rate-sheet-observation.util';
+import {
+  recordModelPriceObservation,
+  recordObservedPriceChange,
+} from '@workers/services/model-price-observation.util';
 import type {
   ModelPriceChangeAlert,
   ModelPricingUnavailableAlert,
@@ -118,26 +122,13 @@ export class FalModelContractSyncService {
             : null;
 
     if (reviewed && comparison?.status === 'unchanged') {
-      // The same rates observed again: roll the verification forward. A Fal
-      // snapshot is verified by `lastSeenAt`; a rate-sheet contract carries its
-      // own `pricing.verifiedAt`, which moves with it.
-      const reviewedPricing = reviewed.contract.pricing;
-      await prisma.modelProviderContract.update({
-        data: {
-          lastSeenAt: now,
-          ...(reviewedSchemaRepair(reviewed.contract, candidate) ?? {}),
-          ...(isRecord(reviewedPricing)
-            ? {
-                pricing: toPrismaJson({
-                  ...reviewedPricing,
-                  verifiedAt: now.toISOString(),
-                }),
-              }
-            : {}),
-        },
-        where: { id: reviewed.contract.id },
-      });
-      await this.markFresh(model.id, now);
+      await this.confirmUnchangedRates(
+        model.id,
+        providerModel.endpoint_id,
+        reviewed,
+        candidate,
+        now,
+      );
       return { drifted: false, quarantined: false, version: candidate.version };
     }
 
@@ -151,9 +142,21 @@ export class FalModelContractSyncService {
     const quarantined = candidate.mappingStatus === 'quarantined';
 
     if (reviewed && comparison?.status === 'changed') {
-      // The provider changed a price. The reviewed rate keeps charging and the
-      // model stays active; an operator approves the pending contract.
       await markRateReview(prisma, model.id, candidate.version, now);
+      const changedRates =
+        sheet.status === 'changed'
+          ? sheet.pricing.rates
+          : (observed?.rates ?? []);
+      await recordObservedPriceChange(prisma, {
+        contractVersion: candidate.version,
+        endpoint: providerModel.endpoint_id,
+        modelId: model.id,
+        observedAt: now,
+        observedRates: changedRates,
+        provider: ModelProvider.FAL,
+        reviewedRates: reviewed.pricing.rates,
+        sourceUrl: FAL_PRICING_SOURCE_URL,
+      });
       return {
         drifted: true,
         priceChange: {
@@ -205,6 +208,44 @@ export class FalModelContractSyncService {
       where: { id: model.id },
     });
     return { drifted: false, quarantined, version: contract.version };
+  }
+
+  /** Roll forward verification and record a VERIFIED price ledger entry. */
+  private async confirmUnchangedRates(
+    modelId: string,
+    endpoint: string,
+    reviewed: NonNullable<Awaited<ReturnType<typeof loadReviewedRateContract>>>,
+    candidate: FalCandidateContract,
+    now: Date,
+  ): Promise<void> {
+    const prisma = this.modelsService.prisma;
+    const reviewedPricing = reviewed.contract.pricing;
+    await prisma.modelProviderContract.update({
+      data: {
+        lastSeenAt: now,
+        ...(reviewedSchemaRepair(reviewed.contract, candidate) ?? {}),
+        ...(isRecord(reviewedPricing)
+          ? {
+              pricing: toPrismaJson({
+                ...reviewedPricing,
+                verifiedAt: now.toISOString(),
+              }),
+            }
+          : {}),
+      },
+      where: { id: reviewed.contract.id },
+    });
+    await this.markFresh(modelId, now);
+    await recordModelPriceObservation(prisma, {
+      contractVersion: reviewed.contract.version,
+      endpoint,
+      eventType: 'VERIFIED',
+      modelId,
+      observedAt: now,
+      provider: ModelProvider.FAL,
+      rates: reviewed.pricing.rates,
+      sourceUrl: reviewed.pricing.sourceUrl ?? FAL_PRICING_SOURCE_URL,
+    });
   }
 
   /**

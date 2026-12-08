@@ -1,3 +1,4 @@
+import { adaptFalHappyWanRequest } from '@api/collections/models/utils/fal-happy-wan-offer.util';
 import { adaptFalKlingV3Request } from '@api/collections/models/utils/fal-kling-v3-offer.util';
 import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-seedance-offer.util';
 import { adaptFliqSeedreamRequest } from '@api/collections/models/utils/fliq-seedream-offer.util';
@@ -29,6 +30,9 @@ export function mapProviderOfferInput(
   offer?: { endpoint?: string | null },
 ): Record<string, unknown> | null {
   if (!isRecord(schema) || !isRecord(schema.properties)) return null;
+  const falHappyWan = adaptFalHappyWanRequest(offer?.endpoint, request);
+  if (falHappyWan === null) return null;
+  if (falHappyWan) request = falHappyWan;
   const falKling = adaptFalKlingV3Request(offer?.endpoint, request);
   if (falKling === null) return null;
   if (falKling) request = falKling;

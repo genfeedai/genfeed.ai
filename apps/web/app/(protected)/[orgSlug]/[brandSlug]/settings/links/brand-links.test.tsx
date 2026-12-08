@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { LinkCategory, ModalEnum } from '@genfeedai/contracts';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandLinks from './brand-links';
@@ -28,13 +28,19 @@ vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
     label,
+    leading,
+    refresh,
     right,
   }: {
     children: ReactNode;
     label?: string;
+    leading?: ReactNode;
+    refresh?: ReactNode;
     right?: ReactNode;
   }) => (
     <main aria-label={label}>
+      {leading}
+      {refresh}
       {right}
       {children}
     </main>
@@ -95,6 +101,31 @@ describe('BrandLinks', () => {
 
     expect(mocks.selectLink).toHaveBeenCalledWith(null);
     expect(mocks.openModal).toHaveBeenCalledWith(ModalEnum.BRAND_LINK);
+  });
+
+  it('refetches the brand from the Refresh button in the page header', () => {
+    render(<BrandLinks />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(mocks.brandDetail.handleRefreshBrand).toHaveBeenCalledTimes(1);
+  });
+
+  it('narrows the table by label or URL from the search field', async () => {
+    render(<BrandLinks />);
+    const search = screen.getByRole('textbox', { name: 'Search links' });
+
+    fireEvent.change(search, { target: { value: 'notes' } });
+
+    await waitFor(() => expect(screen.queryByText('Website')).toBeNull());
+    expect(screen.getByText('Notes')).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'nothing-here' } });
+
+    expect(
+      await screen.findByText('No links match your search.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No website links yet.')).toBeNull();
   });
 
   it('shows the empty state with an Add link action when there are no links', () => {

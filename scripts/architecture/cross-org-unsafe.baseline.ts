@@ -164,32 +164,32 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // behind IpWhitelistGuard and SuperAdminGuard.
     {
       file: 'apps/server/api/src/collections/models/services/model-provider-offers.service.ts',
-      line: 22,
+      line: 26,
     },
     {
       file: 'apps/server/api/src/collections/models/services/model-provider-offers.service.ts',
-      line: 125,
+      line: 151,
     },
     {
       file: 'apps/server/api/src/collections/models/services/model-provider-offers.service.ts',
-      line: 255,
+      line: 281,
     },
     // #6120: superadmin model lifecycle transition on the platform registry.
     // #6593: pricing projection extraction moves the existing three hatches;
     // authorization and cross-tenant behavior are unchanged.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 581,
+      line: 595,
     },
     // #6120: superadmin registry approve.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 707,
+      line: 721,
     },
     // #6120: superadmin registry reject.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 805,
+      line: 819,
     },
     // #6120: skill rows addressed by an already-authorized id or owner;
     // personal and system skills have no organization and grants cross

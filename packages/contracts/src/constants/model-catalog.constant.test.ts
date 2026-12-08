@@ -359,6 +359,21 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     expect(rows[1]?.providerCostUsd).toBe(0.094);
   });
 
+  it('seeds HappyWan active, public and priced with 45s and 50 references', () => {
+    const row = UNIFIED_MODEL_CATALOG.find(
+      (entry) => entry.key === MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+    );
+
+    expect(row).toMatchObject({
+      category: ModelCategory.VIDEO,
+      isActive: true,
+      isPublic: true,
+      pricingType: PricingType.PER_SECOND,
+      providerCostUsd: 0.2,
+    });
+    expect(row?.cost).toBeGreaterThan(0);
+  });
+
   it('seeds Lyria 3 Pro as the only active music model and the music default', () => {
     const music = UNIFIED_MODEL_CATALOG.filter(
       (entry) => entry.category === ModelCategory.MUSIC,

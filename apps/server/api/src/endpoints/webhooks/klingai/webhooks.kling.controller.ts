@@ -99,10 +99,15 @@ export class KlingWebhookController {
         }
       } else {
         // Handle failed generation
-        const errorMessage = payload.task_error || 'Generation failed';
+        const errorMessage =
+          typeof payload.task_error === 'string' &&
+          payload.task_error.length > 0
+            ? payload.task_error
+            : payload.task_error != null
+              ? JSON.stringify(payload.task_error)
+              : 'Generation failed';
         await this.webhooksService.handleFailedGeneration(
           externalId || '',
-          // @ts-expect-error TS2345
           errorMessage,
         );
       }

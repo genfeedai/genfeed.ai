@@ -2,7 +2,7 @@
   "dependencies": {
     "@genfeedai/helpers": "workspace:*",
     "dotenv": "18.0.10",
-    "jose": "^6.2.19",
+    "jose": "^6.3.0",
     "joi": "18.3.2"
   },
   "devDependencies": {

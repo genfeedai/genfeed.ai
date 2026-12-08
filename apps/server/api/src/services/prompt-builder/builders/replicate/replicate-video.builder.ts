@@ -1,5 +1,6 @@
 import { BaseReplicateBuilder } from '@api/services/prompt-builder/builders/replicate/base-replicate.builder';
 import { normalizeProviderVideoDuration } from '@api/services/prompt-builder/builders/replicate/provider-video-duration.util';
+import { buildHappyWanVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-happywan-video.util';
 import {
   buildKlingAvatarV2Prompt,
   buildKlingMasterPrompt,
@@ -105,6 +106,7 @@ export class ReplicateVideoBuilder extends BaseReplicateBuilder {
       // WAN Video 2.7
       MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_7_T2V,
       MODEL_KEYS.REPLICATE_ALIBABA_WAN_3,
+      MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
       MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_LITE,
     ];
   }
@@ -238,6 +240,9 @@ export class ReplicateVideoBuilder extends BaseReplicateBuilder {
 
       case MODEL_KEYS.REPLICATE_ALIBABA_WAN_3:
         return this.buildWan3Prompt(model, params, promptText, negativePrompt);
+
+      case MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN:
+        return buildHappyWanVideoPrompt(model, params, promptText);
 
       case MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_LITE:
         return this.buildVeo31LitePrompt(model, params, promptText);

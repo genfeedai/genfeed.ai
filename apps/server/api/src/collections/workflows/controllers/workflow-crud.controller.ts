@@ -300,10 +300,15 @@ export class WorkflowCrudController {
       updateWorkflowDto.isTemplate === true
     ) {
       return wrapError(async () => {
+        const authorization =
+          typeof request.headers?.authorization === 'string'
+            ? request.headers.authorization
+            : undefined;
         const workflow = await this.workflowsService.publishToMarketplace(
           workflowId,
           user.userId ?? user.id,
           user.organizationId,
+          authorization,
         );
 
         return serializeSingle(request, WorkflowSerializer, workflow);

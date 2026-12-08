@@ -42,7 +42,7 @@ test('rejects an email address but not the project or placeholder ones', () => {
   );
 });
 
-test('git trailers keep their address, except for AI agents', () => {
+test('git trailers keep their address, AI agents included', () => {
   assert.deepEqual(
     rules('fix\n\nCo-authored-by: Real Person <real@person.dev>'),
     [],
@@ -53,11 +53,11 @@ test('git trailers keep their address, except for AI agents', () => {
   );
   assert.deepEqual(
     rules('fix\n\nCo-Authored-By: Claude <noreply@anthropic.com>'),
-    ['AI agent Co-Authored-By trailer'],
+    [],
   );
   assert.deepEqual(
     rules('fix\n\nCo-authored-by: Cursor Agent <cursoragent@cursor.com>'),
-    ['AI agent Co-Authored-By trailer'],
+    [],
   );
 });
 
@@ -187,12 +187,12 @@ test('reports title, body and commit labels with line numbers', () => {
     { label: 'PR body', text: 'fine\nmail a@b-corp.io' },
     {
       label: 'commit abc1234',
-      text: 'x\n\nCo-Authored-By: Claude <noreply@anthropic.com>',
+      text: 'x\n\nsee https://acme.slack.com/archives/C1',
     },
   ]);
   assert.deepEqual(findings.map(formatFinding), [
     'PR body, line 2: email address',
-    'commit abc1234, line 3: AI agent Co-Authored-By trailer',
+    'commit abc1234, line 3: chat or support tool link',
   ]);
 });
 

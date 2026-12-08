@@ -1,5 +1,5 @@
 import { getAppSignUpUrl } from '@data/app-links';
-import { modelAnchorId } from '@data/model-credits';
+import { modelAnchorId, modelDetailHref } from '@data/model-credits';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PublicModelCatalogItem } from '@public/models/models-loader';
 import { Badge } from '@ui/primitives/badge';
@@ -240,7 +240,12 @@ export default function ModelsContent({ models }: ModelsContentProps) {
                               as="h3"
                               className="text-xl font-semibold tracking-[-0.02em] text-foreground"
                             >
-                              {model.label}
+                              <Link
+                                className="underline-offset-4 hover:underline"
+                                href={modelDetailHref(model.key)}
+                              >
+                                {model.label}
+                              </Link>
                             </Heading>
                             {model.isDefault ? (
                               <Badge variant="secondary">Default</Badge>
