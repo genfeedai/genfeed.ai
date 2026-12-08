@@ -66,16 +66,16 @@ export default function StructuredPromptDiff({
       {visibleRows.length === 0 ? (
         <p className="text-xs text-muted-foreground">{translate('empty')}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border/60">
           {visibleRows.map((row) => (
             <li
               key={row.key}
-              className="space-y-1 rounded-md border border-border/70 bg-muted/20 p-2.5"
+              className="space-y-1.5 py-2 first:pt-0 last:pb-0"
               data-diff-status={row.status}
               data-slot-key={row.key}
             >
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="text-2xs font-semibold tracking-wider text-muted-foreground">
+                <span className="text-2xs font-semibold tracking-label text-muted-foreground">
                   {row.heading}
                 </span>
                 <Badge

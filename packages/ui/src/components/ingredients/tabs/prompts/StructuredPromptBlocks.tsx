@@ -77,7 +77,7 @@ export default function StructuredPromptBlocks({
               data-slot-key={section.key}
             >
               <dt className="flex flex-wrap items-center gap-1.5">
-                <span className="text-2xs font-semibold tracking-wider text-muted-foreground">
+                <span className="text-2xs font-semibold tracking-label text-muted-foreground">
                   {section.heading}
                 </span>
                 {section.source ? (
@@ -114,7 +114,7 @@ export default function StructuredPromptBlocks({
           </button>
           {isWirePromptOpen ? (
             <pre
-              className="mt-2 whitespace-pre-wrap break-words rounded-md border border-border/60 bg-muted/40 p-2.5 font-sans text-xs leading-relaxed text-foreground/85"
+              className="mt-2 whitespace-pre-wrap break-words rounded-md bg-muted/40 p-2.5 font-sans text-xs leading-relaxed text-foreground/80"
               data-testid="structured-prompt-wire-text"
             >
               {wirePrompt}
