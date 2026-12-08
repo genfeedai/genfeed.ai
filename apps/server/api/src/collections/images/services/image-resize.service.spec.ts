@@ -12,7 +12,6 @@ import {
   MetadataExtension,
   TransformationCategory,
 } from '@genfeedai/contracts';
-import type { IResizeBodyParams } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { HttpStatus } from '@nestjs/common';
@@ -188,7 +187,7 @@ describe('ImageResizeService', () => {
   it('falls back to 1080x1920 and to the resized bytes when upload reports nothing', async () => {
     uploadMeta = {};
 
-    await service.resizeImage('image-1', user, {} as IResizeBodyParams);
+    await service.resizeImage('image-1', user, {});
 
     expect(uploads.get('image-2')?.toString()).toBe('1080x1920');
     expect(metadata.get('metadata-1')).toMatchObject({
