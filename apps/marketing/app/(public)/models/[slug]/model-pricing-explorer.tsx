@@ -1,6 +1,5 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type {
   ModelPriceObservationPoint,
   PublicModelDetail,
@@ -8,7 +7,7 @@ import type {
   ReviewedProviderRate,
 } from '@genfeedai/contracts/interfaces';
 import { Badge } from '@ui/primitives/badge';
-import { Button } from '@ui/primitives/button';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { useMemo, useState } from 'react';
 
 const TRAILING_ZERO_PATTERN = /0$/;
@@ -587,6 +586,16 @@ export default function ModelPricingExplorer({
           </span>
         </div>
 
+        <SegmentedControl
+          ariaLabel="Provider"
+          onValueChange={setSelectedProviderId}
+          options={providerRows.map(({ offer }) => ({
+            label: providerLabel(offer.provider),
+            value: offer.id,
+          }))}
+          value={selectedRow?.offer.id}
+        />
+
         <div className="overflow-x-auto rounded-lg border border-foreground/10">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
@@ -610,18 +619,7 @@ export default function ModelPricingExplorer({
                       key={offer.id}
                     >
                       <td className="px-4 py-3 font-medium text-foreground">
-                        <Button
-                          onClick={() => setSelectedProviderId(offer.id)}
-                          size={ButtonSize.SM}
-                          type="button"
-                          variant={
-                            isSelected
-                              ? ButtonVariant.SECONDARY
-                              : ButtonVariant.GHOST
-                          }
-                        >
-                          {providerLabel(offer.provider)}
-                        </Button>
+                        {providerLabel(offer.provider)}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-foreground/70">
                         {offer.endpoint}
