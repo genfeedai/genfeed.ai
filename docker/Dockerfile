@@ -83,12 +83,19 @@ FROM base AS files
 WORKDIR /app
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    yt-dlp ffmpeg \
+    python3-venv ffmpeg \
     fontconfig fonts-liberation fonts-noto-cjk fonts-noto-color-emoji \
     libnss3 libdbus-1-3 libatk1.0-0 libgbm1 libasound2 libxrandr2 \
     libxkbcommon0 libxfixes3 libxcomposite1 libxdamage1 \
     libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2 \
     && rm -rf /var/lib/apt/lists/*
+# yt-dlp at the version pinned in docker/yt-dlp.requirements.txt, not whatever
+# the distribution ships.
+COPY docker/yt-dlp.requirements.txt /tmp/yt-dlp.requirements.txt
+RUN python3 -m venv /opt/yt-dlp \
+    && /opt/yt-dlp/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/yt-dlp.requirements.txt \
+    && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp \
+    && rm /tmp/yt-dlp.requirements.txt
 USER bun
 COPY --chown=bun:bun --from=files-pruned /app/out/json/ .
 RUN yt-dlp --version && ffmpeg -version > /dev/null
