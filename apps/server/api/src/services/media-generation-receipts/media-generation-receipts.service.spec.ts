@@ -9,6 +9,7 @@ import {
   hashBrandIdentitySnapshotV1,
 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import type { BrandedGenerationReceiptsService } from '@api/services/branded-generation-receipts/branded-generation-receipts.service';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import { MediaGenerationReceiptsService } from '@api/services/media-generation-receipts/media-generation-receipts.service';
 import type { MediaGenerationReceiptOpenInputV1 } from '@api/services/media-generation-receipts/media-generation-receipts.types';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -328,7 +329,7 @@ function fixture() {
     material as unknown as BrandedGenerationArtifactMaterialService,
     snapshots as unknown as BrandIdentitySnapshotService,
     logger as unknown as LoggerService,
-    new BrandValidationService(),
+    new BrandValidationService(fakeFilesClient),
   );
   return { service, receipts, material, prisma, snapshots, logger, binding };
 }

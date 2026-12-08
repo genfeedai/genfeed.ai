@@ -4,6 +4,7 @@ import {
   hashBrandedGenerationArtifactManifestV1,
   hashBrandIdentitySnapshotV1,
 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import {
   brandArtifactValidationReportV1Schema,
   brandRenderEvidenceManifestV1Schema,
@@ -21,7 +22,7 @@ import type {
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
-const service = new BrandValidationService();
+const service = new BrandValidationService(fakeFilesClient);
 const fontHash = `sha256:${'f'.repeat(64)}`;
 const otherFontHash = `sha256:${'e'.repeat(64)}`;
 

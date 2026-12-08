@@ -4,7 +4,10 @@ import type {
   ImageProcessStep,
 } from '@genfeedai/contracts/api-types/contracts';
 import sharp, { type Sharp } from 'sharp';
-import type { ProcessedImage } from './files-client.service';
+import type {
+  FilesClientService,
+  ProcessedImage,
+} from './files-client.service';
 
 /**
  * A stand-in for the files service's image endpoint, for specs only. It runs
@@ -135,3 +138,8 @@ export async function fakeProcessImage(
     outputs,
   };
 }
+
+/** A files client for specs whose only job is to decode images, with real sharp behind it. */
+export const fakeFilesClient = {
+  processImage: fakeProcessImage,
+} as unknown as FilesClientService;

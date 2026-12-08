@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { TextDecoder } from 'node:util';
 import { crc32 } from 'node:zlib';
-import { safeSharp } from '@libs/media/safe-sharp.util';
+import type { BrandImageFiles } from '@api/services/brand-validation/brand-validation-pixels.util';
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -136,77 +136,62 @@ function assertSupportedBrandPng(bytes: Buffer): void {
   throw new TypeError('brand_validation_invalid_png');
 }
 
-export async function decodeBrandPngBytes(bytes: Uint8Array) {
+/**
+ * The exact RGBA pixels of a strictly shaped PNG. The bytes are checked chunk by
+ * chunk here (8-bit RGB or RGBA, one sRGB and one pHYs chunk at most, no
+ * palette, profile, text, animation or interlace, at most 1920 x 1080), so only a
+ * file that already has that shape reaches the files service, which opens it.
+ */
+export async function decodeBrandPngBytes(
+  bytes: Uint8Array,
+  files: BrandImageFiles,
+) {
   assertBrandArtifactBytes(bytes);
   const copy = Buffer.from(bytes);
   assertSupportedBrandPng(copy);
   const width = copy.readUInt32BE(16);
   const height = copy.readUInt32BE(20);
-  const rgba = copy[25] === 6;
-  const image = (() => {
-    try {
-      return safeSharp(copy, {
+  const processed = await Promise.resolve()
+    .then(() =>
+      files.processImage(copy, {
         failOn: 'warning',
         limitInputPixels: 2_073_600,
-        limitInputChannels: 4,
-        unlimited: false,
-        autoOrient: false,
-      });
-    } catch {
-      throw new TypeError('brand_validation_invalid_png');
-    }
-  })();
-  const metadata = await Promise.resolve()
-    .then(() => image.metadata())
-    .catch(() => {
-      throw new TypeError('brand_validation_invalid_png');
-    });
-  if (
-    metadata.format !== 'png' ||
-    metadata.width !== width ||
-    metadata.height !== height ||
-    metadata.space !== 'srgb' ||
-    metadata.depth !== 'uchar' ||
-    metadata.bitsPerSample !== 8 ||
-    metadata.channels !== (rgba ? 4 : 3) ||
-    metadata.hasAlpha !== rgba ||
-    metadata.isProgressive ||
-    metadata.isPalette ||
-    metadata.hasProfile ||
-    metadata.icc !== undefined ||
-    metadata.exif !== undefined ||
-    metadata.orientation !== undefined ||
-    (metadata.pages !== undefined && metadata.pages !== 1) ||
-    (metadata.pageHeight !== undefined && metadata.pageHeight !== height) ||
-    metadata.delay !== undefined ||
-    metadata.loop !== undefined
-  ) {
-    throw new Error('brand_validation_png_metadata_unsupported');
-  }
-  const result = await Promise.resolve()
-    .then(() =>
-      image
-        .ensureAlpha(1)
-        .raw({ depth: 'uchar' })
-        .toBuffer({ resolveWithObject: true }),
+        outputs: [
+          { encode: { format: 'raw' }, steps: [{ op: 'ensureAlpha' }] },
+        ],
+      }),
     )
     .catch(() => {
       throw new TypeError('brand_validation_invalid_png');
     });
-  const { data, info } = result;
+  const { metadata } = processed;
   if (
-    info.width !== width ||
-    info.height !== height ||
-    info.format !== 'raw' ||
-    info.channels !== 4 ||
-    info.hasAlpha !== true ||
-    info.size !== width * height * 4 ||
-    info.premultiplied !== false ||
-    data.byteLength !== info.size ||
-    !('depth' in info) ||
-    info.depth !== 'uchar'
+    metadata.format !== 'png' ||
+    metadata.width !== width ||
+    metadata.height !== height ||
+    metadata.orientation !== undefined
+  ) {
+    throw new Error('brand_validation_png_metadata_unsupported');
+  }
+  const [output] = processed.outputs;
+  if (
+    !output ||
+    output.width !== width ||
+    output.height !== height ||
+    output.format !== 'raw' ||
+    output.channels !== 4 ||
+    output.data.byteLength !== width * height * 4
   ) {
     throw new TypeError('brand_validation_invalid_png');
   }
-  return result;
+  return {
+    data: output.data,
+    info: {
+      channels: 4,
+      height,
+      premultiplied: false,
+      size: output.data.byteLength,
+      width,
+    },
+  };
 }
