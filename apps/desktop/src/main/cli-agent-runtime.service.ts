@@ -15,6 +15,7 @@ import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCliAgentErrorCode,
   DesktopCliAgentEvent,
+  IDesktopCliAgentMcpOutput,
   IDesktopCliAgentPermissionResponse,
   IDesktopCliAgentRuntimeCapabilities,
   IDesktopCliAgentToolCall,
@@ -28,6 +29,11 @@ import type {
   IAgentExternalTurnToolCall,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
+import {
+  buildMcpOutputKey,
+  type LocalControlPlaneServer,
+  type McpGatewayTurnHandle,
+} from '@genfeedai/local-server';
 import { AcpPermissionBroker } from './acp/acp-permission-broker';
 import { AcpSessionManager } from './acp/acp-session-manager';
 import {
@@ -59,7 +65,7 @@ import {
   WorkspaceAgentError,
 } from './workspace-agent.util';
 
-const GENFEED_KEY_PATTERN = /\bgf_[A-Za-z0-9._-]+/g;
+const GENFEED_KEY_PATTERN = /\bgf[cl]?_[A-Za-z0-9._-]+/g;
 const BEARER_TOKEN_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
@@ -107,6 +113,11 @@ export type DesktopCliAgentSpawn = (
 
 const MAX_CONCURRENT_CLI_AGENT_TURNS = 8;
 
+type DesktopCliAgentLocalControlPlane = Pick<
+  LocalControlPlaneServer,
+  'bindTurn' | 'recordRunFinish' | 'recordRunStart'
+>;
+
 export interface DesktopCliAgentRuntimeServiceOptions {
   cloud: DesktopCliAgentCloudClient;
   /**
@@ -116,6 +127,13 @@ export interface DesktopCliAgentRuntimeServiceOptions {
   confirmWorkspaceFolder?: (folder: string) => Promise<boolean>;
   /** Overrides the home directory and platform (tests). */
   homeDir?: string;
+  /**
+   * Loopback local control-plane server. When present, every local CLI/ACP turn
+   * routes MCP traffic through `/mcp/up/genfeed` using an ephemeral loopback
+   * token so raw `gf_` credentials never reach child processes, and run state
+   * is persisted in SQLite WAL.
+   */
+  localControlPlane?: DesktopCliAgentLocalControlPlane;
   platform?: NodeJS.Platform;
   /** Directories a project folder may never be or contain. */
   protectedDirs?: readonly string[];
@@ -154,9 +172,13 @@ interface ActiveCliTurn {
   /** Cards the renderer already has. */
   cardsSent: number;
   emit: (event: DesktopCliAgentEvent) => void;
+  /** Structured MCP outputs intercepted inline by the local gateway. */
+  gatewayOutputs: IDesktopCliAgentMcpOutput[];
+  gatewayOutputKeys: Set<string>;
   idleTimer: NodeJS.Timeout | null;
   isFinished: boolean;
   request: IDesktopCliAgentTurnRequest;
+  revokeGateway: (() => void) | null;
   runtime: DesktopCliAgentRuntimeDefinition;
   startedAt: string;
   threadId: string;
@@ -724,39 +746,98 @@ export class DesktopCliAgentRuntimeService {
     }
 
     let activeTurn: ActiveCliTurn | null = null;
-    const handle = await adapter.executeTurn({
-      activeWorkspaceRoot: params.workspaceFolder,
-      classifyFailure: classifyDesktopCliAgentFailure,
-      emit: (event) => {
-        params.emit(event);
-        if (event.type === 'tool-call-finished' && activeTurn) {
-          void this.queueCardsRead(activeTurn);
-        }
-      },
-      environment,
-      homeDir: this.options.homeDir,
-      isCancelled: params.isCancelled,
-      killProcessTree: this.killProcessTree,
-      mcpConfigDir: this.mcpConfigDir,
-      mcpEndpoint,
-      onActivity: () => {
-        if (activeTurn) {
-          this.touchIdleTimer(activeTurn);
-        }
-      },
-      redactSecrets,
-      request,
-      resumeSessionId: params.resumeSessionId,
-      runtime,
-      spawnProcess: this.spawnProcess,
-      systemPrompt: params.systemPrompt,
-      threadId: params.threadId,
-      token: params.token,
-      workspaceDir: this.workspaceDir,
-      workspaceFolder: params.workspaceFolder,
-    });
+    const startedAt = this.now().toISOString();
+    const gatewayOutputs: IDesktopCliAgentMcpOutput[] = [];
+    const gatewayOutputKeys = new Set<string>();
+    let gatewayHandle: McpGatewayTurnHandle | null = null;
+    const localControlPlane = this.options.localControlPlane;
+
+    if (localControlPlane) {
+      localControlPlane.recordRunStart({
+        model: request.model ?? null,
+        runtimeKey: request.runtimeKey,
+        sessionId: params.resumeSessionId,
+        startedAt,
+        threadId: params.threadId,
+        turnId: request.turnId,
+        workspaceFolder: params.workspaceFolder,
+      });
+      gatewayHandle = localControlPlane.bindTurn({
+        onOutputs: (outputs) => {
+          for (const output of outputs) {
+            const key = buildMcpOutputKey(output);
+            if (!gatewayOutputKeys.has(key)) {
+              gatewayOutputKeys.add(key);
+              gatewayOutputs.push(output);
+            }
+          }
+          if (activeTurn) {
+            void this.queueCardsRead(activeTurn);
+          }
+        },
+        threadId: params.threadId,
+        turnId: request.turnId,
+        upstreamEndpoint: mcpEndpoint,
+        upstreamToken: params.token,
+      });
+    }
+
+    let handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
+    try {
+      handle = await adapter.executeTurn({
+        activeWorkspaceRoot: params.workspaceFolder,
+        classifyFailure: classifyDesktopCliAgentFailure,
+        emit: (event) => {
+          params.emit(event);
+          if (event.type === 'tool-call-finished' && activeTurn) {
+            void this.queueCardsRead(activeTurn);
+          }
+        },
+        environment,
+        homeDir: this.options.homeDir,
+        isCancelled: params.isCancelled,
+        killProcessTree: this.killProcessTree,
+        mcpConfigDir: this.mcpConfigDir,
+        mcpEndpoint: gatewayHandle ? gatewayHandle.endpoint : mcpEndpoint,
+        onActivity: () => {
+          if (activeTurn) {
+            this.touchIdleTimer(activeTurn);
+          }
+        },
+        redactSecrets,
+        request,
+        resumeSessionId: params.resumeSessionId,
+        runtime,
+        spawnProcess: this.spawnProcess,
+        systemPrompt: params.systemPrompt,
+        threadId: params.threadId,
+        token: gatewayHandle ? gatewayHandle.turnToken : params.token,
+        workspaceDir: this.workspaceDir,
+        workspaceFolder: params.workspaceFolder,
+      });
+    } catch (error) {
+      gatewayHandle?.revoke();
+      localControlPlane?.recordRunFinish({
+        completedAt: this.now().toISOString(),
+        errorCode: 'process-failed',
+        errorMessage: redactSecrets(
+          error instanceof Error ? error.message : String(error),
+        ),
+        status: 'failed',
+        turnId: request.turnId,
+      });
+      throw error;
+    }
 
     if (params.isCancelled()) {
+      gatewayHandle?.revoke();
+      localControlPlane?.recordRunFinish({
+        completedAt: this.now().toISOString(),
+        errorCode: 'cancelled',
+        errorMessage: 'Stopped.',
+        status: 'cancelled',
+        turnId: request.turnId,
+      });
       handle.cancel('cancelled');
       void handle.resultPromise.catch(() => undefined);
       this.options.log?.(
@@ -772,13 +853,16 @@ export class DesktopCliAgentRuntimeService {
       cardsRead: Promise.resolve(),
       cardsSent: 0,
       emit: params.emit,
+      gatewayOutputKeys,
+      gatewayOutputs,
       idleTimer: null,
       isCardsReadOk: true,
       isCardsReadQueued: false,
       isFinished: false,
       request,
+      revokeGateway: gatewayHandle ? gatewayHandle.revoke : null,
       runtime,
-      startedAt: this.now().toISOString(),
+      startedAt,
       threadId: params.threadId,
       turnTimer: null,
     };
@@ -914,11 +998,23 @@ export class DesktopCliAgentRuntimeService {
     }
 
     turn.isFinished = true;
+    turn.revokeGateway?.();
     if (turn.turnTimer) clearTimeout(turn.turnTimer);
     if (turn.idleTimer) clearTimeout(turn.idleTimer);
     this.turns.delete(turn.request.turnId);
 
+    const completedAt = this.now().toISOString();
+
     if (outcome.failure) {
+      this.options.localControlPlane?.recordRunFinish({
+        completedAt,
+        errorCode: outcome.failure.code,
+        errorMessage: outcome.failure.message,
+        model: outcome.model ?? turn.request.model ?? null,
+        sessionId: outcome.sessionId,
+        status: outcome.failure.code === 'cancelled' ? 'cancelled' : 'failed',
+        turnId: turn.request.turnId,
+      });
       this.options.log?.(
         'error',
         `cli agent turn failed runtime=${turn.request.runtimeKey} code=${outcome.failure.code}`,
@@ -928,6 +1024,13 @@ export class DesktopCliAgentRuntimeService {
     }
 
     const effectiveModel = outcome.model ?? turn.request.model;
+    this.options.localControlPlane?.recordRunFinish({
+      completedAt,
+      model: effectiveModel ?? null,
+      sessionId: outcome.sessionId,
+      status: 'completed',
+      turnId: turn.request.turnId,
+    });
     let isPersisted = true;
     let persistError: string | undefined;
 
@@ -938,7 +1041,7 @@ export class DesktopCliAgentRuntimeService {
     try {
       await this.options.cloud.appendExternalAgentTurn(turn.threadId, {
         assistantMessage: outcome.text,
-        completedAt: this.now().toISOString(),
+        completedAt,
         ...(effectiveModel ? { model: effectiveModel } : {}),
         runtimeKey: turn.request.runtimeKey,
         ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
@@ -960,11 +1063,19 @@ export class DesktopCliAgentRuntimeService {
       );
     }
 
+    const mergedOutputs: IDesktopCliAgentMcpOutput[] = [...turn.gatewayOutputs];
+    const seenOutputKeys = new Set(turn.gatewayOutputKeys);
+    for (const output of outcome.mcpOutputs ?? []) {
+      const key = buildMcpOutputKey(output);
+      if (!seenOutputKeys.has(key)) {
+        seenOutputKeys.add(key);
+        mergedOutputs.push(output);
+      }
+    }
+
     turn.emit({
       isPersisted,
-      ...(outcome.mcpOutputs && outcome.mcpOutputs.length > 0
-        ? { mcpOutputs: outcome.mcpOutputs }
-        : {}),
+      ...(mergedOutputs.length > 0 ? { mcpOutputs: mergedOutputs } : {}),
       ...(persistError ? { persistError } : {}),
       sessionId: outcome.sessionId,
       text: outcome.text,

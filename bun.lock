@@ -145,6 +145,7 @@
         "@electron/notarize": "3.1.2",
         "@genfeedai/contracts": "workspace:*",
         "@genfeedai/desktop-core": "workspace:*",
+        "@genfeedai/local-server": "workspace:*",
         "@genfeedai/next-config": "workspace:*",
         "@types/node": "26.6.6",
         "@typescript/native": "npm:typescript@7.0.2",
@@ -1082,6 +1083,13 @@
       },
       "devDependencies": {
         "socket.io-client": "4.8.4",
+      },
+    },
+    "packages/local-server": {
+      "name": "@genfeedai/local-server",
+      "version": "0.1.0",
+      "dependencies": {
+        "@genfeedai/contracts": "workspace:*",
       },
     },
     "packages/mcp-kit": {
@@ -2090,6 +2098,8 @@
     "@genfeedai/integrations": ["@genfeedai/integrations@workspace:packages/integrations"],
 
     "@genfeedai/libs": ["@genfeedai/libs@workspace:packages/libs"],
+
+    "@genfeedai/local-server": ["@genfeedai/local-server@workspace:packages/local-server"],
 
     "@genfeedai/marketing": ["@genfeedai/marketing@workspace:apps/marketing"],
 

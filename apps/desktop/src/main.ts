@@ -21,6 +21,7 @@ import {
   DESKTOP_IPC_CHANNELS,
   parseDesktopThreadLink,
 } from '@genfeedai/contracts/desktop';
+import { LocalControlPlaneServer } from '@genfeedai/local-server';
 import {
   app,
   BrowserWindow,
@@ -115,6 +116,7 @@ const terminalService = new DesktopTerminalService(() => {
     : null;
 });
 let isLocalTerminalApproved = false;
+let localControlPlaneServer: LocalControlPlaneServer | null = null;
 let cliAgentRuntimeService: DesktopCliAgentRuntimeService | null = null;
 let workspaceAgentApprovals: DesktopWorkspaceAgentApprovalService | null = null;
 let serverService: DesktopServerService;
@@ -1460,6 +1462,8 @@ const switchDesktopServer = async (
     );
     logService?.info(`switching desktop server to ${profile.id}`);
     cliAgentRuntimeService?.dispose();
+    await localControlPlaneServer?.stop();
+    localControlPlaneServer = null;
     terminalService.killAll();
     await sessionService.detachShellCookie();
     await appShellService.stop();
@@ -1486,6 +1490,8 @@ app.on('before-quit', (event) => {
       }
       updaterService?.dispose();
       cliAgentRuntimeService?.dispose();
+      await localControlPlaneServer?.stop();
+      localControlPlaneServer = null;
       terminalService.killAll();
       await appShellService?.stop();
     } finally {
@@ -1601,12 +1607,22 @@ void app
           desktopStore,
           askWorkspaceAgentFolder,
         );
+        localControlPlaneServer = new LocalControlPlaneServer({
+          databasePath: path.join(
+            app.getPath('userData'),
+            'local-control-plane',
+            'studio.sqlite',
+          ),
+          log: (level, message) => logService?.write(level, message),
+        });
+        await localControlPlaneServer.start();
         cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
           cloud: cloudService,
           confirmWorkspaceFolder: (folder) =>
             workspaceAgentApprovals?.confirm(folder) ?? Promise.resolve(false),
           getMcpEndpoint: () => environment.mcpEndpoint,
           getSessionToken: () => sessionService.getSession()?.token ?? null,
+          localControlPlane: localControlPlaneServer,
           log: (level, message) => logService?.write(level, message),
           protectedDirs: [app.getPath('userData')],
           workDir: path.join(app.getPath('userData'), 'cli-agent'),
