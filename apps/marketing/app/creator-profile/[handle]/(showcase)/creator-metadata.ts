@@ -11,21 +11,18 @@ import type { Metadata } from 'next';
 import { getPublicBrandBySlug, hasPublicContent } from './creator-loader';
 
 const TAB_TITLES: Record<CreatorProfileTab, string> = {
-  articles: 'Articles',
   images: 'Images',
-  posts: 'Posts',
   videos: 'Videos',
 };
 
 export interface CreatorProfileQuery {
   page?: string;
-  platform?: string;
   type?: string;
 }
 
 /**
- * The head of a creator's profile. The profile is one page, so every `?type=`,
- * `?platform=` and `?page=` view names the profile itself as canonical and
+ * The head of a creator's profile. The profile is one page, so every `?type=`
+ * and `?page=` view names the profile itself as canonical and
  * stays out of the index: what search sees is the profile, and the posts and
  * articles it links. The social card is the profile's own 1200x630 card
  * (`og/route.tsx`): the banner whole across the top, then the logo, name and
@@ -37,9 +34,7 @@ export async function buildCreatorMetadata(
 ): Promise<Metadata> {
   const tab: CreatorProfileTab | null =
     CREATOR_PROFILE_TABS.find((candidate) => candidate === query.type) ?? null;
-  const isNarrowed = Boolean(
-    tab || query.platform || (query.page && query.page !== '1'),
-  );
+  const isNarrowed = Boolean(tab || (query.page && query.page !== '1'));
   const url = `${EnvironmentService.apps.website}${creatorProfilePath(handle)}`;
 
   try {

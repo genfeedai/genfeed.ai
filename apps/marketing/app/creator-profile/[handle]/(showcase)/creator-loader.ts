@@ -13,18 +13,28 @@ import type {
 import type { Article } from '@models/content/article.model';
 import type { Post } from '@models/content/post.model';
 import type { Brand } from '@models/organization/brand.model';
-import type {
-  CreatorFeedItem,
-  CreatorTabCounts,
-} from '@props/content/creator.props';
+import type { CreatorTabCounts } from '@props/content/creator.props';
 import { PublicService } from '@services/external/public.service';
 import { cache } from 'react';
 
-/** Tiles per page of a kind's own view. */
+/** Tiles per page of the images and videos views. */
 export const CREATOR_PAGE_SIZE = 20;
 
-/** Tiles of each kind on the profile itself; the rest is behind "View more". */
+/** Tiles of each media kind on the profile itself; the rest is behind "View more". */
 export const CREATOR_SECTION_SIZE = 6;
+
+/** Posts the profile leads with, by engagement, then the newest others. */
+export const CREATOR_TOP_POSTS = 3;
+export const CREATOR_LATEST_POSTS = 3;
+
+/** Articles on the profile: two rows of the blog's card grid. */
+export const CREATOR_LATEST_ARTICLES = 4;
+
+/** The most the API returns in one page; the posts and articles galleries read whole lists in pages of it. */
+export const CREATOR_GALLERY_PAGE_SIZE = 100;
+
+/** A gallery stops here, so one runaway profile cannot make an unbounded render. */
+const CREATOR_GALLERY_MAX_PAGES = 5;
 
 export interface CreatorProfileData {
   brand: Brand;
@@ -33,15 +43,8 @@ export interface CreatorProfileData {
   reach: IPublicBrandReach | null;
 }
 
-/** One page of a kind's view: posts or articles as feed items, images or videos. */
+/** One page of the images or videos view. */
 export type CreatorWallPage =
-  | {
-      items: CreatorFeedItem[];
-      kind: 'feed';
-      page: number;
-      total: number;
-      totalPages: number;
-    }
   | {
       items: IImage[];
       kind: 'images';
@@ -160,21 +163,15 @@ async function settledPage<T>(
   }
 }
 
-function postedAt(item: { createdAt?: string; publishedAt?: string }): string {
-  return item.publishedAt ?? item.createdAt ?? '';
-}
-
 /**
- * One page of one kind of the creator's work, newest first: the profile's
- * sections read the first page, a kind's own view pages on. A platform narrows
- * the posts.
+ * One page of the creator's images or videos, newest first: the profile's
+ * sections read the first page, the media's own view pages on.
  */
 export const getCreatorWall = cache(
   async (
     brandId: string,
     type: CreatorProfileTab,
     page: number,
-    platform: string | null,
   ): Promise<CreatorWallPage> => {
     const publicService = PublicService.getInstance();
     const mediaQuery = {
@@ -184,81 +181,119 @@ export const getCreatorWall = cache(
       scope: AssetScope.PUBLIC,
       sort: 'createdAt: -1',
     };
-
-    if (type === 'images' || type === 'videos') {
-      const result =
-        type === 'images'
-          ? await settledPage(
-              publicService.findPublicImagesPage(mediaQuery),
-              CREATOR_PAGE_SIZE,
-            )
-          : await settledPage(
-              publicService.findPublicVideosPage(mediaQuery),
-              CREATOR_PAGE_SIZE,
-            );
-      // The gallery is a Client Component: it gets plain data, not models.
-      return {
-        ...result,
-        items: toPlainMedia(result.items),
-        kind: type,
-      } as CreatorWallPage;
-    }
-
     const result =
-      type === 'posts'
+      type === 'images'
         ? await settledPage(
-            publicService.findPublicPostsPage({
-              brand: brandId,
-              limit: CREATOR_PAGE_SIZE,
-              page,
-              ...(platform ? { platform } : {}),
-            }),
+            publicService.findPublicImagesPage(mediaQuery),
             CREATOR_PAGE_SIZE,
           )
         : await settledPage(
+            publicService.findPublicVideosPage(mediaQuery),
+            CREATOR_PAGE_SIZE,
+          );
+    // The gallery is a Client Component: it gets plain data, not models.
+    return {
+      ...result,
+      items: toPlainMedia(result.items),
+      kind: type,
+    } as CreatorWallPage;
+  },
+);
+
+/** Likes, comments and shares: what "top" ranks a post by. */
+export function postEngagement(post: Post): number {
+  return (
+    (post.totalLikes ?? 0) + (post.totalComments ?? 0) + (post.totalShares ?? 0)
+  );
+}
+
+/**
+ * The profile's posts: the most engaged few, then the newest of the rest, so
+ * no post shows twice. A post nobody reacted to is never "top"; a creator with
+ * no reactions yet just shows their newest posts.
+ */
+export function pickPostHighlights(posts: readonly Post[]): {
+  latest: Post[];
+  top: Post[];
+} {
+  const top = posts
+    .filter((post) => postEngagement(post) > 0)
+    .sort((left, right) => postEngagement(right) - postEngagement(left))
+    .slice(0, CREATOR_TOP_POSTS);
+  const latest = posts
+    .filter((post) => !top.includes(post))
+    .slice(0, CREATOR_LATEST_POSTS);
+  return { latest, top };
+}
+
+/**
+ * What the profile leads with: its top and latest posts, and its latest
+ * articles. A kind with nothing published is not asked for, and one that fails
+ * to load reads as none.
+ */
+export const getCreatorHighlights = cache(
+  async (
+    brandId: string,
+    counts: CreatorTabCounts,
+  ): Promise<{ articles: Article[]; latest: Post[]; top: Post[] }> => {
+    const publicService = PublicService.getInstance();
+    const [posts, articles] = await Promise.all([
+      counts.posts > 0
+        ? settledPage(
+            publicService.findPublicPostsPage({
+              brand: brandId,
+              limit: CREATOR_GALLERY_PAGE_SIZE,
+              page: 1,
+            }),
+            CREATOR_GALLERY_PAGE_SIZE,
+          )
+        : null,
+      counts.articles > 0
+        ? settledPage(
             publicService.findPublicArticlesPage({
               brand: brandId,
-              limit: CREATOR_PAGE_SIZE,
-              page,
+              limit: CREATOR_LATEST_ARTICLES,
+              page: 1,
               sortBy: 'publishedAt',
               sortOrder: 'desc',
             }),
-            CREATOR_PAGE_SIZE,
-          );
-    const items: CreatorFeedItem[] =
-      type === 'posts'
-        ? (result.items as Post[]).map((post) => ({
-            at: postedAt(post),
-            kind: 'post',
-            post,
-          }))
-        : (result.items as Article[]).map((article) => ({
-            article,
-            at: postedAt(article),
-            kind: 'article',
-          }));
-    return {
-      items,
-      kind: 'feed',
-      page: result.page,
-      total: result.total,
-      totalPages: result.totalPages,
-    };
+            CREATOR_LATEST_ARTICLES,
+          )
+        : null,
+    ]);
+    const { latest, top } = pickPostHighlights((posts?.items ?? []) as Post[]);
+    return { articles: (articles?.items ?? []) as Article[], latest, top };
   },
 );
 
 /**
- * Whether the profile, or one of its tabs, has anything published. A profile
+ * Every page of a list, newest first, read in the API's largest pages. A page
+ * that fails to load ends the list there, so one slow page never takes the
+ * gallery down.
+ */
+export async function readAllPages<T>(
+  readPage: (page: number) => Promise<IPaginatedResponse<T>>,
+): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; page <= CREATOR_GALLERY_MAX_PAGES; page += 1) {
+    const result = await settledPage(readPage(page), CREATOR_GALLERY_PAGE_SIZE);
+    items.push(...result.items);
+    if (page >= result.totalPages) {
+      break;
+    }
+  }
+  return items;
+}
+
+/**
+ * Whether the profile has anything published. A profile
  * with nothing on it is thin content: it stays out of the index and the
  * sitemap until its first item is published. A listing that cannot be loaded
  * reads as "has content", so an outage never takes a real profile out of the
  * index.
  */
 export const hasPublicContent = cache(
-  async (
-    brandId: string,
-    tab: CreatorProfileTab | null = null,
-  ): Promise<boolean> => {
+  async (brandId: string): Promise<boolean> => {
     const publicService = PublicService.getInstance();
     const mediaQuery = {
       brand: brandId,
@@ -267,7 +302,7 @@ export const hasPublicContent = cache(
       scope: AssetScope.PUBLIC,
     };
     const totals: Record<
-      CreatorProfileTab,
+      keyof CreatorTabCounts,
       () => Promise<IPaginatedResponse<unknown>>
     > = {
       articles: () =>
@@ -285,10 +320,8 @@ export const hasPublicContent = cache(
         }),
       videos: () => publicService.findPublicVideosPage(mediaQuery),
     };
-    const tabs = tab ? [tab] : (Object.keys(totals) as CreatorProfileTab[]);
-
     const results = await Promise.allSettled(
-      tabs.map((kind) => totals[kind]()),
+      Object.values(totals).map((read) => read()),
     );
 
     return results.some(
@@ -314,20 +347,6 @@ export const getCreatorProfileData = cache(
     return { brand, counts, reach };
   },
 );
-
-/**
- * The platform a wall is narrowed to: `?platform=` counts only when the
- * creator has connected that platform, so a stray value shows every post.
- */
-export function resolveCreatorPlatform(
-  rawPlatform: string | undefined,
-  brand: Brand,
-): string | null {
-  const platform = brand.socials?.find(
-    (social) => social.platform === rawPlatform,
-  )?.platform;
-  return platform ?? null;
-}
 
 /** Turns `?page=` into a positive page number. */
 export function resolveCreatorPage(rawPage: string | undefined): number {

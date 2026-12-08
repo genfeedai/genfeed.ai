@@ -9,8 +9,9 @@ import { expect, test } from '@playwright/test';
 test.describe('Creator profile: unknown handle', () => {
   for (const path of [
     '/@no-such-creator-handle',
-    '/@no-such-creator-handle?type=posts',
+    '/@no-such-creator-handle?type=images',
     '/@no-such-creator-handle/posts',
+    '/@no-such-creator-handle/articles',
     '/@no-such-creator-handle/articles/no-such-article',
   ]) {
     test(`${path} shows the not found page`, async ({ page }) => {
@@ -27,9 +28,10 @@ test.describe('Creator profile: unknown handle', () => {
 
 /**
  * The one-line footer under a creator's page, on a phone: the four links stay
- * on one row with thumb-sized targets, Join Genfeed spans the footer, and
- * nothing pushes the page wider than the screen. Needs the public API with
- * the Genfeed brand's page, so it stands down where that page is not served.
+ * on one row with thumb-sized targets, "Made with Genfeed" leads to the landing
+ * page, there is no sign-up button, and nothing pushes the page wider than the
+ * screen. Needs the public API with the Genfeed brand's page, so it stands
+ * down where that page is not served.
  */
 test.describe('Creator profile: mobile footer', () => {
   test.use({
@@ -38,7 +40,7 @@ test.describe('Creator profile: mobile footer', () => {
     viewport: { height: 844, width: 390 },
   });
 
-  test('keeps the links on one row and Join Genfeed full width', async ({
+  test('keeps the links on one row and has no Join Genfeed button', async ({
     page,
   }) => {
     const response = await page.goto('/@genfeedai', {
@@ -67,11 +69,12 @@ test.describe('Creator profile: mobile footer', () => {
     }
     expect(tops.size).toBe(1);
 
-    const join = await nav
-      .getByRole('link', { name: 'Join Genfeed' })
-      .boundingBox();
-    const navBox = await nav.boundingBox();
-    expect(join?.width ?? 0).toBeGreaterThan((navBox?.width ?? 0) - 40);
+    await expect(
+      nav.getByRole('link', { name: 'Made with Genfeed' }),
+    ).toHaveAttribute('href', /^\/(\?ref=[a-z0-9]+)?$/);
+    await expect(nav.getByRole('link', { name: 'Join Genfeed' })).toHaveCount(
+      0,
+    );
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
@@ -82,9 +85,9 @@ test.describe('Creator profile: mobile footer', () => {
 
 /**
  * The profile page is one centered 640px column: the actions and socials are
- * full-width buttons, each section (posts, articles) is capped at six items
- * and ends in a full-width "View more" button that opens that kind's own view,
- * and the page has no tab bar. Needs the public API with the Genfeed brand's
+ * full-width buttons, the top and latest posts and the latest articles follow,
+ * each kind ends in a full-width "See all" button to its own page (/posts,
+ * /articles), and the page has no tab bar. Needs the public API with the Genfeed brand's
  * page, so it stands down where that page is not served.
  */
 for (const viewport of [
@@ -129,8 +132,9 @@ for (const viewport of [
         });
       expect(column?.width ?? 0).toBeLessThanOrEqual(640);
 
-      // Every "View more" button spans the column, edge to edge.
-      const more = page.getByRole('link', { name: /^View more / });
+      // Every "See all" button spans the column, edge to edge, and opens the
+      // kind's own page.
+      const more = page.getByRole('link', { name: /^See all \d+ / });
       const count = await more.count();
       for (let index = 0; index < count; index += 1) {
         const box = await more.nth(index).boundingBox();
@@ -138,7 +142,10 @@ for (const viewport of [
           2,
         );
         expect(Math.abs((box?.x ?? 0) - (column?.left ?? 0))).toBeLessThan(2);
-        await expect(more.nth(index)).toHaveAttribute('href', /\?type=/);
+        await expect(more.nth(index)).toHaveAttribute(
+          'href',
+          /^\/@genfeedai\/(posts|articles)$/,
+        );
       }
 
       const overflow = await page.evaluate(
@@ -147,18 +154,25 @@ for (const viewport of [
       expect(overflow).toBeLessThanOrEqual(0);
     });
 
-    test('a kind view keeps the tab bar', async ({ page }) => {
-      const response = await page.goto('/@genfeedai?type=posts', {
-        waitUntil: 'networkidle',
-      });
-      test.skip(
-        response?.status() !== 200,
-        'the Genfeed brand page is not served here',
-      );
+    test('the posts and articles pages have no tab bar and no switch', async ({
+      page,
+    }) => {
+      for (const path of ['/@genfeedai/posts', '/@genfeedai/articles']) {
+        const response = await page.goto(path, { waitUntil: 'networkidle' });
+        test.skip(
+          response?.status() !== 200,
+          'the Genfeed brand page is not served here',
+        );
 
-      await expect(
-        page.getByRole('navigation', { name: 'Profile sections' }),
-      ).toBeVisible();
+        await expect(
+          page.getByRole('navigation', { name: 'Breadcrumb' }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('navigation', { name: 'Profile sections' }),
+        ).toHaveCount(0);
+        await expect(page.getByRole('tab')).toHaveCount(0);
+        await expect(page.locator('a[href*="page="]')).toHaveCount(0);
+      }
     });
   });
 }
@@ -171,7 +185,7 @@ for (const viewport of [
  * brand's page, so they stand down where there is none.
  */
 test.describe('Creator profile: posts', () => {
-  test('lists every post and article at /posts', async ({ page }) => {
+  test('lists every post at /posts', async ({ page }) => {
     const response = await page.goto('/@genfeedai/posts', {
       waitUntil: 'networkidle',
     });
@@ -188,10 +202,30 @@ test.describe('Creator profile: posts', () => {
     ).toBeVisible();
   });
 
+  test('lists every article at /articles', async ({ page }) => {
+    const response = await page.goto('/@genfeedai/articles', {
+      waitUntil: 'networkidle',
+    });
+    test.skip(
+      response?.status() !== 200,
+      'the Genfeed brand page is not served here',
+    );
+
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      'Articles by',
+    );
+    await expect(
+      page.getByRole('navigation', { name: 'Breadcrumb' }),
+    ).toBeVisible();
+    await expect(
+      page.locator('a[href^="/@genfeedai/articles/"]').first(),
+    ).toBeVisible();
+  });
+
   test('opens a post on the article layout with a readable body', async ({
     page,
   }) => {
-    const response = await page.goto('/@genfeedai?type=posts', {
+    const response = await page.goto('/@genfeedai/posts', {
       waitUntil: 'networkidle',
     });
     test.skip(

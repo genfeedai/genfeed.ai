@@ -34,11 +34,12 @@ export const CREATOR_ARTICLE_MARKDOWN_REWRITES = [
 ];
 
 /**
- * The wall's query keys. A profile with none of them is the same page for
- * everyone and sits in the route cache; one with any of them is rendered from
- * its query on each request, at `wall/`. The URL stays `/@handle?type=...`.
+ * The wall's query keys, for the images and videos views. A profile with none
+ * of them is the same page for everyone and sits in the route cache; one with
+ * any of them is rendered from its query on each request, at `wall/`. The URL
+ * stays `/@handle?type=...`.
  */
-const CREATOR_WALL_QUERY_KEYS = ['page', 'platform', 'type'];
+const CREATOR_WALL_QUERY_KEYS = ['page', 'type'];
 
 export const CREATOR_PROFILE_REWRITES = [
   ...CREATOR_WALL_QUERY_KEYS.map((key) => ({

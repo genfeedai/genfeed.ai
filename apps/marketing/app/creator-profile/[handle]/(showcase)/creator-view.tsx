@@ -1,31 +1,40 @@
 import { stringifyJsonLd } from '@data/json-ld';
 import { buildModelCredits } from '@data/model-credits';
+import { ButtonVariant } from '@genfeedai/contracts';
 import {
   type CreatorProfileTab,
+  creatorArticlesPath,
+  creatorPostsPath,
   creatorProfilePath,
   creatorProfileTypePath,
 } from '@genfeedai/contracts/constants';
+import type { Article } from '@models/content/article.model';
+import type { Post } from '@models/content/post.model';
 import { getPublicModels } from '@public/models/models-loader';
 import { EnvironmentService } from '@services/core/environment.service';
+import Masonry from '@ui/display/masonry/Masonry';
 import Pagination from '@ui/navigation/pagination/Pagination';
-import { EmptyState } from '@ui/primitives/empty-state';
-import CreatorFeed from '@web-components/creator/CreatorFeed';
+import { buttonVariants } from '@ui/primitives/button.variants';
+import CreatorContentCard from '@web-components/creator/CreatorContentCard';
 import CreatorProfileLayout from '@web-components/creator/CreatorProfileLayout';
 import CreatorSection from '@web-components/creator/CreatorSection';
-import CreatorWallFilter from '@web-components/creator/CreatorWallFilter';
+import CreatorWallTile from '@web-components/creator/CreatorWallTile';
 import ProfileEmptyState from '@web-components/profile/ProfileEmptyState';
 import ProfileImages from '@web-components/profile/ProfileImages';
 import ProfileVideos from '@web-components/profile/ProfileVideos';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import '@styles/masonry.css';
+import { ArrowRight } from 'lucide-react';
+import { articleItem } from './articles/articles-loader';
 import {
   CREATOR_PAGE_SIZE,
   CREATOR_SECTION_SIZE,
   type CreatorProfileData,
   type CreatorWallPage,
+  getCreatorHighlights,
   getCreatorProfileData,
   getCreatorWall,
-  resolveCreatorPlatform,
   resolveCreatorType,
 } from './creator-loader';
 
@@ -33,20 +42,15 @@ import {
 async function loadModelCredits(
   wall: CreatorWallPage,
 ): Promise<Record<string, string>> {
-  return wall.kind === 'feed'
-    ? {}
-    : buildModelCredits(await getPublicModels(), wall.items);
+  return buildModelCredits(await getPublicModels(), wall.items);
 }
 
 const SECTIONS: { kind: CreatorProfileTab; title: string }[] = [
-  { kind: 'posts', title: 'Posts' },
-  { kind: 'articles', title: 'Articles' },
   { kind: 'images', title: 'Images' },
   { kind: 'videos', title: 'Videos' },
 ];
 
-/** Posts are portrait and two across even on a phone. */
-const POST_TILE_MIN_WIDTH = 150;
+const SEE_ALL_CLASS = 'h-12 w-full justify-center rounded-full';
 
 interface LoadedSection {
   credits: Record<string, string>;
@@ -63,7 +67,7 @@ async function loadSections(
   return await Promise.all(
     SECTIONS.filter(({ kind }) => counts[kind] > 0).map(
       async ({ kind, title }) => {
-        const wall = await getCreatorWall(brandId, kind, 1, null);
+        const wall = await getCreatorWall(brandId, kind, 1);
         return { credits: await loadModelCredits(wall), kind, title, wall };
       },
     ),
@@ -71,23 +75,21 @@ async function loadSections(
 }
 
 /**
- * The profile itself: one section per kind the creator has published, the
- * newest few of each, and a "View more" to the kind's own view when there are
- * more than the section shows.
+ * The media on the profile itself: a section per kind the creator has
+ * published, the newest few of each, and a "View more" to the kind's own view
+ * when there are more than the section shows.
  */
 function CreatorSections({
-  brand,
   counts,
   handle,
   sections,
 }: {
-  brand: CreatorProfileData['brand'];
   counts: CreatorProfileData['counts'];
   handle: string;
   sections: LoadedSection[];
 }): React.ReactElement {
   return (
-    <div className="space-y-8">
+    <>
       {sections.map(({ credits, kind, title, wall }) => (
         <CreatorSection
           href={
@@ -99,16 +101,6 @@ function CreatorSections({
           title={title}
           total={counts[kind]}
         >
-          {wall.kind === 'feed' ? (
-            <CreatorFeed
-              brand={brand}
-              handle={handle}
-              items={wall.items.slice(0, CREATOR_SECTION_SIZE)}
-              minColumnWidth={
-                kind === 'posts' ? POST_TILE_MIN_WIDTH : undefined
-              }
-            />
-          ) : null}
           {wall.kind === 'images' ? (
             <ProfileImages
               images={wall.items.slice(0, CREATOR_SECTION_SIZE)}
@@ -123,7 +115,113 @@ function CreatorSections({
           ) : null}
         </CreatorSection>
       ))}
+    </>
+  );
+}
+
+/** A full-width button to a kind's own page, the same shape as the social buttons. */
+function SeeAllLink({
+  href,
+  label,
+}: {
+  href: string;
+  label: string;
+}): React.ReactElement {
+  return (
+    <Link
+      className={buttonVariants({
+        className: SEE_ALL_CLASS,
+        variant: ButtonVariant.SECONDARY,
+      })}
+      href={href}
+    >
+      {label}
+      <ArrowRight aria-hidden="true" className="size-4" />
+    </Link>
+  );
+}
+
+/** Three posts across: portrait tiles, the same on a phone. */
+function PostTiles({
+  brand,
+  handle,
+  posts,
+}: {
+  brand: CreatorProfileData['brand'];
+  handle: string;
+  posts: Post[];
+}): React.ReactElement {
+  return (
+    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      {posts.map((post) => (
+        <CreatorWallTile
+          brand={brand}
+          handle={handle}
+          key={post.id}
+          post={post}
+        />
+      ))}
     </div>
+  );
+}
+
+/**
+ * The profile's lead: the top posts, the latest posts with a button to every
+ * post, and the latest articles in the blog's card grid with a button to every
+ * article. A kind the creator has not published is left out.
+ */
+function CreatorHighlights({
+  articles,
+  brand,
+  counts,
+  handle,
+  latest,
+  top,
+}: {
+  articles: Article[];
+  brand: CreatorProfileData['brand'];
+  counts: CreatorProfileData['counts'];
+  handle: string;
+  latest: Post[];
+  top: Post[];
+}): React.ReactElement {
+  return (
+    <>
+      {top.length > 0 ? (
+        <CreatorSection title="Top posts" total={top.length}>
+          <PostTiles brand={brand} handle={handle} posts={top} />
+        </CreatorSection>
+      ) : null}
+      {latest.length > 0 ? (
+        <CreatorSection title="Latest posts" total={latest.length}>
+          <PostTiles brand={brand} handle={handle} posts={latest} />
+          {counts.posts > top.length + latest.length ? (
+            <SeeAllLink
+              href={creatorPostsPath(handle)}
+              label={`See all ${counts.posts} posts`}
+            />
+          ) : null}
+        </CreatorSection>
+      ) : null}
+      {articles.length > 0 ? (
+        <CreatorSection title="Latest articles" total={articles.length}>
+          <Masonry gap={12} isList maxColumns={2} minColumnWidth={260}>
+            {articles.map((article) => (
+              <CreatorContentCard
+                item={articleItem(article, handle)}
+                key={article.id}
+              />
+            ))}
+          </Masonry>
+          {counts.articles > articles.length ? (
+            <SeeAllLink
+              href={creatorArticlesPath(handle)}
+              label={`See all ${counts.articles} articles`}
+            />
+          ) : null}
+        </CreatorSection>
+      ) : null}
+    </>
   );
 }
 
@@ -155,20 +253,18 @@ function ProfileJsonLd({
 }
 
 /**
- * A creator's profile: a section per kind of work, and a kind's own view,
- * newest first, when `?type=` narrows it. The page reads its query, so a
- * narrowed view renders per request.
+ * A creator's profile: the top and latest posts, the latest articles and the
+ * newest images and videos, with a button to every post and every article. The
+ * images and videos have a view of their own when `?type=` narrows it. The
+ * page reads its query, so a narrowed view renders per request.
  */
 export async function CreatorProfile({
   handle,
   page,
-  platform,
   type,
 }: {
   handle: string;
   page: number;
-  /** The raw `?platform=`; only the Posts view reads it. */
-  platform?: string;
   /** The raw `?type=`. */
   type?: string;
 }): Promise<React.ReactElement> {
@@ -183,33 +279,22 @@ export async function CreatorProfile({
   const { brand, counts, reach } = data;
   const canonicalHandle = brand.slug || handle;
   const active: CreatorProfileTab | null = resolveCreatorType(type, counts);
-  const activePlatform =
-    active === 'posts' ? resolveCreatorPlatform(platform, brand) : null;
   const isEmpty = Object.values(counts).every((count) => count === 0);
   const total = active ? counts[active] : 0;
   const lastPage = Math.max(1, Math.ceil(total / CREATOR_PAGE_SIZE));
   const requested = Math.min(page, lastPage);
-  // The profile itself reads its sections; only a kind's own view reads a wall.
-  let wall: CreatorWallPage | null = active
-    ? await getCreatorWall(brand.id, active, requested, activePlatform)
+  // The profile itself reads its sections; only a media view reads a wall.
+  const wall: CreatorWallPage | null = active
+    ? await getCreatorWall(brand.id, active, requested)
     : null;
-  // A platform filter narrows the list below what the counts say, so a page
-  // past its end is read again from the last one.
-  if (active && wall && requested > wall.totalPages) {
-    wall = await getCreatorWall(
-      brand.id,
-      active,
-      wall.totalPages,
-      activePlatform,
-    );
-  }
   const modelCredits = wall ? await loadModelCredits(wall) : {};
-  const sections =
-    wall === null && !isEmpty ? await loadSections(brand.id, counts) : [];
-  const hrefParams = {
-    ...(active ? { type: active } : {}),
-    ...(activePlatform ? { platform: activePlatform } : {}),
-  };
+  const isProfile = wall === null && !isEmpty;
+  const [highlights, sections] = await Promise.all([
+    isProfile
+      ? getCreatorHighlights(brand.id, counts)
+      : { articles: [], latest: [], top: [] },
+    isProfile ? loadSections(brand.id, counts) : [],
+  ]);
 
   return (
     <>
@@ -218,54 +303,29 @@ export async function CreatorProfile({
         active={active}
         brand={brand}
         counts={counts}
-        filter={
-          active === 'posts' ? (
-            <CreatorWallFilter
-              active={activePlatform}
-              handle={canonicalHandle}
-              platforms={[
-                ...new Set(
-                  (brand.socials ?? []).map((social) => social.platform),
-                ),
-              ]}
-            />
-          ) : null
-        }
         handle={canonicalHandle}
         reach={reach}
       >
         {isEmpty ? (
           <ProfileEmptyState handle={canonicalHandle} />
         ) : wall === null ? (
-          <CreatorSections
-            brand={brand}
-            counts={counts}
-            handle={canonicalHandle}
-            sections={sections}
-          />
+          <div className="space-y-8">
+            <CreatorHighlights
+              articles={highlights.articles}
+              brand={brand}
+              counts={counts}
+              handle={canonicalHandle}
+              latest={highlights.latest}
+              top={highlights.top}
+            />
+            <CreatorSections
+              counts={counts}
+              handle={canonicalHandle}
+              sections={sections}
+            />
+          </div>
         ) : (
           <div className="space-y-5">
-            {wall.kind === 'feed' && wall.items.length > 0 ? (
-              <CreatorFeed
-                brand={brand}
-                handle={canonicalHandle}
-                items={wall.items}
-                minColumnWidth={
-                  active === 'posts' ? POST_TILE_MIN_WIDTH : undefined
-                }
-              />
-            ) : null}
-            {wall.kind === 'feed' && wall.items.length === 0 ? (
-              <EmptyState
-                description={
-                  activePlatform
-                    ? 'No posts on this platform yet.'
-                    : 'Nothing has been published here yet.'
-                }
-                surface="card"
-                title="Nothing to show here"
-              />
-            ) : null}
             {wall.kind === 'videos' ? (
               <ProfileVideos modelCredits={modelCredits} videos={wall.items} />
             ) : null}
@@ -274,9 +334,7 @@ export async function CreatorProfile({
             ) : null}
             <Pagination
               currentPage={wall.page}
-              hrefParams={
-                Object.keys(hrefParams).length > 0 ? hrefParams : undefined
-              }
+              hrefParams={{ type: wall.kind }}
               totalPages={wall.totalPages}
             />
           </div>

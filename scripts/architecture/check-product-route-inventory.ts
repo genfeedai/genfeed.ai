@@ -269,6 +269,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     // Served at /@:handle/* through a next.config rewrite: an `@` folder is a
     // parallel-route slot, so the pages live under this internal segment.
     '/creator-profile/:handle',
+    '/creator-profile/:handle/articles',
     '/creator-profile/:handle/articles/:slug',
     '/creator-profile/:handle/articles/:slug/preview',
     '/creator-profile/:handle/invite/:token',

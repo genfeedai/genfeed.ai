@@ -96,7 +96,7 @@ describe('ArticleDetail', () => {
     ).toHaveAttribute('href', '/@genfeedai');
     expect(
       within(breadcrumb).getByRole('link', { name: 'articles' }),
-    ).toHaveAttribute('href', '/@genfeedai?type=articles');
+    ).toHaveAttribute('href', '/@genfeedai/articles');
   });
 
   it('outlines the sections beside the body, below the public topbar', () => {

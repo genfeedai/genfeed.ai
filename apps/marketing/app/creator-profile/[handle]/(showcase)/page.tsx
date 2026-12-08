@@ -5,7 +5,7 @@ import { CreatorProfile } from './creator-view';
 
 // A profile build makes several API calls and crawlers walk the profile index,
 // so the wall's first page is rendered once per window and served from the
-// route cache. A narrowed view (?type=, ?platform=, ?page=) reads the query
+// route cache. A narrowed view (?type=, ?page=) reads the query
 // and is rewritten to `./wall`, which stays dynamic.
 export const revalidate = 300;
 

@@ -8,24 +8,19 @@ import type { CreatorTabsProps } from '@props/content/creator.props';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 
 const TAB_LABELS: Record<CreatorProfileTab, string> = {
-  articles: 'Articles',
   images: 'Images',
-  posts: 'Posts',
   videos: 'Videos',
 };
 
 /**
- * What the wall shows: everything, or one kind of work. Each choice is the
+ * What the media wall shows: everything, or images or videos. Each choice is the
  * same page with a `?type=` query, so every one stays a plain, crawlable link,
  * and none moves the reader: the strip is pinned to the top of the window and a click
  * keeps the page where it is. A kind with nothing in it is left out.
- *
- * A `filter` for the chosen kind shares the row, right-aligned.
  */
 export default function CreatorTabs({
   active,
   counts,
-  filter,
   handle,
 }: CreatorTabsProps): React.ReactElement {
   const tabs = [
@@ -62,7 +57,6 @@ export default function CreatorTabs({
         type="link"
         value={active ?? 'all'}
       />
-      {filter}
     </div>
   );
 }

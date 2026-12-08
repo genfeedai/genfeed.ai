@@ -22,6 +22,16 @@ vi.mock('@data/public-views', () => ({
   trackPublicView: async () => null,
 }));
 
+vi.mock('@web-components/profile/ProfileImages', () => ({
+  default: ({ images }: { images: { id: string }[] }) => (
+    <ul aria-label="Images">
+      {images.map((image) => (
+        <li key={image.id}>{image.id}</li>
+      ))}
+    </ul>
+  ),
+}));
+
 vi.mock('@services/external/public.service', () => ({
   PublicService: {
     getInstance: () => ({
@@ -46,11 +56,13 @@ const { default: CreatorProfilePage, generateMetadata } = await import(
 const { default: CreatorWallPage, generateMetadata: generateWallMetadata } =
   await import('./wall/page');
 const {
+  getCreatorHighlights,
   getCreatorProfileData,
   getCreatorWall,
   getPublicBrandBySlug,
   getPublicReferralCodeBySlug,
-  resolveCreatorPlatform,
+  pickPostHighlights,
+  readAllPages,
   resolveCreatorType,
 } = await import('./creator-loader');
 const { CreatorProfile } = await import('./creator-view');
@@ -81,6 +93,11 @@ const POST = {
   id: 'p1',
   platform: 'twitter',
 } as Post;
+
+/** A post with a reaction count, newest first when ids ascend. */
+function reacted(id: string, likes: number): Post {
+  return { ...POST, id, totalLikes: likes } as Post;
+}
 
 function brand(overrides: Partial<Brand> = {}): Brand {
   return {
@@ -159,84 +176,155 @@ describe('getCreatorProfileData', () => {
 });
 
 describe('resolveCreatorType', () => {
-  const counts = { articles: 12, images: 0, posts: 3, videos: 0 };
+  const counts = { articles: 12, images: 4, posts: 3, videos: 0 };
 
-  it('narrows the wall only to a kind the creator has published', () => {
-    expect(resolveCreatorType('articles', counts)).toBe('articles');
+  it('narrows the wall only to a media kind the creator has published', () => {
+    expect(resolveCreatorType('images', counts)).toBe('images');
     expect(resolveCreatorType('videos', counts)).toBeNull();
+    // Posts and articles have pages of their own, not a view of the wall.
+    expect(resolveCreatorType('articles', counts)).toBeNull();
+    expect(resolveCreatorType('posts', counts)).toBeNull();
     expect(resolveCreatorType('everything', counts)).toBeNull();
     expect(resolveCreatorType(undefined, counts)).toBeNull();
   });
 });
 
-describe('the posts platform filter', () => {
-  const socials = [
-    {
-      handle: 'acme',
-      platform: 'instagram',
-      url: 'https://instagram.com/acme',
-    },
-    { handle: 'acme', platform: 'tiktok', url: 'https://tiktok.com/@acme' },
-  ] as Brand['socials'];
+describe('getCreatorWall', () => {
+  it('lists the brand’s public images newest first, page by page', async () => {
+    findPublicImagesPage.mockResolvedValue(page([{ id: 'i1' }], 1));
 
-  it('narrows the posts only to a platform the creator connected', () => {
-    const connected = brand({ socials });
+    const wall = await getCreatorWall('brand-1', 'images', 2);
 
-    expect(resolveCreatorPlatform('instagram', connected)).toBe('instagram');
-    expect(resolveCreatorPlatform('youtube', connected)).toBeNull();
-    expect(resolveCreatorPlatform(undefined, connected)).toBeNull();
-    expect(resolveCreatorPlatform('instagram', brand())).toBeNull();
+    expect(findPublicImagesPage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        brand: 'brand-1',
+        limit: 20,
+        page: 2,
+        sort: 'createdAt: -1',
+      }),
+    );
+    expect(wall).toMatchObject({ items: [{ id: 'i1' }], kind: 'images' });
+  });
+
+  it('reads a failed list as empty instead of failing the view', async () => {
+    findPublicVideosPage.mockRejectedValue(new Error('videos down'));
+
+    const wall = await getCreatorWall('brand-1', 'videos', 1);
+
+    expect(wall.items).toHaveLength(0);
   });
 });
 
-describe('getCreatorWall', () => {
-  const older = {
-    ...ARTICLE,
-    id: 'a-older',
-    publishedAt: '2026-10-15T00:00:00.000Z',
-  };
+describe('pickPostHighlights', () => {
+  it('leads with the most engaged posts and shows no post twice', () => {
+    const posts = [
+      reacted('p1', 0),
+      reacted('p2', 5),
+      reacted('p3', 40),
+      reacted('p4', 0),
+      reacted('p5', 12),
+      reacted('p6', 0),
+      reacted('p7', 0),
+    ];
 
-  it('lists one platform’s posts for the brand, page by page', async () => {
-    const filtered = page([POST], 1);
-    findPublicPostsPage.mockResolvedValue(filtered);
+    const { latest, top } = pickPostHighlights(posts);
 
-    const wall = await getCreatorWall('brand-1', 'posts', 2, 'instagram');
-
-    expect(findPublicPostsPage).toHaveBeenCalledWith({
-      brand: 'brand-1',
-      limit: 20,
-      page: 2,
-      platform: 'instagram',
-    });
-    expect(wall).toMatchObject({ kind: 'feed', total: 1 });
+    expect(top.map((post) => post.id)).toEqual(['p3', 'p5', 'p2']);
+    expect(latest.map((post) => post.id)).toEqual(['p1', 'p4', 'p6']);
   });
 
-  it('lists the articles newest first', async () => {
-    findPublicArticlesPage.mockResolvedValue(
-      page([ARTICLE, older] as Article[], 2),
+  it('never calls a post nobody reacted to "top"', () => {
+    const { latest, top } = pickPostHighlights([
+      reacted('p1', 0),
+      reacted('p2', 0),
+    ]);
+
+    expect(top).toEqual([]);
+    expect(latest.map((post) => post.id)).toEqual(['p1', 'p2']);
+  });
+});
+
+describe('getCreatorHighlights', () => {
+  it('reads the newest articles and enough posts to rank, only for kinds that exist', async () => {
+    findPublicPostsPage.mockResolvedValue(
+      page([reacted('p1', 0), reacted('p2', 9)], 2),
     );
 
-    const wall = await getCreatorWall('brand-1', 'articles', 1, null);
+    const highlights = await getCreatorHighlights('brand-highlights', {
+      articles: 12,
+      images: 0,
+      posts: 2,
+      videos: 0,
+    });
 
+    expect(findPublicPostsPage).toHaveBeenCalledWith({
+      brand: 'brand-highlights',
+      limit: 100,
+      page: 1,
+    });
     expect(findPublicArticlesPage).toHaveBeenCalledWith({
-      brand: 'brand-1',
-      limit: 20,
+      brand: 'brand-highlights',
+      limit: 4,
       page: 1,
       sortBy: 'publishedAt',
       sortOrder: 'desc',
     });
-    expect(
-      wall.kind === 'feed' &&
-        wall.items.map((item) => item.kind === 'article' && item.article.id),
-    ).toEqual(['a1', 'a-older']);
+    expect(highlights.top.map((post) => post.id)).toEqual(['p2']);
+    expect(highlights.latest.map((post) => post.id)).toEqual(['p1']);
+    expect(highlights.articles).toHaveLength(1);
   });
 
-  it('reads a failed list as empty instead of failing the view', async () => {
+  it('does not ask for a kind the creator has not published', async () => {
+    await getCreatorHighlights('brand-no-posts', {
+      articles: 0,
+      images: 0,
+      posts: 0,
+      videos: 0,
+    });
+
+    expect(findPublicPostsPage).not.toHaveBeenCalled();
+    expect(findPublicArticlesPage).not.toHaveBeenCalled();
+  });
+
+  it('reads a failed list as none', async () => {
     findPublicPostsPage.mockRejectedValue(new Error('posts down'));
 
-    const wall = await getCreatorWall('brand-1', 'posts', 1, null);
+    const highlights = await getCreatorHighlights('brand-posts-down', {
+      articles: 12,
+      images: 0,
+      posts: 3,
+      videos: 0,
+    });
 
-    expect(wall.kind === 'feed' && wall.items.length).toBe(0);
+    expect(highlights.top).toEqual([]);
+    expect(highlights.latest).toEqual([]);
+    expect(highlights.articles).toHaveLength(1);
+  });
+});
+
+describe('readAllPages', () => {
+  it('reads every page of a list and stops at the last', async () => {
+    const read = vi.fn(async (pageNumber: number) => ({
+      ...page([`item-${pageNumber}`]),
+      page: pageNumber,
+      totalPages: 3,
+    }));
+
+    await expect(readAllPages(read)).resolves.toEqual([
+      'item-1',
+      'item-2',
+      'item-3',
+    ]);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('ends the list at a page that fails', async () => {
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce({ ...page(['a']), totalPages: 3 })
+      .mockRejectedValueOnce(new Error('offline'));
+
+    await expect(readAllPages(read)).resolves.toEqual(['a']);
   });
 });
 
@@ -265,10 +353,10 @@ describe('generateMetadata', () => {
   it('titles a narrowed wall by its kind but names the profile as canonical and keeps it out of the index', async () => {
     const meta = await generateWallMetadata({
       params: Promise.resolve({ handle: 'acme' }),
-      searchParams: Promise.resolve({ type: 'articles' }),
+      searchParams: Promise.resolve({ type: 'images' }),
     });
 
-    expect(meta.title).toBe('Articles by Acme Studio (@acme) | Genfeed.ai');
+    expect(meta.title).toBe('Images by Acme Studio (@acme) | Genfeed.ai');
     expect(meta.alternates?.canonical).toBe('https://genfeed.ai/@acme');
     expect(meta.robots).toEqual({ follow: true, index: false });
   });
@@ -348,7 +436,7 @@ describe('generateMetadata', () => {
 });
 
 describe('CreatorProfile', () => {
-  it('shows the creator with a section per kind of work and no tabs', async () => {
+  it('shows the creator, the latest posts and the latest articles, and no tabs', async () => {
     render(await CreatorProfile({ handle: 'acme', page: 1 }));
 
     expect(
@@ -357,8 +445,10 @@ describe('CreatorProfile', () => {
     expect(
       screen.queryByRole('navigation', { name: 'Profile sections' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Posts' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Articles' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Latest posts' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Latest articles' }),
+    ).toBeVisible();
     expect(
       screen.queryByRole('heading', { name: 'Videos' }),
     ).not.toBeInTheDocument();
@@ -375,28 +465,58 @@ describe('CreatorProfile', () => {
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
   });
 
-  it('shows at most six of a kind and links the rest to its own view', async () => {
-    const articles = Array.from({ length: 8 }, (_, index) => ({
+  it('puts the top posts first and sends the rest to /posts and /articles', async () => {
+    const posts = [
+      reacted('p1', 0),
+      reacted('p2', 30),
+      reacted('p3', 20),
+      reacted('p4', 10),
+      reacted('p5', 0),
+      reacted('p6', 0),
+      reacted('p7', 0),
+    ];
+    findPublicPostsPage.mockResolvedValue(page(posts, 7));
+    const articles = Array.from({ length: 4 }, (_, index) => ({
       ...ARTICLE,
       id: `a${index}`,
       label: `Article ${index}`,
       slug: `article-${index}`,
     })) as Article[];
-    findPublicArticlesPage.mockResolvedValue(page(articles, 8));
+    findPublicArticlesPage.mockResolvedValue(page(articles, 12));
 
     render(await CreatorProfile({ handle: 'acme', page: 1 }));
 
-    const articleTiles = screen
+    const hrefs = screen
       .getAllByRole('link')
-      .filter((link) =>
-        (link.getAttribute('href') ?? '').startsWith('/@acme/articles/'),
-      );
-    expect(articleTiles).toHaveLength(6);
+      .map((link) => link.getAttribute('href') ?? '');
+    expect(hrefs.filter((href) => href.startsWith('/@acme/posts/'))).toEqual([
+      '/@acme/posts/p2',
+      '/@acme/posts/p3',
+      '/@acme/posts/p4',
+      '/@acme/posts/p1',
+      '/@acme/posts/p5',
+      '/@acme/posts/p6',
+    ]);
     expect(
-      screen.getByRole('link', { name: 'View more articles' }),
-    ).toHaveAttribute('href', '/@acme?type=articles');
+      hrefs.filter((href) => href.startsWith('/@acme/articles/')),
+    ).toHaveLength(4);
+    expect(screen.getByRole('heading', { name: 'Top posts' })).toBeVisible();
     expect(
-      screen.queryByRole('link', { name: 'View more posts' }),
+      screen.getByRole('link', { name: 'See all 7 posts' }),
+    ).toHaveAttribute('href', '/@acme/posts');
+    expect(
+      screen.getByRole('link', { name: 'See all 12 articles' }),
+    ).toHaveAttribute('href', '/@acme/articles');
+  });
+
+  it('has no See all button when everything is already shown', async () => {
+    findPublicArticlesPage.mockResolvedValue(page([ARTICLE], 1));
+    findPublicPostsPage.mockResolvedValue(page([POST], 1));
+
+    render(await CreatorProfile({ handle: 'acme', page: 1 }));
+
+    expect(
+      screen.queryByRole('link', { name: /^See all/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -409,31 +529,19 @@ describe('CreatorProfile', () => {
     expect(screen.getByText('Nothing here yet')).toBeVisible();
   });
 
-  it('says so, and keeps the tabs, when a kind view has nothing to show', async () => {
-    findPublicArticlesPage.mockResolvedValue(page([], 12));
+  it('shows only the images when the wall is narrowed to them, with the tabs', async () => {
+    findPublicImagesPage.mockResolvedValue(page([{ id: 'img-1' }], 1));
 
-    render(await CreatorProfile({ handle: 'acme', page: 1, type: 'articles' }));
-
-    expect(screen.getByText('Nothing to show here')).toBeVisible();
-    expect(
-      within(
-        screen.getByRole('navigation', { name: 'Profile sections' }),
-      ).getByRole('link', { name: 'Articles 12' }),
-    ).toBeVisible();
-  });
-
-  it('shows only articles when the wall is narrowed to them', async () => {
-    render(await CreatorProfile({ handle: 'acme', page: 1, type: 'articles' }));
+    render(await CreatorProfile({ handle: 'acme', page: 1, type: 'images' }));
 
     const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
     expect(
-      within(tabs).getByRole('link', { name: 'Articles 12' }),
+      within(tabs).getByRole('link', { name: 'Images 1' }),
     ).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: /Launch week/ })).toBeVisible();
+    expect(screen.getByText('img-1')).toBeVisible();
     expect(
-      screen.queryByRole('link', { name: /Shipping the creator profile/ }),
+      screen.queryByRole('heading', { name: 'Latest posts' }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/12 articles/i)).not.toBeInTheDocument();
   });
 
   it('shows the profile for a kind the creator has not published', async () => {
@@ -442,7 +550,18 @@ describe('CreatorProfile', () => {
     expect(
       screen.queryByRole('navigation', { name: 'Profile sections' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Posts' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Latest posts' })).toBeVisible();
+  });
+
+  it('shows the profile for ?type=articles, which is a page of its own now', async () => {
+    render(await CreatorProfile({ handle: 'acme', page: 1, type: 'articles' }));
+
+    expect(
+      screen.queryByRole('navigation', { name: 'Profile sections' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Latest articles' }),
+    ).toBeVisible();
   });
 
   it('answers with a 404 when the handle is unknown or not public', async () => {
@@ -459,13 +578,13 @@ describe('CreatorProfile', () => {
   it('renders a narrowed wall from the query it was reached with', async () => {
     const element = (await CreatorWallPage({
       params: Promise.resolve({ handle: 'acme' }),
-      searchParams: Promise.resolve({ page: '2', type: 'articles' }),
+      searchParams: Promise.resolve({ page: '2', type: 'images' }),
     })) as ReactElement<{ handle: string; page: number; type: string }>;
 
     expect(element.props).toMatchObject({
       handle: 'acme',
       page: 2,
-      type: 'articles',
+      type: 'images',
     });
   });
 
