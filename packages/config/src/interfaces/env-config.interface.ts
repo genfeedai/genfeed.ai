@@ -109,8 +109,6 @@ export interface IEnvConfig {
 
   CRUN_API_KEY?: string;
 
-  KIE_API_KEY?: string;
-
   FLIQ_API_KEY?: string;
 
   MUREKA_API_KEY?: string;
