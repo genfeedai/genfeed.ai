@@ -4,10 +4,12 @@ import type { GenerationHarnessReceiptProps } from '@genfeedai/props/ui/generati
 import BrandModeBadge from '@ui/ingredients/brand-mode-badge';
 import BrandPaletteProof from '@ui/ingredients/tabs/prompts/BrandPaletteProof';
 import BrandReferencesNote from '@ui/ingredients/tabs/prompts/BrandReferencesNote';
+import StructuredPromptBlocks from '@ui/ingredients/tabs/prompts/StructuredPromptBlocks';
 import KnowledgeReceiptList from '@ui/knowledge/KnowledgeReceiptList';
 import { useTranslations } from 'next-intl';
 
 export default function GenerationHarnessReceipt({
+  onEditSlots,
   receipt,
 }: GenerationHarnessReceiptProps) {
   const translate = useTranslations('ui.generationHarness');
@@ -50,14 +52,23 @@ export default function GenerationHarnessReceipt({
       {receipt.brandPalette ? (
         <BrandPaletteProof palette={receipt.brandPalette} />
       ) : null}
-      <div className="space-y-1">
-        <p className="text-xs font-medium text-muted-foreground">
-          {translate('submittedPrompt')}
-        </p>
-        <p className="whitespace-pre-wrap break-words text-sm">
-          {receipt.enhancedPrompt}
-        </p>
-      </div>
+      {receipt.structuredPrompt ? (
+        <StructuredPromptBlocks
+          onEditSlots={onEditSlots}
+          slotProvenance={receipt.slotProvenance}
+          structuredPrompt={receipt.structuredPrompt}
+          wirePrompt={receipt.enhancedPrompt}
+        />
+      ) : (
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">
+            {translate('submittedPrompt')}
+          </p>
+          <p className="whitespace-pre-wrap break-words text-sm">
+            {receipt.enhancedPrompt}
+          </p>
+        </div>
+      )}
       {receipt.appliedPacks.length > 0 ? (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">

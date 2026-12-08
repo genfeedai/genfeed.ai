@@ -297,4 +297,38 @@ describe('GenerationHarnessReceipt', () => {
     });
     expect(screen.queryByText('Palette check')).not.toBeInTheDocument();
   });
+
+  it('renders structured prompt blocks with collapsed wire prompt when structuredPrompt is present', () => {
+    render(
+      <GenerationHarnessReceipt
+        receipt={{
+          ...brandedReceipt,
+          slotProvenance: {
+            camera: 'user',
+            subject: 'enhanced',
+          },
+          structuredPrompt: {
+            assetType: 'image',
+            camera: 'Close-up',
+            intent: 'Hero product shot',
+            subject: 'Ceramic mug on oak table',
+          },
+        }}
+      />,
+      { wrapper: EnglishMessages },
+    );
+
+    expect(screen.getByText('Structured prompt')).toBeInTheDocument();
+    expect(screen.getByText('INTENT')).toBeInTheDocument();
+    expect(screen.getByText('Hero product shot')).toBeInTheDocument();
+    expect(screen.getByText('SUBJECT')).toBeInTheDocument();
+    expect(screen.getByText('Ceramic mug on oak table')).toBeInTheDocument();
+    expect(screen.getByText('You')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Exact prompt sent to model' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('A cat on a brand-blue sofa'),
+    ).not.toBeInTheDocument();
+  });
 });

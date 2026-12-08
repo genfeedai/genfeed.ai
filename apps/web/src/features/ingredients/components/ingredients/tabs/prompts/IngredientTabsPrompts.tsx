@@ -8,34 +8,45 @@ export default function IngredientTabsPrompts({
   ingredient,
 }: IngredientTabsPromptsProps) {
   const prompt = ingredient?.prompt as IPrompt;
+  const hasCanonicalStructuredPrompt = Boolean(
+    ingredient?.generationHarness?.structuredPrompt,
+  );
 
-  const promptRows = [
-    {
-      label: 'Original',
-      value:
-        ingredient?.generationHarness?.originalPrompt ||
-        ingredient?.promptText ||
-        'No prompt available.',
-    },
-    { label: 'Style', value: prompt?.style || 'None' },
-    { label: 'Mood', value: prompt?.mood || 'None' },
-    { label: 'Camera', value: prompt?.camera || 'None' },
-    {
-      label: 'Font Family',
-      value: prompt?.fontFamily || 'None',
-    },
-    {
-      label: 'Blacklists',
-      value: prompt?.blacklists?.length ? prompt.blacklists.join(', ') : 'None',
-    },
-  ];
+  const originalValue =
+    ingredient?.generationHarness?.originalPrompt ||
+    ingredient?.promptText ||
+    'No prompt available.';
+
+  const extraRows = hasCanonicalStructuredPrompt
+    ? [
+        {
+          label: 'Font Family',
+          value: prompt?.fontFamily || 'None',
+        },
+      ]
+    : [
+        { label: 'Style', value: prompt?.style || 'None' },
+        { label: 'Mood', value: prompt?.mood || 'None' },
+        { label: 'Camera', value: prompt?.camera || 'None' },
+        {
+          label: 'Font Family',
+          value: prompt?.fontFamily || 'None',
+        },
+        {
+          label: 'Blacklists',
+          value: prompt?.blacklists?.length
+            ? prompt.blacklists.join(', ')
+            : 'None',
+        },
+      ];
+  const visibleExtraRows = extraRows.filter((row) => row.value !== 'None');
 
   return (
     <div className="space-y-5">
       <div className="space-y-2">
         <h3 className="text-sm font-medium">Original prompt</h3>
         <p className="whitespace-pre-wrap break-words text-sm text-foreground">
-          {promptRows[0].value}
+          {originalValue}
         </p>
       </div>
 
@@ -43,11 +54,9 @@ export default function IngredientTabsPrompts({
         <GenerationHarnessReceipt receipt={ingredient.generationHarness} />
       ) : null}
 
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {promptRows
-          .slice(1)
-          .filter((row) => row.value !== 'None')
-          .map((row) => (
+      {visibleExtraRows.length > 0 ? (
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {visibleExtraRows.map((row) => (
             <div key={row.label} className="space-y-1">
               <dt className="text-sm font-medium text-muted-foreground">
                 {row.label}
@@ -57,7 +66,8 @@ export default function IngredientTabsPrompts({
               </dd>
             </div>
           ))}
-      </dl>
+        </dl>
+      ) : null}
     </div>
   );
 }

@@ -44,6 +44,10 @@ vi.mock('./organization-generation-defaults-card', () => ({
   default: () => <div>Organization generation defaults</div>,
 }));
 
+vi.mock('./organization-prompt-enhancement-card', () => ({
+  default: () => <div>Organization prompt enhancement defaults</div>,
+}));
+
 vi.mock('./organization-publishing-caps-card', () => ({
   default: () => <div>Organization publishing caps</div>,
 }));
@@ -98,6 +102,9 @@ describe('SettingsOrganizationPage', () => {
 
     expect(screen.getByText('Organization identity defaults')).toBeVisible();
     expect(screen.getByText('Organization generation defaults')).toBeVisible();
+    expect(
+      screen.getByText('Organization prompt enhancement defaults'),
+    ).toBeVisible();
     expect(screen.getByText('Organization publishing caps')).toBeVisible();
   });
 

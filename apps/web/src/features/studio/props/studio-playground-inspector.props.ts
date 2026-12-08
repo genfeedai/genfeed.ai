@@ -1,3 +1,4 @@
+import type { CanonicalStructuredPrompt } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import type { useIngredientGenerationCost } from '@/components/ingredients/inspector/use-ingredient-generation-cost';
@@ -34,6 +35,7 @@ export interface StudioInspectorFactsProps {
 }
 
 export interface StudioInspectorRecipePanelProps {
+  comparePrompt?: CanonicalStructuredPrompt | null;
   currentReceipt: IIngredient | null;
   promptText: string;
   receiptError: boolean;
