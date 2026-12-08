@@ -797,7 +797,7 @@
     },
     "packages/cli": {
       "name": "@genfeedai/cli",
-      "version": "0.7.5",
+      "version": "0.7.6",
       "bin": {
         "genfeed": "dist/index.js",
         "gf": "dist/index.js",
