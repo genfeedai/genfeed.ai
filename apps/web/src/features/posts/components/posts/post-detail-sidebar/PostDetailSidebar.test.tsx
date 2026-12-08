@@ -487,6 +487,38 @@ describe('PostDetailSidebar', () => {
     ).toHaveAttribute('href', '/acme/brand/settings/profile');
   });
 
+  it('lets a draft with no channel pick one of the connected accounts', async () => {
+    const onSelectChannel = vi.fn();
+    render(
+      <PostDetailSidebar
+        {...baseProps}
+        channelOptions={
+          [
+            {
+              externalHandle: 'vitaeai',
+              id: 'cred-li',
+              platform: CredentialPlatform.LINKEDIN,
+            },
+          ] as never
+        }
+        connectChannelHref="/acme/brand/settings/profile"
+        onSelectChannel={onSelectChannel}
+        post={{ id: 'post-1', status: PostStatus.DRAFT } as never}
+      />,
+    );
+
+    // The dock still blocks publishing until the pick lands.
+    expect(screen.getByTestId('post-when-readiness')).toHaveTextContent(
+      'Connect a channel to publish',
+    );
+
+    await userEvent.click(
+      screen.getByRole('radio', { name: '@vitaeai, LinkedIn' }),
+    );
+
+    expect(onSelectChannel).toHaveBeenCalledWith('cred-li');
+  });
+
   it('asks to reconnect when the post account is disconnected', () => {
     render(
       <PostDetailSidebar

@@ -1,6 +1,7 @@
 import { CredentialPlatform, PostStatus } from '@genfeedai/contracts';
 import type { ICredential, IPost } from '@genfeedai/contracts/interfaces';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import PostSidebarDestination from '@/features/posts/components/posts/post-detail-sidebar/PostSidebarDestination';
 
@@ -61,5 +62,86 @@ describe('PostSidebarDestination account links', () => {
     expect(
       within(screen.getByTestId('post-destination')).queryByRole('link'),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('PostSidebarDestination channel picker', () => {
+  const draft = {
+    id: 'post-2',
+    status: PostStatus.DRAFT,
+  } as Partial<IPost> as IPost;
+  const linkedin = {
+    externalHandle: 'vitaeai',
+    externalName: 'Vitae',
+    id: 'cred-li',
+    platform: CredentialPlatform.LINKEDIN,
+  } as Partial<ICredential> as ICredential;
+  const genfeed = {
+    externalHandle: 'vitae',
+    externalName: 'Vitae',
+    id: 'cred-gf',
+    platform: CredentialPlatform.GENFEED,
+  } as Partial<ICredential> as ICredential;
+
+  it('offers the connected accounts on a draft with no channel and reports the pick', async () => {
+    const onSelectChannel = vi.fn();
+    render(
+      <PostSidebarDestination
+        channelOptions={[linkedin, genfeed]}
+        credential={undefined}
+        isPublished={false}
+        onSelectChannel={onSelectChannel}
+        post={draft}
+      />,
+    );
+
+    const picker = screen.getByTestId('post-channel-picker');
+    expect(within(picker).getByText('Choose a channel')).toBeInTheDocument();
+    expect(within(picker).getAllByRole('radio')).toHaveLength(2);
+
+    await userEvent.click(
+      within(picker).getByRole('radio', { name: '@vitae, Genfeed profile' }),
+    );
+
+    expect(onSelectChannel).toHaveBeenCalledWith('cred-gf');
+  });
+
+  it('names the account instead once the post has one', () => {
+    render(
+      <PostSidebarDestination
+        channelOptions={[linkedin, genfeed]}
+        credential={linkedin}
+        isPublished={false}
+        onSelectChannel={vi.fn()}
+        post={{ ...draft, credentialId: 'cred-li' } as IPost}
+      />,
+    );
+
+    expect(screen.queryByTestId('post-channel-picker')).not.toBeInTheDocument();
+    expect(screen.getByText('@vitaeai')).toBeInTheDocument();
+  });
+
+  it('shows no picker when no account is connected or the post is published', () => {
+    const { rerender } = render(
+      <PostSidebarDestination
+        channelOptions={[]}
+        credential={undefined}
+        isPublished={false}
+        onSelectChannel={vi.fn()}
+        post={draft}
+      />,
+    );
+    expect(screen.queryByTestId('post-channel-picker')).not.toBeInTheDocument();
+
+    rerender(
+      <PostSidebarDestination
+        channelOptions={[linkedin]}
+        credential={undefined}
+        isPublished
+        onSelectChannel={vi.fn()}
+        post={draft}
+      />,
+    );
+    expect(screen.queryByTestId('post-channel-picker')).not.toBeInTheDocument();
   });
 });

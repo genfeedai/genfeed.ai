@@ -1,5 +1,6 @@
 import { PostStatus } from '@genfeedai/contracts';
 import type { Page } from '@playwright/test';
+import { playwrightApiEndpoint } from '../../config/environment';
 import {
   generateMockPost,
   mockActiveSubscription,
@@ -9,6 +10,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { PostsPage } from '../../pages/posts.page';
+import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 
 /** NY wall-clock date/time parts for an instant, independent of host TZ. */
 function nyParts(instant: Date) {
@@ -340,6 +342,63 @@ test.describe('Posts — Publishing', () => {
     await expect(
       whenDock.getByRole('button', { name: 'Schedule', exact: true }),
     ).toBeDisabled();
+  });
+
+  test('lets a draft with no channel pick one of the brand accounts', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+
+    // The brand has a connected LinkedIn account the draft was never pointed at.
+    const bootstrap = buildProtectedAppBootstrapPayload();
+    const brandWithAccount = {
+      ...bootstrap.brands[0],
+      credentials: [
+        {
+          externalHandle: 'vitaeai',
+          externalName: 'Vitae',
+          id: 'cred-linkedin-001',
+          isConnected: true,
+          label: 'Vitae',
+          platform: 'linkedin',
+        },
+      ],
+    };
+    await authenticatedPage.route(
+      `${playwrightApiEndpoint}/auth/bootstrap**`,
+      (route) =>
+        route.fulfill({
+          body: JSON.stringify({ ...bootstrap, brands: [brandWithAccount] }),
+          contentType: 'application/json',
+          status: 200,
+        }),
+    );
+
+    const draftPost = generateMockPost({
+      description: 'Draft with no channel yet',
+      id: 'pub-picker-001',
+      label: 'Draft To Point At A Channel',
+      platform: undefined,
+      status: PostStatus.DRAFT,
+    });
+
+    await mockPostsList(authenticatedPage, [draftPost]);
+    await mockPostDetail(authenticatedPage, draftPost);
+    await postsPage.gotoPostDetail(String(draftPost.id));
+
+    const picker = authenticatedPage.getByTestId('post-channel-picker');
+    await expect(picker.getByText('Choose a channel')).toBeVisible();
+
+    const patch = authenticatedPage.waitForRequest(
+      (request) =>
+        request.method() === 'PATCH' &&
+        request.url().includes('/posts/pub-picker-001'),
+    );
+    await picker.getByRole('radio', { name: '@vitaeai, LinkedIn' }).click();
+
+    expect((await patch).postDataJSON()).toMatchObject({
+      credentialId: 'cred-linkedin-001',
+    });
   });
 
   test('should schedule a post across a month boundary', async ({
