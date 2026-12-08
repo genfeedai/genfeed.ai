@@ -38,12 +38,14 @@ export class AdminSystemNotificationsController {
   }
   @Patch()
   @RequiredScopes(ApiKeyScope.ADMIN)
+  // body-validation-audit: ignore - checked field by field in the service, which answers 400 for anything else
   async configure(@Req() request: Request, @Body() body: unknown) {
     await this.events.configure(body);
     return this.overview(request);
   }
   @Post('destinations')
   @RequiredScopes(ApiKeyScope.ADMIN)
+  // body-validation-audit: ignore - checked field by field in the service, which answers 400 for anything else
   async createDestination(@Req() request: Request, @Body() body: unknown) {
     await this.destinations.save(body);
     return this.overview(request);
@@ -54,7 +56,7 @@ export class AdminSystemNotificationsController {
   async updateDestination(
     @Req() request: Request,
     @Param('id') id: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - checked field by field in the service, which answers 400 for anything else
   ) {
     await this.destinations.save(body, id);
     return this.overview(request);

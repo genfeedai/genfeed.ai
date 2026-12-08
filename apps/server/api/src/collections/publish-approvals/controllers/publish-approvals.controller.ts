@@ -27,7 +27,7 @@ export class PublishApprovalsController {
   async create(
     @Req() request: Request,
     @CurrentUser() user: User,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in PublishApprovalContractCodec.parseCreateInput
   ) {
     const organization = user.organizationId;
     const actorUserId = user.userId ?? user.id;

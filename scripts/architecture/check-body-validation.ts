@@ -96,20 +96,8 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/collections/agent-threads/controllers/agent-threads.controller.ts',
   },
   {
-    count: 1,
-    file: 'apps/server/api/src/collections/outliers/controllers/outliers.controller.ts',
-  },
-  {
     count: 2,
     file: 'apps/server/api/src/collections/personas/controllers/personas-content.controller.ts',
-  },
-  {
-    count: 8,
-    file: 'apps/server/api/src/collections/post-groups/controllers/post-groups.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/publish-approvals/controllers/publish-approvals.controller.ts',
   },
   {
     count: 1,
@@ -122,10 +110,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
     count: 1,
     file: 'apps/server/api/src/collections/workflows/controllers/webhooks.controller.ts',
-  },
-  {
-    count: 3,
-    file: 'apps/server/api/src/endpoints/admin/system-notifications/system-notifications.controller.ts',
   },
   {
     count: 3,
