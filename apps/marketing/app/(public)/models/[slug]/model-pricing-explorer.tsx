@@ -1,5 +1,6 @@
 'use client';
 
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type {
   ModelPriceObservationPoint,
   PublicModelDetail,
@@ -7,6 +8,7 @@ import type {
   ReviewedProviderRate,
 } from '@genfeedai/contracts/interfaces';
 import { Badge } from '@ui/primitives/badge';
+import { Button } from '@ui/primitives/button';
 import { useMemo, useState } from 'react';
 
 const TRAILING_ZERO_PATTERN = /0$/;
@@ -548,7 +550,7 @@ export default function ModelPricingExplorer({
             ) : null}
 
             {hoveredBucket ? (
-              <div className="pointer-events-none absolute right-3 top-2 rounded-md border border-foreground/10 bg-background/90 px-3 py-2 text-xs shadow-sm">
+              <output className="pointer-events-none absolute right-3 top-2 block rounded-md border border-foreground/10 bg-background/90 px-3 py-2 text-xs shadow-sm">
                 <div className="font-semibold text-foreground">
                   {hoveredBucket.label}
                   {hoveredBucket.isPromo ? ' · Promo' : ''}
@@ -568,7 +570,7 @@ export default function ModelPricingExplorer({
                     </div>
                   ),
                 )}
-              </div>
+              </output>
             ) : null}
           </div>
         </div>
@@ -602,14 +604,24 @@ export default function ModelPricingExplorer({
                   const isSelected = selectedRow?.offer.id === offer.id;
                   return (
                     <tr
-                      className={`cursor-pointer border-b border-foreground/10 last:border-b-0 ${
+                      className={`border-b border-foreground/10 last:border-b-0 ${
                         isSelected ? 'bg-foreground/5' : ''
                       }`}
                       key={offer.id}
-                      onClick={() => setSelectedProviderId(offer.id)}
                     >
                       <td className="px-4 py-3 font-medium text-foreground">
-                        {providerLabel(offer.provider)}
+                        <Button
+                          onClick={() => setSelectedProviderId(offer.id)}
+                          size={ButtonSize.SM}
+                          type="button"
+                          variant={
+                            isSelected
+                              ? ButtonVariant.SECONDARY
+                              : ButtonVariant.GHOST
+                          }
+                        >
+                          {providerLabel(offer.provider)}
+                        </Button>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-foreground/70">
                         {offer.endpoint}

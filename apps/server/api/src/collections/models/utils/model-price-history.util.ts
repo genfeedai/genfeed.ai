@@ -6,7 +6,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { ModelProviderContract, Prisma } from '@genfeedai/prisma';
 
-export interface OfferModelSnapshot {
+interface OfferModelSnapshot {
   cost: number;
   costPerUnit: number | null;
   endpoint: string;
@@ -34,7 +34,7 @@ export interface OfferSourceSnapshot {
   priority: number;
 }
 
-export interface RawPriceObservationRow {
+interface RawPriceObservationRow {
   billingUnit: string | null;
   contractVersion: string | null;
   currency: string;

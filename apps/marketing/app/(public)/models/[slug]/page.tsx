@@ -1,5 +1,6 @@
 import { stringifyJsonLd } from '@data/json-ld';
 import { MARKETING_OG_SIZE } from '@data/marketing-og.data';
+import { getModelBenchmarkSummary } from '@public/models/[slug]/model-benchmark-loader';
 import ModelDetailContent from '@public/models/[slug]/model-detail-content';
 import { getPublicModelDetail } from '@public/models/[slug]/model-detail-loader';
 import type { Metadata } from 'next';
@@ -69,6 +70,8 @@ export default async function ModelDetailPage({
     notFound();
   }
 
+  const benchmark = await getModelBenchmarkSummary(model.key, model.category);
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -85,7 +88,7 @@ export default async function ModelDetailPage({
   return (
     <>
       <script type="application/ld+json">{stringifyJsonLd(jsonLd)}</script>
-      <ModelDetailContent model={model} />
+      <ModelDetailContent benchmark={benchmark} model={model} />
     </>
   );
 }

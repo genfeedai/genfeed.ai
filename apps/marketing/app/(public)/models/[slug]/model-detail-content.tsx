@@ -1,6 +1,8 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PublicModelDetail } from '@genfeedai/contracts/interfaces';
+import ModelBenchmarkComparisonSection from '@public/models/[slug]/model-benchmark-comparison';
+import type { ModelBenchmarkSummary } from '@public/models/[slug]/model-benchmark-loader';
 import ModelPricingExplorer from '@public/models/[slug]/model-pricing-explorer';
 import { Badge } from '@ui/primitives/badge';
 import { Text } from '@ui/typography/text';
@@ -13,6 +15,7 @@ import Link from 'next/link';
 const WORD_SEPARATOR_PATTERN = /[-_]/;
 
 interface ModelDetailContentProps {
+  benchmark?: ModelBenchmarkSummary | null;
   model: PublicModelDetail;
 }
 
@@ -35,7 +38,10 @@ function buildShareOnXUrl(model: PublicModelDetail): string {
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
 }
 
-export default function ModelDetailContent({ model }: ModelDetailContentProps) {
+export default function ModelDetailContent({
+  benchmark,
+  model,
+}: ModelDetailContentProps) {
   const durationLabel =
     model.durations.length >= 2
       ? `${Math.min(...model.durations)}–${Math.max(...model.durations)} seconds${model.defaultDuration ? ` (default ${model.defaultDuration}s)` : ''}`
@@ -117,6 +123,12 @@ export default function ModelDetailContent({ model }: ModelDetailContentProps) {
       >
         <div className="container mx-auto space-y-12 px-6 pb-20 md:pb-32">
           <ModelPricingExplorer model={model} />
+          {benchmark ? (
+            <ModelBenchmarkComparisonSection
+              benchmark={benchmark}
+              model={model}
+            />
+          ) : null}
 
           {/* Capabilities & billing specs */}
           <section className="space-y-3">
