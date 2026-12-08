@@ -53,6 +53,22 @@ export const imageProcessStepSchema = z.discriminatedUnion('op', [
       width: edgeSchema,
     })
     .strict(),
+  /**
+   * One cell of an even grid over the decoded image, sized from the image's
+   * own width and height (a 3 x 3 angle sheet is `rows: 3, columns: 3`).
+   */
+  z
+    .object({
+      column: z.number().int().min(0).max(63),
+      columns: z.number().int().min(1).max(64),
+      op: z.literal('extractCell'),
+      row: z.number().int().min(0).max(63),
+      rows: z.number().int().min(1).max(64),
+    })
+    .strict()
+    .refine((step) => step.row < step.rows && step.column < step.columns, {
+      message: 'extractCell names a cell outside its grid',
+    }),
   z
     .object({
       background: z.string().regex(/^#[0-9a-fA-F]{6}$/),

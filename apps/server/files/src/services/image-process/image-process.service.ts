@@ -31,7 +31,17 @@ function decodeBase64(value: string, label: string): Buffer {
   return bytes;
 }
 
-function applyStep(image: Sharp, step: ImageProcessStep): Sharp {
+/** The decoded image's own size, which grid steps are measured against. */
+interface SourceSize {
+  height: number;
+  width: number;
+}
+
+function applyStep(
+  image: Sharp,
+  step: ImageProcessStep,
+  source: SourceSize,
+): Sharp {
   switch (step.op) {
     case 'rotate':
       return image.rotate();
@@ -50,6 +60,19 @@ function applyStep(image: Sharp, step: ImageProcessStep): Sharp {
         top: step.top,
         width: step.width,
       });
+    case 'extractCell': {
+      const cellWidth = Math.floor(source.width / step.columns);
+      const cellHeight = Math.floor(source.height / step.rows);
+      if (cellWidth < 1 || cellHeight < 1) {
+        throw new UnprocessableEntityException('image_too_small_for_grid');
+      }
+      return image.extract({
+        height: cellHeight,
+        left: step.column * cellWidth,
+        top: step.row * cellHeight,
+        width: cellWidth,
+      });
+    }
     case 'flatten':
       return image.flatten({ background: step.background });
     case 'grayscale':
@@ -120,7 +143,10 @@ export class ImageProcessService {
     for (const output of request.outputs) {
       let image = open();
       for (const step of output.steps) {
-        image = applyStep(image, step);
+        image = applyStep(image, step, {
+          height: metadata.height ?? 0,
+          width: metadata.width ?? 0,
+        });
       }
       try {
         const { data, info } = await applyEncode(image, output.encode)

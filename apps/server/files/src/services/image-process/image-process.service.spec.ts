@@ -69,6 +69,45 @@ describe('ImageProcessService', () => {
     expect((await sharp(tile).metadata()).width).toBe(100);
   });
 
+  it('crops one cell of an even grid from the image size', async () => {
+    const wide = await png(301, 200);
+    const result = await service.process(
+      service.parse({
+        inputBase64: b64(wide),
+        outputs: [
+          {
+            encode: { format: 'png' },
+            steps: [
+              { column: 2, columns: 3, op: 'extractCell', row: 1, rows: 2 },
+            ],
+          },
+        ],
+      }),
+    );
+
+    // 301 / 3 and 200 / 2, rounded down.
+    expect(result.outputs[0]).toMatchObject({ height: 100, width: 100 });
+  });
+
+  it('refuses a grid cell on an image too small to split', async () => {
+    const tiny = await png(2, 2);
+    await expect(
+      service.process(
+        service.parse({
+          inputBase64: b64(tiny),
+          outputs: [
+            {
+              encode: { format: 'png' },
+              steps: [
+                { column: 0, columns: 3, op: 'extractCell', row: 0, rows: 3 },
+              ],
+            },
+          ],
+        }),
+      ),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
   it('returns raw 4-channel pixels after srgb and ensureAlpha', async () => {
     const result = await run({
       outputs: [
@@ -197,6 +236,19 @@ describe('ImageProcessService', () => {
       },
     ],
     [{ inputBase64: 'AAAA', outputs: [], unexpected: true }],
+    [
+      {
+        inputBase64: 'AAAA',
+        outputs: [
+          {
+            encode: { format: 'png' },
+            steps: [
+              { column: 3, columns: 3, op: 'extractCell', row: 0, rows: 3 },
+            ],
+          },
+        ],
+      },
+    ],
   ])('rejects the request %j before opening anything', (body) => {
     expect(() => service.parse(body)).toThrow(BadRequestException);
   });

@@ -1,61 +1,80 @@
 import { cropAngleSheet } from '@api/endpoints/v1/models3d/utils/grid-tiles.util';
-import sharp from 'sharp';
+import type { ImageProcessOutputRequest } from '@genfeedai/contracts/api-types/contracts';
 
-async function sheetOf(size: number): Promise<Buffer> {
-  return sharp({
-    create: {
-      background: { b: 0, g: 0, r: 0 },
+const OUTER = [0, 1, 2, 3, 5, 6, 7, 8];
+
+function files(
+  metadata: { height?: number; width?: number } = { height: 300, width: 300 },
+  count = OUTER.length,
+) {
+  const processImage = vi.fn(async () => ({
+    decoder: 'test',
+    metadata,
+    outputs: Array.from({ length: count }, (_unused, position) => ({
       channels: 3,
-      height: size,
-      width: size,
-    },
-  })
-    .png()
-    .toBuffer();
+      data: Buffer.from(`tile-${position}`),
+      format: 'png',
+      height: 100,
+      width: 100,
+    })),
+  }));
+  return { files: { processImage }, processImage };
 }
 
 describe('cropAngleSheet', () => {
   it('returns the eight outer views and drops the centre cell', async () => {
-    const tiles = await cropAngleSheet(await sheetOf(300));
+    const { files: client } = files();
 
-    expect(tiles.map((tile) => tile.index)).toEqual([0, 1, 2, 3, 5, 6, 7, 8]);
+    const tiles = await cropAngleSheet(Buffer.from('sheet'), client);
+
+    expect(tiles.map((tile) => tile.index)).toEqual(OUTER);
   });
 
-  it('crops every view to a third of the sheet', async () => {
-    const tiles = await cropAngleSheet(await sheetOf(301));
+  it('asks the files service for one grid cell per view, in row order', async () => {
+    const { files: client, processImage } = files();
+    const sheet = Buffer.from('sheet');
 
-    for (const tile of tiles) {
-      const { height, width } = await sharp(tile.data).metadata();
-      expect({ height, width }).toEqual({ height: 100, width: 100 });
-    }
+    await cropAngleSheet(sheet, client);
+
+    const [input, request] = processImage.mock.calls[0] as unknown as [
+      Buffer,
+      { outputs: ImageProcessOutputRequest[] },
+    ];
+    expect(input).toBe(sheet);
+    expect(
+      request.outputs.map((output) => {
+        const [step] = output.steps;
+        return step.op === 'extractCell'
+          ? [step.row, step.column, step.rows, step.columns]
+          : null;
+      }),
+    ).toEqual(OUTER.map((index) => [Math.floor(index / 3), index % 3, 3, 3]));
+    expect(request.outputs.every((o) => o.encode.format === 'png')).toBe(true);
   });
 
-  it('keeps each cell its own pixels', async () => {
-    const cell = 20;
-    const raw = Buffer.alloc(cell * 3 * cell * 3 * 3);
-    for (let y = 0; y < cell * 3; y++) {
-      for (let x = 0; x < cell * 3; x++) {
-        const cellIndex = Math.floor(y / cell) * 3 + Math.floor(x / cell);
-        raw[(y * cell * 3 + x) * 3] = cellIndex * 20;
-      }
-    }
-    const sheet = await sharp(raw, {
-      raw: { channels: 3, height: cell * 3, width: cell * 3 },
-    })
-      .png()
-      .toBuffer();
+  it('keeps each cell its own bytes', async () => {
+    const { files: client } = files();
 
-    const tiles = await cropAngleSheet(sheet);
+    const tiles = await cropAngleSheet(Buffer.from('sheet'), client);
 
-    for (const tile of tiles) {
-      const { data } = await sharp(tile.data)
-        .raw()
-        .toBuffer({ resolveWithObject: true });
-      expect(data[0]).toBe(tile.index * 20);
-    }
+    expect(tiles.map((tile) => tile.data.toString())).toEqual(
+      OUTER.map((_index, position) => `tile-${position}`),
+    );
   });
 
-  it('rejects a sheet too small to crop', async () => {
-    await expect(cropAngleSheet(await sheetOf(2))).rejects.toThrow('too small');
+  it('rejects a sheet with no readable size', async () => {
+    const { files: client } = files({});
+
+    await expect(cropAngleSheet(Buffer.from('x'), client)).rejects.toThrow(
+      'no readable dimensions',
+    );
+  });
+
+  it('rejects an answer that is missing views', async () => {
+    const { files: client } = files({ height: 300, width: 300 }, 3);
+
+    await expect(cropAngleSheet(Buffer.from('x'), client)).rejects.toThrow(
+      'could not be cropped',
+    );
   });
 });
