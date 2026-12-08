@@ -34,7 +34,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 type StandingsView = 'automated' | 'human';
 type DisplaySide = 'left' | 'right' | 'tie';
@@ -361,10 +361,10 @@ function BlindArenaDeck({
     ],
   );
 
-  useEffect(() => {
-    if (!activeMatch) return;
-    const onKeyDown = (event: KeyboardEvent) => {
+  const handleArenaKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLFieldSetElement>) => {
       if (
+        !activeMatch ||
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLTextAreaElement ||
         event.metaKey ||
@@ -380,10 +380,9 @@ function BlindArenaDeck({
       } else if (event.key.toLowerCase() === 'n') {
         handleNext();
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeMatch, handleNext, handleVote, isRevealedForCurrent]);
+    },
+    [activeMatch, handleNext, handleVote, isRevealedForCurrent],
+  );
 
   const handleCopyShare = useCallback(async () => {
     if (!activeMatch || !revealed || !leftAnswer || !rightAnswer) return;
@@ -458,9 +457,11 @@ function BlindArenaDeck({
   const crowdTotal = revealed?.crowdTally?.total ?? 0;
 
   return (
-    <div
+    <fieldset
+      aria-label="Blind A/B Arena"
       className="rounded-xl border border-foreground/10 p-6 sm:p-8"
       data-testid="benchmark-blind-arena"
+      onKeyDown={handleArenaKeyDown}
     >
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-foreground/10 pb-6">
         <div>
@@ -487,7 +488,7 @@ function BlindArenaDeck({
 
       {activeTask ? (
         <div className="mt-6">
-          <Text className="text-xs font-medium uppercase tracking-wider text-foreground/50">
+          <Text className="text-xs font-medium uppercase tracking-label text-foreground/50">
             Prompt
           </Text>
           <Text className="mt-2 border-l border-foreground/20 pl-4 font-mono text-sm leading-6 text-foreground/80">
@@ -521,7 +522,7 @@ function BlindArenaDeck({
             <div
               className={`flex flex-col overflow-hidden rounded-lg border transition-colors ${
                 isUserPick
-                  ? 'border-foreground/50 bg-foreground/[0.02]'
+                  ? 'border-foreground/50 bg-foreground/5'
                   : 'border-foreground/10'
               }`}
               key={side}
@@ -546,7 +547,7 @@ function BlindArenaDeck({
                   ) : null}
                 </div>
               </div>
-              <div className="relative aspect-[4/5] w-full bg-foreground/[0.03]">
+              <div className="relative aspect-[4/5] w-full bg-foreground/5">
                 {/* biome-ignore lint/performance/noImgElement: public benchmark artifacts come from external CDN URLs */}
                 <img
                   alt={
@@ -681,7 +682,7 @@ function BlindArenaDeck({
 
           {activeMatch.votes.length > 0 ? (
             <div className="space-y-3">
-              <Text className="text-xs font-medium uppercase tracking-wider text-foreground/50">
+              <Text className="text-xs font-medium uppercase tracking-label text-foreground/50">
                 Automated judge rationales
               </Text>
               <div className="grid gap-3 md:grid-cols-3">
@@ -703,7 +704,7 @@ function BlindArenaDeck({
           ) : null}
         </div>
       )}
-    </div>
+    </fieldset>
   );
 }
 
@@ -748,6 +749,7 @@ export default function BenchmarkStandingsAndArena({
             </Heading>
           </div>
           <div className="flex flex-col items-start gap-4 sm:items-end">
+            {/* ui-guard-allow:view-tabs -- public marketing benchmark page has no app subbar */}
             <SegmentedControl<StandingsView>
               ariaLabel="Leaderboard view"
               onValueChange={setStandingsView}

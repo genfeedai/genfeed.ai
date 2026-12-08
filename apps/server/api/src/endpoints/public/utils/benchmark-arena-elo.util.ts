@@ -1,7 +1,7 @@
 import type { BenchmarkArenaChoice } from '@api/endpoints/public/dto/benchmark-arena-vote.dto';
 
 /** Matches the public bench Elo parameters (K=24, seed 1500). */
-export const ARENA_ELO_K_FACTOR = 24;
+const ARENA_ELO_K_FACTOR = 24;
 export const ARENA_ELO_SEED_RATING = 1500;
 
 export interface ArenaVoteSample {

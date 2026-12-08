@@ -6,6 +6,7 @@ import {
 } from '@api/endpoints/public/services/public-benchmark-arena.service';
 import type { PublicVisitor } from '@api/endpoints/public/services/public-views.service';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
+import { SkipRoles } from '@api/helpers/decorators/roles/roles.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { Public } from '@libs/decorators/public.decorator';
@@ -53,6 +54,7 @@ export class PublicBenchmarkArenaController {
   }
 
   @Post('votes')
+  @SkipRoles()
   @Header('Cache-Control', 'no-store')
   @RateLimit({ limit: 30, scope: 'ip', windowMs: 60_000 })
   async recordVote(

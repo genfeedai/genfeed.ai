@@ -14,6 +14,7 @@ import {
 } from '@api/endpoints/public/utils/benchmark-arena-elo.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -25,10 +26,11 @@ import {
 
 export const BENCH_JOURNAL_FETCHER = Symbol('BENCH_JOURNAL_FETCHER');
 
-const BENCHMARK_RAW_BASE =
-  'https://raw.githubusercontent.com/genfeedai/benchmark/master';
+const BENCHMARK_CONTENTS_API_BASE =
+  'https://api.github.com/repos/genfeedai/benchmark/contents';
 const JOURNAL_FETCH_TIMEOUT_MS = 8_000;
 const JOURNAL_CACHE_TTL_MS = 5 * 60_000;
+const MAX_ARENA_VOTES_PER_SEASON = 50_000;
 const SEASON_ID_PATTERN = /^[a-z0-9-]+$/;
 
 export interface PublishedBenchMatch {
@@ -66,10 +68,6 @@ export function benchmarkVoterKey(
   return createHash('sha256')
     .update(`${matchId}|${visitor.ip}|${visitor.userAgent}`)
     .digest('hex');
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Parses `data/matches/<seasonId>.jsonl` from the public benchmark repository. */
@@ -116,9 +114,9 @@ async function fetchPublishedBenchJournal(
   seasonId: string,
 ): Promise<PublishedBenchMatch[]> {
   const response = await fetch(
-    `${BENCHMARK_RAW_BASE}/data/matches/${encodeURIComponent(seasonId)}.jsonl`,
+    `${BENCHMARK_CONTENTS_API_BASE}/data/matches/${encodeURIComponent(seasonId)}.jsonl`,
     {
-      headers: { Accept: 'text/plain' },
+      headers: { Accept: 'application/vnd.github.raw+json' },
       signal: AbortSignal.timeout(JOURNAL_FETCH_TIMEOUT_MS),
     },
   );
@@ -178,6 +176,7 @@ export class PublicBenchmarkArenaService {
         contestantB: true,
         matchId: true,
       },
+      take: MAX_ARENA_VOTES_PER_SEASON,
       where: { seasonId },
     });
 
