@@ -16,12 +16,22 @@ import {
   parseMediaPromptOutput,
   resolveMediaPromptOutputContract,
 } from '@api/services/prompt-enhancement/media-prompt-output.util';
+import {
+  parseStructuredMediaPromptResponse,
+  resolveStructuredMediaJsonSchema,
+  resolveStructuredMediaPromptContract,
+  type StructuredMediaLockedSlots,
+} from '@api/services/prompt-enhancement/structured-media-prompt-output.util';
 import { SkillRuntimeService } from '@api/services/skill-runtime/skill-runtime.service';
 import {
   PromptCategory,
   PromptStatus,
   SystemPromptKey,
 } from '@genfeedai/contracts';
+import type {
+  CanonicalStructuredPrompt,
+  StructuredPromptSlotProvenance,
+} from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
 import type { SkillSectionReceipt } from '@genfeedai/contracts/interfaces/ai';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Logger, Optional } from '@nestjs/common';
@@ -39,6 +49,12 @@ export interface PromptEnhancementInput {
   requestedSkillSlugs?: string[];
   model?: string;
   contentType?: 'image' | 'video';
+  /** Request strict canonical JSON slots from the enhancer and compile them to model-safe prose. */
+  structuredOutput?: boolean;
+  /** Explicit user picks locked server-side so enhancement can never override them. */
+  lockedSlots?: StructuredMediaLockedSlots;
+  /** Video only: whether the target model generates audio. */
+  hasAudio?: boolean;
   /** The user's explicit Studio picks, bound into the media prompt. */
   creativeDirection?: MediaCreativeDirection;
   /**
@@ -63,6 +79,10 @@ export interface PromptEnhancementServerOptions {
 
 export interface PromptEnhancementResult {
   result: string;
+  /** Canonical structured slots produced by structured media enhancement. */
+  structuredPrompt?: CanonicalStructuredPrompt;
+  /** Per-slot source provenance (`user`, `brand`, `enhanced`). */
+  slotProvenance?: StructuredPromptSlotProvenance;
   /** Media enhancement only: exclusions the model asked for, kept out of `result`. */
   negativePrompt?: string;
   tokensUsed: number;
@@ -161,10 +181,15 @@ export class PromptEnhancementService {
     const guidance = skillSections
       ? `${basePrompt}\n\n${skillSections}`
       : basePrompt;
+    const isStructuredMedia = Boolean(
+      input.contentType && input.structuredOutput === true,
+    );
     const systemContent = input.contentType
       ? [
           guidance,
-          resolveMediaPromptOutputContract(input.contentType),
+          isStructuredMedia
+            ? resolveStructuredMediaPromptContract(input.contentType)
+            : resolveMediaPromptOutputContract(input.contentType),
           input.subjectRule?.trim()
             ? `Subject rule (applies to what is depicted, never to be quoted):\n${input.subjectRule.trim()}`
             : '',
@@ -202,6 +227,16 @@ export class PromptEnhancementService {
         // A short rewrite needs no reasoning. A reasoning default model would
         // otherwise spend the whole budget thinking and return empty content.
         reasoning: { enabled: false },
+        ...(isStructuredMedia && input.contentType
+          ? {
+              response_format: {
+                json_schema: resolveStructuredMediaJsonSchema(
+                  input.contentType,
+                ),
+                type: 'json_schema' as const,
+              },
+            }
+          : {}),
         temperature: 0.8,
       },
       options?.byokApiKey,
@@ -215,6 +250,27 @@ export class PromptEnhancementService {
       ...(sectionReceipts.length > 0 ? { skillSections: sectionReceipts } : {}),
     };
     if (!input.contentType) return { result, ...usage };
+    if (isStructuredMedia) {
+      const structured = parseStructuredMediaPromptResponse(
+        result,
+        input.contentType,
+        {
+          hasAudio: input.hasAudio,
+          lockedSlots: input.lockedSlots,
+        },
+      );
+      if (structured) {
+        return {
+          result: structured.prompt,
+          slotProvenance: structured.slotProvenance,
+          structuredPrompt: structured.structuredPrompt,
+          ...(structured.negativePrompt
+            ? { negativePrompt: structured.negativePrompt }
+            : {}),
+          ...usage,
+        };
+      }
+    }
     const { prompt, negativePrompt } = parseMediaPromptOutput(result);
     if (!prompt) throw new PromptEnhancementResponseError();
     return {

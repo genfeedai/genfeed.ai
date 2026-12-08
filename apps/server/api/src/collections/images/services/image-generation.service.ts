@@ -14,7 +14,10 @@ import {
   resolveImageGenerationCompletion,
   throwImageGatewayTimeoutIfPending,
 } from '@api/collections/images/services/image-generation-completion.util';
-import { buildImageBriefDirection } from '@api/collections/images/services/image-generation-direction.util';
+import {
+  buildImageBriefDirection,
+  buildImageDirection,
+} from '@api/collections/images/services/image-generation-direction.util';
 import {
   type ImageGenerationPersistenceParams,
   type ImageGenerationPersistenceResult,
@@ -77,6 +80,7 @@ import type {
   GenerationHarnessReceipt,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
+import { renderModelWirePrompt } from '@genfeedai/harness';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -512,6 +516,8 @@ export class ImageGenerationService {
     model: string,
     promptOriginalText: string,
   ) {
+    const imageDirection = buildImageDirection(createImageDto);
+    const hasLockedSlots = Object.keys(imageDirection.lockedSlots).length > 0;
     const generationHarness = await this.enhancementService.enhance({
       actorUserId: user.userId ?? user.id,
       isApiKey: user.isApiKey,
@@ -521,6 +527,10 @@ export class ImageGenerationService {
       brandId,
       prompt: promptOriginalText,
       contentType: 'image',
+      ...(imageDirection.enhancer.lines.length > 0
+        ? { creativeDirection: imageDirection.enhancer }
+        : {}),
+      ...(hasLockedSlots ? { lockedSlots: imageDirection.lockedSlots } : {}),
       model,
       harness: createImageDto.harness,
       ...(createImageDto.brandMode
@@ -782,13 +792,19 @@ export class ImageGenerationService {
         : []),
     ];
 
-    const direction = buildImageBriefDirection(
-      {
-        ...params.createImageDto,
-        style: params.style || params.createImageDto.style,
-      },
-      params.generationHarness.enhancedPrompt,
-    );
+    const isStructuredApplied =
+      params.generationHarness.status === 'applied' &&
+      Boolean(params.generationHarness.structuredPrompt);
+
+    const direction = isStructuredApplied
+      ? { composition: '' }
+      : buildImageBriefDirection(
+          {
+            ...params.createImageDto,
+            style: params.style || params.createImageDto.style,
+          },
+          params.generationHarness.enhancedPrompt,
+        );
 
     try {
       const compiled = runImageGenerationBrief({
@@ -798,13 +814,15 @@ export class ImageGenerationService {
         fidelityMode: params.createImageDto.fidelityMode,
         height: params.height,
         isBrandingEnabled: params.createImageDto.isBrandingEnabled,
-        lighting: params.createImageDto.lighting,
+        lighting: isStructuredApplied
+          ? undefined
+          : params.createImageDto.lighting,
         model: params.model,
         objective: params.generationHarness.enhancedPrompt,
         quality: params.createImageDto.quality,
         referenceIds: params.referenceIds,
         references: params.runReferences,
-        scene: params.createImageDto.scene,
+        scene: isStructuredApplied ? undefined : params.createImageDto.scene,
         seed: params.createImageDto.seed,
         subjects: direction.subjects,
         surface: 'studio',
@@ -812,8 +830,14 @@ export class ImageGenerationService {
         width: params.width,
       });
       if (params.generationHarness.status === 'skipped') {
-        if (compiled.dispatch)
-          compiled.dispatch.prompt = params.generationHarness.originalPrompt;
+        if (compiled.dispatch) {
+          compiled.dispatch.prompt = params.generationHarness.structuredPrompt
+            ? renderModelWirePrompt(params.generationHarness.structuredPrompt, {
+                lead: params.generationHarness.originalPrompt,
+                supportsNegativePrompt: false,
+              }).prompt
+            : params.generationHarness.originalPrompt;
+        }
         compiled.evidence = rawPromptBriefEvidence(compiled.evidence);
         compiled.generationSource = buildGenerationBriefExemptionSource(
           'raw_prompt_requested',

@@ -1,5 +1,6 @@
 export * from './b2b-media-craft';
 export * from './brand-fidelity';
+export * from './canonical-structured-prompt';
 export * from './compose';
 export * from './defaults';
 export * from './learning';

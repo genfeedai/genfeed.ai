@@ -8,6 +8,7 @@ import { PersonasService } from '@api/collections/personas/services/personas.ser
 import { PromptEntity } from '@api/collections/prompts/entities/prompt.entity';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import {
+  canonicalPromptSlotColumns,
   promptRenderRecord,
   promptSlotColumns,
 } from '@api/collections/prompts/utils/prompt-slots.util';
@@ -83,6 +84,7 @@ import {
   getModelMaxVideoReferences,
   hasVideoReferences,
 } from '@genfeedai/contracts/constants';
+import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { resolveGenerationDimensions } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -338,6 +340,7 @@ export class VideoGenerationPreparationService {
       resolved,
       promptText,
       generationHarness.enhancedPrompt,
+      generationHarness,
     );
     const { metadataData, ingredientData } =
       await this.sharedService.createMediaDocuments(user, {
@@ -475,6 +478,7 @@ export class VideoGenerationPreparationService {
     resolved: ResolvedVideoGenerationRequest,
     promptText: string,
     sentPrompt: string,
+    generationHarness?: GenerationHarnessReceipt,
   ) {
     const { createVideoDto, user } = resolved;
     return this.promptsService.create(
@@ -486,6 +490,10 @@ export class VideoGenerationPreparationService {
         status: PromptStatus.PROCESSING,
         userId: user.userId ?? user.id,
         ...promptSlotColumns(createVideoDto),
+        ...canonicalPromptSlotColumns(
+          generationHarness?.structuredPrompt,
+          generationHarness?.slotProvenance,
+        ),
         ...promptRenderRecord(sentPrompt),
       }),
     );
@@ -499,6 +507,8 @@ export class VideoGenerationPreparationService {
     model: string,
     promptText: string,
   ) {
+    const videoDirection = buildVideoDirection(createVideoDto);
+    const hasLockedSlots = Object.keys(videoDirection.lockedSlots).length > 0;
     const generationHarness = await this.enhancementService.enhance({
       actorUserId: user.userId ?? user.id,
       isApiKey: user.isApiKey,
@@ -508,7 +518,9 @@ export class VideoGenerationPreparationService {
       brandId,
       prompt: promptText,
       contentType: 'video',
-      creativeDirection: buildVideoDirection(createVideoDto).enhancer,
+      creativeDirection: videoDirection.enhancer,
+      ...(hasLockedSlots ? { lockedSlots: videoDirection.lockedSlots } : {}),
+      hasAudio: createVideoDto.isAudioEnabled ?? true,
       model,
       harness: createVideoDto.harness,
       ...(createVideoDto.brandMode
