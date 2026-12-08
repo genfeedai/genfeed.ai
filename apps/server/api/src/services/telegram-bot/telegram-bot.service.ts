@@ -41,7 +41,7 @@ import {
   type OnModuleInit,
   Optional,
 } from '@nestjs/common';
-import { Bot, type Context } from 'grammy';
+import type { Bot, Context } from 'grammy';
 
 @Traced()
 @Injectable()
@@ -135,7 +135,9 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
 
     await this.loadWorkflows();
 
-    this.bot = new Bot(String(token));
+    // grammy is loaded only when a bot token is configured (boot heap budget).
+    const { Bot: GrammyBot } = await import('grammy');
+    this.bot = new GrammyBot(String(token));
     this.messageHandler.setBotToken(String(token));
     this.setupHandlers();
 
