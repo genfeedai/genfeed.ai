@@ -9,6 +9,10 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { VideoUpscaleQuoteSerializer } from '@genfeedai/serializers';
@@ -35,6 +39,7 @@ import type { Request } from 'express';
 export class VideosUpscaleQuoteController {
   constructor(private readonly quoteService: VideoUpscaleQuoteService) {}
 
+  @RateLimit(RateLimitPresets.quote)
   @Get(':videoId/upscale-quote')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @RequiredScopes(ApiKeyScope.VIDEOS_CREATE)
