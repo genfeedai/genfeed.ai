@@ -122,7 +122,7 @@ export const imageProcessOutputRequestSchema = z
 export const imageProcessRequestSchema = z
   .object({
     /** Pixels per inch to rasterise an SVG at; ignored for raster input. */
-    density: z.number().min(1).max(2_400).optional(),
+    density: z.number().min(1).max(100_000).optional(),
     failOn: z.enum(['none', 'truncated', 'error', 'warning']).optional(),
     inputBase64: base64Schema,
     /** A tighter pixel ceiling than the service default, never a looser one. */

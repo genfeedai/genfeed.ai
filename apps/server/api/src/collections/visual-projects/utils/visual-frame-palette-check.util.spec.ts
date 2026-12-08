@@ -95,4 +95,30 @@ describe('checkFramePalette', () => {
       await checkFramePalette([Buffer.from('not an image')], palette, files),
     ).toEqual({ status: 'not_checked', issues: [] });
   });
+
+  it('leaves a 422 from the files service not checked but lets an outage through', async () => {
+    const unreadable = {
+      processImage: async () => {
+        throw Object.assign(new Error('unreadable'), {
+          response: { status: 422 },
+        });
+      },
+    };
+    const outage = {
+      processImage: async () => {
+        throw Object.assign(new Error('unavailable'), {
+          response: { status: 503 },
+        });
+      },
+    };
+    const frames = [await frame('#2EC4B6')];
+
+    expect(await checkFramePalette(frames, palette, unreadable)).toEqual({
+      status: 'not_checked',
+      issues: [],
+    });
+    await expect(checkFramePalette(frames, palette, outage)).rejects.toThrow(
+      'unavailable',
+    );
+  });
 });

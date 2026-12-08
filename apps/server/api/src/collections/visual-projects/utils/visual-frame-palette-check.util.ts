@@ -1,4 +1,5 @@
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { isUnreadableImageError } from '@api/services/files-microservice/client/image-process-error.util';
 import { traced } from '@libs/tracing/traced';
 
 const HEX_COLOR = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i;
@@ -175,8 +176,11 @@ export const checkFramePalette = traced(
               nearest: `${nearest.role} ${nearest.color.toUpperCase()}`,
             });
         }
-    } catch {
-      return { status: 'not_checked', issues: [] };
+    } catch (error) {
+      // An unreadable frame is not checked; an outage must not read as a pass.
+      if (isUnreadableImageError(error))
+        return { status: 'not_checked', issues: [] };
+      throw error;
     }
     const issues = [...offenders.values()]
       .sort((a, b) => b.share - a.share)

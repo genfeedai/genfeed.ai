@@ -135,6 +135,26 @@ describe('ImageProcessService', () => {
     );
   });
 
+  it('renders a small SVG at the density a 1024 px logo download needs', async () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24" fill="#336699"/></svg>';
+
+    const result = await service.process(
+      service.parse({
+        density: 3_072,
+        inputBase64: b64(svg),
+        outputs: [
+          {
+            encode: { format: 'png' },
+            steps: [{ fit: 'inside', height: 1024, op: 'resize', width: 1024 }],
+          },
+        ],
+      }),
+    );
+
+    expect(result.outputs[0].width).toBe(1024);
+  });
+
   it('refuses an image over the pixel limit the caller asked for', async () => {
     await expect(run({ limitInputPixels: 1_000 })).rejects.toBeInstanceOf(
       UnprocessableEntityException,

@@ -1,7 +1,8 @@
-import type {
-  ImageProcessOutputRequest,
-  ImageProcessRequest,
-  ImageProcessStep,
+import {
+  type ImageProcessOutputRequest,
+  type ImageProcessRequest,
+  type ImageProcessStep,
+  imageProcessRequestSchema,
 } from '@genfeedai/contracts/api-types/contracts';
 import sharp, { type Sharp } from 'sharp';
 import type {
@@ -85,6 +86,17 @@ export async function fakeProcessImage(
   input: Buffer,
   request: Omit<ImageProcessRequest, 'inputBase64'>,
 ): Promise<ProcessedImage> {
+  // The real endpoint refuses a request outside the contract with a 400, so a
+  // spec that sends one fails here too instead of passing on a looser stand-in.
+  const contract = imageProcessRequestSchema.safeParse({
+    ...request,
+    inputBase64: input.toString('base64') || 'AA==',
+  });
+  if (!contract.success) {
+    throw Object.assign(new Error(contract.error.message), {
+      response: { status: 400 },
+    });
+  }
   const open = () =>
     sharp(input, {
       density: request.density,

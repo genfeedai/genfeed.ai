@@ -257,7 +257,8 @@ export async function proveBrandPlacementChecks(
       let size: Awaited<ReturnType<typeof frameSize>> | undefined;
       for (const region of candidates) {
         hasCandidates = true;
-        size ??= await frameSize(files, encoded.frames[frame]);
+        if (size === undefined)
+          size = await frameSize(files, encoded.frames[frame]);
         const similarity = size
           ? await similarityOfRegion(
               files,
