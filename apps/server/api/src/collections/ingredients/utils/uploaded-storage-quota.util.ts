@@ -39,6 +39,7 @@ export const readUploadedStorageBytes = traced(
     prisma: Pick<PrismaService, '$queryRaw'>,
     organizationId: string,
   ): Promise<number> => {
+    // sql-risk-audit: ignore raw-sql-review -- Tagged template (every value is a bound parameter), one organization, aggregate only; the join reads the row's own metadata.
     const rows = await prisma.$queryRaw<{ bytes: number | null }[]>(Prisma.sql`
     SELECT COALESCE(SUM(COALESCE(i."fileSize", m."size", 0)), 0)::float8 AS "bytes"
     FROM "ingredients" i
