@@ -101,7 +101,7 @@ export default function ModelDetailContent({ model }: ModelDetailContentProps) {
               ) : null}
               {model.isDefault ? <Badge>Default</Badge> : null}
             </div>
-            <Text className="mt-4 font-mono text-xs text-foreground/65">
+            <Text className="mt-4 font-mono text-xs text-foreground/60">
               {model.key}
             </Text>
             <Link
@@ -129,7 +129,7 @@ export default function ModelDetailContent({ model }: ModelDetailContentProps) {
               </span>
             </div>
 
-            <div className="grid gap-x-10 gap-y-2 rounded-lg border border-foreground/10 bg-foreground/[0.02] p-5 sm:grid-cols-2">
+            <div className="grid gap-x-10 gap-y-2 rounded-lg border border-foreground/10 bg-foreground/5 p-5 sm:grid-cols-2">
               <div className="flex justify-between gap-4 border-b border-foreground/10 py-2 text-sm">
                 <span className="text-foreground/60">Canonical ID</span>
                 <span className="font-mono text-xs font-medium text-foreground">

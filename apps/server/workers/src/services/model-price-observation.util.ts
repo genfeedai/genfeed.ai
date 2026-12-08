@@ -96,3 +96,39 @@ export async function recordModelPriceObservation(
     },
   });
 }
+
+/**
+ * Record a changed-rate observation, classifying a >=15% drop from reviewed
+ * list rates as a promotion event.
+ */
+export async function recordObservedPriceChange(
+  prisma: ObservationClient,
+  input: {
+    contractVersion: string;
+    endpoint: string;
+    modelId: string;
+    observedAt: Date;
+    observedRates: readonly ReviewedProviderRate[];
+    provider: string;
+    reviewedRates: readonly ReviewedProviderRate[];
+    sourceUrl?: string | null;
+  },
+): Promise<void> {
+  const discountPct = computePromotionDiscountPct(
+    input.reviewedRates,
+    input.observedRates,
+  );
+  const isPromotion = discountPct !== null && discountPct >= 15;
+  await recordModelPriceObservation(prisma, {
+    contractVersion: input.contractVersion,
+    endpoint: input.endpoint,
+    eventType: isPromotion ? 'PROMO_DETECTED' : 'PRICE_CHANGED',
+    isPromotion,
+    modelId: input.modelId,
+    observedAt: input.observedAt,
+    promoDiscountPct: discountPct,
+    provider: input.provider,
+    rates: input.observedRates,
+    sourceUrl: input.sourceUrl ?? null,
+  });
+}

@@ -251,7 +251,7 @@ export default function ModelPricingExplorer({
               <span>Tier</span>
               <select
                 aria-label="Select pricing tier"
-                className="rounded-md border border-foreground/15 bg-background px-2.5 py-1.5 text-xs font-medium text-foreground"
+                className="rounded-md border border-foreground/10 bg-background px-2.5 py-1.5 text-xs font-medium text-foreground"
                 onChange={(event) => setSelectedVariant(event.target.value)}
                 value={selectedVariant}
               >
@@ -274,7 +274,7 @@ export default function ModelPricingExplorer({
           <span>Range</span>
           <select
             aria-label="Select history range"
-            className="rounded-md border border-foreground/15 bg-background px-2.5 py-1.5 text-xs font-medium text-foreground"
+            className="rounded-md border border-foreground/10 bg-background px-2.5 py-1.5 text-xs font-medium text-foreground"
             onChange={(event) => setRangeDays(Number(event.target.value))}
             value={rangeDays}
           >
@@ -287,8 +287,8 @@ export default function ModelPricingExplorer({
 
       {/* 4 flat summary stat cards (no card headers, no nested cards) */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-lg border border-foreground/10 bg-foreground/[0.02] p-4">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-foreground/60">
+        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
+          <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
             Genfeed price
           </div>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
@@ -301,8 +301,8 @@ export default function ModelPricingExplorer({
           </div>
         </div>
 
-        <div className="rounded-lg border border-foreground/10 bg-foreground/[0.02] p-4">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-foreground/60">
+        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
+          <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
             Best provider rate
           </div>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
@@ -317,8 +317,8 @@ export default function ModelPricingExplorer({
           </div>
         </div>
 
-        <div className="rounded-lg border border-foreground/10 bg-foreground/[0.02] p-4">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-foreground/60">
+        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
+          <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
             Live providers
           </div>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
@@ -333,8 +333,8 @@ export default function ModelPricingExplorer({
           </div>
         </div>
 
-        <div className="rounded-lg border border-foreground/10 bg-foreground/[0.02] p-4">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-foreground/60">
+        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
+          <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
             Promo &amp; sync status
           </div>
           <div className="mt-1.5 text-2xl font-semibold text-foreground">
@@ -362,7 +362,7 @@ export default function ModelPricingExplorer({
           </span>
         </div>
 
-        <div className="rounded-lg border border-foreground/10 bg-foreground/[0.02] p-4">
+        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
           <div className="mb-3 flex flex-wrap gap-4 text-xs text-foreground/70">
             <span className="inline-flex items-center gap-2">
               <span
@@ -548,7 +548,7 @@ export default function ModelPricingExplorer({
             ) : null}
 
             {hoveredBucket ? (
-              <div className="pointer-events-none absolute right-3 top-2 rounded-md border border-foreground/15 bg-background/95 px-3 py-2 text-xs shadow-sm">
+              <div className="pointer-events-none absolute right-3 top-2 rounded-md border border-foreground/10 bg-background/90 px-3 py-2 text-xs shadow-sm">
                 <div className="font-semibold text-foreground">
                   {hoveredBucket.label}
                   {hoveredBucket.isPromo ? ' · Promo' : ''}
@@ -559,7 +559,7 @@ export default function ModelPricingExplorer({
                       className="mt-0.5 flex justify-between gap-4 tabular-nums"
                       key={provider}
                     >
-                      <span className="text-foreground/65">
+                      <span className="text-foreground/60">
                         {providerLabel(provider)}
                       </span>
                       <span className="font-medium text-foreground">
@@ -588,7 +588,7 @@ export default function ModelPricingExplorer({
         <div className="overflow-x-auto rounded-lg border border-foreground/10">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-foreground/10 text-[11px] font-semibold uppercase tracking-wider text-foreground/60">
+              <tr className="border-b border-foreground/10 text-2xs font-semibold uppercase tracking-label text-foreground/60">
                 <th className="px-4 py-3">Provider</th>
                 <th className="px-4 py-3">Endpoint</th>
                 <th className="px-4 py-3">List price</th>
@@ -603,7 +603,7 @@ export default function ModelPricingExplorer({
                   return (
                     <tr
                       className={`cursor-pointer border-b border-foreground/10 last:border-b-0 ${
-                        isSelected ? 'bg-foreground/[0.05]' : ''
+                        isSelected ? 'bg-foreground/5' : ''
                       }`}
                       key={offer.id}
                       onClick={() => setSelectedProviderId(offer.id)}
@@ -611,7 +611,7 @@ export default function ModelPricingExplorer({
                       <td className="px-4 py-3 font-medium text-foreground">
                         {providerLabel(offer.provider)}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-foreground/75">
+                      <td className="px-4 py-3 font-mono text-xs text-foreground/70">
                         {offer.endpoint}
                       </td>
                       <td className="px-4 py-3 tabular-nums text-foreground/80">
@@ -673,7 +673,7 @@ export default function ModelPricingExplorer({
           <div className="overflow-x-auto rounded-lg border border-foreground/10">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-foreground/10 text-[11px] font-semibold uppercase tracking-wider text-foreground/60">
+                <tr className="border-b border-foreground/10 text-2xs font-semibold uppercase tracking-label text-foreground/60">
                   <th className="px-4 py-3">Date</th>
                   <th className="px-4 py-3">Provider</th>
                   <th className="px-4 py-3">Event</th>
@@ -701,7 +701,7 @@ export default function ModelPricingExplorer({
                       className="border-b border-foreground/10 last:border-b-0"
                       key={event.id}
                     >
-                      <td className="px-4 py-3 tabular-nums text-foreground/75">
+                      <td className="px-4 py-3 tabular-nums text-foreground/70">
                         {formatDateShort(event.observedAt)}
                       </td>
                       <td className="px-4 py-3 font-medium text-foreground">
@@ -746,9 +746,9 @@ function ProviderInspectorCard({
   unitShort: string;
 }) {
   return (
-    <div className="grid gap-4 rounded-lg border border-foreground/10 bg-foreground/[0.02] p-4 sm:grid-cols-3">
+    <div className="grid gap-4 rounded-lg border border-foreground/10 bg-foreground/5 p-4 sm:grid-cols-3">
       <div>
-        <div className="text-[11px] font-medium uppercase tracking-wider text-foreground/60">
+        <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
           Selected provider
         </div>
         <div className="mt-1 text-sm font-medium text-foreground">
@@ -760,7 +760,7 @@ function ProviderInspectorCard({
       </div>
 
       <div>
-        <div className="text-[11px] font-medium uppercase tracking-wider text-foreground/60">
+        <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
           Verified tiers
         </div>
         <div className="mt-1 text-xs text-foreground/80">
@@ -777,7 +777,7 @@ function ProviderInspectorCard({
       </div>
 
       <div>
-        <div className="text-[11px] font-medium uppercase tracking-wider text-foreground/60">
+        <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
           Verification &amp; source
         </div>
         <div className="mt-1 text-xs text-foreground/80">

@@ -1,5 +1,6 @@
 import { BaseReplicateBuilder } from '@api/services/prompt-builder/builders/replicate/base-replicate.builder';
 import { normalizeProviderVideoDuration } from '@api/services/prompt-builder/builders/replicate/provider-video-duration.util';
+import { buildHappyWanVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-happywan-video.util';
 import {
   buildKlingAvatarV2Prompt,
   buildKlingMasterPrompt,
@@ -18,7 +19,6 @@ import type {
   GrokImagineVideoInput,
   Hailuo23FastInput,
   Hailuo23Input,
-  HappyWanInput,
   MinimaxH3Input,
   PixVerseV6Input,
   PVideo2ProInput,
@@ -242,7 +242,7 @@ export class ReplicateVideoBuilder extends BaseReplicateBuilder {
         return this.buildWan3Prompt(model, params, promptText, negativePrompt);
 
       case MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN:
-        return this.buildHappyWanPrompt(model, params, promptText);
+        return buildHappyWanVideoPrompt(model, params, promptText);
 
       case MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_LITE:
         return this.buildVeo31LitePrompt(model, params, promptText);
@@ -959,53 +959,6 @@ export class ReplicateVideoBuilder extends BaseReplicateBuilder {
 
     if (params.seed !== undefined) {
       input.seed = params.seed;
-    }
-
-    return input;
-  }
-
-  private buildHappyWanPrompt(
-    model: string,
-    params: PromptBuilderParams,
-    promptText: string,
-  ): HappyWanInput {
-    const aspectRatio = calculateAspectRatio(params.width, params.height);
-    const normalizedRatio = normalizeAspectRatioForModel(model, aspectRatio);
-    const duration = Math.min(Math.max(params.duration ?? 5, 2), 45);
-    const requestedResolution = params.resolution?.toLowerCase();
-    const resolution = ['480p', '720p', '1080p'].includes(
-      requestedResolution ?? '',
-    )
-      ? (requestedResolution as string)
-      : '1080p';
-
-    const input: HappyWanInput = {
-      aspect_ratio: normalizedRatio,
-      duration,
-      prompt: promptText,
-      resolution,
-    };
-
-    if (params.isAudioEnabled !== undefined) {
-      input.generate_audio = params.isAudioEnabled;
-    }
-
-    // HappyWan forbids combining first/last frames with reference inputs:
-    // use frames when an end frame is set or only one image is provided,
-    // and reference_images when multiple stills are supplied.
-    if (params.endFrame) {
-      if (params.references && params.references.length > 0) {
-        input.first_frame_image = params.references[0];
-      }
-      input.last_frame_image = params.endFrame;
-    } else if (params.references && params.references.length > 1) {
-      input.reference_images = params.references.slice(
-        0,
-        getModelMaxReferences(model),
-      );
-      input.task_type = 'reference';
-    } else if (params.references && params.references.length === 1) {
-      input.first_frame_image = params.references[0];
     }
 
     return input;
