@@ -9,6 +9,7 @@ import {
   buildBetterAuthAdvancedOptions,
   buildBetterAuthDashOptions,
   buildBetterAuthDashPlugin,
+  buildBetterAuthEmailPasswordOptions,
   buildBetterAuthMagicLinkOptions,
   buildBetterAuthOrganizationOptions,
   buildBetterAuthUserDatabaseHooks,
@@ -876,7 +877,7 @@ describe('createBetterAuthInstance source', () => {
     expect(source).toContain('buildAuthBeforeHook');
     expect(source).toContain('sendVerificationEmail');
     expect(source).toContain('sendResetPassword');
-    expect(source).toContain('revokeSessionsOnPasswordReset');
+    expect(source).toContain('buildBetterAuthEmailPasswordOptions');
     expect(source).toContain('accountLinking');
     expect(source).toContain('onAPIError');
     expect(source).toContain('skipStateCookieCheck');
@@ -952,5 +953,16 @@ describe('buildBetterAuthAdvancedOptions', () => {
       crossSubDomainCookies: { domain: '.genfeed.ai', enabled: true },
       database: { generateId: 'uuid' },
     });
+  });
+});
+
+describe('buildBetterAuthEmailPasswordOptions', () => {
+  it('keeps email/password enabled and revokes sessions on password reset', () => {
+    const options = buildBetterAuthEmailPasswordOptions({
+      sendResetPassword: vi.fn(),
+    });
+
+    expect(options.enabled).toBe(true);
+    expect(options.revokeSessionsOnPasswordReset).toBe(true);
   });
 });

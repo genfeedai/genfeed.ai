@@ -745,6 +745,71 @@ export function buildAuthBeforeHook({
 }
 
 /**
+ * Email/password options, kept in one reusable boundary so a contract test runs
+ * the exact production behaviour. When email verification is required, a
+ * sign-up for an address that already has an account gets the same answer as a
+ * new address (Better Auth's generic duplicate response: no token, a synthetic
+ * user), so the route does not confirm which addresses are registered. The
+ * account's owner is told by email instead, and a delivery failure never
+ * changes the response.
+ */
+export function buildBetterAuthEmailPasswordOptions({
+  onExistingUserSignUp,
+  sendResetPassword,
+}: Pick<
+  ICreateBetterAuthOptions,
+  'onExistingUserSignUp' | 'sendResetPassword'
+>) {
+  return {
+    // The stand-in user for a registered email must look like a created one.
+    // A real sign-up gets a generated handle from the create hook, so a null
+    // handle would tell the caller the address is taken.
+    customSyntheticUser: ({
+      additionalFields,
+      coreFields,
+      id,
+    }: {
+      additionalFields: Record<string, unknown>;
+      coreFields: Record<string, unknown>;
+      id: string;
+    }) => ({
+      ...coreFields,
+      ...additionalFields,
+      handle: generateHandle({
+        email: coreFields.email as string | undefined,
+        name: coreFields.name as string | undefined,
+      }),
+      id,
+    }),
+    enabled: true,
+    onExistingUserSignUp: async ({ user }: { user: { email: string } }) => {
+      try {
+        await onExistingUserSignUp?.({ email: user.email });
+      } catch {
+        // The response must not depend on whether the notice was delivered.
+      }
+    },
+    requireEmailVerification: false,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({
+      token,
+      url,
+      user,
+    }: {
+      token: string;
+      url: string;
+      user: { email: string };
+    }) => {
+      await sendResetPassword({
+        token,
+        url,
+        user: { email: user.email },
+      });
+    },
+  };
+}
+
+/**
  * Build the in-process Better Auth instance (epic #735, Phase 1 — #736).
  *
  * Runs against the existing Postgres via the Prisma adapter. Better Auth's `user`
@@ -777,6 +842,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     sendMagicLink,
     sendResetPassword,
     sendVerificationEmail,
+    onExistingUserSignUp,
     onUserCreated,
     onEmailVerified,
     onSessionCreated,
@@ -822,18 +888,10 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     },
     // The email-verification policy is applied per request by the hook below;
     // these boot values only hold until the first request.
-    emailAndPassword: {
-      enabled: true,
-      requireEmailVerification: false,
-      revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ token, url, user }) => {
-        await sendResetPassword({
-          token,
-          url,
-          user: { email: user.email },
-        });
-      },
-    },
+    emailAndPassword: buildBetterAuthEmailPasswordOptions({
+      onExistingUserSignUp,
+      sendResetPassword,
+    }),
     emailVerification: {
       // Free signup credits wait for a verified mailbox; credit them the
       // moment the link is followed. Awaited so the grant lands before the
