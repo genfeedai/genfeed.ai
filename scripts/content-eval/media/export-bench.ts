@@ -1,6 +1,12 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { z } from 'zod';
 import {
   type LadderEntry,
@@ -31,6 +37,18 @@ import { KELDER_BRAND_KEY } from './tasks';
  */
 
 export const DEFAULT_MIN_RECORDED_MATCHES = 40;
+export const DEFAULT_CDN_PREFIX = 'benchmark';
+export const BENCH_ARTIFACT_CACHE_CONTROL =
+  'public, max-age=31536000, immutable';
+
+const CONTENT_TYPE_EXTENSIONS: Readonly<Record<string, string>> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+};
 
 const SIGNED_QUERY_PARAM_PATTERN =
   /^(x-amz-|signature|sig|expires|token|auth|key|policy|key-pair-id|googleaccessid|sv|se|sp|sr|st|skoid|sktid|skt|ske|sks|skv)$/i;
@@ -43,6 +61,16 @@ const PRIVATE_PATH_SEGMENT_PATTERN =
 
 const FORBIDDEN_SETTING_KEY_PATTERN =
   /(brandId|organizationId|orgId|userId|tenantId|apiKey|secret|token|authorization|cookie|password)/i;
+
+const SAFE_SEGMENT_PATTERN = /[^a-zA-Z0-9._-]+/g;
+const EDGE_DASHES_PATTERN = /^-+|-+$/g;
+const TRAILING_SLASHES_PATTERN = /\/+$/;
+const EDGE_SLASHES_PATTERN = /^\/+|\/+$/g;
+
+function readEnv(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value && value.length > 0 ? value : undefined;
+}
 
 const HUMAN_OVERRIDE_SCHEMA = z.object({
   overriddenAt: z.iso.datetime(),
@@ -91,6 +119,257 @@ export interface ExportBenchResult {
     matchId: string;
     override: BenchHumanOverride;
   }>;
+}
+
+export interface S3UploadTransport {
+  exists(bucket: string, key: string): Promise<boolean>;
+  put(input: {
+    bucket: string;
+    key: string;
+    body: Uint8Array;
+    contentType: string;
+    cacheControl: string;
+  }): Promise<void>;
+}
+
+export interface PublishBenchArtifactsInput {
+  ladder: MediaLadderSection;
+  seasonId: string;
+  bucket: string;
+  cdnBaseUrl: string;
+  cdnPrefix?: string;
+  /**
+   * Optional pre-resolved download URLs keyed by `ingredientId` or
+   * `${taskId}|${contestantId}`. When omitted for an answer, `resolveSourceUrl`
+   * is called (for example via the Genfeed product API).
+   */
+  sourceUrls?: Readonly<Record<string, string>>;
+  resolveSourceUrl?: (answer: {
+    taskId: string;
+    contestantId: string;
+    ingredientId: string | null;
+    medium: MediaLadderSection['medium'];
+  }) => Promise<string | null>;
+  fetchImpl?: typeof fetch;
+  transport: S3UploadTransport;
+}
+
+export interface PublishBenchArtifactsResult {
+  publicArtifactUrls: Record<string, string>;
+  uploadedKeys: string[];
+  skippedExistingKeys: string[];
+}
+
+export function createAwsS3UploadTransport(region?: string): S3UploadTransport {
+  const client = new S3Client({
+    region: region ?? readEnv('AWS_REGION') ?? 'us-east-1',
+  });
+
+  return {
+    async exists(bucket: string, key: string): Promise<boolean> {
+      try {
+        await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+        return true;
+      } catch (error) {
+        const status =
+          typeof error === 'object' &&
+          error !== null &&
+          '$metadata' in error &&
+          typeof (error as { $metadata?: { httpStatusCode?: unknown } })
+            .$metadata?.httpStatusCode === 'number'
+            ? (error as { $metadata: { httpStatusCode: number } }).$metadata
+                .httpStatusCode
+            : null;
+        const name =
+          error instanceof Error
+            ? error.name
+            : typeof error === 'object' && error !== null && 'name' in error
+              ? String((error as { name?: unknown }).name)
+              : '';
+        if (status === 404 || name === 'NotFound' || name === 'NoSuchKey') {
+          return false;
+        }
+        throw error;
+      }
+    },
+    async put({ body, bucket, cacheControl, contentType, key }): Promise<void> {
+      await client.send(
+        new PutObjectCommand({
+          Body: body,
+          Bucket: bucket,
+          CacheControl: cacheControl,
+          ContentType: contentType,
+          Key: key,
+        }),
+      );
+    },
+  };
+}
+
+function sanitizeKeySegment(value: string): string {
+  return value
+    .replace(SAFE_SEGMENT_PATTERN, '-')
+    .replace(EDGE_DASHES_PATTERN, '');
+}
+
+function normalizeContentType(rawHeader: string | null): string | null {
+  if (!rawHeader) return null;
+  return rawHeader.split(';')[0]?.trim().toLowerCase() ?? null;
+}
+
+/**
+ * Resolves each public answer's binary media from its temporary/internal URL,
+ * verifies its MIME type, uploads it content-addressed to S3 under
+ * `<prefix>/<seasonId>/<taskId>/<contestantId>-<sha256[:12]>.<ext>`, and
+ * returns permanent, non-signed HTTPS CDN URLs ready for `exportPublicBench`.
+ */
+export async function publishBenchArtifacts(
+  input: PublishBenchArtifactsInput,
+): Promise<PublishBenchArtifactsResult> {
+  const fetchImpl = input.fetchImpl ?? fetch;
+  const normalizedBase = input.cdnBaseUrl.replace(TRAILING_SLASHES_PATTERN, '');
+  const prefix = (input.cdnPrefix ?? DEFAULT_CDN_PREFIX).replace(
+    EDGE_SLASHES_PATTERN,
+    '',
+  );
+  const publicArtifactUrls: Record<string, string> = {};
+  const uploadedKeys: string[] = [];
+  const skippedExistingKeys: string[] = [];
+
+  for (const answer of input.ladder.answers) {
+    if (answer.voidReason !== null) {
+      continue;
+    }
+
+    const pairKey = `${answer.taskId}|${answer.contestantId}`;
+    let sourceUrl =
+      input.sourceUrls?.[pairKey] ??
+      (answer.ingredientId
+        ? input.sourceUrls?.[answer.ingredientId]
+        : undefined) ??
+      null;
+
+    if (!sourceUrl && input.resolveSourceUrl) {
+      sourceUrl = await input.resolveSourceUrl({
+        contestantId: answer.contestantId,
+        ingredientId: answer.ingredientId,
+        medium: input.ladder.medium,
+        taskId: answer.taskId,
+      });
+    }
+
+    if (!sourceUrl) {
+      throw new BenchExportRedactionError([
+        `answer ${pairKey}: no downloadable source URL available to publish to CDN`,
+      ]);
+    }
+
+    const response = await fetchImpl(sourceUrl);
+    if (!response.ok) {
+      throw new BenchExportRedactionError([
+        `answer ${pairKey}: failed to fetch source media (HTTP ${response.status})`,
+      ]);
+    }
+
+    const contentType = normalizeContentType(
+      response.headers.get('content-type'),
+    );
+    const extension = contentType ? CONTENT_TYPE_EXTENSIONS[contentType] : null;
+    if (!contentType || !extension) {
+      throw new BenchExportRedactionError([
+        `answer ${pairKey}: unsupported media content-type "${contentType ?? 'missing'}"`,
+      ]);
+    }
+
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength === 0) {
+      throw new BenchExportRedactionError([
+        `answer ${pairKey}: downloaded media payload was empty`,
+      ]);
+    }
+
+    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+    const key = [
+      prefix,
+      sanitizeKeySegment(input.seasonId),
+      sanitizeKeySegment(answer.taskId),
+      `${sanitizeKeySegment(answer.contestantId)}-${hash}${extension}`,
+    ]
+      .filter(Boolean)
+      .join('/');
+
+    const publicUrl = assertSafePublicArtifactUrl(
+      `${normalizedBase}/${key}`,
+      `CDN publish ${pairKey}`,
+    );
+
+    const alreadyExists = await input.transport.exists(input.bucket, key);
+    if (alreadyExists) {
+      skippedExistingKeys.push(key);
+    } else {
+      await input.transport.put({
+        body: bytes,
+        bucket: input.bucket,
+        cacheControl: BENCH_ARTIFACT_CACHE_CONTROL,
+        contentType,
+        key,
+      });
+      uploadedKeys.push(key);
+    }
+
+    publicArtifactUrls[pairKey] = publicUrl;
+    if (answer.ingredientId) {
+      publicArtifactUrls[answer.ingredientId] = publicUrl;
+    }
+  }
+
+  return {
+    publicArtifactUrls,
+    skippedExistingKeys,
+    uploadedKeys,
+  };
+}
+
+/**
+ * Resolves a temporary download URL for an eval-org ingredient via the Genfeed
+ * product API (`GET /images/:id` or `GET /videos/:id`). The returned URL is
+ * only used transiently to copy bytes onto the public benchmark CDN prefix.
+ */
+export function createProductApiSourceUrlResolver(options: {
+  apiUrl: string;
+  apiKey: string;
+  fetchImpl?: typeof fetch;
+}): NonNullable<PublishBenchArtifactsInput['resolveSourceUrl']> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const base = options.apiUrl.replace(TRAILING_SLASHES_PATTERN, '');
+
+  return async ({ ingredientId, medium }) => {
+    if (!ingredientId) return null;
+    const collection = medium === 'video' ? 'videos' : 'images';
+    const response = await fetchImpl(
+      `${base}/${collection}/${encodeURIComponent(ingredientId)}`,
+      {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${options.apiKey}`,
+        },
+      },
+    );
+    if (!response.ok) {
+      return null;
+    }
+    const payload = (await response.json()) as {
+      data?: { attributes?: { url?: unknown; cdnUrl?: unknown } };
+    };
+    const attrs = payload.data?.attributes;
+    if (typeof attrs?.url === 'string' && attrs.url.length > 0) {
+      return attrs.url;
+    }
+    if (typeof attrs?.cdnUrl === 'string' && attrs.cdnUrl.length > 0) {
+      return attrs.cdnUrl;
+    }
+    return null;
+  };
 }
 
 /**
@@ -503,18 +782,27 @@ export function parseReportLadder(raw: unknown): MediaLadderSection {
   return mediaLadderSectionSchema.parse(raw);
 }
 
-function runCli(argv: readonly string[]): void {
+async function runCli(argv: readonly string[]): Promise<void> {
   const reportPath = readArg(argv, 'report');
   const benchDir = readArg(argv, 'bench-dir');
   const artifactMapPath = readArg(argv, 'artifact-map');
+  const artifactMapOutPath = readArg(argv, 'artifact-map-out');
+  const sourceUrlMapPath = readArg(argv, 'source-url-map');
   const overridesPath = readArg(argv, 'human-overrides');
   const seasonIdArg = readArg(argv, 'season');
   const minMatchesArg = readArg(argv, 'min-matches');
+  const publishCdn = hasFlag(argv, 'publish-cdn');
+  const s3Bucket = readArg(argv, 's3-bucket') ?? readEnv('AWS_S3_BUCKET');
+  const cdnBaseUrl =
+    readArg(argv, 'cdn-base-url') ?? readEnv('GENFEEDAI_CDN_URL');
+  const cdnPrefix = readArg(argv, 'cdn-prefix') ?? DEFAULT_CDN_PREFIX;
+  const genfeedApiUrl =
+    readArg(argv, 'genfeed-api-url') ?? readEnv('GENFEEDAI_API_URL');
   const shouldWrite = hasFlag(argv, 'write');
 
-  if (!reportPath || !benchDir || !artifactMapPath) {
+  if (!reportPath || !benchDir || (!artifactMapPath && !publishCdn)) {
     process.stderr.write(
-      'Usage: bun run scripts/content-eval/media/export-bench.ts --report=<path> --bench-dir=<path> --artifact-map=<json> [--season=s1-image] [--human-overrides=<json>] [--min-matches=40] [--write]\n',
+      'Usage: bun run scripts/content-eval/media/export-bench.ts --report=<path> --bench-dir=<path> (--artifact-map=<json> | --publish-cdn [--s3-bucket=<bucket>] [--cdn-base-url=<url>] [--source-url-map=<json>] [--genfeed-api-url=<url>]) [--season=s1-image] [--human-overrides=<json>] [--min-matches=40] [--write]\n',
     );
     process.exitCode = 1;
     return;
@@ -533,9 +821,73 @@ function runCli(argv: readonly string[]): void {
   const season = seasonSchema.parse(
     JSON.parse(readFileSync(seasonPath, 'utf8')),
   );
-  const publicArtifactUrls = JSON.parse(
-    readFileSync(resolve(artifactMapPath), 'utf8'),
-  ) as Record<string, string>;
+
+  let publicArtifactUrls: Record<string, string> = artifactMapPath
+    ? (JSON.parse(readFileSync(resolve(artifactMapPath), 'utf8')) as Record<
+        string,
+        string
+      >)
+    : {};
+
+  if (publishCdn) {
+    if (!s3Bucket || !cdnBaseUrl) {
+      throw new BenchExportRedactionError([
+        '--publish-cdn requires --s3-bucket (or AWS_S3_BUCKET) and --cdn-base-url (or GENFEEDAI_CDN_URL)',
+      ]);
+    }
+    const playableAnswers = ladder.answers.filter(
+      (answer) => answer.voidReason === null,
+    );
+    if (!shouldWrite) {
+      process.stdout.write(
+        `[dry-run] Would publish ${playableAnswers.length} media artifact(s) to s3://${s3Bucket}/${cdnPrefix}/${seasonId}/... (${cdnBaseUrl}). Pass --write to upload and publish.\n`,
+      );
+      return;
+    }
+
+    const sourceUrls = sourceUrlMapPath
+      ? (JSON.parse(readFileSync(resolve(sourceUrlMapPath), 'utf8')) as Record<
+          string,
+          string
+        >)
+      : undefined;
+    const apiKey = readEnv('CONTENT_EVAL_GENFEED_API_KEY');
+    const resolveSourceUrl =
+      genfeedApiUrl && apiKey
+        ? createProductApiSourceUrlResolver({
+            apiKey,
+            apiUrl: genfeedApiUrl,
+          })
+        : undefined;
+
+    const published = await publishBenchArtifacts({
+      bucket: s3Bucket,
+      cdnBaseUrl,
+      cdnPrefix,
+      ladder,
+      resolveSourceUrl,
+      seasonId,
+      sourceUrls,
+      transport: createAwsS3UploadTransport(),
+    });
+    publicArtifactUrls = {
+      ...publicArtifactUrls,
+      ...published.publicArtifactUrls,
+    };
+    if (artifactMapOutPath) {
+      const resolvedOut = resolve(artifactMapOutPath);
+      mkdirSync(dirname(resolvedOut), { recursive: true });
+      writeFileSync(
+        resolvedOut,
+        `${JSON.stringify(publicArtifactUrls, null, 2)}\n`,
+        'utf8',
+      );
+    }
+    process.stdout.write(
+      `Published CDN artifacts: ${published.uploadedKeys.length} uploaded, ${published.skippedExistingKeys.length} already present.\n`,
+    );
+  }
+
   const humanOverrides = overridesPath
     ? (JSON.parse(readFileSync(resolve(overridesPath), 'utf8')) as Record<
         string,
@@ -570,5 +922,10 @@ const isEntrypoint =
   resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 
 if (isEntrypoint) {
-  runCli(process.argv.slice(2));
+  runCli(process.argv.slice(2)).catch((error) => {
+    process.stderr.write(
+      `${error instanceof Error ? error.message : String(error)}\n`,
+    );
+    process.exitCode = 1;
+  });
 }

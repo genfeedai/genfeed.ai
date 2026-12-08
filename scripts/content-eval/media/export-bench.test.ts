@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { matchSchema, type Season, seasonSchema } from '../bench/schema';
 import {
   MEDIA_LADDER_SCHEMA_VERSION,
@@ -12,8 +12,11 @@ import {
 } from './contracts';
 import {
   assertSafePublicArtifactUrl,
+  BENCH_ARTIFACT_CACHE_CONTROL,
   BenchExportRedactionError,
   exportPublicBench,
+  publishBenchArtifacts,
+  type S3UploadTransport,
   writeBenchExport,
 } from './export-bench';
 import { buildJudgeMessages } from './judge';
@@ -192,6 +195,7 @@ function buildFixtureSection(options?: {
             state: isVoidMatch ? 'void' : 'recorded',
             taskId,
             taskVersion: 1,
+            variantId: null,
             verdict: isVoidMatch ? 'void' : 'a',
             votes,
           },
@@ -387,6 +391,7 @@ describe('exportPublicBench (#3848)', () => {
           referenceRoles: ['none'],
           rubric: ['Is every character correct?'],
           title: 'Legible text',
+          variants: [],
           version: 1,
         },
         visibility: 'public',
@@ -400,5 +405,147 @@ describe('exportPublicBench (#3848)', () => {
     expect(serialized).not.toContain('Seedream');
     expect(serialized).not.toContain('Nano Banana');
     expect(serialized).not.toContain('Genfeed');
+  });
+
+  it('uploads content-addressed media to S3 with immutable caching and skips existing objects', async () => {
+    const { ladder } = buildFixtureSection();
+    const subsetLadder: MediaLadderSection = {
+      ...ladder,
+      answers: ladder.answers.slice(0, 2),
+    };
+    const [firstAnswer, secondAnswer] = subsetLadder.answers;
+    const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    const uploaded: Array<{
+      bucket: string;
+      key: string;
+      contentType: string;
+      cacheControl: string;
+    }> = [];
+    const existingKeys = new Set<string>();
+    const transport: S3UploadTransport = {
+      exists: vi.fn(async (_bucket, key) => existingKeys.has(key)),
+      put: vi.fn(async (input) => {
+        existingKeys.add(input.key);
+        uploaded.push({
+          bucket: input.bucket,
+          cacheControl: input.cacheControl,
+          contentType: input.contentType,
+          key: input.key,
+        });
+      }),
+    };
+
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(pngBytes, {
+          headers: { 'content-type': 'image/png' },
+          status: 200,
+        }),
+    ) as unknown as typeof fetch;
+
+    const sourceUrls = {
+      [`${firstAnswer.taskId}|${firstAnswer.contestantId}`]:
+        'https://signed.example.com/1.png?X-Amz-Signature=temp1',
+      [`${secondAnswer.taskId}|${secondAnswer.contestantId}`]:
+        'https://signed.example.com/2.png?X-Amz-Signature=temp2',
+    };
+
+    const firstPass = await publishBenchArtifacts({
+      bucket: 'genfeed-public-media',
+      cdnBaseUrl: 'https://cdn.genfeed.ai',
+      fetchImpl,
+      ladder: subsetLadder,
+      seasonId: 's1-image',
+      sourceUrls,
+      transport,
+    });
+
+    expect(firstPass.uploadedKeys).toHaveLength(2);
+    expect(firstPass.skippedExistingKeys).toHaveLength(0);
+    expect(uploaded[0]).toMatchObject({
+      bucket: 'genfeed-public-media',
+      cacheControl: BENCH_ARTIFACT_CACHE_CONTROL,
+      contentType: 'image/png',
+    });
+    expect(
+      firstPass.publicArtifactUrls[
+        `${firstAnswer.taskId}|${firstAnswer.contestantId}`
+      ],
+    ).toMatch(
+      /^https:\/\/cdn\.genfeed\.ai\/benchmark\/s1-image\/text-in-image\/[a-z0-9.-]+-[a-f0-9]{12}\.png$/,
+    );
+
+    const secondPass = await publishBenchArtifacts({
+      bucket: 'genfeed-public-media',
+      cdnBaseUrl: 'https://cdn.genfeed.ai',
+      fetchImpl,
+      ladder: subsetLadder,
+      seasonId: 's1-image',
+      sourceUrls,
+      transport,
+    });
+
+    expect(secondPass.uploadedKeys).toHaveLength(0);
+    expect(secondPass.skippedExistingKeys).toHaveLength(2);
+  });
+
+  it('rejects non-media responses and unsafe CDN base URLs during --publish-cdn', async () => {
+    const { ladder } = buildFixtureSection();
+    const subsetLadder: MediaLadderSection = {
+      ...ladder,
+      answers: ladder.answers.slice(0, 1),
+    };
+    const [answer] = subsetLadder.answers;
+    const transport: S3UploadTransport = {
+      exists: vi.fn(async () => false),
+      put: vi.fn(async () => undefined),
+    };
+
+    const htmlFetch = vi.fn(
+      async () =>
+        new Response('<html>error</html>', {
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+          status: 200,
+        }),
+    ) as unknown as typeof fetch;
+
+    await expect(
+      publishBenchArtifacts({
+        bucket: 'genfeed-public-media',
+        cdnBaseUrl: 'https://cdn.genfeed.ai',
+        fetchImpl: htmlFetch,
+        ladder: subsetLadder,
+        seasonId: 's1-image',
+        sourceUrls: {
+          [`${answer.taskId}|${answer.contestantId}`]:
+            'https://signed.example.com/1.png',
+        },
+        transport,
+      }),
+    ).rejects.toThrow(BenchExportRedactionError);
+
+    const pngFetch = vi.fn(
+      async () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: { 'content-type': 'image/png' },
+          status: 200,
+        }),
+    ) as unknown as typeof fetch;
+
+    await expect(
+      publishBenchArtifacts({
+        bucket: 'genfeed-public-media',
+        cdnBaseUrl: 'http://localhost:9000',
+        fetchImpl: pngFetch,
+        ladder: subsetLadder,
+        seasonId: 's1-image',
+        sourceUrls: {
+          [`${answer.taskId}|${answer.contestantId}`]:
+            'https://signed.example.com/1.png',
+        },
+        transport,
+      }),
+    ).rejects.toThrow(BenchExportRedactionError);
   });
 });
