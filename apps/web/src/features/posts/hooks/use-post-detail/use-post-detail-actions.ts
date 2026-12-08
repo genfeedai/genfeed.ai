@@ -57,9 +57,16 @@ export interface UsePostDetailActionsReturn {
   handleContentSave: () => Promise<void>;
   handleScheduleSave: () => Promise<void>;
   handlePublishNow: () => Promise<void>;
+  /** Approves a post a publish hold paused, so it goes back on its schedule. */
+  handleApproveHeld: () => Promise<void>;
   handleRetryPublish: () => Promise<void>;
   handlePublishViaTikTokApp: () => Promise<void>;
   handleDeletePost: () => void;
+  /** Edits the published post on its network. Resolves true once the network confirmed it. */
+  handleEditOnPlatform: (changes: {
+    description?: string;
+    label?: string;
+  }) => Promise<boolean>;
   handleQuickAction: (
     postId: string,
     prompt: string,
@@ -285,6 +292,34 @@ export function usePostDetailActions({
     setIsSavingSchedule,
   ]);
 
+  // A member's resume in the app is the human review a publish hold waits for.
+  const handleApproveHeld = useCallback(async () => {
+    if (!post) {
+      return;
+    }
+
+    setIsSavingSchedule(true);
+    try {
+      const releases = await getReleaseGroupsService();
+      const groupId = await resolveReleaseGroupId();
+      await releases.resume(groupId);
+      await fetchPost();
+      notificationsService.success('Post approved');
+    } catch (err) {
+      logger.error('Failed to approve held post', err);
+      notificationsService.error('Failed to approve this post');
+    } finally {
+      setIsSavingSchedule(false);
+    }
+  }, [
+    fetchPost,
+    getReleaseGroupsService,
+    notificationsService,
+    post,
+    resolveReleaseGroupId,
+    setIsSavingSchedule,
+  ]);
+
   // A failed target can't be re-scheduled through the release (409 "cannot be
   // scheduled from failed"); the retry endpoint re-arms it, and its failed
   // thread replies, instead.
@@ -352,6 +387,37 @@ export function usePostDetailActions({
       router.push(href('/publishing'));
     });
   }, [post, autoSaveRefs, confirmPostRemoval, router, href]);
+
+  // The network copy is edited first; the API stores the same text in Genfeed
+  // only once the network confirmed it, so a refusal leaves both unchanged.
+  const handleEditOnPlatform = useCallback(
+    async (changes: {
+      description?: string;
+      label?: string;
+    }): Promise<boolean> => {
+      if (!post) {
+        return false;
+      }
+
+      try {
+        const service = await getPostsService();
+        await service.editOnPlatform(requirePostId(post), changes);
+        await fetchPost();
+        notificationsService.success('Post updated on the network');
+        return true;
+      } catch (err) {
+        logger.error('Edit on the network failed', err);
+        const detail = getJsonApiErrorMember(err)?.detail?.trim();
+        notificationsService.error(
+          detail && isSafeDiagnosticText(detail)
+            ? detail
+            : 'The network did not accept the edit. Nothing was changed.',
+        );
+        return false;
+      }
+    },
+    [post, getPostsService, fetchPost, notificationsService],
+  );
 
   // AI rewrites return a proposal; the caller decides whether to apply it.
   const requestRewriteDraft = useCallback(
@@ -457,9 +523,11 @@ export function usePostDetailActions({
   );
 
   return {
+    handleApproveHeld,
     handleContentSave,
     handleDraftThread,
     handleDeletePost,
+    handleEditOnPlatform,
     handlePerTweetEnhance,
     handlePublishNow,
     handleRetryPublish,

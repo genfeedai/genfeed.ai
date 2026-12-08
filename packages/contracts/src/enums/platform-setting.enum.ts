@@ -32,8 +32,7 @@ export const MARGIN_INPUT_MODE_LABELS: Record<MarginInputMode, string> = {
 
 /**
  * What a deployment gets before an operator touches anything: the margin
- * framing already used throughout this codebase's pricing docs and
- * `BASE_MARGIN_PERCENT`.
+ * framing already used throughout this codebase's pricing docs.
  */
 export const DEFAULT_MARGIN_INPUT_MODE: MarginInputMode =
   MarginInputMode.MARGIN;

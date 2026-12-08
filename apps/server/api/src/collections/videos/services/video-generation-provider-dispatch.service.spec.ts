@@ -1,4 +1,5 @@
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
 import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/higgsfield-video-generation-provider.adapter';
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
@@ -40,7 +41,8 @@ describe('VideoGenerationProviderDispatchService', () => {
     new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
     new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
     new KieVideoGenerationProviderAdapter({ generateVideo: vi.fn() } as never),
-    new VoyagerVideoGenerationProviderAdapter({ runJob: vi.fn() } as never),
+    new FliqVideoGenerationProviderAdapter({ generateVideo: vi.fn() } as never),
+    new VoyagerVideoGenerationProviderAdapter({ submitJob: vi.fn() } as never),
   );
 
   const buildParams = (

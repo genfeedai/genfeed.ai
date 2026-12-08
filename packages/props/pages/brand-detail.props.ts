@@ -101,8 +101,10 @@ export interface BrandDetailSocialMediaCardProps {
   /**
    * `compact` — summary card + connect modal (sidebar / embed).
    * `page` — full accounts table + Connect account modal (brand Profile).
+   * `dialog` — the Connect account dialog alone, driven by
+   * `isConnectAccountModalOpen`; for a card that asks for one action.
    */
-  variant?: 'compact' | 'page';
+  variant?: 'compact' | 'dialog' | 'page';
 }
 
 export interface BrandDetailExternalLinksCardProps {

@@ -245,8 +245,9 @@ export const CURATED_MEDIA_MODELS = [
    */
   {
     category: ModelCategory.VIDEO,
-    cost: 100,
-    costPerUnit: 20,
+    // $0.0202 per second at 3.33x is 6.73, ceiled to 7 credits a second.
+    cost: 35,
+    costPerUnit: 7,
     costTier: CostTier.MEDIUM,
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.FAST,
@@ -918,6 +919,32 @@ export const CURATED_MEDIA_MODELS = [
     provider: ModelProvider.REPLICATE,
     providerConfig: { name: 'video-upscaler', owner: 'bytedance' },
     providerCostUsd: 0.05,
+  },
+  /**
+   * Topaz video upscaler — USD per output second at 1080p/30 (reviewed rates
+   * in the pricing package pick the band by target resolution and frame rate).
+   * The registry seed creates a model that is not curated switched off, so
+   * Topaz is listed here to stay active.
+   */
+  {
+    category: ModelCategory.VIDEO_UPSCALE,
+    // $0.0202 per second at 3.33x is 6.73, ceiled to 7 credits a second.
+    cost: 35,
+    costPerUnit: 7,
+    costTier: CostTier.MEDIUM,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.MEDIUM,
+    description:
+      'Topaz video upscaler — AI upscale to 720p, 1080p or 4K at up to 60fps.',
+    isDefault: false,
+    isHighlighted: false,
+    key: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+    label: 'Topaz Video Upscale',
+    minCost: 7,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.REPLICATE,
+    providerConfig: { name: 'video-upscale', owner: 'topazlabs' },
+    providerCostUsd: 0.0202,
   },
   /**
    * TRELLIS image-to-3D on Replicate. Builds a textured GLB from a photo plus

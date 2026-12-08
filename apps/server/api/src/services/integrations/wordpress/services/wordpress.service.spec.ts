@@ -581,4 +581,36 @@ describe('WordpressService', () => {
       );
     });
   });
+
+  describe('updatePost', () => {
+    it('posts the new title, content and the status to keep to the post URL', async () => {
+      httpService.post.mockReturnValue(of({ data: { ID: 42 } }) as never);
+
+      await service.updatePost('token', '12345', '42', {
+        content: '<p>New</p>',
+        status: 'publish',
+        title: 'New title',
+      });
+
+      expect(httpService.post).toHaveBeenCalledWith(
+        'https://public-api.wordpress.com/rest/v1.1/sites/12345/posts/42',
+        { content: '<p>New</p>', status: 'publish', title: 'New title' },
+        { headers: { Authorization: 'Bearer token' } },
+      );
+    });
+
+    it('rejects when WordPress refuses the edit', async () => {
+      httpService.post.mockReturnValue(
+        throwError(() => new Error('403')) as never,
+      );
+
+      await expect(
+        service.updatePost('token', '12345', '42', {
+          content: 'x',
+          status: 'publish',
+          title: 't',
+        }),
+      ).rejects.toThrow('403');
+    });
+  });
 });

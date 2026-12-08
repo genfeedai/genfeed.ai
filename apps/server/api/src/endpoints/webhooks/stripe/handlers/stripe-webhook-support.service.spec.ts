@@ -116,6 +116,41 @@ describe('StripeWebhookSupportService', () => {
     });
   });
 
+  describe('the $5 start', () => {
+    const starter = (
+      overrides: Partial<
+        Parameters<StripeWebhookSupportService['resolvePaidCheckoutCredits']>[0]
+      > = {},
+    ) => ({
+      amount_subtotal: 500,
+      currency: 'usd',
+      id: 'cs_starter',
+      metadata: { credits: '1000', offer: 'onboarding-starter' },
+      payment_status: 'paid',
+      ...overrides,
+    });
+
+    it('grants $10 of credits for $5 on the starter offer', () => {
+      expect(world().service.resolvePaidCheckoutCredits(starter())).toBe(1_000);
+    });
+
+    it('refuses the bonus on a $5 payment without the starter offer', () => {
+      expect(() =>
+        world().service.resolvePaidCheckoutCredits(
+          starter({ metadata: { credits: '1000' } }),
+        ),
+      ).toThrow(expect.objectContaining({ code: 'invalid_payload' }));
+    });
+
+    it('refuses the bonus when the starter offer paid another amount', () => {
+      expect(() =>
+        world().service.resolvePaidCheckoutCredits(
+          starter({ amount_subtotal: 400 }),
+        ),
+      ).toThrow(expect.objectContaining({ code: 'invalid_payload' }));
+    });
+  });
+
   describe('withCheckoutSessionProcessing', () => {
     it.each([
       [

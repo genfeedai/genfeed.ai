@@ -230,7 +230,7 @@ may request through the public endpoint. Privileged scopes (`admin`,
 those are minted server-side for managed and system keys only.
 
 Keys are created in organization settings, through the guided
-[Connect Genfeed](https://app.genfeed.ai/connectors) flow, with `gf keys create`, or
+[Connect Genfeed](https://app.genfeed.ai/agent?connectors=agents) flow, with `gf keys create`, or
 through the REST API.
 
 ### Owner settings on `/mcp` (decision, 2026-12-02)

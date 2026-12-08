@@ -7,12 +7,7 @@ vi.mock('./CreatorHeader', () => ({
   default: () => <header data-testid="header" />,
 }));
 vi.mock('./CreatorTabs', () => ({
-  default: ({ filter }: { filter?: React.ReactNode }) => (
-    <div>
-      <nav aria-label="Profile sections" />
-      {filter}
-    </div>
-  ),
+  default: () => <nav aria-label="Profile sections" />,
 }));
 
 const brand = {
@@ -58,7 +53,7 @@ describe('CreatorProfileLayout', () => {
   });
 
   it('adds the tabs under the header in a kind view', () => {
-    renderLayout({ active: 'posts' });
+    renderLayout({ active: 'images' });
 
     const header = screen.getByTestId('header');
     const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
@@ -66,17 +61,5 @@ describe('CreatorProfileLayout', () => {
     expect(header.compareDocumentPosition(tabs)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-  });
-
-  it('hands the filter to the tabs, not to the content below them', () => {
-    renderLayout({
-      active: 'posts',
-      filter: <button type="button">Filters</button>,
-    });
-
-    const tabs = screen.getByRole('navigation', { name: 'Profile sections' });
-    const filters = screen.getByRole('button', { name: 'Filters' });
-
-    expect(tabs.parentElement).toContainElement(filters);
   });
 });

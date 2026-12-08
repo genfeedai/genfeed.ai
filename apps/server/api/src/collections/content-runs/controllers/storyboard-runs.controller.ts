@@ -36,6 +36,10 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import {
   StoryboardRunSerializer,
   StoryboardRunSummarySerializer,
 } from '@genfeedai/serializers';
@@ -168,6 +172,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.quote)
   @Post(':runId/stills/quote')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   quoteStills(
@@ -179,6 +184,7 @@ export class StoryboardRunsController {
     return this.stills.quote(user.organizationId, brandId, runId, body);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':runId/stills')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async generateStills(
@@ -217,6 +223,7 @@ export class StoryboardRunsController {
   }
 
   /** Everything the long-form video still costs, before any spend (#8221). */
+  @RateLimit(RateLimitPresets.quote)
   @Post(':runId/long-form/estimate')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   estimateLongForm(
@@ -270,6 +277,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.quote)
   @Post(':runId/a-roll/quote')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   quoteARoll(
@@ -288,6 +296,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':runId/a-roll')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async renderARoll(
@@ -326,6 +335,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.quote)
   @Post(':runId/animatic/quote')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   quoteAnimatic(
@@ -344,6 +354,7 @@ export class StoryboardRunsController {
     );
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':runId/animatic')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async renderAnimatic(

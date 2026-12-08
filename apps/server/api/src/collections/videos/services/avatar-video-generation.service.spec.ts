@@ -2138,13 +2138,13 @@ describe('AvatarVideoGenerationService', () => {
         MODEL_KEYS.HEYGEN_AVATAR_V,
         { duration: 10, selectors: { avatar_type: 'digital_twin' } },
       );
-      // $0.12/s x 10 s is $1.20: $1.665 on the first $0.50 + $0.70 x 2.0 taper.
+      // $0.12/s x 10 s is $1.20, sold at 3.33x: $3.996.
       expect(h.creditsUtilsService.reserveCredits).toHaveBeenCalledWith(
-        expect.objectContaining({ amount: 307 }),
+        expect.objectContaining({ amount: 400 }),
       );
       expect(h.creditsUtilsService.bindReservationOutput).toHaveBeenCalledWith(
         expect.objectContaining({
-          amount: 307,
+          amount: 400,
           metadata: expect.objectContaining({
             avatarDurationQuote: expect.objectContaining({
               estimatedSeconds: 10,
@@ -2277,8 +2277,8 @@ describe('AvatarVideoGenerationService', () => {
         ),
       ).resolves.toEqual({
         billingMode: 'platform',
-        // $0.0805/s digital twin x 10 s is $0.805: $1.665 + $0.305 x 2.0 taper.
-        credits: 228,
+        // $0.0805/s digital twin x 10 s is $0.805, sold at 3.33x: $2.68065.
+        credits: 269,
         modelKey: MODEL_KEYS.HEYGEN_AVATAR_IV,
       });
     });
@@ -2294,8 +2294,8 @@ describe('AvatarVideoGenerationService', () => {
         ),
       ).resolves.toEqual({
         billingMode: 'platform',
-        // $0.0805/s digital twin x 10 s is $0.805: $1.665 + $0.305 x 2.0 taper.
-        credits: 228,
+        // $0.0805/s digital twin x 10 s is $0.805, sold at 3.33x: $2.68065.
+        credits: 269,
         estimatedSeconds: 10,
         modelKey: MODEL_KEYS.HEYGEN_AVATAR_IV,
       });

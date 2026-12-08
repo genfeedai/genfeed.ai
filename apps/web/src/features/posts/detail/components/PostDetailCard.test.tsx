@@ -1,5 +1,5 @@
-import { PageScope, Platform } from '@genfeedai/contracts';
-import type { IPost } from '@genfeedai/contracts/interfaces';
+import { IngredientCategory, PageScope, Platform } from '@genfeedai/contracts';
+import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
 import PostDetailCard from '@/features/posts/detail/components/PostDetailCard';
 import type { PostDetailCardProps } from '@/features/posts/props/post-detail-card.props';
@@ -35,7 +35,19 @@ vi.mock('@/features/posts/detail/components/PostDetailCardBody', () => ({
 }));
 
 vi.mock('@/features/posts/components/card-footer/PostCardFooter', () => ({
-  default: () => <div data-testid="card-footer" />,
+  default: ({
+    onGenerateIllustration,
+  }: {
+    onGenerateIllustration?: () => void;
+  }) => (
+    <div data-testid="card-footer">
+      {onGenerateIllustration ? (
+        <button onClick={onGenerateIllustration} type="button">
+          Generate illustration
+        </button>
+      ) : null}
+    </div>
+  ),
 }));
 
 function buildProps(
@@ -179,5 +191,35 @@ describe('PostDetailCard', () => {
     render(<PostDetailCard {...buildProps()} />);
 
     expect(screen.queryByTestId('card-footer')).not.toBeInTheDocument();
+  });
+
+  it('offers an illustration on a post without video', () => {
+    render(
+      <PostDetailCard {...buildProps({ onGenerateIllustration: vi.fn() })} />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Generate illustration' }),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the illustration on a post that carries a video', () => {
+    const video = {
+      category: IngredientCategory.VIDEO,
+      id: 'video-1',
+    } as IIngredient;
+
+    render(
+      <PostDetailCard
+        {...buildProps({
+          onGenerateIllustration: vi.fn(),
+          selectedMedia: [video],
+        })}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Generate illustration' }),
+    ).not.toBeInTheDocument();
   });
 });

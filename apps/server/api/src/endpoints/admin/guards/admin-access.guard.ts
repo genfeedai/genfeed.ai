@@ -6,6 +6,7 @@ import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operato
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
+import { markSecurityEvent } from '@libs/logger/wide-event/wide-event.security';
 import {
   type CanActivate,
   type ExecutionContext,
@@ -61,6 +62,7 @@ export class AdminAccessGuard implements CanActivate {
         `${this.context} refused an operator session that is no longer a platform operator`,
         { userId },
       );
+      markSecurityEvent('admin_access_refused');
       throw new ForbiddenException('Platform operator access required');
     }
 

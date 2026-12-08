@@ -15,6 +15,7 @@ import { UserEntity } from '@api/collections/users/entities/user.entity';
 import { UserSetupService } from '@api/collections/users/services/user-setup.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
+import { resolveOrganizationCheckoutCredits } from '@api/endpoints/webhooks/stripe/handlers/starter-checkout-credits.util';
 import { StripeAttributionTrackerService } from '@api/endpoints/webhooks/stripe/handlers/stripe-attribution-tracker.service';
 import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
 import { getEmailLogMetadata } from '@api/endpoints/webhooks/stripe/stripe-webhook.util';
@@ -207,8 +208,15 @@ export class StripeCheckoutWebhookHandler {
       session.id,
       'organization-payment',
       async () => {
-        const creditsToAdd =
-          this.supportService.resolvePaidCheckoutCredits(session);
+        const creditsToAdd = await resolveOrganizationCheckoutCredits(
+          {
+            logger: this.loggerService,
+            prisma: this.prisma,
+            support: this.supportService,
+          },
+          session,
+          subscription.organizationId,
+        );
 
         // Add credits using new credit system
         const didAddCredits = await this.supportService.addPurchasedCredits(

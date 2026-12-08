@@ -3,7 +3,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
-  isBrandOnlyConnectorsPath,
+  isBrandOnlyConnectorsHref,
   isPersonalSettingsPath,
   LIBRARY_ASSET_QUERY_KEY,
   parseScopedAppPath,
@@ -65,7 +65,6 @@ export function normalizeAgentAppHref(
       APP_ROUTE_PREFIXES.ANALYTICS,
       APP_ROUTE_PREFIXES.AUTOMATION,
       APP_ROUTE_PREFIXES.DISCOVERY,
-      APP_ROUTES.CONNECTORS.ROOT,
       ...STUDIO_APP_ROUTE_PREFIXES,
     ];
     if (
@@ -73,10 +72,9 @@ export function normalizeAgentAppHref(
       routeScope?.orgSlug &&
       scopedRoots.some((root) => root === `/${firstSegment}`)
     ) {
+      // Socials is one brand's accounts, so its link keeps the brand scope.
       const isOrganizationSurface =
-        firstSegment === 'agent' ||
-        (`/${firstSegment}` === APP_ROUTES.CONNECTORS.ROOT &&
-          !isBrandOnlyConnectorsPath(path));
+        firstSegment === 'agent' && !isBrandOnlyConnectorsHref(trimmed);
       return `${
         !isOrganizationSurface && routeScope.brandSlug
           ? createBrandAppRoute(routeScope.orgSlug, routeScope.brandSlug, path)

@@ -82,7 +82,6 @@ describe('workspace shell trusted registry', () => {
   });
 
   it.each([
-    ['/acme/~/connectors/api-keys', 'Connectors', 'Genfeed API keys'],
     ['/acme/~/automation', 'Automation', 'Overview'],
     ['/acme/moonrise/discovery/feed', 'Discovery', 'Feed'],
     ['/acme/moonrise/discovery/ads', 'Discovery', 'Ads'],
@@ -222,7 +221,6 @@ describe('workspace shell trusted registry', () => {
     ['/:orgSlug/:brandSlug/settings/agent/receipts', 'canvas'],
     ['/:orgSlug/:brandSlug/library/imported', 'canvas'],
     ['/:orgSlug/:brandSlug/library/references', 'canvas'],
-    ['/:orgSlug/:brandSlug/library/prompts', 'canvas'],
     ['/:orgSlug/:brandSlug/turbo', 'canvas'],
     ['/:orgSlug/:brandSlug/clipper', 'canvas'],
     ['/:orgSlug/:brandSlug/settings/publishing', 'canvas'],
@@ -365,7 +363,6 @@ describe('workspace shell trusted registry', () => {
       '/acme/moonrise/settings/publishing',
       '/acme/moonrise/settings/usage',
       '/acme/moonrise/settings/profile',
-      '/acme/~/connectors/api-keys',
       '/acme/~/settings/usage',
       '/acme/~/settings/subscription',
       '/admin/overview',
@@ -481,25 +478,16 @@ describe('workspace shell trusted registry', () => {
     });
   });
 
-  it('registers every Connectors section explicitly', () => {
-    expect(
-      resolveWorkspaceShellRoute('/acme/moonrise/connectors/channels'),
-    ).toBeNull();
+  it('has no Connectors pages: Connectors is a modal over the conversation', () => {
     expect(
       resolveWorkspaceShellRoute('/acme/moonrise/connectors/webhooks'),
-    ).toMatchObject({
-      accessPolicy: 'brand-member',
-      breadcrumb: { leafLabel: 'Webhooks', rootLabel: 'Connectors' },
-      canonicalUrl: '/:orgSlug/:brandSlug/connectors/webhooks',
-      scope: 'brand',
-      surfaceKey: 'connectors',
-    });
+    ).toBeNull();
     expect(
       resolveWorkspaceShellRoute('/acme/~/connectors/providers'),
-    ).toMatchObject({
-      breadcrumb: { leafLabel: 'Provider keys', rootLabel: 'Connectors' },
-      surfaceKey: 'connectors',
-    });
+    ).toBeNull();
+  });
+
+  it('registers the social account connect page', () => {
     expect(resolveWorkspaceShellRoute('/acme/~/connect/social')).toMatchObject({
       accessPolicy: 'organization-member',
       canonicalUrl: '/:orgSlug/~/connect/social',
@@ -510,10 +498,6 @@ describe('workspace shell trusted registry', () => {
   });
 
   it('does not treat reserved application prefixes as scoped routes', () => {
-    expect(resolveWorkspaceShellRoute('/connectors/~/overview')).toBeNull();
-    expect(
-      resolveWorkspaceShellRoute('/connectors/example/publishing'),
-    ).toBeNull();
     expect(resolveWorkspaceShellRoute('/settings/~/overview')).toBeNull();
     expect(
       resolveWorkspaceShellRoute('/settings/example/publishing'),

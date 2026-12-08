@@ -21,6 +21,10 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type {
   JsonApiCollectionResponse,
@@ -181,6 +185,7 @@ export class ScheduledConversationsController {
     return serializeSingle(request, ScheduledConversationSerializer, data);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':id/run-now')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @ApiOperation({

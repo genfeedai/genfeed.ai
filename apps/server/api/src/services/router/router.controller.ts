@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -8,6 +9,10 @@ import { EstimateGenerationCreditsDto } from '@api/services/router/dto/estimate-
 import { SelectModelDto } from '@api/services/router/dto/select-model.dto';
 import { ModelRecommendation } from '@api/services/router/interfaces/router.interfaces';
 import { RouterService } from '@api/services/router/router.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type { AgentGenerationQuote } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -30,6 +35,7 @@ export class RouterController {
     private readonly estimateService: AgentGenerationEstimateService,
   ) {}
 
+  @AnyMemberWrite()
   @Post('select-model')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
@@ -127,6 +133,8 @@ export class RouterController {
     return recommendation;
   }
 
+  @AnyMemberWrite()
+  @RateLimit(RateLimitPresets.quote)
   @Post('estimate-generation-credits')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({

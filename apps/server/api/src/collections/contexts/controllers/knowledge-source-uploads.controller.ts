@@ -14,6 +14,10 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope, KnowledgeSourceKind } from '@genfeedai/contracts';
 import { KnowledgeSourceSerializer } from '@genfeedai/serializers';
 import {
@@ -51,6 +55,7 @@ export class KnowledgeSourceUploadsController {
    * server-side and captured as a TEXT source, so uploads need no object
    * storage and start the same ingestion workflow as pasted text.
    */
+  @RateLimit(RateLimitPresets.upload)
   @Post('files')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiConsumes('multipart/form-data')

@@ -69,6 +69,21 @@ describe('PostDetailCardBody', () => {
     expect(props.onDescriptionChange).not.toHaveBeenCalled();
   });
 
+  it('feeds the editor back exactly what it wrote, so typing keeps the caret', () => {
+    // The editor writes `<br>` and link attributes the sanitizer would
+    // rewrite; a rewritten value resets the document after every keystroke.
+    const editorHtml =
+      '<p>One<br>Two <a target="_blank" rel="noopener noreferrer nofollow" href="https://genfeed.ai">link</a></p>';
+    render(
+      <PostDetailCardBody {...buildProps({ descriptionValue: editorHtml })} />,
+    );
+
+    expect(screen.getByTestId('rich-text-editor')).toHaveAttribute(
+      'data-value',
+      editorHtml,
+    );
+  });
+
   it('counts X characters from the plain text, not the markup', () => {
     const plainLength = calculateTweetLength(stripHtmlToPlainText(storedHtml));
     render(<PostDetailCardBody {...buildProps()} />);

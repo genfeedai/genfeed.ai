@@ -4,6 +4,7 @@ import { StreakCalendarQueryDto } from '@api/collections/streaks/dto/streak-cale
 import { StreaksService } from '@api/collections/streaks/services/streaks.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -20,6 +21,7 @@ import {
   Req,
 } from '@nestjs/common';
 
+@AnyMemberWrite()
 @AutoSwagger()
 @Controller('organizations/:organizationId/streaks')
 export class StreaksController {

@@ -68,6 +68,9 @@
     "needsYou": {
       "failedAction": "Veröffentlichung wiederholen",
       "failedDescription": "Die Veröffentlichung dieses Beitrags ist fehlgeschlagen.",
+      "failedTargetDescription": "Die Veröffentlichung auf {platform} ist fehlgeschlagen.",
+      "heldAction": "Freigeben und planen",
+      "heldDescription": "Zur Prüfung angehalten, bevor es veröffentlicht werden kann.",
       "overdueAction": "Jetzt veröffentlichen",
       "overdueDescription": "Die geplante Zeit ist verstrichen.",
       "pendingReviewAction": "Prüfen",
@@ -144,6 +147,16 @@
       "title": "Titel",
       "enterPostTitle": "Titel des Beitrags eingeben",
       "viewsCount": "{count, plural, one {# Aufruf} other {# Aufrufe}}"
+    },
+    "platformEdit": {
+      "ariaLabel": "Im Netzwerk bearbeiten",
+      "title": "Auf {platform} bearbeiten",
+      "hint": "Die Änderung geht zuerst ans Netzwerk. Genfeed übernimmt denselben Text, sobald das Netzwerk sie akzeptiert.",
+      "edit": "Beitrag bearbeiten",
+      "titleLabel": "Titel",
+      "textLabel": "Beitragstext",
+      "save": "Auf {platform} aktualisieren",
+      "cancel": "Abbrechen"
     }
   },
   "list": {

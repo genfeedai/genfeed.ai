@@ -6,6 +6,15 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { SCROLL_FOCUS_SURFACE_CLASS } from '@ui/styles/scroll-focus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const routerPush = vi.fn();
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => '/test-org/~/agent',
+  useRouter: () => ({ push: routerPush }),
+  useSearchParams: () => new URLSearchParams('view=full'),
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     href: (path: string) => `/test-org/~${path}`,
@@ -780,7 +789,7 @@ describe('AgentChatMessage', () => {
               {
                 ctas: [
                   {
-                    href: '/connectors/api-keys?returnTo=/agent',
+                    href: '/agent?connect-account=1',
                     label: 'Open integrations',
                   },
                 ],
@@ -791,7 +800,7 @@ describe('AgentChatMessage', () => {
               {
                 ctas: [
                   {
-                    href: '/connectors/api-keys?returnTo=/agent',
+                    href: '/agent?connect-account=1',
                     label: 'Open integrations',
                   },
                 ],
@@ -802,7 +811,7 @@ describe('AgentChatMessage', () => {
               {
                 ctas: [
                   {
-                    href: '/connectors/api-keys?returnTo=/agent',
+                    href: '/agent?connect-account=1',
                     label: 'Open integrations',
                   },
                 ],
@@ -817,11 +826,14 @@ describe('AgentChatMessage', () => {
     );
 
     expect(screen.getAllByText('Choose an integration')).toHaveLength(1);
-    expect(
-      screen.getByRole('link', { name: 'Open integrations' }),
-    ).toHaveAttribute(
-      'href',
-      '/test-org/~/connectors/api-keys?returnTo=/agent',
+    // The card asks for one action, so it opens the Connect account dialog
+    // over the conversation: same page, same query, one added parameter, and
+    // never the Connectors modal.
+    fireEvent.click(screen.getByRole('button', { name: 'Open integrations' }));
+    expect(routerPush).toHaveBeenCalledTimes(1);
+    expect(routerPush).toHaveBeenCalledWith(
+      '/test-org/~/agent?view=full&connect-account=1',
+      { scroll: false },
     );
     expect(screen.queryByText('Unknown')).toBeNull();
   });

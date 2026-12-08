@@ -5,8 +5,6 @@ import {
   AVATAR_CREDIT_COSTS,
   applyMargin,
   avatarClipCreditRange,
-  BASE_MARGIN_PERCENT,
-  BASE_PROVIDER_COST_FRACTION,
   CREDIT_VALUE_DOLLARS,
   creditPackPrice,
   creditPackTotalCredits,
@@ -19,7 +17,6 @@ import {
   formatPlanPriceLabel,
   formatPrice,
   formatTierLabel,
-  GENERATION_MARGIN_TAPER_MULTIPLIER,
   getEnterprisePlan,
   getLaunchPrice,
   getLaunchPriceTerm,
@@ -32,11 +29,14 @@ import {
   INTERNAL_CREDIT_COSTS,
   type LaunchPromotionProps,
   MAX_MARGIN_MULTIPLIER,
+  ONBOARDING_STARTER_OFFER,
+  ONBOARDING_STARTER_PACK,
   PAYG_CREDIT_PACKS,
   PAYG_CREDITS_PER_USD,
   PLAN_COPY,
   PLAN_LABELS,
   PRO_LAUNCH_PROMOTION,
+  resolvePaygCreditPack,
   SUBSCRIPTION_PRICE_CONTRACTS,
   setRuntimeMarginMultiplier,
   TIER_INCLUDED_MONTHLY_CREDITS,
@@ -97,15 +97,17 @@ describe('plan price formatting', () => {
   });
 
   it('formats included credits per tier', () => {
-    expect(formatPlanIncludedCredits('pro')).toBe('2,200 credits');
-    expect(formatPlanIncludedCredits('scale')).toBe('31,500 credits');
+    expect(formatPlanIncludedCredits('pro')).toBe('4,900 credits');
+    expect(formatPlanIncludedCredits('scale')).toBe('70,000 credits');
     expect(formatPlanIncludedCredits('payg')).toBe('');
     expect(formatPlanIncludedCredits('enterprise')).toBe('');
   });
 
   it('builds PLAN_COPY tokens from the same sources', () => {
     expect(PLAN_COPY.scale).toEqual({
-      includedCredits: '31,500 credits',
+      creditRateAdvantage: '~29%',
+      includedCredits: '70,000 credits',
+      includedCreditsValue: '$700',
       monthlyPrice: '$499/month',
       name: 'Scale',
       nameWithPrice: 'Scale ($499/month)',
@@ -114,27 +116,46 @@ describe('plan price formatting', () => {
     expect(PLAN_COPY.enterprise.nameWithPrice).toBe('Enterprise (custom)');
   });
 
-  // The plan keeps its margin when the grant is fully spent: the credits cost
-  // `grant × $0.01 ÷ multiplier` in provider fees against the monthly price.
-  it.each([
-    { margin: 0.7, tier: 'pro' },
-    { margin: 0.58, tier: 'scale' },
-  ] as const)(
-    'holds about $margin plan margin on $tier when the grant is spent',
-    ({ margin, tier }) => {
-      const { includedCredits, price } = getPlanByTier(tier);
-      const providerCost =
-        Number(includedCredits) *
-        CREDIT_VALUE_DOLLARS *
-        BASE_PROVIDER_COST_FRACTION;
+  it('leaves derived credit-rate copy empty for tiers without a priced grant', () => {
+    expect(PLAN_COPY.payg.creditRateAdvantage).toBe('');
+    expect(PLAN_COPY.payg.includedCreditsValue).toBe('');
+    expect(PLAN_COPY.enterprise.creditRateAdvantage).toBe('');
+    expect(PLAN_COPY.enterprise.includedCreditsValue).toBe('');
+  });
 
-      expect(1 - providerCost / Number(price)).toBeCloseTo(margin, 1);
+  // Pro and Creator are priced at the PAYG rate (no bonus); only Scale
+  // carries a credit bonus over it.
+  it.each([
+    { bonus: 0, tier: 'creator' },
+    { bonus: 0, tier: 'pro' },
+    { bonus: 0.4, tier: 'scale' },
+  ] as const)(
+    'prices $tier at a $bonus credit bonus over the PAYG rate',
+    ({ bonus, tier }) => {
+      const { includedCredits, price } = getPlanByTier(tier);
+      const actualBonus =
+        (Number(includedCredits) * CREDIT_VALUE_DOLLARS) / Number(price) - 1;
+
+      expect(actualBonus).toBeCloseTo(bonus, 1);
+    },
+  );
+
+  // The grants are one cent a credit or better and never move with the
+  // generation multiplier: a lower margin changes what an output costs in
+  // credits, not what a plan gives.
+  it.each(['creator', 'pro', 'scale'] as const)(
+    'gives at least a cent a credit on %s',
+    (tier) => {
+      const { includedCredits, price } = getPlanByTier(tier);
+
+      expect(
+        Number(includedCredits) * CREDIT_VALUE_DOLLARS,
+      ).toBeGreaterThanOrEqual(Number(price));
     },
   );
 
   it('sells generation at 1.5x provider cost, a 33% margin', () => {
     expect(DEFAULT_GENERATION_MARGIN_MULTIPLIER).toBe(1.5);
-    expect(BASE_MARGIN_PERCENT).toBe(33);
   });
 
   it.each([
@@ -216,31 +237,18 @@ describe('applyMargin and runtime margin multiplier (generation)', () => {
     expect(applyMargin(0.04)).toBe(6);
   });
 
-  it('applies the 1.5× multiplier to every dollar of cost, taper included', () => {
+  it('applies the multiplier to every dollar of cost', () => {
     expect(applyMargin(0.4)).toBe(60);
     expect(applyMargin(0.7)).toBe(105);
     expect(applyMargin(3.2)).toBe(480);
   });
 
-  it('tapers an operator multiplier above 2× on the cost above the $0.50 knee', () => {
-    // $0.50 sits on the knee, so it still carries the full 3.33×.
+  it('applies an operator multiplier above 2× to the whole cost, with no taper', () => {
     expect(applyMargin(0.5, 3.33)).toBe(167);
-    // $0.40 x 3.33 = $1.332 for a premium second of Veo with audio.
     expect(applyMargin(0.4, 3.33)).toBe(134);
-    // $3.20 clip: $1.665 on the first $0.50 + $2.70 x 2.0 = $7.065.
-    expect(applyMargin(3.2, 3.33)).toBe(707);
-    // Exact decimal split: $0.70 -> $1.665 + $0.20 x 2.0 = $2.065, no float drift.
-    expect(applyMargin(0.7, 3.33)).toBe(207);
-  });
-
-  it('never lets the taper raise a multiplier below the taper multiplier', () => {
-    expect(applyMargin(3.2, 1.5)).toBe(480);
-    expect(applyMargin(3.2, GENERATION_MARGIN_TAPER_MULTIPLIER)).toBe(640);
-  });
-
-  it('keeps a premium clip at roughly 55% margin under a 3.33× operator multiplier', () => {
-    const sellUsd = applyMargin(3.2, 3.33) * CREDIT_VALUE_DOLLARS;
-    expect(1 - 3.2 / sellUsd).toBeCloseTo(0.55, 1);
+    // $3.20 x 3.33 = $10.656, exact decimal math, no float drift.
+    expect(applyMargin(3.2, 3.33)).toBe(1066);
+    expect(applyMargin(0.7, 3.33)).toBe(234);
   });
 
   it('scales by an explicit margin multiplier', () => {
@@ -323,6 +331,15 @@ describe('credit packs', () => {
       expect(PAYG_CREDIT_PACKS).toContain(pack);
     }
   });
+  it('sells the $5 start only with its offer and its exact amount', () => {
+    expect(resolvePaygCreditPack(500, ONBOARDING_STARTER_OFFER)).toBe(
+      ONBOARDING_STARTER_PACK,
+    );
+    expect(resolvePaygCreditPack(500)).toBeUndefined();
+    expect(resolvePaygCreditPack(1_000, ONBOARDING_STARTER_OFFER)).toBe(
+      PAYG_CREDIT_PACKS.find((pack) => pack.credits === 1_000),
+    );
+  });
 });
 
 describe('creditsToOutputEstimate', () => {
@@ -347,19 +364,19 @@ describe('pricing constants', () => {
   it('publishes Stripe contracts by tier rather than product display name', () => {
     expect(SUBSCRIPTION_PRICE_CONTRACTS.creator).toEqual({
       currency: 'usd',
-      includedMonthlyCredits: 850,
+      includedMonthlyCredits: 1_900,
       interval: 'month',
       unitAmount: 1_900,
     });
     expect(SUBSCRIPTION_PRICE_CONTRACTS.pro).toEqual({
       currency: 'usd',
-      includedMonthlyCredits: 2_200,
+      includedMonthlyCredits: 4_900,
       interval: 'month',
       unitAmount: 4_900,
     });
     expect(SUBSCRIPTION_PRICE_CONTRACTS.scale).toEqual({
       currency: 'usd',
-      includedMonthlyCredits: 31_500,
+      includedMonthlyCredits: 70_000,
       interval: 'month',
       unitAmount: 49_900,
     });
@@ -471,11 +488,11 @@ describe('website plan catalogue', () => {
     );
   });
 
-  it('sells Creator at $19 with 850 credits, no BYOK and no brand model training', () => {
+  it('sells Creator at $19 with 1,900 credits, no BYOK and no brand model training', () => {
     const creator = getPlanByTier('creator');
 
     expect(creator.price).toBe(19);
-    expect(creator.includedCredits).toBe(850);
+    expect(creator.includedCredits).toBe(1_900);
     expect(creator.includedCredits).toBe(TIER_INCLUDED_MONTHLY_CREDITS.creator);
     expect(creator.features).toContain(
       '2 trend scans and 2 competitor ad scans a day',
@@ -500,7 +517,7 @@ describe('website plan catalogue', () => {
     const scale = getScalePlan();
 
     expect(scale.interval).toBe('month');
-    expect(scale.includedCredits).toBe(31_500);
+    expect(scale.includedCredits).toBe(70_000);
     expect(scale.includedCredits).toBe(TIER_INCLUDED_MONTHLY_CREDITS.scale);
     expect(scale.features).toContain('Unlimited seats and client workspaces');
     expect(scale.features).toContain('Brand model training');

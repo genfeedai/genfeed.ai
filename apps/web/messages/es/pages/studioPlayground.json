@@ -362,5 +362,35 @@
   },
   "audioReference": "Referencia de audio",
   "audioReferenceUnsupported": "Elige un modelo con referencia de audio, adjunta como máximo tres clips de audio e incluye una imagen o un vídeo.",
-  "referenceMentionNotice": "Adjuntos pero no mencionados: {tokens}. Se incluirán igualmente."
+  "referenceMentionNotice": "Adjuntos pero no mencionados: {tokens}. Se incluirán igualmente.",
+  "promptGallery": {
+    "back": "Todos los prompts",
+    "clearFilters": "Quitar filtros",
+    "copied": "Copiado",
+    "copy": "Copiar prompt",
+    "detailsFor": "Detalles de {title}",
+    "empty": "Ningún prompt coincide con estos filtros.",
+    "exampleAlt": "Ejemplo de {title}",
+    "filters": {
+      "anything": "Cualquiera",
+      "makes": "Genera"
+    },
+    "kind": {
+      "image": "Prompt de imagen",
+      "imageEdit": "Prompt de edición de imagen",
+      "prompt": "Prompt",
+      "video": "Prompt de vídeo"
+    },
+    "makes": {
+      "image": "Imagen",
+      "imageEdit": "Edición de imagen",
+      "video": "Vídeo"
+    },
+    "prompt": "Prompt",
+    "searchLabel": "Buscar prompts",
+    "searchPlaceholder": "Buscar",
+    "title": "Galería de prompts",
+    "use": "Usar",
+    "useInPromptBar": "Usar en la barra de prompts"
+  }
 }

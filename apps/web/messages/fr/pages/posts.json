@@ -68,6 +68,9 @@
     "needsYou": {
       "failedAction": "Relancer la publication",
       "failedDescription": "La publication de ce contenu a échoué.",
+      "failedTargetDescription": "La publication sur {platform} a échoué.",
+      "heldAction": "Approuver et programmer",
+      "heldDescription": "Retenu pour relecture avant de pouvoir être publié.",
       "overdueAction": "Publier maintenant",
       "overdueDescription": "L’heure planifiée est passée.",
       "pendingReviewAction": "Relire",
@@ -144,6 +147,16 @@
       "title": "Titre",
       "enterPostTitle": "Saisissez le titre de la publication",
       "viewsCount": "{count, plural, one {# vue} other {# vues}}"
+    },
+    "platformEdit": {
+      "ariaLabel": "Modifier sur le réseau",
+      "title": "Modifier sur {platform}",
+      "hint": "La modification part d'abord vers le réseau. Genfeed garde le même texte une fois que le réseau l'a accepté.",
+      "edit": "Modifier la publication",
+      "titleLabel": "Titre",
+      "textLabel": "Texte de la publication",
+      "save": "Mettre à jour sur {platform}",
+      "cancel": "Annuler"
     }
   },
   "list": {

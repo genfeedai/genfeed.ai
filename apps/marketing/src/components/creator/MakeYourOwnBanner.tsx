@@ -8,7 +8,7 @@ import { normalizeSignupReferralCode } from '@genfeedai/helpers';
 import type { MakeYourOwnBannerProps } from '@props/content/creator.props';
 import Card from '@ui/card/Card';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
-import { getProfileSignupHref } from '@web-components/profile/ProfileSignupCta';
+import { getProfileSignupHref } from '@web-components/profile/profile-signup-href';
 import { ArrowRight } from 'lucide-react';
 
 /**

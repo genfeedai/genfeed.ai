@@ -24,6 +24,7 @@ describe('GhostService', () => {
   let httpService: {
     get: ReturnType<typeof vi.fn>;
     post: ReturnType<typeof vi.fn>;
+    put: ReturnType<typeof vi.fn>;
   };
   let credentialsService: {
     findOne: ReturnType<typeof vi.fn>;
@@ -40,7 +41,7 @@ describe('GhostService', () => {
   const brandId = 'test-object-id';
 
   beforeEach(async () => {
-    httpService = { get: vi.fn(), post: vi.fn() };
+    httpService = { get: vi.fn(), post: vi.fn(), put: vi.fn() };
     credentialsService = {
       findOne: vi.fn(),
       // Multi-account resolution routes through `resolveBrandAccount`; the double
@@ -100,6 +101,73 @@ describe('GhostService', () => {
       expect(() => service.generateToken('id:')).toThrow(
         'Invalid Ghost Admin API key format',
       );
+    });
+  });
+
+  describe('updatePost', () => {
+    const ghostUrl = 'https://myblog.ghost.io';
+    const apiKey = 'keyid:keysecret0123456789abcdef';
+
+    it('reads the post, then sends its updated_at back with the new title and HTML', async () => {
+      httpService.get.mockReturnValue(
+        of(
+          axiosResponse({
+            posts: [{ id: 'p1', updated_at: '2026-12-01T10:00:00.000Z' }],
+          }),
+        ),
+      );
+      httpService.put.mockReturnValue(
+        of(axiosResponse({ posts: [{ id: 'p1' }] })),
+      );
+
+      await service.updatePost(ghostUrl, apiKey, 'p1', {
+        html: '<p>New</p>',
+        title: 'New title',
+      });
+
+      expect(httpService.get.mock.calls[0][0]).toBe(
+        'https://myblog.ghost.io/ghost/api/admin/posts/p1/',
+      );
+      const [url, body, config] = httpService.put.mock.calls[0];
+      expect(url).toBe('https://myblog.ghost.io/ghost/api/admin/posts/p1/');
+      expect(body).toEqual({
+        posts: [
+          {
+            html: '<p>New</p>',
+            title: 'New title',
+            updated_at: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+      });
+      expect(config.params).toEqual({ source: 'html' });
+    });
+
+    it('throws without writing when the post cannot be read', async () => {
+      httpService.get.mockReturnValue(of(axiosResponse({ posts: [] })));
+
+      await expect(
+        service.updatePost(ghostUrl, apiKey, 'p1', {
+          html: '<p>New</p>',
+          title: 'T',
+        }),
+      ).rejects.toThrow('Ghost returned no post to edit');
+      expect(httpService.put).not.toHaveBeenCalled();
+    });
+
+    it('throws when Ghost refuses the edit, such as on an updated_at collision', async () => {
+      httpService.get.mockReturnValue(
+        of(axiosResponse({ posts: [{ id: 'p1', updated_at: 'x' }] })),
+      );
+      httpService.put.mockReturnValue(
+        throwError(() => new Error('Request failed with status code 409')),
+      );
+
+      await expect(
+        service.updatePost(ghostUrl, apiKey, 'p1', {
+          html: '<p>New</p>',
+          title: 'T',
+        }),
+      ).rejects.toThrow('409');
     });
   });
 

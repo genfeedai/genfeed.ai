@@ -25,6 +25,17 @@ vi.mock('@/features/posts/hooks/use-post-detail/use-post-detail', () => ({
   usePostDetail: () => mocks.hookData,
 }));
 
+vi.mock(
+  '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets',
+  () => ({
+    usePostDetailFailedTargets: () => ({
+      failedTargets: [],
+      retryingTargetId: null,
+      retryTarget: vi.fn(),
+    }),
+  }),
+);
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/main${path}` }),
 }));
@@ -127,6 +138,7 @@ function createHookData(
     handleContentSave: vi.fn(),
     handleDeleteChild: vi.fn(),
     handleDeletePost: vi.fn(),
+    handleEditOnPlatform: vi.fn(),
     handleDragEnd: vi.fn(),
     handleDragStart: vi.fn(),
     handleDrop: vi.fn(),
@@ -135,6 +147,7 @@ function createHookData(
     handlePerTweetEnhance: vi.fn(),
     handleQuickAction: vi.fn(),
     handleScheduleSave: vi.fn(),
+    handleApproveHeld: vi.fn(),
     handlePublishNow: vi.fn(),
     handlePublishViaTikTokApp: vi.fn(),
     handleRetryPublish: vi.fn(),

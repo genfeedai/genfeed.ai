@@ -30,6 +30,10 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
@@ -305,6 +309,7 @@ export class EditorProjectsController {
     return serializeSingle(request, EditorProjectSerializer, data);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':id/render')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

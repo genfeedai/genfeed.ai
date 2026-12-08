@@ -13,6 +13,10 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { API_KEY_MEDIA_WRITE_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import {
   IngredientSerializer,
@@ -38,6 +42,7 @@ export class PresignedUploadController {
     private readonly presignedUploadService: PresignedUploadService,
   ) {}
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('upload/presigned')
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -54,6 +59,7 @@ export class PresignedUploadController {
     return serializeSingle(request, PresignedUploadSerializer, result);
   }
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('upload/confirm/:id')
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

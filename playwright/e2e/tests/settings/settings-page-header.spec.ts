@@ -1,4 +1,7 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import type { Locator } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
@@ -30,9 +33,13 @@ test.describe('Settings page header', () => {
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
-    await settingsPage.open(brandPath(APP_ROUTES.CONNECTORS.SOCIALS));
+    await settingsPage.open(brandPath(getConnectorsLandingPath('socials')));
 
-    const header = authenticatedPage.getByTestId('page-header');
+    // Socials opens in the Connectors modal, over the conversation's own
+    // page header, so scope to the modal's header.
+    const header = authenticatedPage
+      .getByTestId('connectors-modal')
+      .getByTestId('page-header');
     const title = header.getByTestId('page-header-title');
     const button = header
       .getByTestId('page-header-primary')

@@ -28,6 +28,8 @@ export interface IOnboardingScanResult {
 }
 
 export interface IOnboardingFirstDraft {
+  /** Instagram: the hashtags, saved as the post's first comment. */
+  firstComment?: string;
   isProvisional: boolean;
   platform: OnboardingDraftPlatform;
   postId: string;

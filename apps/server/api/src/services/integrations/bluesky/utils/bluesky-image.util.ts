@@ -1,5 +1,5 @@
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { traced } from '@libs/tracing/traced';
-import sharp from 'sharp';
 
 /** Bluesky rejects an image blob larger than this (app.bsky.embed.images). */
 export const BLUESKY_MAX_IMAGE_BYTES = 1_000_000;
@@ -30,7 +30,7 @@ export const prepareBlueskyImage = traced(
     input: Buffer,
     declaredType: string,
   ): Promise<PreparedBlueskyImage> => {
-    const metadata = await sharp(input).metadata();
+    const metadata = await safeSharp(input).metadata();
     if (!metadata.width || !metadata.height) {
       throw new Error('Bluesky image has no readable dimensions');
     }
@@ -50,7 +50,7 @@ export const prepareBlueskyImage = traced(
 
     for (const edge of LONGEST_EDGES) {
       for (const quality of JPEG_QUALITIES) {
-        const { data, info } = await sharp(input)
+        const { data, info } = await safeSharp(input)
           .rotate()
           .resize({
             fit: 'inside',

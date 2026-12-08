@@ -1,17 +1,16 @@
 'use client';
-import OnboardingProgress from '@app/(onboarding)/onboarding/components/onboarding-progress';
+import { usePlanChoice } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   ONBOARDING_DRAFT_PLATFORMS,
 } from '@genfeedai/contracts/constants';
-import type {
-  ConnectGenfeedClient,
-  OnboardingDraftPlatform,
-} from '@genfeedai/contracts/interfaces';
+import type { OnboardingDraftPlatform } from '@genfeedai/contracts/interfaces';
 import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
+import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
+import Masonry from '@ui/display/masonry/Masonry';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -25,18 +24,20 @@ import {
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { Stepper } from '@ui/primitives/stepper';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
-import DesktopSidebar from '@/components/layouts/app/DesktopSidebar';
-import AgentStep from './agent-step';
+import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
+import ActivateStep from './activate-step';
 import ChannelsStep from './channels-step';
-import ConnectPlatforms from './connect-platforms';
+import ConnectLink from './connect-link';
 import ContextForm from './context-form';
+import DesktopStep from './desktop-step';
 import DraftCard from './draft-card';
 import MissingDraftCard from './missing-draft-card';
-import PromptStep from './prompt-step';
+import StepHeader from './step-header';
 import UnderstoodLine from './understood-line';
 import { useFirstDrafts } from './use-first-drafts';
 
@@ -47,414 +48,461 @@ const GALLERY_ORDER: readonly OnboardingDraftPlatform[] = [
   'linkedin',
 ];
 
+const ACTIVATE_RETURN = `${APP_ROUTES.ONBOARDING.BRAND}?step=activate`;
+
 export default function FirstDraftsOnboarding() {
   const t = useTranslations('pages.onboarding.firstDrafts');
   const state = useFirstDrafts();
   const { brandId, selectedBrand } = useBrand();
   const logoUrl = useThemeLogo();
+  const plans = usePlanChoice();
   const [skipOpen, setSkipOpen] = useState(false);
-  const [agentClient, setAgentClient] =
-    useState<ConnectGenfeedClient>('claude-code');
+  const [planChoice, setPlanChoice] = useState<PlanChoice>('starter');
+  const [isStartingCheckout, setIsStartingCheckout] = useState(false);
+  const [checkoutFailed, setCheckoutFailed] = useState(false);
+  const [connectedCount, setConnectedCount] = useState(0);
   const mainRef = useRef<HTMLElement>(null);
-  const step =
-    state.phase === 'prompt'
-      ? 3
-      : state.phase === 'channels'
-        ? 2
-        : state.phase === 'agent'
-          ? 1
-          : 0;
-  const labels = [
-    t('steps.output'),
-    t('steps.agent'),
-    t('steps.channels'),
-    t('steps.prompt'),
-  ];
+  const labels = state.stepIds.map((id) => t(`steps.${id}`));
   const loading = !state.isReady || state.isRestoring;
   const result = state.result;
+  const phase = state.phase;
+  const isPaid = state.checkout === 'success';
+  const selectedPlan =
+    plans.options.find((option) => option.value === planChoice) ??
+    plans.options[0];
+  const isLastStep = state.stepIndex === state.stepIds.length - 1;
+  const canSkipStep =
+    (phase === 'activate' && !isPaid) ||
+    (phase === 'channels' && connectedCount === 0 && !isLastStep);
   const canContinue =
     Boolean(result) &&
-    (state.phase === 'url' ||
-      state.phase === 'review' ||
-      state.phase === 'agent' ||
-      state.phase === 'channels' ||
-      state.phase === 'prompt');
-  const canSkipStep = state.phase === 'agent' || state.phase === 'channels';
+    (phase === 'review' ||
+      (phase === 'activate' && isPaid) ||
+      (phase === 'channels' && (connectedCount > 0 || isLastStep)) ||
+      phase === 'desktop');
+  const hasActionBar =
+    !loading && phase !== 'url' && phase !== 'working' && phase !== 'context';
+  const contentWidth =
+    phase === 'review' || phase === 'desktop'
+      ? 'max-w-5xl'
+      : phase === 'channels'
+        ? 'max-w-3xl'
+        : 'max-w-2xl';
   const brandName =
     state.scan?.summary?.name || selectedBrand?.label || t('brandFallback');
+  const campaignImageUrls = [
+    ...(result?.imageUrl ? [result.imageUrl] : []),
+    ...(result?.campaignImages ?? []).flatMap((image) =>
+      image.url ? [image.url] : [],
+    ),
+  ];
+  const scrollTop = () => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  };
 
+  const startCheckout = async () => {
+    setIsStartingCheckout(true);
+    try {
+      await plans.startCheckout(planChoice, {
+        cancelUrl: `${window.location.origin}${ACTIVATE_RETURN}&checkout=cancelled`,
+        successUrl: `${window.location.origin}${ACTIVATE_RETURN}&checkout=success`,
+      });
+    } catch (caught) {
+      logger.error('Failed to start checkout in onboarding', caught);
+      setIsStartingCheckout(false);
+      setCheckoutFailed(true);
+    }
+  };
   return (
-    <div className="h-dvh overflow-hidden bg-gray-100 [--desktop-sidebar-width:220px]">
-      <header className="flex h-12 items-center gap-3 px-6">
-        {logoUrl && (
-          <Image
-            src={logoUrl}
-            alt={t('appName')}
-            width={22}
-            height={22}
-            className="dark:invert"
-          />
-        )}
-        <span className="text-xs font-semibold">{t('appName')}</span>
-        <span className="ml-auto text-xs text-muted-foreground">
-          {labels[step]}
-        </span>
-      </header>
-      <div className="flex h-[calc(100dvh-3.5rem)] overflow-hidden border border-border bg-background md:mx-2 md:rounded-lg">
-        <DesktopSidebar
-          embedded
-          isCollapsed={false}
-          width={220}
-          ariaLabel={t('progress')}
-        >
-          <div className="p-3">
-            <p className="px-2.5 pb-5 pt-3 text-xs font-medium uppercase text-muted-foreground">
-              {t('gettingStarted')}
-            </p>
-            <OnboardingProgress
-              orientation="vertical"
-              currentStep={step}
-              totalSteps={4}
-              stepLabels={labels}
-              disabledSteps={[0, 1, 2, 3].filter(
-                (index) =>
-                  loading || state.isContinuing || (index > 0 && !result),
-              )}
-              onStepChange={(index) => {
-                state.onNavigate(index);
-                if (mainRef.current) mainRef.current.scrollTop = 0;
-              }}
+    <div className="h-dvh overflow-hidden bg-gray-100">
+      <header className="grid h-12 grid-cols-[1fr_auto_1fr] items-center gap-3 px-6">
+        <div className="flex items-center gap-3">
+          {logoUrl && (
+            <Image
+              src={logoUrl}
+              alt={t('appName')}
+              width={22}
+              height={22}
+              className="dark:invert"
             />
-          </div>
-        </DesktopSidebar>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div
-            className="flex min-h-14 shrink-0 items-center justify-end gap-2 border-b border-border px-4 md:px-7"
-            role="toolbar"
-            aria-label={t('actions.label')}
-          >
-            {state.phase !== 'url' && !loading && (
+          )}
+          <span className="text-xs font-semibold">{t('appName')}</span>
+        </div>
+        <nav aria-label={t('progress')} className="hidden md:block">
+          <Stepper
+            className="gap-5"
+            currentStep={state.stepIndex}
+            onStepSelect={(index) => {
+              state.onNavigate(index);
+              scrollTop();
+            }}
+            orientation="horizontal"
+            steps={labels.map((label, index) => ({
+              id: state.stepIds[index] ?? label,
+              isDisabled:
+                loading || state.isContinuing || (index > 0 && !result),
+              label,
+            }))}
+          />
+        </nav>
+        <div className="flex justify-end">
+          <Button
+            size={ButtonSize.SM}
+            variant={ButtonVariant.GHOST}
+            label={t('actions.skip')}
+            isDisabled={state.isContinuing}
+            onClick={() => setSkipOpen(true)}
+          />
+        </div>
+      </header>
+      <div className="flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden border border-border bg-background md:mx-2 md:rounded-lg">
+        <main
+          ref={mainRef}
+          className="min-h-0 flex-1 overflow-auto p-4 md:p-7"
+          aria-label={labels[state.stepIndex]}
+        >
+          {loading ? (
+            <div className="flex min-h-[40vh] items-center justify-center">
+              <Spinner ariaLabel={t('loading')} />
+            </div>
+          ) : phase === 'working' ? (
+            <div className="mx-auto flex min-h-full max-w-xl flex-col justify-center gap-6">
+              <StepHeader
+                description={t('working.description')}
+                title={t('working.title')}
+              />
+              <ol className="flex flex-col gap-2" role="status">
+                {(['scanning', 'drafting'] as const).map((id) => {
+                  const isDone =
+                    id === 'scanning' && state.workingStep === 'drafting';
+                  const isActive = state.workingStep === id;
+                  return (
+                    <li key={id}>
+                      <Card padding={CardPadding.SM}>
+                        <div className="flex items-center gap-3 text-sm">
+                          <span className="flex size-6 items-center justify-center">
+                            {isDone ? (
+                              <Check
+                                aria-hidden="true"
+                                className="size-4 text-success"
+                              />
+                            ) : isActive ? (
+                              <Spinner />
+                            ) : null}
+                          </span>
+                          <span
+                            className={
+                              isDone || isActive
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                            }
+                          >
+                            {t(`working.${id}`)}
+                          </span>
+                        </div>
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ) : phase === 'context' ? (
+            <div className="mx-auto max-w-xl">
+              <ContextForm
+                audienceSuggestions={
+                  state.scan?.summary?.suggestions?.audiences ?? []
+                }
+                hasError={state.error === 'generate'}
+                initial={result ? (state.understood ?? undefined) : undefined}
+                isScanFailed={state.isScanFailed}
+                isWebsiteMissing={state.scan === null}
+                offerSuggestions={
+                  state.scan?.summary?.suggestions?.offers ?? []
+                }
+                onCancel={result ? state.onCancelRedo : undefined}
+                onSubmit={state.onSubmitContext}
+              />
+            </div>
+          ) : phase === 'activate' && result ? (
+            <ActivateStep
+              checkout={state.checkout}
+              choice={planChoice}
+              onChoiceChange={setPlanChoice}
+              options={plans.options}
+            />
+          ) : phase === 'channels' && result && brandId ? (
+            <ChannelsStep
+              brandId={brandId}
+              onConnectedChange={setConnectedCount}
+            />
+          ) : phase === 'desktop' && result ? (
+            <DesktopStep brandName={brandName} imageUrls={campaignImageUrls} />
+          ) : phase === 'review' && result ? (
+            <div className="mx-auto flex max-w-5xl flex-col gap-6">
+              <StepHeader
+                description={t('review.description', { brand: brandName })}
+                title={t('review.title')}
+              />
+              <UnderstoodLine
+                canRedo={state.canRetry}
+                isBusy={
+                  state.isGenerating ||
+                  state.isContinuing ||
+                  Boolean(state.rewritingPlatform)
+                }
+                maxRounds={state.maxRounds}
+                onNotRight={state.onNotRight}
+                round={state.round}
+                understood={state.understood}
+              />
+              <Card padding={CardPadding.MD}>
+                <div className="grid grid-cols-[120px_1fr] items-center gap-5 md:grid-cols-[160px_1fr]">
+                  {result.imageUrl ? (
+                    <Image
+                      src={result.imageUrl}
+                      alt={t('masterAlt', { brand: brandName })}
+                      width={320}
+                      height={320}
+                      unoptimized
+                      className="aspect-square w-full rounded-md object-cover"
+                    />
+                  ) : (
+                    <div className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
+                      {state.isGenerating ? <Spinner /> : null}
+                    </div>
+                  )}
+                  <div className="flex flex-col gap-2">
+                    <h2 className="text-sm font-medium">
+                      {t('review.masterTitle')}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      {t('review.masterDescription')}
+                    </p>
+                  </div>
+                </div>
+              </Card>
+              <h2 className="text-sm font-medium">
+                {t('review.derivedTitle')}
+              </h2>
+              <Masonry maxColumns={3}>
+                {result.drafts
+                  .toSorted(
+                    (left, right) =>
+                      GALLERY_ORDER.indexOf(left.platform) -
+                      GALLERY_ORDER.indexOf(right.platform),
+                  )
+                  .map((draft) => (
+                    <DraftCard
+                      key={draft.postId}
+                      draft={draft}
+                      images={(result.campaignImages ?? []).filter(
+                        (image) => image.platform === draft.platform,
+                      )}
+                      masterUrl={result.imageUrl}
+                      brandName={
+                        state.scan?.summary?.name || selectedBrand?.label
+                      }
+                      avatarUrl={
+                        state.scan?.summary?.logoUrl || selectedBrand?.logoUrl
+                      }
+                      isSaving={state.savingPostIds.includes(draft.postId)}
+                      isMediaGenerating={state.isGenerating}
+                      onRetryMedia={
+                        state.canRetryMedia ? state.onRetryMedia : undefined
+                      }
+                      isRewriteBusy={
+                        state.isGenerating || Boolean(state.rewritingPlatform)
+                      }
+                      isRewriting={state.rewritingPlatform === draft.platform}
+                      onRewrite={state.canRewrite ? state.onRewrite : undefined}
+                      rewritesRemaining={
+                        state.draftRewritesRemaining[draft.platform]
+                      }
+                      onVerdict={state.onVerdict}
+                      verdict={state.verdicts[draft.postId]}
+                    />
+                  ))}
+                {state.canRewrite && result.drafts.length > 0
+                  ? GALLERY_ORDER.filter(
+                      (platform) =>
+                        !result.drafts.some(
+                          (draft) => draft.platform === platform,
+                        ),
+                    ).map((platform) => (
+                      <MissingDraftCard
+                        key={platform}
+                        isBusy={Boolean(state.rewritingPlatform)}
+                        isRewriting={state.rewritingPlatform === platform}
+                        onRewrite={state.onRewrite}
+                        platform={platform}
+                        rewritesRemaining={
+                          state.draftRewritesRemaining[platform]
+                        }
+                      />
+                    ))
+                  : null}
+              </Masonry>
+              <p className="text-sm text-muted-foreground">
+                {t('review.videoWithCredits')}
+              </p>
+              {!state.isGenerating &&
+                !result.imageUrl &&
+                result.drafts.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {t('review.imageFailed')}
+                    </p>
+                    {state.canRetryMedia && (
+                      <Button
+                        size={ButtonSize.SM}
+                        variant={ButtonVariant.SECONDARY}
+                        label={t('review.retryMedia')}
+                        onClick={state.onRetryMedia}
+                      />
+                    )}
+                  </div>
+                )}
+              {!state.isGenerating &&
+                result.drafts.length < ONBOARDING_DRAFT_PLATFORMS.length && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {t(
+                      result.status === 'unavailable'
+                        ? 'review.unavailable'
+                        : 'review.partial',
+                    )}
+                  </p>
+                )}
+            </div>
+          ) : (
+            <div className="mx-auto flex min-h-full max-w-xl flex-col justify-center py-2">
+              <Form
+                spacing="none"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  state.onStart();
+                }}
+              >
+                <StepHeader
+                  description={
+                    <span id="brand-link-help">{t('url.description')}</span>
+                  }
+                  title={t('url.title')}
+                />
+                <div className="mt-5 flex items-center gap-2">
+                  <Input
+                    aria-label={t('url.label')}
+                    aria-describedby="brand-link-help"
+                    value={state.url}
+                    placeholder={t('url.placeholder')}
+                    autoComplete="url"
+                    className="min-w-0 flex-1"
+                    onChange={(event) => state.onUrlChange(event.target.value)}
+                  />
+                  <Button
+                    type="submit"
+                    isDisabled={!state.url.trim() && !result}
+                  >
+                    {t('url.submit')}
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
+              </Form>
+              <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-2">
+                {brandId && (
+                  <ConnectLink
+                    brandId={brandId}
+                    returnTo={APP_ROUTES.ONBOARDING.BRAND}
+                  />
+                )}
+                <Button
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.LINK}
+                  label={t('url.noWebsite')}
+                  onClick={state.onSkipLink}
+                  withWrapper={false}
+                />
+              </div>
+            </div>
+          )}
+          {state.error && (
+            <p
+              role="alert"
+              className="mx-auto mt-4 max-w-5xl text-sm text-destructive"
+            >
+              {t(`errors.${state.error}`)}
+            </p>
+          )}
+          {checkoutFailed && phase === 'activate' && (
+            <p
+              role="alert"
+              className="mx-auto mt-4 max-w-2xl text-sm text-destructive"
+            >
+              {t('errors.checkout')}
+            </p>
+          )}
+        </main>
+        {hasActionBar && (
+          <footer className="border-t border-border bg-background px-4 py-3 md:px-7">
+            <div
+              className={`mx-auto flex flex-wrap items-center gap-2 ${contentWidth}`}
+              role="toolbar"
+              aria-label={t('actions.label')}
+            >
               <Button
-                className="mr-auto"
-                withWrapper={false}
-                ariaLabel={t('actions.back')}
+                icon={<ArrowLeft className="size-4" />}
+                label={t('actions.back')}
                 size={ButtonSize.SM}
-                variant={ButtonVariant.GHOST}
-                isDisabled={state.isContinuing}
+                variant={ButtonVariant.SECONDARY}
+                isDisabled={state.isContinuing || isStartingCheckout}
                 onClick={() => {
                   state.onBack();
-                  if (mainRef.current) mainRef.current.scrollTop = 0;
-                }}
-              >
-                <ArrowLeft className="size-4" />
-              </Button>
-            )}
-            <Button
-              size={ButtonSize.SM}
-              variant={ButtonVariant.GHOST}
-              label={t('actions.skip')}
-              isDisabled={state.isContinuing}
-              onClick={() => setSkipOpen(true)}
-            />
-            {canSkipStep && !loading && (
-              <Button
-                size={ButtonSize.SM}
-                variant={ButtonVariant.GHOST}
-                label={t('actions.skipStep')}
-                isDisabled={state.isContinuing}
-                onClick={() => {
-                  state.onAdvance();
-                  if (mainRef.current) mainRef.current.scrollTop = 0;
+                  scrollTop();
                 }}
               />
-            )}
-            {canContinue && !loading && (
-              <Button
-                size={ButtonSize.SM}
-                isLoading={state.isContinuing}
-                onClick={() => {
-                  state.onAdvance();
-                  if (mainRef.current) mainRef.current.scrollTop = 0;
-                }}
-              >
-                {t(
-                  state.phase === 'prompt'
-                    ? 'actions.finish'
-                    : 'actions.continue',
-                )}
-                <ArrowRight className="size-4" />
-              </Button>
-            )}
-          </div>
-          <main
-            ref={mainRef}
-            className="min-h-0 flex-1 overflow-auto p-4 md:p-7"
-            aria-label={labels[step]}
-          >
-            {loading ? (
-              <div className="flex min-h-[40vh] items-center justify-center">
-                <Spinner ariaLabel={t('loading')} />
-              </div>
-            ) : state.phase === 'working' ? (
-              <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4">
-                <Spinner />
-                <p role="status" className="text-sm text-muted-foreground">
-                  {t(`working.${state.workingStep}`)}
-                </p>
-              </div>
-            ) : state.phase === 'context' ? (
-              <div className="mx-auto max-w-xl">
-                <ContextForm
-                  audienceSuggestions={
-                    state.scan?.summary?.suggestions?.audiences ?? []
-                  }
-                  hasError={state.error === 'generate'}
-                  initial={result ? (state.understood ?? undefined) : undefined}
-                  isScanFailed={state.isScanFailed}
-                  isWebsiteMissing={state.scan === null}
-                  offerSuggestions={
-                    state.scan?.summary?.suggestions?.offers ?? []
-                  }
-                  onCancel={result ? state.onCancelRedo : undefined}
-                  onSubmit={state.onSubmitContext}
-                />
-              </div>
-            ) : state.phase === 'agent' && result ? (
-              <AgentStep client={agentClient} onClientChange={setAgentClient} />
-            ) : state.phase === 'channels' && result ? (
-              <ChannelsStep brandId={brandId} />
-            ) : state.phase === 'prompt' && result ? (
-              <PromptStep brandName={brandName} client={agentClient} />
-            ) : state.phase === 'review' && result ? (
-              <div className="mx-auto flex max-w-5xl flex-col gap-6">
-                <UnderstoodLine
-                  canRedo={state.canRetry}
-                  isBusy={
-                    state.isGenerating ||
-                    state.isContinuing ||
-                    Boolean(state.rewritingPlatform)
-                  }
-                  maxRounds={state.maxRounds}
-                  onNotRight={state.onNotRight}
-                  round={state.round}
-                  understood={state.understood}
-                />
-                <Card padding={CardPadding.MD}>
-                  <div className="grid items-center gap-6 md:grid-cols-[minmax(0,280px)_1fr]">
-                    {result.imageUrl ? (
-                      <Image
-                        src={result.imageUrl}
-                        alt={t('masterAlt', { brand: brandName })}
-                        width={560}
-                        height={560}
-                        unoptimized
-                        className="aspect-square w-full rounded-md object-cover"
-                      />
-                    ) : (
-                      <div className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
-                        {state.isGenerating ? <Spinner /> : null}
-                      </div>
-                    )}
-                    <div className="flex flex-col gap-2">
-                      <h2 className="text-sm font-medium">
-                        {t('review.masterTitle')}
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        {t('review.masterDescription')}
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-                <h2 className="text-sm font-medium">
-                  {t('review.derivedTitle')}
-                </h2>
-                <div className="-mx-1 flex snap-x gap-6 overflow-x-auto px-1 pb-2">
-                  {result.drafts
-                    .toSorted(
-                      (left, right) =>
-                        GALLERY_ORDER.indexOf(left.platform) -
-                        GALLERY_ORDER.indexOf(right.platform),
-                    )
-                    .map((draft) => (
-                      <div
-                        key={draft.postId}
-                        className="w-[320px] shrink-0 snap-start"
-                      >
-                        <DraftCard
-                          draft={draft}
-                          images={(result.campaignImages ?? []).filter(
-                            (image) => image.platform === draft.platform,
-                          )}
-                          masterUrl={result.imageUrl}
-                          brandName={
-                            state.scan?.summary?.name || selectedBrand?.label
-                          }
-                          avatarUrl={
-                            state.scan?.summary?.logoUrl ||
-                            selectedBrand?.logoUrl
-                          }
-                          isSaving={state.savingPostIds.includes(draft.postId)}
-                          isMediaGenerating={state.isGenerating}
-                          onRetryMedia={
-                            state.canRetryMedia ? state.onRetryMedia : undefined
-                          }
-                          isRewriteBusy={
-                            state.isGenerating ||
-                            Boolean(state.rewritingPlatform)
-                          }
-                          isRewriting={
-                            state.rewritingPlatform === draft.platform
-                          }
-                          onRewrite={
-                            state.canRewrite ? state.onRewrite : undefined
-                          }
-                          rewritesRemaining={
-                            state.draftRewritesRemaining[draft.platform]
-                          }
-                          onVerdict={state.onVerdict}
-                          verdict={state.verdicts[draft.postId]}
-                        />
-                      </div>
-                    ))}
-                  {state.canRewrite && result.drafts.length > 0
-                    ? GALLERY_ORDER.filter(
-                        (platform) =>
-                          !result.drafts.some(
-                            (draft) => draft.platform === platform,
-                          ),
-                      ).map((platform) => (
-                        <div
-                          key={platform}
-                          className="w-[320px] shrink-0 snap-start"
-                        >
-                          <MissingDraftCard
-                            isBusy={Boolean(state.rewritingPlatform)}
-                            isRewriting={state.rewritingPlatform === platform}
-                            onRewrite={state.onRewrite}
-                            platform={platform}
-                            rewritesRemaining={
-                              state.draftRewritesRemaining[platform]
-                            }
-                          />
-                        </div>
-                      ))
-                    : null}
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {t('review.videoWithCredits')}
-                </p>
-                {!state.isGenerating &&
-                  !result.imageUrl &&
-                  result.drafts.length > 0 && (
-                    <div className="mt-4 flex flex-wrap items-center gap-3">
-                      <p
-                        role="status"
-                        className="text-sm text-muted-foreground"
-                      >
-                        {t('review.imageFailed')}
-                      </p>
-                      {state.canRetryMedia && (
-                        <Button
-                          size={ButtonSize.SM}
-                          variant={ButtonVariant.SECONDARY}
-                          label={t('review.retryMedia')}
-                          onClick={state.onRetryMedia}
-                        />
-                      )}
-                    </div>
-                  )}
-                {!state.isGenerating &&
-                  result.drafts.length < ONBOARDING_DRAFT_PLATFORMS.length && (
-                    <p
-                      role="status"
-                      className="mt-4 text-sm text-muted-foreground"
-                    >
-                      {t(
-                        result.status === 'unavailable'
-                          ? 'review.unavailable'
-                          : 'review.partial',
-                      )}
-                    </p>
-                  )}
-              </div>
-            ) : (
-              <div className="mx-auto mt-8 max-w-xl">
-                <Form
-                  spacing="none"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    state.onStart();
-                  }}
-                >
-                  <h1 className="text-2xl font-semibold">{t('url.title')}</h1>
-                  <p
-                    id="brand-link-help"
-                    className="mt-3 text-sm text-muted-foreground"
-                  >
-                    {t('url.description')}
-                  </p>
-                  <div className="mt-6 flex items-center gap-2">
-                    <Input
-                      aria-label={t('url.label')}
-                      aria-describedby="brand-link-help"
-                      value={state.url}
-                      placeholder={t('url.placeholder')}
-                      autoComplete="url"
-                      className="min-w-0 flex-1"
-                      onChange={(event) =>
-                        state.onUrlChange(event.target.value)
-                      }
-                    />
-                    <Button
-                      type="submit"
-                      ariaLabel={t('url.submit')}
-                      isDisabled={!state.url.trim()}
-                    >
-                      <ArrowRight className="size-4" />
-                    </Button>
-                  </div>
+              <div className="ml-auto flex items-center gap-2">
+                {canSkipStep && (
                   <Button
-                    className="mt-3"
                     size={ButtonSize.SM}
-                    variant={ButtonVariant.GHOST}
-                    label={t('url.noWebsite')}
-                    onClick={state.onSkipLink}
+                    variant={ButtonVariant.SECONDARY}
+                    label={t('actions.skipStep')}
+                    isDisabled={state.isContinuing || isStartingCheckout}
+                    onClick={() => {
+                      state.onAdvance();
+                      scrollTop();
+                    }}
                   />
-                </Form>
-                {brandId && (
-                  <section
-                    aria-labelledby="connect-for-context-title"
-                    className="mt-10 flex flex-col gap-4"
+                )}
+                {phase === 'activate' && !isPaid && selectedPlan && (
+                  <Button
+                    size={ButtonSize.SM}
+                    isDisabled={selectedPlan.isUnavailable}
+                    isLoading={isStartingCheckout}
+                    onClick={() => {
+                      setCheckoutFailed(false);
+                      void startCheckout();
+                    }}
                   >
-                    <div className="flex flex-col gap-1">
-                      <h2
-                        id="connect-for-context-title"
-                        className="text-sm font-semibold"
-                      >
-                        {t('url.connect.title')}
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        {t('url.connect.description')}
-                      </p>
-                    </div>
-                    <ConnectPlatforms
-                      brandId={brandId}
-                      returnTo={APP_ROUTES.ONBOARDING.BRAND}
-                    />
-                  </section>
+                    {selectedPlan.cta}
+                    <ArrowRight className="size-4" />
+                  </Button>
+                )}
+                {canContinue && (
+                  <Button
+                    size={ButtonSize.SM}
+                    isLoading={state.isContinuing}
+                    onClick={() => {
+                      state.onAdvance();
+                      scrollTop();
+                    }}
+                  >
+                    {t(isLastStep ? 'actions.finish' : 'actions.continue')}
+                    <ArrowRight className="size-4" />
+                  </Button>
                 )}
               </div>
-            )}
-            {state.error && (
-              <p
-                role="alert"
-                className="mx-auto mt-4 max-w-5xl text-sm text-destructive"
-              >
-                {t(`errors.${state.error}`)}
-              </p>
-            )}
-          </main>
-        </div>
+            </div>
+          </footer>
+        )}
       </div>
       <Dialog open={skipOpen} onOpenChange={setSkipOpen}>
         <DialogContent>

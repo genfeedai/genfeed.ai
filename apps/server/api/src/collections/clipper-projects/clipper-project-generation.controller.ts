@@ -14,6 +14,10 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import type {
   ClipperReferenceApplication,
   HookClipApprovalStatus,
@@ -45,6 +49,7 @@ export class ClipperProjectGenerationController {
     private readonly hookClipApprovalService: HookClipApprovalService,
   ) {}
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':projectId/generate')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @HttpCode(HttpStatus.ACCEPTED)
@@ -68,6 +73,7 @@ export class ClipperProjectGenerationController {
     );
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':projectId/retry-failed')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @HttpCode(HttpStatus.ACCEPTED)

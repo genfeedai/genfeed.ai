@@ -7,6 +7,7 @@ import { useContentMentions } from '@genfeedai/agent/hooks/use-content-mentions'
 import { useStudioCharacterMentions } from '@genfeedai/agent/hooks/use-studio-character-mentions';
 import { SkillSurface, UploadStatus } from '@genfeedai/contracts';
 import { getImageEditMaxSources } from '@genfeedai/contracts/constants';
+import type { PromptCatalogPrompt } from '@genfeedai/contracts/constants/prompt-catalog.constant';
 import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
 import type { AttachmentItem } from '@genfeedai/props/ui/attachments.props';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -63,6 +64,9 @@ import {
   filterStudioPlaygroundModels,
   getStudioPlaygroundTypeConfig,
 } from '@/features/studio/playground/utils/studio-playground-types';
+import { openStudioPromptEntry } from '@/features/studio/playground/utils/studio-prompt-entry';
+import PromptGalleryModal from '@/features/studio/prompt-gallery/PromptGalleryModal';
+import { promptTextForBar } from '@/features/studio/prompt-gallery/prompt-gallery.util';
 import { useCreativeAppAgentContext } from '@/hooks/agent/use-creative-app-agent-context/use-creative-app-agent-context';
 
 /**
@@ -590,6 +594,25 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     translate,
   });
 
+  // A gallery prompt is text only. The prompt bar owns the ratio and the
+  // length, so the prompt reads them from the settings of the type it makes.
+  const handleUseGalleryPrompt = (galleryPrompt: PromptCatalogPrompt) => {
+    const target = settingsByType[galleryPrompt.mediaType ?? type] ?? settings;
+    openStudioPromptEntry({
+      entry: {
+        text: promptTextForBar(galleryPrompt.text, {
+          aspectRatio: target.aspectRatio,
+          duration: target.duration,
+        }),
+        type: galleryPrompt.mediaType ?? null,
+      },
+      prepareContinuation,
+      setAgentPromptSeed,
+      setDocumentSeed,
+      setType,
+    });
+  };
+
   const isVoiceInputAvailable = Boolean(
     agentApiService &&
       organizationSettings?.isVoiceControlEnabled === true &&
@@ -693,7 +716,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
           <PromptBarContainer
             className="px-5 pb-5"
             layoutMode="surface-fixed"
-            maxWidth="4xl"
+            maxWidth="5xl"
             zIndex={40}
           >
             <div
@@ -834,6 +857,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
         setIsContentLibraryOpen={setIsContentLibraryOpen}
         type={type}
       />
+      <PromptGalleryModal onUse={handleUseGalleryPrompt} />
     </div>
   );
 }

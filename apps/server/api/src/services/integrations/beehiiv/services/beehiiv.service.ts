@@ -292,6 +292,43 @@ export class BeehiivService {
   }
 
   /**
+   * Replace the title and HTML body of a post (`PATCH .../posts/{id}`, scope
+   * `posts:write`, Pro and Enterprise publications). `status` is not sent, so
+   * the post keeps the one it has.
+   */
+  async updatePost(
+    apiKey: string,
+    publicationId: string,
+    postId: string,
+    changes: { contentHtml: string; title: string },
+  ): Promise<void> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    try {
+      await firstValueFrom(
+        this.httpService.patch(
+          `${this.apiBase}/publications/${encodeURIComponent(publicationId)}/posts/${encodeURIComponent(postId)}`,
+          { body_content: changes.contentHtml, title: changes.title },
+          {
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              'Content-Type': 'application/json',
+            },
+          },
+        ),
+      );
+      this.loggerService.log(`${url} success`, { postId, publicationId });
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, {
+        postId,
+        publicationId,
+        statusCode: (error as { response?: { status?: number } })?.response
+          ?.status,
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Get a specific post from a publication
    */
   async getPost(

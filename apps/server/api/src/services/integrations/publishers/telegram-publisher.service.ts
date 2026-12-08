@@ -1,5 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { escapeChatMarkup } from '@api/services/integrations/_shared/chat-markup-escape.util';
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import { toChatPublishError } from '@api/services/integrations/publishers/chat-publish-error.util';
 import type {
@@ -28,14 +29,6 @@ import { Injectable } from '@nestjs/common';
 const TELEGRAM_MEDIA_CAPTION_MAX_LENGTH = 1_024;
 const LEADING_AT_SIGN_PATTERN = /^@/;
 const SUPERGROUP_ID_PREFIX_PATTERN = /^-100(\d+)$/;
-
-/** Telegram HTML mode needs `&`, `<` and `>` written as entities. */
-function escapeTelegramHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-}
 
 /**
  * Link to a sent message. A public channel (`@name`) has a stable address; a
@@ -138,7 +131,7 @@ export class TelegramPublisherService extends BasePublisherService {
       );
     }
 
-    const text = escapeTelegramHtml(this.sanitizeDescription(post.description));
+    const text = escapeChatMarkup(this.sanitizeDescription(post.description));
     const mediaUrl = mediaInfo.mediaUrls[0];
     const contentType = !mediaUrl
       ? DistributionContentType.TEXT

@@ -13,6 +13,7 @@ import type {
   IWatermarkLayer,
 } from '@genfeedai/contracts/interfaces';
 import { assertSafeObjectKey, type StorageProvider } from '@genfeedai/storage';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { assertStoredObjectKey } from '@libs/security/stored-object-key';
 import {
   BadRequestException,
@@ -23,7 +24,7 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
-import sharp, { type OverlayOptions } from 'sharp';
+import type { OverlayOptions } from 'sharp';
 
 const XML_SPECIAL_CHARS_PATTERN = /[&<>"']/g;
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
@@ -134,7 +135,7 @@ export class WatermarkExportService {
       let width: number;
       let height: number;
       if (request.category === 'images') {
-        const metadata = await sharp(input, {
+        const metadata = await safeSharp(input, {
           limitInputPixels: MAX_PIXELS,
         }).metadata();
         if ((metadata.pages ?? 1) > 1)
@@ -184,7 +185,7 @@ export class WatermarkExportService {
         digest.update(placed.overlay);
         overlays.push(placed.options);
         const overlayPath = path.join(directory, `overlay-${index}.png`);
-        await sharp(placed.overlay).toFile(overlayPath);
+        await safeSharp(placed.overlay).toFile(overlayPath);
         overlayPaths.push(overlayPath);
       }
       const extension = request.category === 'images' ? 'png' : 'mp4';
@@ -195,7 +196,7 @@ export class WatermarkExportService {
         return { storageKey, url: this.storage.getUrl(storageKey) };
       const output = path.join(directory, `output.${extension}`);
       if (request.category === 'images') {
-        await sharp(input, { limitInputPixels: MAX_PIXELS })
+        await safeSharp(input, { limitInputPixels: MAX_PIXELS })
           .rotate()
           .composite(overlays)
           .png()
@@ -238,7 +239,7 @@ export class WatermarkExportService {
       directory,
       index,
     );
-    const metadata = await sharp(overlay).metadata();
+    const metadata = await safeSharp(overlay).metadata();
     const margin = Math.max(2, Math.round(Math.min(width, height) * 0.025));
     const insetX =
       layer.insetXRatio === undefined
@@ -273,7 +274,7 @@ export class WatermarkExportService {
     layers: IWatermarkLayer[],
   ): Promise<Buffer> {
     this.validateLayers(layers);
-    const { height = 0, width = 0 } = await sharp(image, {
+    const { height = 0, width = 0 } = await safeSharp(image, {
       limitInputPixels: MAX_PIXELS,
     }).metadata();
     if (width < 16 || height < 16)
@@ -292,7 +293,7 @@ export class WatermarkExportService {
         );
         overlays.push(placed.options);
       }
-      return await sharp(image, { limitInputPixels: MAX_PIXELS })
+      return await safeSharp(image, { limitInputPixels: MAX_PIXELS })
         .composite(overlays)
         .toBuffer();
     } finally {
@@ -453,7 +454,7 @@ export class WatermarkExportService {
       await this.downloadStoredSource(layer.logoStorageKey, logo);
       if ((await stat(logo)).size > 20 * 1024 * 1024)
         throw invalid('Watermark logo exceeds 20 MB');
-      const metadata = await sharp(logo, {
+      const metadata = await safeSharp(logo, {
         limitInputPixels: MAX_PIXELS,
       }).metadata();
       if (
@@ -464,7 +465,7 @@ export class WatermarkExportService {
           'Watermark logos must be still PNG, JPEG, or WebP images',
         );
       parts.push(
-        await sharp(logo, { limitInputPixels: MAX_PIXELS })
+        await safeSharp(logo, { limitInputPixels: MAX_PIXELS })
           .rotate()
           .resize(
             maxWidth,
@@ -487,7 +488,7 @@ export class WatermarkExportService {
       );
       const textHeight = Math.max(1, Math.ceil(fontSize * 1.8));
       parts.push(
-        await sharp(
+        await safeSharp(
           Buffer.from(
             `<svg xmlns="http://www.w3.org/2000/svg" width="${maxWidth}" height="${textHeight}"><text x="50%" y="65%" text-anchor="middle" font-family="sans-serif" font-weight="600" font-size="${fontSize}" fill="white" stroke="black" stroke-width="${fontSize * 0.04}" paint-order="stroke">${escapeXml(text)}</text></svg>`,
           ),
@@ -499,7 +500,7 @@ export class WatermarkExportService {
     let combinedHeight = 0;
     const composites: OverlayOptions[] = [];
     for (const part of parts) {
-      const metadata = await sharp(part).metadata();
+      const metadata = await safeSharp(part).metadata();
       composites.push({
         input: part,
         left: Math.floor((maxWidth - (metadata.width ?? 0)) / 2),
@@ -507,7 +508,7 @@ export class WatermarkExportService {
       });
       combinedHeight += metadata.height ?? 0;
     }
-    const overlay = await sharp({
+    const overlay = await safeSharp({
       create: {
         width: maxWidth,
         height: combinedHeight,
@@ -518,13 +519,13 @@ export class WatermarkExportService {
       .composite(composites)
       .png()
       .toBuffer();
-    const { data, info } = await sharp(overlay)
+    const { data, info } = await safeSharp(overlay)
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
     for (let offset = 3; offset < data.length; offset += 4)
       data[offset] = Math.round((data[offset] ?? 0) * layer.opacity);
-    return sharp(data, {
+    return safeSharp(data, {
       raw: { width: info.width, height: info.height, channels: 4 },
     })
       .png()

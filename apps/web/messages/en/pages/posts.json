@@ -68,6 +68,9 @@
     "needsYou": {
       "failedAction": "Retry publish",
       "failedDescription": "This post failed to publish.",
+      "failedTargetDescription": "Publishing to {platform} failed.",
+      "heldAction": "Approve and schedule",
+      "heldDescription": "Held for review before it can publish.",
       "overdueAction": "Publish now",
       "overdueDescription": "The scheduled time has passed.",
       "pendingReviewAction": "Review",
@@ -144,6 +147,16 @@
       "title": "Title",
       "enterPostTitle": "Enter post title",
       "viewsCount": "{count, plural, one {# view} other {# views}}"
+    },
+    "platformEdit": {
+      "ariaLabel": "Edit on the network",
+      "title": "Edit on {platform}",
+      "hint": "The change goes to the network first. Genfeed keeps the same text once the network accepts it.",
+      "edit": "Edit post",
+      "titleLabel": "Title",
+      "textLabel": "Post text",
+      "save": "Update on {platform}",
+      "cancel": "Cancel"
     }
   },
   "list": {

@@ -43,10 +43,12 @@ describe('usePostDetailActions', () => {
   const mockServiceRetry = vi.fn();
   const mockServiceEnhance = vi.fn();
   const mockServiceDraftThread = vi.fn();
+  const mockServiceEditOnPlatform = vi.fn();
   const mockGetPostsService = vi.fn();
   const mockEnsureFromPost = vi.fn();
   const mockScheduleTarget = vi.fn();
   const mockPublishNow = vi.fn();
+  const mockResume = vi.fn();
   const mockPublishViaTikTokApp = vi.fn();
   const mockGetReleaseGroupsService = vi.fn();
   const mockNotificationsService = {
@@ -104,17 +106,21 @@ describe('usePostDetailActions', () => {
     mockGetPostsService.mockResolvedValue({
       retry: mockServiceRetry,
       draftThread: mockServiceDraftThread,
+      editOnPlatform: mockServiceEditOnPlatform,
       enhance: mockServiceEnhance,
     });
     mockServiceDraftThread.mockResolvedValue(['Reply one', 'Reply two']);
+    mockServiceEditOnPlatform.mockResolvedValue({ postId: 'post-1' });
     mockEnsureFromPost.mockResolvedValue({ id: 'group-1' });
     mockScheduleTarget.mockResolvedValue({ id: 'group-1' });
     mockPublishNow.mockResolvedValue({ id: 'group-1' });
+    mockResume.mockResolvedValue({ id: 'group-1' });
     mockPublishViaTikTokApp.mockResolvedValue({ id: 'group-1' });
     mockGetReleaseGroupsService.mockResolvedValue({
       ensureFromPost: mockEnsureFromPost,
       publishTargetNow: mockPublishNow,
       publishTargetViaTikTokApp: mockPublishViaTikTokApp,
+      resume: mockResume,
       scheduleTarget: mockScheduleTarget,
     });
   });
@@ -230,6 +236,36 @@ describe('usePostDetailActions', () => {
       );
     });
 
+    it('approves a held post by resuming its release, as the member in the app', async () => {
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
+
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+
+      expect(mockEnsureFromPost).toHaveBeenCalledWith('post-1');
+      expect(mockResume).toHaveBeenCalledWith('group-1');
+      expect(mockPublishNow).not.toHaveBeenCalled();
+      expect(mockFetchPost).toHaveBeenCalledWith();
+      expect(mockNotificationsService.success).toHaveBeenCalledWith(
+        'Post approved',
+      );
+    });
+
+    it('says so, and clears the saving state, when the approval fails', async () => {
+      mockResume.mockRejectedValue(new Error('held again'));
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
+
+      await act(async () => {
+        await result.current.handleApproveHeld();
+      });
+
+      expect(mockNotificationsService.error).toHaveBeenCalledWith(
+        'Failed to approve this post',
+      );
+      expect(mockSetIsSavingSchedule).toHaveBeenLastCalledWith(false);
+    });
+
     it('retries a failed post through the retry endpoint, not the release schedule', async () => {
       const { result } = renderHook(() => usePostDetailActions(baseProps));
 
@@ -298,6 +334,46 @@ describe('usePostDetailActions', () => {
         'Failed to update schedule',
       );
       expect(mockSetIsSavingSchedule).toHaveBeenLastCalledWith(false);
+    });
+  });
+
+  describe('handleEditOnPlatform', () => {
+    it('edits on the network, reloads the post and says so', async () => {
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
+
+      let saved = false;
+      await act(async () => {
+        saved = await result.current.handleEditOnPlatform({
+          description: '<p>New</p>',
+        });
+      });
+
+      expect(saved).toBe(true);
+      expect(mockServiceEditOnPlatform).toHaveBeenCalledWith('post-1', {
+        description: '<p>New</p>',
+      });
+      expect(mockFetchPost).toHaveBeenCalled();
+      expect(mockNotificationsService.success).toHaveBeenCalledWith(
+        'Post updated on the network',
+      );
+    });
+
+    it('keeps the editor open and reports it when the network refuses', async () => {
+      mockServiceEditOnPlatform.mockRejectedValue(new Error('502'));
+      const { result } = renderHook(() => usePostDetailActions(baseProps));
+
+      let saved = true;
+      await act(async () => {
+        saved = await result.current.handleEditOnPlatform({
+          description: '<p>New</p>',
+        });
+      });
+
+      expect(saved).toBe(false);
+      expect(mockFetchPost).not.toHaveBeenCalled();
+      expect(mockNotificationsService.error).toHaveBeenCalledWith(
+        'The network did not accept the edit. Nothing was changed.',
+      );
     });
   });
 

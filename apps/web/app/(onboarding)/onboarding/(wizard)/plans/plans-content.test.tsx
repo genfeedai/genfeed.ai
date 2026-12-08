@@ -73,36 +73,38 @@ describe('PlansContent', () => {
     };
   });
 
-  it('offers Pro, Scale and Credits only to an organization that never paid', () => {
+  it('offers the $5 start, Pro and Scale to an organization that never paid', () => {
     render(<PlansContent />);
 
     expect(
       screen.getByRole('heading', {
-        name: 'Your first posts are ready. Pick a plan to publish them.',
+        name: 'Your first posts are ready. Pick how to start publishing.',
       }),
     ).toBeVisible();
     expect(screen.getAllByRole('radio')).toHaveLength(3);
-    expect(screen.getByRole('radio', { name: /Pro/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Start with \$5/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Pro/ })).toBeVisible();
     expect(screen.getByRole('radio', { name: /Scale/ })).toBeVisible();
-    expect(screen.getByRole('radio', { name: /Credits only/ })).toBeVisible();
-    expect(screen.getByText('$10 to start')).toBeVisible();
+    expect(
+      screen.getByText(
+        'Pay $5, get $10 of credits (1,000 credits). No subscription.',
+      ),
+    ).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'Read my drafts first' }),
     ).toHaveAttribute('href', '/acme/main/publishing/posts?status=draft');
   });
 
-  it('opens Stripe Checkout for the starter credit pack', async () => {
+  it('opens Stripe Checkout for the $5 start on the credits price', async () => {
     render(<PlansContent />);
 
-    fireEvent.click(screen.getByRole('radio', { name: /Credits only/ }));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Continue with Credits only' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pay $5' }));
 
     await waitFor(() =>
       expect(mocks.openCheckout).toHaveBeenCalledWith(
         expect.objectContaining({
-          quantity: 1000,
+          offer: 'onboarding-starter',
+          quantity: 500,
           stripePriceId: 'price_payg',
         }),
       ),
@@ -112,6 +114,7 @@ describe('PlansContent', () => {
   it('opens Stripe Checkout for Pro as one plan seat', async () => {
     render(<PlansContent />);
 
+    fireEvent.click(screen.getByRole('radio', { name: /Pro/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Continue with Pro/ }));
 
     await waitFor(() =>

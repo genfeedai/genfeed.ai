@@ -1467,6 +1467,50 @@ describe('AgentChatContainer', () => {
     expect(screen.queryByTestId('generation-review-dock')).toBeNull();
   });
 
+  it('draws a host start screen under the centred prompt of an empty conversation', () => {
+    const apiService = createApiService();
+    storeState.messages = [];
+    storeState.pendingInputRequest = null;
+    const renderStartScreen = vi.fn(
+      ({ send }: { send: (p: string) => void }) => (
+        <button onClick={() => send('A first idea')} type="button">
+          Start screen
+        </button>
+      ),
+    );
+
+    render(
+      <AgentChatContainer
+        apiService={apiService as never}
+        emptyStateTitle="What do you want to make?"
+        renderStartScreen={renderStartScreen}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'What do you want to make?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Composer paste')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Start screen' }),
+    ).toBeInTheDocument();
+  });
+
+  it('leaves the start screen out once the conversation has messages', () => {
+    const apiService = createApiService();
+    storeState.messages = [buildAssistantMessage()];
+    storeState.pendingInputRequest = null;
+
+    render(
+      <AgentChatContainer
+        apiService={apiService as never}
+        renderStartScreen={() => <p>Start screen</p>}
+      />,
+    );
+
+    expect(screen.queryByText('Start screen')).not.toBeInTheDocument();
+  });
+
   it('uses the fixed prompt bar shell layout by default', () => {
     const apiService = createApiService();
 

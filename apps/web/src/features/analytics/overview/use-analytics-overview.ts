@@ -23,6 +23,7 @@ import type {
   AnalyticsDashboardState,
   AnalyticsOverviewHeroContent,
 } from '@/features/analytics/props/analytics-overview-hero.props';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useAnalytics } from '@/hooks/data/analytics/use-analytics/use-analytics';
 import { useLeaderboards } from '@/hooks/data/analytics/use-leaderboards/use-leaderboards';
 import { useTopPosts } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
@@ -45,6 +46,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     UsersService.getInstance(token),
   );
   const { brandSlug, href, orgHref, activeHref } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const { brandId } = useCollectionScope();
   const { dateRange, refreshTrigger } = useAnalyticsContext();
   const { startDate, endDate } = getDateRangeWithDefaults(
@@ -288,7 +290,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
 
   const connectAccountsHref =
     scope === PageScope.SUPERADMIN
-      ? orgHref(APP_ROUTES.CONNECTORS.PROVIDERS)
+      ? connectorsHref('providers')
       : brandSlug
         ? activeHref(APP_ROUTES.SETTINGS.PROFILE)
         : orgHref(APP_ROUTES.SETTINGS.BRANDS);

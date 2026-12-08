@@ -28,6 +28,10 @@ import { FilesClientService } from '@api/services/files-microservice/client/file
 import { SolanaService } from '@api/services/integrations/solana/solana.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ApiKeyScope,
@@ -188,6 +192,7 @@ export class ImagesUploadsController {
     private readonly ingredientsService: IngredientsService,
   ) {}
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('upload')
   @RequiredScopes(ApiKeyScope.IMAGES_CREATE)
   @UseInterceptors(
@@ -301,6 +306,7 @@ export class ImagesUploadsController {
     return serializeSingle(request, IngredientUploadSerializer, ingredientData);
   }
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('upload/nft')
   @RequiredScopes(ApiKeyScope.IMAGES_CREATE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -355,6 +361,7 @@ export class ImagesUploadsController {
     return serializeSingle(request, IngredientUploadSerializer, ingredientData);
   }
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('upload/presigned')
   @RequiredScopes(ApiKeyScope.IMAGES_CREATE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -377,6 +384,7 @@ export class ImagesUploadsController {
     return serializeSingle(request, PresignedUploadSerializer, result);
   }
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('upload/confirm/:imageId')
   @RequiredScopes(ApiKeyScope.IMAGES_CREATE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

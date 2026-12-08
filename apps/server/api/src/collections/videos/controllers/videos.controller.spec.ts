@@ -13,6 +13,7 @@ import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import {
   type MediaPromptEnhancementInput,
   MediaPromptEnhancementService,
@@ -53,6 +54,7 @@ import { VideosController } from '@api/collections/videos/controllers/videos.con
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import type { VideosQueryDto } from '@api/collections/videos/dto/videos-query.dto';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
 import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/higgsfield-video-generation-provider.adapter';
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
@@ -74,6 +76,7 @@ import { ByokService } from '@api/services/byok/byok.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
+import { FliqService } from '@api/services/integrations/fliq/fliq.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { KieService } from '@api/services/integrations/kie/kie.service';
@@ -463,6 +466,10 @@ describe('VideosController', () => {
           useValue: { schedule: vi.fn() },
         },
         {
+          provide: VoyagerPollQueueService,
+          useValue: { schedule: vi.fn() },
+        },
+        {
           provide: ReplicatePollQueueService,
           useValue: { schedule: vi.fn().mockResolvedValue('poll-job-1') },
         },
@@ -555,8 +562,10 @@ describe('VideosController', () => {
             new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService),
         },
         { provide: KieService, useValue: { generateVideo: vi.fn() } },
-        { provide: VoyagerService, useValue: { runJob: vi.fn() } },
+        { provide: FliqService, useValue: { generateVideo: vi.fn() } },
+        { provide: VoyagerService, useValue: { submitJob: vi.fn() } },
         KieVideoGenerationProviderAdapter,
+        FliqVideoGenerationProviderAdapter,
         VoyagerVideoGenerationProviderAdapter,
         KlingAiVideoGenerationProviderAdapter,
         ReplicateVideoGenerationProviderAdapter,
@@ -2070,6 +2079,10 @@ beforeAll(async () => {
       { provide: PollUntilService, useValue: { poll: vi.fn() } },
       {
         provide: HiggsFieldPollQueueService,
+        useValue: { schedule: vi.fn() },
+      },
+      {
+        provide: VoyagerPollQueueService,
         useValue: { schedule: vi.fn() },
       },
       {

@@ -38,6 +38,8 @@ const IMAGE_PROVIDER_MATCHERS: readonly ImageProviderMatcher[] = [
       ),
     provider: 'crun',
   },
+  // A routed Fliq offer carries the logical fal model key with provider 'fliq'.
+  { matches: (_model, provider) => provider === 'fliq', provider: 'fliq' },
   { matches: (model) => model === MODEL_KEYS.KLINGAI_V2, provider: 'klingai' },
   {
     matches: (model) => isHiggsFieldImageModel(model),
@@ -97,7 +99,10 @@ export function resolveImageBillableOutputs(
       'Higgsfield image generation currently supports one funded output per request.',
     );
   }
-  return provider === 'fal' || provider === 'replicate' || provider === 'crun'
+  return provider === 'fal' ||
+    provider === 'fliq' ||
+    provider === 'replicate' ||
+    provider === 'crun'
     ? requested
     : 1;
 }

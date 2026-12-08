@@ -20,8 +20,12 @@ import { isTikTokInboxDelivered } from '@genfeedai/contracts/api-types/contracts
 import {
   APP_ROUTES,
   createPublishingApprovalsRoute,
+  getPostEditCapability,
 } from '@genfeedai/contracts/constants';
-import { getPublishingPostHref } from '@helpers/content/posts.helper';
+import {
+  getPostsPlatformLabel,
+  getPublishingPostHref,
+} from '@helpers/content/posts.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
@@ -53,6 +57,7 @@ import { buildPostTargetPreview } from '@/features/posts/detail/post-detail-prev
 import { needsTikTokDeliveryChoice } from '@/features/posts/detail/tiktok-delivery.helper';
 import { usePostAgent } from '@/features/posts/hooks/use-post-agent/use-post-agent';
 import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-detail';
+import { usePostDetailFailedTargets } from '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets';
 import type { PostReviewSummary } from '@/props/components/post-detail-sidebar.props';
 
 const PUBLISHING_ROUTE_SEGMENT = 'publishing';
@@ -131,6 +136,7 @@ export default function PostDetail({
     dragOverDividerIndex,
     handleContentSave,
     handleScheduleSave,
+    handleApproveHeld,
     handlePublishNow,
     handleRetryPublish,
     handlePublishViaTikTokApp,
@@ -139,6 +145,7 @@ export default function PostDetail({
     handleDraftThread,
     handleSetGrokQuestion,
     handleDeletePost,
+    handleEditOnPlatform,
     handleDeleteChild,
     handleChangeMedia,
     handleSelectMedia,
@@ -224,6 +231,10 @@ export default function PostDetail({
       post?.platform,
     ],
   );
+  const platformEditCapability = post
+    ? getPostEditCapability(post.platform)
+    : null;
+
   const publishNow = useMemo(
     () => guardTikTokPublish(handlePublishNow),
     [guardTikTokPublish, handlePublishNow],
@@ -236,6 +247,8 @@ export default function PostDetail({
     () => guardTikTokPublish(handleScheduleSave),
     [guardTikTokPublish, handleScheduleSave],
   );
+  const { failedTargets, retryingTargetId, retryTarget } =
+    usePostDetailFailedTargets(post);
   const [isDeliveryDialogOpen, setIsDeliveryDialogOpen] = useState(false);
   // A failed TikTok video that has not recorded Inbox delivery asks how it
   // should go out; every other retry runs as before.
@@ -465,7 +478,9 @@ export default function PostDetail({
             description,
             credential,
           );
-          return preview ? <TargetPreview key={item.id} {...preview} /> : null;
+          return preview ? (
+            <TargetPreview hasAccountLinks key={item.id} {...preview} />
+          ) : null;
         })}
         {firstCommentText ? (
           <Card
@@ -523,6 +538,7 @@ export default function PostDetail({
     ) : targetPreview ? (
       <TargetPreview
         {...targetPreview}
+        hasAccountLinks
         presentation={presentation === 'sidebar' ? 'compact' : 'full'}
       />
     ) : undefined;
@@ -619,8 +635,12 @@ export default function PostDetail({
           <div className="space-y-4 p-4">
             <PostDetailNeedsYou
               isPublished={isPublished}
+              onApproveHeld={handleApproveHeld}
               onPublishNow={publishNow}
+              failedTargets={failedTargets}
               onRetryPublish={retryPublish}
+              onRetryTarget={(targetId) => void retryTarget(targetId)}
+              retryingTargetId={retryingTargetId}
               onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
               post={post}
             />
@@ -742,8 +762,12 @@ export default function PostDetail({
             <PostDetailNeedsYou
               className="mb-6"
               isPublished={isPublished}
+              onApproveHeld={handleApproveHeld}
               onPublishNow={publishNow}
+              failedTargets={failedTargets}
               onRetryPublish={retryPublish}
+              onRetryTarget={(targetId) => void retryTarget(targetId)}
+              retryingTargetId={retryingTargetId}
               onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
               post={post}
             />
@@ -768,6 +792,19 @@ export default function PostDetail({
                     isHiddenFromProfile={post.isHiddenFromProfile}
                     isTikTokInboxDelivered={isTikTokInboxDelivered(post)}
                     isUpdatingProfileVisibility={isUpdatingProfileVisibility}
+                    platformEdit={
+                      platformEditCapability && post.externalId
+                        ? {
+                            description: post.description ?? '',
+                            hasTitle: platformEditCapability.title,
+                            label: post.label ?? '',
+                            onSave: handleEditOnPlatform,
+                            platformLabel: getPostsPlatformLabel(
+                              post.platform ?? 'all',
+                            ),
+                          }
+                        : undefined
+                    }
                     onHiddenFromProfileChange={(isHidden) =>
                       void handleHiddenFromProfileChange(isHidden)
                     }

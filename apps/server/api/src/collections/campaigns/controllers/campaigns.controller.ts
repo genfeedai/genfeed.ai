@@ -43,7 +43,10 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ActivitySource, ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import {
   CampaignComparisonSerializer,
@@ -306,6 +309,7 @@ export class CampaignsController {
     return serializeSingle(request, CampaignSerializer, data);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':id/start')
   @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
   async start(
@@ -352,6 +356,7 @@ export class CampaignsController {
     return serializeSingle(request, CampaignLifecycleSerializer, data);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':id/generate')
   @RequestTimeout(290_000)
   @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)

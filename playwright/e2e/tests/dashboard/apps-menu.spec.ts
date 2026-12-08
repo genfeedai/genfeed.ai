@@ -1,4 +1,3 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Route } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import {
@@ -7,7 +6,6 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { DashboardPage } from '../../pages/dashboard.page';
-import { orgPath } from '../../utils/app-chrome';
 
 /**
  * The topbar Apps menu (`TopbarAppsMenu`): the Desktop app, the MCP connector
@@ -16,7 +14,8 @@ import { orgPath } from '../../utils/app-chrome';
  */
 
 const API_KEYS = createPlaywrightMockApiRoutePattern('api-keys(?:[/?]|$)');
-const CONNECT_HREF = orgPath(APP_ROUTES.CONNECTORS.AGENTS);
+// Connectors opens as a modal over the current page, so the link keeps the page.
+const CONNECT_HREF = /\?connectors=agents$/;
 
 test.describe('Topbar Apps menu', () => {
   test.beforeEach(async ({ authenticatedPage }) => {

@@ -77,11 +77,39 @@ export const RateLimitPresets = {
     windowMs: getEnvInt('RATE_LIMIT_STRICT_WINDOW_MS', 60 * 1_000),
   },
 
+  // For single-file uploads and presigned upload requests
+  upload: {
+    limit: getEnvInt('RATE_LIMIT_UPLOAD_LIMIT', 60),
+    scope: 'user' as const,
+    windowMs: getEnvInt('RATE_LIMIT_UPLOAD_WINDOW_MS', 5 * 60 * 1000),
+  },
+
   // For file uploads and heavy operations
   uploads: {
     limit: getEnvInt('RATE_LIMIT_UPLOADS_LIMIT', 10),
     scope: 'user' as const,
     windowMs: getEnvInt('RATE_LIMIT_UPLOADS_WINDOW_MS', 5 * 60 * 1000),
+  },
+
+  // Starts a paid generation or render
+  generationStart: {
+    limit: getEnvInt('RATE_LIMIT_GENERATION_START_LIMIT', 30),
+    scope: 'user' as const,
+    windowMs: getEnvInt('RATE_LIMIT_GENERATION_START_WINDOW_MS', 60 * 1000),
+  },
+
+  // Prices a generation without starting one
+  quote: {
+    limit: getEnvInt('RATE_LIMIT_QUOTE_LIMIT', 60),
+    scope: 'organization' as const,
+    windowMs: getEnvInt('RATE_LIMIT_QUOTE_WINDOW_MS', 60 * 1000),
+  },
+
+  // Opens a payment checkout session
+  checkout: {
+    limit: getEnvInt('RATE_LIMIT_CHECKOUT_LIMIT', 10),
+    scope: 'user' as const,
+    windowMs: getEnvInt('RATE_LIMIT_CHECKOUT_WINDOW_MS', 60 * 1000),
   },
 
   // For webhook endpoints

@@ -11,6 +11,7 @@ import Container from '@ui/layout/container/Container';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from '@/components/layouts/app/AppLayout';
+import { ShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 
 const navigationState = vi.hoisted(() => ({
   pathname: '/acme/brand/workspace',
@@ -54,6 +55,17 @@ function MenuToggleTopbar({ onMenuToggle }: TopbarProps): ReactElement {
     <button type="button" onClick={onMenuToggle}>
       Open navigation
     </button>
+  );
+}
+
+function PagePanelToggle({ onToggle }: { onToggle: () => void }): ReactElement {
+  return (
+    <ShellPanelToggle
+      collapseLabel="Hide threads"
+      expandLabel="Show threads"
+      isCollapsed={false}
+      onToggle={onToggle}
+    />
   );
 }
 
@@ -348,6 +360,56 @@ describe('AppLayout', () => {
     expect(screen.getByTestId('app-topbar-shell')).not.toContainElement(
       screen.getByRole('button', { name: 'Filters' }),
     );
+  });
+
+  it("puts a page's controls on the title row when it has no search, and under it when it has one", () => {
+    const { unmount } = render(
+      <AppLayout railComponent={<RailComponent />} topbarComponent={TopbarMock}>
+        <Container
+          label="Inbox"
+          right={<button type="button">Filters</button>}
+          titleVisibility="sr-only"
+        >
+          <div>Rows</div>
+        </Container>
+      </AppLayout>,
+    );
+
+    let header = screen.getByTestId('page-header');
+    expect(
+      within(within(header).getByTestId('page-header-controls')).getByRole(
+        'button',
+        { name: 'Filters' },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByTestId('page-header-tools'),
+    ).toBeEmptyDOMElement();
+    unmount();
+
+    render(
+      <AppLayout railComponent={<RailComponent />} topbarComponent={TopbarMock}>
+        <Container
+          label="Inbox"
+          leading={<input aria-label="Search inbox" />}
+          right={<button type="button">Filters</button>}
+          titleVisibility="sr-only"
+        >
+          <div>Rows</div>
+        </Container>
+      </AppLayout>,
+    );
+
+    header = screen.getByTestId('page-header');
+    expect(
+      within(within(header).getByTestId('page-header-tools')).getByRole(
+        'button',
+        { name: 'Filters' },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(header).getByTestId('page-header-controls'),
+    ).toBeEmptyDOMElement();
   });
 
   it('starts every route at the top of the panel scroll', () => {
@@ -734,6 +796,29 @@ describe('AppLayout top bar leading controls', () => {
     expect(leading).toHaveStyle({
       paddingLeft: 'max(0.5rem, var(--desktop-traffic-lights-inset))',
     });
+  });
+
+  it("puts a page's panel toggle in the top bar when the page has no menu", () => {
+    const onToggle = vi.fn();
+    render(
+      <AppLayout
+        railComponent={<RailComponent />}
+        topbarComponent={MenuToggleTopbar}
+      >
+        <PagePanelToggle onToggle={onToggle} />
+      </AppLayout>,
+    );
+
+    const leading = screen.getByTestId('topbar-leading-controls');
+    const toggle = within(leading).getByRole('button', {
+      name: 'Hide threads',
+    });
+    const search = within(leading).getByRole('button', { name: 'Search' });
+    expect(
+      toggle.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
   it('puts back and forward after the toggle in the macOS app, past the traffic lights', () => {

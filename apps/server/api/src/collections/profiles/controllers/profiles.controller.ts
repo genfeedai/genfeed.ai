@@ -31,6 +31,10 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import {
   ActivitySource,
   ApiKeyScope,
   ByokProvider,
@@ -248,6 +252,7 @@ export class ProfilesController {
   /**
    * Generate profile from examples
    */
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('generate')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(CreditsGuard)

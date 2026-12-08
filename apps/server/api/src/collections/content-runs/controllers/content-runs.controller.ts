@@ -39,6 +39,10 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import {
   ActivitySource,
   ApiKeyScope,
   ContentRunStatus,
@@ -90,6 +94,7 @@ export class ContentRunsController {
       ),
     );
   }
+  @RateLimit(RateLimitPresets.quote)
   @Post('content-runs/:id/remix/scenes/quote')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async quoteScenes(
@@ -104,6 +109,7 @@ export class ContentRunsController {
       await this.brandRemixScenes.quote(user.organizationId, id, user, body),
     );
   }
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('content-runs/:id/remix/scenes/execute')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(CreditsGuard)
@@ -283,6 +289,7 @@ export class ContentRunsController {
     return serializeSingle(req, ContentRunSerializer, data);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('content-runs/:id/remix/start')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @Credits({

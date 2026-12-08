@@ -17,6 +17,7 @@ import {
   LIBRARY_ASSETS_REFRESH_EVENT,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
+import type { PromptCatalogPrompt } from '@genfeedai/contracts/constants/prompt-catalog.constant';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { CrunInputControls } from '@genfeedai/contracts/interfaces/content/crun-contract.interface';
 import type { StudioSubmitOptions } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
@@ -676,6 +677,25 @@ vi.mock(
   }),
 );
 
+vi.mock('@/features/studio/prompt-gallery/PromptGalleryModal', () => ({
+  default: ({ onUse }: { onUse: (prompt: PromptCatalogPrompt) => void }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onUse({
+          description: 'A direct-to-camera presentation.',
+          key: 'ad-talking-head',
+          label: 'Talking head prompt',
+          mediaType: 'video',
+          text: 'Create a {{aspectRatio}} video lasting {{duration}} seconds.\n\n{{referenceRoles}}\n\nSay "{{dialogue}}".',
+        })
+      }
+    >
+      Use gallery prompt
+    </button>
+  ),
+}));
+
 vi.mock('@/features/studio/playground/hooks/useStudioGeneration', () => ({
   useStudioGeneration: () => ({
     jobs: [],
@@ -1049,6 +1069,27 @@ describe('StudioPlaygroundWorkspace', () => {
     expect(screen.queryByTestId('studio-results')).not.toBeInTheDocument();
   });
 
+  it("fills the prompt bar from the gallery with the bar's own ratio and length, and no form", async () => {
+    await renderLoaded();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use gallery prompt' }));
+
+    expect(mocks.setType).toHaveBeenCalledWith('video');
+    const composerProps = mocks.composer.mock.calls.at(-1)?.[0] as {
+      documentSeed?: { content: unknown; id: string } | null;
+    };
+    expect(JSON.stringify(composerProps.documentSeed?.content)).toContain(
+      'Create a 9:16 video lasting 12 seconds.',
+    );
+    expect(JSON.stringify(composerProps.documentSeed?.content)).not.toContain(
+      'referenceRoles',
+    );
+    // The dialogue is the one thing a person writes, so it stays to type over.
+    expect(JSON.stringify(composerProps.documentSeed?.content)).toContain(
+      '{{dialogue}}',
+    );
+  });
+
   it('applies a starter idea as a document seed and user-owned setup', () => {
     useGenerationSetupStore.setState({
       reasonsByScope: {},
@@ -1260,7 +1301,7 @@ describe('StudioPlaygroundWorkspace', () => {
       .closest('[data-layout-mode]');
 
     expect(container).toHaveAttribute('data-layout-mode', 'surface-fixed');
-    expect(container).toHaveAttribute('data-max-width', '4xl');
+    expect(container).toHaveAttribute('data-max-width', '5xl');
     expect(container).not.toHaveClass('bg-background');
     expect(container).toHaveStyle({ zIndex: '40' });
     expect(container?.querySelector('[data-composer-top-fade]')).toBeNull();

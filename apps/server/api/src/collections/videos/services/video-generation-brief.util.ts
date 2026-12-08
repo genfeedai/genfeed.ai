@@ -29,6 +29,12 @@ import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
+/** Kling 4.0 reads each reference video's container from the URL path. */
+const NAMED_VIDEO_REFERENCE_MODELS: ReadonlySet<string> = new Set([
+  MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+  MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+]);
+
 export interface CompiledDispatchReferenceDeps {
   configService: ConfigService;
   filesClientService: FilesClientService;
@@ -209,6 +215,7 @@ async function resolveCompiledDispatchReferenceUrls(
         value,
         organizationId,
         field,
+        model !== undefined && NAMED_VIDEO_REFERENCE_MODELS.has(model),
       );
       referenceVideoSeconds += reference.duration;
       resolved[field] = reference.url;
@@ -229,6 +236,7 @@ async function resolveCompiledDispatchReferenceUrls(
               entry,
               organizationId,
               field,
+              model !== undefined && NAMED_VIDEO_REFERENCE_MODELS.has(model),
             ),
           ),
       );

@@ -177,16 +177,19 @@
       "description": "Tu sitio web o perfil social nos ayuda a entender qué haces y cómo suenas.",
       "label": "Sitio web o perfil social",
       "placeholder": "tumarca.com o un perfil social",
-      "submit": "Enviar el enlace de la marca",
+      "submit": "Crear mi campaña",
       "noWebsite": "Aún no tengo un enlace",
       "connect": {
-        "title": "Conecta tus cuentas (opcional)",
-        "description": "Al conectar se importan tus publicaciones recientes para que Genfeed aprenda cómo suenas. Puedes omitirlo y conectar más tarde."
+        "open": "Conecta tus cuentas",
+        "another": "Conectar otra cuenta",
+        "connected": "{count, plural, one {# cuenta conectada.} other {# cuentas conectadas.}} Genfeed lee tus publicaciones recientes para aprender tu voz y crear tu kit de marca."
       }
     },
     "working": {
       "scanning": "Leyendo tu marca…",
-      "drafting": "Creando tus publicaciones y medios…"
+      "drafting": "Creando tus publicaciones y medios…",
+      "title": "Creando tu primera campaña",
+      "description": "Tarda alrededor de un minuto. No se publica nada."
     },
     "review": {
       "title": "Tus primeras publicaciones",
@@ -264,7 +267,8 @@
       "mediaRetry": "No pudimos crear el medio. Tus borradores están guardados. Inténtalo de nuevo.",
       "rewrite": "No pudimos escribir otra publicación. Tus otras publicaciones están guardadas. Inténtalo de nuevo.",
       "invalidUrl": "Eso no parece una dirección web. Prueba con algo como tumarca.com, u omite el enlace.",
-      "replay": "Ya terminaste la introducción, así que esta repetición muestra tus publicaciones guardadas y no genera nada nuevo."
+      "replay": "Ya terminaste la introducción, así que esta repetición muestra tus publicaciones guardadas y no genera nada nuevo.",
+      "checkout": "El pago no se abrió. Inténtalo de nuevo."
     },
     "loading": "Configurando tu espacio de trabajo",
     "verdict": {
@@ -291,9 +295,9 @@
     },
     "steps": {
       "output": "Ver tu resultado",
-      "agent": "Conectar el agente",
       "channels": "Conectar tus canales",
-      "prompt": "Ir a tu agente"
+      "activate": "Activa tu espacio",
+      "desktop": "Descarga la app de escritorio"
     },
     "actions": {
       "label": "Acciones de la introducción",
@@ -318,58 +322,56 @@
     "brandFallback": "Tu marca",
     "masterAlt": "Imagen de campaña de {brand}",
     "appName": "Genfeed",
-    "agent": {
-      "title": "Conectar el agente",
-      "description": "A partir de aquí, tu agente hace el trabajo. Elige el que ya usas.",
-      "clientLabel": "Cliente del agente",
-      "clients": {
-        "claude-code": {
-          "description": "Ejecuta un comando en Claude Code y luego inicia sesión desde /mcp."
-        },
-        "codex": {
-          "description": "Ejecuta un comando y luego inicia sesión desde tu navegador."
-        },
-        "generic": {
-          "description": "Pega la dirección del servidor en cualquier cliente compatible con MCP remoto."
-        }
-      },
-      "copyCommand": "Copiar el comando",
-      "copyAddress": "Copiar la dirección",
-      "copied": "Copiado",
-      "copyFailed": "No pudimos copiarlo. Selecciona el texto y cópialo a mano.",
-      "waiting": "Esperando a que {client} se conecte",
-      "connectedTitle": "{client} está conectado",
-      "connectedDescription": "Puede ver tu marca, su voz y tu biblioteca.",
-      "statusError": "No pudimos comprobar la conexión. Seguiremos intentándolo."
-    },
     "channels": {
       "title": "Conecta tus canales",
       "description": "Para que tu agente pueda publicar en ellos. Puedes añadir más más tarde."
     },
-    "prompt": {
-      "title": "Ahora ve a tu agente",
-      "description": "Pega esto en {client}. Lo que cree aparecerá en tu espacio de trabajo.",
-      "copy": "Copiar el primer prompt",
-      "textWithImages": "Mira mi marca de Genfeed y las tendencias de esta semana. Redacta tres publicaciones para {brand}, genera una imagen para cada una y guárdalas para que las revise. No las publiques.",
-      "credits": {
-        "label": "Tus créditos",
-        "balance": "{count, plural, one {# crédito} other {# créditos}}",
-        "unavailable": "Tu saldo no está disponible ahora mismo.",
-        "empty": "Te has quedado sin créditos. Añade créditos para que tu agente pueda seguir creando.",
-        "topUp": "Añadir créditos",
-        "note": "Tu agente gasta del mismo saldo. Los créditos gratuitos caducan a los 3 días en una cuenta que nunca ha pagado."
+    "activate": {
+      "title": "Activa tu espacio",
+      "description": "Tu primer pago habilita la publicación y la programación. Empieza con 5 $ y recibe {credits} créditos, o elige un plan. Puedes saltar este paso y explorar primero.",
+      "cancelled": "El pago se canceló. No se cobró nada.",
+      "paidTitle": "Todo listo",
+      "paidLabel": "Pago recibido",
+      "paidBody": "La publicación y la programación están habilitadas. Tus créditos pueden tardar un momento en aparecer en tu saldo."
+    },
+    "desktop": {
+      "title": "Descarga la app de escritorio",
+      "description": "En Genfeed Desktop tu agente crea el contenido. Tu marca y las publicaciones que acabas de revisar te esperan allí.",
+      "download": "Descargar para Mac",
+      "learnMore": "Más información",
+      "preview": {
+        "label": "Genfeed Desktop en la pantalla Agent, trabajando en una campaña para {brand}",
+        "app": "Genfeed",
+        "agent": "Agent",
+        "threads": "Hilos",
+        "working": "En curso · 1",
+        "runningThread": "Reel de tu primera publicación",
+        "earlier": "Antes · 1",
+        "doneThread": "Tu primera campaña",
+        "tools": "Herramientas",
+        "request": "Haz un Reel con la publicación de Instagram.",
+        "version": "Versión {number}",
+        "completed": "LISTO",
+        "chosen": "ELEGIDO",
+        "use": "Usar {version}",
+        "generateMore": "Generar 3 más",
+        "storyboard": "Abrir en el storyboard",
+        "onComputer": "En este ordenador · terminando la versión 2",
+        "captionsStep": "Incrustar subtítulos con la fuente de la marca",
+        "captionsTool": "ffmpeg",
+        "exportStep": "Exportar 1080 × 1920",
+        "processing": "EN CURSO",
+        "waiting": "EN ESPERA",
+        "composer": "Pide al agente que cree algo"
       }
     }
   },
   "plans": {
-    "title": "Tus primeras publicaciones están listas. Elige un plan para publicarlas.",
-    "body": "Tus borradores siguen guardados. Publicar y programar empiezan con tu primer pago, un plan o un paquete de créditos.",
+    "title": "Tus primeras publicaciones están listas. Elige cómo empezar a publicar.",
+    "body": "Tus borradores quedan guardados. La publicación y la programación empiezan con tu primer pago: 5 $ para empezar, o un plan.",
     "choiceLabel": "Plan",
     "planCredits": "{target}. {credits} cada mes.",
     "perMonth": "{price}/mes",
-    "creditsTitle": "Solo créditos",
-    "creditsDescription": "Sin suscripción. {credits} créditos para empezar y compras más cuando los necesites.",
-    "creditsPrice": "{price} para empezar",
     "continue": "Continuar con {plan}",
     "stripeNote": "El pago se realiza con Stripe Checkout.",
     "unavailable": "No disponible en este momento.",
@@ -384,7 +386,11 @@
     "paidBody": "Tu espacio de trabajo está pagado. Tus primeras publicaciones están en Publicación, listas para programar.",
     "openWorkspace": "Abrir mi espacio de trabajo",
     "loadFailed": "No se pudieron cargar tus opciones de plan.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "starterTitle": "Empieza con 5 $",
+    "starterDescription": "Paga {pay} y recibe {value} en créditos ({credits} créditos). Sin suscripción.",
+    "starterPrice": "{price} una vez",
+    "pay": "Pagar {price}"
   },
   "success": {
     "starterCredits": "{gift} créditos ahora, {trial} más cuando añadas una tarjeta verificada. Los créditos gratuitos duran {hours} horas.",

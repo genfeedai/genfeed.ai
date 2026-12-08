@@ -3,6 +3,7 @@ import {
   articleHandle,
   creatorArticlePath,
   creatorArticlePreviewPath,
+  creatorArticlesPath,
   creatorInvitePath,
   creatorPostPath,
   creatorPostsPath,
@@ -27,8 +28,11 @@ describe('creator-paths.constant', () => {
     );
   });
 
-  it('lists every post and article at /posts under the handle', () => {
+  it('lists every post at /posts and every article at /articles under the handle', () => {
     expect(creatorPostsPath('vincentshipsit')).toBe('/@vincentshipsit/posts');
+    expect(creatorArticlesPath('vincentshipsit')).toBe(
+      '/@vincentshipsit/articles',
+    );
   });
 
   it('encodes post ids and invite tokens', () => {

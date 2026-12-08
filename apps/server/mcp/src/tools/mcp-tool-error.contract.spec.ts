@@ -1,5 +1,8 @@
 import { McpToolInputError } from '@genfeedai/actions';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
@@ -53,6 +56,24 @@ describe('MCP tool error contract', () => {
     expect(JSON.stringify(result)).not.toContain('Internal provider payload');
   });
 
+  it('sends a held publish to the post page and away from a second release', () => {
+    const result = toMcpToolErrorResult(
+      new McpUpstreamError('Held', {
+        status: 409,
+        body: {
+          errors: [
+            { code: 'brand_policy_held', detail: 'Held', status: '409' },
+          ],
+        },
+      }),
+    );
+
+    const text = result?.content[0].text ?? '';
+    expect(text).toContain('Needs you');
+    expect(text).toContain('Approve and schedule');
+    expect(text).toContain('Do not create another release');
+  });
+
   it('turns schema validation errors into readable field guidance', () => {
     const parsed = z
       .object({ edits: z.object({ brief: z.string().min(1) }) })
@@ -82,7 +103,7 @@ describe('MCP tool error contract', () => {
       code: 'unauthorized',
       message:
         'Unauthorized. Authorize this client with Genfeed OAuth, or send a Genfeed API key as a bearer token.',
-      nextStepUrl: appUrl(APP_ROUTES.CONNECTORS.ROOT),
+      nextStepUrl: appUrl(getConnectorsLandingPath('agents')),
     });
     expect(
       mcpJsonRpcError(null, -32001, error as McpToolError).error.data,
@@ -247,7 +268,7 @@ describe('MCP tool error contract', () => {
       title: 'Unauthorized',
       detail: 'Sign in again',
       code: 'unauthorized',
-      route: APP_ROUTES.CONNECTORS.ROOT,
+      route: getConnectorsLandingPath('agents'),
     },
     {
       status: 403,

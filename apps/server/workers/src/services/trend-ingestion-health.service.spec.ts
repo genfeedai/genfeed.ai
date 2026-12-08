@@ -14,6 +14,19 @@ type Digest = {
   }[];
 };
 
+// This spec walks the incident logic one day at a time, so it runs it with
+// one-day windows. The real three-day window is covered in
+// trend-ingestion-health.interval.spec.ts.
+vi.mock(
+  '@api/collections/trends/services/modules/trend-refresh-health.service',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/collections/trends/services/modules/trend-refresh-health.service')
+    >()),
+    TREND_REFRESH_WINDOW_MS: 24 * 60 * 60 * 1000,
+  }),
+);
+
 const enrollment = new Date('2026-09-28T00:15:00.000Z');
 function setup() {
   const events = new Map<
@@ -841,7 +854,7 @@ describe('TrendIngestionHealthService', () => {
       expect(scrapeCards[0].description).toContain(
         'automation-lab/twitter-trends-scraper',
       );
-      expect(scrapeCards[0].description).toContain('3 nights in a row');
+      expect(scrapeCards[0].description).toContain('3 scheduled runs in a row');
       expect(scrapeEvents(events)).toHaveLength(1);
 
       await service.checkMissedWindows(new Date('2026-10-01T00:15:00.000Z'));

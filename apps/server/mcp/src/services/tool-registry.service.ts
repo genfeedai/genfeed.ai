@@ -70,6 +70,7 @@ import { unavailableInConnectorMessage } from '@mcp/services/mcp-connector-messa
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
+import { unconfirmedResult } from '@mcp/services/mcp-policy-preview.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import {
   agentGuideResource,
@@ -115,7 +116,6 @@ import {
 import { CONTENT_TOOL_NAMES, handleContentTool } from '@mcp/tools/content.tool';
 import { handleGoogleAdsTool } from '@mcp/tools/google-ads.tool';
 import {
-  confirmationRequiredToolResult,
   isMcpToolRefusal,
   McpUpstreamError,
   mcpToolErrorResult,
@@ -244,6 +244,12 @@ export class ToolRegistryService implements OnModuleInit {
     // keeps the cards of each agent tool call for them.
     @Optional() private readonly localTurn?: McpLocalTurn,
   ) {}
+
+  /** What a call that still awaits the person's yes reads to say what holds it. */
+  private readonly preview = {
+    client: this.clientService,
+    logger: this.logger,
+  };
 
   /**
    * Every MCP-surfaced tool, unfiltered. Prefer {@link getToolsForRole} for
@@ -399,14 +405,16 @@ export class ToolRegistryService implements OnModuleInit {
       if (prepared.kind === 'rejected') return prepared.result;
       args = prepared.args;
 
+      let isConversationConfirmed = false;
       // Publishing is confirmed with the person in the conversation, never queued on
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
       if (requiresMcpAgentConfirmation(name, args)) {
         if (args?.confirmed !== true) {
-          return confirmationRequiredToolResult(name, prepared.invalid);
+          return unconfirmedResult(this.preview, name, args, prepared.invalid);
         }
         const { confirmed: _confirmed, ...confirmedArgs } = args;
         args = confirmedArgs;
+        isConversationConfirmed = true;
       }
 
       if (await requiresMcpToolApproval(this.clientService, name, args)) {
@@ -424,7 +432,14 @@ export class ToolRegistryService implements OnModuleInit {
         return this.pendingResult(approval, args ?? {}, prepared.invalid);
       }
 
-      const done = await this.executeTool(name, args ?? {});
+      // The API only learns of the person's yes through this proof: it clears
+      // the Policy holds that ask for a review, never a hard rule.
+      const toolArgs = args ?? {};
+      const done = isConversationConfirmed
+        ? await this.clientService.runConfirmed(() =>
+            this.executeTool(name, toolArgs),
+          )
+        : await this.executeTool(name, toolArgs);
       return withOmittedReleases(done, prepared.invalid);
     } catch (error: unknown) {
       // A failure the classifier names (publishing held, rate limited, bad
@@ -881,6 +896,7 @@ export class ToolRegistryService implements OnModuleInit {
     if (name === 'get_account')
       response.content[0].text = accountToolText(payload, {
         brandsUrl: `${getPublicAppUrl()}${APP_ROUTES.SETTINGS.BRANDS}`,
+        firstPaymentUrl: `${getPublicAppUrl()}${APP_ROUTES.ONBOARDING.PLANS}`,
       });
     return withCardActions(
       this.stampCreditsDebited(response, result.creditsUsed),

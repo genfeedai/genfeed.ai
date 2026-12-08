@@ -1,4 +1,4 @@
-import { BrandsModule } from '@api/collections/brands/brands.module';
+import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { DevtoController } from '@api/services/integrations/devto/controllers/devto.controller';
@@ -10,7 +10,7 @@ import { Module } from '@nestjs/common';
 const BaseModule = createServiceModule(DevtoService, {
   additionalImports: [
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
-    BrandsModule,
+    BrandsCoreModule,
     CredentialsCoreModule,
   ],
 });

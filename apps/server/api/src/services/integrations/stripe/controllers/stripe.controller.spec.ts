@@ -1,5 +1,16 @@
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 
+const neverPaid = vi.hoisted(() => ({ value: true }));
+vi.mock(
+  '@api/collections/credits/services/free-trial-state.util',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/collections/credits/services/free-trial-state.util')
+    >()),
+    readIsNeverPaid: async () => neverPaid.value,
+  }),
+);
+
 vi.mock('@api/helpers/utils/response/response.util', async (importOriginal) => {
   const actual =
     await importOriginal<
@@ -36,6 +47,7 @@ import { StripeController } from '@api/services/integrations/stripe/controllers/
 import { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SUBSCRIPTIONS_SERVICE } from '@genfeedai/contracts/interfaces/billing';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
@@ -267,6 +279,7 @@ describe('StripeController', () => {
         { provide: OrganizationsService, useValue: organizationsService },
         { provide: LifecycleEmailService, useValue: lifecycleEmailService },
         { provide: ConfigService, useValue: configService },
+        { provide: PrismaService, useValue: {} },
         {
           provide: OrganizationBillingAccountService,
           useValue: billingAccountService,
@@ -325,6 +338,37 @@ describe('StripeController', () => {
           redirects: undefined,
         },
       ]);
+    });
+
+    it('opens the $5 start for an organization that never paid', async () => {
+      neverPaid.value = true;
+      await controller.createCheckoutSession(
+        mockUser,
+        { offer: 'onboarding-starter', stripePriceId: 'price_payg' },
+        mockRequest,
+      );
+      expect(stripeService.createPaymentSession).toHaveBeenLastCalledWith(
+        'cus_test123',
+        'price_payg',
+        'https://app.genfeed.ai',
+        undefined,
+        undefined,
+        { organizationId: orgId },
+        'onboarding-starter',
+      );
+    });
+
+    it('refuses the $5 start once the organization paid', async () => {
+      neverPaid.value = false;
+      await expect(
+        controller.createCheckoutSession(
+          mockUser,
+          { offer: 'onboarding-starter', stripePriceId: 'price_payg' },
+          mockRequest,
+        ),
+      ).rejects.toThrow(HttpException);
+      expect(checkouts).toEqual([]);
+      neverPaid.value = true;
     });
 
     it('should throw BAD_REQUEST when origin header is missing', async () => {
@@ -422,11 +466,11 @@ describe('StripeController', () => {
       ).rejects.toThrow(HttpException);
     });
 
-    it('should use custom redirect URLs when provided', async () => {
+    it('should use custom redirect URLs on the app origin', async () => {
       const dtoWithUrls = {
         ...dto,
-        cancelUrl: 'https://cancel.url',
-        successUrl: 'https://success.url',
+        cancelUrl: 'https://app.genfeed.ai/pricing',
+        successUrl: 'https://app.genfeed.ai/welcome',
       };
       await controller.createCheckoutSession(
         mockUser,
@@ -436,11 +480,37 @@ describe('StripeController', () => {
       expect(checkouts).toEqual([
         expect.objectContaining({
           redirects: {
-            cancel: 'https://cancel.url',
-            success: 'https://success.url',
+            cancel: 'https://app.genfeed.ai/pricing',
+            success: 'https://app.genfeed.ai/welcome',
           },
         }),
       ]);
+    });
+
+    it('ignores redirect URLs on another origin', async () => {
+      const dtoWithUrls = {
+        ...dto,
+        cancelUrl: 'https://cancel.example',
+        successUrl: 'https://success.example',
+      };
+      await controller.createCheckoutSession(
+        mockUser,
+        dtoWithUrls,
+        mockRequest,
+      );
+      expect(checkouts).toEqual([
+        expect.objectContaining({ redirects: undefined }),
+      ]);
+    });
+
+    it('refuses a request whose Origin header is not an app origin', async () => {
+      await expect(
+        controller.createCheckoutSession(mockUser, dto, {
+          ...mockRequest,
+          headers: { origin: 'https://evil.example' },
+        } as unknown as Request),
+      ).rejects.toThrow('A valid origin is required');
+      expect(checkouts).toEqual([]);
     });
 
     it('should re-throw HttpExceptions from stripe service', async () => {

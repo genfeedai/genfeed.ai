@@ -43,6 +43,10 @@ const mockRouterReplace = vi.fn();
 const mockSearchParamsGet = vi.fn((_key: string): string | null => null);
 const mockSearchParamsToString = vi.fn(() => '');
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../../tests/next-intl.stub'
@@ -753,7 +757,7 @@ describe('LibraryVoicesPage', () => {
 
     expect(screen.getByTestId('account-voices-dialog')).toHaveAttribute(
       'data-connect-href',
-      '/demo/~/connectors/providers',
+      '?connectors=providers',
     );
   });
   it('renders the server total rather than the number of voices on this page', () => {

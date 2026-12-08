@@ -413,6 +413,7 @@ export async function seedReviewedProviderRates(
   for (const entry of entries)
     if (
       entry.provider === 'kie' ||
+      entry.provider === 'fliq' ||
       entry.provider === ModelProvider.REPLICATE ||
       entry.provider === ModelProvider.FAL ||
       entry.provider === ModelProvider.HEYGEN ||

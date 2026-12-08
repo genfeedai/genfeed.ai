@@ -86,12 +86,20 @@ function summarizeRecentRequests(now: number): {
 /**
  * Sizes of the long-lived client stores. Imported when a threshold is crossed,
  * so the watchdog adds nothing to the first bundle.
+ *
+ * The agent store is imported from its own file, never the package barrel:
+ * this module is reached from instrumentation-client, outside any client
+ * component, and the barrel pulls in components that use `next/dynamic`. In
+ * development Turbopack then panics writing every route ("Parent client
+ * reference not found for next/dynamic import", #12487).
  */
 async function readStoreSizes(): Promise<Record<string, number>> {
   const sizes: Record<string, number> = {};
 
   try {
-    const { useAgentChatStore } = await import('@genfeedai/agent');
+    const { useAgentChatStore } = await import(
+      '@genfeedai/agent/stores/agent-chat.store'
+    );
     const chat = useAgentChatStore.getState();
     sizes.agentMessages = chat.messages.length;
     sizes.agentThreads = chat.threads.length;

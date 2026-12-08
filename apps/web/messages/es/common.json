@@ -1833,6 +1833,12 @@
         "description": "Genfeed Desktop debería estar abierto y terminando el inicio de sesión. Si no se abrió, copia el código de abajo y pégalo en la aplicación.",
         "title": "Revisa la aplicación de escritorio"
       },
+      "client": {
+        "cli": "Genfeed CLI",
+        "desktop": "Genfeed Desktop",
+        "label": "Aplicación solicitante",
+        "returnsTo": "Vuelve a {host}"
+      },
       "error": {
         "title": "Error de autenticación",
         "unknown": "Se produjo un error desconocido."
@@ -2011,11 +2017,23 @@
   },
   "agentWorkspace": {
     "conversation": "Conversación",
-    "exitFullPage": "Volver al maestro y los hilos",
+    "exitFullPage": "Volver al orquestador y los hilos",
+    "hideThreads": "Ocultar hilos",
     "layoutBoard": "Tablero",
     "layoutFocus": "Enfoque",
     "layoutStudio": "Studio",
-    "master": "Maestro"
+    "orchestrator": "Orquestador",
+    "showThreads": "Mostrar hilos",
+    "start": {
+      "modeAgent": "Agente",
+      "modeLabel": "Cómo crear",
+      "modeQuickCreate": "Creación rápida",
+      "runTechnique": "Ejecuta la técnica «{name}» para mi marca.",
+      "startHere": "Empieza aquí",
+      "techniqueKind": "Técnica",
+      "techniques": "Técnicas",
+      "title": "¿Qué quieres crear?"
+    }
   },
   "agentOutput": {
     "agent": "Agente",
@@ -2034,11 +2052,11 @@
     "close": "Cerrar agente",
     "description": "Chatea con el agente sin salir de esta página.",
     "label": "Agente",
-    "masterThread": "Maestro",
     "newThread": "Nuevo hilo",
     "noThreads": "Aún no hay hilos",
     "open": "Abrir agente",
     "openFullPage": "Abrir a página completa",
+    "orchestratorThread": "Orquestador",
     "threadOpenFailed": "No se pudo abrir el hilo. Inténtalo de nuevo.",
     "threads": "Hilos",
     "threadsLoading": "Cargando hilos",
@@ -2048,13 +2066,15 @@
   "agentThreads": {
     "actions": "Acciones para {title}",
     "breadcrumb": "Ubicación del hilo",
-    "empty": "Aún no hay hilos. Pide al maestro que empiece uno.",
+    "empty": "Aún no hay hilos. Pide al orquestador que empiece uno.",
     "filters": {
       "owner": "Propietario",
       "ownerAll": "Todos",
       "ownerMine": "Míos",
       "ownerShared": "Compartidos conmigo"
     },
+    "gallery": "Galería del hilo",
+    "galleryCount": "{count, plural, one {# resultado} other {# resultados}}",
     "groups": {
       "earlier": "Anteriores",
       "needsYou": "Te necesita",
@@ -2085,8 +2105,6 @@
     "noMessages": "Aún no hay mensajes.",
     "nothingNeedsYou": "Nada te necesita.",
     "openFull": "Abrir a página completa",
-    "openOutput": "Abrir resultado",
-    "outputs": "Resultados",
     "planDecisionFailed": "No se pudo enviar tu decisión. Inténtalo de nuevo.",
     "reopen": "Reabrir",
     "reopenToSteer": "Reabre este hilo para dirigirlo.",

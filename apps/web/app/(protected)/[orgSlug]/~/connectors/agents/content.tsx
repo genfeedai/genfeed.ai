@@ -1,6 +1,7 @@
 'use client';
 
 import { CardPadding } from '@genfeedai/contracts';
+import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
 import {
   CONNECT_CLIENTS,
   type ConnectClientTabId,
@@ -31,7 +32,7 @@ export default function ConnectorsAgentsContent() {
     CONNECT_CLIENTS.find((entry) => entry.id === requested)?.id ??
     DEFAULT_CONNECTORS_AGENT;
   const guide = buildConnectSetupGuide(client, {
-    connectUrl: `${EnvironmentService.apps.app}/connectors`,
+    connectUrl: `${EnvironmentService.apps.app}${getConnectorsLandingPath('agents')}`,
     mcpUrl: EnvironmentService.mcpEndpoint,
   });
 

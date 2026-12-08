@@ -287,6 +287,49 @@ describe('GoogleBusinessService', () => {
     expect((failure as Error).message).toContain('summary too long');
   });
 
+  describe('updateLocalPostSummary', () => {
+    it('patches only the summary of the post, named in the update mask', async () => {
+      responses = [() => ({ name: 'accounts/1/locations/10/localPosts/5' })];
+
+      await service.updateLocalPostSummary(
+        credential(),
+        'accounts/1/locations/10/localPosts/5',
+        'New text',
+      );
+
+      expect(calls[0]).toMatchObject({
+        data: { summary: 'New text', topicType: 'STANDARD' },
+        headers: { Authorization: 'Bearer plain:enc-access' },
+        method: 'PATCH',
+        params: { updateMask: 'summary' },
+        url: 'https://mybusiness.googleapis.com/v4/accounts/1/locations/10/localPosts/5',
+      });
+    });
+
+    it('refuses a name that is not a local post, without calling Google', async () => {
+      await expect(
+        service.updateLocalPostSummary(
+          credential(),
+          'accounts/1/locations/10',
+          'New text',
+        ),
+      ).rejects.toThrow('not a local post');
+      expect(calls).toHaveLength(0);
+    });
+
+    it('throws when Google rejects the edit', async () => {
+      responses = [() => apiError(400, 'summary too long')];
+
+      await expect(
+        service.updateLocalPostSummary(
+          credential(),
+          'accounts/1/locations/10/localPosts/5',
+          'New text',
+        ),
+      ).rejects.toBeInstanceOf(GoogleBusinessApiError);
+    });
+  });
+
   describe('refreshToken', () => {
     it('disconnects the channel and alerts its owner when Google revoked the grant', async () => {
       outcome = {

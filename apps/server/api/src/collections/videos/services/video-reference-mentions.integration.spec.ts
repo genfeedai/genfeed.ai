@@ -14,6 +14,7 @@ import { TemplatesService } from '@api/collections/templates/services/templates.
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import { CrunVideoGenerationService } from '@api/collections/videos/services/crun-video-generation.service';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
 import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/higgsfield-video-generation-provider.adapter';
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
@@ -32,6 +33,7 @@ import type { RequestWithContext } from '@api/common/middleware/request-context.
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
@@ -267,6 +269,10 @@ async function fixture(preparedText: string) {
         useValue: unavailableProvider,
       },
       {
+        provide: FliqVideoGenerationProviderAdapter,
+        useValue: unavailableProvider,
+      },
+      {
         provide: VoyagerVideoGenerationProviderAdapter,
         useValue: unavailableProvider,
       },
@@ -292,6 +298,10 @@ async function fixture(preparedText: string) {
       },
       {
         provide: HiggsFieldPollQueueService,
+        useValue: { schedule: vi.fn() },
+      },
+      {
+        provide: VoyagerPollQueueService,
         useValue: { schedule: vi.fn() },
       },
       {

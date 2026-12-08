@@ -70,11 +70,6 @@ describe('website next.config', () => {
         },
         {
           destination: '/creator-profile/:handle/wall',
-          has: [{ key: 'platform', type: 'query' }],
-          source: '/@:handle([a-z0-9]+(?:-[a-z0-9]+)*)',
-        },
-        {
-          destination: '/creator-profile/:handle/wall',
           has: [{ key: 'type', type: 'query' }],
           source: '/@:handle([a-z0-9]+(?:-[a-z0-9]+)*)',
         },

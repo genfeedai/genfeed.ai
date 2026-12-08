@@ -9,11 +9,10 @@ import { useTranslations } from 'next-intl';
 
 /**
  * What an organization connects (#9905): agents, AI providers, API keys and
- * webhooks. It lives at `/:org/~/connectors/*` and, so the brand stays
- * selected, at `/:org/:brand/connectors/*`. The sections are rows in the
- * Connectors sidebar, never a tab strip or a menu in the page. A section that
- * fails to load shows its own error and leaves the sidebar, and so the other
- * sections, usable.
+ * webhooks. The sections live in the Connectors modal, over whatever page the
+ * person is on, and are rows in its menu, never a tab strip or a menu in the
+ * page. A section that fails to load shows its own error and leaves the menu,
+ * and so the other sections, usable.
  *
  * The shell adds no page chrome of its own: a section with controls (the
  * Genfeed API keys list has search, filters and Create in the sub-bar) owns its

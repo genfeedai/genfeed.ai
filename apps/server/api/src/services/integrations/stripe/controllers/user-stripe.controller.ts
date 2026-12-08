@@ -22,6 +22,10 @@ import { CreateUserCheckoutDto } from '@api/services/integrations/stripe/dto/cre
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { classifyStripeFailure } from '@api/services/integrations/stripe/services/stripe-error.util';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
@@ -61,6 +65,7 @@ export class UserStripeController {
     private readonly lifecycleEmailService: LifecycleEmailService,
   ) {}
 
+  @RateLimit(RateLimitPresets.checkout)
   @Post('checkout')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Create checkout session for user credit purchase' })

@@ -7,6 +7,7 @@ import type {
 } from '@genfeedai/contracts/api-types/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import type { IconComponent } from '@genfeedai/contracts/types/icon';
+import type { ConnectedAccountLinks } from '@genfeedai/props/ui/display/connected-account.props';
 import type { ComponentType, ReactNode } from 'react';
 
 export type PlatformPreviewMedia = {
@@ -80,6 +81,11 @@ export type PlatformPreviewProps = {
   /** Controls beside the status badge, such as an open-link button. */
   headerAction?: ReactNode;
   /**
+   * Where the author's name and `@handle` lead. Set it only for a real
+   * connected account in a spot that is not itself a link or button.
+   */
+  accountLinks?: ConnectedAccountLinks;
+  /**
    * Disable inferred publishing diagnostics on display-only tool previews:
    * the status badge and the issue list are both left out.
    */
@@ -125,6 +131,7 @@ export type PlatformPreviewPresentation = Pick<
   | 'statusLabel'
   | 'statusTone'
   | 'headerAction'
+  | 'accountLinks'
   | 'showValidation'
   | 'mediaMaxHeight'
   | 'presentation'

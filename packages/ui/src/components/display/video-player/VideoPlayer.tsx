@@ -310,7 +310,14 @@ export default function VideoPlayer({
   return (
     <div
       ref={containerRef}
-      className={cn('relative h-full w-full', className)}
+      // Clip the video and its controls together, to the radius of the frame
+      // around the player. A frame's own clip does not reach the video's
+      // composited layer, so a corner of the picture showed past the
+      // rounded controls bar.
+      className={cn(
+        'relative isolate h-full w-full overflow-hidden rounded-[inherit]',
+        className,
+      )}
       onKeyDown={handleKeyDown}
     >
       {/* Show thumbnail or loading state when video isn't ready */}

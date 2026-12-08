@@ -10,7 +10,10 @@ import type {
 import type { AnalyticsStat } from '@genfeedai/contracts/interfaces/analytics/analytics-ui.interface';
 import type { PostsService } from '@genfeedai/services/content/posts.service';
 import type { NotificationsService } from '@genfeedai/services/core/notifications.service';
-import { usePostDetailActions } from '@/features/posts/hooks/use-post-detail/use-post-detail-actions';
+import {
+  type UsePostDetailActionsReturn,
+  usePostDetailActions,
+} from '@/features/posts/hooks/use-post-detail/use-post-detail-actions';
 import { usePostDetailDrafts } from '@/features/posts/hooks/use-post-detail/use-post-detail-drafts';
 import { usePostDetailMedia } from '@/features/posts/hooks/use-post-detail/use-post-detail-media';
 import { usePostDetailState } from '@/features/posts/hooks/use-post-detail/use-post-detail-state';
@@ -77,6 +80,7 @@ export interface UsePostDetailReturn {
   handleContentSave: () => Promise<void>;
   handleScheduleSave: () => Promise<void>;
   handlePublishNow: () => Promise<void>;
+  handleApproveHeld: () => Promise<void>;
   handleRetryPublish: () => Promise<void>;
   handlePublishViaTikTokApp: () => Promise<void>;
   handleAddToThread: () => Promise<void>;
@@ -87,6 +91,7 @@ export interface UsePostDetailReturn {
     tone?: 'professional' | 'casual' | 'viral' | 'educational' | 'humorous',
   ) => Promise<string[] | null>;
   handleDeletePost: () => void;
+  handleEditOnPlatform: UsePostDetailActionsReturn['handleEditOnPlatform'];
   handleDeleteChild: (childId: string) => void;
   handleChangeMedia: (
     targetPostId: string,
@@ -253,12 +258,14 @@ export function usePostDetail({
     handleContentSave: actions.handleContentSave,
     handleDeleteChild: thread.handleDeleteChild,
     handleDeletePost: actions.handleDeletePost,
+    handleEditOnPlatform: actions.handleEditOnPlatform,
     handleDragEnd: thread.handleDragEnd,
     handleDragStart: thread.handleDragStart,
     handleDrop: thread.handleDrop,
     handleExpandToThread: thread.handleExpandToThread,
     handleGenerateIllustration: media.handleGenerateIllustration,
     handlePerTweetEnhance: actions.handlePerTweetEnhance,
+    handleApproveHeld: actions.handleApproveHeld,
     handlePublishNow: actions.handlePublishNow,
     handleRetryPublish: actions.handleRetryPublish,
     handlePublishViaTikTokApp: actions.handlePublishViaTikTokApp,

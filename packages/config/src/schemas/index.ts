@@ -6,6 +6,7 @@ export {
   argilSchema,
   elevenlabsSchema,
   falSchema,
+  fliqSchema,
   generalAiSchema,
   hedraSchema,
   heygenSchema,

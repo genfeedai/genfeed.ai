@@ -21,6 +21,13 @@ export interface AgentChatContainerProps {
   emptyStateTitle?: string;
   emptyStateDescription?: string;
   suggestedActions?: SuggestedAction[];
+  /**
+   * A host's start screen for an empty conversation: it sits under the
+   * centred prompt and sends a first message through `send`.
+   */
+  renderStartScreen?: (actions: {
+    send: (prompt: string) => void;
+  }) => ReactNode;
   showSuggestedActionsWhenNotEmpty?: boolean;
   onCopy?: (content: string) => void | Promise<void>;
   onRegenerate?: (message: AgentChatMessageType) => void | Promise<void>;

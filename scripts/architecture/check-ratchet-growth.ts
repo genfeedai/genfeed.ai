@@ -400,6 +400,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     name: 'package layering imports',
   },
   {
+    entryKeys: packageLayeringEntryKeys,
+    file: 'scripts/architecture/write-role-declarations.baseline.json',
+    instead:
+      'declare the roles with @RolesDecorator, or mark a member-own route with @AnyMemberWrite(), instead of baselining it',
+    name: 'write routes without a role declaration',
+  },
+  {
     entryKeys: countMapEntryKeys,
     file: 'scripts/architecture/local-type-guards.baseline.ts',
     instead: 'import the shared type guard instead of copying it locally',

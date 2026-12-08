@@ -11,13 +11,13 @@ import type {
 } from '@files/shared/interfaces/job.interface';
 import { FILE_QUEUE_NAMES as QUEUE_NAMES } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { HttpService } from '@nestjs/axios';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import { firstValueFrom } from 'rxjs';
-import sharp from 'sharp';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
 
@@ -97,7 +97,7 @@ export class FileProcessor extends WorkerHost {
       const buffer = Buffer.from(response.data);
 
       if (params.type === 'images' || params.type === 'trainings') {
-        await sharp(buffer)
+        await safeSharp(buffer)
           .rotate()
           .resize({ width: 1080, withoutEnlargement: true })
           .jpeg({ quality: 80 })
@@ -443,7 +443,7 @@ export class FileProcessor extends WorkerHost {
     const buffer = Buffer.from(response.data);
 
     if (type === 'images' || type === 'trainings') {
-      await sharp(buffer)
+      await safeSharp(buffer)
         .rotate()
         .resize({ width: 1080, withoutEnlargement: true })
         .jpeg({ quality: 80 })

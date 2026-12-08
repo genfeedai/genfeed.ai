@@ -10,6 +10,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import {
   GOOGLE_BUSINESS_ACCOUNTS_URL,
   GOOGLE_BUSINESS_INFORMATION_URL,
+  GOOGLE_BUSINESS_LOCAL_POST_NAME_PATTERN,
   GOOGLE_BUSINESS_POSTS_URL,
   GOOGLE_BUSINESS_REDIRECT_PATH,
   GOOGLE_BUSINESS_REQUEST_TIMEOUT_MS,
@@ -235,6 +236,34 @@ export class GoogleBusinessService {
     };
   }
 
+  /**
+   * Change the text of a standard update already on a location. Google's
+   * `localPosts.patch` takes the fields to change in `updateMask`; only
+   * `summary` (the post body) is sent, with the topic type the resource
+   * requires. Throws when Google refuses.
+   */
+  async updateLocalPostSummary(
+    credential: CredentialDocument,
+    postName: string,
+    summary: string,
+  ): Promise<void> {
+    if (!GOOGLE_BUSINESS_LOCAL_POST_NAME_PATTERN.test(postName)) {
+      throw new Error('Google Business post name is not a local post');
+    }
+    await this.withFreshToken(credential, (accessToken) =>
+      this.requestJson(
+        accessToken,
+        'PATCH',
+        `${GOOGLE_BUSINESS_POSTS_URL}/${postName}`,
+        {
+          data: { summary, topicType: 'STANDARD' },
+          params: { updateMask: 'summary' },
+        },
+        'post edit',
+      ),
+    );
+  }
+
   /** One page of a location's posts, newest first. */
   async listLocalPosts(
     credential: CredentialDocument,
@@ -455,7 +484,7 @@ export class GoogleBusinessService {
 
   private async requestJson(
     accessToken: string,
-    method: 'GET' | 'POST',
+    method: 'GET' | 'PATCH' | 'POST',
     url: string,
     options: {
       data?: unknown;

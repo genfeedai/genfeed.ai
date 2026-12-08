@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getConnectorsLandingPath } from './connectors-modal.constant';
 import { createPublishingPostsFilterRoute } from './publishing-posts-routes.constant';
 import {
   APP_ROUTE_PREFIXES,
@@ -9,7 +10,6 @@ import {
   createOrganizationAppRoute,
   createPlatformHomeRoute,
   getOrgSwitchHref,
-  isBrandOnlyConnectorsPath,
   isPersonalSettingsPath,
   isReservedAppRootSegment,
   isUserFacingAppPathname,
@@ -208,9 +208,6 @@ describe('routes.constant', () => {
     expect(
       createOrganizationAppRoute('alpha', APP_ROUTES.SETTINGS.PROFILE),
     ).toBe('/alpha/~/settings/brands');
-    expect(
-      createOrganizationAppRoute('alpha', APP_ROUTES.CONNECTORS.API_KEYS),
-    ).toBe('/alpha/~/connectors/api-keys');
   });
 
   it('keeps personal settings children on the unscoped /settings shell', () => {
@@ -324,10 +321,7 @@ describe('routes.constant', () => {
     ).toBe('/acme/~/settings/brands');
   });
 
-  it('keeps organization connectors, assets, and posts on their own paths', () => {
-    expect(
-      createOrganizationAppRoute('acme', APP_ROUTES.CONNECTORS.PROVIDERS),
-    ).toBe('/acme/~/connectors/providers');
+  it('keeps organization assets and posts on their own paths', () => {
     expect(createOrganizationAppRoute('acme', APP_ROUTES.LIBRARY.ASSETS)).toBe(
       '/acme/~/library/assets',
     );
@@ -342,29 +336,19 @@ describe('routes.constant', () => {
     ).toBe('/acme/~/publishing/posts');
   });
 
-  it('keeps the brand socials and links pages on the brand path', () => {
+  it("keeps Socials, a brand's own accounts, off the organization scope", () => {
     expect(
-      createBrandAppRoute('acme', 'coffee', APP_ROUTES.CONNECTORS.SOCIALS),
-    ).toBe('/acme/coffee/connectors/socials');
+      createOrganizationAppRoute('acme', getConnectorsLandingPath('socials')),
+    ).toBe(createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING));
+    expect(
+      createOrganizationAppRoute('acme', getConnectorsLandingPath('agents')),
+    ).toBe('/acme/~/agent?connectors=agents');
+  });
+
+  it('keeps the brand links page on the brand path', () => {
     expect(
       createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.LINKS),
     ).toBe('/acme/coffee/settings/links');
-    expect(
-      createOrganizationAppRoute('acme', APP_ROUTES.CONNECTORS.SOCIALS),
-    ).toBe(createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING));
-  });
-
-  it('keeps every other Connectors section at organization scope', () => {
-    expect(isBrandOnlyConnectorsPath(APP_ROUTES.CONNECTORS.SOCIALS)).toBe(true);
-    expect(isBrandOnlyConnectorsPath('/connectors/socials?connected=1')).toBe(
-      true,
-    );
-    expect(isBrandOnlyConnectorsPath(APP_ROUTES.CONNECTORS.AGENTS)).toBe(false);
-    expect(isBrandOnlyConnectorsPath(APP_ROUTES.CONNECTORS.ROOT)).toBe(false);
-    expect(isBrandOnlyConnectorsPath('/settings/socials')).toBe(false);
-    expect(
-      createOrganizationAppRoute('acme', APP_ROUTES.CONNECTORS.AGENTS),
-    ).toBe('/acme/~/connectors/agents');
   });
 
   it('keeps posting sets, RSS sources and readiness on the brand path', () => {
@@ -419,8 +403,8 @@ describe('routes.constant', () => {
       }
     });
 
-    it('reserves the Connectors root', () => {
-      expect(isReservedAppRootSegment('connectors')).toBe(true);
+    it('does not reserve a Connectors root, since Connectors has no pages', () => {
+      expect(isReservedAppRootSegment('connectors')).toBe(false);
     });
 
     it('reserves the creator support page root', () => {

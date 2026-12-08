@@ -8,6 +8,7 @@ import { ImageGenerationProviderRegistryService } from '@api/collections/images/
 import { ImageGenerationQueueService } from '@api/collections/images/services/image-generation-queue.service';
 import { ImageGenerationReceiptsService } from '@api/collections/images/services/image-generation-receipts.service';
 import { FalImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fal-image-generation-provider.adapter';
+import { FliqImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fliq-image-generation-provider.adapter';
 import { HiggsFieldImageGenerationProviderAdapter } from '@api/collections/images/services/providers/higgsfield-image-generation-provider.adapter';
 import { KlingAiImageGenerationProviderAdapter } from '@api/collections/images/services/providers/klingai-image-generation-provider.adapter';
 import { LeonardoImageGenerationProviderAdapter } from '@api/collections/images/services/providers/leonardo-image-generation-provider.adapter';
@@ -212,6 +213,7 @@ describe('Image generation durable BullMQ queue', () => {
           return { url: 'https://fal.media/generated-image.png' };
         },
       } as never),
+      new FliqImageGenerationProviderAdapter({} as never),
       new LeonardoImageGenerationProviderAdapter({
         generateImage: async (prompt: string) => {
           leonardoCalls.push(prompt);

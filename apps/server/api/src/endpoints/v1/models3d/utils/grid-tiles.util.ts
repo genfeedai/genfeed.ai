@@ -2,8 +2,8 @@ import {
   MODELS3D_GRID_CENTER_INDEX,
   MODELS3D_GRID_SIZE,
 } from '@api/endpoints/v1/models3d/models3d.constants';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { traced } from '@libs/tracing/traced';
-import sharp from 'sharp';
 
 export interface GridTile {
   data: Buffer;
@@ -17,7 +17,7 @@ export interface GridTile {
 export const cropAngleSheet = traced(
   'cropAngleSheet',
   async (sheet: Buffer): Promise<GridTile[]> => {
-    const metadata = await sharp(sheet).metadata();
+    const metadata = await safeSharp(sheet).metadata();
     const { height, width } = metadata;
     if (!width || !height) {
       throw new Error('The angle sheet has no readable dimensions');
@@ -37,7 +37,7 @@ export const cropAngleSheet = traced(
       if (index === MODELS3D_GRID_CENTER_INDEX) continue;
       const row = Math.floor(index / MODELS3D_GRID_SIZE);
       const column = index % MODELS3D_GRID_SIZE;
-      const data = await sharp(sheet)
+      const data = await safeSharp(sheet)
         .extract({
           height: tileHeight,
           left: column * tileWidth,

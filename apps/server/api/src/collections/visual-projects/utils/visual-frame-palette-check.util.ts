@@ -1,5 +1,5 @@
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { traced } from '@libs/tracing/traced';
-import sharp from 'sharp';
 
 const HEX_COLOR = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i;
 const SAMPLE_SIZE = 48;
@@ -68,7 +68,9 @@ interface IDominantColor {
 }
 
 async function dominantColors(frame: Buffer): Promise<IDominantColor[]> {
-  const { data, info } = await sharp(frame, { limitInputPixels: 1920 * 1080 })
+  const { data, info } = await safeSharp(frame, {
+    limitInputPixels: 1920 * 1080,
+  })
     .resize({ width: SAMPLE_SIZE, height: SAMPLE_SIZE, fit: 'inside' })
     .removeAlpha()
     .raw()

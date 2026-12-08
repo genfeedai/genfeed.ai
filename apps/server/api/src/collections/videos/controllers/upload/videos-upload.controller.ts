@@ -17,6 +17,10 @@ import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ApiKeyScope,
@@ -53,6 +57,7 @@ export class VideosUploadController {
     private readonly websocketService: NotificationsPublisherService,
   ) {}
 
+  @RateLimit(RateLimitPresets.upload)
   @Post('upload')
   @UseInterceptors(
     FileInterceptor('file', {

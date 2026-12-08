@@ -10,7 +10,8 @@ import type {
   BrandArtifactValidationCheckV1,
   BrandArtifactValidationInputV1,
 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
-import sharp, { type Sharp } from 'sharp';
+import { safeSharp } from '@libs/media/safe-sharp.util';
+import type { Sharp } from 'sharp';
 
 /** A detected region is compared with the approved asset only at or above this confidence. */
 export const BRAND_PLACEMENT_MIN_DETECTION_SCORE = 0.3;
@@ -86,7 +87,7 @@ async function similarityOfRegion(
   reference: Float64Array,
 ): Promise<number> {
   try {
-    const { width = 0, height = 0 } = await sharp(
+    const { width = 0, height = 0 } = await safeSharp(
       Buffer.from(frame),
     ).metadata();
     if (!width || !height) return 0;
@@ -102,7 +103,7 @@ async function similarityOfRegion(
     );
     if (right - left < 2 || bottom - top < 2) return 0;
     const crop = await grayscale(
-      sharp(Buffer.from(frame)).extract({
+      safeSharp(Buffer.from(frame)).extract({
         height: bottom - top,
         left,
         top,
@@ -157,7 +158,7 @@ export async function proveBrandPlacementChecks(
       (candidate) => candidate.id === check.ruleId,
     );
     if (!reference || !asset?.contentHash) continue;
-    const pixels = await grayscale(sharp(Buffer.from(reference.bytes)));
+    const pixels = await grayscale(safeSharp(Buffer.from(reference.bytes)));
     if (pixels) references.set(check.ruleId, pixels);
   }
   const queries = new Set(

@@ -11,9 +11,11 @@ import {
   createOrganizationAppRoute,
   createPublishingApprovalsRoute,
   createPublishingBatchRoute,
+  getConnectorsLandingPath,
 } from '@genfeedai/contracts/constants';
 import {
   buildReviewInboxItemId,
+  type IReleasePolicyHold,
   type IScheduledReleaseBatchItemError,
   type IScheduledReleaseBatchPending,
 } from '@genfeedai/contracts/interfaces';
@@ -90,7 +92,21 @@ export interface McpToolError {
   batch?: IScheduledReleaseBatchPending;
   /** Releases of a batch left out as invalid, by position in the request. */
   invalidReleases?: IScheduledReleaseBatchItemError[];
+  /** Brand Policy holds the release would meet, stated before the person confirms. */
+  policyHolds?: IReleasePolicyHold[];
+  /** True when the brand Policy could not be checked, so a hold is still possible. */
+  isPolicyCheckUnavailable?: true;
 }
+
+/** What the first, unconfirmed call learned about the brand Policy. */
+export type McpPolicyPreview =
+  | {
+      holds: IReleasePolicyHold[];
+      kind: 'checked';
+      /** Titles of the call's releases by position, to name a hold. */
+      titles?: readonly (string | null)[];
+    }
+  | { kind: 'unavailable' };
 
 export interface McpApprovalCostEstimate {
   estimatedCredits: number | null;
@@ -154,7 +170,7 @@ function nextStepUrl(code: McpToolErrorCode): string | undefined {
     case 'plan_required':
       return appUrl(APP_ROUTES.SETTINGS.SUBSCRIPTION);
     case 'unauthorized':
-      return appUrl(APP_ROUTES.CONNECTORS.ROOT);
+      return appUrl(getConnectorsLandingPath('agents'));
     default:
       return undefined;
   }
@@ -181,6 +197,10 @@ function compactToolError(error: McpToolError): McpToolError {
     ...(error.batch ? { batch: error.batch } : {}),
     ...(error.invalidReleases?.length
       ? { invalidReleases: error.invalidReleases }
+      : {}),
+    ...(error.policyHolds?.length ? { policyHolds: error.policyHolds } : {}),
+    ...(error.isPolicyCheckUnavailable
+      ? { isPolicyCheckUnavailable: true as const }
       : {}),
     ...(error.errors && error.errors.length > 0
       ? { errors: error.errors }
@@ -294,6 +314,7 @@ export function generateApprovalCostEstimate(
 export function confirmationRequiredToolResult(
   toolName: string,
   invalidReleases?: IScheduledReleaseBatchItemError[],
+  policy?: McpPolicyPreview,
 ): McpToolErrorResult {
   if (isMcpRemovalTool(toolName)) {
     return mcpToolErrorResult({
@@ -311,11 +332,65 @@ export function confirmationRequiredToolResult(
     code: 'confirmation_required',
     toolName,
     ...(invalidReleases?.length ? { invalidReleases } : {}),
+    ...(policy?.kind === 'checked' && policy.holds.length > 0
+      ? { policyHolds: policy.holds }
+      : {}),
+    ...(policy?.kind === 'unavailable'
+      ? { isPolicyCheckUnavailable: true as const }
+      : {}),
     message:
       'Nothing was published or changed. Show the person exactly what will go out (text, media, channels, account, time) and ask them to confirm in this conversation. ' +
       'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.' +
-      left,
+      left +
+      policyMessage(policy),
   });
+}
+
+/** Names a hold by the release and channel it concerns. */
+function holdLabel(
+  hold: IReleasePolicyHold,
+  titles: readonly (string | null)[] | undefined,
+): string {
+  const title = hold.index === undefined ? null : titles?.[hold.index];
+  const channel = hold.platform || 'the channel';
+  return title ? `"${title}" on ${channel}` : channel;
+}
+
+/**
+ * What the brand Policy would do to this call, in the confirmation message the
+ * agent reads before it asks, so the person's yes is an informed one. A hold
+ * their yes clears is named as the review it asks for; one it does not clear is
+ * named as staying held.
+ */
+function policyMessage(policy: McpPolicyPreview | undefined): string {
+  if (!policy) return '';
+  if (policy.kind === 'unavailable') {
+    return (
+      ' The brand Policy could not be checked just now, so this may still be held for review. ' +
+      'Tell the person that when you ask them to confirm.'
+    );
+  }
+  const lines = (isCleared: boolean): string[] => [
+    ...new Set(
+      policy.holds
+        .filter((hold) => hold.isClearedByConfirmation === isCleared)
+        .map((hold) => `- ${holdLabel(hold, policy.titles)}: ${hold.detail}`),
+    ),
+  ];
+  const review = lines(true);
+  const stays = lines(false);
+  return [
+    review.length > 0
+      ? '\n\nThe brand Policy asks for a review of this before it publishes:\n' +
+        review.join('\n') +
+        '\nTell the person which of these apply when you ask them to confirm. Their yes in this conversation counts as that review and releases the hold.'
+      : '',
+    stays.length > 0
+      ? '\n\nThe brand Policy will keep this held even after they confirm, until a member approves it in the app:\n' +
+        stays.join('\n') +
+        '\nTell the person that before they confirm. Do not repeat the call expecting it to go out.'
+      : '',
+  ].join('');
 }
 
 export function approvalPendingToolResult(
@@ -596,7 +671,7 @@ export function classifyMcpToolFailure(
     return compactToolError({
       code: 'publishing_held',
       message:
-        'Publishing is held by the brand Policy or generation review. A member must review the existing release in Genfeed before it can publish.',
+        'Publishing is held by the brand Policy or generation review. A member must review the existing release in Genfeed before it can publish: the post page lists why it was held, under Needs you, with an Approve and schedule button. Do not create another release.',
     });
   }
 
@@ -626,7 +701,7 @@ export function classifyMcpToolFailure(
       code: 'plan_required',
       message:
         message ||
-        'Publishing and scheduling start with your first payment: a plan or credits.',
+        'Publishing and scheduling start with your first payment. Add $5 to test the agents: it buys $10 of credits.',
       nextStepUrl: appUrl(APP_ROUTES.ONBOARDING.PLANS),
     });
   }

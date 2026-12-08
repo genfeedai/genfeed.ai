@@ -3,6 +3,7 @@
 import {
   ButtonSize,
   ButtonVariant,
+  formatPlatformLabel,
   PostStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -19,11 +20,23 @@ import { useEffect, useMemo, useState } from 'react';
 export interface PostDetailNeedsYouProps {
   post: IPost;
   isPublished: boolean;
+  /** Approves a post a publish hold paused; the member's yes is the review. */
+  onApproveHeld?: () => void;
   onPublishNow?: () => void;
   /** Re-arms a failed post; a failed post cannot be published again as new. */
   onRetryPublish?: () => void;
   onReviewHref: string;
+  /** Other channels of this post's release that failed to publish. */
+  failedTargets?: PostDetailFailedTarget[];
+  onRetryTarget?: (targetId: string) => void;
+  retryingTargetId?: string | null;
   className?: string;
+}
+
+interface PostDetailFailedTarget {
+  id: string;
+  platform: string;
+  message?: string;
 }
 
 interface NeedsYouItem {
@@ -32,6 +45,7 @@ interface NeedsYouItem {
   detail?: string;
   /** The specific condition, e.g. "This post failed to publish." */
   message: string;
+  isActionDisabled?: boolean;
   action: {
     label: string;
     href?: string;
@@ -47,9 +61,13 @@ interface NeedsYouItem {
 export default function PostDetailNeedsYou({
   post,
   isPublished,
+  onApproveHeld,
   onPublishNow,
   onRetryPublish,
   onReviewHref,
+  failedTargets,
+  onRetryTarget,
+  retryingTargetId,
   className,
 }: PostDetailNeedsYouProps) {
   const translate = useTranslations('pages.posts.detail.needsYou');
@@ -94,6 +112,41 @@ export default function PostDetailNeedsYou({
       });
     }
 
+    const heldRules = (post.policyViolations ?? [])
+      .map((violation) => violation.detail.trim())
+      .filter((detail) => detail.length > 0);
+    // A publish hold pauses the release and records the rules it broke on the
+    // post; the member's approval here is what clears it.
+    if (
+      post.targetExecutionState === TargetExecutionState.PAUSED &&
+      heldRules.length > 0 &&
+      onApproveHeld
+    ) {
+      results.push({
+        action: { label: translate('heldAction'), onClick: onApproveHeld },
+        detail: heldRules.join(' '),
+        id: 'held',
+        message: translate('heldDescription'),
+      });
+    }
+
+    if (onRetryTarget) {
+      for (const target of failedTargets ?? []) {
+        results.push({
+          action: {
+            label: translate('failedAction'),
+            onClick: () => onRetryTarget(target.id),
+          },
+          detail: target.message,
+          id: `failed-target-${target.id}`,
+          isActionDisabled: retryingTargetId === target.id,
+          message: translate('failedTargetDescription', {
+            platform: formatPlatformLabel(target.platform) ?? target.platform,
+          }),
+        });
+      }
+    }
+
     if (isPostAwaitingReview(post)) {
       results.push({
         action: { href: onReviewHref, label: translate('pendingReviewAction') },
@@ -117,12 +170,16 @@ export default function PostDetailNeedsYou({
 
     return results;
   }, [
+    failedTargets,
     isPublished,
     now,
+    onApproveHeld,
     onPublishNow,
     onRetryPublish,
+    onRetryTarget,
     onReviewHref,
     post,
+    retryingTargetId,
     scheduledAt,
     translate,
   ]);
@@ -151,6 +208,7 @@ export default function PostDetailNeedsYou({
                 </Button>
               ) : (
                 <Button
+                  isDisabled={item.isActionDisabled}
                   label={item.action.label}
                   onClick={item.action.onClick}
                   size={ButtonSize.SM}

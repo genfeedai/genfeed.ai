@@ -35,6 +35,7 @@ import { CrunVideoInputService } from '@api/collections/videos/services/crun-vid
 import { CrunVideoPreviewQuoteService } from '@api/collections/videos/services/crun-video-preview-quote.service';
 import { LiveSessionCreditsService } from '@api/collections/videos/services/live-session-credits.service';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
 import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/higgsfield-video-generation-provider.adapter';
 import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
@@ -66,6 +67,7 @@ import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt
 import { CrunCoreModule } from '@api/services/integrations/crun/crun-core.module';
 import { ElevenLabsModule } from '@api/services/integrations/elevenlabs/elevenlabs.module';
 import { FalModule } from '@api/services/integrations/fal/fal.module';
+import { FliqModule } from '@api/services/integrations/fliq/fliq.module';
 import { HeyGenModule } from '@api/services/integrations/heygen/heygen.module';
 import { HiggsFieldModule } from '@api/services/integrations/higgsfield/higgsfield.module';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
@@ -111,6 +113,7 @@ import { Module } from '@nestjs/common';
   imports: [
     PollUntilModule,
     KieModule,
+    FliqModule,
     VoyagerModule,
     BrandAccessModule,
     WorkflowsCoreModule,
@@ -159,6 +162,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     KieVideoGenerationProviderAdapter,
+    FliqVideoGenerationProviderAdapter,
     VoyagerVideoGenerationProviderAdapter,
     VideoExtensionExecutionService,
     CrunVideoGenerationService,

@@ -27,6 +27,10 @@ import {
 } from '@api/helpers/utils/response/response.util';
 import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { transformPaginationFormat } from '@api/shared/utils/pagination-transform/pagination-transform.util';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type {
@@ -230,6 +234,7 @@ export class AgentStrategiesController extends BaseCRUDController<
     return serializeSingle(request, AgentStrategySerializer, strategy);
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':id/run-now')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @HttpCode(HttpStatus.OK)

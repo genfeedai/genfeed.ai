@@ -1,6 +1,9 @@
 import { isObjectLike } from '@genfeedai/utils/data/extract.util';
 
-const CREDITS_DEPLETED_ERROR_PATTERN = /credits?-?depleted/i;
+// X answers 402 CreditsDepleted when the account is out of credits, and a 403
+// problem of type `spend-cap-reached` when its monthly spend cap is used up.
+const CREDITS_DEPLETED_ERROR_PATTERN =
+  /credits?-?depleted|spend-?cap-?reached/i;
 
 function readFiniteNumber(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -377,9 +380,9 @@ export function isTwitterPostNotFound(lookup: unknown): boolean {
 }
 
 export const X_CREDITS_DEPLETED_ERROR =
-  'X API credits depleted. Add credits to the X developer account, then retry.';
+  'X API credits depleted or monthly spend cap reached. Add credits or raise the spend cap in the X developer account, then retry.';
 
-/** X answers 402 (title CreditsDepleted) when the API account is out of credits. */
+/** The X API account has no credits or hit its spend cap: a retry fails until an operator acts. */
 export function isTwitterCreditsDepletedError(error: unknown): boolean {
   if (!isObjectLike(error)) {
     return false;

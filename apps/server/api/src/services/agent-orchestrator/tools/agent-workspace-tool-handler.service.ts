@@ -40,7 +40,6 @@ import {
 import { resolvePublishValidationMedia } from '@api/services/agent-orchestrator/tools/agent-publish-target.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { brandReadScope } from '@api/services/agent-orchestrator/utils/agent-brand-read-scope.util';
-
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
@@ -192,6 +191,7 @@ export class AgentWorkspaceToolHandler {
     const identity = await readAccountIdentity(
       {
         brandCounter: this.brandsService,
+        isNeverPaid: (id) => this.creditsUtilsService.isNeverPaid(id),
         listBrands: (context) => this.listAccessibleBrands(context, options),
         organizationsService: this.organizationsService,
         usersService: this.usersService,

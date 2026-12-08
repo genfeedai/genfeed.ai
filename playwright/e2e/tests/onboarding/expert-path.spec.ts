@@ -32,7 +32,7 @@ test.describe('Expert Path Onboarding', () => {
       }),
     ).toHaveValue('https://genfeed.ai');
     await expertOnboardingPage
-      .getByRole('button', { name: 'Submit brand link', exact: true })
+      .getByRole('button', { name: 'Build my campaign', exact: true })
       .click();
 
     for (const platform of ['twitter', 'instagram', 'tiktok', 'linkedin']) {
@@ -52,17 +52,13 @@ test.describe('Expert Path Onboarding', () => {
     await expertOnboardingPage
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
-    await expertOnboardingPage
-      .getByRole('button', { name: 'Continue', exact: true })
-      .click();
+    // A paid member goes from the drafts straight to the channels, and the
+    // desktop step shows on Mac browsers only.
     for (const platform of ['instagram', 'tiktok', 'twitter', 'linkedin']) {
       await expect(
         expertOnboardingPage.getByTestId(`connect-card-${platform}`),
       ).toBeVisible();
     }
-    await expertOnboardingPage
-      .getByRole('button', { name: 'Continue', exact: true })
-      .click();
     await expertOnboardingPage
       .getByRole('button', { name: 'Finish', exact: true })
       .click();

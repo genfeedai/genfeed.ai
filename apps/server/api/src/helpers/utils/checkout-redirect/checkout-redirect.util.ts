@@ -73,3 +73,34 @@ export function isLoopbackRedirectUrl(url: string | undefined): boolean {
     return false;
   }
 }
+
+/**
+ * Whether `url` sits on one of the app origins in `allowedBaseUrls`, or on the
+ * buyer's own machine.
+ */
+export function isAllowedCheckoutUrl(
+  url: string | undefined,
+  allowedBaseUrls: ReadonlyArray<string | undefined>,
+): boolean {
+  return (
+    isLoopbackRedirectUrl(url) ||
+    resolveAllowedRedirectUrl(url, '', allowedBaseUrls) !== ''
+  );
+}
+
+/** The caller's success and cancel URLs, or undefined unless both are allowed. */
+export function resolveCheckoutRedirects(
+  requested: { successUrl?: string; cancelUrl?: string },
+  allowedBaseUrls: ReadonlyArray<string | undefined>,
+): { success: string; cancel: string } | undefined {
+  const { cancelUrl, successUrl } = requested;
+  if (
+    successUrl &&
+    cancelUrl &&
+    isAllowedCheckoutUrl(successUrl, allowedBaseUrls) &&
+    isAllowedCheckoutUrl(cancelUrl, allowedBaseUrls)
+  ) {
+    return { cancel: cancelUrl, success: successUrl };
+  }
+  return undefined;
+}

@@ -22,6 +22,7 @@ import {
   SCHEDULED_PUBLISH_QUEUE,
   TURBO_REWRITE_QUEUE,
   VIDEO_COMPLETION_QUEUE,
+  VOYAGER_POLL_QUEUE,
   WORKFLOW_BACKGROUND_QUEUE,
   WORKFLOW_EXECUTION_QUEUE,
 } from './queue-names.constant';
@@ -37,6 +38,7 @@ describe('queue-names.constant', () => {
     expect(REPLICATE_POLL_QUEUE).toBe('replicate-poll');
     expect(REPLICATE_WEBHOOK_QUEUE).toBe('replicate-webhook');
     expect(HIGGSFIELD_POLL_QUEUE).toBe('higgsfield-poll');
+    expect(VOYAGER_POLL_QUEUE).toBe('voyager-poll');
     expect(IMAGE_GENERATION_QUEUE).toBe('image-generation');
     expect(CREDENTIAL_REFRESH_QUEUE).toBe('credential-refresh');
     expect(CREDIT_DEDUCTION_QUEUE).toBe('credit-deduction');

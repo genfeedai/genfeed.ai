@@ -322,8 +322,6 @@ describe('proxy', () => {
   it.each([
     '/',
     APP_ROUTES.SETTINGS.ROOT,
-    APP_ROUTES.CONNECTORS.ROOT,
-    APP_ROUTES.CONNECTORS.API_KEYS,
     APP_ROUTE_PREFIXES.ANALYTICS,
     APP_ROUTE_PREFIXES.AGENT,
     APP_ROUTE_PREFIXES.LIBRARY,
@@ -2617,33 +2615,25 @@ describe('proxy', () => {
     );
   });
 
-  it.each([
-    ['/connectors', 'http://localhost:3000/acme/~/connectors'],
-    [
-      '/connectors/api-keys',
-      'http://localhost:3000/acme/~/connectors/api-keys',
-    ],
-  ])(
-    'scopes the flat Connectors path %s to the organization',
-    async (pathname, expected) => {
-      const { default: proxy } = await import('./proxy');
-
-      const response = await proxy(makeSignedInRequest(pathname));
-
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe(expected);
-    },
-  );
-
-  it('routes the flat brand Socials path to the active brand instead of the org scope', async () => {
+  it('opens the Connectors modal over the active brand conversation from a flat link', async () => {
     const { default: proxy } = await import('./proxy');
 
-    const response = await proxy(makeSignedInRequest('/connectors/socials'));
+    const response = await proxy(
+      makeSignedInRequest('/agent', { search: '?connectors=socials' }),
+    );
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/connectors/socials',
+      'http://localhost:3000/acme/moonrise-studio/agent?connectors=socials',
     );
+  });
+
+  it('does not keep a /connectors route', async () => {
+    const { default: proxy } = await import('./proxy');
+
+    const response = await proxy(makeSignedInRequest('/connectors/api-keys'));
+
+    expect(response.headers.get('location') ?? '').not.toContain('/connectors');
   });
 
   it('routes flat brand-only settings to the active brand instead of the org scope', async () => {

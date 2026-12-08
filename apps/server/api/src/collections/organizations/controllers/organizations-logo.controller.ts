@@ -11,6 +11,10 @@ import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ActivitySource, ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { AssetSerializer } from '@genfeedai/serializers';
@@ -41,6 +45,7 @@ export class OrganizationsLogoController {
    * Replicate webhook. Credits are charged to the caller's active organization
    * only after generation has started (same flow and price as brand logos).
    */
+  @RateLimit(RateLimitPresets.generationStart)
   @Post(':organizationId/logo/generate')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)

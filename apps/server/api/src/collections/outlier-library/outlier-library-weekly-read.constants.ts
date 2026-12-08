@@ -6,9 +6,12 @@ import type { OutlierLibraryPlatform } from '@genfeedai/contracts/interfaces';
  * plan numbers so a change is a reviewed commit and no environment variable.
  * When a cap is reached the oldest reads wait for the next week.
  *
- * - TikTok costs about $0.06 a creator (20 posts at $0.003); 100 creators is
- *   about $26 a month. The profile scraper has no run on the account yet:
- *   measure the first real runs before raising this.
+ * - TikTok costs about $0.06 a creator (20 posts at $0.003). The Apify plan
+ *   is $19 a month for everything, so the read gets 30 creators a week, about
+ *   $8 a month, and leaves the rest for trends and the app's own lookups. It
+ *   was 100 (about $26 a month) until 7 Dec 2026, when four mornings of it took
+ *   the account to 90% of the limit. Raising this is a reviewed commit, and
+ *   only together with a higher Apify limit.
  * - Instagram reads through Business Discovery on a Genfeed-owned professional
  *   account and costs nothing.
  * - YouTube is 0 until the Analytics & Reporting amendment (#11639) closes: a
@@ -18,7 +21,7 @@ export const OUTLIER_WEEKLY_READ_CAPS: Readonly<
   Record<OutlierLibraryPlatform, number>
 > = {
   [Platform.INSTAGRAM]: 200,
-  [Platform.TIKTOK]: 100,
+  [Platform.TIKTOK]: 30,
   [Platform.YOUTUBE]: 0,
 };
 

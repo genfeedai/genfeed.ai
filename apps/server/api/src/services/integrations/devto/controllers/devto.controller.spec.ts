@@ -1,4 +1,7 @@
 vi.mock('@api/helpers/utils/response/response.util', () => ({
+  returnNotFound: vi.fn((type: string, id: string) => ({
+    errors: [{ detail: `${type} ${id} doesn't exist` }],
+  })),
   returnBadRequest: vi.fn((payload: Record<string, string>) => ({
     errors: [payload],
   })),
@@ -18,7 +21,12 @@ import { DevtoService } from '@api/services/integrations/devto/services/devto.se
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
-import type { HttpException } from '@nestjs/common';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
+import {
+  BadRequestException,
+  type HttpException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Request } from 'express';
 
@@ -30,9 +38,11 @@ describe('DevtoController', () => {
   let controller: DevtoController;
   let devtoService: {
     getCurrentUser: ReturnType<typeof vi.fn>;
+    updateArticle: ReturnType<typeof vi.fn>;
   };
   let brandsService: { findOne: ReturnType<typeof vi.fn> };
   let credentialsService: {
+    findOne: ReturnType<typeof vi.fn>;
     createPendingForBrand: ReturnType<typeof vi.fn>;
     updateExternalProfile: ReturnType<typeof vi.fn>;
   };
@@ -65,9 +75,11 @@ describe('DevtoController', () => {
   beforeEach(async () => {
     devtoService = {
       getCurrentUser: vi.fn(),
+      updateArticle: vi.fn(),
     };
     brandsService = { findOne: vi.fn() };
     credentialsService = {
+      findOne: vi.fn(),
       createPendingForBrand: vi
         .fn()
         .mockResolvedValue({ id: 'pending-credential-id' }),
@@ -96,6 +108,38 @@ describe('DevtoController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('rejects invalid connect and updateArticle payloads through ValidationPipe using controller metadata', async () => {
+    const pipe = new ValidationPipe({
+      forbidNonWhitelisted: true,
+      transform: true,
+      whitelist: true,
+    });
+    const connectParamTypes = Reflect.getMetadata(
+      'design:paramtypes',
+      DevtoController.prototype,
+      'connect',
+    ) as Array<new () => unknown>;
+    const updateParamTypes = Reflect.getMetadata(
+      'design:paramtypes',
+      DevtoController.prototype,
+      'updateArticle',
+    ) as Array<new () => unknown>;
+
+    await expect(
+      pipe.transform(
+        { apiKey: { nested: true }, brandId: 'not an id' },
+        { metatype: connectParamTypes[2], type: 'body' },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        { title: 42 },
+        { metatype: updateParamTypes[2], type: 'body' },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   describe('connect', () => {
@@ -157,6 +201,29 @@ describe('DevtoController', () => {
       expect(devtoService.getCurrentUser).not.toHaveBeenCalled();
     });
 
+    it('refuses to connect a brand belonging to another organization and stores nothing', async () => {
+      const otherOrganizationId = testId('org-other');
+      brandsService.findOne.mockImplementation(
+        (where: { id: string; organizationId: string }) =>
+          Promise.resolve(
+            where.id === devtoBrandId &&
+              where.organizationId === devtoOrganizationId
+              ? mockBrand
+              : null,
+          ),
+      );
+
+      const result = await controller.connect(
+        mockRequest,
+        { ...mockUser, organizationId: otherOrganizationId } as User,
+        { apiKey: 'test-api-key', brandId: devtoBrandId },
+      );
+
+      expect(result).toHaveProperty('errors');
+      expect(devtoService.getCurrentUser).not.toHaveBeenCalled();
+      expect(credentialsService.createPendingForBrand).not.toHaveBeenCalled();
+    });
+
     it.each([
       [
         'the key returns no user',
@@ -200,5 +267,80 @@ describe('DevtoController', () => {
         expect(credentialsService.createPendingForBrand).not.toHaveBeenCalled();
       },
     );
+  });
+
+  describe('updateArticle', () => {
+    const credentialId = testId('credential');
+    const otherOrganizationId = testId('org-other');
+
+    // Only a dev.to credential of the caller's own organization is found, and
+    // the fake dev.to answers with what it was asked to change.
+    const findOwnCredential = (where: {
+      id: string;
+      organizationId: string;
+      platform: CredentialPlatform;
+    }) =>
+      Promise.resolve(
+        where.id === credentialId &&
+          where.organizationId === devtoOrganizationId &&
+          where.platform === CredentialPlatform.DEV_TO
+          ? {
+              accessToken: EncryptionUtil.encrypt('plain-api-key'),
+              id: where.id,
+            }
+          : null,
+      );
+
+    beforeEach(() => {
+      credentialsService.findOne.mockImplementation(findOwnCredential);
+      devtoService.updateArticle.mockImplementation(
+        (apiKey: string, articleId: number, input: unknown) =>
+          Promise.resolve({
+            id: articleId,
+            url: `${apiKey}|${JSON.stringify(input)}`,
+          }),
+      );
+    });
+
+    it('updates the article with the key of the organization credential', async () => {
+      const result = await controller.updateArticle(mockUser, '999', {
+        aiDisclosureLevel: 'some_ai',
+        bodyMarkdown: '  New body  ',
+        credentialId,
+      });
+
+      expect(result).toEqual({
+        data: {
+          id: 999,
+          url: 'plain-api-key|{"aiDisclosureLevel":"some_ai","bodyMarkdown":"New body"}',
+        },
+      });
+    });
+
+    it('does not update with a credential of another organization', async () => {
+      const result = await controller.updateArticle(
+        { ...mockUser, organizationId: otherOrganizationId } as User,
+        '999',
+        { bodyMarkdown: 'New body', credentialId },
+      );
+
+      expect(result).toHaveProperty('errors');
+      expect(devtoService.updateArticle).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an article id that is not a whole number', 'abc', { credentialId }],
+      ['no field to change', '999', { credentialId }],
+      [
+        'an AI disclosure level dev.to does not take',
+        '999',
+        { aiDisclosureLevel: 'mostly_ai', credentialId },
+      ],
+      ['no credential', '999', { bodyMarkdown: 'x', credentialId: '' }],
+    ])('rejects %s', async (_name, articleId, body) => {
+      const result = await controller.updateArticle(mockUser, articleId, body);
+
+      expect(result).toHaveProperty('errors');
+    });
   });
 });

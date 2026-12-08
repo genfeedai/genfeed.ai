@@ -1,6 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
-import { MCP_ACTION_ORIGIN_PROOF_HEADER } from '@genfeedai/contracts';
+import {
+  MCP_ACTION_ORIGIN_PROOF_HEADER,
+  MCP_CONFIRMATION_PROOF_HEADER,
+} from '@genfeedai/contracts';
 import {
   MCP_ORGANIZATION_HEADER,
   UNATTRIBUTED_FORWARDED_HEADER,
@@ -9,7 +12,10 @@ import {
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ConfigService } from '@mcp/config/config.service';
 import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
-import { createMcpOriginProof } from '@mcp/shared/utils/mcp-origin-proof.util';
+import {
+  createMcpConfirmationProof,
+  createMcpOriginProof,
+} from '@mcp/shared/utils/mcp-origin-proof.util';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { HttpService } from '@nestjs/axios';
 import type { AxiosInstance, AxiosResponse } from 'axios';
@@ -74,6 +80,8 @@ export class BaseApiClient {
   private readonly mcpOriginProof: string | undefined;
   /** The organization one tool call acts in; scoped, never shared between calls. */
   private readonly organizationScope = new AsyncLocalStorage<string>();
+  private readonly confirmationScope = new AsyncLocalStorage<true>();
+  private readonly mcpConfirmationProof: string | undefined;
 
   constructor(
     readonly logger: LoggerService,
@@ -82,6 +90,9 @@ export class BaseApiClient {
   ) {
     this.bearerToken = (configService.get('GENFEEDAI_API_KEY') as string) || '';
     this.mcpOriginProof = createMcpOriginProof(
+      configService.get('GENFEEDAI_API_KEY') as string | undefined,
+    );
+    this.mcpConfirmationProof = createMcpConfirmationProof(
       configService.get('GENFEEDAI_API_KEY') as string | undefined,
     );
     const baseURL = resolveApiBaseUrl(
@@ -110,6 +121,12 @@ export class BaseApiClient {
       if (organizationId) {
         config.headers.set(MCP_ORGANIZATION_HEADER, organizationId);
       }
+      if (this.confirmationScope.getStore() && this.mcpConfirmationProof) {
+        config.headers.set(
+          MCP_CONFIRMATION_PROOF_HEADER,
+          this.mcpConfirmationProof,
+        );
+      }
       return config;
     });
   }
@@ -124,6 +141,15 @@ export class BaseApiClient {
     work: () => Promise<T>,
   ): Promise<T> {
     return this.organizationScope.run(organizationId, work);
+  }
+
+  /**
+   * Run `work` as a call the person confirmed in the conversation: every API
+   * call in it carries the confirmation proof. The scope follows the async call
+   * chain, so a concurrent unconfirmed call never inherits it.
+   */
+  runConfirmed<T>(work: () => Promise<T>): Promise<T> {
+    return this.confirmationScope.run(true, work);
   }
 
   /**

@@ -196,6 +196,50 @@ describe('StripeService', () => {
     });
   });
 
+  describe('the $5 start', () => {
+    it('charges 500 credits and grants 1,000 on the credits price', async () => {
+      const createSpy = vi
+        .spyOn(service.stripe.checkout.sessions, 'create')
+        .mockResolvedValue(checkoutSessionResponse('sess'));
+
+      await service.createPaymentSession(
+        'cust',
+        'payg_id',
+        'http://origin',
+        5_000,
+        undefined,
+        { organizationId: 'org_1' },
+        'onboarding-starter',
+      );
+
+      const params = createSpy.mock.calls[0]?.[0];
+      expect(params?.line_items).toEqual([
+        expect.objectContaining({ price: 'payg_id', quantity: 500 }),
+      ]);
+      expect(params?.metadata).toEqual(
+        expect.objectContaining({
+          credits: '1000',
+          offer: 'onboarding-starter',
+          plan_type: 'payg',
+        }),
+      );
+    });
+
+    it('refuses the $5 start on a plan price', async () => {
+      await expect(
+        service.createPaymentSession(
+          'cust',
+          'scale_id',
+          'http://origin',
+          1,
+          undefined,
+          undefined,
+          'onboarding-starter',
+        ),
+      ).rejects.toThrow('The $5 start is sold on the credits price only.');
+    });
+  });
+
   describe('PAYG metadata.credits (flat top-up, no bonus)', () => {
     it('sets metadata.credits to the preset amount for the $1,000 pack (100,000)', async () => {
       const createSpy = vi

@@ -20,6 +20,10 @@ import type {
 } from '@api/services/paid-creative-research/interfaces/paid-creative-research.interface';
 import { PaidCreativeProviderRegistry } from '@api/services/paid-creative-research/providers/paid-creative-provider.registry';
 import { PaidCreativeResearchIngestionService } from '@api/services/paid-creative-research/services/paid-creative-research-ingestion.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   AdsPlatform,
@@ -206,6 +210,7 @@ export class AdsResearchController {
     });
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('ad-pack')
   @OrganizationModule('discovery', 'read')
   @RequiredScopes(ApiKeyScope.ADMIN)

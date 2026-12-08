@@ -1,20 +1,16 @@
 import { stringifyJsonLd } from '@data/json-ld';
-import {
-  creatorPostsPath,
-  creatorProfilePath,
-} from '@genfeedai/contracts/constants';
+import { creatorPostsPath } from '@genfeedai/contracts/constants';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import type { CreatorRouteProps } from '@props/content/creator.props';
 import { EnvironmentService } from '@services/core/environment.service';
-import { BrandAvatar } from '@ui/primitives/brand-avatar';
+import Masonry from '@ui/display/masonry/Masonry';
 import { EmptyState } from '@ui/primitives/empty-state';
-import CreatorContentFeed from '@web-components/creator/CreatorContentFeed';
-import ProfileSubscribe from '@web-components/profile/ProfileSubscribe';
+import CreatorGalleryLayout from '@web-components/creator/CreatorGalleryLayout';
+import CreatorWallTile from '@web-components/creator/CreatorWallTile';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPublicBrandBySlug } from '../creator-loader';
-import { getCreatorContentItems } from './posts-loader';
+import { getCreatorPosts } from './posts-loader';
 
 export const revalidate = 300;
 export const dynamicParams = true;
@@ -40,7 +36,7 @@ export async function generateMetadata({
   const canonicalHandle = brand.slug || handle;
   const name = brand.label?.trim() || `@${canonicalHandle}`;
   const title = `Posts by ${name} | @${canonicalHandle}`;
-  const description = `Every post and article ${name} published with Genfeed, newest first.`;
+  const description = `Every post ${name} published with Genfeed, newest first.`;
   const url = `${EnvironmentService.apps.website}${creatorPostsPath(canonicalHandle)}`;
 
   return {
@@ -69,7 +65,7 @@ export default async function CreatorPostsPage({ params }: CreatorRouteProps) {
 
   const handle = brand.slug || requestedHandle;
   const name = brand.label?.trim() || `@${handle}`;
-  const items = await getCreatorContentItems(brand.id, handle);
+  const posts = await getCreatorPosts(brand.id);
   const url = `${EnvironmentService.apps.website}${creatorPostsPath(handle)}`;
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -84,49 +80,29 @@ export default async function CreatorPostsPage({ params }: CreatorRouteProps) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-12 sm:px-6">
+    <CreatorGalleryLayout
+      brand={brand}
+      handle={handle}
+      kind="posts"
+      subtitle={
+        posts.length > 0
+          ? `Everything published with Genfeed, newest first. ${posts.length} ${posts.length === 1 ? 'post' : 'posts'}.`
+          : 'Everything published with Genfeed, newest first.'
+      }
+      title={`Posts by ${name}`}
+    >
       <script type="application/ld+json">{stringifyJsonLd(jsonLd)}</script>
-      <nav
-        aria-label="Breadcrumb"
-        className="mb-6 flex items-center gap-1.5 text-sm text-foreground/60"
-      >
-        <Link
-          className="hover:text-foreground"
-          href={creatorProfilePath(handle)}
-        >
-          @{handle}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page" className="text-foreground/80">
-          posts
-        </span>
-      </nav>
-      <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
-        <div className="flex max-w-3xl items-center gap-4">
-          <BrandAvatar
-            alt={`${name} logo`}
-            name={name}
-            size="xl"
-            src={brand.logoUrl}
-          />
-          <div>
-            <h1 className="mb-1 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              Posts by {name}
-            </h1>
-            <p className="text-base text-foreground/70">
-              Everything published with Genfeed, newest first.
-            </p>
-          </div>
-        </div>
-        <ProfileSubscribe
-          handle={handle}
-          layout="compact"
-          source="profile"
-          sourceRef={brand.id}
-        />
-      </header>
-      {items.length > 0 ? (
-        <CreatorContentFeed items={items} />
+      {posts.length > 0 ? (
+        <Masonry gap={12} isList maxColumns={5} minColumnWidth={200}>
+          {posts.map((post) => (
+            <CreatorWallTile
+              brand={brand}
+              handle={handle}
+              key={post.id}
+              post={post}
+            />
+          ))}
+        </Masonry>
       ) : (
         <EmptyState
           description="Nothing has been published here yet."
@@ -134,6 +110,6 @@ export default async function CreatorPostsPage({ params }: CreatorRouteProps) {
           title="Nothing to show here"
         />
       )}
-    </div>
+    </CreatorGalleryLayout>
   );
 }

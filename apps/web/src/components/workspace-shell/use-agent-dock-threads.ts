@@ -123,7 +123,7 @@ export function useAgentDockThreads(
         id: thread.id,
         title:
           thread.kind === AgentThreadKind.MASTER
-            ? translate('masterThread')
+            ? translate('orchestratorThread')
             : thread.title?.trim() || translate('untitledThread'),
       }));
   }, [threads, translate]);

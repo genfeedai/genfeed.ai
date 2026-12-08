@@ -19,6 +19,7 @@ import { SystemEventsService } from '@api/services/system-events/system-events.s
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import { Public } from '@libs/decorators/public.decorator';
 import { LoggerService } from '@libs/logger/logger.service';
+import { markSecurityEvent } from '@libs/logger/wide-event/wide-event.security';
 import { RedisService } from '@libs/redis/redis.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Controller, HttpCode, Post, Req, UseFilters } from '@nestjs/common';
@@ -128,6 +129,9 @@ export class StripeWebhookController {
       await this.markEventProcessed(publisher, idempotencyKey, claimToken, url);
     } catch (error: unknown) {
       const mapping = mapStripeWebhookError(error);
+      if (mapping.kind === StripeWebhookErrorKind.SIGNATURE) {
+        markSecurityEvent('webhook_signature_invalid');
+      }
       const diagnostics = getStripeWebhookErrorDiagnostics(error, event);
 
       if (publisher && claimToken && idempotencyKey) {

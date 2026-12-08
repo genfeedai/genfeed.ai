@@ -207,6 +207,11 @@ export class ClientService {
     return this.base.runInOrganization(organizationId, work);
   }
 
+  /** Run `work` as a publish the person confirmed in the conversation. */
+  runConfirmed<T>(work: () => Promise<T>): Promise<T> {
+    return this.base.runConfirmed(work);
+  }
+
   // ── Skills Pro entitlements ──
 
   verifySkillsProEntitlement(receiptId: string): Promise<SkillsProEntitlement> {

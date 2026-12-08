@@ -65,14 +65,6 @@ export class CreateSettingDto {
   @IsBoolean()
   @ApiProperty({
     default: false,
-    description: 'Whether the user is verified',
-    required: true,
-  })
-  readonly isVerified!: boolean;
-
-  @IsBoolean()
-  @ApiProperty({
-    default: false,
     description: "Whether this is the user's first login",
     required: true,
   })

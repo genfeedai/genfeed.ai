@@ -7,6 +7,7 @@ import type {
   IDesktopServerState,
   IDesktopServerValidationResult,
 } from '@genfeedai/contracts/desktop';
+import { SecureStorageUnavailableError } from './secure-storage.util';
 import {
   buildCloudServerProfile,
   buildSelfHostedServerProfile,
@@ -91,7 +92,11 @@ export class DesktopServerService {
       const parsed = JSON.parse(this.cipher.decrypt(stored)) as unknown;
       this.decryptedCache.set(key, { raw: stored, value: parsed });
       return parsed;
-    } catch {
+    } catch (error: unknown) {
+      // No keychain right now says nothing about the stored value: keep it.
+      if (error instanceof SecureStorageUnavailableError) {
+        return null;
+      }
       this.decryptedCache.set(key, { raw: null, value: null });
       void this.store.deleteValue(key);
       return null;

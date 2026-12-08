@@ -16,7 +16,7 @@ const BRAND_SCOPED_PREFIXES = [
   APP_ROUTE_PREFIXES.WORKSPACE.slice(1),
 ] as const;
 
-export const ORG_SCOPED_PREFIXES = ['settings', 'connectors'] as const;
+export const ORG_SCOPED_PREFIXES = ['settings'] as const;
 
 export function getTopLevelSegment(pathname: string): string | null {
   const [segment] = pathname.split('/').filter(Boolean);

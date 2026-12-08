@@ -1,27 +1,19 @@
 'use client';
 
-import {
-  ButtonSize,
-  ButtonVariant,
-  CardGap,
-  CardPadding,
-  CardVariant,
-} from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { getModelCategoryIcon } from '@genfeedai/helpers/ui/icons/model-category-icon';
-import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
-import { Pin, RotateCcw, Undo2, X } from 'lucide-react';
+import { Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import GenerationSetupBrandSection from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupBrandSection';
 import GenerationSetupFieldIcon from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupFieldIcon';
 import GenerationSetupModelSection from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupModelSection';
-import GenerationSetupPresetsSection from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupPresetsSection';
 import type { GenerationSetupCustomizePanelProps } from '@/features/studio/props/generation-setup.props';
 
 /**
- * One chip's panel (Model, Brand or Presets). The chip that opened it is the
- * only way in, so there is no back button. Only the Model panel has a header (its reset and
- * the type); Brand and Presets start with their content.
+ * One chip's panel (Model or Brand). The chip that opened it is the only way
+ * in, so there is no back button. Only the Model panel has a header (its reset
+ * and the type); Brand starts with its content.
  */
 export default function GenerationSetupCustomizePanel({
   typeOptions,
@@ -29,19 +21,10 @@ export default function GenerationSetupCustomizePanel({
   creditsAvailable,
   favoriteModelKeys,
   initialSection,
-  isPresetsLoading,
-  onApplyPreset,
-  onApplySystemPreset,
-  onClearPreset,
-  onDeletePreset,
-  onResetAll,
-  presets,
-  systemPresets,
   isDisabled = false,
   models,
   onFavoriteToggle,
   onResetField,
-  onSavePreset,
   onSetField,
   reasons,
   setup,
@@ -53,11 +36,6 @@ export default function GenerationSetupCustomizePanel({
   const TypeIcon = getModelCategoryIcon(
     setup.values.type === 'image-edit' ? 'image' : setup.values.type,
   );
-  const pinnedPreset = setup.presetId
-    ? (presets.find((preset) => preset.id === setup.presetId) ??
-      systemPresets?.find((preset) => preset.id === setup.presetId))
-    : undefined;
-
   // Auto sets both fields at once, so one control resets whichever are set.
   const isModelKeyOverridden = Boolean(
     setup.sources.modelKey && setup.sources.modelKey !== 'agent',
@@ -122,62 +100,6 @@ export default function GenerationSetupCustomizePanel({
             reasons={reasons}
             setup={setup}
             showEnhancementSettings={showEnhancementSettings}
-          />
-        ) : null}
-        {resolvedSection === 'presets' && setup.presetId && onClearPreset ? (
-          <Card
-            variant={CardVariant.INSET}
-            padding={CardPadding.SM}
-            gap={CardGap.SM}
-            className="mb-2"
-            bodyClassName="flex-row items-center justify-between"
-          >
-            <div className="text-xs">
-              <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                <Pin aria-hidden="true" className="size-3.5 shrink-0" />
-                <span className="truncate">
-                  {translate('pinned', {
-                    label: pinnedPreset?.label ?? translate('presets'),
-                  })}
-                </span>
-              </span>
-              <Button
-                ariaLabel={translate('unpinPreset')}
-                className="shrink-0"
-                icon={<X className="size-3.5" />}
-                isDisabled={isDisabled}
-                onClick={onClearPreset}
-                size={ButtonSize.MICRO}
-                variant={ButtonVariant.GHOST}
-              />
-            </div>
-          </Card>
-        ) : null}
-        {resolvedSection === 'presets' && onResetAll ? (
-          <Button
-            className="mb-2 w-full justify-start"
-            icon={<RotateCcw aria-hidden="true" className="size-3.5" />}
-            isDisabled={isDisabled}
-            onClick={onResetAll}
-            size={ButtonSize.SM}
-            textTransform="none"
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          >
-            {translate('resetToDefaults')}
-          </Button>
-        ) : null}
-        {resolvedSection === 'presets' ? (
-          <GenerationSetupPresetsSection
-            isDisabled={isDisabled}
-            isPresetsLoading={isPresetsLoading}
-            onApplyPreset={onApplyPreset}
-            onApplySystemPreset={onApplySystemPreset}
-            onDeletePreset={onDeletePreset}
-            onSavePreset={onSavePreset}
-            presets={presets}
-            systemPresets={systemPresets}
-            setup={setup}
           />
         ) : null}
       </div>

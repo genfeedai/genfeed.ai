@@ -192,6 +192,8 @@ describe('VideoPlayer', () => {
       '-translate-x-1/2',
       '-translate-y-1/2',
     );
+    // The shared overlay control for buttons drawn on media, round and large.
+    expect(centrePlay).toHaveClass('size-14', 'rounded-full', 'bg-black/50');
     expect(footer).not.toContainElement(centrePlay);
     expect(screen.queryByRole('button', { name: 'Pause video' })).toBeNull();
 
@@ -201,6 +203,22 @@ describe('VideoPlayer', () => {
     expect(footer).toContainElement(
       screen.getByRole('button', { name: 'Pause video' }),
     );
+  });
+
+  it('clips the video and its controls together to the frame radius', () => {
+    const { container } = render(
+      <VideoPlayer src="https://cdn.test/video.mp4" />,
+    );
+    const footer = screen.getByRole('group', { name: 'Video controls' });
+
+    expect(container.firstChild).toHaveClass(
+      'isolate',
+      'overflow-hidden',
+      'rounded-[inherit]',
+    );
+    // A blurred backdrop on the bar leaked a corner of the picture past the
+    // rounded edge.
+    expect(footer).not.toHaveClass('backdrop-blur-sm');
   });
 
   it('shows elapsed and total time as m:ss / m:ss like the audio player', () => {

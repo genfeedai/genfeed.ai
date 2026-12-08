@@ -219,6 +219,7 @@ export default function MenuItem({
       {...hoverProps}
       className={cn(contentClasses, 'cursor-pointer')}
       ariaLabel={accessibleLabel}
+      aria-current={isActive ? 'page' : undefined}
     >
       {isHorizontalLayout && isActive ? <SidebarActiveHighlight /> : null}
       {contentBody}

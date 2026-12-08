@@ -75,6 +75,10 @@ interface GenerationSetupVideoDraftMode {
 
 /** A platform-owned preset offered to every organization; it can be applied, never deleted. */
 interface GenerationSetupSystemPreset {
+  /** The ratio it sets, shown at the end of its row; a photo edit sets none. */
+  aspectRatio?: string;
+  /** The picture on its row: the preset's cover in the catalog. */
+  coverUrl?: string;
   description?: string;
   id: string;
   label: string;
@@ -133,9 +137,10 @@ export type GenerationSetupChipId =
  * Output, Look, Brand and Presets.
  */
 export interface GenerationSetupSectionChipsProps
-  extends Omit<GenerationSetupCustomizePanelProps, 'initialSection'> {
-  /** Releases a pinned preset; shown in the Presets panel. */
-  onClearPreset: () => void;
+  extends Omit<GenerationSetupCustomizePanelProps, 'initialSection'>,
+    Omit<GenerationSetupPresetsMenuBodyProps, 'onDone'> {
+  /** Puts every setup field back to its default; offered in the Presets menu. */
+  onResetAll?: () => void;
   /** Rendered between the Model chip and the Aspect ratio chip. */
   afterModel?: ReactNode;
   inputControls?: CrunInputControls;
@@ -146,12 +151,18 @@ export interface GenerationSetupSectionChipsProps
   showPresets?: boolean;
 }
 
-export interface GenerationSetupPresetsSectionProps {
+/** What the Presets menu holds: built-in presets, saved ones, and the save row. */
+export interface GenerationSetupPresetsMenuBodyProps {
   isDisabled?: boolean;
   isPresetsLoading?: boolean;
   onApplyPreset: (preset: IStudioLook) => void;
   onApplySystemPreset?: (presetId: string) => void;
+  /** Releases the pinned preset; offered while one is pinned. */
+  onClearPreset?: () => void;
   onDeletePreset?: (presetId: string) => void;
+  /** Closes the menu after an action that is not a pick, such as saving. */
+  onDone: () => void;
+  onResetAll?: () => void;
   onSavePreset: (label: string) => void;
   presets: readonly IStudioLook[];
   systemPresets?: readonly GenerationSetupSystemPreset[];
@@ -231,30 +242,19 @@ export type GenerationSetupLookPreviewKind =
   | 'scene'
   | 'style';
 
-type GenerationSetupCustomizeSectionId = 'brand' | 'model' | 'presets';
+type GenerationSetupCustomizeSectionId = 'brand' | 'model';
 
 export interface GenerationSetupCustomizePanelProps {
-  /** Lets the Presets panel release a pinned preset. */
-  onClearPreset?: () => void;
-  /** Puts every setup field back to its default; offered at the top of the Presets panel. */
-  onResetAll?: () => void;
   typeOptions: readonly GenerationSetupTypeOption[];
   showEnhancementSettings?: boolean;
   capabilities: StudioPlaygroundCapabilities;
   creditsAvailable?: number | null;
   favoriteModelKeys: string[];
   initialSection: GenerationSetupCustomizeSectionId;
-  isPresetsLoading?: boolean;
-  onApplyPreset: (preset: IStudioLook) => void;
-  onApplySystemPreset?: (presetId: string) => void;
-  onDeletePreset?: (presetId: string) => void;
-  presets: readonly IStudioLook[];
-  systemPresets?: readonly GenerationSetupSystemPreset[];
   isDisabled?: boolean;
   models: readonly IModel[];
   onFavoriteToggle: (modelKey: string) => void;
   onResetField: (key: GenerationSetupFieldKey) => void;
-  onSavePreset: (label: string) => void;
   onSetField: GenerationSetupFieldSetter;
   reasons: Partial<Record<GenerationSetupFieldKey, string>>;
   setup: GenerationSetup;

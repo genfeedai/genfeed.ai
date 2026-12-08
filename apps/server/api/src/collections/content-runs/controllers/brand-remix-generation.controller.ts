@@ -15,6 +15,10 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ActivitySource, ApiKeyScope } from '@genfeedai/contracts';
 import { ContentRunSerializer } from '@genfeedai/serializers';
 import {
@@ -32,6 +36,7 @@ import {
 export class BrandRemixGenerationController {
   constructor(private readonly generation: BrandRemixGenerationService) {}
 
+  @RateLimit(RateLimitPresets.quote)
   @Post('content-runs/:id/remix/generation/quote')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async quote(
@@ -47,6 +52,7 @@ export class BrandRemixGenerationController {
     );
   }
 
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('content-runs/:id/remix/generation/execute')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @Credits({

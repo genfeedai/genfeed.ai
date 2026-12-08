@@ -7,6 +7,7 @@ import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-re
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { AgentAutonomyMode, AgentPublishDecision } from '@genfeedai/contracts';
 import { evaluateAgentPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
+import { withoutConversationClearedViolations } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import type { IBrandPolicyViolation } from '@genfeedai/contracts/interfaces';
 import {
   BrandOsRevisionStatus,
@@ -108,15 +109,16 @@ export class BrandedPublishHoldException extends ConflictException {
 }
 
 /**
- * The brand Policy, judged through the single publish gate for a publish a
- * workflow or MCP asked for. Those requests chose to publish, so autonomy,
- * brand and channel are theirs; the Policy is what binds them.
+ * The rules the brand Policy says a draft breaks, judged through the single
+ * publish gate for a publish a workflow or MCP asked for. Those requests chose
+ * to publish, so autonomy, brand and channel are theirs; the Policy is what
+ * binds them. Null when the gate permits the publish.
  */
-async function evaluatePolicyHold(
+async function judgePolicy(
   policy: HoldPolicy,
   facts: BrandPolicyDraftFacts,
   transaction?: Prisma.TransactionClient,
-): Promise<BrandedPublishHold | null> {
+): Promise<IBrandPolicyViolation[] | null> {
   const brandPolicy = await policy.buildEvaluation(
     facts,
     { isJudgeEnabled: true },
@@ -129,12 +131,58 @@ async function evaluatePolicyHold(
     channelAllowsAutoPublish: true,
   });
   return result.decision === AgentPublishDecision.DENIED
-    ? {
-        brandId: facts.brandId,
-        reason: 'policy_violation',
-        violations: result.policyViolations ?? [],
-      }
+    ? (result.policyViolations ?? [])
     : null;
+}
+
+/** A tone guardrail is the judge's opinion of style: recorded, never a hold by itself (#12523). */
+function blockingViolations(
+  violations: readonly IBrandPolicyViolation[],
+): IBrandPolicyViolation[] {
+  return violations.filter((violation) => violation.rule !== 'guardrail');
+}
+
+interface PolicyEvaluation {
+  hold: BrandedPublishHold | null;
+  /** What to record on the post: the broken rules, or the guardrail notes of a post that passes. */
+  recorded: IBrandPolicyViolation[];
+}
+
+async function evaluatePolicyHold(
+  policy: HoldPolicy,
+  facts: BrandPolicyDraftFacts,
+  transaction?: Prisma.TransactionClient,
+  isConfirmedInConversation = false,
+): Promise<PolicyEvaluation> {
+  const violations = await judgePolicy(policy, facts, transaction);
+  if (!violations) return { hold: null, recorded: [] };
+  // A tone guardrail ("do not sound like") is the judge's opinion of style, and
+  // it answers differently on near-identical copy (#12523). It is recorded on
+  // the post for its reviewer and never holds the publish by itself.
+  const blocking = blockingViolations(violations);
+  if (blocking.length === 0 && violations.length > 0)
+    return { hold: null, recorded: violations };
+  // The person confirmed this publish in the conversation: that is the review
+  // the soft rules ask for. Any hard rule among the violations still holds it.
+  if (
+    isConfirmedInConversation &&
+    blocking.length > 0 &&
+    withoutConversationClearedViolations(blocking).length === 0
+  )
+    return { hold: null, recorded: [] };
+  return {
+    hold: { brandId: facts.brandId, reason: 'policy_violation', violations },
+    recorded: violations,
+  };
+}
+
+/** The receipt hold as the rule recorded on a post, so a preview and a hold read alike. */
+function receiptViolations(
+  hold: BrandedPublishHold | null,
+): IBrandPolicyViolation[] {
+  return hold && hold.reason !== 'policy_violation'
+    ? [{ detail: HOLD_MESSAGES[hold.reason], rule: 'generation_review' }]
+    : [];
 }
 
 /**
@@ -237,6 +285,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
     organizationId: string,
     postId: string,
     transaction?: Prisma.TransactionClient,
+    isConfirmedInConversation = false,
   ): Promise<BrandedPublishHold | null> {
     const facts = await this.policy.describePost(
       organizationId,
@@ -244,23 +293,36 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       transaction,
     );
     if (!facts) return null;
-    let hold = await evaluatePolicyHold(this.policy, facts, transaction);
+    let evaluation = await evaluatePolicyHold(
+      this.policy,
+      facts,
+      transaction,
+      isConfirmedInConversation,
+    );
     // Outside a transaction the post is already scheduled, so the caps are
     // counted again behind any publish that is still writing its own post
     // under the brand lock (#7458). A transaction takes the lock itself.
-    if (!hold && !transaction)
-      hold = await this.policy.withPostCapLock(
-        { brandId: facts.brandId, organizationId },
-        async (isLocked) =>
-          isLocked ? evaluatePolicyHold(this.policy, facts) : null,
-      );
+    if (!evaluation.hold && !transaction)
+      evaluation =
+        (await this.policy.withPostCapLock(
+          { brandId: facts.brandId, organizationId },
+          async (isLocked) =>
+            isLocked
+              ? evaluatePolicyHold(
+                  this.policy,
+                  facts,
+                  undefined,
+                  isConfirmedInConversation,
+                )
+              : null,
+        )) ?? evaluation;
     await this.policy.recordViolations(
       organizationId,
       postId,
-      hold?.reason === 'policy_violation' ? hold.violations : [],
+      evaluation.recorded,
       transaction,
     );
-    return hold;
+    return evaluation.hold;
   }
 
   /**
@@ -274,7 +336,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
   ): Promise<BrandedPublishHold | null> {
     const violations: IBrandPolicyViolation[] = [];
     for (const platform of platforms.length > 0 ? platforms : ['']) {
-      const hold = await evaluatePolicyHold(this.policy, {
+      const { hold } = await evaluatePolicyHold(this.policy, {
         ...facts,
         platform,
       });
@@ -294,24 +356,79 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       : null;
   }
 
+  /**
+   * Every rule a post about to publish would hold it for, for a preview: the
+   * generation receipt that is not cleared, then the brand Policy (a tone
+   * guardrail is only recorded, so it is not listed). Nothing is written, so
+   * the post keeps what its last real publish recorded. `publishAt` stands in
+   * for the post's own time when the action moves it.
+   */
+  @Traced()
+  async previewViolationsForPost(
+    organizationId: string,
+    postId: string,
+    publishAt?: Date,
+  ): Promise<IBrandPolicyViolation[]> {
+    const facts = await this.policy.describePost(organizationId, postId);
+    if (!facts) return [];
+    const receiptHold = await this.findHold(organizationId, postId);
+    return [
+      ...receiptViolations(receiptHold),
+      ...blockingViolations(
+        (await judgePolicy(
+          this.policy,
+          publishAt ? { ...facts, publishAt } : facts,
+        )) ?? [],
+      ),
+    ];
+  }
+
+  /** {@link previewViolationsForPost} for text that is not a saved post yet. */
+  @Traced()
+  async previewViolationsForText(
+    facts: BrandPolicyDraftFacts,
+  ): Promise<IBrandPolicyViolation[]> {
+    const receiptHold = await this.findHoldForText(
+      facts.organizationId,
+      facts.brandId,
+      facts.text,
+    );
+    return [
+      ...receiptViolations(receiptHold),
+      ...blockingViolations((await judgePolicy(this.policy, facts)) ?? []),
+    ];
+  }
+
   @Traced()
   async assertPostPublishable(input: {
     organizationId: string;
     postId: string;
     isHumanApproval: boolean;
     isPolicyBound: boolean;
+    isConfirmedInConversation?: boolean;
     transaction?: Prisma.TransactionClient;
   }): Promise<void> {
     if (input.isHumanApproval) return;
-    const hold =
-      (await this.findHold(input.organizationId, input.postId)) ??
-      (input.isPolicyBound
-        ? await this.findPolicyHold(
-            input.organizationId,
-            input.postId,
-            input.transaction,
-          )
-        : null);
+    const receiptHold = await this.findHold(input.organizationId, input.postId);
+    // A receipt hold has no Policy rule behind it, so the reason is recorded
+    // on the post like one: the post page shows it to the reviewer.
+    if (receiptHold) {
+      await this.policy.recordViolations(
+        input.organizationId,
+        input.postId,
+        receiptViolations(receiptHold),
+        input.transaction,
+      );
+      throw new BrandedPublishHoldException(receiptHold);
+    }
+    const hold = input.isPolicyBound
+      ? await this.findPolicyHold(
+          input.organizationId,
+          input.postId,
+          input.transaction,
+          input.isConfirmedInConversation === true,
+        )
+      : null;
     if (hold) throw new BrandedPublishHoldException(hold);
   }
 }

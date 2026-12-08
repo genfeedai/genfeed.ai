@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { CreateCheckoutSessionDto } from '@api/collections/subscriptions/dto/create-subscription.dto';
 import { UsersService } from '@api/collections/users/services/users.service';
@@ -8,6 +9,11 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import {
+  getCheckoutRedirectBaseUrls,
+  isAllowedCheckoutUrl,
+  resolveCheckoutRedirects,
+} from '@api/helpers/utils/checkout-redirect/checkout-redirect.util';
 import {
   returnBadRequest,
   returnNotFound,
@@ -21,11 +27,17 @@ import {
 } from '@api/services/integrations/stripe/services/organization-billing-account.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
+import {
+  RateLimit,
+  RateLimitPresets,
+} from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, BillingAccountMemberRole } from '@genfeedai/contracts';
 import {
   type ISubscriptionsService,
   SUBSCRIPTIONS_SERVICE,
 } from '@genfeedai/contracts/interfaces/billing';
+import { ONBOARDING_STARTER_OFFER } from '@genfeedai/pricing';
 import { StripeUrlSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -45,13 +57,17 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-function readRequestOrigin(request: Request): string | undefined {
+/** The request's Origin header, when it is one of the app origins or loopback. */
+function readRequestOrigin(
+  request: Request,
+  allowedBaseUrls: ReadonlyArray<string | undefined>,
+): string | undefined {
   const origin = request.headers.origin;
   if (typeof origin !== 'string') {
     return undefined;
   }
   const trimmed = origin.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
+  return isAllowedCheckoutUrl(trimmed, allowedBaseUrls) ? trimmed : undefined;
 }
 
 @AutoSwagger()
@@ -71,6 +87,7 @@ export class StripeController {
     private readonly billingAccountService: OrganizationBillingAccountService,
     private readonly billingAccountsService: BillingAccountsService,
     private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
   ) {}
 
   /**
@@ -90,6 +107,23 @@ export class StripeController {
     return account.stripeCustomerId;
   }
 
+  /**
+   * The $5 start is a first-payment offer: an organization that already paid,
+   * or one where billing does not apply, buys credits at the normal rate.
+   */
+  private async refuseStarter(
+    offer: CreateCheckoutSessionDto['offer'],
+    organizationId: string,
+  ): Promise<ReturnType<typeof returnBadRequest> | null> {
+    if (offer !== ONBOARDING_STARTER_OFFER) return null;
+    if (await readIsNeverPaid(this.prisma, organizationId)) return null;
+    return returnBadRequest({
+      message: 'The $5 start is only available for a first payment.',
+      success: false,
+    });
+  }
+
+  @RateLimit(RateLimitPresets.checkout)
   @Post('checkout')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async createCheckoutSession(
@@ -100,17 +134,22 @@ export class StripeController {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url, { ...createCheckoutSessionDto });
 
-    const origin = readRequestOrigin(request);
+    const origin = readRequestOrigin(
+      request,
+      getCheckoutRedirectBaseUrls(this.configService),
+    );
     if (!origin) {
       return returnBadRequest({
-        message: 'Origin is required',
+        message: 'A valid origin is required',
         success: false,
       });
     }
 
     try {
-      const { stripePriceId, quantity } = createCheckoutSessionDto;
+      const { offer, stripePriceId, quantity } = createCheckoutSessionDto;
       const { emailAddresses } = user;
+      const refusal = await this.refuseStarter(offer, user.organizationId);
+      if (refusal) return refusal;
 
       const email = emailAddresses?.[0]?.emailAddress;
 
@@ -177,14 +216,10 @@ export class StripeController {
         );
       }
 
-      const redirectUrls =
-        createCheckoutSessionDto.successUrl &&
-        createCheckoutSessionDto.cancelUrl
-          ? {
-              cancel: createCheckoutSessionDto.cancelUrl,
-              success: createCheckoutSessionDto.successUrl,
-            }
-          : undefined;
+      const redirectUrls = resolveCheckoutRedirects(
+        createCheckoutSessionDto,
+        getCheckoutRedirectBaseUrls(this.configService),
+      );
 
       const stripeCustomerId = billingAccount.stripeCustomerId;
 
@@ -208,6 +243,7 @@ export class StripeController {
         quantity,
         redirectUrls,
         { organizationId: user.organizationId },
+        offer,
       );
 
       await this.lifecycleEmailService.recordCheckoutStarted({
@@ -237,6 +273,7 @@ export class StripeController {
     }
   }
 
+  @RateLimit(RateLimitPresets.checkout)
   @Post('credits/checkout')
   @RequiredScopes(
     ApiKeyScope.CREDITS_READ,
@@ -306,10 +343,13 @@ export class StripeController {
       return returnNotFound('Organization', 'user');
     }
 
-    const origin = readRequestOrigin(request);
+    const origin = readRequestOrigin(
+      request,
+      getCheckoutRedirectBaseUrls(this.configService),
+    );
     if (!origin) {
       return returnBadRequest({
-        message: 'Origin is required',
+        message: 'A valid origin is required',
         success: false,
       });
     }

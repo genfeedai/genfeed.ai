@@ -111,6 +111,8 @@ export interface IEnvConfig {
 
   KIE_API_KEY?: string;
 
+  FLIQ_API_KEY?: string;
+
   MUREKA_API_KEY?: string;
   MUREKA_API_BASE_URL?: string;
 

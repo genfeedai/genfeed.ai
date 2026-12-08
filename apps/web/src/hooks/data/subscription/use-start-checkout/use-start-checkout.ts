@@ -9,6 +9,7 @@ type StartCheckoutInput = Required<
   Pick<CreateCheckoutSessionDto, 'quantity' | 'successUrl'>
 > & {
   cancelUrl?: string;
+  offer?: CreateCheckoutSessionDto['offer'];
   stripePriceId: string;
 };
 
@@ -27,10 +28,11 @@ export function useStartCheckout(): (
   );
 
   return useCallback(
-    async ({ cancelUrl, quantity, stripePriceId, successUrl }) => {
+    async ({ cancelUrl, offer, quantity, stripePriceId, successUrl }) => {
       const service = await getStripeService();
       const result = await service.createCheckoutSession({
         cancelUrl: cancelUrl ?? window.location.href,
+        ...(offer ? { offer } : {}),
         quantity,
         stripePriceId,
         successUrl,

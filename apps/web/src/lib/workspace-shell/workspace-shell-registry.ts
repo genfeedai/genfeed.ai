@@ -78,7 +78,6 @@ const URL_RESTORATION_POLICY = Object.freeze({
 
 const RESERVED_SCOPED_ROUTE_PREFIXES = Object.freeze([
   'admin',
-  'connectors',
   'settings',
   'support',
 ]);
