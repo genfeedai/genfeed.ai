@@ -2,6 +2,7 @@ import { ConfigModule } from '@files/config/config.module';
 import { EditorRenderJobsController } from '@files/controllers/editor-render-jobs.controller';
 import { FilesController } from '@files/controllers/files.controller';
 import { FilesAudioOverlayController } from '@files/controllers/files-audio-overlay.controller';
+import { FilesImageProcessController } from '@files/controllers/files-image-process.controller';
 import { FilesMetadataController } from '@files/controllers/files-metadata.controller';
 import { FilesPerceptionController } from '@files/controllers/files-perception.controller';
 import { FilesProcessingController } from '@files/controllers/files-processing.controller';
@@ -10,6 +11,7 @@ import { FilesTrendPlaybackController } from '@files/controllers/files-trend-pla
 import { FilesWatermarkExportController } from '@files/controllers/files-watermark-export.controller';
 import { CronModule } from '@files/cron/cron.module';
 import { QueuesModule } from '@files/queues/queues.module';
+import { ImageProcessService } from '@files/services/image-process/image-process.service';
 import { ServicesModule } from '@files/services/services.module';
 import { WatermarkExportModule } from '@files/services/watermark-export/watermark-export.module';
 import { Module } from '@nestjs/common';
@@ -18,6 +20,7 @@ import { Module } from '@nestjs/common';
   controllers: [
     EditorRenderJobsController,
     FilesController,
+    FilesImageProcessController,
     FilesMetadataController,
     FilesPerceptionController,
     FilesAudioOverlayController,
@@ -37,5 +40,6 @@ import { Module } from '@nestjs/common';
     ServicesModule,
     CronModule,
   ],
+  providers: [ImageProcessService],
 })
 export class ControllersModule {}

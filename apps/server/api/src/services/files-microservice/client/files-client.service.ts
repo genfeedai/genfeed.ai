@@ -14,6 +14,9 @@ import {
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import { FileInputType } from '@genfeedai/contracts';
 import {
+  type ImageProcessMetadata,
+  type ImageProcessRequest,
+  imageProcessResponseSchema,
   type MediaPerceptionArtefacts,
   type MediaPerceptionArtefactsRequest,
   type MediaPerceptionFingerprint,
@@ -44,6 +47,22 @@ import FormData from 'form-data';
 import type { Observable } from 'rxjs';
 
 const MULTIPART_MAX_BYTES = Number.POSITIVE_INFINITY;
+
+/** One decode and a handful of encodes of an image the API already holds. */
+const IMAGE_PROCESS_TIMEOUT_MS = 60 * 1000;
+
+/** An image after the files service opened it and ran the requested outputs. */
+export interface ProcessedImage {
+  decoder: string;
+  metadata: ImageProcessMetadata;
+  outputs: Array<{
+    channels: number;
+    data: Buffer;
+    format: string;
+    height: number;
+    width: number;
+  }>;
+}
 
 /**
  * Perception downloads and hashes the whole asset, and extraction adds a seek,
@@ -291,6 +310,41 @@ export class FilesClientService {
       { retryPolicy: FilesRetryPolicy.IDEMPOTENT },
     );
     return mediaPerceptionArtefactsSchema.parse(response.data);
+  }
+
+  /**
+   * Opens and transforms an image in the files service, so this process never
+   * decodes bytes it did not make. Outputs come back as buffers in the order
+   * requested (fewer when `firstUnderBytes` stopped the ladder early). A file
+   * the decoder cannot read answers 422, which the caller turns into its own
+   * "not an image" outcome.
+   */
+  async processImage(
+    input: Buffer,
+    request: Omit<ImageProcessRequest, 'inputBase64'>,
+  ): Promise<ProcessedImage> {
+    const response = await this.send(
+      'processImage',
+      () =>
+        this.httpService.post<unknown>(
+          `${this.filesServiceUrl}/v1/files/images/process`,
+          { ...request, inputBase64: input.toString('base64') },
+          this.requestConfig(IMAGE_PROCESS_TIMEOUT_MS),
+        ),
+      { retryPolicy: FilesRetryPolicy.IDEMPOTENT },
+    );
+    const parsed = imageProcessResponseSchema.parse(response.data);
+    return {
+      decoder: parsed.decoder,
+      metadata: parsed.metadata,
+      outputs: parsed.outputs.map((output) => ({
+        channels: output.channels,
+        data: Buffer.from(output.dataBase64, 'base64'),
+        format: output.format,
+        height: output.height,
+        width: output.width,
+      })),
+    };
   }
 
   private toMediaProbe(

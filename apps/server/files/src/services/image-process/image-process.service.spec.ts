@@ -1,0 +1,203 @@
+import { ImageProcessService } from '@files/services/image-process/image-process.service';
+import type { ImageProcessRequest } from '@genfeedai/contracts/api-types/contracts';
+import {
+  BadRequestException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import sharp from 'sharp';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+async function png(width: number, height: number): Promise<Buffer> {
+  return sharp({
+    create: {
+      background: { b: 40, g: 120, r: 200 },
+      channels: 3,
+      height,
+      width,
+    },
+  })
+    .png()
+    .toBuffer();
+}
+
+const b64 = (bytes: Buffer | string) => Buffer.from(bytes).toString('base64');
+
+describe('ImageProcessService', () => {
+  const service = new ImageProcessService();
+  let sheet: Buffer;
+
+  beforeAll(async () => {
+    sheet = await png(300, 300);
+  });
+
+  const run = (request: Partial<ImageProcessRequest>) =>
+    service.process(
+      service.parse({ inputBase64: b64(sheet), outputs: [], ...request }),
+    );
+
+  it('reads the format and size without making an output', async () => {
+    const result = await run({});
+
+    expect(result.metadata).toMatchObject({
+      format: 'png',
+      height: 300,
+      width: 300,
+    });
+    expect(result.outputs).toEqual([]);
+    expect(result.decoder).toMatch(/^sharp\/libvips-/);
+  });
+
+  it('crops a tile and encodes it as a PNG', async () => {
+    const result = await run({
+      outputs: [
+        {
+          encode: { format: 'png' },
+          steps: [
+            { height: 100, left: 100, op: 'extract', top: 0, width: 100 },
+          ],
+        },
+      ],
+    });
+
+    expect(result.outputs).toHaveLength(1);
+    expect(result.outputs[0]).toMatchObject({
+      format: 'png',
+      height: 100,
+      width: 100,
+    });
+    const tile = Buffer.from(result.outputs[0].dataBase64, 'base64');
+    expect((await sharp(tile).metadata()).width).toBe(100);
+  });
+
+  it('returns raw 4-channel pixels after srgb and ensureAlpha', async () => {
+    const result = await run({
+      outputs: [
+        {
+          encode: { format: 'raw' },
+          steps: [
+            { fit: 'inside', height: 8, op: 'resize', width: 8 },
+            { op: 'srgb' },
+            { op: 'ensureAlpha' },
+          ],
+        },
+      ],
+    });
+
+    const [out] = result.outputs;
+    expect(out.channels).toBe(4);
+    expect(Buffer.from(out.dataBase64, 'base64').byteLength).toBe(
+      out.width * out.height * 4,
+    );
+  });
+
+  it('refuses an image over the pixel limit the caller asked for', async () => {
+    await expect(run({ limitInputPixels: 1_000 })).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+  });
+
+  it('refuses bytes that are not an image', async () => {
+    await expect(
+      service.process(
+        service.parse({ inputBase64: b64('not an image'), outputs: [] }),
+      ),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
+  it('stops a size ladder at the first output that fits', async () => {
+    const noisy = await sharp({
+      create: {
+        channels: 3,
+        height: 600,
+        noise: { mean: 128, sigma: 60, type: 'gaussian' },
+        width: 600,
+      },
+    })
+      .png()
+      .toBuffer();
+
+    const result = await service.process(
+      service.parse({
+        firstUnderBytes: 20_000,
+        inputBase64: b64(noisy),
+        outputs: [
+          { encode: { format: 'jpeg', quality: 95 }, steps: [] },
+          {
+            encode: { format: 'jpeg', quality: 40 },
+            steps: [{ fit: 'inside', height: 200, op: 'resize', width: 200 }],
+          },
+          { encode: { format: 'jpeg', quality: 10 }, steps: [] },
+        ],
+      }),
+    );
+
+    const last = result.outputs.at(-1);
+    expect(last).toBeDefined();
+    expect(
+      Buffer.from(last?.dataBase64 ?? '', 'base64').byteLength,
+    ).toBeLessThanOrEqual(20_000);
+    expect(result.outputs.length).toBeLessThan(3);
+  });
+
+  it('draws an SVG overlay passed as bytes', async () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#ff0000"/></svg>';
+    const result = await run({
+      outputs: [
+        {
+          encode: { format: 'raw' },
+          steps: [{ inputBase64: b64(svg), op: 'compositeSvg' }],
+        },
+      ],
+    });
+
+    const pixels = Buffer.from(result.outputs[0].dataBase64, 'base64');
+    expect([pixels[0], pixels[1], pixels[2]]).toEqual([255, 0, 0]);
+  });
+
+  it('renders an SVG that links another file without reading it', async () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="40"><image xlink:href="/etc/hostname" width="40" height="40"/><rect width="10" height="10" fill="#00ff00"/></svg>';
+    const result = await service.process(
+      service.parse({
+        inputBase64: b64(svg),
+        outputs: [{ encode: { format: 'png' }, steps: [] }],
+      }),
+    );
+
+    expect(result.metadata.format).toBe('svg');
+    expect(result.outputs[0]).toMatchObject({ height: 40, width: 40 });
+  });
+
+  it.each([
+    [{}],
+    [{ inputBase64: '', outputs: [] }],
+    [
+      {
+        inputBase64: 'AAAA',
+        outputs: [{ encode: { format: 'gif' }, steps: [] }],
+      },
+    ],
+    [
+      {
+        inputBase64: 'AAAA',
+        outputs: [{ encode: { format: 'png' }, steps: [{ op: 'blur' }] }],
+      },
+    ],
+    [{ inputBase64: 'AAAA', limitInputPixels: 999_999_999, outputs: [] }],
+    [
+      {
+        inputBase64: 'AAAA',
+        outputs: [
+          {
+            encode: { format: 'png' },
+            steps: [{ height: 20_000, op: 'resize' }],
+          },
+        ],
+      },
+    ],
+    [{ inputBase64: 'AAAA', outputs: [], unexpected: true }],
+  ])('rejects the request %j before opening anything', (body) => {
+    expect(() => service.parse(body)).toThrow(BadRequestException);
+  });
+});
