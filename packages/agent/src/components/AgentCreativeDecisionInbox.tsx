@@ -12,6 +12,7 @@ import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Check, X } from 'lucide-react';
 import NextImage from 'next/image';
+import { useTranslations } from 'next-intl';
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -81,19 +82,23 @@ interface AgentCreativeDecisionInboxProps {
   onWithdraw?: (decisionId: string) => Promise<void>;
 }
 
-function formatDecisionKind(
+function getDecisionKindKey(
   kind: IDesktopCreativeDecisionItem['kind'],
-): string {
+):
+  | 'kindApproval'
+  | 'kindPublishConfirm'
+  | 'kindStoryboardApproval'
+  | 'kindVariationPick' {
   if (kind === 'variation_pick') {
-    return 'Pick variation';
+    return 'kindVariationPick';
   }
   if (kind === 'storyboard_approval') {
-    return 'Storyboard gate';
+    return 'kindStoryboardApproval';
   }
   if (kind === 'publish_confirm') {
-    return 'Publish gate';
+    return 'kindPublishConfirm';
   }
-  return 'Approval';
+  return 'kindApproval';
 }
 
 /**
@@ -108,6 +113,7 @@ export function AgentCreativeDecisionInbox({
   onAnswer,
   onWithdraw,
 }: AgentCreativeDecisionInboxProps): ReactElement | null {
+  const translate = useTranslations('agent.decisionInbox');
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -144,7 +150,7 @@ export function AgentCreativeDecisionInbox({
       return;
     }
     if (option.requireReason && !reason.trim()) {
-      setErrorMessage('Add a short reason for this choice.');
+      setErrorMessage(translate('reasonRequired'));
       return;
     }
 
@@ -230,7 +236,7 @@ export function AgentCreativeDecisionInbox({
 
   return (
     <section
-      aria-label="Creative Decision Inbox"
+      aria-label={translate('ariaLabel')}
       className={cn(
         'border-b border-border bg-card/60 p-4 focus:outline-hidden',
         className,
@@ -241,15 +247,18 @@ export function AgentCreativeDecisionInbox({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Badge shape="pill" size="sm" variant="default">
-            Needs you ({items.length})
+            {translate('needsYou', { count: items.length })}
           </Badge>
           <span className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-            {formatDecisionKind(current.kind)}
+            {translate(getDecisionKindKey(current.kind))}
           </span>
         </div>
         <span className="text-2xs text-muted-foreground">
-          {clampedIndex + 1}/{items.length} · Keys 1-{current.options.length} +
-          Enter
+          {translate('keysHint', {
+            current: clampedIndex + 1,
+            optionsCount: current.options.length,
+            total: items.length,
+          })}
         </span>
       </div>
 
@@ -316,12 +325,12 @@ export function AgentCreativeDecisionInbox({
       {resolvedOption?.requireReason ? (
         <div className="mt-2.5">
           <Input
-            aria-label="Reason"
+            aria-label={translate('reasonLabel')}
             onChange={(event) => {
               setReason(event.target.value);
               setErrorMessage(null);
             }}
-            placeholder="Add a brief reason..."
+            placeholder={translate('reasonPlaceholder')}
             type="text"
             value={reason}
           />
@@ -343,7 +352,7 @@ export function AgentCreativeDecisionInbox({
           withWrapper={false}
         >
           <Check className="mr-1 size-3.5" />
-          Confirm
+          {translate('confirm')}
         </Button>
         <Button
           disabled={isSubmitting}
@@ -353,7 +362,7 @@ export function AgentCreativeDecisionInbox({
           withWrapper={false}
         >
           <X className="mr-1 size-3.5" />
-          Dismiss
+          {translate('dismiss')}
         </Button>
       </div>
     </section>

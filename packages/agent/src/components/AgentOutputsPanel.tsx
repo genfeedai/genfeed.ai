@@ -24,6 +24,7 @@ import {
   Video,
 } from 'lucide-react';
 import NextImage from 'next/image';
+import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import { useMemo, useState } from 'react';
 
@@ -81,6 +82,7 @@ function getVariantLabel(
 function renderVariantPreview(
   group: ThreadOutputGroup,
   variant: ThreadOutputVariant,
+  noPreviewLabel: string,
 ): ReactElement {
   if (variant.kind === 'text') {
     return (
@@ -116,7 +118,7 @@ function renderVariantPreview(
     );
   }
 
-  return <EmptyState title="No preview available." />;
+  return <EmptyState title={noPreviewLabel} />;
 }
 
 function VariantIcon({
@@ -145,6 +147,7 @@ export function AgentOutputsPanel({
   emptyTitle = 'No outputs yet',
   mode = 'standard',
 }: AgentOutputsPanelProps): ReactElement {
+  const translate = useTranslations('agent.outputsPanel');
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
   const messages = useAgentChatStore((s) => s.messages);
   const focusedOutputId = useAgentChatStore((s) => s.focusedOutputId);
@@ -215,7 +218,7 @@ export function AgentOutputsPanel({
             <Image className="size-5 text-muted-foreground" />
           </div>
           <p className="mt-4 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-            Outputs
+            {translate('outputs')}
           </p>
           <h2 className="mt-3 text-lg font-semibold tracking-[-0.02em] text-foreground">
             {emptyTitle}
@@ -264,12 +267,12 @@ export function AgentOutputsPanel({
                 {activeInspectorView === 'compare' ? (
                   <>
                     <Square className="mr-1 size-3.5" />
-                    Single
+                    {translate('single')}
                   </>
                 ) : (
                   <>
                     <Columns3 className="mr-1 size-3.5" />
-                    Compare
+                    {translate('compare')}
                   </>
                 )}
               </Button>
@@ -278,8 +281,9 @@ export function AgentOutputsPanel({
               className="gen-shell-chip shrink-0 px-2.5 py-1 text-2xs"
               data-tone="neutral"
             >
-              {selectedGroup?.variants.length ?? 0} variant
-              {selectedGroup?.variants.length === 1 ? '' : 's'}
+              {translate('variantCount', {
+                count: selectedGroup?.variants.length ?? 0,
+              })}
             </span>
           </div>
         </div>
@@ -333,7 +337,7 @@ export function AgentOutputsPanel({
                       withWrapper={false}
                     >
                       <Check className="mr-1 size-3.5" />
-                      Pick
+                      {translate('pick')}
                     </Button>
                   </div>
                 </div>
@@ -341,7 +345,11 @@ export function AgentOutputsPanel({
             })}
           </div>
         ) : selectedGroup && selectedVariant ? (
-          renderVariantPreview(selectedGroup, selectedVariant)
+          renderVariantPreview(
+            selectedGroup,
+            selectedVariant,
+            translate('noPreview'),
+          )
         ) : null}
 
         {selectedGroup && selectedGroup.variants.length > 1 ? (
@@ -373,7 +381,7 @@ export function AgentOutputsPanel({
               }
             >
               <MessageSquare className="mr-1.5 size-4" />
-              Refine
+              {translate('refine')}
             </Button>
 
             {selectedVariant.url ? (
@@ -384,7 +392,7 @@ export function AgentOutputsPanel({
                   className="gen-shell-control inline-flex h-9 items-center rounded-xl px-3 text-xs font-semibold"
                 >
                   <Download className="mr-1.5 size-4" />
-                  Download
+                  {translate('download')}
                 </a>
                 <a
                   href={selectedVariant.url}
@@ -393,7 +401,7 @@ export function AgentOutputsPanel({
                   className="gen-shell-control inline-flex h-9 items-center rounded-xl px-3 text-xs font-semibold"
                 >
                   <ExternalLink className="mr-1.5 size-4" />
-                  Open asset
+                  {translate('openAsset')}
                 </a>
               </>
             ) : null}
@@ -474,8 +482,10 @@ export function AgentOutputsPanel({
                     </p>
                   ) : null}
                   <p className="mt-2 text-2xs text-muted-foreground">
-                    {previewVariant.kind} · {group.variants.length} variant
-                    {group.variants.length === 1 ? '' : 's'}
+                    {translate('variantMeta', {
+                      count: group.variants.length,
+                      kind: previewVariant.kind,
+                    })}
                   </p>
                 </div>
               </Button>

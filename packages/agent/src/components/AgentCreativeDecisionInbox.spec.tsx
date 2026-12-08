@@ -107,7 +107,9 @@ describe('AgentCreativeDecisionInbox', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(onAnswer).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent(/reason/i);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Add a short reason for this choice.',
+    );
 
     fireEvent.change(screen.getByLabelText('Reason'), {
       target: { value: 'Make the headline larger' },
