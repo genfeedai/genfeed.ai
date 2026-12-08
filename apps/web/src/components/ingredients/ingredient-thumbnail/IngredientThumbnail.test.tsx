@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { IngredientCategory } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
+import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -179,6 +180,63 @@ describe('IngredientThumbnail', () => {
     expect(
       screen.getByRole('img', { name: 'Poster fallback video' }),
     ).toBeVisible();
+  });
+
+  it('shows the first frame of a video whose model poster is the generic placeholder', () => {
+    mocks.grant = { url: 'https://signed.test/videos/vid-1.mp4?sig=1' };
+    const videoWithPlaceholder = {
+      ...videoIngredient,
+      thumbnailUrl: `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`,
+    } as IIngredient;
+
+    const { container } = render(
+      <IngredientThumbnail
+        alt="Reel"
+        ingredient={videoWithPlaceholder}
+        size={64}
+      />,
+    );
+
+    expect(screen.getByLabelText('Reel')).toHaveAttribute(
+      'src',
+      'https://signed.test/videos/vid-1.mp4?sig=1#t=0.001',
+    );
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('reads the first frame from the ingredient URL when no grant is issued', () => {
+    const videoWithoutGrant = {
+      ...videoIngredient,
+      ingredientUrl: 'https://cdn.test/videos/vid-1.mp4',
+      thumbnailUrl: `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`,
+    } as IIngredient;
+
+    render(
+      <IngredientThumbnail
+        alt="Reel"
+        ingredient={videoWithoutGrant}
+        size={64}
+      />,
+    );
+
+    expect(screen.getByLabelText('Reel')).toHaveAttribute(
+      'src',
+      'https://cdn.test/videos/vid-1.mp4#t=0.001',
+    );
+  });
+
+  it('keeps the generic placeholder for a video that has no playable file yet', () => {
+    const rendering = {
+      ...videoIngredient,
+      thumbnailUrl: `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`,
+    } as IIngredient;
+
+    render(<IngredientThumbnail alt="Reel" ingredient={rendering} size={64} />);
+
+    expect(screen.getByText('Reel')).toHaveAttribute(
+      'data-src',
+      `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`,
+    );
   });
 
   it('does not bypass a pending media grant with thumbnailUrl on a video', () => {

@@ -5,6 +5,7 @@ import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized
 import { canOptimizeImageSource } from '@genfeedai/utils/media/image-optimization.util';
 import {
   getIngredientPreviewUrl,
+  isPlaceholderPreviewUrl,
   isRasterPreviewUrl,
 } from '@genfeedai/utils/media/ingredient-preview.util';
 import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
@@ -54,13 +55,30 @@ export default function IngredientThumbnail({
       ? grantUrl
       : undefined
     : getIngredientPreviewUrl(ingredient);
-  const src =
+  const rasterSrc =
     thumbnailSrc && !failedSrcs.includes(thumbnailSrc)
       ? thumbnailSrc
       : primarySrc;
-  // Fall back to the video's first frame only when no usable raster poster
-  // exists and the grant points to the playable video file.
-  const videoSrc = isVideo && grantUrl && !isGrantRaster ? grantUrl : undefined;
+  // The first frame of the playable file, read from the media grant or, with
+  // no grant, from the ingredient's own URL.
+  const playableUrl = grant
+    ? grantUrl
+    : (ingredient?.ingredientUrl ?? undefined);
+  const isPlayableRaster: boolean = isRasterPreviewUrl(playableUrl);
+  const isPlayableFile =
+    Boolean(playableUrl) &&
+    !isPlayableRaster &&
+    !isPlaceholderPreviewUrl(playableUrl);
+  const videoSrc = isVideo && isPlayableFile ? playableUrl : undefined;
+  // The model returns a generic Genfeed image as the poster of every video
+  // without a stored thumbnail. That is no poster: show the real first frame
+  // and keep the placeholder only for when there is no playable file.
+  const src =
+    isPlaceholderPreviewUrl(rasterSrc) &&
+    videoSrc &&
+    !failedSrcs.includes(videoSrc)
+      ? undefined
+      : rasterSrc;
 
   if (src && !failedSrcs.includes(src)) {
     return (

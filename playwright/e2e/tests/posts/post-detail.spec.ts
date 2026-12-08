@@ -371,6 +371,42 @@ test.describe('Post Detail — attached media', () => {
     expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(9 / 16, 1);
   });
 
+  test('should show a frame of an attached video in the media row, not the placeholder', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+
+    await postsPage.gotoPostDetail(post.id);
+
+    const strip = authenticatedPage.getByRole('list', {
+      name: 'Attached media',
+    });
+    await expect(strip).toBeVisible({ timeout: 15000 });
+    // A video with no stored thumbnail is drawn from its own first frame.
+    await expect(strip.locator('video')).toHaveAttribute(
+      'src',
+      new RegExp(`^${videoUrl}`),
+    );
+    await expect(strip.locator('img')).toHaveCount(0);
+  });
+
+  test('should not offer an illustration on a post that carries a video', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+
+    await postsPage.gotoPostDetail(post.id);
+
+    // The footer is there (it holds the media control) but an illustration
+    // would replace the video with a still image.
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Change media (1)' }),
+    ).toBeVisible({ timeout: 15000 });
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Generate illustration' }),
+    ).toHaveCount(0);
+  });
+
   test('should open an attached video in the lightbox', async ({
     authenticatedPage,
   }) => {
