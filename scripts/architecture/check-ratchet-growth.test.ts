@@ -243,6 +243,23 @@ describe('count-map and list baselines', () => {
       ),
     ).toEqual([['as_never|a.ts', 1]]);
   });
+
+  it('rejects a file whose @ts-expect-error count rose', () => {
+    const source = RATCHET_SOURCES.find(
+      ({ file }) =>
+        file === 'scripts/architecture/ts-expect-error.baseline.json',
+    ) as NonNullable<(typeof RATCHET_SOURCES)[number]>;
+    const baseline = (count: number): string =>
+      JSON.stringify({
+        ts_expect_error: { 'a.ts': count },
+      });
+
+    expect(
+      findRatchetGrowth(source, baseline(1), baseline(2)).map(
+        ({ added, key }) => [key, added],
+      ),
+    ).toEqual([['ts_expect_error|a.ts', 1]]);
+  });
 });
 
 describe('findRatchetGrowth', () => {

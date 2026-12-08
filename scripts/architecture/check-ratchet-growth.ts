@@ -393,6 +393,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     name: 'type assertions',
   },
   {
+    entryKeys: typeAssertionEntryKeys,
+    file: 'scripts/architecture/ts-expect-error.baseline.json',
+    instead:
+      'remove the @ts-expect-error directive or give the value a real type instead of adding a baseline entry',
+    name: 'production @ts-expect-error directives',
+  },
+  {
     entryKeys: packageLayeringEntryKeys,
     file: 'scripts/architecture/package-layering.baseline.json',
     instead:
