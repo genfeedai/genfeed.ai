@@ -1,52 +1,5 @@
 /** Reviewed equivalence, never inferred from display labels. */
 export const MODEL_PROVIDER_ASSOCIATIONS = [
-  {
-    modelKey: 'kwaivgi/kling-v3-video',
-    executionModelKey: 'kie/kling-3.0',
-    provider: 'kie',
-    endpoint: 'kling-3.0/video',
-  },
-  // MiniMax H3 on kie, reviewed against kie's OpenAPI for both endpoints
-  // (2026-11-23). kie splits H3 by start: text-to-video needs an aspect ratio,
-  // image-to-video takes first and last frames and has none. The input adapter
-  // refuses reference images, videos and audio (kie bills reference seconds
-  // and images past the fifth), so those requests stay on Replicate.
-  {
-    modelKey: 'minimax/h3',
-    executionModelKey: 'kie/minimax-h3-text-to-video',
-    provider: 'kie',
-    endpoint: 'minimax-h3/text-to-video',
-  },
-  {
-    modelKey: 'minimax/h3',
-    executionModelKey: 'kie/minimax-h3-image-to-video',
-    provider: 'kie',
-    endpoint: 'minimax-h3/image-to-video',
-  },
-  // Wan 3.0 on kie, reviewed against kie's OpenAPI (2026-11-23): one endpoint
-  // that picks its mode from the media given. The input adapter refuses a
-  // negative prompt and turned-off prompt expansion, which kie has no field
-  // for, so those requests stay on Replicate. Since the Replicate rate fell to
-  // $0.035 / $0.07 / $0.14 (2026-11-24), kie's $0.04 / $0.08 / $0.16 is 14%
-  // dearer at every resolution, so the cheapest-offer rule keeps Wan 3.0 on
-  // Replicate even with the kie routing switch on. Turning kie on covers
-  // MiniMax H3, Seedance 2.0 Fast and Kling 3.0; it moves no Wan 3.0 traffic.
-  {
-    modelKey: 'alibaba/wan-3',
-    executionModelKey: 'kie/wan-3-0-video',
-    provider: 'kie',
-    endpoint: 'wan/3-0-video',
-  },
-  // Seedance 2.0 Fast on kie, reviewed against kie's OpenAPI (2026-11-23). The
-  // input adapter refuses reference media (kie bills reference video seconds)
-  // and a seed (kie has none), so those requests stay on Replicate. Seedance
-  // 2.0 and 2.5 are dearer on kie than on Replicate and get no offer.
-  {
-    modelKey: 'bytedance/seedance-2.0-fast',
-    executionModelKey: 'kie/seedance-2-fast',
-    provider: 'kie',
-    endpoint: 'bytedance/seedance-2-fast',
-  },
   // Seedance 2.0, 2.0 Fast and 2.0 Mini on Fliq, reviewed against
   // letsfliq.com/docs and letsfliq.com/models (2026-12-07). Fliq's list prices
   // are 12 to 20% under Replicate's, so the cheapest-offer rule routes every

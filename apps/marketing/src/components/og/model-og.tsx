@@ -27,7 +27,6 @@ const PROVIDER_PANEL_HEX: Record<string, string> = {
   hedra: '#FF6740',
   heygen: '#00C3FF',
   higgsfield: '#D1FE17',
-  kie: '#6E60EE',
   kling: '#0B8A1B',
   leonardo: '#6E60EE',
   openai: '#10A37F',
@@ -62,7 +61,6 @@ function titleCase(value: string): string {
 
 function providerLabel(provider: string): string {
   if (provider === 'fal') return 'fal.ai';
-  if (provider === 'kie') return 'Kie.ai';
   if (provider === 'fliq') return 'Fliq';
   if (provider === 'replicate') return 'Replicate';
   if (provider === 'elevenlabs') return 'ElevenLabs';

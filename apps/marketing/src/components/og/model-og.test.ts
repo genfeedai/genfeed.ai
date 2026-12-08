@@ -89,12 +89,12 @@ describe('renderModelOg', () => {
     const response = await renderModelOg({
       ...SAMPLE_MODEL,
       label: 'Seedance 2.5 Director',
-      provider: 'kie',
+      provider: 'leonardo',
       providers: [
         {
           ...SAMPLE_MODEL.providers[1],
           isCheapest: true,
-          provider: 'kie',
+          provider: 'leonardo',
         },
       ],
       slug: 'bytedance-seedance-2-5',

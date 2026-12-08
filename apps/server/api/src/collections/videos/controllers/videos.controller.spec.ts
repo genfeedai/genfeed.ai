@@ -57,7 +57,6 @@ import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/servi
 import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
 import { HiggsFieldVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/higgsfield-video-generation-provider.adapter';
-import { KieVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/kie-video-generation-provider.adapter';
 import { KlingAiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/klingai-video-generation-provider.adapter';
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
 import { VoyagerVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/voyager-video-generation-provider.adapter';
@@ -79,7 +78,6 @@ import { FalService } from '@api/services/integrations/fal/services/fal.service'
 import { FliqService } from '@api/services/integrations/fliq/fliq.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
-import { KieService } from '@api/services/integrations/kie/kie.service';
 import { KlingAIService } from '@api/services/integrations/klingai/services/klingai.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { VoyagerService } from '@api/services/integrations/voyager/voyager.service';
@@ -561,10 +559,8 @@ describe('VideosController', () => {
           useFactory: (higgsFieldService: HiggsFieldService) =>
             new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService),
         },
-        { provide: KieService, useValue: { generateVideo: vi.fn() } },
         { provide: FliqService, useValue: { generateVideo: vi.fn() } },
         { provide: VoyagerService, useValue: { submitJob: vi.fn() } },
-        KieVideoGenerationProviderAdapter,
         FliqVideoGenerationProviderAdapter,
         VoyagerVideoGenerationProviderAdapter,
         KlingAiVideoGenerationProviderAdapter,

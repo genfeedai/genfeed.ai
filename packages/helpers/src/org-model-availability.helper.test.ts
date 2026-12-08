@@ -45,7 +45,7 @@ const hidden: OrgModelCandidate = {
 const variant: OrgModelCandidate = {
   ...platform,
   isProviderVariant: true,
-  key: 'kie/veo-3',
+  key: 'fal/veo-3',
 };
 const ownTrained: OrgModelCandidate = {
   isActive: true,
@@ -113,7 +113,7 @@ describe('isModelEnabledForOrg', () => {
     [
       'a variant listed as turned on',
       variant,
-      { enabledModelKeys: ['kie/veo-3'] },
+      { enabledModelKeys: ['fal/veo-3'] },
       false,
     ],
     ['own trained model, no overrides', ownTrained, null, true],

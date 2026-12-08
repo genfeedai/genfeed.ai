@@ -41,7 +41,6 @@ function formatUsd(value: number | null | undefined): string {
 
 function providerLabel(provider: string): string {
   if (provider === 'fal') return 'fal.ai';
-  if (provider === 'kie') return 'Kie.ai';
   if (provider === 'fliq') return 'Fliq';
   if (provider === 'replicate') return 'Replicate';
   return provider

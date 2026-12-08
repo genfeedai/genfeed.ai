@@ -11,7 +11,6 @@ export {
   hedraSchema,
   heygenSchema,
   higgsfieldSchema,
-  kieSchema,
   klingaiSchema,
   leonardoSchema,
   murekaSchema,

@@ -10,11 +10,6 @@ import {
   FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
-  KIE_KLING_INPUT_SCHEMA,
-  KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
-  KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
-  KIE_SEEDANCE_FAST_INPUT_SCHEMA,
-  KIE_WAN_3_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
 import alibabaHappyWanOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/alibaba-happywan.schema.json';
@@ -47,28 +42,6 @@ export interface RateSeedOptions {
    * approval, and the contract records that operator as its reviewer.
    */
   reviewedBy?: string;
-}
-
-/** kie returns the generated files as `resultUrls` for every model. */
-const KIE_VIDEO_OUTPUT = {
-  type: 'object',
-  properties: {
-    resultUrls: { type: 'array', items: { type: 'string', format: 'uri' } },
-  },
-  required: ['resultUrls'],
-};
-
-function kieFixture(
-  schemaFamily: string,
-  input: Prisma.InputJsonObject,
-): SchemaFixture {
-  return {
-    schemaFamily,
-    openapi: {
-      openapi: '3.0.0',
-      components: { schemas: { Input: input, Output: KIE_VIDEO_OUTPUT } },
-    },
-  };
 }
 
 const FAL_VIDEO_OUTPUT = {
@@ -114,41 +87,6 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
   'alibaba/happy-wan/reference-to-video': falVideoFixture(
     'video-reference-v1',
     FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
-  ),
-  'kling-3.0/video': {
-    schemaFamily: 'kie-kling-3.0',
-    openapi: {
-      openapi: '3.0.0',
-      components: {
-        schemas: {
-          Input: KIE_KLING_INPUT_SCHEMA,
-          Output: {
-            type: 'object',
-            properties: {
-              resultUrls: {
-                type: 'array',
-                items: { type: 'string', format: 'uri' },
-              },
-            },
-            required: ['resultUrls'],
-          },
-        },
-      },
-    },
-  },
-
-  'minimax-h3/text-to-video': kieFixture(
-    'kie-minimax-h3-text',
-    KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
-  ),
-  'minimax-h3/image-to-video': kieFixture(
-    'kie-minimax-h3-image',
-    KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
-  ),
-  'wan/3-0-video': kieFixture('kie-wan-3', KIE_WAN_3_INPUT_SCHEMA),
-  'bytedance/seedance-2-fast': kieFixture(
-    'kie-seedance-2-fast',
-    KIE_SEEDANCE_FAST_INPUT_SCHEMA,
   ),
   'black-forest-labs/flux-3-image': {
     openapi: flux3Openapi,
@@ -458,7 +396,6 @@ export async function seedReviewedProviderRates(
   let written = 0;
   for (const entry of entries)
     if (
-      entry.provider === 'kie' ||
       entry.provider === 'fliq' ||
       entry.provider === ModelProvider.REPLICATE ||
       entry.provider === ModelProvider.FAL ||
