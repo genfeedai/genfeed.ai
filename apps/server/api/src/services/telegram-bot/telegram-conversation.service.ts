@@ -17,7 +17,7 @@ import { extractWorkflowInputs } from '@api/services/telegram-bot/telegram-workf
 import type { TelegramWorkflowRunnerService } from '@api/services/telegram-bot/telegram-workflow-runner.service';
 import { ParseMode } from '@genfeedai/contracts';
 import { Traced } from '@libs/tracing/traced';
-import { type Context, InlineKeyboard } from 'grammy';
+import type { Context } from 'grammy';
 
 export class TelegramConversationService {
   private readonly conversations: Map<number, ConversationState> = new Map();
@@ -170,6 +170,7 @@ export class TelegramConversationService {
   /** Display available workflows as an inline keyboard. */
   @Traced()
   async handleWorkflowList(ctx: Context): Promise<void> {
+    const { InlineKeyboard } = await import('grammy');
     const keyboard = new InlineKeyboard();
 
     for (const [id, workflow] of this.workflows) {
@@ -319,6 +320,7 @@ export class TelegramConversationService {
       }
     }
 
+    const { InlineKeyboard } = await import('grammy');
     const keyboard = new InlineKeyboard()
       .text('▶️ Run', TELEGRAM_BOT_CONSTANTS.CALLBACK_PREFIX.CONFIRM_RUN)
       .text('✏️ Edit', TELEGRAM_BOT_CONSTANTS.CALLBACK_PREFIX.CONFIRM_EDIT)
