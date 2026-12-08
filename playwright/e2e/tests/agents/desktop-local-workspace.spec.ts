@@ -120,6 +120,7 @@ async function installDesktopBridge(
       });
 
     const bridge = tolerant({
+      studio: tolerant({ listDecisions: async () => [] }),
       agentRuntime: tolerant({
         chooseWorkspaceFolder: async () => {
           calls.chosen += 1;

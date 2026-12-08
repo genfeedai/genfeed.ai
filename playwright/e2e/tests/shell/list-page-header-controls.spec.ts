@@ -4,6 +4,7 @@ import {
   mockActiveSubscription,
   mockAutomationData,
   mockBrandsData,
+  mockWorkspaceTasks,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import {
@@ -50,6 +51,9 @@ test.describe('List page header controls', () => {
       authenticatedPage,
     }) => {
       await mockAutomationData(authenticatedPage);
+      if (name === 'Tasks') {
+        await mockWorkspaceTasks(authenticatedPage);
+      }
       await assertRouteRenders(authenticatedPage, route);
 
       await expect(
