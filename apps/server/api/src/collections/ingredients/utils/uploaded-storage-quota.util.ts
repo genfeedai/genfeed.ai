@@ -1,6 +1,7 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientOrigin } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 /**
@@ -32,11 +33,13 @@ export class UploadedStorageQuotaExceededException extends HttpException {
  * Bytes of live uploads. A row's own `fileSize` wins; uploads that never wrote
  * it (the multipart routes) fall back to the size on their metadata record.
  */
-export async function readUploadedStorageBytes(
-  prisma: Pick<PrismaService, '$queryRaw'>,
-  organizationId: string,
-): Promise<number> {
-  const rows = await prisma.$queryRaw<{ bytes: number | null }[]>(Prisma.sql`
+export const readUploadedStorageBytes = traced(
+  'readUploadedStorageBytes',
+  async (
+    prisma: Pick<PrismaService, '$queryRaw'>,
+    organizationId: string,
+  ): Promise<number> => {
+    const rows = await prisma.$queryRaw<{ bytes: number | null }[]>(Prisma.sql`
     SELECT COALESCE(SUM(COALESCE(i."fileSize", m."size", 0)), 0)::float8 AS "bytes"
     FROM "ingredients" i
     LEFT JOIN "metadata" m ON m."id" = i."metadataId"
@@ -44,21 +47,25 @@ export async function readUploadedStorageBytes(
       AND i."origin" = ${IngredientOrigin.UPLOADED}::"IngredientOrigin"
       AND i."isDeleted" = false`);
 
-  return Number(rows[0]?.bytes ?? 0);
-}
+    return Number(rows[0]?.bytes ?? 0);
+  },
+);
 
 /**
  * Refuses a new upload once the organization's live uploads reach the ceiling.
  * The file's own size is not known here for every route, so one last upload
  * can land past the ceiling; the per-file caps bound by how much.
  */
-export async function assertUploadedStorageWithinQuota(
-  prisma: Pick<PrismaService, '$queryRaw'>,
-  organizationId: string,
-): Promise<void> {
-  const used = await readUploadedStorageBytes(prisma, organizationId);
+export const assertUploadedStorageWithinQuota = traced(
+  'assertUploadedStorageWithinQuota',
+  async (
+    prisma: Pick<PrismaService, '$queryRaw'>,
+    organizationId: string,
+  ): Promise<void> => {
+    const used = await readUploadedStorageBytes(prisma, organizationId);
 
-  if (used >= UPLOADED_STORAGE_QUOTA_BYTES) {
-    throw new UploadedStorageQuotaExceededException();
-  }
-}
+    if (used >= UPLOADED_STORAGE_QUOTA_BYTES) {
+      throw new UploadedStorageQuotaExceededException();
+    }
+  },
+);
