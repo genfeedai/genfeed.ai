@@ -71,8 +71,21 @@ export interface AgentInputOption {
   label: string;
 }
 
+export interface AgentInputQuestion {
+  allowFreeText?: boolean;
+  header?: string;
+  id: string;
+  isMultiSelect?: boolean;
+  maxSelections?: number;
+  options?: AgentInputOption[];
+  prompt: string;
+  recommendedOptionId?: string;
+  title?: string;
+}
+
 export interface AgentInputRequest {
   allowFreeText?: boolean;
+  dismissible?: boolean;
   isMultiSelect?: boolean;
   maxSelections?: number;
   fieldId?: string;
@@ -81,6 +94,7 @@ export interface AgentInputRequest {
   metadata?: Record<string, unknown>;
   options?: AgentInputOption[];
   prompt: string;
+  questions?: AgentInputQuestion[];
   recommendedOptionId?: string;
   runId?: string;
   title: string;

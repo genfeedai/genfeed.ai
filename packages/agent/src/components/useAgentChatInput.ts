@@ -6,6 +6,7 @@ import {
   mapMentionsToReferences,
   SendOnEnter,
 } from '@genfeedai/agent/components/agent-chat-input.mentions';
+import type { PendingInputComposerAction } from '@genfeedai/agent/components/agent-input-request-overlay.types';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
 import { CredentialMentionList } from '@genfeedai/agent/components/CredentialMentionList';
 import { TeamMentionList } from '@genfeedai/agent/components/TeamMentionList';
@@ -225,8 +226,10 @@ interface UseAgentChatInputParams {
     options?: ConversationComposerSendOptions,
   ) => boolean | undefined | Promise<boolean | undefined>;
   onPromoteQueuedFollowUp?: () => void;
+  onPromptTextChange?: (text: string) => void;
   hasQueuedFollowUps?: boolean;
   onStop?: () => void | Promise<void>;
+  pendingInputAction?: PendingInputComposerAction | null;
   disabled?: boolean;
   placeholder?: string;
   /** Replaces the draft and focuses the editor each time `nonce` changes. */
@@ -248,7 +251,9 @@ export function useAgentChatInput({
   knowledgeSelection,
   onSend,
   onPromoteQueuedFollowUp,
+  onPromptTextChange,
   hasQueuedFollowUps = false,
+  pendingInputAction = null,
   disabled,
   placeholder: placeholderOverride,
   prefill,
@@ -373,6 +378,8 @@ export function useAgentChatInput({
   // Stable bridge so the module-scope SendOnEnter keymap can invoke the live,
   // component-scoped handleSend without recreating the editor.
   const handleSendRef = useRef<() => void>(() => {});
+  const onPromptTextChangeRef = useRef(onPromptTextChange);
+  onPromptTextChangeRef.current = onPromptTextChange;
 
   const hasAttachments = attachments.length > 0;
   const hasCompletedAttachments =
@@ -587,6 +594,7 @@ export function useAgentChatInput({
     const updateHandler = () => {
       const nextText = editor.getText();
       setIsEmpty(editor.isEmpty);
+      onPromptTextChangeRef.current?.(nextText);
       // ProseMirror documents are immutable: capture this edit without walking
       // or serializing the whole document until the operator pauses typing.
       const document = editor.state.doc;
@@ -706,6 +714,14 @@ export function useAgentChatInput({
     const { content: promptContent, skillSlugs: requestedSkillSlugs } =
       extractRequestedSkillSlugs(text, skillSlugsRef.current);
     const canSend = Boolean(promptContent) || hasCompletedAttachments;
+    if (pendingInputAction) {
+      if (pendingInputAction.isMultiQuestion || !canSend) {
+        if (pendingInputAction.canAdvance && !pendingInputAction.isSubmitting) {
+          pendingInputAction.onSubmit();
+        }
+        return;
+      }
+    }
     if (!canSend) {
       if (requestedSkillSlugs.length > 0) {
         setActionFeedback(
@@ -863,6 +879,7 @@ export function useAgentChatInput({
     isUploading,
     onPromoteQueuedFollowUp,
     onSend,
+    pendingInputAction,
     hasCompletedAttachments,
     getCompletedAttachments,
     generationMode,

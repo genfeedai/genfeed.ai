@@ -9,6 +9,7 @@ import { AgentWorkEventStatus } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentSocketConnectionState } from '@genfeedai/agent/stores/agent-chat.store';
 import { isGenericRunLifecycleEvent } from '@genfeedai/agent/utils/derive-timeline';
 import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
+import type { PendingInputDraftAnswer } from '@genfeedai/agent/utils/pending-input-request.util';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { readAgentTaskList } from '@genfeedai/contracts/constants';
 import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
@@ -48,17 +49,24 @@ const SEPARATOR_RUNS_PATTERN = /[_-]+/g;
 interface AgentComposerStatusStackProps {
   activeWorkEvent: AgentWorkEvent | null;
   error: string | null;
+  hasExternalInputSubmit?: boolean;
+  inputDraftAnswers?: Readonly<Record<string, PendingInputDraftAnswer>>;
+  inputQuestionIndex?: number;
+  inputSubmissionError?: string | null;
   isRunActive: boolean;
   isSubmittingInputRequest: boolean;
   /** The active turn went quiet; show the keep-waiting / stop-and-retry notice. */
   isTurnStalled?: boolean;
   latestProposedPlan: AgentProposedPlan | null;
+  onAdvanceInputQuestion?: () => void;
   onClearError: () => void;
+  onDismissInputRequest?: (inputRequestId: string) => void;
   onKeepWaiting?: () => void;
   onSubmitInputRequest: (
     answer: string,
     optionIds?: string[],
   ) => void | Promise<void>;
+  onToggleInputOption?: (questionId: string, optionId: string) => boolean;
   onStopAndRetry?: () => void | Promise<void>;
   pendingInputRequest: AgentInputRequest | null;
   socketConnectionState: AgentSocketConnectionState;
@@ -396,14 +404,21 @@ function TaskStatusIcon({ status }: { status: ComposerTaskStatus }) {
 export function AgentComposerStatusStack({
   activeWorkEvent,
   error,
+  hasExternalInputSubmit = false,
+  inputDraftAnswers,
+  inputQuestionIndex,
+  inputSubmissionError,
   isRunActive,
   isSubmittingInputRequest,
   isTurnStalled = false,
   latestProposedPlan,
+  onAdvanceInputQuestion,
   onClearError,
+  onDismissInputRequest,
   onKeepWaiting,
   onStopAndRetry,
   onSubmitInputRequest,
+  onToggleInputOption,
   pendingInputRequest,
   socketConnectionState,
   workEvents,
@@ -476,219 +491,252 @@ export function AgentComposerStatusStack({
     return null;
   }
 
+  const hasOtherNotices =
+    visibleTasks.length > 0 ||
+    Boolean(composerError) ||
+    hasConnectionWarning ||
+    hasStalledNotice;
+
   return (
     <div
       aria-label="Conversation status and pending input"
-      // Cap height so status cards scroll instead of growing into the
-      // overflow-hidden workspace canvas and clipping during reconnect thrash.
+      // When a question drawer is tucked directly into the composer below,
+      // avoid outer overflow-y clipping so the seam overlap sits behind the
+      // composer cleanly while the drawer body scrolls internally.
       className={cn(
-        'max-h-[min(40dvh,20rem)] space-y-2 overflow-x-hidden overflow-y-auto overscroll-contain',
+        !pendingInputRequest &&
+          'max-h-[min(40dvh,20rem)] overflow-x-hidden overflow-y-auto overscroll-contain',
+        'space-y-2',
         // Terminal errors are notices, not part of the composer chrome. Keep
         // them visibly separate from the prompt instead of fusing both cards.
         composerError && 'pb-2',
       )}
       role="region"
     >
+      {hasOtherNotices ? (
+        <div
+          className={cn(
+            'space-y-2',
+            pendingInputRequest &&
+              'max-h-[min(24dvh,12rem)] overflow-x-hidden overflow-y-auto overscroll-contain',
+          )}
+        >
+          {composerError ? (
+            <Alert
+              className="mx-auto max-w-2xl"
+              closeLabel="Dismiss composer error"
+              icon={<TriangleAlert aria-hidden className="size-4" />}
+              onClose={onClearError}
+              size="sm"
+              variant={isApprovalExpired ? 'warning' : 'destructive'}
+            >
+              <AlertTitle>{composerError.title}</AlertTitle>
+              <AlertDescription>{composerError.summary}</AlertDescription>
+              {composerError.detail ? (
+                <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words font-mono text-2xs leading-5 text-muted-foreground">
+                  {composerError.detail}
+                </p>
+              ) : null}
+              {composerError.recovery ? (
+                <p className="mt-1 text-2xs leading-5 text-muted-foreground">
+                  {composerError.recovery}
+                </p>
+              ) : null}
+              <AlertActions>
+                <Button
+                  ariaLabel={isErrorCopied ? 'Error copied' : 'Copy error'}
+                  tooltip={isErrorCopied ? 'Copied' : 'Copy error for agent'}
+                  icon={
+                    isErrorCopied ? (
+                      <Check className="size-3.5" />
+                    ) : (
+                      <Copy className="size-3.5" />
+                    )
+                  }
+                  onClick={() => {
+                    void handleCopyError();
+                  }}
+                  size={ButtonSize.ICON}
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                />
+              </AlertActions>
+            </Alert>
+          ) : null}
+
+          {hasStalledNotice ? (
+            <Alert
+              size="sm"
+              variant="warning"
+              icon={<TriangleAlert aria-hidden className="size-4" />}
+            >
+              <AlertTitle>{translateStalled('title')}</AlertTitle>
+              <AlertDescription>
+                {translateStalled('description')}
+              </AlertDescription>
+              <AlertActions>
+                <Button
+                  label={translateStalled('keepWaiting')}
+                  onClick={onKeepWaiting}
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.SECONDARY}
+                  withWrapper={false}
+                />
+                <Button
+                  label={translateStalled('stopAndRetry')}
+                  onClick={() => {
+                    void onStopAndRetry?.();
+                  }}
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.DEFAULT}
+                  withWrapper={false}
+                />
+              </AlertActions>
+            </Alert>
+          ) : null}
+
+          {hasConnectionWarning ? (
+            <Alert
+              icon={<SignalZero aria-hidden className="size-4" />}
+              role="status"
+              size="sm"
+              variant="warning"
+            >
+              {socketConnectionState === 'offline'
+                ? 'Offline. Your draft is safe; sending is paused.'
+                : socketConnectionState === 'connecting'
+                  ? 'Connecting. Your draft is safe; sending starts when connected.'
+                  : 'Reconnecting. Your draft is safe; sending resumes when connected.'}
+            </Alert>
+          ) : null}
+
+          {visibleTasks.length > 0 ? (
+            <div
+              aria-live="polite"
+              aria-label={`${progressTitle} progress, ${completedTaskCount} of ${visibleTasks.length} steps`}
+              className="overflow-hidden rounded-t-lg rounded-b-none border border-border bg-accent"
+              data-testid="agent-composer-tasks"
+              role="region"
+            >
+              {addedTasks.length ? (
+                <p role="status" className="sr-only">
+                  {translate('addedStage', {
+                    stages: addedTasks.map((task) => task.label).join(', '),
+                  })}
+                </p>
+              ) : null}
+              <div className="flex min-h-8 items-center gap-2 px-2.5 py-1">
+                <ListChecks
+                  aria-hidden
+                  className="size-3.5 text-foreground/60"
+                />
+                <span className="text-xs font-medium text-foreground/90">
+                  {progressTitle}
+                </span>
+                <span className="text-2xs tabular-nums text-muted-foreground">
+                  {completedTaskCount}/{visibleTasks.length}
+                </span>
+                <div className="ml-auto flex items-center gap-0.5" aria-hidden>
+                  {visibleTasks.slice(0, 8).map((task) => (
+                    <span
+                      className={cn(
+                        'h-0.5 w-2 rounded-full',
+                        task.status === 'completed' && 'bg-success',
+                        task.status === 'active' && 'bg-primary',
+                        task.status === 'failed' && 'bg-destructive',
+                        (task.status === 'pending' ||
+                          task.status === 'cancelled') &&
+                          'bg-foreground/20',
+                      )}
+                      key={task.id}
+                    />
+                  ))}
+                </div>
+                <Button
+                  ariaLabel={
+                    isProgressExpanded ? 'Collapse progress' : 'Expand progress'
+                  }
+                  className="size-6 shrink-0 p-0"
+                  icon={
+                    isProgressExpanded ? (
+                      <ChevronUp className="size-3.5" />
+                    ) : (
+                      <ChevronDown className="size-3.5" />
+                    )
+                  }
+                  onClick={() => setIsProgressExpanded((current) => !current)}
+                  size={ButtonSize.ICON}
+                  tooltip={
+                    isProgressExpanded ? 'Collapse progress' : 'Expand progress'
+                  }
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                />
+              </div>
+              {isProgressExpanded ? (
+                <ol className="max-h-36 overflow-y-auto border-border/60 border-t px-2.5 py-1.5">
+                  {visibleTasks.map((task) => (
+                    <li
+                      className="flex min-w-0 items-center gap-2 py-0.5"
+                      data-task-status={task.status}
+                      key={task.id}
+                    >
+                      <TaskStatusIcon status={task.status} />
+                      <span
+                        className={cn(
+                          'min-w-0 flex-1 truncate text-xs leading-5',
+                          task.status === 'active' && 'animate-text-shimmer',
+                          task.status === 'completed' ||
+                            task.status === 'cancelled'
+                            ? 'text-muted-foreground'
+                            : 'text-foreground/80',
+                        )}
+                      >
+                        {task.label}
+                        {task.status === 'active' && task.detail
+                          ? ` · ${task.detail}`
+                          : null}
+                      </span>
+                      {task.status === 'active' &&
+                      task.progress !== undefined ? (
+                        <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
+                          {Math.round(task.progress)}%
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                  {progressEventLabel && determinateProgress !== null ? (
+                    <li className="pb-0.5 pt-1">
+                      <Progress
+                        aria-label={`${progressEventLabel} progress`}
+                        aria-valuetext={`${Math.round(determinateProgress)} percent`}
+                        size="xs"
+                        value={determinateProgress}
+                      />
+                    </li>
+                  ) : null}
+                </ol>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {pendingInputRequest ? (
         <AgentInputRequestOverlay
           key={pendingInputRequest.inputRequestId}
+          answers={inputDraftAnswers}
+          hasExternalSubmit={hasExternalInputSubmit}
           isSubmitting={isSubmittingInputRequest}
+          onAdvance={onAdvanceInputQuestion}
+          onDismiss={onDismissInputRequest}
           onSubmit={onSubmitInputRequest}
+          onToggleOption={onToggleInputOption}
+          questionIndex={inputQuestionIndex}
           request={pendingInputRequest}
+          submissionError={inputSubmissionError}
           variant="composer"
         />
-      ) : null}
-
-      {composerError ? (
-        <Alert
-          className="mx-auto max-w-2xl"
-          closeLabel="Dismiss composer error"
-          icon={<TriangleAlert aria-hidden className="size-4" />}
-          onClose={onClearError}
-          size="sm"
-          variant={isApprovalExpired ? 'warning' : 'destructive'}
-        >
-          <AlertTitle>{composerError.title}</AlertTitle>
-          <AlertDescription>{composerError.summary}</AlertDescription>
-          {composerError.detail ? (
-            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words font-mono text-2xs leading-5 text-muted-foreground">
-              {composerError.detail}
-            </p>
-          ) : null}
-          {composerError.recovery ? (
-            <p className="mt-1 text-2xs leading-5 text-muted-foreground">
-              {composerError.recovery}
-            </p>
-          ) : null}
-          <AlertActions>
-            <Button
-              ariaLabel={isErrorCopied ? 'Error copied' : 'Copy error'}
-              tooltip={isErrorCopied ? 'Copied' : 'Copy error for agent'}
-              icon={
-                isErrorCopied ? (
-                  <Check className="size-3.5" />
-                ) : (
-                  <Copy className="size-3.5" />
-                )
-              }
-              onClick={() => {
-                void handleCopyError();
-              }}
-              size={ButtonSize.ICON}
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            />
-          </AlertActions>
-        </Alert>
-      ) : null}
-
-      {hasStalledNotice ? (
-        <Alert
-          size="sm"
-          variant="warning"
-          icon={<TriangleAlert aria-hidden className="size-4" />}
-        >
-          <AlertTitle>{translateStalled('title')}</AlertTitle>
-          <AlertDescription>{translateStalled('description')}</AlertDescription>
-          <AlertActions>
-            <Button
-              label={translateStalled('keepWaiting')}
-              onClick={onKeepWaiting}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
-            />
-            <Button
-              label={translateStalled('stopAndRetry')}
-              onClick={() => {
-                void onStopAndRetry?.();
-              }}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.DEFAULT}
-              withWrapper={false}
-            />
-          </AlertActions>
-        </Alert>
-      ) : null}
-
-      {hasConnectionWarning ? (
-        <Alert
-          icon={<SignalZero aria-hidden className="size-4" />}
-          role="status"
-          size="sm"
-          variant="warning"
-        >
-          {socketConnectionState === 'offline'
-            ? 'Offline. Your draft is safe; sending is paused.'
-            : socketConnectionState === 'connecting'
-              ? 'Connecting. Your draft is safe; sending starts when connected.'
-              : 'Reconnecting. Your draft is safe; sending resumes when connected.'}
-        </Alert>
-      ) : null}
-
-      {visibleTasks.length > 0 ? (
-        <div
-          aria-live="polite"
-          aria-label={`${progressTitle} progress, ${completedTaskCount} of ${visibleTasks.length} steps`}
-          className="overflow-hidden rounded-t-lg rounded-b-none border border-border bg-accent"
-          data-testid="agent-composer-tasks"
-          role="region"
-        >
-          {addedTasks.length ? (
-            <p role="status" className="sr-only">
-              {translate('addedStage', {
-                stages: addedTasks.map((task) => task.label).join(', '),
-              })}
-            </p>
-          ) : null}
-          <div className="flex min-h-8 items-center gap-2 px-2.5 py-1">
-            <ListChecks aria-hidden className="size-3.5 text-foreground/60" />
-            <span className="text-xs font-medium text-foreground/90">
-              {progressTitle}
-            </span>
-            <span className="text-2xs tabular-nums text-muted-foreground">
-              {completedTaskCount}/{visibleTasks.length}
-            </span>
-            <div className="ml-auto flex items-center gap-0.5" aria-hidden>
-              {visibleTasks.slice(0, 8).map((task) => (
-                <span
-                  className={cn(
-                    'h-0.5 w-2 rounded-full',
-                    task.status === 'completed' && 'bg-success',
-                    task.status === 'active' && 'bg-primary',
-                    task.status === 'failed' && 'bg-destructive',
-                    (task.status === 'pending' ||
-                      task.status === 'cancelled') &&
-                      'bg-foreground/20',
-                  )}
-                  key={task.id}
-                />
-              ))}
-            </div>
-            <Button
-              ariaLabel={
-                isProgressExpanded ? 'Collapse progress' : 'Expand progress'
-              }
-              className="size-6 shrink-0 p-0"
-              icon={
-                isProgressExpanded ? (
-                  <ChevronUp className="size-3.5" />
-                ) : (
-                  <ChevronDown className="size-3.5" />
-                )
-              }
-              onClick={() => setIsProgressExpanded((current) => !current)}
-              size={ButtonSize.ICON}
-              tooltip={
-                isProgressExpanded ? 'Collapse progress' : 'Expand progress'
-              }
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            />
-          </div>
-          {isProgressExpanded ? (
-            <ol className="max-h-36 overflow-y-auto border-border/60 border-t px-2.5 py-1.5">
-              {visibleTasks.map((task) => (
-                <li
-                  className="flex min-w-0 items-center gap-2 py-0.5"
-                  data-task-status={task.status}
-                  key={task.id}
-                >
-                  <TaskStatusIcon status={task.status} />
-                  <span
-                    className={cn(
-                      'min-w-0 flex-1 truncate text-xs leading-5',
-                      task.status === 'active' && 'animate-text-shimmer',
-                      task.status === 'completed' || task.status === 'cancelled'
-                        ? 'text-muted-foreground'
-                        : 'text-foreground/80',
-                    )}
-                  >
-                    {task.label}
-                    {task.status === 'active' && task.detail
-                      ? ` · ${task.detail}`
-                      : null}
-                  </span>
-                  {task.status === 'active' && task.progress !== undefined ? (
-                    <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
-                      {Math.round(task.progress)}%
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-              {progressEventLabel && determinateProgress !== null ? (
-                <li className="pb-0.5 pt-1">
-                  <Progress
-                    aria-label={`${progressEventLabel} progress`}
-                    aria-valuetext={`${Math.round(determinateProgress)} percent`}
-                    size="xs"
-                    value={determinateProgress}
-                  />
-                </li>
-              ) : null}
-            </ol>
-          ) : null}
-        </div>
       ) : null}
     </div>
   );
