@@ -324,6 +324,14 @@ export interface ICreateBetterAuthOptions {
   ) => Promise<void>;
   sendResetPassword: (params: IBetterAuthResetPasswordParams) => Promise<void>;
   /**
+   * Called when someone signs up with an address that already has an account
+   * and email verification is required. The response is the same as for a new
+   * address, so this is the only place the account's owner hears about it.
+   * It is not called when verification is off: there Better Auth answers a
+   * registered email with an error instead, because a new sign-up gets a session.
+   */
+  onExistingUserSignUp?: (params: { email: string }) => Promise<void>;
+  /**
    * Invoked (and awaited) from the `user.create.after` hook so a newly created
    * user is provisioned — org / settings / brand / member / credits — before the
    * create completes. Replaces the legacy auth provider `user.created` webhook (epic #735,

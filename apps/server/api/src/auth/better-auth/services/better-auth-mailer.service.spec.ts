@@ -462,4 +462,48 @@ describe('buildAuthLinkCorrelationId', () => {
       buildAuthLinkCorrelationId('token-b'),
     );
   });
+
+  describe('sendExistingAccountNotice', () => {
+    function build(deliverEmail: ReturnType<typeof vi.fn>) {
+      const logger = { log: vi.fn(), warn: vi.fn() };
+      const service = new BetterAuthMailerService(
+        {
+          get: vi.fn().mockReturnValue('https://app.genfeed.ai'),
+          isDevelopment: false,
+        } as never,
+        { deliverEmail } as never,
+        logger as never,
+      );
+      return { logger, service };
+    }
+
+    it('emails the owner a sign-in link with no token', async () => {
+      const deliverEmail = vi.fn().mockResolvedValue('email_1');
+      const { service } = build(deliverEmail);
+
+      await service.sendExistingAccountNotice({ email: ' Owner@Example.com ' });
+
+      expect(deliverEmail).toHaveBeenCalledWith({
+        html: expect.stringContaining('https://app.genfeed.ai/login'),
+        idempotencyKey: expect.stringMatching(
+          /^auth\/existing-account\/[a-f0-9]{16}\/\d{4}-\d{2}-\d{2}T\d{2}$/,
+        ),
+        subject: 'You already have a Genfeed.ai account',
+        to: 'owner@example.com',
+      });
+    });
+
+    it('never throws when delivery fails, so the sign-up answer cannot change', async () => {
+      const deliverEmail = vi.fn().mockRejectedValue(new Error('down'));
+      const { logger, service } = build(deliverEmail);
+
+      await expect(
+        service.sendExistingAccountNotice({ email: 'owner@example.com' }),
+      ).resolves.toBeUndefined();
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Existing-account email delivery failed',
+        expect.objectContaining({ emailDomain: 'example.com' }),
+      );
+    });
+  });
 });
