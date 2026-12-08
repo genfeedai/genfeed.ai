@@ -214,7 +214,7 @@ describe('RedisIoAdapter', () => {
       // The exact origin that was being CORS-rejected → "Socket disconnected".
       expect(originAllows(origins, 'https://app.genfeed.ai')).toBe(true);
       // Sibling subdomains from the canonical GENFEED_SUBDOMAINS list.
-      expect(originAllows(origins, 'https://admin.genfeed.ai')).toBe(true);
+      expect(originAllows(origins, 'https://console.genfeed.ai')).toBe(true);
       expect(originAllows(origins, 'https://studio.genfeed.ai')).toBe(true);
     });
 
