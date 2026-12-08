@@ -3,12 +3,13 @@ import type {
   AgentInputRequestOption,
   AgentInputRequestQuestion,
 } from '@genfeedai/contracts/interfaces/ai/agent-input-request.interface';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { BadRequestException } from '@nestjs/common';
 
-export const MAX_INPUT_REQUEST_OPTIONS = 9;
-export const MAX_INPUT_REQUEST_QUESTIONS = 5;
+const MAX_INPUT_REQUEST_OPTIONS = 9;
+const MAX_INPUT_REQUEST_QUESTIONS = 5;
 
-export interface ValidatedRequestInputPayload {
+interface ValidatedRequestInputPayload {
   allowFreeText: boolean;
   dismissible?: boolean;
   inputRequestId: string;
@@ -21,12 +22,6 @@ export interface ValidatedRequestInputPayload {
   title: string;
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
 function requiredString(value: unknown, label: string): string {
   if (typeof value !== 'string' || !value.trim()) {
     throw new BadRequestException(`Provide a non-empty ${label}.`);
@@ -37,7 +32,7 @@ function requiredString(value: unknown, label: string): string {
 function parseOptions(raw: unknown): AgentInputRequestOption[] {
   const options = Array.isArray(raw)
     ? raw.map((value) => {
-        const option = asRecord(value);
+        const option = isRecord(value) ? value : {};
         return {
           id: requiredString(option.id, 'option id'),
           label: requiredString(option.label, 'option label'),
@@ -146,7 +141,7 @@ function parseQuestions(
   }
 
   const questions = raw.map((entry): AgentInputRequestQuestion => {
-    const item = asRecord(entry);
+    const item = isRecord(entry) ? entry : {};
     const id = requiredString(item.id, 'question id');
     const prompt = requiredString(item.prompt, 'question prompt');
     const header =
