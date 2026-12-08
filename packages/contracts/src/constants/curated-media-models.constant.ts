@@ -639,6 +639,31 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.07,
   },
   /**
+   * HappyWan — Replicate and fal.ai list $0.05/s at 480p, $0.10/s at 720p,
+   * $0.20/s at 1080p (read 2026-12-08; native audio included at no surcharge).
+   * Seeded at the default 1080p rate so fallback pricing never undercharges;
+   * the reviewed rate sheet quotes each resolution band per second.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 150,
+    costPerUnit: 30,
+    costTier: CostTier.MEDIUM,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.MEDIUM,
+    description:
+      'Alibaba HappyWan — single-pass 2–45s video with native audio from text, first/last frames, or up to 50 reference images at 480p, 720p or 1080p.',
+    isDefault: false,
+    isHighlighted: true,
+    key: MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+    label: 'HappyWan',
+    minCost: 60,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.REPLICATE,
+    providerConfig: { name: 'happywan', owner: 'alibaba' },
+    providerCostUsd: 0.2,
+  },
+  /**
    * Seedream 5 Pro — Replicate list $0.045/img (1K) / $0.09/img (2K).
    * Seed at 2K list so higher-res runs do not undercharge.
    */

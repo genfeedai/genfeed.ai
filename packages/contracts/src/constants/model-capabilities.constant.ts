@@ -1171,6 +1171,26 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxReferences: 1,
     },
 
+    // HappyWan: text-to-video, first/last frame image-to-video, or up to 50
+    // reference images with native audio (https://replicate.com/alibaba/happywan
+    // and https://fal.ai/models/alibaba/happy-wan/text-to-video, 2-45 s,
+    // 480p/720p/1080p). Reference videos are omitted because input video
+    // seconds are billed separately.
+    [MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN]: {
+      aspectRatios: ASPECT_RATIOS.HAPPYWAN,
+      category: ModelCategory.VIDEO,
+      defaultAspectRatio: '16:9',
+      defaultDuration: 5,
+      durations: Array.from({ length: 44 }, (_, index) => index + 2),
+      hasAudioToggle: true,
+      hasDurationEditing: true,
+      hasEndFrame: true,
+      hasResolutionOptions: true,
+      isBatchSupported: false,
+      maxOutputs: 4,
+      maxReferences: 50,
+    },
+
     [MODEL_KEYS.REPLICATE_META_MUSICGEN]: {
       category: ModelCategory.MUSIC,
       defaultDuration: 10,

@@ -92,9 +92,9 @@ describe.skipIf(!connectionString)(
         state: await klingRegistration(db),
       }));
 
-      // Two provider switches, five Kie models and four Fliq models.
+      // Two provider switches, five Kie models, four Fliq models and three fal HappyWan models.
       expect(result).toEqual({
-        first: 11,
+        first: 14,
         second: 0,
         fliq: { isActive: false },
         state: [
@@ -132,10 +132,10 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The H3, Wan and Seedance rows are new, and so are the Fliq switch and
-      // its four models; the operator's Kling and Kie switches survive.
+      // The H3, Wan, Seedance, Fliq switch + four Fliq models, and three fal
+      // HappyWan models are new; the operator's Kling and Kie switches survive.
       expect(result).toEqual({
-        written: 9,
+        written: 12,
         state: [
           { isActive: true },
           {

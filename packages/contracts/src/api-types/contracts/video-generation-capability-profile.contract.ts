@@ -32,7 +32,7 @@ const videoGenerationCapabilityIdSchema = z.string().trim().min(1).max(255);
 
 export const videoGenerationCapabilityReferencesSchema = z
   .object({
-    max: z.number().int().nonnegative().max(32),
+    max: z.number().int().nonnegative().max(50),
     nativeFields: z.array(videoGenerationCapabilityIdSchema).max(20),
     roles: z.array(generationReferenceRoleSchema).max(20),
   })
