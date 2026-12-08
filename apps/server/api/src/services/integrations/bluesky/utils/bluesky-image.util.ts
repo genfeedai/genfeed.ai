@@ -1,4 +1,5 @@
-import { safeSharp } from '@libs/media/safe-sharp.util';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import type { ImageProcessOutputRequest } from '@genfeedai/contracts/api-types/contracts';
 import { traced } from '@libs/tracing/traced';
 
 /** Bluesky rejects an image blob larger than this (app.bsky.embed.images). */
@@ -19,6 +20,30 @@ export interface PreparedBlueskyImage {
   width: number;
 }
 
+/** Only what this util needs of the files client, so callers and specs pass a small object. */
+export type BlueskyImageFiles = Pick<FilesClientService, 'processImage'>;
+
+/** Every size and quality to try, biggest and best first. */
+const ENCODE_LADDER: ImageProcessOutputRequest[] = LONGEST_EDGES.flatMap(
+  (edge) =>
+    JPEG_QUALITIES.map(
+      (quality): ImageProcessOutputRequest => ({
+        encode: { format: 'jpeg', mozjpeg: true, quality },
+        steps: [
+          { op: 'rotate' },
+          {
+            fit: 'inside',
+            height: edge,
+            op: 'resize',
+            width: edge,
+            withoutEnlargement: true,
+          },
+          { background: '#ffffff', op: 'flatten' },
+        ],
+      }),
+    ),
+);
+
 /**
  * An image Bluesky will accept. A small JPEG, PNG or WebP goes up unchanged;
  * anything else, or anything over 1 MB, is re-encoded as a JPEG at the largest
@@ -29,47 +54,36 @@ export const prepareBlueskyImage = traced(
   async (
     input: Buffer,
     declaredType: string,
+    files: BlueskyImageFiles,
   ): Promise<PreparedBlueskyImage> => {
-    const metadata = await safeSharp(input).metadata();
-    if (!metadata.width || !metadata.height) {
+    const mimeType = declaredType.split(';')[0].trim().toLowerCase();
+    const passthrough =
+      input.byteLength <= BLUESKY_MAX_IMAGE_BYTES &&
+      PASSTHROUGH_TYPES.has(mimeType);
+
+    // The files service opens the image: this process never decodes it. A
+    // passthrough only needs the size; anything else also gets the size ladder.
+    const processed = await files.processImage(input, {
+      firstUnderBytes: BLUESKY_MAX_IMAGE_BYTES,
+      outputs: passthrough ? [] : ENCODE_LADDER,
+    });
+    const { height, width } = processed.metadata;
+    if (!width || !height) {
       throw new Error('Bluesky image has no readable dimensions');
     }
 
-    const mimeType = declaredType.split(';')[0].trim().toLowerCase();
-    if (
-      input.byteLength <= BLUESKY_MAX_IMAGE_BYTES &&
-      PASSTHROUGH_TYPES.has(mimeType)
-    ) {
-      return {
-        buffer: input,
-        height: metadata.height,
-        mimeType,
-        width: metadata.width,
-      };
+    if (passthrough) {
+      return { buffer: input, height, mimeType, width };
     }
 
-    for (const edge of LONGEST_EDGES) {
-      for (const quality of JPEG_QUALITIES) {
-        const { data, info } = await safeSharp(input)
-          .rotate()
-          .resize({
-            fit: 'inside',
-            height: edge,
-            width: edge,
-            withoutEnlargement: true,
-          })
-          .flatten({ background: '#ffffff' })
-          .jpeg({ mozjpeg: true, quality })
-          .toBuffer({ resolveWithObject: true });
-        if (data.byteLength <= BLUESKY_MAX_IMAGE_BYTES) {
-          return {
-            buffer: data,
-            height: info.height,
-            mimeType: 'image/jpeg',
-            width: info.width,
-          };
-        }
-      }
+    const fitted = processed.outputs.at(-1);
+    if (fitted && fitted.data.byteLength <= BLUESKY_MAX_IMAGE_BYTES) {
+      return {
+        buffer: fitted.data,
+        height: fitted.height,
+        mimeType: 'image/jpeg',
+        width: fitted.width,
+      };
     }
 
     throw new Error('Bluesky image could not be reduced below 1 MB');
