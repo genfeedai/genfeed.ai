@@ -1,6 +1,7 @@
 import { AgentChatInputAttachmentTray } from '@genfeedai/agent/components/AgentChatInputAttachmentTray';
 import { AgentChatInputStyles } from '@genfeedai/agent/components/AgentChatInputStyles';
 import { AgentChatInputToolbar } from '@genfeedai/agent/components/AgentChatInputToolbar';
+import type { PendingInputComposerAction } from '@genfeedai/agent/components/agent-input-request-overlay.types';
 import { ContentLibraryPicker } from '@genfeedai/agent/components/ContentLibraryPicker';
 import {
   type AgentChatInputPrefill,
@@ -68,8 +69,10 @@ interface AgentChatInputProps {
     options?: ConversationComposerSendOptions,
   ) => boolean | undefined | Promise<boolean | undefined>;
   onPromoteQueuedFollowUp?: () => void;
+  onPromptTextChange?: (text: string) => void;
   hasQueuedFollowUps?: boolean;
   onStop?: () => void | Promise<void>;
+  pendingInputAction?: PendingInputComposerAction | null;
   disabled?: boolean;
   placeholder?: string;
   /** Fills the draft and focuses the editor without sending (starter cards). */
@@ -113,8 +116,10 @@ export function AgentChatInput({
   isAgentControlsHidden = false,
   onSend,
   onPromoteQueuedFollowUp,
+  onPromptTextChange,
   hasQueuedFollowUps = false,
   onStop,
+  pendingInputAction = null,
   disabled,
   placeholder,
   prefill,
@@ -177,8 +182,10 @@ export function AgentChatInput({
     knowledgeSelection,
     isUploading,
     onPromoteQueuedFollowUp,
+    onPromptTextChange,
     onSend,
     onStop,
+    pendingInputAction,
     placeholder,
     prefill,
     removeAttachment,
@@ -251,6 +258,7 @@ export function AgentChatInput({
           ) : null
         }
         className={cn(
+          'relative z-10',
           density === 'dock' && 'focus-within:border-foreground/50',
           isTopAttached && 'rounded-t-none',
           isDragActive && 'ring-1 ring-primary/40',
@@ -284,6 +292,7 @@ export function AgentChatInput({
           onStartListening={startListening}
           onStop={onStop}
           onStopListening={stopListening}
+          pendingInputAction={pendingInputAction}
           showStop={Boolean(showStop)}
           willQueueFollowUp={willQueueFollowUp}
         />

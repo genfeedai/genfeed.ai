@@ -108,14 +108,6 @@
     "./utils/*": {
       "types": "./src/utils/*",
       "default": "./src/utils/*"
-    },
-    "./workflow": {
-      "types": "./src/workflow/index.ts",
-      "default": "./src/workflow/index.ts"
-    },
-    "./workflow/*": {
-      "types": "./src/workflow/*",
-      "default": "./src/workflow/*"
     }
   },
   "main": "src/index.ts",

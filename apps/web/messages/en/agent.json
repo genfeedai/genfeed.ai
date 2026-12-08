@@ -523,7 +523,12 @@
     "useAnswer": "Use this answer",
     "submit": "Submit answers",
     "failed": "Your answer was not saved. Try again.",
-    "answerPlaceholder": "Type your own answer"
+    "answerPlaceholder": "Type your own answer, or leave this blank to use the selected option",
+    "collapse": "Hide the question and its options",
+    "expand": "Show the question and its options",
+    "dismiss": "Dismiss question without answering",
+    "previous": "Previous question",
+    "next": "Next"
   },
   "turboRunResultCard": {
     "noDraftPreview": "No preview available for this draft.",
