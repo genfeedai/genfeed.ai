@@ -37,6 +37,7 @@ export class AdminOutlierLibraryController {
   @HttpCode(204)
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 20, scope: 'user', windowMs: 60_000 })
+  // body-validation-audit: ignore - parsed with a zod schema in this handler
   async remove(@Body() body: unknown): Promise<void> {
     const parsed = removalSchema.safeParse(body);
     if (!parsed.success) {

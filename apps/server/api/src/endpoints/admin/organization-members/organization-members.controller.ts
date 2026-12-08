@@ -59,7 +59,7 @@ export class AdminOrganizationMembersController {
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
   async add(
     @Param('organizationId') organizationId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ): Promise<{ data: AdminAddMemberResult }> {
     if (!identifier.safeParse(organizationId).success) {
       throw new BadRequestException('Invalid identifier');

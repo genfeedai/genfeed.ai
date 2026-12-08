@@ -98,7 +98,7 @@ export class BrandedGenerationFeedbackController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('brandId') brandId: string,
     @Param('receiptId') receiptId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ) {
     const input = brandedGenerationFeedbackInputV1Schema.safeParse(body);
     if (!input.success) throw new BadRequestException('feedback_invalid');
