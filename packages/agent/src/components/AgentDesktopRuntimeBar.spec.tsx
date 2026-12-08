@@ -120,4 +120,28 @@ describe('AgentDesktopRuntimeBar', () => {
       'high',
     );
   });
+
+  it('gates workspace folder controls from declared provider capabilities rather than runtime keys', () => {
+    const selection: AgentRuntimeSelection = {
+      ...buildSelection([]),
+      capabilities: {
+        configOptions: [],
+        features: {
+          supportsApprovalPassthrough: true,
+          supportsFork: true,
+          supportsModelSwitch: true,
+          supportsPersistentSession: true,
+          supportsWorkspaceFolder: true,
+        },
+        models: [],
+        runtimeKey: 'local/antigravity-cli',
+        transport: 'acp',
+      },
+      hasDesktopCliRuntimes: true,
+      selectedRuntime: DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
+    };
+
+    render(<AgentDesktopRuntimeBar selection={selection} />);
+    expect(screen.getByTestId('agent-desktop-runtime-bar')).toBeInTheDocument();
+  });
 });

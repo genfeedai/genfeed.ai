@@ -3,6 +3,7 @@ import type { ElevenLabsAccountVoicesService } from '@api/collections/voices/ser
 import { ElevenLabsSpeechBindingService } from '@api/collections/voices/services/elevenlabs-speech-binding.service';
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
+import { VoicePromptPreparationService } from '@api/collections/voices/services/voice-prompt-preparation.service';
 import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -140,7 +141,9 @@ describe('VoiceGenerationService', () => {
       activities as never,
       activities as never,
       notifications as never,
-      skillRuntime as never,
+      skillRuntime
+        ? new VoicePromptPreparationService(skillRuntime as never)
+        : undefined,
     );
   }
 

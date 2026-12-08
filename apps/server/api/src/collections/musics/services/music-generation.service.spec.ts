@@ -11,6 +11,7 @@ import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import { MusicGenerationNotificationsService } from '@api/collections/musics/services/music-generation-notifications.service';
 import { MusicGenerationProviderRegistryService } from '@api/collections/musics/services/music-generation-provider-registry.service';
+import { MusicPromptService } from '@api/collections/musics/services/music-prompt.service';
 import { FalMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/fal-music-generation-provider.adapter';
 import { MurekaMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/mureka-music-generation-provider.adapter';
 import { ReplicateMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/replicate-music-generation-provider.adapter';
@@ -263,6 +264,10 @@ describe('MusicGenerationService', () => {
         bindOutput: vi.fn(),
       } as never,
     );
+    const musicPromptService = new MusicPromptService(
+      harnessGenerationService,
+      skillsAvailable ? skillRuntime : undefined,
+    );
     const service = new MusicGenerationService(
       brandsService as never,
       generationBilling,
@@ -277,8 +282,7 @@ describe('MusicGenerationService', () => {
       routerService as never,
       sharedService as never,
       webhooksService as never,
-      harnessGenerationService,
-      skillsAvailable ? skillRuntime : undefined,
+      musicPromptService,
     );
 
     return {

@@ -30,14 +30,41 @@ import {
 } from '@genfeedai/contracts';
 import type {
   CanonicalStructuredPrompt,
+  StructuredPromptAssetType,
   StructuredPromptSlotProvenance,
 } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
 import type { SkillSectionReceipt } from '@genfeedai/contracts/interfaces/ai';
+import type { CompiledVoiceSettings } from '@genfeedai/harness';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 
 const DEFAULT_TEXT_SYSTEM_PROMPT =
   'You are an expert AI assistant. Follow the instructions carefully and provide high-quality responses.';
+const DEFAULT_VOICE_SYSTEM_PROMPT =
+  'You are an expert voiceover and speech director. Structure delivery, pacing and emphasis for clear spoken narration without altering verbatim scripts.';
+
+function resolveEnhancementFallbackPrompt(
+  contentType: StructuredPromptAssetType | undefined,
+): string {
+  if (!contentType) return DEFAULT_TEXT_SYSTEM_PROMPT;
+  if (contentType === 'voice') return DEFAULT_VOICE_SYSTEM_PROMPT;
+  const category =
+    contentType === 'image'
+      ? PromptCategory.MODELS_PROMPT_IMAGE
+      : contentType === 'video'
+        ? PromptCategory.MODELS_PROMPT_VIDEO
+        : PromptCategory.MODELS_PROMPT_MUSIC;
+  return resolveEnhancePromptSystemPrompt({ category });
+}
+
+function resolveSkillModality(
+  contentType: StructuredPromptAssetType | undefined,
+): 'audio' | 'image' | 'video' | undefined {
+  if (!contentType) return undefined;
+  return contentType === 'music' || contentType === 'voice'
+    ? 'audio'
+    : contentType;
+}
 
 export interface PromptEnhancementInput {
   actorUserId?: string;
@@ -48,13 +75,15 @@ export interface PromptEnhancementInput {
   systemPromptKey?: string;
   requestedSkillSlugs?: string[];
   model?: string;
-  contentType?: 'image' | 'video';
+  contentType?: StructuredPromptAssetType;
   /** Request strict canonical JSON slots from the enhancer and compile them to model-safe prose. */
   structuredOutput?: boolean;
   /** Explicit user picks locked server-side so enhancement can never override them. */
   lockedSlots?: StructuredMediaLockedSlots;
   /** Video only: whether the target model generates audio. */
   hasAudio?: boolean;
+  /** Voice only: whether the target TTS model supports expression tags/emphasis cues. */
+  supportsExpressionTags?: boolean;
   /** The user's explicit Studio picks, bound into the media prompt. */
   creativeDirection?: MediaCreativeDirection;
   /**
@@ -83,6 +112,8 @@ export interface PromptEnhancementResult {
   structuredPrompt?: CanonicalStructuredPrompt;
   /** Per-slot source provenance (`user`, `brand`, `enhanced`). */
   slotProvenance?: StructuredPromptSlotProvenance;
+  /** Voice enhancement only: compiled delivery/pacing/speed settings derived from structured slots. */
+  voiceSettings?: CompiledVoiceSettings;
   /** Media enhancement only: exclusions the model asked for, kept out of `result`. */
   negativePrompt?: string;
   tokensUsed: number;
@@ -144,14 +175,7 @@ export class PromptEnhancementService {
       if (saved)
         return { result: input.userPrompt, tokensUsed: 0, isByok: false };
     }
-    const fallback = input.contentType
-      ? resolveEnhancePromptSystemPrompt({
-          category:
-            input.contentType === 'image'
-              ? PromptCategory.MODELS_PROMPT_IMAGE
-              : PromptCategory.MODELS_PROMPT_VIDEO,
-        })
-      : DEFAULT_TEXT_SYSTEM_PROMPT;
+    const fallback = resolveEnhancementFallbackPrompt(input.contentType);
     const templateKey = input.model
       ? PromptParser.getModelSystemPromptTemplateKey(input.model)
       : (input.systemPromptKey ?? SystemPromptKey.DEFAULT);
@@ -171,7 +195,7 @@ export class PromptEnhancementService {
           requestedSkillSlugs,
           {
             actorUserId: input.actorUserId,
-            modality: input.contentType,
+            modality: resolveSkillModality(input.contentType),
             sectionReceipts,
           },
         ) ?? Promise.resolve('')
@@ -248,11 +272,14 @@ export class PromptEnhancementService {
     isStructuredMedia: boolean,
   ): string {
     if (!input.contentType) return guidance;
+    const contract = isStructuredMedia
+      ? resolveStructuredMediaPromptContract(input.contentType)
+      : input.contentType === 'image' || input.contentType === 'video'
+        ? resolveMediaPromptOutputContract(input.contentType)
+        : resolveStructuredMediaPromptContract(input.contentType);
     return [
       guidance,
-      isStructuredMedia
-        ? resolveStructuredMediaPromptContract(input.contentType)
-        : resolveMediaPromptOutputContract(input.contentType),
+      contract,
       input.subjectRule?.trim()
         ? `Subject rule (applies to what is depicted, never to be quoted):\n${input.subjectRule.trim()}`
         : '',
@@ -281,6 +308,7 @@ export class PromptEnhancementService {
         {
           hasAudio: input.hasAudio,
           lockedSlots: input.lockedSlots,
+          supportsExpressionTags: input.supportsExpressionTags,
         },
       );
       if (structured) {
@@ -291,8 +319,19 @@ export class PromptEnhancementService {
           ...(structured.negativePrompt
             ? { negativePrompt: structured.negativePrompt }
             : {}),
+          ...(structured.voiceSettings
+            ? { voiceSettings: structured.voiceSettings }
+            : {}),
           ...usage,
         };
+      }
+    }
+    if (input.contentType === 'voice') {
+      const lockedVoice = input.lockedSlots as
+        | { isVerbatim?: boolean; script?: string }
+        | undefined;
+      if (lockedVoice?.isVerbatim !== false && lockedVoice?.script) {
+        return { result: lockedVoice.script, ...usage };
       }
     }
     const { prompt, negativePrompt } = parseMediaPromptOutput(result);

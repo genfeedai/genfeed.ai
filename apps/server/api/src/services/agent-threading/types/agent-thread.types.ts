@@ -1,4 +1,7 @@
-import type { AgentDashboardOperation } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentDashboardOperation,
+  AgentInputRequestQuestion,
+} from '@genfeedai/contracts/interfaces';
 
 const AGENT_THREAD_EVENT_TYPES = [
   // A ui-action run acked but not started: it names the run and its source,
@@ -74,10 +77,12 @@ export interface AgentPendingInputRequest {
   title: string;
   prompt: string;
   allowFreeText?: boolean;
+  dismissible?: boolean;
   isMultiSelect?: boolean;
   maxSelections?: number;
   recommendedOptionId?: string;
   options: AgentInputOption[];
+  questions?: AgentInputRequestQuestion[];
   fieldId?: string;
   metadata?: Record<string, unknown>;
   createdAt: string;

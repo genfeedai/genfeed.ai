@@ -413,11 +413,14 @@ export class AgentTurnAcceptanceService {
         const hasValidSelections =
           selectedOptions.length > 0 &&
           selectedOptions.every((option) => option !== undefined);
-        if (
+        const allowsFreeText =
           pending.allowFreeText !== false ||
-          matchingOption ||
-          hasValidSelections
-        ) {
+          Boolean(
+            pending.questions?.some(
+              (question) => question.allowFreeText !== false,
+            ),
+          );
+        if (allowsFreeText || matchingOption || hasValidSelections) {
           await this.threadEngine.resolveInputRequest({
             threadId,
             organizationId: context.organizationId,

@@ -725,6 +725,43 @@ describe('MediaPromptEnhancementService', () => {
     });
   });
 
+  it('supports music and voice structured enhancement without appending brand text onto spoken TTS scripts', async () => {
+    const { service, harness, promptEnhancement } = setup(true);
+    harness.resolveBrief.mockResolvedValue({
+      appliedPacks: ['public-pack'],
+      guardrails: ['Avoid shouting'],
+      metadata: { contentType: 'script' },
+      sources: [],
+      styleDirectives: ['Sound warm and concise'],
+      systemDirectives: ['Brand: Genfeed'],
+    });
+    const exactScript = 'Exact spoken words.\n\nNever append brand notes here.';
+    promptEnhancement.enhance.mockResolvedValue({
+      isByok: false,
+      result: exactScript,
+      slotProvenance: { delivery: 'enhanced', script: 'user' },
+      structuredPrompt: {
+        assetType: 'voice',
+        delivery: 'warm, concise',
+        isVerbatim: true,
+        script: exactScript,
+      },
+      tokensUsed: 18,
+    });
+
+    const voiceReceipt = await service.enhance({
+      ...input,
+      contentType: 'voice',
+      lockedSlots: { isVerbatim: true, script: exactScript },
+      prompt: exactScript,
+    });
+
+    expect(voiceReceipt.status).toBe('applied');
+    expect(voiceReceipt.enhancedPrompt).toBe(exactScript);
+    expect(voiceReceipt.enhancedPrompt).not.toContain('Brand');
+    expect(voiceReceipt.structuredPrompt?.assetType).toBe('voice');
+  });
+
   it('keeps voice and copy rules out of the brief sent to the enhancer', async () => {
     const { service, harness, promptEnhancement } = setup();
     harness.resolveBrief.mockResolvedValue({

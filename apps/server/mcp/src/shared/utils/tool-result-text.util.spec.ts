@@ -356,6 +356,54 @@ describe('MCP readable tool results', () => {
       ).toBeUndefined();
     });
 
+    it('renders scannable human structured prompt blocks alongside the wire prompt when structuredPrompt is present', () => {
+      const text = harnessReceiptText({
+        generationHarness: {
+          ...applied,
+          structuredPrompt: {
+            assetType: 'image',
+            avoid: ['watermarks'],
+            camera: 'Close-up',
+            intent: 'Studio founder portrait',
+            lighting: 'Soft window light',
+            subject: 'Calm founder portrait',
+          },
+        },
+      });
+
+      expect(text).toContain('Structured prompt:');
+      expect(text).toContain('INTENT\nStudio founder portrait');
+      expect(text).toContain('SUBJECT\nCalm founder portrait');
+      expect(text).toContain('CAMERA\nClose-up');
+      expect(text).toContain('AVOID\nwatermarks');
+      expect(text).toContain(
+        'Prompt sent to the model:\nA calm studio portrait, soft light',
+      );
+    });
+
+    it('renders voice structured prompt blocks with Verbatim mode', () => {
+      const text = harnessReceiptText({
+        generationHarness: {
+          appliedPacks: [],
+          enhancedPrompt: 'Welcome to Genfeed.',
+          originalPrompt: 'Welcome to Genfeed.',
+          source: 'brand',
+          status: 'applied',
+          structuredPrompt: {
+            assetType: 'voice',
+            delivery: 'Warm, confident',
+            isVerbatim: true,
+            pacing: 'measured',
+            script: 'Welcome to Genfeed.',
+          },
+        },
+      });
+
+      expect(text).toContain('MODE\nVerbatim');
+      expect(text).toContain('SCRIPT\nWelcome to Genfeed.');
+      expect(text).toContain('DELIVERY\nWarm, confident');
+    });
+
     it('appends the receipt to a data result next to the summary', () => {
       const result = dataToolResult(
         { generationHarness: applied, status: 'PROCESSING' },

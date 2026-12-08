@@ -779,6 +779,32 @@
     "localModelAria": "Modèle local",
     "zeroCredits": "0 $ crédits"
   },
+  "decisionInbox": {
+    "ariaLabel": "Boîte de décisions créatives",
+    "confirm": "Confirmer",
+    "dismiss": "Ignorer",
+    "keysHint": "{current}/{total} · Touches 1-{optionsCount} + Entrée",
+    "kindApproval": "Validation",
+    "kindPublishConfirm": "Validation de publication",
+    "kindStoryboardApproval": "Validation du storyboard",
+    "kindVariationPick": "Choisir une variante",
+    "needsYou": "En attente ({count})",
+    "reasonLabel": "Motif",
+    "reasonPlaceholder": "Ajouter un court motif...",
+    "reasonRequired": "Ajoutez un court motif pour ce choix."
+  },
+  "outputsPanel": {
+    "compare": "Comparer",
+    "download": "Télécharger",
+    "noPreview": "Aucun aperçu disponible.",
+    "openAsset": "Ouvrir l’actif",
+    "outputs": "Sorties",
+    "pick": "Choisir",
+    "refine": "Affiner",
+    "single": "Unique",
+    "variantCount": "{count, plural, one {# variante} other {# variantes}}",
+    "variantMeta": "{kind} · {count, plural, one {# variante} other {# variantes}}"
+  },
   "variations": {
     "board": "Tableau",
     "copied": "Copié",

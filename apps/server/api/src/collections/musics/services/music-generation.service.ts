@@ -15,16 +15,19 @@ import type {
 } from '@api/collections/musics/services/music-generation.types';
 import { MusicGenerationNotificationsService } from '@api/collections/musics/services/music-generation-notifications.service';
 import { MusicGenerationProviderRegistryService } from '@api/collections/musics/services/music-generation-provider-registry.service';
+import { MusicPromptService } from '@api/collections/musics/services/music-prompt.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PromptEntity } from '@api/collections/prompts/entities/prompt.entity';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
+import {
+  canonicalPromptSlotColumns,
+  promptRenderRecord,
+} from '@api/collections/prompts/utils/prompt-slots.util';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
-import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { RouterService } from '@api/services/router/router.service';
-import { SkillRuntimeService } from '@api/services/skill-runtime/skill-runtime.service';
 import { IngredientCompletionService } from '@api/shared/services/poll-until/ingredient-completion.service';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import { SharedService } from '@api/shared/services/shared/shared.service';
@@ -39,7 +42,6 @@ import {
 } from '@genfeedai/contracts';
 import { normalizeMusicSettings } from '@genfeedai/contracts/constants';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
-import { buildMediaPromptFromHarness } from '@genfeedai/harness';
 import { MusicSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -48,7 +50,6 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
-  Optional,
 } from '@nestjs/common';
 
 const MUSIC_COMPLETION_TIMEOUT_MS = 180_000;
@@ -98,8 +99,7 @@ export class MusicGenerationService {
     private readonly routerService: RouterService,
     private readonly sharedService: SharedService,
     private readonly webhooksService: WebhooksService,
-    private readonly harnessGenerationService: HarnessGenerationService,
-    @Optional() private readonly skillRuntime?: SkillRuntimeService,
+    private readonly musicPromptService: MusicPromptService,
   ) {}
 
   async generateMusic(
@@ -124,11 +124,8 @@ export class MusicGenerationService {
     // plain prompt text, so it is folded in once here instead of each
     // provider adapter needing its own (inconsistent) handling.
     const brandId = createMusicDto.brandId || user.brandId;
-    const effectiveText = await this.composePrompt(
-      user,
-      brandId,
-      createMusicDto,
-    );
+    const { effectiveText, generationHarness } =
+      await this.musicPromptService.compose(user, brandId, createMusicDto);
 
     let model: string;
     let modelDocument: ModelDocument;
@@ -174,8 +171,13 @@ export class MusicGenerationService {
         category: PromptCategory.MODELS_PROMPT_MUSIC,
         model,
         organizationId: user.organizationId,
-        original: effectiveText,
+        original: generationHarness ? createMusicDto.text : effectiveText,
         userId: user.userId ?? user.id,
+        ...canonicalPromptSlotColumns(
+          generationHarness?.structuredPrompt,
+          generationHarness?.slotProvenance,
+        ),
+        ...(generationHarness ? promptRenderRecord(effectiveText) : {}),
       }),
     );
 
@@ -187,6 +189,7 @@ export class MusicGenerationService {
         duration: normalizedDto.duration,
         extension: MetadataExtension.MP3,
         generationPrompt: effectiveText,
+        ...(generationHarness ? { generationHarness } : {}),
         generationSeed: createMusicDto.seed,
         isDefault: createMusicDto.isDefault,
         model,
@@ -227,55 +230,6 @@ export class MusicGenerationService {
       pendingIngredientIds,
       request,
     });
-  }
-
-  /**
-   * Genre/style has no dedicated input field on any of the four music
-   * providers' schemas (Replicate MusicGen, fal Eleven Music/Lyria, direct
-   * Mureka) — every one of them responds to genre language in plain prompt
-   * text instead. Folding it in once, here, means every provider adapter
-   * gets it for free without each needing its own prompt-composition logic.
-   */
-  private async composePrompt(
-    user: User,
-    brandId: string,
-    createMusicDto: CreateMusicDto,
-  ): Promise<string> {
-    const styled = this.applyStyle(createMusicDto.text, createMusicDto.style);
-    const brief = brandId
-      ? await this.harnessGenerationService.resolveBrief({
-          userId: user.userId ?? user.id,
-          organizationId: user.organizationId,
-          brandId,
-          isApiKey: user.isApiKey,
-          apiKeyId: user.apiKeyId,
-          scopes: user.scopes,
-          contentType: 'music',
-          surface: 'media',
-          topic: styled,
-          includeContentMemory: true,
-        })
-      : null;
-    const prompt = brief ? buildMediaPromptFromHarness(styled, brief) : styled;
-    if (!createMusicDto.requestedSkillSlugs?.length) return prompt;
-    if (!this.skillRuntime) {
-      throw new BadRequestException(
-        'Selected skills are unavailable for this music generation',
-      );
-    }
-    return this.skillRuntime.applyAuthorizedSkillPrompt({
-      actorUserId: user.userId ?? user.id,
-      brandId,
-      modality: 'audio',
-      organizationId: user.organizationId,
-      prompt,
-      requestedSkillSlugs: createMusicDto.requestedSkillSlugs,
-    });
-  }
-
-  private applyStyle(text: string, style: string | undefined): string {
-    const trimmedStyle = style?.trim();
-    return trimmedStyle ? `${text} (style: ${trimmedStyle})` : text;
   }
 
   /**
