@@ -23,6 +23,7 @@ import { useOrganization } from '@/hooks/data/organization/use-organization/use-
 import OrganizationGenerationDefaultsCard from './organization-generation-defaults-card';
 import OrganizationIdentityCard from './organization-identity-card';
 import OrganizationIdentityDefaultsCard from './organization-identity-defaults-card';
+import OrganizationPromptEnhancementCard from './organization-prompt-enhancement-card';
 import OrganizationPublishingCapsCard from './organization-publishing-caps-card';
 
 // The pseudo-locale is a QA instrument, not a language — offering it to an
@@ -96,6 +97,7 @@ export default function SettingsOrganizationPage() {
 
       <OrganizationIdentityDefaultsCard />
       <OrganizationGenerationDefaultsCard />
+      <OrganizationPromptEnhancementCard />
       <OrganizationPublishingCapsCard />
     </div>
   );

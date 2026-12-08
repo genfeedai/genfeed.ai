@@ -1,4 +1,8 @@
 import type {
+  CanonicalStructuredPrompt,
+  StructuredPromptSlotProvenance,
+} from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
+import type {
   GenerationBrandMode,
   GenerationBrandPaletteReceipt,
   GenerationBrandReferencesReceipt,
@@ -25,6 +29,26 @@ export interface GenerationHarnessSettingsCardProps {
 
 export interface GenerationHarnessReceiptProps {
   receipt: GenerationHarnessReceipt;
+  /** Optional Studio action that opens slot editing/variation for this generation. */
+  onEditSlots?: () => void;
+}
+
+export interface StructuredPromptBlocksProps {
+  structuredPrompt: CanonicalStructuredPrompt;
+  slotProvenance?: StructuredPromptSlotProvenance;
+  /** Exact header-free wire prompt dispatched to the generation model (shown collapsed). */
+  wirePrompt?: string;
+  /** Optional action to edit slots and regenerate. */
+  onEditSlots?: () => void;
+  className?: string;
+}
+
+export interface StructuredPromptDiffProps {
+  before: CanonicalStructuredPrompt;
+  after: CanonicalStructuredPrompt;
+  /** Optional label describing what is being compared (e.g. previous run). */
+  label?: string;
+  className?: string;
 }
 
 export interface GenerationBrandPaletteProofProps {
