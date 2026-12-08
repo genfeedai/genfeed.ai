@@ -70,7 +70,7 @@ export const buildFaqCategoriesEs: FaqCategoriesBuilder = (t) => ({
     name: 'Funciones y acceso',
     questions: [
       {
-        answer: `${t.payg} incluye una organización personal, kits de marca ilimitados, canales conectados ilimitados, modelos premium con enrutamiento automático y publicación en varias plataformas, sin cuota mensual. ${t.scale} añade ${t.scaleCredits} al mes y límites de API más altos.`,
+        answer: `${t.payg} incluye una organización personal, kits de marca ilimitados, canales conectados ilimitados, modelos premium con enrutamiento automático y publicación en varias plataformas, sin cuota mensual. ${t.scale} añade ${t.scaleCredits} al mes a mejor precio y límites de API más altos.`,
         question: `¿Qué incluye el plan ${t.payg}?`,
       },
       {
@@ -124,7 +124,7 @@ export const buildFaqCategoriesEs: FaqCategoriesBuilder = (t) => ({
     name: 'Precios',
     questions: [
       {
-        answer: `Los créditos compran resultados: 1 crédito equivale a un céntimo en la tarifa del plan ${t.payg}. Pruebas Genfeed con tu marca durante la incorporación, y la publicación empieza con tu primer pago. Las suscripciones incluyen una asignación mensual de créditos, límites de API más altos y plazas de equipo compartidas.`,
+        answer: `Los créditos compran resultados: 1 crédito equivale a un céntimo en la tarifa del plan ${t.payg}. Pruebas Genfeed con tu marca durante la incorporación, y la publicación empieza con tu primer pago. Las suscripciones incluyen créditos mensuales a una tarifa ${t.creditAdvantage} mejor, límites de API más altos y plazas de equipo compartidas.`,
         question: '¿Cómo funcionan los precios?',
       },
       {

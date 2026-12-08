@@ -22,11 +22,13 @@ import {
  * - Credits are the user-facing unit of output: 1 credit = $0.01 PAYG.
  * - Pay As You Go has no subscription: buy credit packs, spend on any output
  * - Plans sell access: every app, seats, API limits and BYOK. Their included
- *   credits are a monthly allowance, not a discount on PAYG credits (Creator
- *   $19 → 850 credits, without BYOK; Pro $49 → 2,200 credits, Scale $499 →
- *   31,500). Generation sells at 1.5× provider
- *   cost, so the allowance holds about 70% margin on Pro and 58% on Scale
- *   when it is fully spent; PAYG credits carry the 1.5× margin alone.
+ *   credits are a monthly allowance at one cent a credit or better (Creator
+ *   $19 → 1,900 credits, without BYOK; Pro $49 → 4,900 credits, matching the
+ *   pay-as-you-go rate; Scale $499 → 70,000 credits ≈ $700 of PAYG output, a
+ *   bonus on the bigger plan). Generation sells at 1.5× provider cost and the
+ *   margin only changes what a generation costs in credits, never the grant:
+ *   a fully spent allowance earns the 1.5× margin alone, and the plans earn
+ *   the rest from access and unspent credits.
  * - Seats are never a usage meter: FREE is solo (1 seat); every paid tier
  *   (Scale, Enterprise) has unlimited seats. Multi-organization workflows
  *   start at Scale. Brands and connected channels are unlimited so credits stay
@@ -218,14 +220,14 @@ export function getLaunchPriceTerm(
  * self-hosted deployments can price without a code change. These values are used
  * when a price carries no metadata but its tier is known.
  *
- * Sized against the 1.5× generation multiplier: Pro 2,200 credits is $22 of
- * output sold for $49, Scale 31,500 is $315 for $499, Creator 850 is $8.50 for
- * $19 (the same 0.45 factor on its first 1,900).
+ * One credit is one cent, so Creator 1,900 is $19 of output for $19, Pro 4,900
+ * is $49 for $49 and Scale 70,000 is $700 for $499. The generation multiplier
+ * only changes what an output costs in credits, never these grants.
  */
 export const TIER_INCLUDED_MONTHLY_CREDITS: Record<string, number> = {
-  creator: 850,
-  pro: 2_200,
-  scale: 31_500,
+  creator: 1_900,
+  pro: 4_900,
+  scale: 70_000,
 };
 
 export type SubscriptionPriceTier = 'creator' | 'pro' | 'scale';
@@ -269,7 +271,7 @@ export const SUBSCRIPTION_PRICE_CONTRACTS = {
  * This is the authoritative source: whoever owns the Stripe account decides how
  * many credits a price includes, and a self-hosted operator can reprice without
  * touching code or redeploying. Set it on every recurring price, e.g.
- * `stripe prices update price_xxx --metadata included_monthly_credits=2200`.
+ * `stripe prices update price_xxx --metadata included_monthly_credits=4900`.
  */
 export const INCLUDED_MONTHLY_CREDITS_METADATA_KEY = 'included_monthly_credits';
 
@@ -727,7 +729,7 @@ export function formatPlanMonthlyPrice(tier: PlanTier): string {
 }
 
 /**
- * Included monthly credits for prose, e.g. "2,200 credits". Empty string for
+ * Included monthly credits for prose, e.g. "4,900 credits". Empty string for
  * tiers that grant no monthly credits.
  */
 export function formatPlanIncludedCredits(tier: PlanTier): string {
@@ -741,11 +743,48 @@ export function formatPlanIncludedCredits(tier: PlanTier): string {
 }
 
 /**
+ * Pay-as-you-go value of a tier's included credits, e.g. "$59". Empty string
+ * for tiers that grant no monthly credits.
+ */
+export function formatPlanIncludedCreditsValue(tier: PlanTier): string {
+  const { includedCredits } = getPlanByTier(tier);
+
+  if (includedCredits == null) {
+    return '';
+  }
+
+  return `$${formatPricingNumber(includedCredits * CREDIT_VALUE_DOLLARS)}`;
+}
+
+/**
+ * How much cheaper a tier's included credits are than the standard PAYG rate,
+ * e.g. "~17%". Derived from the tier's own price and credit grant so repricing
+ * a plan can never leave a stale percentage in marketing copy. Empty string for
+ * tiers with no price or no monthly credits.
+ */
+export function formatPlanCreditRateAdvantage(tier: PlanTier): string {
+  const { includedCredits, price } = getPlanByTier(tier);
+
+  if (includedCredits == null || !price) {
+    return '';
+  }
+
+  const effectiveRate = price / includedCredits;
+  const advantage = 1 - effectiveRate / CREDIT_VALUE_DOLLARS;
+
+  return `~${Math.round(advantage * 100)}%`;
+}
+
+/**
  * Ready-to-interpolate copy tokens for one plan.
  */
 export interface PlanCopyProps {
-  /** Included monthly credits in prose, e.g. "2,200 credits" ('' when none). */
+  /** How much cheaper included credits are than PAYG, e.g. "~17%" ('' when none). */
+  creditRateAdvantage: string;
+  /** Included monthly credits in prose, e.g. "4,900 credits" ('' when none). */
   includedCredits: string;
+  /** PAYG value of the included credits, e.g. "$59" ('' when none). */
+  includedCreditsValue: string;
   /** Prose price, e.g. "$49/month", "credits from $10", "custom". */
   monthlyPrice: string;
   /** Display name, e.g. "Scale". */
@@ -761,7 +800,9 @@ function buildPlanCopy(tier: PlanTier): PlanCopyProps {
   const monthlyPrice = formatPlanMonthlyPrice(tier);
 
   return {
+    creditRateAdvantage: formatPlanCreditRateAdvantage(tier),
     includedCredits: formatPlanIncludedCredits(tier),
+    includedCreditsValue: formatPlanIncludedCreditsValue(tier),
     monthlyPrice,
     name,
     nameWithPrice: `${name} (${monthlyPrice})`,

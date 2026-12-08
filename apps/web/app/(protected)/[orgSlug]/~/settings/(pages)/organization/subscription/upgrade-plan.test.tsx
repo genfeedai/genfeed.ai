@@ -88,7 +88,7 @@ describe('UpgradePlan', () => {
     render(<UpgradePlan tiers={['pro', 'scale']} />);
 
     expect(screen.getByText('$49/mo')).toBeInTheDocument();
-    expect(screen.getByText('2,200 credits / month')).toBeInTheDocument();
+    expect(screen.getByText('4,900 credits / month')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Get Pro/i }),
     ).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe('UpgradePlan', () => {
   it('lists the price, monthly credits and key benefits next to the button', () => {
     render(<UpgradePlan tiers={['scale']} />);
 
-    expect(screen.getByText('31,500 credits / month')).toBeInTheDocument();
+    expect(screen.getByText('70,000 credits / month')).toBeInTheDocument();
     expect(
       screen.getByText('Unlimited seats and client workspaces'),
     ).toBeInTheDocument();
