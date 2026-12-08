@@ -24,6 +24,9 @@ import {
 } from './content-specialist-roster';
 import {
   LOCAL_RUN_STORE_SCHEMA_SQL,
+  type LocalRunEventRecord,
+  type LocalRunRecord,
+  type LocalRunStatus,
   parseDecisionRow,
   parseDelegationRow,
   parseEventRow,
@@ -34,31 +37,7 @@ import {
 } from './local-run-store.helpers';
 import { buildMcpOutputKey } from './mcp-output-extractor';
 
-export type LocalRunStatus = 'cancelled' | 'completed' | 'failed' | 'running';
-
-export interface LocalRunRecord {
-  completedAt: string | null;
-  errorCode: string | null;
-  errorMessage: string | null;
-  model: string | null;
-  runtimeKey: string;
-  sessionId: string | null;
-  startedAt: string;
-  status: LocalRunStatus;
-  threadId: string;
-  turnId: string;
-  updatedAt: string;
-  workspaceFolder: string | null;
-}
-
-export interface LocalRunEventRecord {
-  createdAt: string;
-  id: number;
-  kind: string;
-  payload: Record<string, unknown>;
-  threadId: string;
-  turnId: string;
-}
+export type { LocalRunEventRecord, LocalRunRecord, LocalRunStatus };
 
 export interface RecordRunStartInput {
   model?: string | null;

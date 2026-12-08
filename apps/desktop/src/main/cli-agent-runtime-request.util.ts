@@ -17,8 +17,6 @@ import {
   type DesktopCliAgentRuntimeDefinition,
 } from './cli-agent-runtime.constants';
 
-const GENFEED_KEY_PATTERN = /\bgf[cl]?_[A-Za-z0-9._-]+/g;
-const BEARER_TOKEN_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const TURN_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const ENTITY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_CONFIG_ENTRIES = 16;
@@ -216,12 +214,6 @@ export function killDesktopCliProcessTree(child: ChildProcess): void {
     }
   }, DESKTOP_CLI_AGENT_KILL_GRACE_MS);
   forceKill.unref();
-}
-
-export function redactSecrets(value: string): string {
-  return value
-    .replace(GENFEED_KEY_PATTERN, '[redacted]')
-    .replace(BEARER_TOKEN_PATTERN, 'Bearer [redacted]');
 }
 
 export function toPersistedToolCall(

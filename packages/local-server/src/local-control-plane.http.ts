@@ -4,7 +4,21 @@ import type {
   DesktopCreativeDecisionStatus,
   DesktopRemoteSessionScope,
 } from '@genfeedai/contracts/desktop';
-import type { LocalRunStatus } from './local-run-store';
+import type { LocalRunStatus } from './local-run-store.helpers';
+
+export type LocalControlPlaneFetch = (
+  input: string,
+  init: {
+    body?: string;
+    headers: Record<string, string>;
+    method: string;
+    signal: AbortSignal;
+  },
+) => Promise<{
+  headers: { get(name: string): string | null };
+  status: number;
+  text(): Promise<string>;
+}>;
 
 const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024;
 
