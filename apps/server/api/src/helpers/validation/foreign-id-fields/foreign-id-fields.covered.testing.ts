@@ -47,6 +47,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       fields: ['CreateScheduledConversationDto.brandId'],
       spec: 'collections/scheduled-conversations/controllers/scheduled-conversations.controller.spec.ts',
     },
+    {
+      // Reads only: the preview looks the release up inside the caller's
+      // organization, so the id of another organization's release finds no
+      // post and nothing is previewed.
+      fields: ['PreviewReleasePolicyDto.releaseId'],
+      spec: 'collections/post-groups/services/post-group-policy-preview.service.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =

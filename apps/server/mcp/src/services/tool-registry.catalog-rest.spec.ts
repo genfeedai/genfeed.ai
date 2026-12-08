@@ -102,6 +102,7 @@ function build() {
     attachApprovalResult: vi.fn().mockResolvedValue({ id: 'apr-1' }),
     claimApprovalExecution: vi.fn().mockResolvedValue(true),
     isApprovalRequired: vi.fn().mockResolvedValue(true),
+    runConfirmed: vi.fn(async (work: () => Promise<unknown>) => work()),
     createApproval: vi
       .fn()
       .mockImplementation((toolName: string) =>

@@ -69,6 +69,8 @@
       "failedAction": "Relancer la publication",
       "failedDescription": "La publication de ce contenu a échoué.",
       "failedTargetDescription": "La publication sur {platform} a échoué.",
+      "heldAction": "Approuver et programmer",
+      "heldDescription": "Retenu pour relecture avant de pouvoir être publié.",
       "overdueAction": "Publier maintenant",
       "overdueDescription": "L’heure planifiée est passée.",
       "pendingReviewAction": "Relire",

@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -34,6 +35,7 @@ export class RouterController {
     private readonly estimateService: AgentGenerationEstimateService,
   ) {}
 
+  @AnyMemberWrite()
   @Post('select-model')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
@@ -131,6 +133,7 @@ export class RouterController {
     return recommendation;
   }
 
+  @AnyMemberWrite()
   @RateLimit(RateLimitPresets.quote)
   @Post('estimate-generation-credits')
   @RequiredScopes(ApiKeyScope.ADMIN)

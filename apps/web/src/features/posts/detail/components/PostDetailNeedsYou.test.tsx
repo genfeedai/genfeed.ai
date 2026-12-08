@@ -24,6 +24,8 @@ vi.mock('next-intl', () => ({
         failedAction: 'Retry publish',
         failedDescription: 'This post failed to publish.',
         failedTargetDescription: 'Publishing to {platform} failed.',
+        heldAction: 'Approve and schedule',
+        heldDescription: 'Held for review before it can publish.',
         overdueAction: 'Publish now',
         overdueDescription: 'The scheduled time has passed.',
         pendingReviewAction: 'Review',
@@ -234,6 +236,85 @@ describe('PostDetailNeedsYou', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
     expect(onPublishNow).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a post a publish hold paused', () => {
+    const heldPost = () =>
+      buildPost({
+        policyViolations: [
+          {
+            detail: 'Video is always reviewed by a member before it publishes.',
+            rule: 'video_always_reviewed',
+          },
+          {
+            detail: 'Do not sound like: generic AI SaaS landing page copy.',
+            rule: 'guardrail',
+          },
+        ],
+        targetExecutionState: TargetExecutionState.PAUSED,
+      });
+
+    it('shows why it was held and approves it from the page', () => {
+      const onApproveHeld = vi.fn();
+      render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={onApproveHeld}
+          onReviewHref="/review"
+          post={heldPost()}
+        />,
+      );
+
+      const row = screen.getByTestId('post-needs-you-row-held');
+      expect(
+        within(row).getByText('Held for review before it can publish.'),
+      ).toBeInTheDocument();
+      expect(
+        within(row).getByText(
+          'Video is always reviewed by a member before it publishes. Do not sound like: generic AI SaaS landing page copy.',
+        ),
+      ).toBeInTheDocument();
+
+      fireEvent.click(
+        within(row).getByRole('button', { name: 'Approve and schedule' }),
+      );
+      expect(onApproveHeld).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not offer approval for a pause nothing held', () => {
+      const { container } = render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={vi.fn()}
+          onReviewHref="/review"
+          post={buildPost({
+            policyViolations: [],
+            targetExecutionState: TargetExecutionState.PAUSED,
+          })}
+        />,
+      );
+
+      expect(container).toBeEmptyDOMElement();
+    });
+
+    it('does not offer approval once the post is scheduled again', () => {
+      render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={vi.fn()}
+          onReviewHref="/review"
+          post={{
+            ...heldPost(),
+            scheduledDate: '2099-01-01T10:00:00Z',
+            targetExecutionState: TargetExecutionState.SCHEDULED,
+          }}
+        />,
+      );
+
+      expect(
+        screen.queryByTestId('post-needs-you-row-held'),
+      ).not.toBeInTheDocument();
+    });
   });
 
   it('offers a retry for a failed channel of the same release', () => {

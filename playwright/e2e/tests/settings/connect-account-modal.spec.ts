@@ -137,7 +137,11 @@ test.describe('Connect account modal', () => {
     await expect(
       authenticatedPage.getByText('Import existing posts?'),
     ).toBeVisible();
-    await expect(authenticatedPage.getByRole('dialog')).toHaveCount(0);
+    // The Connectors modal stays open behind the prompt; only the Connect
+    // account dialog is closed.
+    await expect(
+      authenticatedPage.getByRole('dialog', { name: 'Connect account' }),
+    ).toHaveCount(0);
     await expect(
       authenticatedPage
         .getByRole('button', { name: 'Connect account' })

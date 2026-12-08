@@ -147,6 +147,7 @@ function createHookData(
     handlePerTweetEnhance: vi.fn(),
     handleQuickAction: vi.fn(),
     handleScheduleSave: vi.fn(),
+    handleApproveHeld: vi.fn(),
     handlePublishNow: vi.fn(),
     handlePublishViaTikTokApp: vi.fn(),
     handleRetryPublish: vi.fn(),

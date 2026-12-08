@@ -80,6 +80,7 @@ export interface UsePostDetailReturn {
   handleContentSave: () => Promise<void>;
   handleScheduleSave: () => Promise<void>;
   handlePublishNow: () => Promise<void>;
+  handleApproveHeld: () => Promise<void>;
   handleRetryPublish: () => Promise<void>;
   handlePublishViaTikTokApp: () => Promise<void>;
   handleAddToThread: () => Promise<void>;
@@ -264,6 +265,7 @@ export function usePostDetail({
     handleExpandToThread: thread.handleExpandToThread,
     handleGenerateIllustration: media.handleGenerateIllustration,
     handlePerTweetEnhance: actions.handlePerTweetEnhance,
+    handleApproveHeld: actions.handleApproveHeld,
     handlePublishNow: actions.handlePublishNow,
     handleRetryPublish: actions.handleRetryPublish,
     handlePublishViaTikTokApp: actions.handlePublishViaTikTokApp,

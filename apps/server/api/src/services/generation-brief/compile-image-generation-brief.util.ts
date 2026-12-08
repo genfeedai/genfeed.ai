@@ -348,12 +348,15 @@ export function recordUnsupportedImageGenerationBriefReferences(
     return;
   }
 
+  // A reference image is an explicit input, so dropping it is always reported,
+  // even when fidelity is 'off' (which otherwise silences omitted signals).
+  // Only strict mode rejects.
   recordOmittedGenerationBriefSignal(
     omitted,
     'references',
     `${modelLabel} has no native reference-image field.`,
     policy,
-    brief.fidelityMode === 'strict',
+    true,
     modelLabel,
   );
 }

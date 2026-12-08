@@ -23,6 +23,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -234,6 +235,7 @@ export class UsersController {
     );
   }
 
+  @AnyMemberWrite()
   @Post('me/avatar')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -253,6 +255,7 @@ export class UsersController {
     return { publicUrl, s3Key, uploadUrl };
   }
 
+  @AnyMemberWrite()
   @Patch('me')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -308,7 +311,6 @@ export class UsersController {
    * First-touch acquisition source, posted once by post-signup routing. The
    * service keeps the first record and ignores accounts past the window.
    */
-  // Internal onboarding hand-off — excluded from the OpenAPI documentation.
   @ApiExcludeEndpoint()
   @Post('me/signup-attribution')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -330,8 +332,7 @@ export class UsersController {
    * `hasDismissedAssetGate` immediately (the payload is Redis-cached ~30s), which
    * is what lets the client clear the locked nav/overlay without a stale window.
    */
-  // Internal UI-only escape hatch — excluded from the OpenAPI documentation:
-  // it persists a client preference rather than a public API operation.
+  @AnyMemberWrite()
   @ApiExcludeEndpoint()
   @Patch('me/asset-gate')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -386,6 +387,7 @@ export class UsersController {
     return serializeSingle(request, UserSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Patch(':userId/onboarding')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

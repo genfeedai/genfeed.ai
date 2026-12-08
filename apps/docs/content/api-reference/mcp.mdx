@@ -479,7 +479,7 @@ shared `RateLimitService` window). JSON-RPC `error.code` stays numeric.
 | `rate_limited` | `RateLimitService`, or an upstream `429` | none | `retryAfterSeconds` when the limiter reported a wait |
 | `validation_failed` | REST `ValidationPipe` / `ErrorResponse.validationFailed` field errors, or a missing required tool argument | none | `errors[]` of `{ field, message }` |
 | `approval_pending` | `mutationPolicy: 'approval-required'` queued the write instead of running it | `/publishing/approvals` | `approvalId`, `toolName`, `approvalStatus`, `canResolveApproval` |
-| `confirmation_required` | A publishing call (dated release, release update, `publish-now`, `resume`, article publication) without `confirmed: true`; nothing ran and no approval was queued | none | `toolName` |
+| `confirmation_required` | A publishing call (dated release, release update, `publish-now`, `resume`, article publication) without `confirmed: true`; nothing ran and no approval was queued | none | `toolName`; for a release, `policyHolds[]` of `{ rule, detail, platform, index?, isClearedByConfirmation }` when the brand Policy would hold it, or `isPolicyCheckUnavailable` when the check could not run |
 | `brand_required` | A generation tool (`generate_media(action=media)`, `generate_text(action=content)`, `generate_text(action=turbo)`, `generate_text(action=enhance)`, `generate_media(action=transform)`) was called without `brandId` | none | `brands[]` of `{ id, label }`, the caller's brands |
 
 `message` is always set. `retryAfterSeconds` and `nextStepUrl` are omitted
@@ -513,6 +513,15 @@ conversation. The first call changes nothing and returns `confirmation_required`
 the agent shows the person what will go out, and repeats the same call with
 `confirmed: true` only after they agree. Release drafts, `cancel` and `pause`
 need no confirmation.
+
+The first call also states the brand Policy holds the release would meet, so
+the person's yes is an informed one. A rule that only asks for a review (video,
+platform or format review, a guardrail finding) is named in the message, and
+their yes in the conversation counts as that review. A rule their yes does not
+clear (banned text, caps, quiet hours, a failed check) is named as keeping the
+post held until a member approves it in the app. If the Policy could not be
+checked, the message says so. The check reads only: it records nothing on the
+post and does not reserve a daily or weekly cap slot.
 
 Deleting works the same way. `control_release(action=remove_post)` deletes a
 post from Genfeed, a published one included, and with `deleteMedia: true` the

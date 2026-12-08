@@ -49,7 +49,30 @@ export const brandPolicyRuleValues = [
   'min_quality_score',
   'required_check',
   'policy_judge_unavailable',
+  'generation_review',
 ] as const;
+
+/**
+ * Rules that only ask for a person to look at the post before it publishes. A
+ * person who confirms the publish in the conversation has done that review, so it clears
+ * them. The hard rules (banned text, caps, quiet hours, quality score, required
+ * checks, an unavailable check) stay held whoever confirms.
+ */
+export const conversationClearablePolicyRules: readonly IBrandPolicyViolation['rule'][] =
+  [
+    'platform_requires_review',
+    'format_requires_review',
+    'video_always_reviewed',
+  ];
+
+/** Violations a conversation confirmation does not clear. */
+export function withoutConversationClearedViolations(
+  violations: readonly IBrandPolicyViolation[],
+): IBrandPolicyViolation[] {
+  return violations.filter(
+    (violation) => !conversationClearablePolicyRules.includes(violation.rule),
+  );
+}
 
 /** Checks the brand-validation receipt settles; the judge owns `moderation`. */
 const RECEIPT_CHECKS: readonly BrandPublishRequiredCheck[] = [

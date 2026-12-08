@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { InspectCharacterImageDto } from '@api/collections/personas/dto/inspect-character-image.dto';
 import { CharacterImageInspectionService } from '@api/collections/personas/services/character-image-inspection.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -22,6 +23,7 @@ import {
 @UseGuards(RolesGuard)
 export class CharacterImageInspectionController {
   constructor(private readonly inspection: CharacterImageInspectionService) {}
+  @AnyMemberWrite()
   @Post()
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 20, scope: 'user', windowMs: 60_000 })
