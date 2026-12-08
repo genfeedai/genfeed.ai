@@ -245,12 +245,7 @@ export class ToolRegistryService implements OnModuleInit {
     @Optional() private readonly localTurn?: McpLocalTurn,
   ) {}
 
-  /**
-   * What a call that still awaits the person's yes reads to say what holds it.
-   * A getter, not a field: under the es2022 server build a field initialiser
-   * runs before the constructor's parameter properties are assigned, so it
-   * would capture an undefined client and logger.
-   */
+  /** What a call awaiting the person's yes reads. A getter: es2022 field initialisers run before parameter properties. */
   private get preview() {
     return { client: this.clientService, logger: this.logger };
   }
