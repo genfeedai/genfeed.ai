@@ -225,16 +225,17 @@ export function assertReplicateVideoReference(
   hasStoredKey: boolean,
   authorizedDelivery: boolean,
   role: string,
+  maxSeconds = 10,
 ): asserts duration is number {
   if (
     typeof duration !== 'number' ||
     !Number.isFinite(duration) ||
     duration < 3 ||
-    duration > 10
+    duration > maxSeconds
   )
     throw new HttpException(
       {
-        detail: `The ${role} reference must be a video between 3 and 10 seconds`,
+        detail: `The ${role} reference must be a video between 3 and ${maxSeconds} seconds`,
         title: 'Invalid video reference duration',
       },
       HttpStatus.BAD_REQUEST,
