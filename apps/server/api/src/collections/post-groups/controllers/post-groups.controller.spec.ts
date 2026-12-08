@@ -13,6 +13,7 @@ import { PostGroupPolicyPreviewService } from '@api/collections/post-groups/serv
 import { PostGroupRecurrenceService } from '@api/collections/post-groups/services/post-group-recurrence.service';
 import { PostGroupReopenService } from '@api/collections/post-groups/services/post-group-reopen.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
+import { ANY_MEMBER_WRITE_KEY } from '@api/helpers/decorators/roles/roles.decorator';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
 import { ApiKeyScope, ReleaseStatus } from '@genfeedai/contracts';
 import { BadRequestException } from '@nestjs/common';
@@ -642,5 +643,14 @@ describe('PostGroupsController', () => {
         PostGroupsController.prototype.previewRecurrence,
       ),
     ).toEqual([ApiKeyScope.POSTS_SCHEDULE]);
+  });
+
+  it('lets a read-only member preview the policy holds, as batch previews do', () => {
+    expect(
+      Reflect.getMetadata(
+        ANY_MEMBER_WRITE_KEY,
+        PostGroupsController.prototype.previewPolicy,
+      ),
+    ).toBe(true);
   });
 });
