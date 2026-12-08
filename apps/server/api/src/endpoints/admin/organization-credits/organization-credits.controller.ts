@@ -144,7 +144,7 @@ export class AdminOrganizationCreditsController {
   async grant(
     @Req() request: Request,
     @Param('organizationId') organizationId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ) {
     if (!identifier.safeParse(organizationId).success) {
       throw new BadRequestException('Invalid identifier');

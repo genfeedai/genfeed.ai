@@ -5,6 +5,7 @@ vi.mock('@api/helpers/guards/roles/roles.guard', () => ({
 }));
 
 import { IngredientExportsController } from '@api/collections/ingredients/controllers/ingredient-exports.controller';
+import type { ExportIngredientDto } from '@api/collections/ingredients/dto/export-ingredient.dto';
 import { IngredientExportService } from '@api/collections/ingredients/services/ingredient-export.service';
 import { REQUEST_TIMEOUT_MS } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -67,7 +68,9 @@ describe('IngredientExportsController', () => {
       .catch(() => undefined);
     expect(exports.export).toHaveBeenCalledWith('image-1', 'org-1', 'live');
     await expect(
-      controller.export({} as Request, user, 'image-1', { variant: 'blue' }),
+      controller.export({} as Request, user, 'image-1', {
+        variant: 'blue',
+      } as unknown as ExportIngredientDto),
     ).rejects.toThrow(BadRequestException);
   });
 });

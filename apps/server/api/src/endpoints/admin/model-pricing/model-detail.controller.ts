@@ -70,6 +70,7 @@ export class AdminModelDetailController {
 
   @Patch('providers/:provider')
   @RequiredScopes(ApiKeyScope.ADMIN)
+  // body-validation-audit: ignore - parsed with a zod schema in this handler
   async provider(@Param('provider') provider: string, @Body() body: unknown) {
     const parsed = z.object({ isActive: z.boolean() }).strict().safeParse(body);
     if (!parsed.success) throw new BadRequestException('isActive is required');
@@ -82,7 +83,7 @@ export class AdminModelDetailController {
   async update(
     @Req() request: Request,
     @Param('id') id: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ) {
     const parsed = patchSchema.safeParse(body);
     if (!parsed.success)

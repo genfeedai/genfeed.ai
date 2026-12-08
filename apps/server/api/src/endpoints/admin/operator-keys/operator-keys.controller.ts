@@ -65,7 +65,7 @@ export class AdminOperatorKeysController {
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
   async mint(
     @Req() request: Request,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ): Promise<{ data: MintedOperatorKey }> {
     const parsed = mintSchema.safeParse(body);
     if (!parsed.success) {

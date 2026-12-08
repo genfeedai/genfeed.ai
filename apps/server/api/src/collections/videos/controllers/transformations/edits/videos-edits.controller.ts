@@ -3,6 +3,8 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { settleSharedIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { TextOverlayBodyDto } from '@api/collections/videos/dto/text-overlay-body.dto';
+import { TrimVideoBodyDto } from '@api/collections/videos/dto/trim-video-body.dto';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { requireVideoOutputPath } from '@api/collections/videos/utils/video-processing-result.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
@@ -33,10 +35,6 @@ import {
   WebSocketEventStatus,
   WebSocketEventType,
 } from '@genfeedai/contracts';
-import type {
-  ITextOverlayBodyParams,
-  ITrimVideoBodyParams,
-} from '@genfeedai/contracts/interfaces';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -120,7 +118,7 @@ export class VideosEditsController {
     @Req() request: Request,
     @CurrentUser() user: User,
     @Param('videoId') videoId: string,
-    @Body() trimParams: ITrimVideoBodyParams,
+    @Body() trimParams: TrimVideoBodyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -246,7 +244,7 @@ export class VideosEditsController {
     @Req() request: Request,
     @CurrentUser() user: User,
     @Param('videoId') videoId: string,
-    @Body() createVideoDto: ITextOverlayBodyParams,
+    @Body() createVideoDto: TextOverlayBodyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 

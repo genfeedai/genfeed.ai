@@ -79,7 +79,7 @@ export class SnapchatController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
-    @Body() body: Partial<CreateCredentialVerifyDto>,
+    @Body() body: CreateCredentialVerifyDto,
   ) {
     if (!body.code || !body.state) {
       throw new HttpException(

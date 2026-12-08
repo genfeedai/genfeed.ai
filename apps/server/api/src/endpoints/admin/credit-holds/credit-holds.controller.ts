@@ -60,7 +60,7 @@ export class AdminCreditHoldsController {
     @Req() request: Request,
     @Param('organizationId') organizationId: string,
     @Param('reservationId') reservationId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ) {
     this.validateId(organizationId);
     this.validateId(reservationId);

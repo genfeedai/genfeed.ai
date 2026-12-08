@@ -74,7 +74,7 @@ export class AdminOrganizationBrandOsController {
     @Req() request: Request,
     @Param('organizationId') organizationId: string,
     @Param('brandId') brandId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ) {
     if (
       !identifier.safeParse(organizationId).success ||

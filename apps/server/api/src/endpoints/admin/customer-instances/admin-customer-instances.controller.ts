@@ -72,7 +72,7 @@ export class AdminCustomerInstancesController {
   async upsert(
     @Param('organizationId') organizationId: string,
     @Param('reference') reference: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ): Promise<{ data: AdminCustomerInstanceView }> {
     const orgId = parseOrganizationId(organizationId);
     const instanceReference = parseReference(reference);

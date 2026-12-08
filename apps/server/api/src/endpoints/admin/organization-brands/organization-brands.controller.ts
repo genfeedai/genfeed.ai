@@ -82,7 +82,7 @@ export class AdminOrganizationBrandsController {
   async create(
     @Req() request: Request,
     @Param('organizationId') organizationId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ) {
     if (!identifier.safeParse(organizationId).success) {
       throw new BadRequestException('Invalid identifier');
@@ -165,7 +165,7 @@ export class AdminOrganizationBrandsController {
   async update(
     @Param('organizationId') organizationId: string,
     @Param('brandId') brandId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ) {
     if (
       !identifier.safeParse(organizationId).success ||
@@ -253,7 +253,7 @@ export class AdminOrganizationBrandsController {
     @Req() request: Request,
     @Param('organizationId') organizationId: string,
     @Param('brandId') brandId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ) {
     if (
       !identifier.safeParse(organizationId).success ||
