@@ -228,7 +228,12 @@ async function installDesktopBridge(page: Page): Promise<void> {
     Object.defineProperty(window, 'genfeedDesktop', {
       configurable: true,
       value: tolerant({
-        studio: tolerant({ listDecisions: async () => [] }),
+        studio: tolerant({
+          listDecisions: async () => [],
+          listDelegations: async () => [],
+          listRemoteSessions: async () => [],
+          listSpecialists: async () => [],
+        }),
         app: tolerant({
           getWindowChrome: async () => ({ isFullScreen: false }),
           detectLocalTools: async () => ({

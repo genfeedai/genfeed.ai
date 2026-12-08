@@ -4,7 +4,6 @@ import {
   mockActiveSubscription,
   mockAutomationData,
   mockBrandsData,
-  mockWorkspaceTasks,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import {
@@ -24,7 +23,7 @@ import { assertRouteRenders } from '../../utils/route-assertions';
 const LIST_ROUTES = [
   { name: 'Agents', route: brandPath(APP_ROUTES.AUTOMATION.AGENTS) },
   { name: 'Scheduled', route: brandPath(APP_ROUTES.AUTOMATION.SCHEDULED) },
-  { name: 'Tasks', route: brandPath(APP_ROUTES.WORKSPACE.TASKS) },
+  { name: 'Tasks', route: orgPath(APP_ROUTES.WORKSPACE.TASKS) },
   { name: 'Brands', route: orgPath(APP_ROUTES.SETTINGS.BRANDS) },
   { name: 'Scenes', route: orgPath(APP_ROUTES.SETTINGS.ELEMENTS_SCENES) },
   { name: 'Programs', route: brandPath(APP_ROUTES.AUTOMATION.CAMPAIGNS) },
@@ -52,7 +51,17 @@ test.describe('List page header controls', () => {
     }) => {
       await mockAutomationData(authenticatedPage);
       if (name === 'Tasks') {
-        await mockWorkspaceTasks(authenticatedPage);
+        // The Tasks list reads its own JSON:API collection.
+        await authenticatedPage.route(
+          createPlaywrightMockApiRoutePattern('tasks(?:\\?.*)?$'),
+          (apiRoute) =>
+            apiRoute.fulfill({
+              json: {
+                data: [],
+                meta: { page: 1, pageSize: 20, totalCount: 0, totalPages: 1 },
+              },
+            }),
+        );
       }
       await assertRouteRenders(authenticatedPage, route);
 

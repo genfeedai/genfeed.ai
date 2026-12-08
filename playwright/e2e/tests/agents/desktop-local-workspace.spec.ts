@@ -120,7 +120,12 @@ async function installDesktopBridge(
       });
 
     const bridge = tolerant({
-      studio: tolerant({ listDecisions: async () => [] }),
+      studio: tolerant({
+        listDecisions: async () => [],
+        listDelegations: async () => [],
+        listRemoteSessions: async () => [],
+        listSpecialists: async () => [],
+      }),
       agentRuntime: tolerant({
         chooseWorkspaceFolder: async () => {
           calls.chosen += 1;
@@ -131,6 +136,7 @@ async function installDesktopBridge(
         },
       }),
       app: tolerant({
+        getWindowChrome: async () => ({ isFullScreen: false }),
         detectEditingTools: async () => ({
           tools: fixture.tools.map((tool) => ({
             ...tool,
