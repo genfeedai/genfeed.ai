@@ -169,6 +169,54 @@ const desktopBridge: IGenfeedDesktopBridge = {
     validateSelfHosted: async (config) =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.serverValidate, config),
   },
+  studio: {
+    answerDecision: async (request) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.studioAnswerDecision, request),
+    cancelDelegation: async (taskId) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.studioCancelDelegation, taskId),
+    createRemotePairing: async (scopes) =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.studioCreateRemotePairing,
+        scopes,
+      ),
+    delegateTask: async (request) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.studioDelegateTask, request),
+    forkThread: async (request) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.studioForkThread, request),
+    getStatus: async () =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.studioGetStatus),
+    getThreadLineage: async (threadId) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.studioGetThreadLineage, threadId),
+    listDecisions: async (status) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.studioListDecisions, status),
+    listDelegations: async (parentThreadId) =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.studioListDelegations,
+        parentThreadId,
+      ),
+    listRemoteSessions: async () =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.studioListRemoteSessions),
+    listSpecialists: async () =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.studioListSpecialists),
+    onDidChange: (callback) => {
+      const listener = () => callback();
+      ipcRenderer.on(DESKTOP_IPC_CHANNELS.studioStateChanged, listener);
+      return () => {
+        ipcRenderer.off(DESKTOP_IPC_CHANNELS.studioStateChanged, listener);
+      };
+    },
+    revokeRemoteSession: async (sessionId) =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.studioRevokeRemoteSession,
+        sessionId,
+      ),
+    withdrawDecision: async (decisionId, reason) =>
+      ipcRenderer.invoke(
+        DESKTOP_IPC_CHANNELS.studioWithdrawDecision,
+        decisionId,
+        reason,
+      ),
+  },
   terminal: {
     create: async (options) =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.terminalCreate, options),

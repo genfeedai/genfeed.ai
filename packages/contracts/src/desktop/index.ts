@@ -1,4 +1,5 @@
 import type { AgentExternalRuntimeKey } from '../constants/agent-external-runtime.constant';
+import type { AgentType } from '../enums/agent-strategy.enum';
 import type { IAgentThreadExternalRuntime } from '../interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '../interfaces/ai/agent-ui-action.interface';
 import type { CreativeAppAgentContext } from '../interfaces/studio/creative-app-context.interface';
@@ -94,6 +95,20 @@ export const DESKTOP_IPC_CHANNELS = {
   serverGetState: 'desktop:server:getState',
   serverSelect: 'desktop:server:select',
   serverValidate: 'desktop:server:validate',
+  studioAnswerDecision: 'desktop:studio:answerDecision',
+  studioCancelDelegation: 'desktop:studio:cancelDelegation',
+  studioCreateRemotePairing: 'desktop:studio:createRemotePairing',
+  studioDelegateTask: 'desktop:studio:delegateTask',
+  studioForkThread: 'desktop:studio:forkThread',
+  studioGetStatus: 'desktop:studio:getStatus',
+  studioGetThreadLineage: 'desktop:studio:getThreadLineage',
+  studioListDecisions: 'desktop:studio:listDecisions',
+  studioListDelegations: 'desktop:studio:listDelegations',
+  studioListRemoteSessions: 'desktop:studio:listRemoteSessions',
+  studioListSpecialists: 'desktop:studio:listSpecialists',
+  studioRevokeRemoteSession: 'desktop:studio:revokeRemoteSession',
+  studioStateChanged: 'desktop:studio:stateChanged',
+  studioWithdrawDecision: 'desktop:studio:withdrawDecision',
   terminalCreate: 'desktop:terminal:create',
   terminalData: 'desktop:terminal:data',
   terminalExit: 'desktop:terminal:exit',
@@ -443,12 +458,177 @@ export interface IDesktopCliAgentConfigOption {
   options: Array<{ label: string; value: string }>;
 }
 
+export interface IDesktopCliAgentProviderFeatures {
+  supportsApprovalPassthrough: boolean;
+  supportsFork: boolean;
+  supportsModelSwitch: boolean;
+  supportsPersistentSession: boolean;
+  supportsWorkspaceFolder: boolean;
+}
+
 export interface IDesktopCliAgentRuntimeCapabilities {
   configOptions: IDesktopCliAgentConfigOption[];
   defaultModelId?: string;
+  features?: IDesktopCliAgentProviderFeatures;
   models: IDesktopCliAgentModelOption[];
   runtimeKey: AgentExternalRuntimeKey;
   transport: DesktopLocalAgentTransport;
+}
+
+export type ContentSpecialistRole =
+  | 'brand_architect'
+  | 'discovery_hooks'
+  | 'local_video_finisher'
+  | 'long_form_seo'
+  | 'orchestrator'
+  | 'social_copywriter'
+  | 'video_storyboard'
+  | 'visual_thumbnail';
+
+export interface IDesktopContentSpecialistDefinition {
+  agentType: AgentType;
+  defaultRuntimeKey: AgentExternalRuntimeKey;
+  defaultWorkflowSlug: string | null;
+  description: string;
+  name: string;
+  outputKind: 'audio' | 'image' | 'plan' | 'text' | 'video';
+  requiresWorkspaceFolder: boolean;
+  role: ContentSpecialistRole;
+  steeringPrompt: string;
+}
+
+export type DesktopLocalDelegationStatus =
+  | 'cancelled'
+  | 'completed'
+  | 'failed'
+  | 'queued'
+  | 'waiting_decision'
+  | 'working';
+
+export interface IDesktopLocalDelegationRecord {
+  brief: string;
+  childThreadId: string;
+  completedAt: string | null;
+  createdAt: string;
+  model: string | null;
+  parentThreadId: string;
+  role: ContentSpecialistRole;
+  runtimeKey: AgentExternalRuntimeKey;
+  status: DesktopLocalDelegationStatus;
+  summary: string | null;
+  taskId: string;
+  title: string;
+  updatedAt: string;
+  workflowSlug: string | null;
+}
+
+export interface IDesktopLocalDelegateTaskRequest {
+  brief: string;
+  childThreadId?: string;
+  model?: string | null;
+  parentThreadId: string;
+  role: ContentSpecialistRole;
+  runtimeKey?: AgentExternalRuntimeKey;
+  title: string;
+  workflowSlug?: string | null;
+}
+
+export type DesktopCreativeDecisionKind =
+  | 'publish_confirm'
+  | 'storyboard_approval'
+  | 'tool_permission'
+  | 'variation_pick';
+
+export type DesktopCreativeDecisionStatus =
+  | 'answered'
+  | 'pending'
+  | 'withdrawn';
+
+export interface IDesktopCreativeDecisionOption {
+  description?: string;
+  id: string;
+  label: string;
+  previewUrl?: string;
+  requireReason?: boolean;
+}
+
+export interface IDesktopCreativeDecisionItem {
+  answeredAt: string | null;
+  createdAt: string;
+  decisionId: string;
+  description?: string;
+  kind: DesktopCreativeDecisionKind;
+  options: IDesktopCreativeDecisionOption[];
+  reason: string | null;
+  selectedOptionId: string | null;
+  status: DesktopCreativeDecisionStatus;
+  threadId: string;
+  title: string;
+  turnId: string | null;
+}
+
+export interface IDesktopCreativeDecisionAnswerRequest {
+  decisionId: string;
+  optionId: string;
+  reason?: string;
+}
+
+export interface IDesktopLocalThreadForkRequest {
+  childThreadId?: string;
+  parentThreadId: string;
+  sourceTurnId?: string | null;
+  title?: string;
+}
+
+export interface IDesktopLocalThreadForkRecord {
+  childThreadId: string;
+  createdAt: string;
+  forkId: string;
+  parentThreadId: string;
+  sourceTurnId: string | null;
+  title: string;
+}
+
+export interface IDesktopLocalThreadLineage {
+  activeModel: string | null;
+  activeRuntimeKey: string | null;
+  activeSessionId: string | null;
+  childDelegations: IDesktopLocalDelegationRecord[];
+  childForks: IDesktopLocalThreadForkRecord[];
+  parentThreadId: string | null;
+  sourceTurnId: string | null;
+  specialistRole: ContentSpecialistRole | null;
+  threadId: string;
+}
+
+export type DesktopRemoteSessionScope =
+  | 'studio:decide'
+  | 'studio:operate'
+  | 'studio:read';
+
+export interface IDesktopRemotePairingResult {
+  code: string;
+  expiresAt: string;
+  pairingId: string;
+  scopes: DesktopRemoteSessionScope[];
+}
+
+export interface IDesktopRemoteSessionRecord {
+  createdAt: string;
+  expiresAt: string;
+  label: string;
+  revokedAt: string | null;
+  scopes: DesktopRemoteSessionScope[];
+  sessionId: string;
+}
+
+export interface IDesktopStudioStatus {
+  activeTurns: number;
+  baseUrl: string;
+  mcpGatewayUrl: string;
+  pendingDecisions: number;
+  port: number;
+  studioMcpUrl: string;
 }
 
 export interface IDesktopCliAgentTurnRequest {
@@ -466,6 +646,8 @@ export interface IDesktopCliAgentTurnRequest {
   pageContext?: IDesktopCliAgentPageContext;
   prompt: string;
   runtimeKey: AgentExternalRuntimeKey;
+  /** Optional dedicated content specialist role steering this local turn. */
+  specialistRole?: ContentSpecialistRole | null;
   /** Existing Genfeed thread; omitted to create one for this runtime. */
   threadId?: string | null;
   /** Renderer-generated id used to correlate streamed events. */
@@ -512,6 +694,17 @@ export type DesktopCliAgentErrorCode =
   | 'not-signed-in'
   | 'process-failed'
   | 'timeout';
+
+export type DesktopCliAgentStartupPhase =
+  | 'configuring'
+  | 'connecting'
+  | 'launching'
+  | 'ready';
+
+export interface IDesktopCliAgentStartupPhaseEvent {
+  phase: DesktopCliAgentStartupPhase;
+  type: 'startup-phase';
+}
 
 export interface IDesktopCliAgentSessionEvent {
   model?: string;
@@ -608,6 +801,7 @@ export type DesktopCliAgentEvent =
   | IDesktopCliAgentMessageEvent
   | IDesktopCliAgentPermissionRequestEvent
   | IDesktopCliAgentSessionEvent
+  | IDesktopCliAgentStartupPhaseEvent
   | IDesktopCliAgentTextDeltaEvent
   | IDesktopCliAgentToolCallEvent
   | IDesktopCliAgentUsageEvent;
@@ -910,6 +1104,39 @@ export interface IGenfeedDesktopBridge {
     validateSelfHosted: (
       config: IDesktopSelfHostedServerConfig,
     ) => Promise<IDesktopServerValidationResult>;
+  };
+  studio?: {
+    answerDecision: (
+      request: IDesktopCreativeDecisionAnswerRequest,
+    ) => Promise<IDesktopCreativeDecisionItem | null>;
+    cancelDelegation: (
+      taskId: string,
+    ) => Promise<IDesktopLocalDelegationRecord | null>;
+    createRemotePairing: (
+      scopes: DesktopRemoteSessionScope[],
+    ) => Promise<IDesktopRemotePairingResult>;
+    delegateTask: (
+      request: IDesktopLocalDelegateTaskRequest,
+    ) => Promise<IDesktopLocalDelegationRecord>;
+    forkThread: (
+      request: IDesktopLocalThreadForkRequest,
+    ) => Promise<IDesktopLocalThreadForkRecord>;
+    getStatus: () => Promise<IDesktopStudioStatus | null>;
+    getThreadLineage: (threadId: string) => Promise<IDesktopLocalThreadLineage>;
+    listDecisions: (
+      status?: DesktopCreativeDecisionStatus,
+    ) => Promise<IDesktopCreativeDecisionItem[]>;
+    listDelegations: (
+      parentThreadId?: string,
+    ) => Promise<IDesktopLocalDelegationRecord[]>;
+    listRemoteSessions: () => Promise<IDesktopRemoteSessionRecord[]>;
+    listSpecialists: () => Promise<IDesktopContentSpecialistDefinition[]>;
+    onDidChange: (callback: () => void) => () => void;
+    revokeRemoteSession: (sessionId: string) => Promise<boolean>;
+    withdrawDecision: (
+      decisionId: string,
+      reason?: string,
+    ) => Promise<IDesktopCreativeDecisionItem | null>;
   };
   terminal: {
     create: (
