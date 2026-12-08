@@ -54,6 +54,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       fields: ['PreviewReleasePolicyDto.releaseId'],
       spec: 'collections/post-groups/services/post-group-policy-preview.service.spec.ts',
     },
+    {
+      // The controller looks the brand and the credential up inside the caller's
+      // organization: a brand or credential of another organization is refused
+      // and nothing is stored or sent to dev.to.
+      fields: ['ConnectDevtoDto.brandId', 'UpdateDevtoArticleDto.credentialId'],
+      spec: 'services/integrations/devto/controllers/devto.controller.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =
