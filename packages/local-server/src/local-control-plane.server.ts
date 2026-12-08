@@ -5,12 +5,9 @@ import http, {
   type ServerResponse,
 } from 'node:http';
 import {
-  AGENT_LOCAL_TURN_THREAD_HEADER,
-  AGENT_LOCAL_TURN_TURN_HEADER,
   type AgentExternalRuntimeKey,
   isAgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
-import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCreativeDecisionStatus,
   DesktopLocalDelegationStatus,
@@ -37,11 +34,30 @@ import {
   EphemeralOutputHub,
 } from './ephemeral-output-hub';
 import {
+  proxyMcpGatewayRequest,
+  serveEphemeralStreamRequest,
+  serveRemoteAuthRequest,
+} from './local-control-plane.gateway';
+import {
+  DECISION_ANSWER_PATH_PATTERN,
+  DECISION_WITHDRAW_PATH_PATTERN,
+  DELEGATION_CANCEL_PATH_PATTERN,
+  isDecisionStatus,
+  isLocalRunStatus,
+  parseJsonObject,
+  RUN_EVENTS_PATH_PATTERN,
+  readBearerToken,
+  readRequestBody,
+  SINGLE_RUN_PATH_PATTERN,
+  THREAD_FORK_PATH_PATTERN,
+  THREAD_LINEAGE_PATH_PATTERN,
+  writeJson,
+} from './local-control-plane.http';
+import {
   type CreateCreativeDecisionInput,
   type ListLocalRunsOptions,
   type LocalRunEventRecord,
   type LocalRunRecord,
-  type LocalRunStatus,
   LocalRunStore,
   type RecordRunFinishInput,
   type RecordRunStartInput,
@@ -52,10 +68,6 @@ import {
   type McpGatewayTurnHandle,
   timingSafeTokenEqual,
 } from './mcp-gateway.registry';
-import {
-  extractMcpOutputsFromHttpResponse,
-  indexMcpToolCallRequests,
-} from './mcp-output-extractor';
 import {
   type LocalProviderSwitchPlan,
   planProviderSwitch,
@@ -71,32 +83,6 @@ export const GENFEED_STUDIO_MCP_PATH = '/mcp/studio';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 120_000;
-const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024;
-const RUN_EVENTS_PATH_PATTERN = /^\/v1\/runs\/([^/]+)\/events$/;
-const SINGLE_RUN_PATH_PATTERN = /^\/v1\/runs\/([^/]+)$/;
-const THREAD_FORK_PATH_PATTERN = /^\/v1\/threads\/([^/]+)\/fork$/;
-const THREAD_LINEAGE_PATH_PATTERN = /^\/v1\/threads\/([^/]+)\/lineage$/;
-const DELEGATION_CANCEL_PATH_PATTERN =
-  /^\/v1\/studio\/delegations\/([^/]+)\/cancel$/;
-const DECISION_ANSWER_PATH_PATTERN =
-  /^\/v1\/studio\/decisions\/([^/]+)\/answer$/;
-const DECISION_WITHDRAW_PATH_PATTERN =
-  /^\/v1\/studio\/decisions\/([^/]+)\/withdraw$/;
-const STREAM_PATH_PATTERN = /^\/v1\/streams\/([^/]+)$/;
-const REMOTE_SESSION_PATH_PATTERN = /^\/v1\/remote\/sessions\/([^/]+)$/;
-
-const FORWARDED_REQUEST_HEADERS = [
-  'accept',
-  'content-type',
-  'last-event-id',
-  'mcp-protocol-version',
-  'mcp-session-id',
-] as const;
-const FORWARDED_RESPONSE_HEADERS = [
-  'cache-control',
-  'content-type',
-  'mcp-session-id',
-] as const;
 
 export type LocalControlPlaneFetch = (
   input: string,
@@ -129,107 +115,6 @@ export interface LocalControlPlaneServerAddress {
   readonly mcpGatewayUrl: string;
   readonly port: number;
   readonly studioMcpUrl: string;
-}
-
-function readBearerToken(request: IncomingMessage): string | null {
-  const header = request.headers.authorization;
-  if (typeof header !== 'string') {
-    return null;
-  }
-  const trimmed = header.trim();
-  if (!trimmed.toLowerCase().startsWith('bearer ')) {
-    return null;
-  }
-  const token = trimmed.slice(7).trim();
-  return token.length > 0 ? token : null;
-}
-
-function isAllowedUpstreamUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-function writeJson(
-  response: ServerResponse,
-  statusCode: number,
-  body: Record<string, unknown>,
-): void {
-  const serialized = JSON.stringify(body);
-  response.writeHead(statusCode, {
-    'cache-control': 'no-store',
-    'content-length': Buffer.byteLength(serialized),
-    'content-type': 'application/json; charset=utf-8',
-  });
-  response.end(serialized);
-}
-
-function readRequestBody(request: IncomingMessage): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let totalBytes = 0;
-
-    request.on('data', (chunk: Buffer | string) => {
-      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      totalBytes += buffer.length;
-      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
-        reject(new Error('Request payload exceeds maximum size.'));
-        request.destroy();
-        return;
-      }
-      chunks.push(buffer);
-    });
-
-    request.on('end', () => {
-      resolve(Buffer.concat(chunks).toString('utf8'));
-    });
-
-    request.on('error', reject);
-  });
-}
-
-function parseJsonObject(raw: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return isRecord(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function isLocalRunStatus(value: string | null): value is LocalRunStatus {
-  return (
-    value === 'running' ||
-    value === 'completed' ||
-    value === 'failed' ||
-    value === 'cancelled'
-  );
-}
-
-function isDecisionStatus(
-  value: string | null,
-): value is DesktopCreativeDecisionStatus {
-  return value === 'pending' || value === 'answered' || value === 'withdrawn';
-}
-
-function parseRemoteScopes(raw: unknown): DesktopRemoteSessionScope[] {
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-  const scopes: DesktopRemoteSessionScope[] = [];
-  for (const item of raw) {
-    if (
-      item === 'studio:read' ||
-      item === 'studio:decide' ||
-      item === 'studio:operate'
-    ) {
-      scopes.push(item);
-    }
-  }
-  return scopes;
 }
 
 /**
@@ -799,6 +684,36 @@ export class LocalControlPlaneServer {
       return;
     }
 
+    if (pathname.startsWith('/v1/studio/delegations')) {
+      await this.handleStudioDelegationsApiRequest(
+        method,
+        parsedUrl,
+        request,
+        response,
+      );
+      return;
+    }
+
+    if (pathname.startsWith('/v1/studio/decisions')) {
+      await this.handleStudioDecisionsApiRequest(
+        method,
+        parsedUrl,
+        request,
+        response,
+      );
+      return;
+    }
+
+    writeJson(response, 404, { error: 'Not found.' });
+  }
+
+  private async handleStudioDelegationsApiRequest(
+    method: string,
+    parsedUrl: URL,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    const pathname = parsedUrl.pathname;
     if (pathname === '/v1/studio/delegations') {
       if (method === 'GET') {
         if (!this.authorizeApiRequest(request, 'studio:read')) {
@@ -868,6 +783,16 @@ export class LocalControlPlaneServer {
       return;
     }
 
+    writeJson(response, 404, { error: 'Not found.' });
+  }
+
+  private async handleStudioDecisionsApiRequest(
+    method: string,
+    parsedUrl: URL,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<void> {
+    const pathname = parsedUrl.pathname;
     if (pathname === '/v1/studio/decisions' && method === 'GET') {
       if (!this.authorizeApiRequest(request, 'studio:read')) {
         writeJson(response, 401, { error: 'Unauthorized.' });
@@ -899,9 +824,7 @@ export class LocalControlPlaneServer {
           ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
         });
         if (!answered) {
-          writeJson(response, 404, {
-            error: 'Pending decision not found.',
-          });
+          writeJson(response, 404, { error: 'Pending decision not found.' });
           return;
         }
         writeJson(response, 200, { decision: answered });
@@ -942,48 +865,13 @@ export class LocalControlPlaneServer {
     request: IncomingMessage,
     response: ServerResponse,
   ): void {
-    if (!this.authorizeApiRequest(request, 'studio:read')) {
-      writeJson(response, 401, { error: 'Unauthorized.' });
-      return;
-    }
-    if (method !== 'GET') {
-      writeJson(response, 405, { error: 'Method not allowed.' });
-      return;
-    }
-
-    const match = STREAM_PATH_PATTERN.exec(pathname);
-    if (!match?.[1]) {
-      writeJson(response, 404, { error: 'Not found.' });
-      return;
-    }
-
-    const turnId = decodeURIComponent(match[1]);
-    const buffered = this.outputHub.getBuffered(turnId);
-    const accept = (request.headers.accept ?? '').toLowerCase();
-
-    if (!accept.includes('text/event-stream')) {
-      writeJson(response, 200, { chunks: buffered, turnId });
-      return;
-    }
-
-    response.writeHead(200, {
-      'cache-control': 'no-store',
-      connection: 'keep-alive',
-      'content-type': 'text/event-stream; charset=utf-8',
-    });
-    for (const chunk of buffered) {
-      response.write(`data: ${JSON.stringify(chunk)}\n\n`);
-    }
-    const unsubscribe = this.outputHub.subscribe(turnId, (chunk) => {
-      if (!response.writableEnded) {
-        response.write(`data: ${JSON.stringify(chunk)}\n\n`);
-      }
-    });
-    request.once('close', () => {
-      unsubscribe();
-      if (!response.writableEnded) {
-        response.end();
-      }
+    serveEphemeralStreamRequest({
+      authorize: () => this.authorizeApiRequest(request, 'studio:read'),
+      method,
+      outputHub: this.outputHub,
+      pathname,
+      request,
+      response,
     });
   }
 
@@ -993,74 +881,19 @@ export class LocalControlPlaneServer {
     request: IncomingMessage,
     response: ServerResponse,
   ): Promise<void> {
-    // One-time pairing code exchange is authenticated by the pairing code itself.
-    if (pathname === '/v1/remote/exchange' && method === 'POST') {
-      const body = parseJsonObject(await readRequestBody(request));
-      if (!body || typeof body.code !== 'string') {
-        writeJson(response, 400, { error: '`code` is required.' });
-        return;
-      }
-      const label =
-        typeof body.label === 'string' ? body.label : 'Companion device';
-      const requestedScopes = Array.isArray(body.scopes)
-        ? parseRemoteScopes(body.scopes)
-        : undefined;
-      const exchanged = this.exchangeRemotePairing(
-        body.code,
-        label,
-        requestedScopes,
-      );
-      if (!exchanged) {
-        writeJson(response, 401, {
-          error: 'Invalid, expired, or already used pairing code.',
-        });
-        return;
-      }
-      writeJson(response, 200, {
-        session: exchanged.session,
-        token: exchanged.token,
-      });
-      return;
-    }
-
-    // Pairing creation and session management require local control-plane auth.
-    if (!this.authorizeApiRequest(request, 'studio:operate', false)) {
-      writeJson(response, 401, { error: 'Unauthorized.' });
-      return;
-    }
-
-    if (pathname === '/v1/remote/pairings' && method === 'POST') {
-      const body = parseJsonObject(await readRequestBody(request)) ?? {};
-      const scopes = parseRemoteScopes(body.scopes);
-      if (scopes.length === 0) {
-        writeJson(response, 400, {
-          error: 'At least one valid scope is required.',
-        });
-        return;
-      }
-      writeJson(response, 201, { pairing: this.createRemotePairing(scopes) });
-      return;
-    }
-
-    if (pathname === '/v1/remote/sessions' && method === 'GET') {
-      writeJson(response, 200, { sessions: this.listRemoteSessions() });
-      return;
-    }
-
-    const sessionMatch = REMOTE_SESSION_PATH_PATTERN.exec(pathname);
-    if (sessionMatch?.[1] && method === 'DELETE') {
-      const revoked = this.revokeRemoteSession(
-        decodeURIComponent(sessionMatch[1]),
-      );
-      if (!revoked) {
-        writeJson(response, 404, { error: 'Remote session not found.' });
-        return;
-      }
-      writeJson(response, 200, { revoked: true });
-      return;
-    }
-
-    writeJson(response, 404, { error: 'Not found.' });
+    await serveRemoteAuthRequest({
+      authorizeLocal: () =>
+        this.authorizeApiRequest(request, 'studio:operate', false),
+      createPairing: (scopes) => this.createRemotePairing(scopes),
+      exchangePairing: (code, label, scopes) =>
+        this.exchangeRemotePairing(code, label, scopes),
+      listSessions: () => this.listRemoteSessions(),
+      method,
+      pathname,
+      request,
+      response,
+      revokeSession: (sessionId) => this.revokeRemoteSession(sessionId),
+    });
   }
 
   private async handleStudioMcpRequest(
@@ -1115,127 +948,15 @@ export class LocalControlPlaneServer {
     request: IncomingMessage,
     response: ServerResponse,
   ): Promise<void> {
-    if (method !== 'POST' && method !== 'GET' && method !== 'DELETE') {
-      writeJson(response, 405, { error: 'Method not allowed.' });
-      return;
-    }
-
-    const presentedToken = readBearerToken(request);
-    if (!presentedToken) {
-      writeJson(response, 401, { error: 'Missing gateway bearer token.' });
-      return;
-    }
-
-    const binding = this.gateway.resolveByToken(presentedToken);
-    if (!binding) {
-      writeJson(response, 401, {
-        error: 'Unknown or revoked gateway turn token.',
-      });
-      return;
-    }
-
-    if (!isAllowedUpstreamUrl(binding.upstreamEndpoint)) {
-      writeJson(response, 502, {
-        error: 'Invalid upstream Genfeed MCP endpoint.',
-      });
-      return;
-    }
-
-    const requestBody =
-      method === 'POST' ? await readRequestBody(request) : undefined;
-    const toolNamesByRequestId = requestBody
-      ? indexMcpToolCallRequests(requestBody)
-      : new Map<string, string>();
-
-    const upstreamHeaders: Record<string, string> = {
-      authorization: `Bearer ${binding.upstreamToken}`,
-      [AGENT_LOCAL_TURN_THREAD_HEADER]: binding.threadId,
-      [AGENT_LOCAL_TURN_TURN_HEADER]: binding.turnId,
-    };
-
-    for (const headerName of FORWARDED_REQUEST_HEADERS) {
-      const rawValue = request.headers[headerName];
-      if (typeof rawValue === 'string' && rawValue.trim()) {
-        upstreamHeaders[headerName] = rawValue;
-      }
-    }
-
-    const abortController = new AbortController();
-    const timeoutSignal = AbortSignal.timeout(this.upstreamTimeoutMs);
-    const onRequestClose = (): void => {
-      if (!response.writableEnded) {
-        abortController.abort();
-      }
-    };
-    request.once('close', onRequestClose);
-
-    let upstreamResponse: Awaited<ReturnType<LocalControlPlaneFetch>>;
-    let responseBody: string;
-    try {
-      const combinedSignal = AbortSignal.any([
-        abortController.signal,
-        timeoutSignal,
-      ]);
-      upstreamResponse = await this.fetchImpl(binding.upstreamEndpoint, {
-        ...(requestBody !== undefined ? { body: requestBody } : {}),
-        headers: upstreamHeaders,
-        method,
-        signal: combinedSignal,
-      });
-      responseBody = await upstreamResponse.text();
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Upstream MCP request failed.';
-      this.options.log?.(
-        'error',
-        `local MCP gateway upstream failure turn=${binding.turnId}: ${message}`,
-      );
-      if (!response.headersSent) {
-        writeJson(response, 502, {
-          error: 'Genfeed MCP upstream request failed.',
-        });
-      }
-      return;
-    } finally {
-      request.off('close', onRequestClose);
-    }
-
-    const responseContentType =
-      upstreamResponse.headers.get('content-type') ?? 'application/json';
-    if (
-      upstreamResponse.status >= 200 &&
-      upstreamResponse.status < 300 &&
-      responseBody.length > 0
-    ) {
-      const extracted = extractMcpOutputsFromHttpResponse({
-        bodyText: responseBody,
-        contentType: responseContentType,
-        toolNamesByRequestId,
-      });
-      if (extracted.length > 0) {
-        const persisted = this.store.getRun(binding.turnId)
-          ? this.store.recordRunOutputs(
-              binding.turnId,
-              binding.threadId,
-              extracted,
-            )
-          : extracted;
-        if (persisted.length > 0) {
-          binding.onOutputs?.(persisted);
-        }
-      }
-    }
-
-    const outHeaders: Record<string, string | number> = {
-      'content-length': Buffer.byteLength(responseBody, 'utf8'),
-    };
-    for (const headerName of FORWARDED_RESPONSE_HEADERS) {
-      const value = upstreamResponse.headers.get(headerName);
-      if (value) {
-        outHeaders[headerName] = value;
-      }
-    }
-    response.writeHead(upstreamResponse.status, outHeaders);
-    response.end(responseBody);
+    await proxyMcpGatewayRequest({
+      fetchImpl: this.fetchImpl,
+      gateway: this.gateway,
+      log: this.options.log,
+      method,
+      request,
+      response,
+      store: this.store,
+      upstreamTimeoutMs: this.upstreamTimeoutMs,
+    });
   }
 }

@@ -329,11 +329,7 @@ export function AgentOutputsPanel({
                         );
                       }}
                       size={ButtonSize.SM}
-                      variant={
-                        isSelected
-                          ? ButtonVariant.DEFAULT
-                          : ButtonVariant.SECONDARY
-                      }
+                      variant={ButtonVariant.SECONDARY}
                       withWrapper={false}
                     >
                       <Check className="mr-1 size-3.5" />

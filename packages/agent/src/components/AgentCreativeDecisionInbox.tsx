@@ -10,6 +10,7 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Check, X } from 'lucide-react';
 import NextImage from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -271,56 +272,45 @@ export function AgentCreativeDecisionInbox({
         </p>
       ) : null}
 
-      <div className="mt-3 grid grid-cols-1 gap-2">
-        {current.options.map((option, index) => {
-          const isSelected = resolvedOption?.id === option.id;
-          return (
-            <Button
-              key={option.id}
-              className={cn(
-                'flex w-full items-center gap-2.5 rounded-card border p-2 text-left transition-colors',
-                isSelected
-                  ? 'border-primary bg-primary/5'
-                  : 'border-border bg-background hover:border-foreground/30',
-              )}
-              data-selected={isSelected ? 'true' : 'false'}
-              onClick={() => {
-                setSelectedOptionId(option.id);
-                setErrorMessage(null);
-              }}
-              textTransform="none"
-              variant={ButtonVariant.UNSTYLED}
-              withWrapper={false}
-            >
-              <span className="flex size-5 shrink-0 items-center justify-center rounded border border-border text-2xs font-semibold text-muted-foreground">
-                {index + 1}
-              </span>
-              {option.previewUrl ? (
-                <div className="relative size-10 shrink-0 overflow-hidden rounded border border-border">
-                  <NextImage
-                    alt={option.label}
-                    className="object-cover"
-                    fill
-                    sizes="40px"
-                    src={option.previewUrl}
-                    unoptimized
-                  />
-                </div>
-              ) : null}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-medium text-foreground">
-                  {option.label}
-                </p>
-                {option.description ? (
-                  <p className="truncate text-2xs text-muted-foreground">
-                    {option.description}
-                  </p>
+      <OptionTileGroup
+        ariaLabel={current.title}
+        className="mt-3"
+        columns={1}
+        onValueChange={(value) => {
+          setSelectedOptionId(value);
+          setErrorMessage(null);
+        }}
+        value={resolvedOption?.id}
+      >
+        {current.options.map((option, index) => (
+          <OptionTile
+            description={option.description}
+            icon={
+              <span className="flex items-center gap-2">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded border border-border text-2xs font-semibold text-muted-foreground">
+                  {index + 1}
+                </span>
+                {option.previewUrl ? (
+                  <span className="relative block size-10 shrink-0 overflow-hidden rounded border border-border">
+                    <NextImage
+                      alt={option.label}
+                      className="object-cover"
+                      fill
+                      sizes="40px"
+                      src={option.previewUrl}
+                      unoptimized
+                    />
+                  </span>
                 ) : null}
-              </div>
-            </Button>
-          );
-        })}
-      </div>
+              </span>
+            }
+            key={option.id}
+            size="sm"
+            title={option.label}
+            value={option.id}
+          />
+        ))}
+      </OptionTileGroup>
 
       {resolvedOption?.requireReason ? (
         <div className="mt-2.5">

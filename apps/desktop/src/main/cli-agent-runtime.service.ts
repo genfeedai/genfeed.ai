@@ -13,26 +13,20 @@ import {
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
-  DesktopCliAgentErrorCode,
   DesktopCliAgentEvent,
   IDesktopCliAgentMcpOutput,
   IDesktopCliAgentPermissionResponse,
   IDesktopCliAgentRuntimeCapabilities,
-  IDesktopCliAgentToolCall,
   IDesktopCliAgentTurnEvent,
   IDesktopCliAgentTurnHandle,
   IDesktopCliAgentTurnRequest,
   IDesktopCloudAgentThread,
 } from '@genfeedai/contracts/desktop';
-import type {
-  IAgentExternalTurnInput,
-  IAgentExternalTurnToolCall,
-} from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
 import {
   buildMcpOutputKey,
   getContentSpecialist,
-  isContentSpecialistRole,
   type LocalControlPlaneServer,
   type McpGatewayTurnHandle,
   resolveProviderFeatures,
@@ -47,19 +41,23 @@ import {
 } from './acp/local-agent-provider.adapter';
 import { removeStaleClaudeMcpConfigs } from './cli-agent-args.util';
 import { buildCliAgentLaunchEnvironment } from './cli-agent-launch-environment.util';
-import { parseDesktopCliAgentPageContext } from './cli-agent-page-context.util';
 import {
   buildDesktopCliAgentSystemPrompt,
   DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS,
   DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS,
-  DESKTOP_CLI_AGENT_KILL_GRACE_MS,
-  DESKTOP_CLI_AGENT_MAX_PROMPT_LENGTH,
-  DESKTOP_CLI_AGENT_MODEL_PATTERN,
   DESKTOP_CLI_AGENT_RUNTIMES,
   DESKTOP_CLI_AGENT_TURN_TIMEOUT_MS,
   type DesktopCliAgentRuntimeDefinition,
   GENFEED_MCP_TOKEN_ENV_VAR,
 } from './cli-agent-runtime.constants';
+import {
+  classifyDesktopCliAgentFailure,
+  DesktopCliAgentRequestError,
+  killDesktopCliProcessTree,
+  parseDesktopCliAgentTurnRequest,
+  redactSecrets,
+  toPersistedToolCall,
+} from './cli-agent-runtime-request.util';
 import { buildDesktopToolPath } from './local-tools.util';
 import {
   buildWorkspaceAgentPromptRule,
@@ -68,28 +66,9 @@ import {
   WorkspaceAgentError,
 } from './workspace-agent.util';
 
-const GENFEED_KEY_PATTERN = /\bgf[cl]?_[A-Za-z0-9._-]+/g;
-const BEARER_TOKEN_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+export { classifyDesktopCliAgentFailure, parseDesktopCliAgentTurnRequest };
+
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
-
-const TURN_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
-const ENTITY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
-const MAX_CONFIG_ENTRIES = 16;
-const MAX_CONFIG_KEY_LENGTH = 64;
-const MAX_CONFIG_VALUE_LENGTH = 256;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: rejects ASCII control characters in opaque ACP config IDs and values
-const CONTROL_CHAR_PATTERN = /[\u0000-\u001f\u007f]/;
-/**
- * What local CLIs print when the requested model is not one the signed-in plan
- * can run (unknown name, or no access to it).
- */
-const MODEL_FAILURE_PATTERN =
-  /(issue with the selected model|model_not_found|unknown model|invalid model|model[^\n]{0,120}(?:not supported|not found|does not exist|may not exist|not available|no access|not have access))/i;
-
-const AUTH_FAILURE_PATTERN =
-  /(not logged in|please run \/login|log ?in|authenticat|unauthori[sz]ed|invalid api key|api key|oauth token|\b401\b|credentials)/i;
-
-class DesktopCliAgentRequestError extends Error {}
 
 /** The Genfeed API calls the runtime needs (implemented by DesktopCloudService). */
 export interface DesktopCliAgentCloudClient {
@@ -186,209 +165,6 @@ interface ActiveCliTurn {
   startedAt: string;
   threadId: string;
   turnTimer: NodeJS.Timeout | null;
-}
-
-function readOptionalEntityId(value: unknown, field: string): string | null {
-  if (value === undefined || value === null || value === '') {
-    return null;
-  }
-
-  if (typeof value !== 'string' || !ENTITY_ID_PATTERN.test(value)) {
-    throw new DesktopCliAgentRequestError(`Invalid ${field}.`);
-  }
-
-  return value;
-}
-
-/** Validates renderer input; the renderer is never trusted with CLI args. */
-export function parseDesktopCliAgentTurnRequest(
-  value: unknown,
-): IDesktopCliAgentTurnRequest {
-  if (!isRecord(value)) {
-    throw new DesktopCliAgentRequestError('Invalid agent turn request.');
-  }
-
-  if (!isAgentExternalRuntimeKey(value.runtimeKey)) {
-    throw new DesktopCliAgentRequestError('Unsupported local agent runtime.');
-  }
-
-  if (typeof value.turnId !== 'string' || !TURN_ID_PATTERN.test(value.turnId)) {
-    throw new DesktopCliAgentRequestError('Invalid agent turn id.');
-  }
-
-  const prompt = typeof value.prompt === 'string' ? value.prompt.trim() : '';
-  if (!prompt) {
-    throw new DesktopCliAgentRequestError('Type a message first.');
-  }
-
-  if (prompt.length > DESKTOP_CLI_AGENT_MAX_PROMPT_LENGTH) {
-    throw new DesktopCliAgentRequestError('That message is too long.');
-  }
-
-  const runtime = DESKTOP_CLI_AGENT_RUNTIMES[value.runtimeKey];
-  const model = typeof value.model === 'string' ? value.model.trim() : '';
-  const isValidModel =
-    !model ||
-    (runtime.defaultTransport === 'acp'
-      ? model.length <= MAX_CONFIG_VALUE_LENGTH &&
-        !CONTROL_CHAR_PATTERN.test(model)
-      : DESKTOP_CLI_AGENT_MODEL_PATTERN.test(model));
-  if (!isValidModel) {
-    throw new DesktopCliAgentRequestError('Invalid model name.');
-  }
-
-  const pageContext = parseDesktopCliAgentPageContext(value.pageContext);
-
-  let configValues: Record<string, string> | undefined;
-  if (isRecord(value.configValues)) {
-    const entries = Object.entries(value.configValues);
-    if (entries.length > MAX_CONFIG_ENTRIES) {
-      throw new DesktopCliAgentRequestError('Too many agent runtime settings.');
-    }
-    const parsed: Record<string, string> = {};
-    for (const [rawKey, entry] of entries) {
-      if (entry === undefined || entry === null) {
-        continue;
-      }
-      if (typeof entry !== 'string') {
-        throw new DesktopCliAgentRequestError('Invalid agent runtime setting.');
-      }
-      const key = rawKey.trim();
-      const val = entry.trim();
-      if (!val) {
-        continue;
-      }
-      if (
-        !key ||
-        key.length > MAX_CONFIG_KEY_LENGTH ||
-        val.length > MAX_CONFIG_VALUE_LENGTH ||
-        CONTROL_CHAR_PATTERN.test(key) ||
-        CONTROL_CHAR_PATTERN.test(val)
-      ) {
-        throw new DesktopCliAgentRequestError('Invalid agent runtime setting.');
-      }
-      parsed[key] = val;
-    }
-    if (Object.keys(parsed).length > 0) {
-      configValues = parsed;
-    }
-  }
-
-  const specialistRole =
-    value.specialistRole === undefined ||
-    value.specialistRole === null ||
-    value.specialistRole === ''
-      ? null
-      : isContentSpecialistRole(value.specialistRole)
-        ? value.specialistRole
-        : (() => {
-            throw new DesktopCliAgentRequestError(
-              'Unsupported content specialist role.',
-            );
-          })();
-
-  return {
-    brandId: readOptionalEntityId(value.brandId, 'brand id'),
-    ...(configValues ? { configValues } : {}),
-    ...(model ? { model } : {}),
-    ...(pageContext ? { pageContext } : {}),
-    prompt,
-    runtimeKey: value.runtimeKey,
-    ...(specialistRole ? { specialistRole } : {}),
-    threadId: readOptionalEntityId(value.threadId, 'thread id'),
-    turnId: value.turnId,
-    ...(typeof value.workspaceFolder === 'string' &&
-    value.workspaceFolder.trim()
-      ? { workspaceFolder: value.workspaceFolder }
-      : {}),
-  };
-}
-
-/** Maps a raw CLI or ACP failure to an actionable message. */
-export function classifyDesktopCliAgentFailure(
-  runtime: DesktopCliAgentRuntimeDefinition,
-  rawMessage: string,
-  requestedModel?: string | null,
-): { code: DesktopCliAgentErrorCode; message: string } {
-  const message = rawMessage.trim();
-
-  if (requestedModel && MODEL_FAILURE_PATTERN.test(message)) {
-    return {
-      code: 'model-unavailable',
-      message: `${runtime.label} cannot run the model \`${requestedModel}\` on this computer. Pick another model for this thread, or choose the ${runtime.label} default. Genfeed does not switch to a hosted model on its own.`,
-    };
-  }
-
-  if (AUTH_FAILURE_PATTERN.test(message)) {
-    return {
-      code: 'not-authenticated',
-      message: `${runtime.label} is not signed in. Run \`${runtime.loginCommand}\` in a terminal (Genfeed Desktop has a ${runtime.label} terminal in the agent panel), then send your message again.`,
-    };
-  }
-
-  return {
-    code: 'process-failed',
-    message: message
-      ? `${runtime.label} failed: ${message.slice(0, 600)}`
-      : `${runtime.label} stopped unexpectedly.`,
-  };
-}
-
-function killDesktopCliProcessTree(child: ChildProcess): void {
-  if (child.exitCode !== null || child.signalCode !== null || !child.pid) {
-    return;
-  }
-
-  const pid = child.pid;
-
-  if (process.platform === 'win32') {
-    spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    });
-    return;
-  }
-
-  const signalTree = (signal: NodeJS.Signals): void => {
-    try {
-      // The CLI runs detached as its own process group leader.
-      process.kill(-pid, signal);
-    } catch {
-      child.kill(signal);
-    }
-  };
-
-  signalTree('SIGTERM');
-  const forceKill = setTimeout(() => {
-    if (child.exitCode === null && child.signalCode === null) {
-      signalTree('SIGKILL');
-    }
-  }, DESKTOP_CLI_AGENT_KILL_GRACE_MS);
-  forceKill.unref();
-}
-
-function redactSecrets(value: string): string {
-  return value
-    .replace(GENFEED_KEY_PATTERN, '[redacted]')
-    .replace(BEARER_TOKEN_PATTERN, 'Bearer [redacted]');
-}
-
-function toPersistedToolCall(
-  toolCall: IDesktopCliAgentToolCall,
-): IAgentExternalTurnToolCall {
-  const isFailed = toolCall.status !== 'completed';
-
-  return {
-    ...(toolCall.argsSummary ? { argsSummary: toolCall.argsSummary } : {}),
-    ...(isFailed
-      ? { error: toolCall.error ?? 'The tool call did not finish.' }
-      : {}),
-    name: toolCall.name,
-    ...(toolCall.resultSummary
-      ? { resultSummary: toolCall.resultSummary }
-      : {}),
-    status: isFailed ? 'failed' : 'completed',
-  };
 }
 
 /**
@@ -796,39 +572,19 @@ export class DesktopCliAgentRuntimeService {
     const startedAt = this.now().toISOString();
     const gatewayOutputs: IDesktopCliAgentMcpOutput[] = [];
     const gatewayOutputKeys = new Set<string>();
-    let gatewayHandle: McpGatewayTurnHandle | null = null;
     const localControlPlane = this.options.localControlPlane;
-
-    if (localControlPlane) {
-      localControlPlane.recordRunStart({
-        model: request.model ?? null,
-        runtimeKey: request.runtimeKey,
-        sessionId: params.resumeSessionId,
-        specialistRole: request.specialistRole ?? null,
-        startedAt,
-        threadId: params.threadId,
-        turnId: request.turnId,
-        workspaceFolder: params.workspaceFolder,
-      });
-      gatewayHandle = localControlPlane.bindTurn({
-        onOutputs: (outputs) => {
-          for (const output of outputs) {
-            const key = buildMcpOutputKey(output);
-            if (!gatewayOutputKeys.has(key)) {
-              gatewayOutputKeys.add(key);
-              gatewayOutputs.push(output);
-            }
-          }
-          if (activeTurn) {
-            void this.queueCardsRead(activeTurn);
-          }
-        },
-        threadId: params.threadId,
-        turnId: request.turnId,
-        upstreamEndpoint: mcpEndpoint,
-        upstreamToken: params.token,
-      });
-    }
+    const gatewayHandle = this.bindLocalControlPlaneForTurn({
+      gatewayOutputKeys,
+      gatewayOutputs,
+      getActiveTurn: () => activeTurn,
+      mcpEndpoint,
+      request,
+      resumeSessionId: params.resumeSessionId,
+      startedAt,
+      threadId: params.threadId,
+      token: params.token,
+      workspaceFolder: params.workspaceFolder,
+    });
 
     if (localControlPlane) {
       params.emit({ phase: 'launching', type: 'startup-phase' });
@@ -899,32 +655,106 @@ export class DesktopCliAgentRuntimeService {
       return;
     }
 
+    activeTurn = this.registerActiveTurn({
+      adapter,
+      emit: params.emit,
+      gatewayHandle,
+      gatewayOutputKeys,
+      gatewayOutputs,
+      handle,
+      request,
+      resumeSessionId: params.resumeSessionId,
+      runtime,
+      startedAt,
+      threadId: params.threadId,
+    });
+  }
+
+  private bindLocalControlPlaneForTurn(params: {
+    gatewayOutputKeys: Set<string>;
+    gatewayOutputs: IDesktopCliAgentMcpOutput[];
+    getActiveTurn: () => ActiveCliTurn | null;
+    mcpEndpoint: string;
+    request: IDesktopCliAgentTurnRequest;
+    resumeSessionId: string | null;
+    startedAt: string;
+    threadId: string;
+    token: string;
+    workspaceFolder: string | null;
+  }): McpGatewayTurnHandle | null {
+    const localControlPlane = this.options.localControlPlane;
+    if (!localControlPlane) {
+      return null;
+    }
+    localControlPlane.recordRunStart({
+      model: params.request.model ?? null,
+      runtimeKey: params.request.runtimeKey,
+      sessionId: params.resumeSessionId,
+      specialistRole: params.request.specialistRole ?? null,
+      startedAt: params.startedAt,
+      threadId: params.threadId,
+      turnId: params.request.turnId,
+      workspaceFolder: params.workspaceFolder,
+    });
+    return localControlPlane.bindTurn({
+      onOutputs: (outputs) => {
+        for (const output of outputs) {
+          const key = buildMcpOutputKey(output);
+          if (!params.gatewayOutputKeys.has(key)) {
+            params.gatewayOutputKeys.add(key);
+            params.gatewayOutputs.push(output);
+          }
+        }
+        const currentTurn = params.getActiveTurn();
+        if (currentTurn) {
+          void this.queueCardsRead(currentTurn);
+        }
+      },
+      threadId: params.threadId,
+      turnId: params.request.turnId,
+      upstreamEndpoint: params.mcpEndpoint,
+      upstreamToken: params.token,
+    });
+  }
+
+  private registerActiveTurn(params: {
+    adapter: LocalAgentProviderAdapter;
+    emit: (event: DesktopCliAgentEvent) => void;
+    gatewayHandle: McpGatewayTurnHandle | null;
+    gatewayOutputKeys: Set<string>;
+    gatewayOutputs: IDesktopCliAgentMcpOutput[];
+    handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
+    request: IDesktopCliAgentTurnRequest;
+    resumeSessionId: string | null;
+    runtime: DesktopCliAgentRuntimeDefinition;
+    startedAt: string;
+    threadId: string;
+  }): ActiveCliTurn {
     const turn: ActiveCliTurn = {
-      cancel: handle.cancel,
+      cancel: params.handle.cancel,
       cardsRead: Promise.resolve(),
       cardsSent: 0,
       emit: params.emit,
-      gatewayOutputKeys,
-      gatewayOutputs,
+      gatewayOutputKeys: params.gatewayOutputKeys,
+      gatewayOutputs: params.gatewayOutputs,
       idleTimer: null,
       isCardsReadOk: true,
       isCardsReadQueued: false,
       isFinished: false,
-      request,
-      revokeGateway: gatewayHandle ? gatewayHandle.revoke : null,
-      runtime,
-      startedAt,
+      request: params.request,
+      revokeGateway: params.gatewayHandle ? params.gatewayHandle.revoke : null,
+      runtime: params.runtime,
+      startedAt: params.startedAt,
       threadId: params.threadId,
       turnTimer: null,
     };
-    activeTurn = turn;
-    this.turns.set(request.turnId, turn);
-    if (localControlPlane) {
+    this.turns.set(params.request.turnId, turn);
+    if (this.options.localControlPlane) {
       params.emit({ phase: 'ready', type: 'startup-phase' });
     }
     this.options.log?.(
       'info',
-      `cli agent turn started runtime=${request.runtimeKey} transport=${adapter.transport} thread=${params.threadId} resume=${params.resumeSessionId ? 'yes' : 'no'}`,
+      `cli agent turn started runtime=${params.request.runtimeKey} transport=${params.adapter.transport} thread=${params.threadId} resume=${params.resumeSessionId ? 'yes' : 'no'}`,
     );
 
     turn.turnTimer = setTimeout(
@@ -933,22 +763,24 @@ export class DesktopCliAgentRuntimeService {
     );
     this.touchIdleTimer(turn);
 
-    void handle.resultPromise.then(
+    void params.handle.resultPromise.then(
       (outcome) => this.finish(turn, outcome),
       (error: unknown) =>
         this.finish(turn, {
           failure: classifyDesktopCliAgentFailure(
-            runtime,
+            params.runtime,
             redactSecrets(
               error instanceof Error ? error.message : String(error),
             ),
-            request.model,
+            params.request.model,
           ),
           sessionId: null,
           text: '',
           toolCalls: [],
         }),
     );
+
+    return turn;
   }
 
   private touchIdleTimer(turn: ActiveCliTurn): void {
