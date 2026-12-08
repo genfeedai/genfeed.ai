@@ -27,6 +27,7 @@ import {
   getPublishingPostHref,
 } from '@helpers/content/posts.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
+import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
@@ -171,6 +172,7 @@ export default function PostDetail({
     getPostsService,
     notificationsService,
     refreshPost,
+    updateActivePost,
   } = hookData;
   const pathname = usePathname();
   // The editor page and a post selected on a Publishing list hand the agent
@@ -519,6 +521,24 @@ export default function PostDetail({
   const editorHref = href(getPublishingPostHref(postId));
   const connectChannelHref = href(APP_ROUTES.SETTINGS.PROFILE);
 
+  // A draft with no channel can be pointed at any connected account of the
+  // brand; the server resolves the platform from the account.
+  const { credentials } = useBrand();
+  const channelOptions = useMemo(
+    () => credentials.filter((item) => item.isConnected !== false),
+    [credentials],
+  );
+  const selectChannel = useCallback(
+    async (credentialId: string) => {
+      await updateActivePost(
+        { credentialId },
+        translateInspector('channelSet'),
+      );
+      await refreshPost();
+    },
+    [refreshPost, translateInspector, updateActivePost],
+  );
+
   // Stable node for workspace Context adapter registration — rebuilding this
   // JSX every keystroke was thrashing parent memos. Hooks stay above early returns.
   const sidebar = useMemo(() => {
@@ -569,6 +589,8 @@ export default function PostDetail({
         scheduleDraft={scheduleDraft}
         isPublishBlocked={isPublishBlocked}
         connectChannelHref={connectChannelHref}
+        channelOptions={channelOptions}
+        onSelectChannel={selectChannel}
         isSavingSchedule={isSavingSchedule}
         isScheduleDirty={isScheduleDirty}
         isScoringSeo={isScoringSeo}
@@ -586,6 +608,7 @@ export default function PostDetail({
     );
   }, [
     analyticsStats,
+    channelOptions,
     connectChannelHref,
     credential,
     descriptionDraft,
@@ -595,6 +618,7 @@ export default function PostDetail({
     publishNow,
     publishViaTikTokApp,
     saveSchedule,
+    selectChannel,
     isContentDirty,
     isPublished,
     isPublishBlocked,
