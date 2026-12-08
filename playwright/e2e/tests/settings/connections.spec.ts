@@ -116,10 +116,10 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.goToApiKeys();
 
-      await expect(settingsPage.canvas.getByText('No keys yet')).toBeVisible();
+      await expect(settingsPage.connectorsPage.getByText('No keys yet')).toBeVisible();
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
       await expect(
-        settingsPage.canvas.getByText('0 of 10 keys', { exact: true }),
+        settingsPage.connectorsPage.getByText('0 of 10 keys', { exact: true }),
       ).toBeVisible();
     });
 
@@ -142,13 +142,13 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.goToApiKeys();
 
-      const row = settingsPage.canvas.getByRole('row', {
+      const row = settingsPage.connectorsPage.getByRole('row', {
         name: /Test API Key/,
       });
       await expect(row).toBeVisible();
       await expect(row.getByText('gf_••••x9Lm')).toBeVisible();
       await expect(row.getByText('Never', { exact: true })).toBeVisible();
-      await expect(settingsPage.canvas.getByText('No keys yet')).toHaveCount(0);
+      await expect(settingsPage.connectorsPage.getByText('No keys yet')).toHaveCount(0);
     });
 
     test('opens a key in the side panel with Rotate and Revoke', async ({
@@ -169,7 +169,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       });
 
       await settingsPage.goToApiKeys();
-      await settingsPage.canvas
+      await settingsPage.connectorsPage
         .getByText('Test API Key', { exact: true })
         .click();
 
@@ -232,7 +232,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.goToApiKeys();
       await settingsPage.generateApiKeyButton.click();
 
-      const dialog = authenticatedPage.getByRole('dialog');
+      const dialog = authenticatedPage.getByRole('dialog', {
+        name: 'Create Genfeed key',
+      });
       // Name, then Content with the presets, then Publishing, then Scope.
       await dialog.getByLabel('Key name').fill('MCP Server');
       await dialog.getByRole('button', { name: 'Continue' }).click();

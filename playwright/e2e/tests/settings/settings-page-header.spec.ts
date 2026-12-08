@@ -35,7 +35,11 @@ test.describe('Settings page header', () => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(brandPath(getConnectorsLandingPath('socials')));
 
-    const header = authenticatedPage.getByTestId('page-header');
+    // Socials opens in the Connectors modal, over the conversation's own
+    // page header, so scope to the modal's header.
+    const header = authenticatedPage
+      .getByTestId('connectors-modal')
+      .getByTestId('page-header');
     const title = header.getByTestId('page-header-title');
     const button = header
       .getByTestId('page-header-primary')
