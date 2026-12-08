@@ -60,12 +60,12 @@ import {
 @UseGuards(RolesGuard)
 export class AdsResearchController {
   constructor(
-    private readonly brandAccess: BrandAccessService,
     private readonly adsResearchService: AdsResearchService,
     private readonly adPerformanceService: AdPerformanceService,
     private readonly paidCreativeProviderRegistry: PaidCreativeProviderRegistry,
     private readonly adsDiscoveryService: AdsDiscoveryService,
     private readonly paidCreativeResearchIngestionService: PaidCreativeResearchIngestionService,
+    private readonly brandAccess: BrandAccessService,
   ) {}
 
   /**
