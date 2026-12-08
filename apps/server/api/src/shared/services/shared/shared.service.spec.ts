@@ -348,6 +348,71 @@ describe('SharedService', () => {
     );
   });
 
+  describe('hosted upload storage ceiling', () => {
+    const overCeiling = [{ bytes: 60 * 1024 * 1024 * 1024 }];
+    const underCeiling = [{ bytes: 1024 }];
+    let queryRaw: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      queryRaw = vi.fn().mockResolvedValue(underCeiling);
+      Object.assign(ingredientsService, { prisma: { $queryRaw: queryRaw } });
+      vi.stubEnv('NODE_ENV', 'test');
+      vi.stubEnv('GENFEED_CLOUD', '1');
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('refuses an upload for an organization at the ceiling, before any record exists', async () => {
+      queryRaw.mockResolvedValue(overCeiling);
+
+      await expect(
+        service.createMediaDocuments(mockUser, {
+          category: IngredientCategory.VIDEO,
+          origin: IngredientOrigin.UPLOADED,
+        }),
+      ).rejects.toMatchObject({ status: 413 });
+
+      expect(metadataService.create).not.toHaveBeenCalled();
+      expect(ingredientsService.create).not.toHaveBeenCalled();
+    });
+
+    it('admits an upload under the ceiling', async () => {
+      await service.createMediaDocuments(mockUser, {
+        category: IngredientCategory.VIDEO,
+        origin: IngredientOrigin.UPLOADED,
+      });
+
+      expect(ingredientsService.create).toHaveBeenCalled();
+    });
+
+    it('does not count generated media against the ceiling', async () => {
+      queryRaw.mockResolvedValue(overCeiling);
+
+      await service.createMediaDocuments(mockUser, {
+        category: IngredientCategory.VIDEO,
+        origin: IngredientOrigin.GENERATED,
+      });
+
+      expect(queryRaw).not.toHaveBeenCalled();
+      expect(ingredientsService.create).toHaveBeenCalled();
+    });
+
+    it('leaves a self-hosted install without a ceiling', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '0');
+      queryRaw.mockResolvedValue(overCeiling);
+
+      await service.createMediaDocuments(mockUser, {
+        category: IngredientCategory.VIDEO,
+        origin: IngredientOrigin.UPLOADED,
+      });
+
+      expect(queryRaw).not.toHaveBeenCalled();
+      expect(ingredientsService.create).toHaveBeenCalled();
+    });
+  });
+
   describe('draft render', () => {
     it('stores the draft flag on the ingredient', async () => {
       await service.createMediaDocuments(mockUser, {
