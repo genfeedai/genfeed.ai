@@ -317,6 +317,7 @@ export class PromptsController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @RequiredScopes(ApiKeyScope.PROMPTS_UPDATE)
   async publishToMarketplace(
+    @Req() request: Request,
     @Param('promptId') promptId: string,
     @CurrentUser() user: User,
   ): Promise<JsonApiSingleResponse> {
@@ -339,9 +340,13 @@ export class PromptsController {
       };
     }
 
-    const seller = await this.marketplaceApiClient.getSellerByUserId(
-      user.userId ?? user.id,
-    );
+    const authorization =
+      typeof request.headers?.authorization === 'string'
+        ? request.headers.authorization
+        : '';
+
+    const seller =
+      await this.marketplaceApiClient.getSellerProfile(authorization);
 
     if (!seller) {
       return {
@@ -358,8 +363,7 @@ export class PromptsController {
     const promptTemplate = prompt.enhanced?.trim() || prompt.original;
 
     const listing = await this.marketplaceApiClient.createListing(
-      seller.id,
-      user.organizationId,
+      authorization,
       {
         description: promptText,
         downloadData: {
@@ -393,8 +397,7 @@ export class PromptsController {
       };
     }
 
-    // Auto-approve
-    await this.marketplaceApiClient.submitForReview(listing.id, seller.id);
+    await this.marketplaceApiClient.submitForReview(listing.id, authorization);
 
     return {
       data: {

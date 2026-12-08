@@ -418,14 +418,17 @@ describe('SkillRegistryService', () => {
             description: 'Generate images with AI',
             name: 'Image Gen Pro',
             slug: 'image-gen-pro',
+            version: '1.0.0',
           },
           {
             category: 'editing',
             description: 'Edit videos with AI',
             name: 'Video Editor',
             slug: 'video-editor',
+            version: '2.0.0',
           },
         ],
+        updatedAt: '2026-01-15T00:00:00Z',
       });
     });
   });
