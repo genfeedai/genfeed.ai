@@ -1573,7 +1573,9 @@
   },
   "listSearch": {
     "captions": "Buscar pies de foto",
-    "scenes": "Buscar escenas"
+    "scenes": "Buscar escenas",
+    "brands": "Buscar marcas",
+    "programs": "Buscar programas"
   },
   "adminDashboard": {
     "activityChart": {

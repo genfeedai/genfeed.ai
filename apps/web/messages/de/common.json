@@ -1573,7 +1573,9 @@
   },
   "listSearch": {
     "captions": "Bildunterschriften durchsuchen",
-    "scenes": "Szenen durchsuchen"
+    "scenes": "Szenen durchsuchen",
+    "brands": "Marken durchsuchen",
+    "programs": "Programme durchsuchen"
   },
   "adminDashboard": {
     "activityChart": {

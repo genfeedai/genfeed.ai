@@ -78,6 +78,44 @@ describe('useCampaigns', () => {
     expect(result.current.campaigns).toEqual([{ id: 'cmp-1', name: 'Q4' }]);
   });
 
+  it('reports a refetch in flight so Refresh can spin', async () => {
+    const { useCampaigns } = await import('./use-campaigns');
+    const { createQueryWrapper } = await import('@hooks/tests/query-wrapper');
+
+    const { result } = renderHook(() => useCampaigns(), {
+      wrapper: createQueryWrapper(),
+    });
+    await waitFor(() => {
+      expect(result.current.isFetching).toBe(false);
+    });
+
+    let resolveList: (value: unknown) => void = () => {};
+    mockList.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveList = resolve;
+      }),
+    );
+    void result.current.refetch();
+
+    await waitFor(() => {
+      expect(result.current.isFetching).toBe(true);
+    });
+    expect(result.current.isLoading).toBe(false);
+
+    resolveList({
+      hasNext: false,
+      hasPrevious: false,
+      items: [],
+      page: 1,
+      pageSize: 15,
+      total: 0,
+      totalPages: 1,
+    });
+    await waitFor(() => {
+      expect(result.current.isFetching).toBe(false);
+    });
+  });
+
   it('omits brandId at organization scope', async () => {
     mockPageScope.current = 'org';
     mockUseBrand.mockReturnValue({

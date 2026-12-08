@@ -20,6 +20,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { type Task, TasksService } from '@services/management/tasks.service';
 import { useQueryClient } from '@tanstack/react-query';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import { SkeletonTable } from '@ui/display/skeleton/skeleton';
 import Table from '@ui/display/table/Table';
@@ -518,6 +519,12 @@ export default function IssuesList() {
       fullWidth
       label={translate('title')}
       leading={searchField}
+      refresh={
+        <ButtonRefresh
+          isRefreshing={tasksQuery.isFetching}
+          onClick={() => void tasksQuery.refetch()}
+        />
+      }
       titleVisibility="sr-only"
       right={toolbar}
     >

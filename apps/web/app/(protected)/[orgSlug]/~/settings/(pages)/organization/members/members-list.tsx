@@ -36,6 +36,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { MembersService } from '@services/organization/members.service';
 import { useQueryClient } from '@tanstack/react-query';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
@@ -221,6 +222,15 @@ function MembersListContent() {
     () => Promise.all([refreshMemberRows(), refreshInvitations()]),
     [refreshInvitations, refreshMemberRows],
   );
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshMembers();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refreshMembers]);
 
   const [updatingInvitationIds, setUpdatingInvitationIds] = useState<
     Set<string>
@@ -426,6 +436,14 @@ function MembersListContent() {
       titleVisibility="sr-only"
       moduleChrome
       bodyClassName="space-y-4"
+      refresh={
+        isTeamSubscriptionLocked ? undefined : (
+          <ButtonRefresh
+            isRefreshing={isRefreshing}
+            onClick={() => void handleRefresh()}
+          />
+        )
+      }
       leading={
         isTeamSubscriptionLocked ? undefined : (
           <SearchField

@@ -27,6 +27,7 @@
     "programs": "Programmes",
     "newProgram": "Nouveau programme",
     "noProgramsYet": "Aucun programme pour l’instant",
-    "createYourFirstMultiAgent": "Créez votre premier programme multi-agents pour coordonner la production de contenu."
+    "createYourFirstMultiAgent": "Créez votre premier programme multi-agents pour coordonner la production de contenu.",
+    "noMatchingPrograms": "Aucun programme ne correspond à votre recherche."
   }
 }

@@ -12,6 +12,7 @@ import type {
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { BrandsAgentConfigController } from '@api/collections/brands/controllers/brands-agent-config.controller';
+import { BrandsQueryDto } from '@api/collections/brands/dto/brands-query.dto';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import { BrandSetupService } from '@api/collections/brands/services/brand-setup.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -755,6 +756,59 @@ describe('BrandsController', () => {
       } as BaseQueryDto);
 
       expect(result.orderBy).toEqual(orderBy);
+    });
+
+    it('matches a member search on the brand name or slug inside the session org', () => {
+      const result = controller.buildFindAllQuery(mockUser, {
+        isDeleted: false,
+        search: '  acme ',
+      } as BrandsQueryDto);
+
+      expect(result.where).toEqual({
+        AND: [
+          {
+            OR: [
+              { label: { contains: 'acme', mode: 'insensitive' } },
+              { slug: { contains: 'acme', mode: 'insensitive' } },
+            ],
+          },
+        ],
+        isDeleted: false,
+        organizationId: (mockUser as AuthenticatedUser).organizationId,
+      });
+    });
+
+    it('keeps the organization filter when a superadmin searches', () => {
+      const organizationId = 'borg00000000000000000001';
+      const superAdmin = { ...mockUser, isSuperAdmin: true } as unknown as User;
+
+      const result = controller.buildFindAllQuery(superAdmin, {
+        isDeleted: false,
+        organizationId,
+        search: '50%_off',
+      } as BrandsQueryDto);
+
+      expect(result.where).toEqual({
+        AND: [
+          {
+            OR: [
+              { label: { contains: '50\\%\\_off', mode: 'insensitive' } },
+              { slug: { contains: '50\\%\\_off', mode: 'insensitive' } },
+            ],
+          },
+        ],
+        isDeleted: false,
+        organizationId,
+      });
+    });
+
+    it('adds no search constraint for a blank term', () => {
+      const result = controller.buildFindAllQuery(mockUser, {
+        isDeleted: false,
+        search: '   ',
+      } as BrandsQueryDto);
+
+      expect(result.where).not.toHaveProperty('AND');
     });
 
     it('falls back to the session organization when no filter is passed', () => {

@@ -5,6 +5,7 @@ import {
   CardGap,
   CardPadding,
 } from '@genfeedai/contracts';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import CollectionCarouselSection from '@ui/collection/CollectionCarouselSection';
 import CollectionGrid from '@ui/collection/CollectionGrid';
@@ -33,7 +34,7 @@ import {
   filterCatalogItems,
   isCatalogSource,
 } from './workflow-template-catalog';
-import { CATALOG_DATA_SOURCES } from './workflow-template-state';
+import { CATALOG_DATA_SOURCES, DATA_SOURCES } from './workflow-template-state';
 
 const MIN_TYPE_TILES = 2;
 
@@ -213,6 +214,12 @@ function WorkflowTemplatesPageContent() {
           onClear={clearFilters}
         />
       </SearchField>
+    ),
+    refresh: (
+      <ButtonRefresh
+        isRefreshing={isAnySourceLoading}
+        onClick={() => void loadSources(DATA_SOURCES)}
+      />
     ),
     titleVisibility: 'sr-only' as const,
   };

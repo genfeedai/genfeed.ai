@@ -18,6 +18,7 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import type { TableColumn } from '@props/ui/display/table.props';
 import { OutlierLibraryService } from '@services/analytics/outlier-library.service';
 import { logger } from '@services/core/logger.service';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Table from '@ui/display/table/Table';
@@ -378,6 +379,12 @@ export default function TrendsOutliers({
     <Container
       icon={TrendingUp}
       label={translateDesk('title')}
+      refresh={
+        <ButtonRefresh
+          isRefreshing={postsQuery.isFetching}
+          onClick={() => void postsQuery.refetch()}
+        />
+      }
       leading={
         <SearchField
           ariaLabel={translate('searchLabel')}

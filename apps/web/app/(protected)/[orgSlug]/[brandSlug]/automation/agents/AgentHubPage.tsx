@@ -19,6 +19,7 @@ import {
 } from '@services/automation/agent-strategies.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
@@ -320,6 +321,15 @@ export default function AgentHubPage() {
   const refresh = useCallback(async () => {
     await Promise.all([refreshPage(), refreshAll()]);
   }, [refreshAll, refreshPage]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refresh]);
   const notificationsService = NotificationsService.getInstance();
   const pathname = usePathname();
   const router = useRouter();
@@ -475,6 +485,12 @@ export default function AgentHubPage() {
     <Container
       label="Agents"
       icon={Users}
+      refresh={
+        <ButtonRefresh
+          isRefreshing={isRefreshing}
+          onClick={() => void handleRefresh()}
+        />
+      }
       right={
         isEmpty || isLoading ? undefined : (
           <SubbarControls

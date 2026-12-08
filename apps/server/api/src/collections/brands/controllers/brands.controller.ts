@@ -12,6 +12,7 @@ import { toRelocationActor } from '@api/collections/brands/controllers/brand-rel
 import { decorateBrandResponse } from '@api/collections/brands/controllers/brand-response.helpers';
 import { BrandFleetAccess } from '@api/collections/brands/decorators/brand-fleet-access.decorator';
 import { BrandReadScopes } from '@api/collections/brands/decorators/brand-read-scopes.decorator';
+import { BrandsQueryDto } from '@api/collections/brands/dto/brands-query.dto';
 import { CreateBrandDto } from '@api/collections/brands/dto/create-brand.dto';
 import { UpdateBrandDto } from '@api/collections/brands/dto/update-brand.dto';
 import { type BrandDocument } from '@api/collections/brands/schemas/brand.schema';
@@ -31,7 +32,6 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
@@ -42,6 +42,7 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { buildSearchWhere } from '@api/helpers/utils/search-where/search-where.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
 import { resolveScopeId } from '@api/shared/controllers/base-crud/base-crud-scope.util';
@@ -84,7 +85,7 @@ export class BrandsController extends BaseCRUDController<
   BrandDocument,
   CreateBrandDto,
   UpdateBrandDto,
-  BaseQueryDto
+  BrandsQueryDto
 > {
   constructor(
     public readonly brandsService: BrandsService,
@@ -339,16 +340,19 @@ export class BrandsController extends BaseCRUDController<
    * One organization's brands: superadmins may filter by `organizationId`, all
    * others get their session org. Creating a brand elsewhere never widens it.
    */
-  public buildFindAllQuery(user: User, query: BaseQueryDto) {
+  public buildFindAllQuery(user: User, query: BrandsQueryDto) {
     const adminFilter = CollectionFilterUtil.buildAdminFilter(user, query);
     const isDeleted = query.isDeleted ?? false;
+    const search = buildSearchWhere(query.search, {
+      columns: ['label', 'slug'],
+    });
 
     if (adminFilter) {
       // The admin filter's `brandId` is a foreign key; on Brand it is `id`.
       const { brandId: id, ...orgFilter } = adminFilter;
       return {
         orderBy: buildBrandListOrderBy(query.sort),
-        where: { isDeleted, ...orgFilter, ...(id ? { id } : {}) },
+        where: { isDeleted, ...orgFilter, ...(id ? { id } : {}), ...search },
       };
     }
 
@@ -364,7 +368,7 @@ export class BrandsController extends BaseCRUDController<
 
     return {
       orderBy: buildBrandListOrderBy(query.sort),
-      where: { isDeleted, organizationId },
+      where: { isDeleted, organizationId, ...search },
     };
   }
 
@@ -379,7 +383,7 @@ export class BrandsController extends BaseCRUDController<
   async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
-    @Query() query: BaseQueryDto,
+    @Query() query: BrandsQueryDto,
   ): Promise<JsonApiCollectionResponse> {
     // buildAdminFilter only yields a filter for superadmins, who may list
     // another organization's brands (or one brand across organizations).

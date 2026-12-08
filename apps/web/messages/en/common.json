@@ -189,7 +189,9 @@
   },
   "listSearch": {
     "captions": "Search captions",
-    "scenes": "Search scenes"
+    "scenes": "Search scenes",
+    "brands": "Search brands",
+    "programs": "Search programs"
   },
   "adminDashboard": {
     "activityChart": {

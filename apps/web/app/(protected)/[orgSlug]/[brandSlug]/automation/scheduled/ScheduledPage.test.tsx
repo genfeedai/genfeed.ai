@@ -1,5 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduledItem } from '@/features/automation/props/scheduled.props';
@@ -94,16 +100,19 @@ vi.mock('@ui/layout/container/Container', () => ({
     children,
     label,
     leading,
+    refresh,
     right,
   }: {
     children?: ReactNode;
     label?: string;
     leading?: ReactNode;
+    refresh?: ReactNode;
     right?: ReactNode;
   }) => (
     <main>
       <h1>{label}</h1>
       {leading}
+      {refresh}
       {right}
       {children}
     </main>
@@ -313,6 +322,15 @@ describe('ScheduledPage', () => {
     expect(
       within(rowOf('Weekly content plan')).getByText('Conversation'),
     ).toBeInTheDocument();
+  });
+
+  it('reloads the schedules from the header Refresh button', async () => {
+    render(<ScheduledPage />);
+    mocks.refresh.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
   });
 
   it('shows a retry when the list fails to load and nothing is on screen', () => {

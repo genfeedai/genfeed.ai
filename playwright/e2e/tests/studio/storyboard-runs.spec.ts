@@ -111,6 +111,7 @@ test.describe('Storyboard runs', () => {
   }) => {
     let current = savedRun;
     let revisedObjective: string | undefined;
+    let listReads = 0;
 
     await page.route(
       /\/brands\/brand-1\/content-runs\/remixes(?:\?.*)?$/,
@@ -119,6 +120,7 @@ test.describe('Storyboard runs', () => {
           await route.fallback();
           return;
         }
+        listReads += 1;
         const { id, ...attributes } = summary;
         await fulfillJson(route, {
           data: [{ attributes, id, type: 'brand-remix-run-summaries' }],
@@ -158,6 +160,12 @@ test.describe('Storyboard runs', () => {
     await expect(row.first()).toContainText('Remix · Discovery');
     await expect(row.first()).toContainText('2 shots');
     await expect(row.first()).toContainText('12s');
+
+    // Refresh sits in the header and reloads the run list.
+    const readsBeforeRefresh = listReads;
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    await expect.poll(() => listReads).toBeGreaterThan(readsBeforeRefresh);
+
     // The row is the link.
     await row.first().click();
 
