@@ -1,3 +1,7 @@
+import {
+  SaveByokProviderKeyDto,
+  ValidateByokProviderKeyDto,
+} from '@api/collections/organizations/dto/byok-provider-key.dto';
 /**
  * Organizations Settings Controller
  * Handles organization configuration and preferences:
@@ -424,7 +428,7 @@ export class OrganizationsSettingsController {
   async validateByokProviderKey(
     @Param('organizationId') _organizationId: string,
     @Param('provider', new ParseEnumPipe(ByokProvider)) provider: ByokProvider,
-    @Body() body: { apiKey: string; apiSecret?: string },
+    @Body() body: ValidateByokProviderKeyDto,
   ): Promise<{ isValid: boolean; error?: string }> {
     const trimmedApiKey = body.apiKey?.trim();
     if (!trimmedApiKey) {
@@ -448,7 +452,7 @@ export class OrganizationsSettingsController {
     @Req() req: RequestWithContext,
     @Param('organizationId') organizationId: string,
     @Param('provider', new ParseEnumPipe(ByokProvider)) provider: ByokProvider,
-    @Body() body: { apiKey: string; apiSecret?: string },
+    @Body() body: SaveByokProviderKeyDto,
   ): Promise<{ isSuccess: boolean }> {
     const trimmedApiKey = body.apiKey?.trim();
     if (!trimmedApiKey) {

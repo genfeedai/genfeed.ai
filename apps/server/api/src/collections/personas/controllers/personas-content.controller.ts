@@ -1,4 +1,8 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import {
+  GeneratePersonaContentPlanDto,
+  PublishPersonaContentDto,
+} from '@api/collections/personas/dto/persona-content-bodies.dto';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -19,7 +23,7 @@ import {
   RateLimit,
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ApiKeyScope, PostCategory } from '@genfeedai/contracts';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import { PostSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -79,8 +83,7 @@ export class PersonasContentController {
   @HttpCode(HttpStatus.OK)
   async generateContentPlan(
     @Param('id') id: string,
-    @Body()
-    body: { days: number; credentialId?: string },
+    @Body() body: GeneratePersonaContentPlanDto,
     @CurrentUser() user: User,
   ) {
     try {
@@ -137,13 +140,7 @@ export class PersonasContentController {
   @HttpCode(HttpStatus.OK)
   async publish(
     @Param('id') id: string,
-    @Body()
-    body: {
-      description: string;
-      ingredientIds?: string[];
-      category?: PostCategory;
-      scheduledDate?: string;
-    },
+    @Body() body: PublishPersonaContentDto,
     @CurrentUser() user: User,
   ) {
     try {

@@ -10,6 +10,10 @@
  */
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import {
+  GenerateArticleImageDto,
+  GenerateArticleVideoDto,
+} from '@api/collections/articles/dto/article-transformation-bodies.dto';
 import { CreateRemixArticleDto } from '@api/collections/articles/dto/create-remix-article.dto';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -254,7 +258,7 @@ export class ArticlesTransformationsController {
   @RequiredScopes(ApiKeyScope.ARTICLES_CREATE)
   async generateImageFromArticle(
     @Param('articleId') articleId: string,
-    @Body() body: { model?: string; width?: number; height?: number },
+    @Body() body: GenerateArticleImageDto,
     @CurrentUser() user: User,
   ) {
     const article = await this.articlesService.findOne({
@@ -308,7 +312,7 @@ export class ArticlesTransformationsController {
   @RequiredScopes(ApiKeyScope.ARTICLES_CREATE)
   async generateVideoFromArticle(
     @Param('articleId') articleId: string,
-    @Body() body: { model?: string; duration?: number },
+    @Body() body: GenerateArticleVideoDto,
     @CurrentUser() user: User,
   ) {
     const article = await this.articlesService.findOne({

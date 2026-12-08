@@ -1,5 +1,9 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AddCampaignTargetsDto } from '@api/collections/outreach-campaigns/dto/add-campaign-targets.dto';
+import {
+  DiscoverCampaignTargetsDto,
+  ParseCampaignTargetUrlDto,
+} from '@api/collections/outreach-campaigns/dto/campaign-target-bodies.dto';
 import { CampaignTargetsQueryDto } from '@api/collections/outreach-campaigns/dto/campaign-targets-query.dto';
 import {
   type CampaignTargetsPage,
@@ -63,7 +67,7 @@ export class OutreachCampaignTargetsController {
     summary: 'Parse a URL and return metadata',
   })
   @ApiResponse({ description: 'URL parsed successfully', status: 200 })
-  parseUrlEndpoint(@Body() body: { url: string }): {
+  parseUrlEndpoint(@Body() body: ParseCampaignTargetUrlDto): {
     externalId?: string;
     platform?: CampaignPlatform;
     targetType?: CampaignTargetType;
@@ -103,7 +107,7 @@ export class OutreachCampaignTargetsController {
   discoverTargets(
     @Param('id') id: string,
     @CurrentUser() user: User,
-    @Body() body: { addToCampaign?: boolean; limit?: number },
+    @Body() body: DiscoverCampaignTargetsDto,
   ): Promise<{ added: number; discovered: number; targets: unknown[] }> {
     return this.targetOperationsService.discoverTargets(id, user, body);
   }

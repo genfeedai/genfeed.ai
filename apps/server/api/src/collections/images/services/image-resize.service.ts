@@ -58,7 +58,7 @@ export class ImageResizeService {
   async resizeImage(
     imageId: string,
     user: User,
-    body: IResizeBodyParams,
+    body: Partial<IResizeBodyParams>,
   ): Promise<IngredientDocument> {
     const url = `${LEGACY_CONTROLLER_NAME} resizeImage`;
     const image = await this.imagesService.findOne({

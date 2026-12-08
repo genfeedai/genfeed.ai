@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { ResizeImageBodyDto } from '@api/collections/images/dto/resize-image-body.dto';
 import { ImageResizeService } from '@api/collections/images/services/image-resize.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -8,10 +9,7 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { ApiKeyScope } from '@genfeedai/contracts';
-import type {
-  IResizeBodyParams,
-  JsonApiSingleResponse,
-} from '@genfeedai/contracts/interfaces';
+import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -46,7 +44,7 @@ export class ImagesResizeController {
     @Req() request: Request,
     @CurrentUser() user: User,
     @Param('imageId') imageId: string,
-    @Body() body: IResizeBodyParams,
+    @Body() body: ResizeImageBodyDto,
   ): Promise<JsonApiSingleResponse> {
     const resizedImage = await this.imageResizeService.resizeImage(
       imageId,

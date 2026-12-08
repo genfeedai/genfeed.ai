@@ -89,43 +89,7 @@ const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
     count: 1,
-    file: 'apps/server/api/src/collections/agent-memories/controllers/agent-memories.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/collections/agent-threads/controllers/agent-threads.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/api-keys/controllers/api-keys.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/collections/articles/controllers/transformations/articles-transformations.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/images/controllers/transformations/images-resize.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/ingredients/controllers/ingredient-exports.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/collections/organizations/controllers/organizations-settings.controller.ts',
-  },
-  {
-    count: 1,
     file: 'apps/server/api/src/collections/outliers/controllers/outliers.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/collections/outreach-campaigns/controllers/outreach-campaign-targets.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/collections/personas/controllers/personas-content.controller.ts',
   },
   {
     count: 8,
@@ -136,20 +100,8 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/collections/publish-approvals/controllers/publish-approvals.controller.ts',
   },
   {
-    count: 2,
-    file: 'apps/server/api/src/collections/reply-bot-configs/controllers/reply-bot-configs.controller.ts',
-  },
-  {
     count: 1,
     file: 'apps/server/api/src/collections/schedules/controllers/schedules.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/collections/videos/controllers/transformations/edits/videos-edits.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/videos/controllers/transformations/resize/videos-resize.controller.ts',
   },
   {
     count: 1,

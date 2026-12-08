@@ -9,6 +9,10 @@ import {
 import { CreateReplyBotConfigDto } from '@api/collections/reply-bot-configs/dto/create-reply-bot-config.dto';
 import { ReplyBotConfigsQueryDto } from '@api/collections/reply-bot-configs/dto/reply-bot-configs-query.dto';
 import {
+  TestReplyGenerationDto,
+  TriggerReplyBotPollingDto,
+} from '@api/collections/reply-bot-configs/dto/reply-bot-test-bodies.dto';
+import {
   AddReplyTargetDto,
   DiscoverReplyTargetsDto,
   ReplyTargetsQueryDto,
@@ -320,7 +324,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
   testReplyGeneration(
     @Param('id') id: string,
     @CurrentUser() user: User,
-    @Body() body: { content: string; author: string },
+    @Body() body: TestReplyGenerationDto,
   ): Promise<{ replyText: string; dmText?: string }> {
     return this.replyBotOrchestratorService.testReplyGeneration(
       id,
@@ -339,7 +343,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
   @ApiResponse({ description: 'Polling job queued', status: 200 })
   async triggerPolling(
     @CurrentUser() user: User,
-    @Body() body: { credentialId: string },
+    @Body() body: TriggerReplyBotPollingDto,
   ): Promise<{ jobId: string }> {
     const jobId = await this.replyBotOrchestratorService.queueOrganizationBots(
       user.organizationId,

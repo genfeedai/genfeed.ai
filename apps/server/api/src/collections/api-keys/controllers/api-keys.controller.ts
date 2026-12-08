@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { ApiKeysQueryDto } from '@api/collections/api-keys/dto/api-keys-query.dto';
 import { CreateApiKeyDto } from '@api/collections/api-keys/dto/create-api-key.dto';
 import { UpdateApiKeyDto } from '@api/collections/api-keys/dto/update-api-key.dto';
+import { ValidateApiKeyDto } from '@api/collections/api-keys/dto/validate-api-key.dto';
 import { VerifyMcpConnectionDto } from '@api/collections/api-keys/dto/verify-mcp-connection.dto';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { McpConnectionVerificationService } from '@api/collections/api-keys/services/mcp-connection-verification.service';
@@ -465,7 +466,7 @@ export class ApiKeysController {
     status: HttpStatus.OK,
   })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
-  async validate(@Body() body: { key: string }) {
+  async validate(@Body() body: ValidateApiKeyDto) {
     const apiKey = await this.apiKeysService.findByKey(body.key);
 
     if (!apiKey) {

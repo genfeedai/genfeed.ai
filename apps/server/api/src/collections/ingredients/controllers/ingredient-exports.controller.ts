@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { ExportIngredientDto } from '@api/collections/ingredients/dto/export-ingredient.dto';
 import { IngredientExportService } from '@api/collections/ingredients/services/ingredient-export.service';
 import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -35,7 +36,7 @@ export class IngredientExportsController {
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
-    @Body() body?: { variant?: unknown },
+    @Body() body?: ExportIngredientDto,
   ) {
     if (!user.organizationId)
       throw new ForbiddenException(
