@@ -673,6 +673,9 @@ export function attachAgentStreamSubscriptions(
           deps.setActiveRunStatus('awaiting_input');
           deps.setPendingInputRequest({
             allowFreeText: payload.allowFreeText,
+            ...(payload.dismissible !== undefined
+              ? { dismissible: payload.dismissible }
+              : {}),
             isMultiSelect: payload.isMultiSelect,
             maxSelections: payload.maxSelections,
             fieldId: payload.fieldId,
@@ -680,6 +683,9 @@ export function attachAgentStreamSubscriptions(
             metadata: payload.metadata,
             options: payload.options,
             prompt: payload.prompt,
+            ...(payload.questions?.length
+              ? { questions: payload.questions }
+              : {}),
             recommendedOptionId: payload.recommendedOptionId,
             runId: payload.runId,
             threadId: payload.threadId,

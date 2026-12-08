@@ -344,10 +344,12 @@ export interface AgentThreadSnapshot {
     title: string;
     prompt: string;
     allowFreeText?: boolean;
+    dismissible?: boolean;
     isMultiSelect?: boolean;
     maxSelections?: number;
     recommendedOptionId?: string;
     options: AgentInputOption[];
+    questions?: AgentInputQuestion[];
     fieldId?: string;
     metadata?: Record<string, unknown>;
     createdAt: string;

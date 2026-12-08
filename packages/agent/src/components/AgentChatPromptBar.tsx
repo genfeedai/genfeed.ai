@@ -78,6 +78,7 @@ type AgentChatPromptBarProps = {
   isSubmittingInputRequest: boolean;
   latestProposedPlan: AgentProposedPlan | null;
   onClearError: () => void;
+  onDismissInputRequest?: (inputRequestId: string) => void;
   onSubmitInputRequest: (
     answer: string,
     optionIds?: string[],
@@ -129,6 +130,7 @@ export function AgentChatPromptBar({
   isSubmittingInputRequest,
   latestProposedPlan,
   onClearError,
+  onDismissInputRequest,
   onSubmitInputRequest,
   pendingInputRequest,
   socketConnectionState,
@@ -165,6 +167,7 @@ export function AgentChatPromptBar({
       latestProposedPlan={latestProposedPlan}
       onAdvanceInputQuestion={pendingInputDraft.onAdvance}
       onClearError={onClearError}
+      onDismissInputRequest={onDismissInputRequest}
       onKeepWaiting={onKeepWaiting}
       onStopAndRetry={onStopAndRetry}
       onSubmitInputRequest={onSubmitInputRequest}

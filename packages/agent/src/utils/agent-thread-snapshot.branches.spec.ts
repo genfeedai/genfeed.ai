@@ -486,4 +486,45 @@ describe('buildThreadSummaryFromSnapshot', () => {
     });
     expect(withNow.lastActivityAt).toBe('2026-03-25T10:00:00.000Z');
   });
+
+  it('preserves batched questions and dismissible flag when hydrating pending input', () => {
+    const hydrated = mapSnapshotPendingInputRequest(
+      makeSnapshot({
+        pendingInputRequests: [
+          {
+            allowFreeText: true,
+            createdAt: '2026-03-24T10:00:00.000Z',
+            dismissible: true,
+            options: [{ id: '9:16', label: '9:16 vertical' }],
+            prompt: 'Which aspect ratio?',
+            questions: [
+              {
+                header: 'Aspect ratio',
+                id: 'aspect',
+                options: [{ id: '9:16', label: '9:16 vertical' }],
+                prompt: 'Which aspect ratio?',
+              },
+              {
+                header: 'Duration',
+                id: 'duration',
+                options: [{ id: '6s', label: '6 seconds' }],
+                prompt: 'How long?',
+              },
+            ],
+            requestId: 'req-batch',
+            title: 'Video setup',
+          },
+        ],
+      }),
+    );
+
+    expect(hydrated).toMatchObject({
+      dismissible: true,
+      inputRequestId: 'req-batch',
+      questions: [
+        expect.objectContaining({ id: 'aspect' }),
+        expect.objectContaining({ id: 'duration' }),
+      ],
+    });
+  });
 });
