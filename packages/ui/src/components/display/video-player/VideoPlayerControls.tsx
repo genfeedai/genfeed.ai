@@ -61,7 +61,7 @@ export default function VideoPlayerControls({
           >
             <Play
               aria-hidden="true"
-              className="size-6 translate-x-0.5 fill-current"
+              className="size-5 translate-x-0.5 fill-current"
             />
           </Button>
         </div>

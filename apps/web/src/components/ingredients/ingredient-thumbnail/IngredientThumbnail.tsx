@@ -64,9 +64,10 @@ export default function IngredientThumbnail({
   const playableUrl = grant
     ? grantUrl
     : (ingredient?.ingredientUrl ?? undefined);
+  const isPlayableRaster: boolean = isRasterPreviewUrl(playableUrl);
   const isPlayableFile =
     Boolean(playableUrl) &&
-    !isRasterPreviewUrl(playableUrl) &&
+    !isPlayableRaster &&
     !isPlaceholderPreviewUrl(playableUrl);
   const videoSrc = isVideo && isPlayableFile ? playableUrl : undefined;
   // The model returns a generic Genfeed image as the poster of every video
