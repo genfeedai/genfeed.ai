@@ -1,5 +1,15 @@
 import type { AgentChatReferenceItem } from '@genfeedai/agent/components/AgentChatInputAttachmentTray';
 import {
+  artifactReferenceKey,
+  buildContentReferenceArtifact,
+  contentReferenceToMention,
+  contentReferenceToTrayItem,
+  EMPTY_SURFACE_ARTIFACT_REFERENCES,
+  hasKnowledgeSelection,
+  normalizeSurfaceArtifactReference,
+  stripRedundantContextMentionNodes,
+} from '@genfeedai/agent/components/agent-chat-input.helpers';
+import {
   areAgentChatMentionReferencesEqual,
   buildMentionSuggestion,
   extractMentions,
@@ -22,7 +32,6 @@ import { useMicrophoneInput } from '@genfeedai/agent/hooks/use-microphone-input'
 import { useTeamMentions } from '@genfeedai/agent/hooks/use-team-mentions';
 import type {
   ConversationComposerActionName,
-  ConversationComposerArtifactReference,
   ConversationComposerGenerationMode,
   ConversationComposerGenerationSettings,
   ConversationComposerSendOptions,
@@ -53,7 +62,6 @@ import type {
   AgentArtifactReference,
   KnowledgeSelection,
 } from '@genfeedai/contracts/interfaces';
-import { AGENT_ARTIFACT_SERIALIZER_BY_KIND } from '@genfeedai/contracts/interfaces';
 import { findTypedCharacterMentions } from '@genfeedai/helpers/content/character-mention.util';
 import type {
   AttachmentItem,
@@ -63,7 +71,7 @@ import type {
 } from '@genfeedai/props/ui/attachments.props';
 import { extractRequestedSkillSlugs } from '@helpers/content/prompt-command.helper';
 import { useSurfaceSkillCommands } from '@hooks/data/skills/use-surface-skill-commands';
-import type { Editor, JSONContent } from '@tiptap/core';
+import type { Editor } from '@tiptap/core';
 import Placeholder from '@tiptap/extension-placeholder';
 import { useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -88,127 +96,12 @@ import {
 import type { ExtractedMention } from './AgentChatInput';
 import { useAgentChatEditorInputs } from './useAgentChatEditorInputs';
 
-function contentReferenceToTrayItem(
-  item: PersistedConversationComposerContentReference,
-  brandId: string | undefined,
-): AgentChatReferenceItem {
-  return {
-    contentType: item.contentType,
-    id: item.id,
-    label: item.contentTitle,
-    thumbnailUrl: item.thumbnailUrl,
-    type: 'content',
-    ...(isContentReferenceOutOfScope(item, brandId) ? { isSkipped: true } : {}),
-  };
-}
-
-function contentReferenceToMention(
-  item: PersistedConversationComposerContentReference,
-): ExtractedMention {
-  return {
-    contentTitle: item.contentTitle,
-    contentType: item.contentType,
-    id: item.id,
-    type: 'content',
-  };
-}
-
-/** Strip inline context already owned by shell scope or the attachment tray. */
-function stripRedundantContextMentionNodes(document: JSONContent): JSONContent {
-  function walk(node: JSONContent): JSONContent | null {
-    if (node.type === 'brandMention') {
-      return null;
-    }
-
-    if (!node.content?.length) {
-      return node;
-    }
-
-    const nextContent = node.content
-      .map((child) => walk(child))
-      .filter((child): child is JSONContent => child !== null);
-
-    return { ...node, content: nextContent };
-  }
-
-  return walk(document) ?? { type: 'doc', content: [{ type: 'paragraph' }] };
-}
-
-const EMPTY_SURFACE_ARTIFACT_REFERENCES: readonly (
-  | AgentArtifactReference
-  | ConversationComposerArtifactReference
-)[] = [];
-
-function normalizeSurfaceArtifactReference(
-  item: AgentArtifactReference | ConversationComposerArtifactReference,
-): ConversationComposerArtifactReference {
-  if ('reference' in item) {
-    return item;
-  }
-
-  return {
-    label: `^${item.kind}:${item.recordId}`,
-    reference: item,
-  };
-}
-
-function artifactReferenceKey(reference: AgentArtifactReference): string {
-  return `${reference.kind}:${reference.recordId}`;
-}
-
-function isContentReferenceOutOfScope(
-  reference: PersistedConversationComposerContentReference,
-  brandId: string | undefined,
-): boolean {
-  return Boolean(
-    (brandId && reference.brandId !== brandId) ||
-      (reference.kind !== 'ingredient' && reference.brandId === undefined),
-  );
-}
-
-/** Preserve canonical identity; stale selections must never fail the turn. */
-function buildContentReferenceArtifact(
-  contentReference: PersistedConversationComposerContentReference,
-  organizationId: string,
-  brandId: string | undefined,
-): AgentArtifactReference | null {
-  if (isContentReferenceOutOfScope(contentReference, brandId)) {
-    return null;
-  }
-
-  const recordBrandId = contentReference.brandId;
-  const kind = contentReference.kind ?? 'post';
-
-  const identity = {
-    organizationId,
-    recordId: contentReference.id,
-    ...(recordBrandId ? { brandId: recordBrandId } : {}),
-  };
-  return kind === 'ingredient'
-    ? {
-        ...identity,
-        kind,
-        serializer: AGENT_ARTIFACT_SERIALIZER_BY_KIND.ingredient,
-      }
-    : { ...identity, kind, serializer: AGENT_ARTIFACT_SERIALIZER_BY_KIND.post };
-}
-
 export {
   areAgentChatMentionReferencesEqual,
   extractMentions,
+  hasKnowledgeSelection,
   mapMentionsToReferences,
 };
-
-export function hasKnowledgeSelection(
-  selection: KnowledgeSelection | undefined,
-): selection is KnowledgeSelection {
-  return Boolean(
-    selection &&
-      (selection.sourceIds?.length ||
-        selection.spaceIds?.length ||
-        selection.purposes?.length),
-  );
-}
 
 export interface AgentChatInputPrefill {
   content: string;

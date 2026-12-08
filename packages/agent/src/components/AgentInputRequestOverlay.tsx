@@ -44,7 +44,7 @@ function OptionRadio({ checked }: { checked: boolean }): ReactElement {
         'relative inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors',
         checked
           ? 'border-primary bg-primary'
-          : 'border-foreground/45 bg-background',
+          : 'border-foreground/50 bg-background',
       )}
     >
       {checked ? (
@@ -62,7 +62,7 @@ function OptionCheckbox({ checked }: { checked: boolean }): ReactElement {
         'relative inline-flex size-4 shrink-0 items-center justify-center rounded border transition-colors',
         checked
           ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-foreground/45 bg-background',
+          : 'border-foreground/50 bg-background',
       )}
     >
       {checked ? <Check className="size-2.5 stroke-[3]" /> : null}
@@ -409,7 +409,7 @@ export function AgentInputRequestOverlay({
             onClick={() => handleOptionSelect(option.id)}
             className={cn(
               'group flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors',
-              'hover:bg-foreground/5 disabled:cursor-not-allowed disabled:opacity-45',
+              'hover:bg-foreground/5 disabled:cursor-not-allowed disabled:opacity-50',
               isSelected
                 ? 'bg-foreground/5 text-foreground'
                 : 'text-foreground/80',
@@ -528,7 +528,6 @@ export function AgentInputRequestOverlay({
                   current === activeQuestion.id ? null : activeQuestion.id,
                 )
               }
-              title={isCollapsed ? translate('expand') : translate('collapse')}
               className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 text-left transition-colors hover:text-foreground"
             >
               <span
@@ -545,11 +544,11 @@ export function AgentInputRequestOverlay({
                 <>
                   <span
                     aria-hidden="true"
-                    className="shrink-0 text-muted-foreground/45"
+                    className="shrink-0 text-muted-foreground/50"
                   >
                     ·
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-foreground/75">
+                  <span className="min-w-0 flex-1 truncate text-xs text-foreground/80">
                     {activeQuestion.prompt}
                   </span>
                 </>
@@ -570,7 +569,6 @@ export function AgentInputRequestOverlay({
                 ariaLabel={
                   isCollapsed ? translate('expand') : translate('collapse')
                 }
-                className="size-6 p-0"
                 icon={
                   <ChevronDown
                     aria-hidden="true"
@@ -585,7 +583,10 @@ export function AgentInputRequestOverlay({
                     current === activeQuestion.id ? null : activeQuestion.id,
                   )
                 }
-                size={ButtonSize.ICON}
+                size={ButtonSize.MICRO}
+                tooltip={
+                  isCollapsed ? translate('expand') : translate('collapse')
+                }
                 variant={ButtonVariant.GHOST}
                 withWrapper={false}
               />
@@ -593,11 +594,11 @@ export function AgentInputRequestOverlay({
               {request.dismissible && onDismiss ? (
                 <Button
                   ariaLabel={translate('dismiss')}
-                  className="size-6 p-0"
                   icon={<X aria-hidden="true" className="size-3.5" />}
                   isDisabled={isSubmitting}
                   onClick={() => onDismiss(request.inputRequestId)}
-                  size={ButtonSize.ICON}
+                  size={ButtonSize.MICRO}
+                  tooltip={translate('dismiss')}
                   variant={ButtonVariant.GHOST}
                   withWrapper={false}
                 />

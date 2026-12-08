@@ -86,7 +86,6 @@ function AgentChatInputToolbarInner({
       {pendingInputAction.isMultiQuestion ? (
         <Button
           ariaLabel={translateInputRequest('previous')}
-          className="size-8 rounded-lg p-0"
           icon={<ChevronLeft aria-hidden="true" className="size-4" />}
           isDisabled={
             disabled ||
@@ -101,7 +100,6 @@ function AgentChatInputToolbarInner({
         />
       ) : null}
       <Button
-        className="rounded-full px-3.5"
         isDisabled={
           disabled ||
           pendingInputAction.isSubmitting ||
