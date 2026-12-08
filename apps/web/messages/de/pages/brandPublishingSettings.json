@@ -51,7 +51,9 @@
     "noPostingSetsYet": "Noch keine Veröffentlichungsgruppen",
     "ready": "Bereit",
     "setColumn": "Gruppe",
-    "statusColumn": "Status"
+    "statusColumn": "Status",
+    "searchSets": "Gruppen durchsuchen",
+    "noMatchingSets": "Keine Gruppen passen zu deiner Suche."
   },
   "rssSources": {
     "rssSources": "RSS-Quellen",
@@ -93,7 +95,9 @@
     "pollStarted": "Abruf gestartet.",
     "saved": "RSS-Quelle gespeichert.",
     "sourceColumn": "Quelle",
-    "updateFailed": "Die RSS-Quelle konnte nicht aktualisiert werden."
+    "updateFailed": "Die RSS-Quelle konnte nicht aktualisiert werden.",
+    "searchSources": "Quellen durchsuchen",
+    "noMatchingSources": "Keine Quellen passen zu deiner Suche."
   },
   "readiness": {
     "title": "Bereitschaft",

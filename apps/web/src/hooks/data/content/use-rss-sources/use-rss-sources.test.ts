@@ -119,4 +119,42 @@ describe('useRssSources', () => {
       expect(mockFindAll).toHaveBeenCalled();
     });
   });
+
+  it('refresh resolves only after the refetch finishes', async () => {
+    const { result } = renderHook(() => useRssSources(), {
+      wrapper: createQueryWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    let finishFetch: (sources: unknown[]) => void = () => undefined;
+    mockFindAll.mockReset();
+    mockFindAll.mockReturnValue(
+      new Promise((resolve) => {
+        finishFetch = resolve;
+      }),
+    );
+
+    let settled = false;
+    let refreshing: Promise<void> = Promise.resolve();
+    act(() => {
+      refreshing = result.current.refresh().then(() => {
+        settled = true;
+      });
+    });
+
+    await waitFor(() => {
+      expect(mockFindAll).toHaveBeenCalled();
+    });
+    expect(settled).toBe(false);
+
+    await act(async () => {
+      finishFetch([SOURCE]);
+      await refreshing;
+    });
+
+    expect(settled).toBe(true);
+  });
 });
