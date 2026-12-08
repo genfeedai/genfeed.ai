@@ -9,7 +9,6 @@ import {
   buildBetterAuthAdvancedOptions,
   buildBetterAuthDashOptions,
   buildBetterAuthDashPlugin,
-  buildBetterAuthEmailPasswordOptions,
   buildBetterAuthMagicLinkOptions,
   buildBetterAuthOrganizationOptions,
   buildBetterAuthUserDatabaseHooks,
@@ -26,6 +25,7 @@ import type {
   IBetterAuthRateLimitStore,
   ICreateBetterAuthOptions,
 } from './better-auth.types';
+import { buildBetterAuthEmailPasswordOptions } from './better-auth-email-password.util';
 import {
   assertImpersonationTargetHasWorkspace,
   UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE,

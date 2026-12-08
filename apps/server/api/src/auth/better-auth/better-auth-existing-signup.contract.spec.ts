@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { BETTER_AUTH_BASE_PATH } from './better-auth.constants';
 import {
   buildAuthBeforeHook,
-  buildBetterAuthEmailPasswordOptions,
   buildBetterAuthUserDatabaseHooks,
 } from './better-auth.factory';
 import type { ICreateBetterAuthOptions } from './better-auth.types';
+import { buildBetterAuthEmailPasswordOptions } from './better-auth-email-password.util';
 import { betterAuthUserAdditionalFields } from './better-auth-user-fields';
 
 const AUTH_BASE_URL = 'http://localhost:3010';
