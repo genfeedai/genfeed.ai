@@ -116,7 +116,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.goToApiKeys();
 
-      await expect(settingsPage.connectorsPage.getByText('No keys yet')).toBeVisible();
+      await expect(
+        settingsPage.connectorsPage.getByText('No keys yet'),
+      ).toBeVisible();
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
       await expect(
         settingsPage.connectorsPage.getByText('0 of 10 keys', { exact: true }),
@@ -148,7 +150,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await expect(row).toBeVisible();
       await expect(row.getByText('gf_••••x9Lm')).toBeVisible();
       await expect(row.getByText('Never', { exact: true })).toBeVisible();
-      await expect(settingsPage.connectorsPage.getByText('No keys yet')).toHaveCount(0);
+      await expect(
+        settingsPage.connectorsPage.getByText('No keys yet'),
+      ).toHaveCount(0);
     });
 
     test('opens a key in the side panel with Rotate and Revoke', async ({
