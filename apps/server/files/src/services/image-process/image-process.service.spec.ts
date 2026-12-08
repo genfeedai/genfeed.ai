@@ -194,6 +194,51 @@ describe('ImageProcessService', () => {
     expect([pixels[0], pixels[1], pixels[2]]).toEqual([255, 0, 0]);
   });
 
+  it('applies the EXIF orientation before drawing the overlay', async () => {
+    const turned = await sharp({
+      create: {
+        background: { b: 255, g: 255, r: 255 },
+        channels: 3,
+        height: 100,
+        width: 200,
+      },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="200"><rect width="100" height="50" fill="#ff0000"/></svg>';
+
+    const result = await service.process(
+      service.parse({
+        inputBase64: b64(turned),
+        outputs: [
+          {
+            encode: { format: 'raw' },
+            steps: [
+              { op: 'rotate' },
+              { inputBase64: b64(svg), op: 'compositeSvg' },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const [out] = result.outputs;
+    expect(result.metadata.orientation).toBe(6);
+    expect({ height: out.height, width: out.width }).toEqual({
+      height: 200,
+      width: 100,
+    });
+    const pixels = Buffer.from(out.dataBase64, 'base64');
+    const at = (x: number, y: number) => {
+      const offset = (y * out.width + x) * out.channels;
+      return [pixels[offset], pixels[offset + 1], pixels[offset + 2]];
+    };
+    expect(at(10, 10)).toEqual([255, 0, 0]);
+    expect(at(10, 150)).toEqual([255, 255, 255]);
+  });
+
   it('renders an SVG that links another file without reading it', async () => {
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="40"><image xlink:href="/etc/hostname" width="40" height="40"/><rect width="10" height="10" fill="#00ff00"/></svg>';
