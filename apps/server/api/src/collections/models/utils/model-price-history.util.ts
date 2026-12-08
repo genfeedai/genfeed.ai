@@ -4,7 +4,7 @@ import type {
   PublicModelProviderOffer,
   ReviewedProviderRate,
 } from '@genfeedai/contracts/interfaces';
-import type { ModelProviderContract } from '@genfeedai/prisma';
+import type { ModelProviderContract, Prisma } from '@genfeedai/prisma';
 
 export interface OfferModelSnapshot {
   cost: number;
@@ -23,7 +23,7 @@ export interface OfferModelSnapshot {
   provider: string;
   providerContracts: ModelProviderContract[];
   providerCostUsd: number | null;
-  providerInputSchema: unknown;
+  providerInputSchema: Prisma.JsonValue;
   reviewedProviderContractVersion: string | null;
 }
 
@@ -216,7 +216,7 @@ export function buildModelPriceHistory(
     const prices = pricing.rates.map((rate) => rate.unitPriceUsd);
     baseline.push({
       billingUnit: pricing.rates[0]?.unit ?? null,
-      contractVersion: pricing.version,
+      contractVersion: pricing.version ?? null,
       currency: pricing.currency,
       endpoint: source.endpoint,
       eventType: 'VERIFIED',

@@ -84,4 +84,26 @@ describe('renderModelOg', () => {
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
     ]);
   });
+
+  it('renders dark-panel providers with high-contrast paper ink without errors', async () => {
+    const response = await renderModelOg({
+      ...SAMPLE_MODEL,
+      label: 'Seedance 2.5 Director',
+      provider: 'kie',
+      providers: [
+        {
+          ...SAMPLE_MODEL.providers[1],
+          isCheapest: true,
+          provider: 'kie',
+        },
+      ],
+      slug: 'bytedance-seedance-2-5',
+    });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+
+    expect(response.status).toBe(200);
+    expect([...bytes.slice(0, 8)]).toEqual([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+  });
 });

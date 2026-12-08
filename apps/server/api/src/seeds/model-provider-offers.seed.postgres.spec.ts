@@ -132,10 +132,10 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The H3, Wan and Seedance rows are new, and so are the Fliq switch and
-      // its four models; the operator's Kling and Kie switches survive.
+      // The H3, Wan, Seedance, Fliq switch + four Fliq models, and three fal
+      // HappyWan models are new; the operator's Kling and Kie switches survive.
       expect(result).toEqual({
-        written: 9,
+        written: 12,
         state: [
           { isActive: true },
           {

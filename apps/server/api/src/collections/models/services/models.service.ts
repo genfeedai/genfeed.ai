@@ -48,7 +48,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import {
   getRuntimeMarginMultiplier,
-  projectModelLiveCreditPricing,
+  resolveLiveModelCreditPricing,
 } from '@genfeedai/pricing';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
@@ -433,7 +433,7 @@ export class ModelsService extends BaseService<
       sources,
       normalizedObservations,
     );
-    const liveCredits = projectModelLiveCreditPricing(model);
+    const liveCredits = resolveLiveModelCreditPricing(model);
 
     return {
       aspectRatios: model.aspectRatios,

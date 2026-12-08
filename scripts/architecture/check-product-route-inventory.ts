@@ -226,6 +226,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/locales/:locale/pricing',
     '/mcp/:channel',
     '/models',
+    '/models/:slug',
     '/muse',
     '/muse/:channel',
     '/openclaw',

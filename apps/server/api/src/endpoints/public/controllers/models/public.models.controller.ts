@@ -82,7 +82,7 @@ export class PublicModelsController {
    */
   @Get(':slug')
   @Cache({
-    keyGenerator: (req) => `public:models:detail:${req.params.slug}`,
+    keyGenerator: (req) => `public:models:detail:${req.params?.slug ?? ''}`,
     tags: ['models', 'public'],
     ttl: 300,
   })
