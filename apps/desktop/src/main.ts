@@ -82,6 +82,7 @@ import {
 } from './main/session.service';
 import { DesktopShortcutsService } from './main/shortcuts.service';
 import { DesktopStoreService } from './main/store.service';
+import { StudioDelegationRunnerService } from './main/studio-delegation-runner.service';
 import { DesktopTelemetryService } from './main/telemetry.service';
 import { DesktopTerminalService } from './main/terminal.service';
 import { DesktopTrayService } from './main/tray.service';
@@ -123,6 +124,7 @@ const terminalService = new DesktopTerminalService(() => {
 let isLocalTerminalApproved = false;
 let localControlPlaneServer: LocalControlPlaneServer | null = null;
 let cliAgentRuntimeService: DesktopCliAgentRuntimeService | null = null;
+let studioDelegationRunner: StudioDelegationRunnerService | null = null;
 let workspaceAgentApprovals: DesktopWorkspaceAgentApprovalService | null = null;
 let serverService: DesktopServerService;
 let workspaceService: DesktopWorkspaceService;
@@ -1545,6 +1547,8 @@ const switchDesktopServer = async (
       },
     );
     logService?.info(`switching desktop server to ${profile.id}`);
+    studioDelegationRunner?.dispose();
+    studioDelegationRunner = null;
     cliAgentRuntimeService?.dispose();
     await localControlPlaneServer?.stop();
     localControlPlaneServer = null;
@@ -1573,6 +1577,8 @@ app.on('before-quit', (event) => {
         updaterInitTimer = null;
       }
       updaterService?.dispose();
+      studioDelegationRunner?.dispose();
+      studioDelegationRunner = null;
       cliAgentRuntimeService?.dispose();
       await localControlPlaneServer?.stop();
       localControlPlaneServer = null;
@@ -1713,6 +1719,11 @@ void app
           log: (level, message) => logService?.write(level, message),
           protectedDirs: [app.getPath('userData')],
           workDir: path.join(app.getPath('userData'), 'cli-agent'),
+        });
+        studioDelegationRunner = new StudioDelegationRunnerService({
+          cliAgentRuntime: cliAgentRuntimeService,
+          localControlPlane: localControlPlaneServer,
+          log: (level, message) => logService?.write(level, message),
         });
         runtimeContextCache = null;
         getRuntimeContext();

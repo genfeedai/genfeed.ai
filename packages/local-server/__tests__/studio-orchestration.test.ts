@@ -221,7 +221,21 @@ describe('LocalControlPlaneServer Phases 2-4 (Capabilities, Studio MCP, Decision
     const decisionId =
       decisionPayload.result.structuredContent.decision.decisionId;
 
-    // 4. Remote companion pairing & scoped decision approval (cannot fork/operate!).
+    // 4. Built-in mobile Remote Companion page is served with strict headers.
+    const companionRes = await fetch(`${address.baseUrl}/companion`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    expect(companionRes.status).toBe(200);
+    expect(companionRes.headers.get('content-type')).toContain('text/html');
+    expect(companionRes.headers.get('x-frame-options')).toBe('DENY');
+    expect(companionRes.headers.get('content-security-policy')).toContain(
+      "frame-ancestors 'none'",
+    );
+    const companionHtml = await companionRes.text();
+    expect(companionHtml).toContain('Genfeed Studio Companion');
+    expect(companionHtml).toContain('/v1/remote/exchange');
+
+    // 5. Remote companion pairing & scoped decision approval (cannot fork/operate!).
     const pairingRes = await fetch(`${address.baseUrl}/v1/remote/pairings`, {
       body: JSON.stringify({ scopes: ['studio:decide'] }),
       headers: {
