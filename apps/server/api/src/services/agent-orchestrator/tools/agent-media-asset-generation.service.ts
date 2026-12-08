@@ -31,6 +31,7 @@ import {
   readUsableCdnAssetUrl,
   toMediaResponseRecord,
 } from '@api/services/agent-orchestrator/tools/agent-media-generation-response-readers';
+import { pickStructuredPromptDtoFields } from '@api/services/agent-orchestrator/tools/agent-media-structured-prompt.util';
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { ContentQualityScorerService } from '@api/services/content-quality/content-quality-scorer.service';
@@ -284,6 +285,7 @@ export class AgentMediaAssetGenerationService {
         ? { requestedSkillSlugs: input.params.requestedSkillSlugs }
         : {}),
       ...pickMediaGenerationOverrides(input.params),
+      ...pickStructuredPromptDtoFields('image', input.params),
       ...(requestedOutputs ? { outputs: requestedOutputs } : {}),
       ...(input.ctx.brandId ? { brandId: input.ctx.brandId } : {}),
       ...(input.ctx.runId ? { workflowExecutionId: input.ctx.runId } : {}),
@@ -545,6 +547,7 @@ export class AgentMediaAssetGenerationService {
       imageUrl,
       isDraft: params.isDraft === true,
       model: requestedModel,
+      params,
       prompt,
       requestedSkillSlugs: params.requestedSkillSlugs,
       resolution:
@@ -553,7 +556,6 @@ export class AgentMediaAssetGenerationService {
     });
     const promptPreview = rawPrompt.substring(0, 80);
     let response: Record<string, unknown>;
-    Object.assign(body, pickMediaGenerationOverrides(params));
     try {
       response = toMediaResponseRecord(
         await this.generationGateway.generateVideo({
@@ -655,13 +657,15 @@ export class AgentMediaAssetGenerationService {
           duration: (params.duration as number) || 10,
           text: params.text as string,
           waitForCompletion: true,
+          ...pickMediaGenerationOverrides(params),
+          ...pickStructuredPromptDtoFields('music', params),
           ...(ctx.runId ? { workflowExecutionId: ctx.runId } : {}),
           ...(ctx.strategyId ? { agentStrategyId: ctx.strategyId } : {}),
         },
         principal: this.toPrincipal(ctx),
       }),
     );
-    return this.buildSimpleAssetResult({
+    const result = this.buildSimpleAssetResult({
       billingDelegated: true,
       description: `Music generated from: "${(params.text as string).substring(0, 80)}"`,
       endpoint: 'music',
@@ -669,6 +673,13 @@ export class AgentMediaAssetGenerationService {
       response,
       title: 'Music generated',
     });
+    return {
+      ...result,
+      data: {
+        ...(result.data ?? {}),
+        ...readMediaGenerationHarnessFields(response),
+      },
+    };
   }
 
   async generateVoice(
@@ -686,6 +697,8 @@ export class AgentMediaAssetGenerationService {
           text: params.text as string,
           voiceId: params.voiceId as string,
           waitForCompletion: false,
+          ...pickMediaGenerationOverrides(params),
+          ...pickStructuredPromptDtoFields('voice', params),
           ...(ctx.sourceActionId ? { sourceActionId: ctx.sourceActionId } : {}),
         },
         principal: this.toPrincipal(ctx),
@@ -699,7 +712,10 @@ export class AgentMediaAssetGenerationService {
     const status = cdnUrl ? Status.GENERATED : Status.PROCESSING;
     return {
       creditsUsed: 0,
-      data: id ? buildMediaAssetData(id, status, cdnUrl) : { status },
+      data: {
+        ...(id ? buildMediaAssetData(id, status, cdnUrl) : { status }),
+        ...readMediaGenerationHarnessFields(response),
+      },
       isBillingDelegated: true,
       nextActions: id
         ? [
@@ -790,6 +806,7 @@ export class AgentMediaAssetGenerationService {
     /** The cheap first pass; flagged so retry accounting can tell it from the full render. */
     isDraft?: boolean;
     model?: string;
+    params: Record<string, unknown>;
     prompt: string;
     requestedSkillSlugs?: unknown;
     resolution?: string;
@@ -802,6 +819,8 @@ export class AgentMediaAssetGenerationService {
       text: params.prompt,
       waitForCompletion: false,
       width: params.dimensions.width,
+      ...pickMediaGenerationOverrides(params.params),
+      ...pickStructuredPromptDtoFields('video', params.params),
       ...(params.ctx.brandId ? { brandId: params.ctx.brandId } : {}),
       ...(params.ctx.runId ? { workflowExecutionId: params.ctx.runId } : {}),
       ...(params.ctx.sourceActionId

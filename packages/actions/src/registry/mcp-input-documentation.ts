@@ -126,12 +126,12 @@ const PARAMETER_DOCUMENTATION = new Map([
     'Voice catalog/clone ID; omit if unknown.',
   ],
   [
-    'Image or video only. Override saved prompt enhancement for this generation. False preserves the prompt text exactly.',
-    'Image/video enhancement override; false preserves exact prompt text.',
+    'Image, video, music or voice only. Override saved prompt enhancement for this generation. False preserves the prompt text and explicit structuredPrompt slots without LLM rewriting.',
+    'Image/video/music/voice enhancement override; false preserves prompt text and explicit slots.',
   ],
   [
-    "Image or video only. Pass 'raw' only after the user explicitly chose to generate without brand: the prompt goes to the provider exactly as typed and no brand identity applies. Never set it on your own after a brand enhancement failure.",
-    'Image/video: raw sends exact prompt without brand identity. Only after explicit user choice; never as fallback after brand enhancement failure.',
+    "Image, video, music or voice only. Pass 'raw' only after the user explicitly chose to generate without brand: no brand identity applies. Never set it on your own after a brand enhancement failure.",
+    'Image/video/music/voice: raw sends without brand identity. Only after explicit user choice; never as fallback after brand enhancement failure.',
   ],
   [
     'Image or video only. Explicit skill selections for this generation; additive to brand guidance.',
