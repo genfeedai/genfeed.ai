@@ -100,7 +100,8 @@
     "delete": "Delete",
     "brands": "Brands",
     "addBrand": "Add Brand",
-    "noBrandsYet": "No brands yet"
+    "noBrandsYet": "No brands yet",
+    "noMatchingBrands": "No brands match your search."
   },
   "scenes": {
     "label": "Label",

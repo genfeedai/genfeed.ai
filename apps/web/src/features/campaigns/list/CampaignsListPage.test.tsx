@@ -21,10 +21,13 @@ const mockCampaigns = [
   },
 ];
 
+const mockRefetch = vi.hoisted(() => vi.fn());
 const mockUseCampaigns = vi.fn(
   (_options?: { search?: string; sort?: string }) => ({
     campaigns: mockCampaigns,
+    isFetching: false,
     isLoading: false,
+    refetch: mockRefetch,
     totalPages: 1,
   }),
 );
@@ -75,16 +78,19 @@ vi.mock('@ui/layout/container/Container', () => ({
     children,
     label,
     leading,
+    refresh,
     right,
   }: {
     children: ReactNode;
     label: string;
     leading?: ReactNode;
+    refresh?: ReactNode;
     right?: ReactNode;
   }) => (
     <section>
       <h1>{label}</h1>
       {leading}
+      {refresh}
       {right}
       {children}
     </section>
@@ -164,16 +170,18 @@ vi.mock('@ui/primitives/button', () => ({
   Button: ({
     children,
     asChild,
+    ariaLabel,
     onClick,
   }: {
     asChild?: boolean;
+    ariaLabel?: string;
     onClick?: () => void;
     children?: ReactNode;
   }) =>
     asChild ? (
       children
     ) : (
-      <button type="button" onClick={onClick}>
+      <button aria-label={ariaLabel} type="button" onClick={onClick}>
         {children}
       </button>
     ),
@@ -184,11 +192,22 @@ describe('CampaignsListPage', () => {
     mockReplace.mockReset();
     mockSearchParams.current = '';
     mockPageScope.current = 'brand';
+    mockRefetch.mockReset();
     mockUseCampaigns.mockReturnValue({
       campaigns: mockCampaigns,
+      isFetching: false,
       isLoading: false,
+      refetch: mockRefetch,
       totalPages: 1,
     });
+  });
+
+  it('reloads the campaigns from the Refresh button', () => {
+    render(<CampaignsListPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 
   it('lists campaigns and opens creation in a modal', () => {
@@ -230,7 +249,9 @@ describe('CampaignsListPage', () => {
   it('clamps pagination to the last page', () => {
     mockUseCampaigns.mockReturnValue({
       campaigns: mockCampaigns,
+      isFetching: false,
       isLoading: false,
+      refetch: mockRefetch,
       totalPages: 3,
     });
     render(<CampaignsListPage />);
@@ -280,7 +301,9 @@ describe('CampaignsListPage', () => {
     mockSearchParams.current = 'q=zzz';
     mockUseCampaigns.mockReturnValue({
       campaigns: [],
+      isFetching: false,
       isLoading: false,
+      refetch: mockRefetch,
       totalPages: 1,
     });
     render(<CampaignsListPage />);

@@ -57,6 +57,7 @@ export function useCampaigns(options: UseCampaignsOptions = {}) {
 
   const {
     data = EMPTY_PAGE,
+    isFetching,
     isLoading,
     isError,
     refetch,
@@ -86,6 +87,7 @@ export function useCampaigns(options: UseCampaignsOptions = {}) {
     campaigns: data.items,
     isError,
     isLoading,
+    isFetching,
     page: data.page,
     refetch,
     total: data.total,
