@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "compilerVersion": "legacy-v1-char-caps",
   "sourceRepository": "https://github.com/genfeedai/skills",
-  "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
-  "sourceCommittedAt": "2026-11-26T14:24:06.000Z",
+  "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
+  "sourceCommittedAt": "2026-12-04T12:48:08.000Z",
   "sourceSkillPaths": [
     "ads/ad-copy-creator",
     "ads/ad-pack-assembly",
@@ -99,7 +99,7 @@
     {
       "slug": "ad-copy-creator",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "ads/ad-copy-creator",
       "declaredVersion": "1.0.0",
@@ -110,21 +110,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "a72c297ec532cde22548f87277fc69bb94d4e6f00c0a0df46aa27647b2ac39d2"
+          "sha256": "966cf30f4953c310b87cfeec993d6afd4b0a9263089a48ffcf3e91c128d0db20"
         },
         {
           "path": "metadata.json",
-          "sha256": "c04ab910dafc1251bca7f5cb8487235f2765e46153f43d7a61f0e716f3fbf0a7"
+          "sha256": "d5f3686be726135c9576d3b6681f0ae229d13331db03ecc059b75c1377872b34"
         }
       ],
-      "packageHash": "5664bdb2913a7a3c1a113e071fa6df8cd320ad0934c83528bc2e6b86f6f0438d",
+      "packageHash": "aa0cf151f6cdfb17f64566da51d93d0a018b56bc36234222c3f969ee2104163f",
       "instructionsHash": "7f51ab7a09308ebda76d96694bf709f1a864dd389a8573b8754b27a8221e51a2",
       "excludedReferences": []
     },
     {
       "slug": "ad-performance-analyzer",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "ads/ad-performance-analyzer",
       "declaredVersion": "1.0.0",
@@ -135,21 +135,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "72c1a197e24f24b85d474bfa01b583c78f59576602249fa8949ced0bde9bec6d"
+          "sha256": "00827ef395cd223114cd2b56ec39fb449de1faf65c8b35a6c9dcd479d3ac041f"
         },
         {
           "path": "metadata.json",
-          "sha256": "319f4f084b42cf01b1c60a2b708c057f6bd589fbde740ff6400590b2f52a2957"
+          "sha256": "123cdbc41c780e6f4ef528bee583a10d252464edc5eac8669d612ecd9a9da4f3"
         }
       ],
-      "packageHash": "67184b9a8ca0df91915124c571db96a6d9c01a6d3e8eb50054887c29bdca52f0",
+      "packageHash": "1601470b686c7ae2752ae61479313f34c584be85f578e2780f2345067e416522",
       "instructionsHash": "b18412a83233463636deafe91d78d97e2712af36e6673bfd40914c0b6579a04f",
       "excludedReferences": []
     },
     {
       "slug": "blog-content-creator",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "writing/blog-content-creator",
       "declaredVersion": "1.1.0",
@@ -160,14 +160,14 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "acff166e6193b696d58b923b4ed8d2785b90962681d14672dee11fc5fea7c332"
+          "sha256": "0bff721a91156b2374c8e5962bab6361fd31b181d3ae7ef537e28b92a0fd1a21"
         },
         {
           "path": "metadata.json",
-          "sha256": "380d8208e0ff2503cef770a528ad908ed74e63f79eee13db8b2b4944c7e40217"
+          "sha256": "510032efeb93e57e774374464f31e4582aba54fbe5cea6d1ff8b78fc09210fc9"
         }
       ],
-      "packageHash": "767d153c651f1a80f71eb5ca3088114e923111a29eda7848a884431fe58b8060",
+      "packageHash": "f264c73a02229e4f0d699ac9696d73d41d81dcb689ba6e690bbb6745f8fcad41",
       "instructionsHash": "03482395bef6973cacf4e5f07d9e231d8ee9ea9c841c80f4b99fdc7f5120c4e7",
       "excludedReferences": []
     },
@@ -199,7 +199,7 @@
     {
       "slug": "brand-os-architect",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "gtm/brand-os-architect",
       "declaredVersion": "1.0.0",
@@ -210,25 +210,25 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "281690cd3e59ebea007d1d32b470ec5817492afd8159d21ccd6a686f3ea9e397"
+          "sha256": "74e829760b38e12723ddd93ca50da2f1303a662ece5bbfa1078a78f5c0f4909e"
         },
         {
           "path": "metadata.json",
-          "sha256": "3a7c64ecbd934f0695d840c80cf6c499caa79677eb1c0b030d8ddf9efe33aced"
+          "sha256": "e2319bd5fe95d5d241ef9bf16274d399e455cecce1a4967e4200267098662a51"
         },
         {
           "path": "references/source-pack.md",
           "sha256": "5d40e56da192a5d1c77c3a945d735928cd0633fa74739d1fc9f0db2d4a7ce6a8"
         }
       ],
-      "packageHash": "9b043f91208d697773cff1a0697e71a557c300bf2009c3ea6760a5184ef3eb7e",
+      "packageHash": "d9d9b1f50de83206ba2dc37d0089a6c1331beb28705befeffda2ecce30946160",
       "instructionsHash": "1a343621bda6ae48477d79aa1746c7eec14502d380ff28ad2a86e9197a5dd3bf",
       "excludedReferences": []
     },
     {
       "slug": "cinematic-prompting",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "media/cinematic-prompting",
       "declaredVersion": "1.1.1",
@@ -239,14 +239,14 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "9eafe5914ae1bee65adb6bbea600ac68eebb702a2f1e8e89ec7dceeb24b472cf"
+          "sha256": "43d3a4221aa7d9bbdcb17304ae2a24a4ed1fafd55ea00067facad9844e1ef23f"
         },
         {
           "path": "metadata.json",
-          "sha256": "365c6266d86d465b9c9ff0e8de7238313bfa0e357cce47d0977662ac8076f41a"
+          "sha256": "8e06fb1dd981889bbcf7f24efd6509f6d15202d84acb8c505b96433a8cea47ca"
         }
       ],
-      "packageHash": "8001b469836980638b2060fba55ed6c236a69024a03d8c5dc3be690fcc8da7b3",
+      "packageHash": "b8beeb2a5288a12fd5a0b32bac03bfa2e414f35cdf2a2a86cfa8b7ace8259485",
       "instructionsHash": "3ff2199975cfc9e5a24f0fa2608b83e7442ca36cbea677cabcda12b1fbc25871",
       "excludedReferences": []
     },
@@ -278,7 +278,7 @@
     {
       "slug": "competitor-analyzer",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "content/competitor-analyzer",
       "declaredVersion": "1.0.0",
@@ -289,21 +289,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "9d62388c1c74002f84c83e2f2ff9df110aca9cf3e440caab952108696cfd6691"
+          "sha256": "a64fd40bdcd7b5123580916ba15448a05f19eabd83881f360a49c99bbcade979"
         },
         {
           "path": "metadata.json",
-          "sha256": "7c1de9426c7a2b86449022da8d0083e80c267d4e5d6fe447d003055774a06404"
+          "sha256": "18ab2a03003667b49ee91835e22038c46b1ce257c7cbb88ab7548f9a461c8f94"
         }
       ],
-      "packageHash": "811d831ccb95d6ecef4d1d5dead6c47bcb1a901622c383af7c9a8f6f22699101",
+      "packageHash": "267f9e4e33f925d8a37e5a7c5143cf05319aad015305cdb51ce55d24f0146635",
       "instructionsHash": "da4e7082d4a0c589b90306f482ec47ce52da3e024f6f4cdb466a940b734bd357",
       "excludedReferences": []
     },
     {
       "slug": "content-atomizer",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "content/content-atomizer",
       "declaredVersion": "1.0.0",
@@ -314,21 +314,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "39f7e7ce193904314d0188adc6537379aed4141a0d46af2a05aec1226a6296af"
+          "sha256": "1cb2d7cbaa3bbd39935d96e470ef5aefdb8a5e9a92246769a31f3efe15526175"
         },
         {
           "path": "metadata.json",
-          "sha256": "931506fb9bdad7bef58aed8a3f5e96395271f265416f9194f8db09ef657be887"
+          "sha256": "6364265339a6ee057bf1ab06e4d4a00f46bb6fc20536ecb0c5ba9f72f67417e4"
         }
       ],
-      "packageHash": "8d0bca07db16c3558a1dfd4788e55bd70dd87f6cf9712e71f7fe173764168381",
+      "packageHash": "0f1a627374e5a41f45ef60485b26b556a90c7865b5fdea5378a7afdbfdf064c8",
       "instructionsHash": "adadcbce84580b7c12a045e61cb1b984ff15ef755d2ca7fee2df01ecda9d981b",
       "excludedReferences": []
     },
     {
       "slug": "content-geo-optimizer",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "content/content-geo-optimizer",
       "declaredVersion": "1.0.0",
@@ -339,21 +339,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "377e34dce0e7ef6876a0d0d29827a353c9b1d4ce9169a2ffbaedd68eee474000"
+          "sha256": "c3a55fdf15816bd2e94b81d1be246880ca6594daee3c9cfe8a20d5cb422c6808"
         },
         {
           "path": "metadata.json",
-          "sha256": "a557379664218ac9ead33c9e9c6c5c1e65d8565d07a359664618c98eed150434"
+          "sha256": "59a77a93900536b9c51401dc4750766413d531d81a3f6687275800a9d046c593"
         }
       ],
-      "packageHash": "262026bafbc317f54877ded9785b99f8b8bc329f34e9ec976a3dc6dd5ede4eb5",
+      "packageHash": "fc1992e8ba67682f67b70fd2a0a7e122f0859fc315ddd7e80d5a63ff6af823c6",
       "instructionsHash": "f6a75bda24370eae6619312c6175690771cbd5dbc86e5f43dcb112fa84a94c2f",
       "excludedReferences": []
     },
     {
       "slug": "content-reviewer",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "content/content-reviewer",
       "declaredVersion": "1.1.0",
@@ -364,21 +364,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "4e9a906718b5b1c202bdd12392c3299fe01a5af75e47061d205ac7bec9681dc9"
+          "sha256": "54e9d291346b585bb80ccf8756a9a47a8b15329c3aa44d73fa2f6a48a205a8a8"
         },
         {
           "path": "metadata.json",
-          "sha256": "a3da1cff33a2b8c9fcc4a12824682ca31e55ee2533e39285de668687ad5f3cdb"
+          "sha256": "f9b75d56281dc478a1911646d1c3752d1d09d70898eda4b15bfa74cefd84ab3a"
         }
       ],
-      "packageHash": "3ba13cd80fee936038adbdd0df532cacffed68531ab2fc9218d2a85a0efafda3",
+      "packageHash": "f4c0603218ae1e973eae6f258f7b4b2f5dc741289d277453e08294e86bc46492",
       "instructionsHash": "982669404ce2341bb2e09c52ae1349ac2eac81b36f29aef3a2eca8b0a71728e1",
       "excludedReferences": []
     },
     {
       "slug": "content-seo-optimizer",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "content/content-seo-optimizer",
       "declaredVersion": "1.1.0",
@@ -389,21 +389,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "3f284cd88316596e652bc51618bd5328966f850cecfa8fd73ed8fc50fe8c03bb"
+          "sha256": "ef83dccfee1957ba953fc1a3eeca4b86bc3418bc6a971bd5a058ad558be300c3"
         },
         {
           "path": "metadata.json",
-          "sha256": "c86c716a829d52b460d97bb404c8d4e6b7d20443351fe4a289197dc88f3a71b9"
+          "sha256": "84bf9da04549c57d9b083346806953e34523de122ac8ac5388213d2f44e08c4e"
         }
       ],
-      "packageHash": "ad35aaa743991e9556f7a73e0e5970c4613cff3f41939bb646ca28245ab824b7",
+      "packageHash": "4c9e88cbe3372ed1d63f919530905da816937c373aed2037469604f16d5144d4",
       "instructionsHash": "60c91135c965b7bd2d5a3ec0a1caf7ff5f483fe4cab49bc2cfcd373cb7df45aa",
       "excludedReferences": []
     },
     {
       "slug": "content-strategist",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "content/content-strategist",
       "declaredVersion": "1.0.0",
@@ -414,21 +414,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "e665ac958b609b9c308ba45f5544aec68528e2fea938f5f4fd0f5125adfc1391"
+          "sha256": "dcfc177502208f1df43c46569595fd78d4c91e6d507337392b029c1ea3d9afb1"
         },
         {
           "path": "metadata.json",
-          "sha256": "8df3c018890273ba91c1dbdba7d9c00341c1ed393afa5913142cff55d576e20d"
+          "sha256": "63c1b43f7b39d0e7277f0d226ad4e91a369efe37ca0bc62add4d32fdc643750b"
         }
       ],
-      "packageHash": "db0528550d84b0161c89bb19c6c1a28ed013584fb6ced3dd3b0510c31d1aae04",
+      "packageHash": "1169529c3952723e1fed47414bb44800398132b894d4a69d631f673654a02afc",
       "instructionsHash": "5cb601cf8dfa7631d763212324e0eb55ec398cf764461cfabe7e165d1f93ca6e",
       "excludedReferences": []
     },
     {
       "slug": "genfeed-brand-os",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "loop/genfeed-brand-os",
       "declaredVersion": "0.1.0",
@@ -439,11 +439,11 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "6c3964362b7db3ec55100fdcc2955424801312f66aba0dd63a98759eacfc2117"
+          "sha256": "6a47473f0a10a8693040f0811d8d7c0b3ff445283d90afffa4b4a0687cea7333"
         },
         {
           "path": "metadata.json",
-          "sha256": "17a99f87744a976952e99cddb0fbeb2b458f7c3b555726abfe7273f51693a276"
+          "sha256": "40903317a4b526da3f1ce1ed4ca6ec3b395834814d557ee0da64215ac87a2e13"
         },
         {
           "path": "references/brand-os.md",
@@ -454,7 +454,7 @@
           "sha256": "517f4441ce59fcece5b04ec70ce88e200c9b538c3447ff6a729e4936e7c35dfb"
         }
       ],
-      "packageHash": "5adfc2aa13bd8ecc73cffefdbb9de3163d7b042e0e70fd88f7fa02ec18b7761a",
+      "packageHash": "6e77298c379fdb4e7a21beeeea3af3ad1cd520e0452c328effc6820428a10dc8",
       "instructionsHash": "ef7441119af90baec4188674b04d003f940224d8c90858cefb165296717b504c",
       "excludedReferences": [
         {
@@ -466,7 +466,7 @@
     {
       "slug": "image-prompt-engineer",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "media/image-prompt-engineer",
       "declaredVersion": "1.0.0",
@@ -477,21 +477,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "203215eafdc73e3f09d9451e279a0a2826701f419a03455b24e50dae52a81b68"
+          "sha256": "5d1d3f5abe281481eeb5a6151ef21364a3fe9d20ca0cdc035f29e1a76f0f105f"
         },
         {
           "path": "metadata.json",
-          "sha256": "b5f1b6897b66f989eebf8f0e482a8a44e533081473a51323009737a4e393b6df"
+          "sha256": "7d670417005fc11040cfd93e5287798218d39fd2cf70deb8e54cf2b5ae8d8c1b"
         }
       ],
-      "packageHash": "64ffc7ee179480d4ea8fb3e66fa23bd0d01ba9dd9bce750f66460a9edc9a1955",
+      "packageHash": "9eca4e148c1e22fe5546c17dffc8bb904a17cf0b4fe2b22a39d73e9221d446f4",
       "instructionsHash": "b86d729700aad846f5d10b7ceae7a992ac6a1cab70aa04bad9e88e3901fc96ad",
       "excludedReferences": []
     },
     {
       "slug": "instagram-carousel",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "instagram/instagram-carousel",
       "declaredVersion": "1.0.0",
@@ -502,21 +502,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "0b5761f15b1ecc20216b1a1e333c729d32a965e7bc94e8aec94d9efcd4e5efaf"
+          "sha256": "692164550965b24a25fe916aa294f28e9891c4ae3098eb166365d9b355c1f17b"
         },
         {
           "path": "metadata.json",
-          "sha256": "782b9bfd3a7aad0ba8459ba1599952ab059e90b05239a023c31e8a21437d0380"
+          "sha256": "438cf46f621c926e77ddeea0f13a17d518717798c21736254d581dc2cc2cc388"
         }
       ],
-      "packageHash": "2c88379d2508d990933c2632b09a7f2034d1001ff2ccca81223104488a29ea5b",
+      "packageHash": "6263d843c7167fd1219a92eb9269ea21600f6ae5313d88b89b12754b2cd27ce4",
       "instructionsHash": "22b511a88c7c26dc16a13e70183051c5330738ec4ab7229f1395954b86f49c0b",
       "excludedReferences": []
     },
     {
       "slug": "instagram-post",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "instagram/instagram-post",
       "declaredVersion": "1.0.0",
@@ -527,25 +527,25 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "12c1a5e77eabb0e7b4afdb6161a05c50618cbf1da7f65016d2b89c0bc7786385"
+          "sha256": "12606278da1f147e1635e931a1597ee8a221a43a278154e161ced800cd30e0cd"
         },
         {
           "path": "metadata.json",
-          "sha256": "e543dfbecb24eebac24641d01ec5f8d11a54462c2948e002a973d54363cda761"
+          "sha256": "a486a6d580943c87f6f9c0843a5ec959be371ff71ed204aaf570f49e7a926df5"
         },
         {
           "path": "references/official-evidence.md",
-          "sha256": "8ac24aef461d1d03f35a01bce702b559ad726bb08b0c27a9d12d31e1947821c9"
+          "sha256": "8c0ead7023b646b30146d82ab9bf7e6e502f072433363ad301b990581a6f1d32"
         }
       ],
-      "packageHash": "f2298b498a6e1c2b0c161f8eaf32393cc40ae220018aa2b812583358cd90504f",
-      "instructionsHash": "fcb08cf2864f79d9a1ddf9526aaca3f7406a510ff2c7b6d2b7e6ee8858ccf319",
+      "packageHash": "7ea8512f0286ae77e3c4e4dfc38118b1edb039f37374efd890e759de6f7b1010",
+      "instructionsHash": "efbd7feb50801a3237cf988069aa2b3f8f60ca04c6c826eb4b0f41ba3ed12612",
       "excludedReferences": []
     },
     {
       "slug": "instagram-reel",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "instagram/instagram-reel",
       "declaredVersion": "1.0.0",
@@ -556,21 +556,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "e5167bfb0ee8c93120bf166980f5b2d60922625622e853303d0b2b5605b41014"
+          "sha256": "0b659ce326596eca8a9813f1e35fb082d614ba5299e99ef95cd97558a2357c51"
         },
         {
           "path": "metadata.json",
-          "sha256": "05295c7aa8f5c1cfce3d3e5093e3f27ad4ddbcefb6ae6527c2c1d30b28ead130"
+          "sha256": "b3a64a65af50459bdb84fe70bdb3f851717df43a1f86f799cf78a61e949a6fed"
         }
       ],
-      "packageHash": "f3e134d69e9d54a9ddac0037a167c33b146706943569348b0a2997a1979b8c60",
+      "packageHash": "647fae014f12f28721f5d6ff1c3748b4fbd160008dece9b7059747e91461950b",
       "instructionsHash": "2e5c10be7828ed8de9f0ea02eb2b85949fcc90f63878438e1c38e6f243a04bd1",
       "excludedReferences": []
     },
     {
       "slug": "instagram-story",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "instagram/instagram-story",
       "declaredVersion": "1.0.0",
@@ -581,21 +581,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "3fb0eabc1905a5e9f3a44705711b5370c4c5290cf530d93667b9c4196ccc1e7c"
+          "sha256": "939a9cc6f6b836c1b574b7641378fef55abf6329ab517eaa00df864e992b86ea"
         },
         {
           "path": "metadata.json",
-          "sha256": "bf352c34f65714479b9709c9c18aae1afe77e77e10cd83b835888fb51d54b7a3"
+          "sha256": "3cf94b9285fa2a313869f5dcad2f9a0d64f26b3d7876d254f392fe04bce8bdbd"
         }
       ],
-      "packageHash": "fe8e0893b1344ae46ec141334ccf737cddd72b260d23f77ddda800bc44b7a202",
+      "packageHash": "d1974902839e38e28fd7a6a0c50e2c67c8980899acadd45480093149ed3a5d2f",
       "instructionsHash": "c2d05b507ed25af5deb0066f79c927e10b69fd8ab5df2f0e0f1e5823a40016c4",
       "excludedReferences": []
     },
     {
       "slug": "instagram-warmup",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "instagram/instagram-warmup",
       "declaredVersion": "1.0.0",
@@ -606,21 +606,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "07556ed8c0643b3574e46023dcf39e44a8827f378bd85fbc69d586ac384c85b0"
+          "sha256": "060d57231952d4bda6663fed43385ce5929fa0a8bebb74b183178a2d4bedd3ec"
         },
         {
           "path": "metadata.json",
-          "sha256": "6e1d23ebac2d4dcfc0eadfae210fca924ce6340600eb7abc49741a89bb23f9da"
+          "sha256": "b4a94b969c1180b989f428c2d65f761e89477b0e30bbfb6fc4f23eccf6fba70a"
         }
       ],
-      "packageHash": "af8bfb2f6a987743277403865549e154392ecedcca48acac748bca26c8217719",
+      "packageHash": "e9d7850d4bc7ee88348aadc856afc05c3aa28eb0fb9e27ad80b66aa10acf083b",
       "instructionsHash": "7c06cf93781cc24dffc6997c3b91366597a7afb35f2eb6b2b2fc0dc19587f75f",
       "excludedReferences": []
     },
     {
       "slug": "launch-copy-creator",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "writing/launch-copy-creator",
       "declaredVersion": "1.0.0",
@@ -631,21 +631,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "ac9df2ba7d400d0bf0aebaa5a6d18b9be559aaa373fe1058d78f2ee4ec05b3d1"
+          "sha256": "f9b5e85191966416a525d321770053bd0fda0f0000cf31572eb894415afed5a7"
         },
         {
           "path": "metadata.json",
-          "sha256": "c7e20875eb8dcc8af909a03629fdba026eca5f6c85ebcca8b92f7024a559e8cf"
+          "sha256": "8014446ff480952612c0ac98f22816ce2968ecdf54669bc072f9fbda3445874b"
         }
       ],
-      "packageHash": "e9da9df242e4861b37da3544f820b929f39fc98b25740178c784499380c52e6d",
+      "packageHash": "fdbbd1e2133f71980f6902fe8c23512fb6e9a436f2f751c62fcf52cec258c3aa",
       "instructionsHash": "1fa58b677a466c34299df2c325b645bda52f48d994829c8ae618d66681cfa21b",
       "excludedReferences": []
     },
     {
       "slug": "linkedin-article",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "linkedin/linkedin-article",
       "declaredVersion": "1.0.0",
@@ -656,21 +656,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "da8f764542f4bc819bb2daea27b382a60e6cf03d22f8ea9da41dedf9216b2732"
+          "sha256": "57d186007c310c7e704ed37bfe36bb10587bb414cf79b0d94917cfefefa21227"
         },
         {
           "path": "metadata.json",
-          "sha256": "b8013120c795ad498356e8c68a03e39c371b80cb09322cc7e933cc05c91401a8"
+          "sha256": "44894017b804c2f488c127c1a27ec8503ac0f8ac412b977ab625a48672b55955"
         }
       ],
-      "packageHash": "c248c9bdbd3a3fa7013a692d31844c5a2c8c6cafa75c1dc2d88938e69cc3fa70",
+      "packageHash": "1233045a1ba16b5f0ba0289b118004cdb5dc528bcae5f9af1b02628a58056514",
       "instructionsHash": "d5bd3ba97dfa0723e83d88d07dae5af981cda084eb50d623a39cfe8b44639c26",
       "excludedReferences": []
     },
     {
       "slug": "linkedin-carousel",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "linkedin/linkedin-carousel",
       "declaredVersion": "1.0.0",
@@ -681,21 +681,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "bb883b43ed15e580836a43a1710ad60dc8f67a6b562d26d0755b4deab3c38e17"
+          "sha256": "dea8c2d3c5a595c8ca75bdb43cc6a8ae0c5998362e3e3adabc0aa5e5249f3dd4"
         },
         {
           "path": "metadata.json",
-          "sha256": "7000a797cacb3160694c13b94ef1ee8f1b8ef64cd2cea8e18546453d1af85196"
+          "sha256": "540f40f3f98b131245cc8cbe282a76f10029c84627fc5980c67c3c6cf1c5958a"
         }
       ],
-      "packageHash": "1b385c7f08fd260bfc11743a895878b205c674823ea6005178fb18ee6ce0685d",
+      "packageHash": "95a029df9d600908ed62f7004754a375becce5498acd8721bfef8edb14b2a380",
       "instructionsHash": "3d40326a6a2f917e6a2d4675fad9ca137487995ef08e8443a8e02be3e34c45ee",
       "excludedReferences": []
     },
     {
       "slug": "linkedin-post",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "linkedin/linkedin-post",
       "declaredVersion": "1.0.0",
@@ -706,21 +706,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "3d4210f47d701a4234b9a38ba86cb5f4671eb23fe50d47f0afd71a5bf4f45826"
+          "sha256": "1d38789cdead21628d3ac3a2941e9e0deacf6a39bf0de8044bd71fe164aff460"
         },
         {
           "path": "metadata.json",
-          "sha256": "afb849b88edc26c7819a7fde96962d6c1c231ae37250025e742e56fc51004479"
+          "sha256": "bfa8bad11a48493763e9ddc0f23118ec0a6e9d56e174d132bca590cb0fd58b4d"
         }
       ],
-      "packageHash": "96bb70aae1fdbe488d05be01ac1f26c609654acf0f2a40f4e65a6739e4953102",
+      "packageHash": "4341403cf015c87ab286f22db6694dcb42e9028e6331b7e9dd9146befd1e97d4",
       "instructionsHash": "5f2a9d74bf67bf5805018f1ced9846475eacb458e746b4497f7cd3b1f150376c",
       "excludedReferences": []
     },
     {
       "slug": "linkedin-warmup",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "linkedin/linkedin-warmup",
       "declaredVersion": "1.0.0",
@@ -731,14 +731,14 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "fdcd8560a158bcef3145076ff19cf4cb2573cec586f0e71a7243888764e6a65e"
+          "sha256": "0d4fd18c8a8b9046ae9c34c0ee9f0cb0b7b8c51284470eb26735831232bbf19e"
         },
         {
           "path": "metadata.json",
-          "sha256": "210f2a0615b4c5c5d29bde3b11684ad5903192b6a458bc8e31ced4dc512e4cc3"
+          "sha256": "dc026bd82dbe0e6e6976656ebd5aaa6b526dd2fcdc96ef8d21e2c975b8dc5239"
         }
       ],
-      "packageHash": "647fce6533e701d5395dcf0ded9e42950523b7768b681f9fdc65ccd464637952",
+      "packageHash": "24869c37dfcf60b3e252cfbfa123dc14bb58964c7db6eecd43ce2893b5347d7b",
       "instructionsHash": "361635d448ffd04d2764bc0ac6344d7831ba5e2ecbd5399a330170b0def4c0b7",
       "excludedReferences": []
     },
@@ -770,7 +770,7 @@
     {
       "slug": "motion-video",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "media/motion-video",
       "declaredVersion": "1.2.0",
@@ -781,21 +781,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "c62472bede700aed50e9df2138743b5c6917be158512a01b8cd5bf5a7cd2ebcd"
+          "sha256": "4d19407401ea1fc3e0875d44e1c2e6427cf72d2a15208695d7c13079219eb597"
         },
         {
           "path": "metadata.json",
-          "sha256": "a4ceb255020f30c3587e1012323dda5f36be0512aea230f33843eb4cb8526a4e"
+          "sha256": "f299e5741e3c8a44a6f73417d69ce3c6a244c52335992c3ea5a9676270e18c13"
         }
       ],
-      "packageHash": "2c151b465074525119c370416372f5a7ea8ba1ea1b44d54b5843002585cfab45",
+      "packageHash": "3f8d44d08246deb6cd301552ae29aaf4af881d2a3a3b31bf8c1e88e4817c97c3",
       "instructionsHash": "910fa3e2a6a071b4e41a68d3a30806dff5c1f0745393ad3d78af1135c73ae4d3",
       "excludedReferences": []
     },
     {
       "slug": "newsletter-creator",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "writing/newsletter-creator",
       "declaredVersion": "1.0.0",
@@ -806,14 +806,14 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "e6157c9c2c5c3b394220283734eb0855f14e4d95a7b9bdd94cf5964701da9b83"
+          "sha256": "af257a7d0dc1e038899423c97bc50240ff31067be35e49364b8884449b32ee8e"
         },
         {
           "path": "metadata.json",
-          "sha256": "b69a839ef3f0c2c1f0332fed37353009075739c519a76c3e576b5e79cf6ec577"
+          "sha256": "bb8237365821b6b38a01f09a293cc6f9e6763b9bcf5ad1def8b3853c1df51107"
         }
       ],
-      "packageHash": "682ca06176b4e75dd2703f1776a4298f25f0e19f1dd50fd7ccd978dfb62f184d",
+      "packageHash": "7810fa44bbbc7a352876a53eb4acecc525cc931a1152a4ecacd00dc6434341aa",
       "instructionsHash": "8dbdba57f1cbb78ba71578b21ba36fe23e4e8c5bb317ce3eda4a87e5a940625a",
       "excludedReferences": []
     },
@@ -895,7 +895,7 @@
     {
       "slug": "prompt-generator",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "media/prompt-generator",
       "declaredVersion": "1.0.0",
@@ -906,14 +906,14 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "f77a29ec499506158a96120d42478112c2937f77739fda347d4c08b4f09de498"
+          "sha256": "cd04889428b08efeecaf7047e86093a232298125650ac806fccf15150166398b"
         },
         {
           "path": "metadata.json",
-          "sha256": "54b555a4125daa7dc7e4905c2b4477af8e230bf63dfb464c3c63c9f4800573b3"
+          "sha256": "4aad18ed2f3a221b78ab91542709ef6dcac8ab67fdc0b73ddf547a77ff2047f3"
         }
       ],
-      "packageHash": "3d81307985b9d791ea43818a7a3f700b2e2e216629f3d6c3571ec3482144e195",
+      "packageHash": "0153886da41c3651afe103795b2ec3f18c4a263b371117e557a9c31094294c52",
       "instructionsHash": "44753ed92e8d4aa17ac3fb46e19efb434d47cfd92e884a6a64f6fe67efe2c7c4",
       "excludedReferences": []
     },
@@ -945,7 +945,7 @@
     {
       "slug": "tiktok-warmup",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "tiktok/tiktok-warmup",
       "declaredVersion": "2.0.0",
@@ -956,21 +956,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "5ca7727befe374e9f7f087b44acdb211de8fa69bf2ba778bcf8db51acfe6a446"
+          "sha256": "a52dba22f3ca344ce82e5286373f1fe713624c9157fb794de38db89d41ddea21"
         },
         {
           "path": "metadata.json",
-          "sha256": "cd21ff5f0ade98c38d98a72c55fc70a4a386df40e097d11d8fe9072ed2d5cd9c"
+          "sha256": "869aa50f42ca60cadb7e1509824cc24d1c6bad676d9565698cd438644598984a"
         }
       ],
-      "packageHash": "6f6cf96d32aa7e6feaf9f384ba7c7f47968423a7086f227ba12e862766109819",
+      "packageHash": "7bd4bf71f2133a8c8e7cce5eecc6b4c6243d10c8b8054b2781b4cb89db5a47f1",
       "instructionsHash": "6445eb81ebc0581f3a4f2dd142a005e5012cc20cfe9fc13eb2036e55cc37b2b5",
       "excludedReferences": []
     },
     {
       "slug": "video-brand-profile",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "media/video-brand-profile",
       "declaredVersion": "1.0.0",
@@ -981,18 +981,18 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "6312b9fd8df524a600f5382f9a5f90a800097d271d702e029a3bec053a501549"
+          "sha256": "395008088f16d4df290f27fd37283361ab9d31fe13c68ef0fe0b7fdcc659eb22"
         },
         {
           "path": "metadata.json",
-          "sha256": "b711ff64de874aa10de6ca9855fa74087fe30bb613b25f921b96a6b804e05846"
+          "sha256": "4bfdea7ca474d8e7589a238a4ffe7028a9cf45769d40b2a6746ed950d0528be9"
         },
         {
           "path": "references/ship-shit-show.profile.json",
           "sha256": "ebd2c16513f9f15a7d29d954f47ae9327cf10f8e84efbb6d77b6e44aff9d029b"
         }
       ],
-      "packageHash": "9ba7ea3b27e92181873ed7035aa62b86d97f9d5f0997719cc90df7c11b22151b",
+      "packageHash": "04f73709583b5cd2d550b3f9497daac33cad8e095f03d87dfee62e0db5e6b088",
       "instructionsHash": "2331fa772d4c55ce739e62c39d5d1ac3c5f76e0b8e51590467911ae90cb5ed18",
       "excludedReferences": [
         {
@@ -1004,7 +1004,7 @@
     {
       "slug": "visual-brand-kit",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "media/visual-brand-kit",
       "declaredVersion": "1.0.0",
@@ -1015,14 +1015,14 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "0204f9e642e97c72c3d3237fe8317727e25f788da3ba06a8786bb6774613091e"
+          "sha256": "380200897078b9a00085766cd5cdea2be7b988437b42a6642f55ab598c3d8f57"
         },
         {
           "path": "metadata.json",
-          "sha256": "6cb1ac84e420a9eb6592780cac68012c74e06afd30200e5d031dd48fcf3b581b"
+          "sha256": "695e0b51ef8864e022b237ecd1adda1516c06ceef516ebdf5a96400df48cf8ec"
         }
       ],
-      "packageHash": "6f103da94219068baff4652115f8041c4ce397edf69624e9e772cf4bee7f2497",
+      "packageHash": "bf631eb902a2b2264b969b6fbfe734424807c177b4e0bab939ae142a564bbfb2",
       "instructionsHash": "8451ff6a94e32222e7bf86c9ff5b6230310c85bd24fd520605b8b26c7983a212",
       "excludedReferences": []
     },
@@ -1054,7 +1054,7 @@
     {
       "slug": "x-article",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "x/x-article",
       "declaredVersion": "1.0.0",
@@ -1065,21 +1065,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "24f11ebedc572f2483884134277c71379ab52cd6f21da487e98958ba2af2fdb9"
+          "sha256": "67f67763d4ce8cf3e19252d396b94364e67f014fa80b5104809757dc26475f70"
         },
         {
           "path": "metadata.json",
-          "sha256": "14d0cb94f60bcfd0e8a632f4ecd7ca17e0c7ee890fddc867423ba906d8e0c0fc"
+          "sha256": "ceda7690eddb80c72b24b615682bb0cd1c49ac4de79cc05520b8b4b4798b14f7"
         }
       ],
-      "packageHash": "a501114961d9a8f52589e53a095c326be3e0b2f73ee0ed7a34f8e99b9da0971d",
+      "packageHash": "48b4057542cf1191d9a1f6f1a9b8ac19d069ee84a62691875e18b7c80a3cc0cd",
       "instructionsHash": "e05e82577fa2f6779ae36b66a4053cb659702e42d92e5ac43339fc87286a9d61",
       "excludedReferences": []
     },
     {
       "slug": "x-post",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "x/x-post",
       "declaredVersion": "1.0.0",
@@ -1090,21 +1090,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "544e436c833aedf8902e148d2116391d05b066dbb52b9664c1af9f7e7f2e4a09"
+          "sha256": "157a604a3923584868ccb68123a232a59d5866db284d1e7a3778bc68e2eceaf3"
         },
         {
           "path": "metadata.json",
-          "sha256": "6f98f45b74ca5dc0adb40b27c30b24837996c672d84b9a180171a2fed585275d"
+          "sha256": "b282e3bbeec438d0c0113f0a8000af6e5436f28f3d1c59042442f7ee60be085b"
         }
       ],
-      "packageHash": "ab13a090c65f50eae32a22522fe1dac6eddba4abad44baecd7b40670dfed1fc6",
+      "packageHash": "a6d08be9ceb019873ea8198c702a7cc54fdcadd733832661c3591246efae2099",
       "instructionsHash": "b8ba47f0deb295cb6baf57b84429370a2ad164998ece74ba6f839bbe2daf23dc",
       "excludedReferences": []
     },
     {
       "slug": "x-thread",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "x/x-thread",
       "declaredVersion": "1.0.0",
@@ -1115,21 +1115,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "78340577785f9bff93adc68d6bd1170f99b933cb1d22655045b280e762a4e927"
+          "sha256": "e9a29b93a04513bd19f3324cd6a8135cb4ef72f6660fd89c63f4903805b5ef51"
         },
         {
           "path": "metadata.json",
-          "sha256": "964521a9499a4d3db4197ba0e0d3fe8aa90053915ee30605c88a01dfc22278c8"
+          "sha256": "b2d77964f6e239d8f9eed6935bef1c708bd3006a1ae614b564b9e88bb1fc0ef4"
         }
       ],
-      "packageHash": "a23786f77f60404481a5f47166322cad80c395560790ea943cc1adcc1b538e5f",
+      "packageHash": "0b454fe8dc34e6a88af2ba20dc34315e3aad7e5aba094a9e51ba05f774bc92f6",
       "instructionsHash": "3fe7af0c6cc7c4845293f47c460b9e1b628adf5d0579b42e2c16eaf686b1e98a",
       "excludedReferences": []
     },
     {
       "slug": "x-warmup",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "x/x-warmup",
       "declaredVersion": "1.2.0",
@@ -1140,11 +1140,11 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "f76e1d57beca0240a76289f0cefba270e8eff0831f6123499fbdffce4be5f3b6"
+          "sha256": "da6caab24aba111b4870476847046807da7d2cd1894523fdeed2c1f02a845d54"
         },
         {
           "path": "metadata.json",
-          "sha256": "35a6a3fdc42185247c16eb5bac082f25f3105de7646498c998cdcd17b8cbd8a5"
+          "sha256": "749005d2c25390317394a46687179597cc26d99752e76f5230e2e09b36922a2f"
         },
         {
           "path": "references/official-evidence.md",
@@ -1155,14 +1155,14 @@
           "sha256": "1ad10aad941c3e42bde43a45fc9b22925e4236b4897d84337c61dfac41e74675"
         }
       ],
-      "packageHash": "0ee391d133f77bd737faa3fbddb9f0dd5a3aecfc5b53ac19794dd950057e8917",
+      "packageHash": "669520ef278e437d31cbfc98d17d201546da3def0dfa9b631dc08eb0d977688e",
       "instructionsHash": "33d3c40206833a902003961969c944581073fbc64852e7c3b81b438c86f60604",
       "excludedReferences": []
     },
     {
       "slug": "youtube-content-creator",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "youtube/youtube-content-creator",
       "declaredVersion": "1.0.0",
@@ -1173,21 +1173,21 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "60cce35d5958fd91159057412e32765ece9f244c40d513d76c34cafe1bf32190"
+          "sha256": "9e8c2673fe64ce78eaf692be83b6a04b55c50ac3d62d1e283f1770258d6ddad3"
         },
         {
           "path": "metadata.json",
-          "sha256": "070b6d2918c819c11b60951861fea3e622e711ceefc1404e5b2c89f2a9dc4693"
+          "sha256": "e5aab942bec6d82d507b72a3946bbf48e3cdd6aa04e596f9182c61a4e595e625"
         }
       ],
-      "packageHash": "b6d0f30cd979ad3c3d8193b5f011eb86c67520abef4f4d49e80a11848ab984fd",
+      "packageHash": "910ca9aba93fa1c14db23c4989ac3715e2febf5cab7e43f2faabd500726db532",
       "instructionsHash": "e7d76f0ec314f1297668acc00b24f5b742924915a2aadcb755476d28845bb1a4",
       "excludedReferences": []
     },
     {
       "slug": "youtube-warmup",
       "ownership": "upstream",
-      "sourceCommit": "38fcdb2eb770dc7e69c531dcddd2545f9f5771d3",
+      "sourceCommit": "43281a156f77462b48192306152558c731338f2a",
       "sourceRepository": "https://github.com/genfeedai/skills",
       "sourcePath": "youtube/youtube-warmup",
       "declaredVersion": "1.0.0",
@@ -1198,14 +1198,14 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "bab36383bb3da8a3bcba90065938d244c5e52eb33823c741bcd255dad41b9a36"
+          "sha256": "ce12b9f7b1dbe6d3c8eeb9f1abf22858c838c3a409d3b0491a0a9cf7bf06ea24"
         },
         {
           "path": "metadata.json",
-          "sha256": "dc828c2844bbe563b7a64c791b9ddeffe55526e2fc22501c12676a944e9786ed"
+          "sha256": "64ffc513753e268a57626dd9d8a203b2e092298ff3850512e1ac841aad87a021"
         }
       ],
-      "packageHash": "33674ca3d73785ec6da844bde07205e56481f055335929bd22df9fd85f0e5360",
+      "packageHash": "591b21b1ef34af0fa810cbb54002df104f0432e5b8678502d437ffe4684c5806",
       "instructionsHash": "e29cad6fe44452e2ba9309278005b71d4c42b2015820ef5cc688a15ab2b1dffc",
       "excludedReferences": []
     }

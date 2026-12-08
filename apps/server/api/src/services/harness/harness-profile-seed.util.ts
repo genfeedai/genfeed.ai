@@ -145,10 +145,10 @@ export function packSeedToProfilePayload(
     ]),
   );
 
-  const guardrails = [
+  const guardrails = uniqueLines([
     ...(seed.guardrails ?? []),
     ...banned.map((value) => `Do not sound like: ${value}.`),
-  ];
+  ]);
 
   const rules = {
     evaluationCriteria: uniqueLines(seed.evaluationCriteria),

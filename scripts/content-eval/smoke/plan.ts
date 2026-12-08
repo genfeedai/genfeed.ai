@@ -19,7 +19,7 @@ export const SMOKE_TEXT_FIXTURE =
 
 /** The media suite builds its own tasks; the CLI still wants a fixture path. */
 const MEDIA_FIXTURE_PLACEHOLDER =
-  'scripts/content-eval/media/tasks/bench-851b7c8';
+  'scripts/content-eval/media/tasks/bench-45dfc2b';
 
 /** Cheapest cross-family pair in the registry (lowest-cost-models.constant.ts). */
 export const SMOKE_TEXT_MODEL = 'deepseek/deepseek-v4-flash-0731';

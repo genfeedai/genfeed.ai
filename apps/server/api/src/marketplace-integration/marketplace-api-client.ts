@@ -539,16 +539,19 @@ export class MarketplaceApiClient {
    * Returns null on failure.
    */
   async createListing(
-    sellerId: string,
-    organizationId: string,
+    authorization: string,
     dto: Record<string, unknown>,
   ): Promise<MarketplaceListing | null> {
+    if (!authorization) return null;
     try {
       const response = await safeFetch(
         `${this.baseUrl}/seller/listings`,
         {
-          body: JSON.stringify({ ...dto, organizationId, sellerId }),
-          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(dto),
+          headers: {
+            Authorization: authorization,
+            'Content-Type': 'application/json',
+          },
           method: 'POST',
           signal: AbortSignal.timeout(10_000),
         },
@@ -577,15 +580,21 @@ export class MarketplaceApiClient {
   }
 
   /**
-   * Submit a listing for review (auto-approve).
+   * Submit a listing for review.
    */
-  async submitForReview(listingId: string, sellerId: string): Promise<boolean> {
+  async submitForReview(
+    listingId: string,
+    authorization: string,
+  ): Promise<boolean> {
+    if (!authorization) return false;
     try {
       const response = await safeFetch(
         `${this.baseUrl}/seller/listings/${encodeURIComponent(listingId)}/submit`,
         {
-          body: JSON.stringify({ sellerId }),
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            Accept: 'application/json',
+            Authorization: authorization,
+          },
           method: 'POST',
           signal: AbortSignal.timeout(5_000),
         },
@@ -605,15 +614,21 @@ export class MarketplaceApiClient {
   }
 
   /**
-   * Get seller profile by user ID.
+   * Get the authenticated caller's seller profile.
    * Returns null on failure.
    */
-  async getSellerByUserId(userId: string): Promise<MarketplaceSeller | null> {
+  async getSellerProfile(
+    authorization: string,
+  ): Promise<MarketplaceSeller | null> {
+    if (!authorization) return null;
     try {
       const response = await safeFetch(
-        `${this.baseUrl}/sellers/by-user/${encodeURIComponent(userId)}`,
+        `${this.baseUrl}/seller/profile`,
         {
-          headers: { Accept: 'application/json' },
+          headers: {
+            Accept: 'application/json',
+            Authorization: authorization,
+          },
           method: 'GET',
           signal: AbortSignal.timeout(5_000),
         },
@@ -635,7 +650,7 @@ export class MarketplaceApiClient {
       };
     } catch (error: unknown) {
       this.logger.warn(
-        `MarketplaceApiClient getSellerByUserId error: ${(error as Error).message}`,
+        `MarketplaceApiClient getSellerProfile error: ${(error as Error).message}`,
         'MarketplaceApiClient',
       );
       return null;

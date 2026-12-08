@@ -288,44 +288,61 @@ describe('MarketplaceApiClient', () => {
   });
 
   describe('createListing', () => {
-    it('posts the merged payload and returns the created listing id', async () => {
+    it('posts the DTO with bearer authorization and returns the created listing id', async () => {
       fetchMock.mockResolvedValue(
         okResponse({
           data: { attributes: { title: 'T' }, id: 'new-1', type: 'listing' },
         }),
       );
 
-      const listing = await client.createListing('seller-1', 'org-1', {
+      const listing = await client.createListing('Bearer seller-jwt', {
         title: 'T',
       });
 
       expect(listing).toMatchObject({ id: 'new-1', title: 'T' });
+      expect(lastFetchInit().headers).toEqual({
+        Authorization: 'Bearer seller-jwt',
+        'Content-Type': 'application/json',
+      });
       expect(JSON.parse(String(lastFetchInit().body))).toEqual({
-        organizationId: 'org-1',
-        sellerId: 'seller-1',
         title: 'T',
       });
     });
 
+    it('returns null without fetching when authorization is empty', async () => {
+      expect(await client.createListing('', { title: 'T' })).toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it('returns null on a non-ok response', async () => {
       fetchMock.mockResolvedValue(errorResponse(400));
-      expect(await client.createListing('s', 'o', {})).toBeNull();
+      expect(await client.createListing('Bearer seller-jwt', {})).toBeNull();
     });
   });
 
   describe('submitForReview', () => {
-    it('returns true on an ok response and false otherwise', async () => {
+    it('submits with bearer authorization and returns true on ok, false otherwise', async () => {
       fetchMock.mockResolvedValueOnce(okResponse({}));
-      expect(await client.submitForReview('l', 's')).toBe(true);
+      expect(await client.submitForReview('l', 'Bearer seller-jwt')).toBe(true);
+      expect(lastFetchInit().headers).toEqual({
+        Accept: 'application/json',
+        Authorization: 'Bearer seller-jwt',
+      });
+      expect(lastFetchInit().body).toBeUndefined();
       fetchMock.mockResolvedValueOnce(errorResponse(500));
-      expect(await client.submitForReview('l', 's')).toBe(false);
+      expect(await client.submitForReview('l', 'Bearer seller-jwt')).toBe(
+        false,
+      );
       fetchMock.mockRejectedValueOnce(new Error('x'));
-      expect(await client.submitForReview('l', 's')).toBe(false);
+      expect(await client.submitForReview('l', 'Bearer seller-jwt')).toBe(
+        false,
+      );
+      expect(await client.submitForReview('l', '')).toBe(false);
     });
   });
 
-  describe('getSellerByUserId', () => {
-    it('returns the seller id from the resource', async () => {
+  describe('getSellerProfile', () => {
+    it('requests GET /seller/profile with bearer authorization', async () => {
       fetchMock.mockResolvedValue(
         okResponse({
           data: {
@@ -335,16 +352,24 @@ describe('MarketplaceApiClient', () => {
           },
         }),
       );
-      expect(await client.getSellerByUserId('user-1')).toEqual({
+      expect(await client.getSellerProfile('Bearer seller-jwt')).toEqual({
         id: 'seller-1',
         status: 'approved',
         storeName: 'Shop',
       });
+      expect(String(fetchMock.mock.calls.at(-1)?.[0])).toBe(
+        'https://api.shop.genfeed.ai/seller/profile',
+      );
+      expect(lastFetchInit().headers).toEqual({
+        Accept: 'application/json',
+        Authorization: 'Bearer seller-jwt',
+      });
     });
 
-    it('returns null on a non-ok response', async () => {
+    it('returns null on a non-ok response or missing authorization', async () => {
+      expect(await client.getSellerProfile('')).toBeNull();
       fetchMock.mockResolvedValue(errorResponse(404));
-      expect(await client.getSellerByUserId('user-1')).toBeNull();
+      expect(await client.getSellerProfile('Bearer seller-jwt')).toBeNull();
     });
   });
 

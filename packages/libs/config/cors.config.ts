@@ -5,7 +5,7 @@ const LOCAL_HTTPS_ORIGIN_PATTERN =
 const CHROME_EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/.*$/;
 const GENFEED_APEX_ORIGIN_PATTERN = /^https:\/\/genfeed\.ai$/;
 const GENFEED_SUBDOMAIN_ORIGIN_PATTERN =
-  /^https:\/\/(admin|app|chatgpt|console|docs|login|shop|studio|website|workflows)\.genfeed\.ai$/;
+  /^https:\/\/(app|chatgpt|console|docs|login|shop|studio|website|workflows)\.genfeed\.ai$/;
 
 /**
  * Shared CORS configuration for all Genfeed.ai services
@@ -143,7 +143,6 @@ export function getGenfeedCorsOptions(
  * Genfeed.ai subdomains that should have API access.
  */
 export const GENFEED_SUBDOMAINS = [
-  'admin',
   'app',
   'chatgpt',
   'console',
