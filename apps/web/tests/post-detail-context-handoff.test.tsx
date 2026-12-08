@@ -191,6 +191,7 @@ function createHookData(
     setScheduleDraft: vi.fn(),
     setViewMode: vi.fn(),
     sortedChildren: [],
+    updateActivePost: vi.fn(),
     viewMode: 'edit',
     ...overrides,
   };
