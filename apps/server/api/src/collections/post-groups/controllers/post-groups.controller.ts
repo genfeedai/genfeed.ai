@@ -142,6 +142,7 @@ export class PostGroupsController {
    * asks the person to confirm it. Either `releases` the call would create, or
    * an existing `releaseId` with the `action` that would run on it. Reads only.
    */
+  @AnyMemberWrite()
   @Post('policy-preview')
   @RequiredScopes(ApiKeyScope.POSTS_DRAFT, ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

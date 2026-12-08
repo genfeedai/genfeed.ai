@@ -3,7 +3,12 @@
 import ConnectorsShell from '@app/(protected)/[orgSlug]/~/connectors/connectors-shell';
 import AppPageIntlProvider from '@app-i18n/AppPageIntlProvider';
 import messages from '@app-i18n/page-scopes/connect';
+import {
+  ContextSidebarProvider,
+  useContextSidebar,
+} from '@contexts/ui/context-sidebar-context';
 import type { ConnectorsModalSection } from '@genfeedai/contracts/constants';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import {
   Dialog,
@@ -21,6 +26,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactElement, Suspense, useMemo, useState } from 'react';
 import PageHeader from '@/components/layouts/app/PageHeader';
 import MenuItem from '@/components/menus/item/MenuItem';
+import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { CONNECTORS_MENU_ITEMS } from '@/config/connectors-menu-items.config';
 import { useConnectorsModal } from './use-connectors-modal';
 
@@ -63,6 +69,32 @@ function SectionContent({
     case 'webhooks':
       return <WebhooksSection />;
   }
+}
+
+/**
+ * The detail panel of a selected row (an account, a key). The app's own panel
+ * sits behind the dialog, so the modal carries its own, to the right of the
+ * page area. It stays mounted so a row can portal into it, and shows from
+ * `md` up once a row is selected.
+ */
+function ConnectorsModalSidebar(): ReactElement | null {
+  const contextSidebar = useContextSidebar();
+
+  if (!contextSidebar) {
+    return null;
+  }
+
+  return (
+    <aside
+      className={cn(
+        'hidden w-80 shrink-0 flex-col overflow-hidden border-l border-border bg-background',
+        contextSidebar.isOpen && 'md:flex',
+      )}
+      data-testid="connectors-modal-sidebar"
+    >
+      <WorkspaceContextSidebarRail contextSidebar={contextSidebar} />
+    </aside>
+  );
 }
 
 const EMPTY_SLOT: PageHeaderSlotValue = {
@@ -161,28 +193,31 @@ export default function ConnectorsModal(): ReactElement | null {
               ))}
             </ul>
           </nav>
-          <PageHeaderSlotContext.Provider value={slot}>
-            <div
-              className="flex min-w-0 flex-1 flex-col overflow-y-auto"
-              data-testid="connectors-modal-page"
-            >
-              <PageHeader
-                onControlsElement={slotRefs.controlsElement}
-                onIconActionsElement={slotRefs.iconActionsElement}
-                onPrimaryElement={slotRefs.primaryElement}
-                onSecondaryElement={slotRefs.secondaryElement}
-                onTitleElement={slotRefs.titleElement}
-                onToolsElement={slotRefs.toolsElement}
-              />
-              <AppPageIntlProvider pages={messages}>
-                <ConnectorsShell>
-                  <Suspense fallback={null}>
-                    <SectionContent key={section} section={section} />
-                  </Suspense>
-                </ConnectorsShell>
-              </AppPageIntlProvider>
-            </div>
-          </PageHeaderSlotContext.Provider>
+          <ContextSidebarProvider>
+            <PageHeaderSlotContext.Provider value={slot}>
+              <div
+                className="flex min-w-0 flex-1 flex-col overflow-y-auto"
+                data-testid="connectors-modal-page"
+              >
+                <PageHeader
+                  onControlsElement={slotRefs.controlsElement}
+                  onIconActionsElement={slotRefs.iconActionsElement}
+                  onPrimaryElement={slotRefs.primaryElement}
+                  onSecondaryElement={slotRefs.secondaryElement}
+                  onTitleElement={slotRefs.titleElement}
+                  onToolsElement={slotRefs.toolsElement}
+                />
+                <AppPageIntlProvider pages={messages}>
+                  <ConnectorsShell>
+                    <Suspense fallback={null}>
+                      <SectionContent key={section} section={section} />
+                    </Suspense>
+                  </ConnectorsShell>
+                </AppPageIntlProvider>
+              </div>
+            </PageHeaderSlotContext.Provider>
+            <ConnectorsModalSidebar />
+          </ContextSidebarProvider>
         </DialogBody>
       </DialogContent>
     </Dialog>
