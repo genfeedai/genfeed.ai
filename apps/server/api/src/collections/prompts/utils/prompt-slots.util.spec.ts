@@ -1,7 +1,54 @@
 import {
+  canonicalPromptSlotColumns,
   promptRenderRecord,
   promptSlotColumns,
 } from '@api/collections/prompts/utils/prompt-slots.util';
+
+describe('canonicalPromptSlotColumns', () => {
+  it('syncs legacy visual columns alongside assetType, intent and structuredSlots JSON', () => {
+    const columns = canonicalPromptSlotColumns(
+      {
+        action: 'pausing mid-sip',
+        assetType: 'image',
+        avoid: ['watermarks'],
+        camera: 'close-up',
+        intent: 'Launch hero image',
+        lighting: 'golden-hour',
+        style: 'editorial',
+        subject: 'founder holding espresso',
+      },
+      { camera: 'user', subject: 'enhanced' },
+    );
+
+    expect(columns).toEqual({
+      action: 'pausing mid-sip',
+      assetType: 'image',
+      blacklists: ['watermarks'],
+      camera: 'close up',
+      intent: 'Launch hero image',
+      lighting: 'golden hour',
+      structuredSlots: {
+        prompt: {
+          action: 'pausing mid-sip',
+          assetType: 'image',
+          avoid: ['watermarks'],
+          camera: 'close up',
+          intent: 'Launch hero image',
+          lighting: 'golden hour',
+          style: 'editorial',
+          subject: 'founder holding espresso',
+        },
+        provenance: { camera: 'user', subject: 'enhanced' },
+      },
+      style: 'editorial',
+      subject: 'founder holding espresso',
+    });
+  });
+
+  it('returns an empty object when canonical prompt is absent', () => {
+    expect(canonicalPromptSlotColumns(undefined)).toEqual({});
+  });
+});
 
 describe('promptSlotColumns', () => {
   it('keeps only the filled slots and renames avoid to blacklists', () => {

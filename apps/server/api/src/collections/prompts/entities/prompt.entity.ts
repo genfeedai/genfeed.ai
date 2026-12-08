@@ -5,6 +5,7 @@ import type {
   PromptStatus,
 } from '@genfeedai/contracts';
 import type { PromptRenderTarget } from '@genfeedai/harness';
+import type { Prisma } from '@genfeedai/prisma';
 
 export class PromptEntity extends BaseEntity {
   declare readonly organizationId: string | null;
@@ -18,6 +19,9 @@ export class PromptEntity extends BaseEntity {
   declare readonly category: PromptCategory;
 
   // Style elements - stored as key strings
+  declare readonly assetType?: string;
+  declare readonly intent?: string;
+  declare readonly structuredSlots?: Prisma.InputJsonValue;
   declare readonly style?: string;
   declare readonly mood?: string;
   declare readonly camera?: string;

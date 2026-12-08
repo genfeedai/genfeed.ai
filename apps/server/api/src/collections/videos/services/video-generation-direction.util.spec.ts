@@ -68,6 +68,14 @@ describe('buildVideoDirection', () => {
     expect(buildVideoDirection({})).toEqual({
       brief: {},
       enhancer: { lines: [] },
+      lockedSlots: {},
+    });
+    expect(buildVideoDirection(picks).lockedSlots).toEqual({
+      camera: 'full-body wide shot',
+      cameraMovement: 'static',
+      lens: '50mm',
+      scene: 'studio',
+      style: '3D animated',
     });
   });
 });

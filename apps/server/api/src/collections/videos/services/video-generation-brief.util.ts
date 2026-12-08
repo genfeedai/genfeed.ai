@@ -71,14 +71,19 @@ function compileVideoGenerationBrief(params: {
 } {
   const objective = params.generationHarness.enhancedPrompt;
   const { createVideoDto } = params;
+  const isStructuredApplied =
+    params.generationHarness.status === 'applied' &&
+    Boolean(params.generationHarness.structuredPrompt);
   // The enhanced prompt often already says the subject and action in its own words.
   const [subject] = omitMentionedText(objective, [createVideoDto.subject]);
   const [action] = omitMentionedText(objective, [createVideoDto.action]);
-  const direction = buildVideoDirection({
-    ...createVideoDto,
-    action,
-    subject,
-  }).brief;
+  const direction = isStructuredApplied
+    ? {}
+    : buildVideoDirection({
+        ...createVideoDto,
+        action,
+        subject,
+      }).brief;
   const avoid = [
     ...(params.createVideoDto.blacklist ?? []),
     ...(params.createVideoDto.negativePrompt
