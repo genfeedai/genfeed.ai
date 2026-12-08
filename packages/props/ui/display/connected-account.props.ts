@@ -23,12 +23,21 @@ export interface ConnectedAccountAvatarProps {
   isDecorative?: boolean;
 }
 
-export interface ConnectedAccountProps {
+/** Where a stacked account's name and handle lead, when the surface knows. */
+export interface ConnectedAccountLinks {
+  /** An in-app page (the account's brand). The account name links here. */
+  nameHref?: string;
+  /** The account's profile on its network. The `@handle` opens it in a new tab. */
+  handleHref?: string;
+}
+
+export interface ConnectedAccountProps extends ConnectedAccountLinks {
   account: ConnectedAccountData;
   size?: ConnectedAccountSize;
   /**
    * `inline` is one line: avatar and `@handle`.
    * `stacked` adds the account name above the handle, for rows and cards.
+   * Only `stacked` carries the name and handle links.
    */
   layout?: 'inline' | 'stacked';
   /** Extra text after the handle on the second line (`stacked` only). */

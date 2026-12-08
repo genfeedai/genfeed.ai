@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { PreviewRetryCreditBackDto } from '@api/collections/credits/dto/preview-retry-credit-back.dto';
 import { RetryCreditBackService } from '@api/collections/credits/services/retry-credit-back.service';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -20,6 +21,7 @@ export class RetryCreditBackController {
    * What regenerating this brief now would earn back, for the Studio quote.
    * Reads only the caller's own attempts and writes nothing.
    */
+  @AnyMemberWrite()
   @Post('preview')
   @RequiredScopes(ApiKeyScope.CREDITS_READ)
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })

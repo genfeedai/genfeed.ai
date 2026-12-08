@@ -9,6 +9,7 @@ import DateText from '@ui/time/DateText';
 import { useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
 import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
+import { useAccountLinks } from '@/features/posts/shared/use-account-links';
 import type { PostSidebarDestinationProps } from '@/props/components/post-detail-sidebar.props';
 
 export function getPlatformLabel(
@@ -37,6 +38,7 @@ export default function PostSidebarDestination({
   isPublished,
 }: PostSidebarDestinationProps) {
   const translate = useTranslations('ui.postDetailInspector');
+  const accountLinks = useAccountLinks(credential);
   const platformLabel = getPlatformLabel(
     post.platform,
     translate('unknownPlatform'),
@@ -91,7 +93,9 @@ export default function PostSidebarDestination({
                 }
               : { name: platformLabel, platform: post.platform ?? '' }
           }
+          handleHref={accountLinks.handleHref}
           layout="stacked"
+          nameHref={accountLinks.nameHref}
           size="lg"
         />
 

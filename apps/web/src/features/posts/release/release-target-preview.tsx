@@ -80,6 +80,7 @@ export default function ReleaseTargetPreview({
   if (!post || replies.length === 0) {
     return (
       <TargetPreview
+        hasAccountLinks
         credential={
           target.credential ?? post?.credential ?? { platform: target.platform }
         }

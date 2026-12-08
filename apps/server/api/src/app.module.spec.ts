@@ -11,6 +11,7 @@ vi.hoisted(() => {
 
 import { AppModule } from '@api/app.module';
 import { CombinedAuthGuard } from '@api/helpers/guards/combined-auth/combined-auth.guard';
+import { ReadOnlyRoleGuard } from '@api/helpers/guards/read-only-role/read-only-role.guard';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 
@@ -50,5 +51,20 @@ describe('AppModule (API)', () => {
     );
 
     expect(globalGuards[0]?.useClass).toBe(CombinedAuthGuard);
+  });
+
+  // Analytics and support members are read-only on write routes; the guard is
+  // global so no controller can forget it.
+  it('registers ReadOnlyRoleGuard as a global guard', () => {
+    const providers: ProviderRegistration[] =
+      Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AppModule) ?? [];
+
+    expect(
+      providers.some(
+        (provider) =>
+          provider.provide === APP_GUARD &&
+          provider.useExisting === ReadOnlyRoleGuard,
+      ),
+    ).toBe(true);
   });
 });

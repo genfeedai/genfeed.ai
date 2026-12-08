@@ -1,5 +1,6 @@
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { OAuthExceptionFilter } from '@api/oauth/filters/oauth-exception.filter';
@@ -39,6 +40,7 @@ export class OAuthAuthorizeController {
     };
   }
 
+  @AnyMemberWrite()
   @Post('authorize/decision')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiBearerAuth()

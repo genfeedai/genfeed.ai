@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import type { ReactNode } from 'react';
@@ -8,6 +9,7 @@ const modal = vi.hoisted(() => ({
   close: vi.fn(),
   section: 'socials' as string | null,
   select: vi.fn(),
+  selectedRow: false,
 }));
 
 vi.mock('./use-connectors-modal', () => ({
@@ -41,6 +43,19 @@ vi.mock('next/dynamic', () => ({
             title="Socials"
           />
           <div data-testid="section-stub" />
+          {modal.selectedRow ? (
+            <ContextSidebarPanel
+              onClose={vi.fn()}
+              selection={{
+                id: 'row-1',
+                kind: 'account',
+                origin: 'user',
+                title: 'Genfeed',
+              }}
+            >
+              <p>Row detail</p>
+            </ContextSidebarPanel>
+          ) : null}
         </>
       );
     };
@@ -105,6 +120,7 @@ describe('ConnectorsModal', () => {
     modal.close.mockReset();
     modal.select.mockReset();
     modal.section = 'socials';
+    modal.selectedRow = false;
     scope.brandSlug = 'moonrise';
   });
 
@@ -162,6 +178,17 @@ describe('ConnectorsModal', () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('page-header-tools')).toBeEmptyDOMElement();
+  });
+
+  it('shows the detail of a selected row inside the modal, not behind it', () => {
+    modal.selectedRow = true;
+    render(<ConnectorsModal />);
+
+    expect(
+      within(screen.getByTestId('connectors-modal-sidebar')).getByText(
+        'Row detail',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('closes from the dialog close button', () => {
