@@ -4,6 +4,7 @@ import {
   ContextSidebarPanel,
   useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
+import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import {
   ButtonSize,
@@ -27,7 +28,6 @@ import {
   getPublishingPostHref,
 } from '@helpers/content/posts.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
-import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
