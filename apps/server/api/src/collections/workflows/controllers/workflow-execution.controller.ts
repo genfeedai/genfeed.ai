@@ -199,6 +199,7 @@ export class WorkflowExecutionController {
   }
 
   @TenantReadPolicy('mutating')
+  @RateLimit(RateLimitPresets.quote)
   @Get(':workflowId/credits-estimate')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getCreditsEstimate(
