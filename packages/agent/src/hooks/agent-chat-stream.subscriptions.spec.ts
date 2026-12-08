@@ -801,3 +801,46 @@ it('does not announce or mutate status for a stale input resolution', () => {
   expect(deps.clearPendingInputRequest).not.toHaveBeenCalled();
   expect(deps.setActiveRunStatus).not.toHaveBeenCalled();
 });
+
+it('forwards batched questions and dismissible flag from live input_request events', () => {
+  const { deps, emit } = makeDeps();
+  attachAgentStreamSubscriptions(deps);
+
+  emit('agent:input_request', {
+    allowFreeText: true,
+    dismissible: true,
+    inputRequestId: 'batch-1',
+    options: [{ id: '9:16', label: '9:16' }],
+    prompt: 'Which aspect ratio?',
+    questions: [
+      {
+        header: 'Aspect ratio',
+        id: 'aspect',
+        options: [{ id: '9:16', label: '9:16' }],
+        prompt: 'Which aspect ratio?',
+      },
+      {
+        header: 'Duration',
+        id: 'duration',
+        options: [{ id: '6s', label: '6s' }],
+        prompt: 'How long?',
+      },
+    ],
+    runId: 'run-1',
+    threadId: 'thread-1',
+    timestamp: '2026-12-08T10:00:00Z',
+    title: 'Video setup',
+    userId: 'user-1',
+  });
+
+  expect(deps.setPendingInputRequest).toHaveBeenCalledWith(
+    expect.objectContaining({
+      dismissible: true,
+      inputRequestId: 'batch-1',
+      questions: [
+        expect.objectContaining({ id: 'aspect' }),
+        expect.objectContaining({ id: 'duration' }),
+      ],
+    }),
+  );
+});

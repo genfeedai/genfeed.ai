@@ -3,7 +3,7 @@ import { WorkflowExecutionsService } from '@api/collections/workflow-executions/
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
 import { AgentBrandContextAskService } from '@api/services/agent-orchestrator/tools/agent-brand-context-ask.service';
-import { isImageApprovalQuestion } from '@api/services/agent-orchestrator/tools/agent-image-approval-question';
+import { validateRequestInputParams } from '@api/services/agent-orchestrator/tools/agent-input-request-validation.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import type {
   AgentWorkObjectScope,
@@ -322,90 +322,37 @@ export class AgentWorkObjectService {
   ) {
     const scope = this.scope(context);
     await this.thread(scope);
-    const options = Array.isArray(params.options)
-      ? params.options.map((value) => {
-          const option = record(value);
-          return {
-            id: requiredString(option.id, 'option id'),
-            label: requiredString(option.label, 'option label'),
-            ...(typeof option.description === 'string'
-              ? { description: option.description }
-              : {}),
-          };
-        })
-      : [];
-    if (
-      options.length === 0 ||
-      options.length > 5 ||
-      new Set(options.map((option) => option.id)).size !== options.length
-    )
-      throw new BadRequestException(
-        'Use one to five uniquely identified choices.',
-      );
-    // A model-authored choice has no stored price, dispatch identity or approval record.
-    // Redirect a quoted image to the paid tool before publishing a non-redeemable card.
-    const question = [params.title, params.prompt]
-      .filter((text) => typeof text === 'string')
-      .join(' ');
-    if (isImageApprovalQuestion(question, options)) {
-      throw new BadRequestException(
-        'Use generate with type image and the requested brief to obtain the priced approval card. request_input can collect missing brief details.',
-      );
-    }
-    const recommendedOptionId =
-      typeof params.recommendedOptionId === 'string'
-        ? params.recommendedOptionId
-        : undefined;
-    if (
-      recommendedOptionId &&
-      !options.some((option) => option.id === recommendedOptionId)
-    )
-      throw new BadRequestException(
-        'The recommendation must be one of the choices.',
-      );
-    for (const key of ['allowFreeText', 'isMultiSelect']) {
-      if (params[key] !== undefined && typeof params[key] !== 'boolean')
-        throw new BadRequestException(`${key} must be a boolean.`);
-    }
-    const isMultiSelect = params.isMultiSelect === true;
-    const maxSelections = params.maxSelections;
-    if (
-      maxSelections !== undefined &&
-      (typeof maxSelections !== 'number' ||
-        !Number.isInteger(maxSelections) ||
-        maxSelections < 1 ||
-        maxSelections > options.length ||
-        !isMultiSelect)
-    )
-      throw new BadRequestException(
-        'Use a valid selection limit for a multi-select question.',
-      );
-    const inputRequestId = requiredString(params.requestId, 'requestId');
+    const validated = validateRequestInputParams(params);
     // An in-flow brand-context card is validated and recorded before it is
     // shown, so its cooldown holds even when the user never answers.
     await this.brandContextAsks.recordAsk(
       {
-        allowFreeText: params.allowFreeText === false ? false : undefined,
-        isMultiSelect,
-        maxSelections:
-          typeof maxSelections === 'number' ? maxSelections : undefined,
-        options,
-        requestId: inputRequestId,
+        allowFreeText: validated.allowFreeText === false ? false : undefined,
+        isMultiSelect: validated.isMultiSelect,
+        maxSelections: validated.maxSelections,
+        options: validated.options,
+        requestId: validated.inputRequestId,
       },
       scope,
     );
     await this.publisher.publishInputRequest({
-      inputRequestId,
+      inputRequestId: validated.inputRequestId,
       threadId: scope.threadId,
       userId: scope.userId,
       runId: context.runId,
-      title: requiredString(params.title, 'title'),
-      prompt: requiredString(params.prompt, 'prompt'),
-      allowFreeText: params.allowFreeText !== false,
-      isMultiSelect,
-      ...(typeof maxSelections === 'number' ? { maxSelections } : {}),
-      options,
-      recommendedOptionId,
+      title: validated.title,
+      prompt: validated.prompt,
+      allowFreeText: validated.allowFreeText,
+      ...(validated.dismissible !== undefined
+        ? { dismissible: validated.dismissible }
+        : {}),
+      isMultiSelect: validated.isMultiSelect,
+      ...(validated.maxSelections !== undefined
+        ? { maxSelections: validated.maxSelections }
+        : {}),
+      options: validated.options,
+      ...(validated.questions ? { questions: validated.questions } : {}),
+      recommendedOptionId: validated.recommendedOptionId,
       metadata: {
         kind: 'consequential',
         brandId: scope.brandId,
@@ -416,7 +363,7 @@ export class AgentWorkObjectService {
       creditsUsed: 0,
       success: true,
       data: {
-        inputRequestId,
+        inputRequestId: validated.inputRequestId,
         waitingForInput: true,
         message:
           'Wait for the operator to answer before continuing or generating.',

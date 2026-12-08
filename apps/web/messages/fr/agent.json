@@ -523,7 +523,12 @@
     "useAnswer": "Utiliser cette réponse",
     "submit": "Envoyer les réponses",
     "failed": "Votre réponse n’a pas été enregistrée. Réessayez.",
-    "answerPlaceholder": "Saisissez votre propre réponse"
+    "answerPlaceholder": "Saisissez votre propre réponse, ou laissez ce champ vide pour utiliser l’option sélectionnée",
+    "collapse": "Masquer la question et ses options",
+    "expand": "Afficher la question et ses options",
+    "dismiss": "Fermer la question sans répondre",
+    "previous": "Question précédente",
+    "next": "Suivant"
   },
   "turboRunResultCard": {
     "noDraftPreview": "Aucun aperçu disponible pour ce brouillon.",
@@ -773,6 +778,32 @@
     "defaultModel": "Modèle par défaut",
     "localModelAria": "Modèle local",
     "zeroCredits": "0 $ crédits"
+  },
+  "decisionInbox": {
+    "ariaLabel": "Boîte de décisions créatives",
+    "confirm": "Confirmer",
+    "dismiss": "Ignorer",
+    "keysHint": "{current}/{total} · Touches 1-{optionsCount} + Entrée",
+    "kindApproval": "Validation",
+    "kindPublishConfirm": "Validation de publication",
+    "kindStoryboardApproval": "Validation du storyboard",
+    "kindVariationPick": "Choisir une variante",
+    "needsYou": "En attente ({count})",
+    "reasonLabel": "Motif",
+    "reasonPlaceholder": "Ajouter un court motif...",
+    "reasonRequired": "Ajoutez un court motif pour ce choix."
+  },
+  "outputsPanel": {
+    "compare": "Comparer",
+    "download": "Télécharger",
+    "noPreview": "Aucun aperçu disponible.",
+    "openAsset": "Ouvrir l’actif",
+    "outputs": "Sorties",
+    "pick": "Choisir",
+    "refine": "Affiner",
+    "single": "Unique",
+    "variantCount": "{count, plural, one {# variante} other {# variantes}}",
+    "variantMeta": "{kind} · {count, plural, one {# variante} other {# variantes}}"
   },
   "variations": {
     "board": "Tableau",

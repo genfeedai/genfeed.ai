@@ -13,6 +13,7 @@ import { BrandRelocationsController } from '@api/collections/brands/controllers/
 import type { BrandRelocationJobsService } from '@api/collections/brands/services/brand-relocation-jobs.service';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import type { LinksService } from '@api/collections/links/services/links.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
@@ -38,6 +39,7 @@ function setup(status = 'processing') {
     jobs as unknown as BrandRelocationJobsService,
     brands as unknown as BrandsService,
     {} as CredentialsService,
+    {} as LinksService,
     logger as unknown as LoggerService,
   );
   const request = {} as Request;

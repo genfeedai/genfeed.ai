@@ -5,7 +5,7 @@
     "gf": "dist/index.js"
   },
   "dependencies": {
-    "@inquirer/prompts": "8.8.1",
+    "@inquirer/prompts": "9.0.0",
     "chalk": "6.0.1",
     "commander": "15.1.0",
     "ink": "8.0.0",
@@ -74,5 +74,5 @@
     "type-check": "bun run ../../scripts/architecture/check-typecheck-prerequisites.ts && bun check --no-script"
   },
   "type": "module",
-  "version": "0.7.5"
+  "version": "0.7.6"
 }

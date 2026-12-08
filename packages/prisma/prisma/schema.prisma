@@ -2885,6 +2885,9 @@ model Prompt {
   // Structured slots. `style`, `mood`, `camera`, `scene`, `speech`, `sounds` and
   // `blacklists` above are slots too: together they are the editable record of the
   // prompt, and `renderedPrompt` is the prose the model was sent for them.
+  assetType         String?
+  intent            String?
+  structuredSlots   Json?
   subject           String?
   action            String?
   cameraMovement    String?
@@ -5109,6 +5112,7 @@ model Model {
   providerSyncFailedAt            DateTime?
   providerSyncFailureCode         String?
   providerContracts               ModelProviderContract[]
+  priceObservations               ModelPriceObservation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5156,6 +5160,35 @@ model ModelProviderContract {
   @@unique([provider, endpoint, version], map: "model_provider_contracts_identity_version_key")
   @@index([modelId, reviewStatus, discoveredAt(sort: Desc)], map: "model_provider_contracts_model_review_discovered_idx")
   @@map("model_provider_contracts")
+}
+
+/// Append-only provider price and promotion observation ledger (#12552).
+/// Populated by scheduled contract syncs and rate seeds so model detail pages
+/// and routing decisions read historical pricing and active promotions locally
+/// without calling provider APIs on the hot path.
+model ModelPriceObservation {
+  id               String    @id @default(cuid())
+  modelId          String
+  model            Model     @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  provider         String
+  endpoint         String
+  contractVersion  String?
+  eventType        String
+  currency         String    @default("USD")
+  rates            Json
+  minUnitPriceUsd  Float?
+  maxUnitPriceUsd  Float?
+  billingUnit      String?
+  isPromotion      Boolean   @default(false)
+  promoDiscountPct Float?
+  promoEndsAt      DateTime?
+  sourceUrl        String?
+  observedAt       DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+
+  @@index([modelId, observedAt(sort: Desc)], map: "model_price_observations_model_observed_idx")
+  @@index([provider, endpoint, observedAt(sort: Desc)], map: "model_price_observations_provider_endpoint_observed_idx")
+  @@map("model_price_observations")
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -11008,4 +11041,25 @@ enum AgentEventRunStatus {
   CLAIMED
   STARTED
   FAILED
+}
+
+/// Anonymous human pairwise vote on a public benchmark match (genfeed.ai/benchmark).
+/// One vote per visitor digest per match prevents ballot stuffing while storing no
+/// raw IP address or User-Agent. Global public table (not tenant-scoped).
+model BenchmarkVote {
+  id          String   @id @default(cuid())
+  seasonId    String
+  matchId     String
+  taskId      String
+  contestantA String
+  contestantB String
+  /// 'a' | 'b' | 'tie'
+  choice      String
+  /// Hex SHA-256 digest of visitor identity scoped to the match. Never raw IP/UA.
+  voterKey    String
+  createdAt   DateTime @default(now())
+
+  @@unique([matchId, voterKey], map: "benchmark_votes_match_voter_key")
+  @@index([seasonId, createdAt(sort: Asc)], map: "benchmark_votes_season_created_idx")
+  @@map("benchmark_votes")
 }

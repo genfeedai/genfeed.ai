@@ -1,0 +1,17 @@
+{
+  "dependencies": {
+    "@genfeedai/contracts": "workspace:*"
+  },
+  "main": "src/index.ts",
+  "name": "@genfeedai/local-server",
+  "private": true,
+  "scripts": {
+    "lint": "biome check src __tests__ package.json",
+    "test": "vitest run",
+    "type-check": "bun run ../../scripts/architecture/check-typecheck-prerequisites.ts && bun check --no-script"
+  },
+  "sideEffects": false,
+  "type": "module",
+  "types": "src/index.ts",
+  "version": "0.1.0"
+}

@@ -1,12 +1,18 @@
+import type { PendingInputComposerAction } from '@genfeedai/agent/components/agent-input-request-overlay.types';
 import type { ConversationComposerGenerationMode } from '@genfeedai/agent/models/conversation-composer.model';
 import {
   AgentGenerationMode,
+  ButtonSize,
+  ButtonVariant,
   inferAgentMediaGenerationModeFromPrompt,
 } from '@genfeedai/contracts';
+import { Button } from '@ui/primitives/button';
 import PromptBarReferenceControls from '@ui/prompt-bars/components/toolbar/PromptBarReferenceControls';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
 import PromptBarSubmitSlot from '@ui/prompt-bars/components/toolbar/PromptBarSubmitSlot';
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
+import { ChevronLeft } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { memo, type ReactElement, useEffect } from 'react';
 
 export interface AgentChatInputToolbarProps {
@@ -32,6 +38,7 @@ export interface AgentChatInputToolbarProps {
   onStartListening: () => void;
   onStop: (() => void | Promise<void>) | undefined;
   onStopListening: () => void;
+  pendingInputAction?: PendingInputComposerAction | null;
   showStop: boolean;
   /** Send will enqueue instead of starting a new turn. */
   willQueueFollowUp?: boolean;
@@ -56,9 +63,11 @@ function AgentChatInputToolbarInner({
   onStartListening,
   onStop,
   onStopListening,
+  pendingInputAction = null,
   showStop,
   willQueueFollowUp = false,
 }: AgentChatInputToolbarProps): ReactElement {
+  const translateInputRequest = useTranslations('agent.inputRequest');
   // The Agent infers output type from the prompt itself (#4672). Approvals
   // follow the organization and brand settings, so the bar has no control for it.
   // use-effect-audit: ignore reports the generation mode inferred from the prompt to the parent
@@ -72,8 +81,52 @@ function AgentChatInputToolbarInner({
     );
   }, [isAgentControlsHidden, onGenerationModeChange, promptText]);
 
+  const pendingSubmitControl = pendingInputAction ? (
+    <div className="flex items-center gap-1.5">
+      {pendingInputAction.isMultiQuestion ? (
+        <Button
+          ariaLabel={translateInputRequest('previous')}
+          icon={<ChevronLeft aria-hidden="true" className="size-4" />}
+          isDisabled={
+            disabled ||
+            pendingInputAction.isSubmitting ||
+            pendingInputAction.questionIndex === 0
+          }
+          onClick={pendingInputAction.onPrevious}
+          size={ButtonSize.ICON}
+          tooltip={translateInputRequest('previous')}
+          variant={ButtonVariant.SECONDARY}
+          withWrapper={false}
+        />
+      ) : null}
+      <Button
+        isDisabled={
+          disabled ||
+          pendingInputAction.isSubmitting ||
+          isUploading ||
+          (!pendingInputAction.canAdvance && !canSendMessage)
+        }
+        onClick={() => {
+          if (pendingInputAction.isMultiQuestion || !canSendMessage) {
+            pendingInputAction.onSubmit();
+            return;
+          }
+          onSend();
+        }}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.DEFAULT}
+        withWrapper={false}
+      >
+        {pendingInputAction.isLastQuestion
+          ? translateInputRequest('submit')
+          : translateInputRequest('next')}
+      </Button>
+    </div>
+  ) : null;
+
   const send =
-    showStop && !canSendMessage ? null : (
+    pendingSubmitControl ??
+    (showStop && !canSendMessage ? null : (
       <PromptBarSendButton
         ariaLabel={
           willQueueFollowUp
@@ -88,7 +141,7 @@ function AgentChatInputToolbarInner({
         onClick={onSend}
         tooltip={willQueueFollowUp ? 'Queue follow-up (Enter)' : 'Send (Enter)'}
       />
-    );
+    ));
 
   return (
     <PromptBarToolbar
@@ -106,7 +159,7 @@ function AgentChatInputToolbarInner({
       trailing={
         <PromptBarSubmitSlot
           isDisabled={disabled}
-          isEmpty={isEmptyComposer}
+          isEmpty={isEmptyComposer && !pendingInputAction}
           isListening={isListening}
           isTranscribing={isTranscribing}
           isVoiceAvailable={canUseVoiceInput}

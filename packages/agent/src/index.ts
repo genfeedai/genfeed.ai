@@ -113,6 +113,7 @@ export type {
   AgentChatResponse,
   AgentChatStreamResponse,
   AgentInputOption,
+  AgentInputQuestion,
   AgentInputRequest,
   AgentInputRequestPayload,
   AgentInputResolvedPayload,

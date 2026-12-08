@@ -523,7 +523,12 @@
     "useAnswer": "Usar esta respuesta",
     "submit": "Enviar respuestas",
     "failed": "No se guardó tu respuesta. Inténtalo de nuevo.",
-    "answerPlaceholder": "Escribe tu propia respuesta"
+    "answerPlaceholder": "Escribe tu propia respuesta o deja esto en blanco para usar la opción seleccionada",
+    "collapse": "Ocultar la pregunta y sus opciones",
+    "expand": "Mostrar la pregunta y sus opciones",
+    "dismiss": "Descartar pregunta sin responder",
+    "previous": "Pregunta anterior",
+    "next": "Siguiente"
   },
   "turboRunResultCard": {
     "noDraftPreview": "No hay vista previa disponible para este borrador.",
@@ -773,6 +778,32 @@
     "defaultModel": "Modelo predeterminado",
     "localModelAria": "Modelo local",
     "zeroCredits": "$0 créditos"
+  },
+  "decisionInbox": {
+    "ariaLabel": "Bandeja de decisiones creativas",
+    "confirm": "Confirmar",
+    "dismiss": "Descartar",
+    "keysHint": "{current}/{total} · Teclas 1-{optionsCount} + Enter",
+    "kindApproval": "Aprobación",
+    "kindPublishConfirm": "Confirmación de publicación",
+    "kindStoryboardApproval": "Aprobación de storyboard",
+    "kindVariationPick": "Elegir variación",
+    "needsYou": "Requiere tu decisión ({count})",
+    "reasonLabel": "Motivo",
+    "reasonPlaceholder": "Agrega un breve motivo...",
+    "reasonRequired": "Agrega un breve motivo para esta elección."
+  },
+  "outputsPanel": {
+    "compare": "Comparar",
+    "download": "Descargar",
+    "noPreview": "No hay vista previa disponible.",
+    "openAsset": "Abrir activo",
+    "outputs": "Resultados",
+    "pick": "Elegir",
+    "refine": "Refinar",
+    "single": "Individual",
+    "variantCount": "{count, plural, one {# variante} other {# variantes}}",
+    "variantMeta": "{kind} · {count, plural, one {# variante} other {# variantes}}"
   },
   "variations": {
     "board": "Tablero",

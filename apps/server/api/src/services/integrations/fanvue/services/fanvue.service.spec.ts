@@ -500,9 +500,12 @@ describe('FanvueService', () => {
       await expect(service.refreshToken(orgId, brandId)).rejects.toThrow(
         'Fanvue tokens not found',
       );
-      expect(credentialsService.patch).toHaveBeenCalledWith(mockCredential.id, {
-        isConnected: false,
-      });
+      expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+        mockCredential.id,
+        orgId,
+        expect.any(Date),
+        { isConnected: false },
+      );
     });
 
     const refusal = (status: number) =>

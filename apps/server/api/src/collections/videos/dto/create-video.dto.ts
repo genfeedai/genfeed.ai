@@ -408,6 +408,34 @@ export class CreateVideoDto extends CreateMediaGenerationDto {
   @IsOptional()
   @MaxLength(400)
   @ApiProperty({
+    description:
+      'Human/eval goal for the video (stored on the structured prompt, never sent to the video model)',
+    required: false,
+  })
+  readonly intent?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
+    description: 'Color palette or visual motif in plain words',
+    required: false,
+  })
+  readonly theme?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
+    description: 'Clip rhythm or pacing note',
+    required: false,
+  })
+  readonly pacing?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
     description: 'Who or what the video is about',
     required: false,
   })

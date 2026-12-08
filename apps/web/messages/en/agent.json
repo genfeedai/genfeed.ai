@@ -523,7 +523,12 @@
     "useAnswer": "Use this answer",
     "submit": "Submit answers",
     "failed": "Your answer was not saved. Try again.",
-    "answerPlaceholder": "Type your own answer"
+    "answerPlaceholder": "Type your own answer, or leave this blank to use the selected option",
+    "collapse": "Hide the question and its options",
+    "expand": "Show the question and its options",
+    "dismiss": "Dismiss question without answering",
+    "previous": "Previous question",
+    "next": "Next"
   },
   "turboRunResultCard": {
     "noDraftPreview": "No preview available for this draft.",
@@ -773,6 +778,32 @@
     "defaultModel": "Default model",
     "localModelAria": "Local model",
     "zeroCredits": "$0 credits"
+  },
+  "decisionInbox": {
+    "ariaLabel": "Creative Decision Inbox",
+    "confirm": "Confirm",
+    "dismiss": "Dismiss",
+    "keysHint": "{current}/{total} · Keys 1-{optionsCount} + Enter",
+    "kindApproval": "Approval",
+    "kindPublishConfirm": "Publish gate",
+    "kindStoryboardApproval": "Storyboard gate",
+    "kindVariationPick": "Pick variation",
+    "needsYou": "Needs you ({count})",
+    "reasonLabel": "Reason",
+    "reasonPlaceholder": "Add a brief reason...",
+    "reasonRequired": "Add a short reason for this choice."
+  },
+  "outputsPanel": {
+    "compare": "Compare",
+    "download": "Download",
+    "noPreview": "No preview available.",
+    "openAsset": "Open asset",
+    "outputs": "Outputs",
+    "pick": "Pick",
+    "refine": "Refine",
+    "single": "Single",
+    "variantCount": "{count, plural, one {# variant} other {# variants}}",
+    "variantMeta": "{kind} · {count, plural, one {# variant} other {# variants}}"
   },
   "variations": {
     "board": "Board",

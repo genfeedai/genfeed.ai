@@ -6,21 +6,25 @@ import type {
   ThreadOutputVariant,
 } from '@genfeedai/agent/utils/extract-thread-outputs';
 import { extractThreadOutputs } from '@genfeedai/agent/utils/extract-thread-outputs';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import {
+  Check,
+  Columns3,
   Download,
   ExternalLink,
   FileText,
   Image,
   MessageSquare,
   Music,
+  Square,
   Video,
 } from 'lucide-react';
 import NextImage from 'next/image';
+import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import { useMemo, useState } from 'react';
 
@@ -78,6 +82,7 @@ function getVariantLabel(
 function renderVariantPreview(
   group: ThreadOutputGroup,
   variant: ThreadOutputVariant,
+  noPreviewLabel: string,
 ): ReactElement {
   if (variant.kind === 'text') {
     return (
@@ -113,7 +118,7 @@ function renderVariantPreview(
     );
   }
 
-  return <EmptyState title="No preview available." />;
+  return <EmptyState title={noPreviewLabel} />;
 }
 
 function VariantIcon({
@@ -142,6 +147,7 @@ export function AgentOutputsPanel({
   emptyTitle = 'No outputs yet',
   mode = 'standard',
 }: AgentOutputsPanelProps): ReactElement {
+  const translate = useTranslations('agent.outputsPanel');
   const activeThreadId = useAgentChatStore((s) => s.activeThreadId);
   const messages = useAgentChatStore((s) => s.messages);
   const focusedOutputId = useAgentChatStore((s) => s.focusedOutputId);
@@ -149,6 +155,9 @@ export function AgentOutputsPanel({
   const outputs = useMemo(() => extractThreadOutputs(messages), [messages]);
   const [chosenGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [chosenVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [inspectorView, setInspectorView] = useState<'compare' | 'single'>(
+    'single',
+  );
 
   // Sync external chip focus (from inline conversation chips) into the panel.
   const focusedGroup = focusedOutputId
@@ -179,6 +188,21 @@ export function AgentOutputsPanel({
   if (chosenVariantId !== selectedVariantId) {
     setSelectedVariantId(selectedVariantId);
   }
+  const visualVariants =
+    selectedGroup?.variants.filter(
+      (
+        variant,
+      ): variant is ThreadOutputVariant & {
+        kind: 'image' | 'video';
+        url: string;
+      } =>
+        (variant.kind === 'image' || variant.kind === 'video') &&
+        typeof variant.url === 'string' &&
+        variant.url.length > 0,
+    ) ?? [];
+  const canCompareVisuals = visualVariants.length > 1;
+  const activeInspectorView =
+    canCompareVisuals && inspectorView === 'compare' ? 'compare' : 'single';
   const isCompact = mode === 'compact';
 
   if (outputs.length === 0) {
@@ -194,7 +218,7 @@ export function AgentOutputsPanel({
             <Image className="size-5 text-muted-foreground" />
           </div>
           <p className="mt-4 text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-            Outputs
+            {translate('outputs')}
           </p>
           <h2 className="mt-3 text-lg font-semibold tracking-[-0.02em] text-foreground">
             {emptyTitle}
@@ -228,18 +252,101 @@ export function AgentOutputsPanel({
               </p>
             ) : null}
           </div>
-          <span
-            className="gen-shell-chip shrink-0 px-2.5 py-1 text-2xs"
-            data-tone="neutral"
-          >
-            {selectedGroup?.variants.length ?? 0} variant
-            {selectedGroup?.variants.length === 1 ? '' : 's'}
-          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {canCompareVisuals ? (
+              <Button
+                onClick={() =>
+                  setInspectorView(
+                    activeInspectorView === 'compare' ? 'single' : 'compare',
+                  )
+                }
+                size={ButtonSize.SM}
+                variant={ButtonVariant.SECONDARY}
+                withWrapper={false}
+              >
+                {activeInspectorView === 'compare' ? (
+                  <>
+                    <Square className="mr-1 size-3.5" />
+                    {translate('single')}
+                  </>
+                ) : (
+                  <>
+                    <Columns3 className="mr-1 size-3.5" />
+                    {translate('compare')}
+                  </>
+                )}
+              </Button>
+            ) : null}
+            <span
+              className="gen-shell-chip shrink-0 px-2.5 py-1 text-2xs"
+              data-tone="neutral"
+            >
+              {translate('variantCount', {
+                count: selectedGroup?.variants.length ?? 0,
+              })}
+            </span>
+          </div>
         </div>
 
-        {selectedGroup && selectedVariant
-          ? renderVariantPreview(selectedGroup, selectedVariant)
-          : null}
+        {selectedGroup && activeInspectorView === 'compare' ? (
+          <div
+            className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+            data-testid="agent-outputs-compare-grid"
+          >
+            {visualVariants.map((variant, index) => {
+              const isSelected = variant.id === selectedVariantId;
+              return (
+                <div
+                  key={variant.id}
+                  className={cn(
+                    'gen-shell-surface flex flex-col gap-2 rounded-card border p-2',
+                    isSelected ? 'border-primary' : 'border-border',
+                  )}
+                >
+                  {variant.url ? (
+                    <AgentMediaArtifactPreview
+                      assets={[
+                        {
+                          kind: variant.kind,
+                          title: variant.title ?? selectedGroup.title,
+                          url: variant.url,
+                        },
+                      ]}
+                      displayMode="featured"
+                      title={variant.title ?? selectedGroup.title}
+                    />
+                  ) : null}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-medium text-foreground">
+                      {getVariantLabel(selectedGroup, variant, index)}
+                    </span>
+                    <Button
+                      onClick={() => {
+                        setSelectedVariantId(variant.id);
+                        seedComposer(
+                          `Use ${getVariantLabel(selectedGroup, variant, index)} (${variant.url ?? ''}): `,
+                          activeThreadId,
+                        );
+                      }}
+                      size={ButtonSize.SM}
+                      variant={ButtonVariant.SECONDARY}
+                      withWrapper={false}
+                    >
+                      <Check className="mr-1 size-3.5" />
+                      {translate('pick')}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : selectedGroup && selectedVariant ? (
+          renderVariantPreview(
+            selectedGroup,
+            selectedVariant,
+            translate('noPreview'),
+          )
+        ) : null}
 
         {selectedGroup && selectedGroup.variants.length > 1 ? (
           <div className="flex flex-wrap gap-2">
@@ -270,7 +377,7 @@ export function AgentOutputsPanel({
               }
             >
               <MessageSquare className="mr-1.5 size-4" />
-              Refine
+              {translate('refine')}
             </Button>
 
             {selectedVariant.url ? (
@@ -281,7 +388,7 @@ export function AgentOutputsPanel({
                   className="gen-shell-control inline-flex h-9 items-center rounded-xl px-3 text-xs font-semibold"
                 >
                   <Download className="mr-1.5 size-4" />
-                  Download
+                  {translate('download')}
                 </a>
                 <a
                   href={selectedVariant.url}
@@ -290,7 +397,7 @@ export function AgentOutputsPanel({
                   className="gen-shell-control inline-flex h-9 items-center rounded-xl px-3 text-xs font-semibold"
                 >
                   <ExternalLink className="mr-1.5 size-4" />
-                  Open asset
+                  {translate('openAsset')}
                 </a>
               </>
             ) : null}
@@ -371,8 +478,10 @@ export function AgentOutputsPanel({
                     </p>
                   ) : null}
                   <p className="mt-2 text-2xs text-muted-foreground">
-                    {previewVariant.kind} · {group.variants.length} variant
-                    {group.variants.length === 1 ? '' : 's'}
+                    {translate('variantMeta', {
+                      count: group.variants.length,
+                      kind: previewVariant.kind,
+                    })}
                   </p>
                 </div>
               </Button>

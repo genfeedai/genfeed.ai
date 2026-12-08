@@ -1,5 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { SocialWarmupEnrollmentsService } from '@api/collections/social-warmup-enrollments/services/social-warmup-enrollments.service';
 import {
   CACHE_PATTERNS,
@@ -242,7 +243,10 @@ export class LinkedInAuthorizedSignalsService {
       }
     } catch (error: unknown) {
       if (this.isAuthorizationFailure(error)) {
-        await this.markCredentialDisconnected(credential.id);
+        await this.markCredentialDisconnected(
+          credential,
+          params.organizationId,
+        );
         return await this.persistSnapshot(
           credential,
           params.organizationId,
@@ -323,7 +327,7 @@ export class LinkedInAuthorizedSignalsService {
     );
 
     if (authorizationError) {
-      await this.markCredentialDisconnected(credential.id);
+      await this.markCredentialDisconnected(credential, organizationId);
       return await this.persistSnapshot(
         credential,
         organizationId,
@@ -460,9 +464,26 @@ export class LinkedInAuthorizedSignalsService {
   }
 
   private async markCredentialDisconnected(
-    credentialId: string,
+    credential: {
+      accessToken?: string | null;
+      brandId?: string | null;
+      id: string;
+      refreshToken?: string | null;
+    },
+    organizationId: string,
   ): Promise<void> {
-    await this.credentialsService.patch(credentialId, { isConnected: false });
+    if (!credential.brandId) {
+      return;
+    }
+    await disconnectBrandAccountUnlessRefreshedByPeer({
+      brandId: credential.brandId,
+      credentialId: credential.id,
+      organizationId,
+      platform: CredentialPlatform.LINKEDIN,
+      store: this.credentialsService,
+      usedAccessToken: credential.accessToken,
+      usedRefreshToken: credential.refreshToken,
+    });
   }
 
   private async fetchOwnedPosts(

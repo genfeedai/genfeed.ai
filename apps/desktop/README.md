@@ -172,21 +172,28 @@ How a turn runs (`src/main/cli-agent-runtime.service.ts`):
 - The renderer sends the prompt over IPC (`window.genfeedDesktop.agentRuntime`);
   main validates it and creates the Genfeed thread when needed
   (`POST /v1/agent/threads` with `runtimeKey` and `source: desktop-cli`).
+- Every local CLI/ACP turn routes Genfeed MCP requests through Desktop's
+  loopback control-plane server (`@genfeedai/local-server`,
+  `http://127.0.0.1:<port>/mcp/up/genfeed`) using an ephemeral, turn-scoped
+  loopback bearer token (`gfl_...`). The gateway injects the user's real `gf_`
+  token plus thread/turn headers only on the last upstream hop, intercepts
+  structured media/draft tool outputs inline, persists run history in SQLite
+  WAL, and revokes the turn token immediately when the turn settles.
 - Claude Code: `claude -p --output-format stream-json --verbose
   --include-partial-messages --mcp-config <file> --strict-mcp-config
   --allowedTools mcp__genfeed --tools "" --append-system-prompt <prompt>
   [--resume <session>]`, prompt on stdin. Built-in file/shell tools are
   removed; only Genfeed MCP tools are pre-approved; permissions are never
-  bypassed. The MCP config holding the `gf_` key is written `0600` inside a
-  `0700` directory under the Electron userData dir and deleted after the turn
-  (stale files are swept at startup).
+  bypassed. The temporary `0600` MCP config holds only the loopback gateway URL
+  and ephemeral `gfl_` token (never the raw `gf_` key) and is deleted after the
+  turn (stale files are swept at startup).
 - Codex: `codex exec --json --skip-git-repo-check --sandbox read-only
   -c approval_policy="never" -c mcp_servers.genfeed.url=...
   -c mcp_servers.genfeed.bearer_token_env_var="GENFEED_API_KEY"
-  [resume <session>] -`, prompt on stdin. The key reaches Codex only through
-  the child's environment. Codex has no append-system-prompt flag, so the
-  Genfeed instructions open the first message of a thread and persist across
-  `codex exec resume`.
+  [resume <session>] -`, prompt on stdin. The child environment carries only
+  the ephemeral `gfl_` loopback token, never the raw `gf_` key. Codex has no
+  append-system-prompt flag, so the Genfeed instructions open the first message
+  of a thread and persist across `codex exec resume`.
 - The system prompt names the org/brand/thread and requires the
   `get_brand_context` MCP tool first in a new thread, then Genfeed MCP tools
   for every Genfeed action.

@@ -9,6 +9,7 @@ import {
 import { useAgentGenerationReviewDock } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import { ComposerFollowUpQueue } from '@genfeedai/agent/components/ComposerFollowUpQueue';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
+import { usePendingInputRequestDraft } from '@genfeedai/agent/components/usePendingInputRequestDraft';
 import { AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import type {
   AgentInputRequest,
@@ -77,6 +78,7 @@ type AgentChatPromptBarProps = {
   isSubmittingInputRequest: boolean;
   latestProposedPlan: AgentProposedPlan | null;
   onClearError: () => void;
+  onDismissInputRequest?: (inputRequestId: string) => void;
   onSubmitInputRequest: (
     answer: string,
     optionIds?: string[],
@@ -128,6 +130,7 @@ export function AgentChatPromptBar({
   isSubmittingInputRequest,
   latestProposedPlan,
   onClearError,
+  onDismissInputRequest,
   onSubmitInputRequest,
   pendingInputRequest,
   socketConnectionState,
@@ -145,18 +148,30 @@ export function AgentChatPromptBar({
   const isSurfaceColumn = composerShell?.placement === 'surface' && !isPortaled;
   const resolvedLayoutMode =
     isPortaled || isSurfaceColumn ? 'inflow' : layoutMode;
+  const pendingInputDraft = usePendingInputRequestDraft({
+    isSubmitting: isSubmittingInputRequest,
+    onSubmitInputRequest,
+    pendingInputRequest,
+  });
   const statusStack = (
     <AgentComposerStatusStack
       activeWorkEvent={activeWorkEvent}
       error={error}
+      hasExternalInputSubmit={pendingInputDraft.useComposerSubmit}
+      inputDraftAnswers={pendingInputDraft.answers}
+      inputQuestionIndex={pendingInputDraft.questionIndex}
+      inputSubmissionError={pendingInputDraft.submissionError}
       isRunActive={isRunActive}
       isSubmittingInputRequest={isSubmittingInputRequest}
       isTurnStalled={isTurnStalled}
       latestProposedPlan={latestProposedPlan}
+      onAdvanceInputQuestion={pendingInputDraft.onAdvance}
       onClearError={onClearError}
+      onDismissInputRequest={onDismissInputRequest}
       onKeepWaiting={onKeepWaiting}
       onStopAndRetry={onStopAndRetry}
       onSubmitInputRequest={onSubmitInputRequest}
+      onToggleInputOption={pendingInputDraft.onToggleOption}
       pendingInputRequest={pendingInputRequest}
       socketConnectionState={socketConnectionState}
       workEvents={workEvents}
@@ -222,7 +237,7 @@ export function AgentChatPromptBar({
       // Elevation belongs to the input. A stack-wide fade darkens the
       // transcript above warnings and errors instead of lifting the prompt.
       topContent={
-        isDockComposer ? (
+        isDockComposer && !pendingInputRequest ? (
           <div className="max-h-[min(30dvh,12rem)] overflow-y-auto overscroll-contain">
             {topContent}
           </div>
@@ -242,9 +257,18 @@ export function AgentChatPromptBar({
     >
       <AgentChatInput
         onSend={onSend}
+        onPromptTextChange={
+          pendingInputRequest
+            ? pendingInputDraft.onComposerTextChange
+            : undefined
+        }
+        pendingInputAction={pendingInputDraft.composerAction}
+        prefill={pendingInputDraft.composerDraftSync}
         // A failure notice is its own compact surface. Preserve the prompt's
         // top radius so the two controls do not read as one fused card.
-        isTopAttached={!isReadOnly && hasRunningTasks && !error}
+        isTopAttached={
+          !isReadOnly && hasRunningTasks && !error && !pendingInputRequest
+        }
         hasQueuedFollowUps={followUps.length > 0}
         onPromoteQueuedFollowUp={onPromoteQueuedFollowUp}
         disabled={

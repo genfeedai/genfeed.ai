@@ -17,6 +17,7 @@ import {
   findModelProviderOfferQuote,
   type RoutedPricingProfile,
 } from '@api/collections/models/utils/model-provider-offer-quote.util';
+import { findPublicModelDetailBySlug } from '@api/collections/models/utils/model-public-detail.util';
 import {
   getModelProviderConfig,
   projectRegistryModelDocument,
@@ -37,6 +38,7 @@ import type {
   IModelProviderContractSnapshot,
   IModelProviderContracts,
   ModelReviewStatus,
+  PublicModelDetail,
 } from '@genfeedai/contracts/interfaces';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
@@ -325,6 +327,18 @@ export class ModelsService extends BaseService<
       totalDocs,
       totalPages,
     };
+  }
+
+  /**
+   * Public detail view for one platform model identified by its URL slug
+   * (`alibaba-happywan`) or canonical key (`alibaba/happywan`). Exposes only
+   * public-safe catalog metadata, reviewed provider list/promo pricing, and
+   * historical price observations.
+   */
+  async findPublicDetailBySlug(
+    slugOrKey: string,
+  ): Promise<PublicModelDetail | null> {
+    return await findPublicModelDetailBySlug(this.prisma, slugOrKey);
   }
 
   // Registry reads are global-plus-org (organizationId:null is the platform catalog),

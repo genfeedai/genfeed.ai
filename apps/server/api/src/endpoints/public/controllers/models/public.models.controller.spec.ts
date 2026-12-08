@@ -74,6 +74,7 @@ describe('PublicModelsController', () => {
           provide: ModelsService,
           useValue: {
             findPublicCatalog: vi.fn().mockResolvedValue(mockCatalog),
+            findPublicDetailBySlug: vi.fn().mockResolvedValue(null),
           },
         },
         {
@@ -176,6 +177,35 @@ describe('PublicModelsController', () => {
         { limit: number; page: number },
       ];
       expect(options).toMatchObject({ limit: 20, page: 3 });
+    });
+  });
+
+  describe('findPublicModelBySlug', () => {
+    it('returns the public model detail payload when found', async () => {
+      const detail = {
+        id: 'model-happywan',
+        key: 'alibaba/happywan',
+        label: 'HappyWan',
+        priceHistory: [],
+        providers: [],
+        slug: 'alibaba-happywan',
+      };
+      modelsService.findPublicDetailBySlug.mockResolvedValue(detail as never);
+
+      await expect(
+        controller.findPublicModelBySlug('alibaba-happywan'),
+      ).resolves.toEqual(detail);
+      expect(modelsService.findPublicDetailBySlug).toHaveBeenCalledWith(
+        'alibaba-happywan',
+      );
+    });
+
+    it('throws NotFoundException when no active public model matches the slug', async () => {
+      modelsService.findPublicDetailBySlug.mockResolvedValue(null);
+
+      await expect(
+        controller.findPublicModelBySlug('missing-model'),
+      ).rejects.toThrow('Public model missing-model not found');
     });
   });
 

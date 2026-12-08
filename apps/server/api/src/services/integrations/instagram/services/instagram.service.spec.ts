@@ -1,3 +1,4 @@
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
@@ -27,11 +28,12 @@ describe('InstagramService', () => {
     findOne: vi.fn(),
     mergeWarmupSignals: vi.fn(),
     patch: vi.fn(),
+    patchIfUnchanged: vi.fn().mockResolvedValue(true),
     // The service resolves its account through the multi-account resolver;
     // the double answers with whatever `findOne` is primed to return so the
     // existing single-account cases keep describing one connected account.
     resolveBrandAccount: vi.fn(),
-  } satisfies ServerCredentialStore;
+  } satisfies ServerCredentialStore & ConditionalCredentialWriter;
   credentialsMock.resolveBrandAccount.mockImplementation(
     (options: { credentialId?: string | null }) =>
       (credentialsMock.findOne as Mock)(options),
@@ -427,9 +429,12 @@ describe('InstagramService', () => {
       await expect(
         service.getValidCredential('org-id', 'brand-id'),
       ).rejects.toThrow('Instagram now connects without a Facebook Page');
-      expect(credentialsMock.patch).toHaveBeenCalledWith('credential-id', {
-        isConnected: false,
-      });
+      expect(credentialsMock.patchIfUnchanged).toHaveBeenCalledWith(
+        'credential-id',
+        'org-id',
+        expect.any(Date),
+        { isConnected: false },
+      );
       expect(httpServiceMock.get).not.toHaveBeenCalled();
     });
 
@@ -540,9 +545,12 @@ describe('InstagramService', () => {
       await expect(service.refreshToken('org-id', 'brand-id')).rejects.toThrow(
         'no longer valid',
       );
-      expect(credentialsMock.patch).toHaveBeenCalledWith('credential-id', {
-        isConnected: false,
-      });
+      expect(credentialsMock.patchIfUnchanged).toHaveBeenCalledWith(
+        'credential-id',
+        'org-id',
+        expect.any(Date),
+        { isConnected: false },
+      );
     });
 
     it('disconnects a retired Facebook-Login credential instead of exchanging its token', async () => {
@@ -556,9 +564,12 @@ describe('InstagramService', () => {
       await expect(service.refreshToken('org-id', 'brand-id')).rejects.toThrow(
         'Instagram now connects without a Facebook Page',
       );
-      expect(credentialsMock.patch).toHaveBeenCalledWith('credential-id', {
-        isConnected: false,
-      });
+      expect(credentialsMock.patchIfUnchanged).toHaveBeenCalledWith(
+        'credential-id',
+        'org-id',
+        expect.any(Date),
+        { isConnected: false },
+      );
       expect(httpServiceMock.get).not.toHaveBeenCalled();
     });
 

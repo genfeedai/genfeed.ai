@@ -433,7 +433,6 @@
     "packages/agent/src/hooks/use-stalled-turn.ts": 1,
     "packages/agent/src/hooks/use-team-mentions.ts": 1,
     "packages/agent/src/hooks/use-turbo-run-progress.ts": 1,
-    "packages/agent/src/workflow/components/PhaseConversation.tsx": 1,
     "packages/auth-client/src/session.ts": 1,
     "packages/auth-client/src/signed-out-redirect.tsx": 1,
     "packages/cli/src/tui/workspace.tsx": 1,

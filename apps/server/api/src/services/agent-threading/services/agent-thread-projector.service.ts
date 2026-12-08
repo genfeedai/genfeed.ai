@@ -507,8 +507,11 @@ export class AgentThreadProjectorService {
       return requests;
     }
 
+    const dismissible = this.readBoolean(event.payload, 'dismissible');
+    const questions = this.readArray(event.payload, 'questions');
     const next = {
       allowFreeText: this.readBoolean(event.payload, 'allowFreeText'),
+      ...(dismissible !== undefined ? { dismissible } : {}),
       isMultiSelect: this.readBoolean(event.payload, 'isMultiSelect'),
       maxSelections: this.readNumber(event.payload, 'maxSelections'),
       createdAt: event.occurredAt ?? new Date().toISOString(),
@@ -516,6 +519,7 @@ export class AgentThreadProjectorService {
       metadata: this.readRecord(event.payload, 'metadata'),
       options: this.readArray(event.payload, 'options') ?? [],
       prompt: this.readString(event.payload, 'prompt') ?? '',
+      ...(questions && questions.length > 0 ? { questions } : {}),
       recommendedOptionId: this.readString(
         event.payload,
         'recommendedOptionId',

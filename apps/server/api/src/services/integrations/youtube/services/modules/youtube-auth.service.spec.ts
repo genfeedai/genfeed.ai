@@ -1,4 +1,5 @@
 import { CredentialRefreshTargetMissingException } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
 import type { ServerCredentialStore } from '@api/server.dependencies';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import {
@@ -31,6 +32,7 @@ interface CredentialRow {
   organizationId: string;
   platform: string;
   refreshToken: string | null;
+  updatedAt?: Date;
 }
 
 interface GoogleGrant {
@@ -48,6 +50,7 @@ const credential = (overrides: Partial<CredentialRow> = {}): CredentialRow => ({
   organizationId: orgId,
   platform: 'youtube',
   refreshToken: EncryptionUtil.encrypt(REFRESH_TOKEN),
+  updatedAt: new Date('2026-12-01T00:00:00Z'),
   ...overrides,
 });
 
@@ -76,6 +79,24 @@ function setup({
       const row = credentials.find((item) => item.id === id);
       if (row) Object.assign(row, patch);
       return row;
+    },
+    patchIfUnchanged: async (
+      id: string,
+      organizationId: string,
+      expectedUpdatedAt: Date,
+      patch: Partial<CredentialRow>,
+    ) => {
+      const row = credentials.find(
+        (item) => item.id === id && item.organizationId === organizationId,
+      );
+      if (
+        !row ||
+        new Date(row.updatedAt ?? 0).getTime() !== expectedUpdatedAt.getTime()
+      ) {
+        return false;
+      }
+      Object.assign(row, patch, { updatedAt: new Date() });
+      return true;
     },
     resolveBrandAccount: async (options: {
       brandId: string;
@@ -111,7 +132,7 @@ function setup({
   });
   const silent = () => undefined;
   const service = new YoutubeAuthService(
-    store as unknown as ServerCredentialStore,
+    store as unknown as ServerCredentialStore & ConditionalCredentialWriter,
     {
       error: silent,
       log: silent,

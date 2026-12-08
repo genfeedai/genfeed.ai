@@ -262,8 +262,12 @@ export function AgentChatContainer({
   // and comments on a waiting review. A question with no options is a plain
   // text request and keeps its own prompt as the placeholder.
   const pendingRequest = container.pendingInputRequest;
+  const hasPendingOptions = Boolean(
+    pendingRequest?.options?.length ||
+      pendingRequest?.questions?.some((question) => question.options?.length),
+  );
   const composerPlaceholder = pendingRequest
-    ? pendingRequest.allowFreeText !== false && pendingRequest.options?.length
+    ? pendingRequest.allowFreeText !== false && hasPendingOptions
       ? translateInputRequest('answerPlaceholder')
       : (pendingRequest.prompt ?? placeholder)
     : activeReviewActionId && reviewDockElement
@@ -340,6 +344,9 @@ export function AgentChatContainer({
         latestProposedPlan={container.latestProposedPlan}
         layoutMode={promptBarLayoutMode}
         onClearError={() => container.setError(null)}
+        onDismissInputRequest={(inputRequestId) => {
+          useAgentChatStore.getState().clearPendingInputRequest(inputRequestId);
+        }}
         onKeepWaiting={container.handleKeepWaiting}
         onStopAndRetry={container.handleStopAndRetry}
         onOverlayElement={setComposerOverlayElement}

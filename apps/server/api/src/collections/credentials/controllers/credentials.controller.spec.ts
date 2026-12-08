@@ -51,15 +51,20 @@ describe('CredentialsController', () => {
   });
 
   beforeEach(() => {
+    const findOne = vi.fn();
     credentialsService = {
       create: vi.fn(),
       find: vi.fn().mockResolvedValue([]),
       findAll: vi.fn().mockResolvedValue({ docs: [], totalDocs: 0 }),
       findConnectedAccounts: vi.fn().mockResolvedValue([]),
-      findOne: vi.fn(),
+      findOne,
       findOneSelect: delegateFindOneSelect(),
       patch: vi.fn(),
+      patchIfUnchanged: vi.fn().mockResolvedValue(true),
       remove: vi.fn(),
+      resolveBrandAccount: vi.fn((options: { credentialId?: string | null }) =>
+        findOne(options),
+      ),
       createAndAttachTag: vi.fn(),
       updateExternalProfile: vi.fn(),
     };
@@ -253,12 +258,14 @@ describe('CredentialsController', () => {
         createMockPlatformService() as unknown as YoutubeService,
       );
 
-      credentialsService.findOne.mockResolvedValueOnce({
+      const cred = {
         brandId: brandEntityId,
         id: credId,
         organizationId: orgId,
         platform: CredentialPlatform.TWITTER,
-      });
+        updatedAt: new Date('2026-12-01T00:00:00Z'),
+      };
+      credentialsService.findOne.mockResolvedValue(cred);
 
       await expect(
         failController.refreshCredentialToken(mockRequest, credId, mockUser),
@@ -269,9 +276,12 @@ describe('CredentialsController', () => {
         brandEntityId,
         credId,
       );
-      expect(credentialsService.patch).toHaveBeenCalledWith(expect.anything(), {
-        isConnected: false,
-      });
+      expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+        credId,
+        orgId,
+        expect.any(Date),
+        { isConnected: false },
+      );
     });
   });
 

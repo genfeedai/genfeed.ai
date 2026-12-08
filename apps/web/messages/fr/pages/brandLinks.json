@@ -12,5 +12,7 @@
   "editLinkAction": "Modifier",
   "noWebsiteLinksDescription": "Liens vers votre site, votre boutique ou vos notes, affichés sur votre profil public.",
   "invalidBrandId": "Identifiant de marque invalide.",
-  "brandNotFound": "Marque introuvable."
+  "brandNotFound": "Marque introuvable.",
+  "searchLinks": "Rechercher des liens",
+  "noMatchingLinks": "Aucun lien ne correspond à votre recherche."
 }

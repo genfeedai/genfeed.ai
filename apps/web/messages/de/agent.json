@@ -523,7 +523,12 @@
     "useAnswer": "Diese Antwort verwenden",
     "submit": "Antworten senden",
     "failed": "Ihre Antwort wurde nicht gespeichert. Versuchen Sie es erneut.",
-    "answerPlaceholder": "Geben Sie Ihre eigene Antwort ein"
+    "answerPlaceholder": "Geben Sie Ihre eigene Antwort ein oder lassen Sie das Feld leer, um die ausgewählte Option zu verwenden",
+    "collapse": "Frage und Optionen ausblenden",
+    "expand": "Frage und Optionen anzeigen",
+    "dismiss": "Frage ohne Antwort schließen",
+    "previous": "Vorherige Frage",
+    "next": "Weiter"
   },
   "turboRunResultCard": {
     "noDraftPreview": "Für diesen Entwurf ist keine Vorschau verfügbar.",
@@ -773,6 +778,32 @@
     "defaultModel": "Standardmodell",
     "localModelAria": "Lokales Modell",
     "zeroCredits": "0 $ Credits"
+  },
+  "decisionInbox": {
+    "ariaLabel": "Kreativer Entscheidungs-Posteingang",
+    "confirm": "Bestätigen",
+    "dismiss": "Verwerfen",
+    "keysHint": "{current}/{total} · Tasten 1-{optionsCount} + Enter",
+    "kindApproval": "Freigabe",
+    "kindPublishConfirm": "Veröffentlichungs-Freigabe",
+    "kindStoryboardApproval": "Storyboard-Freigabe",
+    "kindVariationPick": "Variante wählen",
+    "needsYou": "Wartet auf dich ({count})",
+    "reasonLabel": "Begründung",
+    "reasonPlaceholder": "Kurze Begründung hinzufügen...",
+    "reasonRequired": "Bitte füge eine kurze Begründung für diese Auswahl hinzu."
+  },
+  "outputsPanel": {
+    "compare": "Vergleichen",
+    "download": "Herunterladen",
+    "noPreview": "Keine Vorschau verfügbar.",
+    "openAsset": "Asset öffnen",
+    "outputs": "Ausgaben",
+    "pick": "Wählen",
+    "refine": "Verfeinern",
+    "single": "Einzeln",
+    "variantCount": "{count, plural, one {# Variante} other {# Varianten}}",
+    "variantMeta": "{kind} · {count, plural, one {# Variante} other {# Varianten}}"
   },
   "variations": {
     "board": "Board",

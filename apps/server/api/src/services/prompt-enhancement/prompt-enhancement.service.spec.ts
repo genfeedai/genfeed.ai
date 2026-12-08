@@ -418,4 +418,87 @@ describe('PromptEnhancementService', () => {
     expect(result.skillSections).toHaveLength(1);
     expect(result.skillSections?.[0]?.slug).toBe('cinematic');
   });
+
+  it('requests strict JSON schema in structuredOutput mode, locks user picks, strips intent, and compiles clean prose', async () => {
+    const { service, openRouter } = setup();
+    openRouter.chatCompletion.mockResolvedValue({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              action: 'pausing mid-sip',
+              assetType: 'image',
+              avoid: ['watermarks'],
+              camera: 'wide shot',
+              intent: 'Instagram launch creative',
+              lens: '50mm',
+              lighting: 'harsh neon',
+              mood: 'warm',
+              scene: 'sunlit minimalist cafe',
+              style: 'cartoon',
+              subject: 'startup founder holding an espresso cup',
+              theme: 'black and white',
+              visibleText: null,
+            }),
+          },
+        },
+      ],
+      usage: { total_tokens: 33 },
+    });
+
+    const result = await service.enhance({
+      ...input,
+      contentType: 'image',
+      lockedSlots: { camera: 'close-up', lighting: 'golden-hour' },
+      structuredOutput: true,
+    });
+
+    expect(openRouter.chatCompletion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        response_format: expect.objectContaining({
+          json_schema: expect.objectContaining({
+            name: 'structured_image_prompt',
+            strict: true,
+          }),
+          type: 'json_schema',
+        }),
+      }),
+      undefined,
+    );
+    expect(result.structuredPrompt).toMatchObject({
+      assetType: 'image',
+      camera: 'close up',
+      intent: 'Instagram launch creative',
+      lighting: 'golden hour',
+      subject: 'startup founder holding an espresso cup',
+    });
+    expect(result.slotProvenance).toMatchObject({
+      camera: 'user',
+      lighting: 'user',
+      subject: 'enhanced',
+    });
+    expect(result.result).not.toContain('Instagram');
+    expect(result.result).toContain('Close up, 50mm.');
+    expect(result.result).toContain('Golden hour.');
+    expect(result.negativePrompt).toBe('watermarks');
+  });
+
+  it('falls back cleanly to prose parsing when a provider ignores structuredOutput response_format', async () => {
+    const { service, openRouter } = setup();
+    openRouter.chatCompletion.mockResolvedValue({
+      choices: [
+        { message: { content: 'A clean fallback prose prompt for the bike.' } },
+      ],
+      usage: { total_tokens: 12 },
+    });
+
+    const result = await service.enhance({
+      ...input,
+      contentType: 'image',
+      structuredOutput: true,
+    });
+
+    expect(result.result).toBe('A clean fallback prose prompt for the bike.');
+    expect(result.structuredPrompt).toBeUndefined();
+  });
 });
