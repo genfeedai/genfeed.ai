@@ -225,11 +225,23 @@ export class TwitterTokenRefreshService {
       return;
     }
 
-    await this.credentialsService.patch(credentials.id, {
-      isConnected: false,
+    const { isDisconnected } = await disconnectUnlessRefreshedByPeer({
+      isRefreshedByPeer: (stored) => Boolean(stored.refreshToken),
+      loaded: credentials,
+      organizationId,
+      readStored: () =>
+        this.findCredential(organizationId, brandId, credentials.id),
+      writer: this.credentialsService,
     });
 
-    await this.recordDisconnected(credentials, organizationId, brandId, reason);
+    if (isDisconnected) {
+      await this.recordDisconnected(
+        credentials,
+        organizationId,
+        brandId,
+        reason,
+      );
+    }
   }
 
   private async recordDisconnected(

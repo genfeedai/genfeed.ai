@@ -1,5 +1,6 @@
 import type { UpdateCredentialDto } from '@api/collections/credentials/dto/update-credential.dto';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { disconnectUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   FILES_REQUEST_TIMEOUT_MS,
@@ -100,6 +101,7 @@ export class FileQueueService {
    */
   private async refreshYoutubeToken(credential: {
     id: string;
+    organizationId: string;
     refreshToken: string;
   }): Promise<{
     access_token?: string | null;
@@ -164,10 +166,31 @@ export class FileQueueService {
     } catch (error: unknown) {
       this.loggerService.error('Failed to refresh YouTube token', error);
 
-      // Mark credential as disconnected
-      await this.credentialsService.patch(credential.id, {
-        isConnected: false,
+      // Mark credential as disconnected unless a concurrent refresh stored a new token
+      const { refreshed } = await disconnectUnlessRefreshedByPeer({
+        isRefreshedByPeer: (stored, loaded) =>
+          Boolean(stored.refreshToken) &&
+          stored.refreshToken !== loaded.refreshToken,
+        loaded: credential,
+        organizationId: credential.organizationId,
+        readStored: () =>
+          this.credentialsService.findOne({
+            id: credential.id,
+            organizationId: credential.organizationId,
+          }),
+        writer: this.credentialsService,
       });
+      if (refreshed?.accessToken) {
+        return {
+          access_token: EncryptionUtil.decrypt(refreshed.accessToken),
+          expiry_date: refreshed.accessTokenExpiry
+            ? new Date(refreshed.accessTokenExpiry).getTime()
+            : null,
+          refresh_token: refreshed.refreshToken
+            ? EncryptionUtil.decrypt(refreshed.refreshToken)
+            : null,
+        };
+      }
 
       throw error;
     }
@@ -468,6 +491,7 @@ export class FileQueueService {
       this.loggerService.log('Refreshing YouTube token before upload');
       await this.refreshYoutubeToken({
         id: credential.id,
+        organizationId: data.organizationId,
         refreshToken: this.requireEncryptedToken(
           credential.refreshToken,
           'YouTube refreshToken',

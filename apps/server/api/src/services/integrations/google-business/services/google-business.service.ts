@@ -2,6 +2,8 @@ import type {
   CredentialDocument,
   CredentialPatch,
 } from '@api/collections/credentials/credential.types';
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
@@ -72,7 +74,8 @@ export class GoogleBusinessService {
     private readonly httpService: HttpService,
     private readonly activityRecorder: ActivityRecorderService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
   ) {}
 
   /**
@@ -384,7 +387,10 @@ export class GoogleBusinessService {
         error: error instanceof Error ? error.message : String(error),
       });
       if (isGoogleBusinessGrantRevokedError(error)) {
-        await this.markDisconnected(credential, error);
+        const refreshed = await this.markDisconnected(credential, error);
+        if (refreshed) {
+          return refreshed;
+        }
       }
       throw error;
     }
@@ -394,11 +400,30 @@ export class GoogleBusinessService {
   async markDisconnected(
     credential: CredentialDocument,
     error: unknown,
-  ): Promise<void> {
+  ): Promise<CredentialDocument | null> {
     if (credential.isConnected === false) {
-      return;
+      return null;
     }
-    await this.credentialsService.patch(credential.id, { isConnected: false });
+    if (!credential.brandId || !credential.organizationId) {
+      return null;
+    }
+
+    const { isDisconnected, refreshed } =
+      await disconnectBrandAccountUnlessRefreshedByPeer({
+        brandId: credential.brandId,
+        credentialId: credential.id,
+        organizationId: credential.organizationId,
+        platform: CredentialPlatform.GOOGLE_BUSINESS,
+        store: this.credentialsService,
+        usedAccessToken: credential.accessToken,
+        usedRefreshToken: credential.refreshToken,
+      });
+    if (refreshed) {
+      return refreshed;
+    }
+    if (!isDisconnected) {
+      return null;
+    }
 
     const reason = error instanceof Error ? error.message : 'Access revoked';
     const label =
@@ -413,9 +438,6 @@ export class GoogleBusinessService {
       version: 1,
     };
 
-    if (!credential.brandId || !credential.organizationId) {
-      return;
-    }
     await this.activityRecorder.record({
       alert: { payload: alertPayload },
       brandId: credential.brandId,
@@ -425,6 +447,8 @@ export class GoogleBusinessService {
       userId: credential.userId ?? undefined,
       value: `Google Business Profile integration disconnected: ${reason}`,
     });
+
+    return null;
   }
 
   /**

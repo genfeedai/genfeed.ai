@@ -152,6 +152,10 @@ const REPOSITORY_CONTRACTS = [
     name: 'composite tenant relations',
   },
   {
+    command: ['bun', 'run', 'check:refresh-disconnect'],
+    name: 'token-refresh disconnect helper',
+  },
+  {
     command: ['bun', 'run', 'check:credit-hold-settlement'],
     name: 'credit hold failure settlement',
   },

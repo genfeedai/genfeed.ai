@@ -1,4 +1,5 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { CredentialPlatform, OAuthGrantType } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -266,9 +267,18 @@ export class MediumService {
       return credentials;
     } catch (error: unknown) {
       this.loggerService.error('Refresh token failed', error);
-      await this.credentialsService.patch(credentials.id, {
-        isConnected: false,
+      const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
+        brandId,
+        credentialId: credentials.id,
+        organizationId,
+        platform: CredentialPlatform.MEDIUM,
+        store: this.credentialsService,
+        usedAccessToken: credentials.accessToken,
+        usedRefreshToken: credentials.refreshToken,
       });
+      if (refreshed) {
+        return refreshed;
+      }
       throw error;
     }
   }

@@ -72,6 +72,7 @@ describe('GoogleBusinessService', () => {
       isConnected: true,
       organizationId: 'org-1',
       refreshToken: 'enc-refresh',
+      updatedAt: new Date('2026-12-01T00:00:00Z'),
       userId: 'user-1',
       ...overrides,
     }) as unknown as CredentialDocument;
@@ -136,6 +137,15 @@ describe('GoogleBusinessService', () => {
         patch: async (id: string, update: Record<string, unknown>) => {
           patches.push({ id, update });
           return { ...credential(), id, ...update };
+        },
+        patchIfUnchanged: async (
+          id: string,
+          _organizationId: string,
+          _expectedUpdatedAt: Date,
+          update: Record<string, unknown>,
+        ) => {
+          patches.push({ id, update });
+          return true;
         },
         resolveBrandAccount: async () => credential(),
       } as never,

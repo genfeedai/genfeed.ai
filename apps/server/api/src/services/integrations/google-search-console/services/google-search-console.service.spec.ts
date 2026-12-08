@@ -53,6 +53,7 @@ describe('GoogleSearchConsoleService', () => {
           organizationId: 'org-id',
           platform: 'google_search_console',
           refreshToken: 'encrypted-refresh-token',
+          updatedAt: new Date('2026-12-01T00:00:00Z'),
         },
       ],
       [
@@ -125,6 +126,24 @@ describe('GoogleSearchConsoleService', () => {
     const credentialsService = {
       patch: async (id: string, update: Record<string, unknown>) =>
         Object.assign(credentials.get(id) as Row, update),
+      patchIfUnchanged: async (
+        id: string,
+        organizationId: string,
+        expectedUpdatedAt: Date,
+        update: Record<string, unknown>,
+      ) => {
+        const row = credentials.get(id);
+        if (
+          !row ||
+          row.organizationId !== organizationId ||
+          new Date(row.updatedAt as Date).getTime() !==
+            expectedUpdatedAt.getTime()
+        ) {
+          return false;
+        }
+        Object.assign(row, update, { updatedAt: new Date() });
+        return true;
+      },
       resolveBrandAccount: async (lookup: Row) =>
         [...credentials.values()].find(
           (credential) =>
