@@ -1695,7 +1695,7 @@ describe('StudioPlaygroundInspector', () => {
             },
           },
           id: 'ing-parent',
-        } as IIngredient,
+        } as unknown as IIngredient,
         ingredientId: 'ing-parent',
       };
 
