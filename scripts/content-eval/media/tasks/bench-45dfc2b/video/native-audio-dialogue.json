@@ -24,9 +24,7 @@
       "prompt": "In a dark cinema a teenager leans over and whispers to her friend, exactly: \"Did you see that?\" The film's sound is faint in the background. Single shot, no music."
     }
   ],
-  "referenceRoles": [
-    "none"
-  ],
+  "referenceRoles": ["none"],
   "outputSpec": {
     "aspectRatio": "16:9",
     "count": 1,

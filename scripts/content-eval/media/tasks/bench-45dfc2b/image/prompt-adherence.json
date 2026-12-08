@@ -36,9 +36,7 @@
       "prompt": "A stack of exactly six books on a desk. The second book from the top is upside down. A blue pen lies on top of the stack; a green pen is under the bottom book with only its tip showing. No lamp, no laptop, no mug."
     }
   ],
-  "referenceRoles": [
-    "none"
-  ],
+  "referenceRoles": ["none"],
   "outputSpec": {
     "aspectRatio": "3:2",
     "count": 1

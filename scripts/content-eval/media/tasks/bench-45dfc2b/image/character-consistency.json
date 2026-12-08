@@ -36,9 +36,7 @@
       "prompt": "Using the supplied character sheet, produce three frames of the same person: (1) in formal clothes at a wedding, (2) in running kit mid-stride, (3) with wet hair just out of a swimming pool. Same person, same age, same identity in all three, in three genuinely different situations."
     }
   ],
-  "referenceRoles": [
-    "character-sheet"
-  ],
+  "referenceRoles": ["character-sheet"],
   "outputSpec": {
     "aspectRatio": "4:5",
     "count": 3

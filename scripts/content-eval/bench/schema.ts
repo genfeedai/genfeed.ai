@@ -123,7 +123,10 @@ export const answerSchema = z.object({
   artifactUrl: z.url(),
   seed: z.number().int().nullable(),
   /** Everything needed to re-run this generation. */
-  settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+  settings: z.record(
+    z.string(),
+    z.union([z.string(), z.number(), z.boolean()]),
+  ),
 });
 
 export const voteSchema = z.object({

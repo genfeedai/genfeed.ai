@@ -36,9 +36,7 @@
       "prompt": "A café chalkboard menu on a wall, photographed straight on. It reads exactly, one item per line:\nSOUP OF THE DAY 6\nGRILLED CHEESE 8\nKALE SALAD 9\nBROWNIE 4\nNo extra items, prices aligned on the right."
     }
   ],
-  "referenceRoles": [
-    "none"
-  ],
+  "referenceRoles": ["none"],
   "outputSpec": {
     "aspectRatio": "4:5",
     "count": 1

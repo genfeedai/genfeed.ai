@@ -36,9 +36,7 @@
       "prompt": "An empty open-plan office at 7pm: chairs pushed in at odd angles, one monitor still on, city lights through floor-to-ceiling windows, a cleaner's trolley by the lift. Architectural photograph, verticals kept straight."
     }
   ],
-  "referenceRoles": [
-    "none"
-  ],
+  "referenceRoles": ["none"],
   "outputSpec": {
     "aspectRatio": "3:2",
     "count": 1

@@ -44,9 +44,7 @@
       "prompt": "A YouTube thumbnail for a video titled \"Snowed-In Cabin, Silent Morning (4K ambience)\". No text at all. A small wooden cabin under deep snow at dawn, smoke from the chimney, one warm window. Calm, but readable as one image at phone-feed size; bottom-right corner clear."
     }
   ],
-  "referenceRoles": [
-    "none"
-  ],
+  "referenceRoles": ["none"],
   "outputSpec": {
     "aspectRatio": "16:9",
     "count": 1

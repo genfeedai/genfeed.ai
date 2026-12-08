@@ -6,10 +6,7 @@
   "title": "Voice note to long-form presenter video",
   "rationale": "The whole production path in one task: a rambling voice note becomes a scripted talk, a presenter who stays the same person and in lip sync for minutes, B-roll that matches what is being said, and an edit with no visible seams. Short clips hide drift; four minutes does not. Contestants are routes rather than single models, so a compiled route and the raw avatar model it calls can meet head to head.",
   "prompt": "Turn the supplied voice note (fixtures/long-form/voice-note.json) into a finished talking-head video of at most eight minutes, presented by the person in the supplied character sheet. Clean the voice note into a script that keeps the speaker's points and order, add B-roll over the presenter where it illustrates what is said, and burn in captions. One continuous presenter; no music.",
-  "referenceRoles": [
-    "transcript",
-    "character-sheet"
-  ],
+  "referenceRoles": ["transcript", "character-sheet"],
   "outputSpec": {
     "aspectRatio": "16:9",
     "count": 1,

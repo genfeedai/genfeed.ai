@@ -24,9 +24,7 @@
       "prompt": "An end card: on a plain off-white background the words FOLLOW FOR PART 2 appear one letter at a time and then hold. No other text."
     }
   ],
-  "referenceRoles": [
-    "none"
-  ],
+  "referenceRoles": ["none"],
   "outputSpec": {
     "aspectRatio": "9:16",
     "count": 1,

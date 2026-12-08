@@ -32,9 +32,7 @@
       "prompt": "Tilt up slowly from a pair of muddy boots on a doorstep to the face of an old farmer looking out at the rain. Only tilt: the camera does not travel. No cuts."
     }
   ],
-  "referenceRoles": [
-    "none"
-  ],
+  "referenceRoles": ["none"],
   "outputSpec": {
     "aspectRatio": "16:9",
     "count": 1,

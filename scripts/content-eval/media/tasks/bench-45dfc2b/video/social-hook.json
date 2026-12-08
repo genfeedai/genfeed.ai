@@ -24,9 +24,7 @@
       "prompt": "The opening of a vertical social video for a gym: a kettlebell drops onto a rubber floor right in front of the lens, chalk dust lifts, the camera jolts on impact. No text, no logo."
     }
   ],
-  "referenceRoles": [
-    "none"
-  ],
+  "referenceRoles": ["none"],
   "outputSpec": {
     "aspectRatio": "9:16",
     "count": 1,

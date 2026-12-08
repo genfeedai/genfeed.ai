@@ -36,9 +36,7 @@
       "prompt": "Using the supplied product shot, place the exact same product in three scenes: in an open suitcase among folded clothes, on an aeroplane tray table, on a hotel bedside table at night. Do not alter the product's shape, label, colour or proportions."
     }
   ],
-  "referenceRoles": [
-    "product-shot"
-  ],
+  "referenceRoles": ["product-shot"],
   "outputSpec": {
     "aspectRatio": "1:1",
     "count": 3

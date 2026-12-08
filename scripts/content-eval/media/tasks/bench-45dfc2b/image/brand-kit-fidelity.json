@@ -36,9 +36,7 @@
       "prompt": "A product announcement for the brand in the supplied kit. Text, exactly: NEW GLAZE: RUST. Subject: a single vase whose glaze is the kit accent colour; everything else stays in the kit's ink, paper and muted colours."
     }
   ],
-  "referenceRoles": [
-    "brand-kit"
-  ],
+  "referenceRoles": ["brand-kit"],
   "outputSpec": {
     "aspectRatio": "1:1",
     "count": 1

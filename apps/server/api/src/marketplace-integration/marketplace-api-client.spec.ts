@@ -358,7 +358,7 @@ describe('MarketplaceApiClient', () => {
         storeName: 'Shop',
       });
       expect(String(fetchMock.mock.calls.at(-1)?.[0])).toBe(
-        'https://api.shop.genfeed.ai/seller/profile',
+        'http://localhost:3200/seller/profile',
       );
       expect(lastFetchInit().headers).toEqual({
         Accept: 'application/json',

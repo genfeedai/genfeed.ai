@@ -24,9 +24,7 @@
       "prompt": "Using the supplied product shot as the first frame, the camera pulls back from the product to reveal it on a shop shelf among other items. The product does not change."
     }
   ],
-  "referenceRoles": [
-    "product-shot"
-  ],
+  "referenceRoles": ["product-shot"],
   "outputSpec": {
     "aspectRatio": "9:16",
     "count": 1,

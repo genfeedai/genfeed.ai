@@ -20,9 +20,7 @@
       "prompt": "A 10-second vertical kinetic-typography clip for the brand in the supplied kit. On screen, in order, exactly:\n3 THINGS\n1. FILM THE PROCESS\n2. POST AT ONE TIME\n3. DON'T WAIT\nEach item appears on its own beat. End on the kit wordmark. Kit palette and rules throughout; each line holds long enough to read."
     }
   ],
-  "referenceRoles": [
-    "brand-kit"
-  ],
+  "referenceRoles": ["brand-kit"],
   "outputSpec": {
     "aspectRatio": "9:16",
     "count": 1,

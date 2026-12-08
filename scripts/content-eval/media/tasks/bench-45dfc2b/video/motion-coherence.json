@@ -32,9 +32,7 @@
       "prompt": "Close-up of two hands tying a shoelace into a bow and pulling it tight. Continuous shot, natural light."
     }
   ],
-  "referenceRoles": [
-    "none"
-  ],
+  "referenceRoles": ["none"],
   "outputSpec": {
     "aspectRatio": "16:9",
     "count": 1,

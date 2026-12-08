@@ -28,9 +28,7 @@
       "prompt": "Animate the supplied style frame. The subject stands and walks out of frame to the right; the empty room stays exactly as it was. The first frame of the output must match the supplied frame."
     }
   ],
-  "referenceRoles": [
-    "style-frame"
-  ],
+  "referenceRoles": ["style-frame"],
   "outputSpec": {
     "aspectRatio": "9:16",
     "count": 1,
