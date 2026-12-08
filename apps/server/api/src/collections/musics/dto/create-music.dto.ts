@@ -1,11 +1,15 @@
 import { CreateIngredientDto } from '@api/collections/ingredients/dto/create-ingredient.dto';
+import { toCommaSeparatedStrings } from '@api/helpers/dto/comma-separated-strings.transform';
 import { IsRequestedSkillSlugs } from '@api/helpers/validation/requested-skill-slugs.validator';
 import { IsModelKeyOrTraining } from '@api/helpers/validators/model-key-or-training.validator';
 import { RouterPriority } from '@genfeedai/contracts';
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -183,4 +187,100 @@ export class CreateMusicDto extends CreateIngredientDto {
     required: false,
   })
   readonly style?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  @ApiProperty({
+    description:
+      'Human/eval goal for the track (stored on the structured prompt, never sent to the music model)',
+    required: false,
+  })
+  readonly intent?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  @ApiProperty({
+    description: 'Primary musical genre and sub-genre',
+    required: false,
+  })
+  readonly genre?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  @ApiProperty({
+    description: 'Emotional tone and energy level for the music track',
+    required: false,
+  })
+  readonly mood?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  @ApiProperty({
+    description: 'Tempo / BPM and rhythmic feel (e.g. "118 BPM, steady pulse")',
+    required: false,
+  })
+  readonly tempo?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @Transform(toCommaSeparatedStrings)
+  @ApiProperty({
+    description: 'Specific instruments and sonic textures',
+    required: false,
+    type: [String],
+  })
+  readonly instruments?: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  @ApiProperty({
+    description: 'Arrangement structure arc (intro, build, hook, outro)',
+    required: false,
+  })
+  readonly structure?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  @ApiProperty({
+    description: 'Vocal style or "Instrumental only"',
+    required: false,
+  })
+  readonly vocals?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @Transform(toCommaSeparatedStrings)
+  @ApiProperty({
+    description: 'Sonic clichés or artifacts to avoid',
+    required: false,
+    type: [String],
+  })
+  readonly avoid?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiProperty({
+    description:
+      'Override saved prompt enhancement for this music generation. False skips LLM enhancement while preserving explicit structured slots.',
+    required: false,
+  })
+  readonly harness?: boolean;
+
+  @IsOptional()
+  @IsIn(['raw'])
+  @ApiProperty({
+    description:
+      'Explicit opt-out from brand identity resolution for this generation',
+    enum: ['raw'],
+    required: false,
+  })
+  readonly brandMode?: 'raw';
 }

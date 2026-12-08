@@ -242,7 +242,7 @@ export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
     note: 'Approved brand guidance and voice are advisory music context resolved on the media harness surface; deterministic fixtures cover propagation without live audio generation.',
     path: 'harness',
     smoke: null,
-    source: `${API}/collections/musics/services/music-generation.service.ts`,
+    source: `${API}/collections/musics/services/music-prompt.service.ts`,
   },
   {
     enumRefs: { IngredientCategory: ['AVATAR'] },

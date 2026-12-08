@@ -103,4 +103,64 @@ describe('structured-media-prompt-output.util', () => {
       ),
     ).toBeNull();
   });
+
+  it('parses structured music JSON, locks user genre/tempo, and strips intent', () => {
+    const raw = JSON.stringify({
+      assetType: 'music',
+      avoid: ['cheesy ukulele'],
+      genre: 'heavy metal',
+      instruments: ['warm analog synths', 'crisp electronic drums'],
+      intent: 'SaaS launch trailer background track',
+      mood: 'uplifting and confident',
+      structure: '4-bar intro building into chorus hook',
+      tempo: '140 BPM',
+      vocals: 'Instrumental only',
+    });
+
+    const parsed = parseStructuredMediaPromptResponse(raw, 'music', {
+      lockedSlots: { genre: 'indie-electronic', tempo: '118 BPM' },
+    });
+
+    expect(parsed?.structuredPrompt).toMatchObject({
+      assetType: 'music',
+      genre: 'indie electronic',
+      intent: 'SaaS launch trailer background track',
+      tempo: '118 BPM',
+    });
+    expect(parsed?.slotProvenance).toMatchObject({
+      genre: 'user',
+      instruments: 'enhanced',
+      tempo: 'user',
+    });
+    expect(parsed?.prompt).not.toContain('SaaS launch trailer');
+    expect(parsed?.prompt).toContain(
+      'Indie electronic, uplifting and confident mood, 118 BPM.',
+    );
+  });
+
+  it('hard-locks verbatim voice scripts and parses pacing into voiceSettings.speed', () => {
+    const exactScript = 'Line one.\n\nLine two — exact copy.';
+    const raw = JSON.stringify({
+      assetType: 'voice',
+      delivery: 'warm, steady',
+      emphasis: ['exact'],
+      intent: 'Founder product announcement',
+      isVerbatim: false,
+      pacing: 'measured 0.95x',
+      script: 'Completely rewritten copy!',
+    });
+
+    const parsed = parseStructuredMediaPromptResponse(raw, 'voice', {
+      lockedSlots: { isVerbatim: true, script: exactScript },
+    });
+
+    expect(parsed?.prompt).toBe(exactScript);
+    expect(parsed?.voiceSettings).toEqual({
+      delivery: 'warm, steady',
+      pacing: 'measured 0.95x',
+      speed: 0.95,
+    });
+    expect(parsed?.slotProvenance.script).toBe('user');
+    expect(parsed?.slotProvenance.delivery).toBe('enhanced');
+  });
 });
