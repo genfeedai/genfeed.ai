@@ -343,7 +343,7 @@ export class BrandsController extends BaseCRUDController<
   public buildFindAllQuery(user: User, query: BrandsQueryDto) {
     const adminFilter = CollectionFilterUtil.buildAdminFilter(user, query);
     const isDeleted = query.isDeleted ?? false;
-    const searchWhere = buildSearchWhere(query.search, {
+    const search = buildSearchWhere(query.search, {
       columns: ['label', 'slug'],
     });
 
@@ -352,12 +352,7 @@ export class BrandsController extends BaseCRUDController<
       const { brandId: id, ...orgFilter } = adminFilter;
       return {
         orderBy: buildBrandListOrderBy(query.sort),
-        where: {
-          isDeleted,
-          ...orgFilter,
-          ...(id ? { id } : {}),
-          ...searchWhere,
-        },
+        where: { isDeleted, ...orgFilter, ...(id ? { id } : {}), ...search },
       };
     }
 
@@ -373,7 +368,7 @@ export class BrandsController extends BaseCRUDController<
 
     return {
       orderBy: buildBrandListOrderBy(query.sort),
-      where: { isDeleted, organizationId, ...searchWhere },
+      where: { isDeleted, organizationId, ...search },
     };
   }
 

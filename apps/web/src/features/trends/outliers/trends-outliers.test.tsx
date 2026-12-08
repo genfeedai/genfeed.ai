@@ -147,7 +147,7 @@ describe('TrendsOutliers', () => {
   });
 
   it('reloads the outliers from the Refresh button', () => {
-    render(<TrendsOutliers />);
+    render(<TrendsOutliers onSourceChange={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
