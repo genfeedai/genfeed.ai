@@ -24,9 +24,9 @@ const VALID_VOTE: BenchmarkArenaVoteDto = {
   choice: 'a',
   contestantA: PUBLISHED_MATCH.contestantA,
   contestantB: PUBLISHED_MATCH.contestantB,
-  matchId: PUBLISHED_MATCH.id,
-  seasonId: PUBLISHED_MATCH.seasonId,
-  taskId: PUBLISHED_MATCH.taskId,
+  matchKey: PUBLISHED_MATCH.id,
+  seasonKey: PUBLISHED_MATCH.seasonId,
+  taskKey: PUBLISHED_MATCH.taskId,
 };
 
 const HUMAN_VISITOR = {
@@ -107,7 +107,7 @@ describe('PublicBenchmarkArenaService', () => {
       wins: 1,
     });
     expect(storedVotes[0].voterKey).toBe(
-      benchmarkVoterKey(VALID_VOTE.matchId, HUMAN_VISITOR),
+      benchmarkVoterKey(VALID_VOTE.matchKey, HUMAN_VISITOR),
     );
     expect(storedVotes[0].voterKey).not.toContain(HUMAN_VISITOR.ip);
     expect(cacheInvalidate).toHaveBeenCalledWith(['benchmark']);
@@ -141,7 +141,7 @@ describe('PublicBenchmarkArenaService', () => {
   it('rejects votes for unknown matches or tampered contestant metadata', async () => {
     await expect(
       service.recordVote(
-        { ...VALID_VOTE, matchId: 's1-image:invented-match' },
+        { ...VALID_VOTE, matchKey: 's1-image:invented-match' },
         HUMAN_VISITOR,
       ),
     ).rejects.toThrow(BadRequestException);

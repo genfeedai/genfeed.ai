@@ -78,9 +78,9 @@ describe('PublicBenchmarkArenaController', () => {
       choice: 'a',
       contestantA: 'genfeed-compiled.seedream-5-pro',
       contestantB: 'bytedance.seedream-5-pro',
-      matchId: 'm-1',
-      seasonId: 's1-image',
-      taskId: 'text-in-image',
+      matchKey: 'm-1',
+      seasonKey: 's1-image',
+      taskKey: 'text-in-image',
     };
     const request = {
       headers: { 'user-agent': 'Mozilla/5.0' },

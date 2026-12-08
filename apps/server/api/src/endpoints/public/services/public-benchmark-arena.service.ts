@@ -207,13 +207,13 @@ export class PublicBenchmarkArenaService {
     await this.assertPublishedMatch(dto);
 
     if (!isCountableVisitor(visitor)) {
-      const current = await this.getArenaLadder(dto.seasonId);
+      const current = await this.getArenaLadder(dto.seasonKey);
       return {
         ...current,
         accepted: false,
         duplicate: false,
-        matchId: dto.matchId,
-        matchTally: current.matchTallies[dto.matchId] ?? {
+        matchId: dto.matchKey,
+        matchTally: current.matchTallies[dto.matchKey] ?? {
           a: 0,
           b: 0,
           tie: 0,
@@ -222,7 +222,7 @@ export class PublicBenchmarkArenaService {
       };
     }
 
-    const voterKey = benchmarkVoterKey(dto.matchId, visitor);
+    const voterKey = benchmarkVoterKey(dto.matchKey, visitor);
     let accepted = true;
     let duplicate = false;
 
@@ -233,9 +233,9 @@ export class PublicBenchmarkArenaService {
           choice: dto.choice,
           contestantA: dto.contestantA,
           contestantB: dto.contestantB,
-          matchId: dto.matchId,
-          seasonId: dto.seasonId,
-          taskId: dto.taskId,
+          matchId: dto.matchKey,
+          seasonId: dto.seasonKey,
+          taskId: dto.taskKey,
           voterKey,
         },
       });
@@ -253,13 +253,13 @@ export class PublicBenchmarkArenaService {
         .catch(() => undefined);
     }
 
-    const updated = await this.getArenaLadder(dto.seasonId);
+    const updated = await this.getArenaLadder(dto.seasonKey);
     return {
       ...updated,
       accepted,
       duplicate,
-      matchId: dto.matchId,
-      matchTally: updated.matchTallies[dto.matchId] ?? {
+      matchId: dto.matchKey,
+      matchTally: updated.matchTallies[dto.matchKey] ?? {
         a: 0,
         b: 0,
         tie: 0,
@@ -271,20 +271,20 @@ export class PublicBenchmarkArenaService {
   private async assertPublishedMatch(
     dto: BenchmarkArenaVoteDto,
   ): Promise<void> {
-    const journal = await this.loadPublishedJournal(dto.seasonId);
-    const match = journal.get(dto.matchId);
+    const journal = await this.loadPublishedJournal(dto.seasonKey);
+    const match = journal.get(dto.matchKey);
     if (match?.state !== 'recorded') {
       throw new BadRequestException(
-        `Match "${dto.matchId}" is not a recorded match in season "${dto.seasonId}"`,
+        `Match "${dto.matchKey}" is not a recorded match in season "${dto.seasonKey}"`,
       );
     }
     if (
-      match.taskId !== dto.taskId ||
+      match.taskId !== dto.taskKey ||
       match.contestantA !== dto.contestantA ||
       match.contestantB !== dto.contestantB
     ) {
       throw new BadRequestException(
-        `Match "${dto.matchId}" metadata does not match the published benchmark journal`,
+        `Match "${dto.matchKey}" metadata does not match the published benchmark journal`,
       );
     }
   }

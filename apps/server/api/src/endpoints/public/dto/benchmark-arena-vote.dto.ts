@@ -17,17 +17,17 @@ const CONTESTANT_ID_PATTERN = /^[a-z0-9.-]+$/;
 /** One anonymous blind A/B vote submitted from the public benchmark arena. */
 export class BenchmarkArenaVoteDto {
   @ApiProperty({
-    description: 'Published benchmark season id (e.g. s1-image)',
+    description: 'Published benchmark season key (e.g. s1-image)',
     example: 's1-image',
   })
   @IsString()
   @IsNotEmpty()
   @MaxLength(64)
   @Matches(SLUG_PATTERN)
-  seasonId!: string;
+  seasonKey!: string;
 
   @ApiProperty({
-    description: 'Published benchmark match id from the season journal',
+    description: 'Published benchmark match key from the season journal',
     example:
       's1-image:text-in-image:bytedance.seedream-5-pro~google.nano-banana-2',
   })
@@ -35,17 +35,17 @@ export class BenchmarkArenaVoteDto {
   @IsNotEmpty()
   @MaxLength(200)
   @Matches(MATCH_ID_PATTERN)
-  matchId!: string;
+  matchKey!: string;
 
   @ApiProperty({
-    description: 'Task id for the match being judged',
+    description: 'Task key for the match being judged',
     example: 'text-in-image',
   })
   @IsString()
   @IsNotEmpty()
   @MaxLength(80)
   @Matches(SLUG_PATTERN)
-  taskId!: string;
+  taskKey!: string;
 
   @ApiProperty({
     description: 'Canonical contestant id in slot A of the published match',
