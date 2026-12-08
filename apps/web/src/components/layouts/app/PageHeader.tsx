@@ -1,5 +1,7 @@
 'use client';
 
+import { useLayoutEffect, useRef } from 'react';
+
 type PageHeaderProps = {
   onControlsElement: (element: HTMLElement | null) => void;
   onIconActionsElement: (element: HTMLElement | null) => void;
@@ -20,6 +22,10 @@ type PageHeaderProps = {
  * When the page narrows (the side panel opens) the
  * controls row stacks: the search takes the full width and the controls sit
  * under it.
+ *
+ * The header sticks to the top of the scrolling panel, so it publishes its
+ * height as `--pinned-topbar-height` on that panel. A table's pinned column
+ * header (`AppTable`) stops right under it instead of sliding beneath it.
  */
 export default function PageHeader({
   onControlsElement,
@@ -29,8 +35,38 @@ export default function PageHeader({
   onTitleElement,
   onToolsElement,
 }: PageHeaderProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const bar = rootRef.current;
+    const panel = bar?.parentElement;
+    if (!bar || !panel) {
+      return;
+    }
+
+    const publishHeight = () => {
+      panel.style.setProperty(
+        '--pinned-topbar-height',
+        `${bar.offsetHeight}px`,
+      );
+    };
+    publishHeight();
+    if (typeof ResizeObserver === 'undefined') {
+      return () => {
+        panel.style.removeProperty('--pinned-topbar-height');
+      };
+    }
+    const observer = new ResizeObserver(publishHeight);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      panel.style.removeProperty('--pinned-topbar-height');
+    };
+  }, []);
+
   return (
     <div
+      ref={rootRef}
       className="@container sticky top-0 z-20 hidden shrink-0 bg-background px-5 pb-1 pt-5 sm:px-6 md:has-[[data-testid=page-header-title]]:block"
       data-testid="page-header"
     >

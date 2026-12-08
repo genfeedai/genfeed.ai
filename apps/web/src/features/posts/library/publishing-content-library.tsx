@@ -55,11 +55,14 @@ import {
   createPublishingBoardColumns,
   createPublishingContentAccounts,
   createPublishingContentLibraryItems,
+  DEFAULT_PUBLISHING_CONTENT_SORT,
   filterPublishingContentLibraryItems,
   formatPublishingContentChannel,
   formatPublishingContentStatus,
   type PublishingContentLibraryItem,
+  parsePublishingContentSort,
   parsePublishingContentType,
+  sortPublishingContentLibraryItems,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import PublishingContentLibraryToolbar, {
   PublishingContentLibrarySearch,
@@ -271,15 +274,19 @@ export default function PublishingContentLibrary() {
     ? Math.max(1, requestedPage)
     : 1;
 
+  const sort = parsePublishingContentSort(parsedSearchParams.get('sort'));
   const filteredItems = useMemo(
     () =>
-      filterPublishingContentLibraryItems(items, {
-        channel,
-        search,
-        status,
-        type,
-      }),
-    [channel, items, search, status, type],
+      sortPublishingContentLibraryItems(
+        filterPublishingContentLibraryItems(items, {
+          channel,
+          search,
+          status,
+          type,
+        }),
+        sort,
+      ),
+    [channel, items, search, sort, status, type],
   );
   const isItemAttention = (item: PublishingContentLibraryItem) =>
     item.type === 'post' &&
@@ -314,6 +321,7 @@ export default function PublishingContentLibrary() {
         | 'platform'
         | 'post'
         | 'search'
+        | 'sort'
         | 'source'
         | 'status'
         | 'type'
@@ -682,12 +690,19 @@ export default function PublishingContentLibrary() {
           channelValue={channel}
           isAttached
           items={items}
+          sortValue={sort}
           sourceValue={source}
           statusOptions={statusOptions}
           statusValue={status}
           typeValue={type}
           onChannelChange={(value) => replaceQueryParam('platform', value)}
           onClear={clearFilters}
+          onSortChange={(value) =>
+            replaceQueryParam(
+              'sort',
+              value === DEFAULT_PUBLISHING_CONTENT_SORT ? '' : value,
+            )
+          }
           onSourceChange={(value) => replaceQueryParam('source', value ?? '')}
           onStatusChange={(value) => replaceQueryParam('status', value)}
           onTypeChange={(value) => replaceQueryParam('type', value)}
@@ -707,6 +722,7 @@ export default function PublishingContentLibrary() {
     replaceQueryParam,
     search,
     setLeadingNode,
+    sort,
     source,
     status,
     statusOptions,
@@ -802,6 +818,7 @@ export default function PublishingContentLibrary() {
         >
           <AppTable<PublishingContentLibraryItem>
             columns={columns}
+            hideHeader
             items={attentionItems}
             renderRowActions={renderRowActions}
             getItemId={(item) => item.id}
@@ -832,6 +849,7 @@ export default function PublishingContentLibrary() {
             emptyLabel={emptyT('title')}
             empty={emptyConfig}
             getItemId={(item) => item.id}
+            hideHeader
             getRowKey={(item) => `${item.type}:${item.id}`}
             activeRowId={activeRowId}
             isLoading={isLoading}

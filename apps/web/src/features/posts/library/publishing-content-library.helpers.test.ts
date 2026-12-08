@@ -23,6 +23,8 @@ import {
   hasPublishingInFlight,
   MAX_COLLECTED_RELEASE_PAGES,
   type PublishingContentLibraryItem,
+  parsePublishingContentSort,
+  sortPublishingContentLibraryItems,
 } from '@/features/posts/library/publishing-content-library.helpers';
 
 const collections = {
@@ -703,5 +705,60 @@ describe('hasPublishingInFlight', () => {
 
     expect(requestedPages).toHaveLength(MAX_COLLECTED_RELEASE_PAGES);
     expect(collected).toHaveLength(MAX_COLLECTED_RELEASE_PAGES);
+  });
+});
+
+describe('sortPublishingContentLibraryItems', () => {
+  const item = (
+    id: string,
+    createdAt: string,
+    scheduledAt?: string | null,
+  ): PublishingContentLibraryItem => ({
+    channel: 'x',
+    createdAt,
+    id,
+    scheduledAt,
+    status: 'draft',
+    summary: '',
+    title: id,
+    type: 'post',
+  });
+  const rows = [
+    item('b', '2026-12-02T00:00:00Z', '2026-12-20T00:00:00Z'),
+    item('a', '2026-12-01T00:00:00Z', '2026-12-10T00:00:00Z'),
+    item('c', '2026-12-03T00:00:00Z', null),
+  ];
+  const ids = (sorted: PublishingContentLibraryItem[]) =>
+    sorted.map((row) => row.id);
+
+  it('orders by creation, newest or oldest first', () => {
+    expect(ids(sortPublishingContentLibraryItems(rows, 'newest'))).toEqual([
+      'c',
+      'b',
+      'a',
+    ]);
+    expect(ids(sortPublishingContentLibraryItems(rows, 'oldest'))).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+  });
+
+  it('orders by schedule and sends a post with no date last either way', () => {
+    expect(
+      ids(sortPublishingContentLibraryItems(rows, 'scheduled-earliest')),
+    ).toEqual(['a', 'b', 'c']);
+    expect(
+      ids(sortPublishingContentLibraryItems(rows, 'scheduled-latest')),
+    ).toEqual(['b', 'a', 'c']);
+  });
+
+  it('leaves the input untouched and falls back to newest for an unknown value', () => {
+    const before = ids(rows);
+    sortPublishingContentLibraryItems(rows, 'oldest');
+    expect(ids(rows)).toEqual(before);
+    expect(parsePublishingContentSort('nonsense')).toBe('newest');
+    expect(parsePublishingContentSort(null)).toBe('newest');
+    expect(parsePublishingContentSort('oldest')).toBe('oldest');
   });
 });

@@ -294,6 +294,7 @@ export default function AccountsTable({
         title: translate('emptyAccountsTitle'),
       }}
       getRowKey={(connection) => connection.credentialId}
+      hideHeader
       items={sortedConnections}
       rowSidebar={rowSidebar}
     />

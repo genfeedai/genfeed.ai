@@ -109,6 +109,104 @@ describe('Table', () => {
     ).toHaveAttribute('colspan', '1');
   });
 
+  describe('pinned column header', () => {
+    const rows = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `row-${index}`,
+        name: `Row ${index}`,
+      }));
+    const headOf = () => screen.getByText('Name').closest('thead');
+
+    it('pins on its own once the table has more than 10 rows', () => {
+      render(
+        <Table
+          columns={[{ header: 'Name', key: 'name' }]}
+          getRowKey={(item) => item.id}
+          items={rows(11)}
+        />,
+      );
+
+      expect(headOf()?.getAttribute('style')).toContain(
+        'var(--pinned-topbar-height, 0px)',
+      );
+      expect(headOf()).toHaveClass('sticky');
+    });
+
+    it('leaves a short table in the flow', () => {
+      render(
+        <Table
+          columns={[{ header: 'Name', key: 'name' }]}
+          getRowKey={(item) => item.id}
+          items={rows(10)}
+        />,
+      );
+
+      expect(headOf()?.getAttribute('style')).toBeNull();
+    });
+
+    it('does not pin when the header is hidden or the table is compact', () => {
+      const { rerender } = render(
+        <Table
+          columns={[{ header: 'Name', key: 'name' }]}
+          getRowKey={(item) => item.id}
+          hideHeader
+          items={rows(20)}
+        />,
+      );
+      expect(headOf()?.getAttribute('style')).toBeNull();
+
+      rerender(
+        <Table
+          columns={[{ header: 'Name', key: 'name' }]}
+          density="compact"
+          getRowKey={(item) => item.id}
+          items={rows(20)}
+        />,
+      );
+      expect(headOf()?.getAttribute('style')).toBeNull();
+    });
+
+    it('lets isHeaderPinned={false} keep a long table unpinned', () => {
+      render(
+        <Table
+          columns={[{ header: 'Name', key: 'name' }]}
+          getRowKey={(item) => item.id}
+          isHeaderPinned={false}
+          items={rows(30)}
+        />,
+      );
+
+      expect(headOf()?.getAttribute('style')).toBeNull();
+    });
+
+    it('keeps horizontal scroll and the in-flow header when the columns do not fit', () => {
+      const offsetWidth = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(1200);
+      const clientWidth = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockReturnValue(800);
+      try {
+        const { container } = render(
+          <Table
+            columns={[{ header: 'Name', key: 'name' }]}
+            getRowKey={(item) => item.id}
+            items={rows(30)}
+          />,
+        );
+
+        // It first renders pinned, then measures and lets go.
+        expect(headOf()?.getAttribute('style') ?? '').not.toContain(
+          'var(--pinned-topbar-height',
+        );
+        expect(container.querySelector('.overflow-x-auto')).not.toBeNull();
+      } finally {
+        offsetWidth.mockRestore();
+        clientWidth.mockRestore();
+      }
+    });
+  });
+
   it('overlays row actions on the row and reveals them on hover or focus', () => {
     render(
       <Table

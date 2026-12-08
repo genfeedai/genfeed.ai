@@ -163,9 +163,11 @@ interface TableBaseProps<T> {
   hideHeader?: boolean;
 
   /**
-   * Stick the column header, and any group heading, under a pinned section
-   * topbar. The table frame must not be its own scrollport, or `position:
-   * sticky` never reaches that bar.
+   * Stick the column header, and any group heading, under the page header
+   * while the rows scroll. Left out, a table with more than 10 rows pins on its
+   * own, unless its columns need horizontal scroll (the frame must not be its
+   * own scrollport, or `position: sticky` never reaches the page header).
+   * `true` or `false` forces the choice.
    */
   isHeaderPinned?: boolean;
 

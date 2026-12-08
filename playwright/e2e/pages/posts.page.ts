@@ -31,6 +31,7 @@ export class PostsPage {
   readonly contentTypeFilterTrigger: Locator;
   readonly channelFilterTrigger: Locator;
   readonly statusFilterTrigger: Locator;
+  readonly sortFilterTrigger: Locator;
 
   // View toggles
   readonly gridViewButton: Locator;
@@ -101,6 +102,8 @@ export class PostsPage {
       name: /^Channel/,
     });
     this.statusFilterTrigger = page.getByRole('menuitem', { name: /^Status/ });
+    // The list has no column header to sort by, so order is a Filters facet.
+    this.sortFilterTrigger = page.getByRole('menuitem', { name: /^Sort/ });
 
     // View toggles
     this.gridViewButton = page.locator(

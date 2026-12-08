@@ -247,6 +247,7 @@ export function OrganizationSettingsTable({
           ariaLabel={translate('settingsTable.ariaLabel')}
           columns={columns}
           framed={false}
+          hideHeader
           getGroupHeading={(row) => ({
             content: <TableGroupHeading>{row.group}</TableGroupHeading>,
             key: row.group,

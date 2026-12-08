@@ -192,6 +192,7 @@ export default function BrandLinks() {
           actions={actions}
           ariaLabel={t('linksTitle')}
           columns={columns}
+          hideHeader
           empty={
             isFilteredEmpty
               ? { icon: LinkIcon, title: t('noMatchingLinks') }
