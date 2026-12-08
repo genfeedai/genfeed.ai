@@ -1,5 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
   type BlueskyPostRecord,
   BlueskyService,
@@ -118,6 +119,12 @@ class FakeBlueskyService {
   listPublishVerificationPage = vi.fn();
 }
 
+// Stands in for the files service: reports the size of the real test image.
+const processImage = vi.fn(async (input: Buffer) => {
+  const { format, height, width } = await sharp(input).metadata();
+  return { decoder: 'test', metadata: { format, height, width }, outputs: [] };
+});
+
 describe('BlueskyPublisherService', () => {
   let publisher: BlueskyPublisherService;
   let bluesky: FakeBlueskyService;
@@ -141,6 +148,7 @@ describe('BlueskyPublisherService', () => {
           useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
         },
         { provide: BlueskyService, useValue: bluesky },
+        { provide: FilesClientService, useValue: { processImage } },
         {
           provide: PostsService,
           useValue: {

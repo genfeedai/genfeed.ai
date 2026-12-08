@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { requireStoredMediaKey } from '@api/services/media-urls/media-delivery-policy.util';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -7,7 +8,6 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { safeSharp } from '@libs/media/safe-sharp.util';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
@@ -76,6 +76,7 @@ export class EmailMediaUrlService {
     private readonly prisma: PrismaService,
     private readonly urls: MediaUrlService,
     private readonly logger: LoggerService,
+    private readonly files: FilesClientService,
   ) {}
 
   /**
@@ -215,19 +216,32 @@ export class EmailMediaUrlService {
         responseType: 'arraybuffer',
         timeout: SOURCE_FETCH_TIMEOUT_MS,
       });
-      const body = await safeSharp(Buffer.from(data), {
+      // The files service opens the image: this process never decodes it.
+      const { outputs } = await this.files.processImage(Buffer.from(data), {
         limitInputPixels: SOURCE_MAX_PIXELS,
-      })
-        .rotate()
-        .resize({
-          fit: 'inside',
-          height: EMAIL_PREVIEW_MAX_EDGE_PX,
-          width: EMAIL_PREVIEW_MAX_EDGE_PX,
-          withoutEnlargement: true,
-        })
-        .flatten({ background: EMAIL_PREVIEW_BACKGROUND })
-        .jpeg({ mozjpeg: true, quality: EMAIL_PREVIEW_JPEG_QUALITY })
-        .toBuffer();
+        outputs: [
+          {
+            encode: {
+              format: 'jpeg',
+              mozjpeg: true,
+              quality: EMAIL_PREVIEW_JPEG_QUALITY,
+            },
+            steps: [
+              { op: 'rotate' },
+              {
+                fit: 'inside',
+                height: EMAIL_PREVIEW_MAX_EDGE_PX,
+                op: 'resize',
+                width: EMAIL_PREVIEW_MAX_EDGE_PX,
+                withoutEnlargement: true,
+              },
+              { background: EMAIL_PREVIEW_BACKGROUND, op: 'flatten' },
+            ],
+          },
+        ],
+      });
+      const body = outputs[0]?.data;
+      if (!body) throw new Error('The preview could not be rendered');
       return { body, contentType: 'image/jpeg' };
     } catch (error: unknown) {
       this.logger.warn(

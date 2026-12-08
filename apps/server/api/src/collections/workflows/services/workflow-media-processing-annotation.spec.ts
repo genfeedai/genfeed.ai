@@ -83,6 +83,41 @@ async function harness(options: { isUploadFailing?: boolean } = {}) {
   } as unknown as WorkflowEngineExecutorHelperService;
   const files = {
     getFileFromS3: async () => Readable.from([source]),
+    // Stands in for the files service: sizes the image, or rotates it and draws the overlay.
+    processImage: async (
+      input: Buffer,
+      request: {
+        outputs: Array<{ steps: Array<{ inputBase64?: string; op: string }> }>;
+      },
+    ) => {
+      const { format, height, orientation, width } =
+        await sharp(input).metadata();
+      const metadata = { format, height, orientation, width };
+      const overlay = request.outputs[0]?.steps.find(
+        (step) => step.op === 'compositeSvg',
+      );
+      if (!overlay?.inputBase64) {
+        return { decoder: 'test', metadata, outputs: [] };
+      }
+      const { data, info } = await sharp(input)
+        .rotate()
+        .composite([{ input: Buffer.from(overlay.inputBase64, 'base64') }])
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      return {
+        decoder: 'test',
+        metadata,
+        outputs: [
+          {
+            channels: info.channels,
+            data,
+            format: 'png',
+            height: info.height,
+            width: info.width,
+          },
+        ],
+      };
+    },
     uploadToS3: async (_key: string, _type: string, data: { data: Buffer }) => {
       if (options.isUploadFailing) throw new Error('storage down');
       uploads.push(data.data);

@@ -8,6 +8,7 @@ import {
   hashBrandedGenerationArtifactManifestV1,
   hashBrandIdentitySnapshotV1,
 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import brandFontRender from '@api-test/fixtures/brand-render-evidence/visual-code-brand-font-still.fixture.json';
 import type {
   BrandArtifactValidationInputV1,
@@ -139,10 +140,9 @@ async function fontChecks(authorizedAssetIds: string[]) {
     bytes: png,
   });
   expect(evidence.status).toBe('verified');
-  const report = await new BrandValidationService().validateBrandArtifact(
-    validationInput(),
-    { renderEvidence: evidence },
-  );
+  const report = await new BrandValidationService(
+    fakeFilesClient,
+  ).validateBrandArtifact(validationInput(), { renderEvidence: evidence });
   return {
     manifest: stored,
     heading: report.checks.find((check) => check.ruleId === 'heading'),

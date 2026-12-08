@@ -3,8 +3,9 @@ import {
   SvgLogoRejectedError,
   sanitizeSvgLogo,
 } from '@api/collections/assets/utils/svg-logo-sanitizer.util';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { isUnreadableImageError } from '@api/services/files-microservice/client/image-process-error.util';
 import { ASSET_ORIGINAL_FORMAT_SVG } from '@genfeedai/contracts/constants';
-import { safeSharp } from '@libs/media/safe-sharp.util';
 import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 
@@ -23,17 +24,33 @@ function isSvgUpload(
   );
 }
 
-/** The nominal size sharp reads from an image, when it can read one. */
+/** Only what this util needs of the files client. */
+export type LogoIntakeFiles = Pick<FilesClientService, 'processImage'>;
+
+/**
+ * The nominal size the files service reads from an image, when it can read
+ * one. A file it refuses (corrupt, unsupported, too many pixels) has none; an
+ * outage is not "no size" and propagates.
+ */
 async function readSize(
   bytes: Buffer,
+  files: LogoIntakeFiles,
 ): Promise<{ format?: string; height?: number; width?: number }> {
   try {
-    const { format, height, width } = await safeSharp(bytes, {
+    const { metadata } = await files.processImage(bytes, {
       limitInputPixels: IMAGE_MAX_PIXELS,
-    }).metadata();
-    return { format, height, width };
-  } catch {
-    return {};
+      outputs: [],
+    });
+    return {
+      format: metadata.format,
+      height: metadata.height,
+      width: metadata.width,
+    };
+  } catch (error: unknown) {
+    if (isUnreadableImageError(error)) {
+      return {};
+    }
+    throw error;
   }
 }
 
@@ -48,9 +65,10 @@ export const readLogoUploadIntake = traced(
   async (
     file: Pick<Express.Multer.File, 'buffer' | 'mimetype' | 'originalname'>,
     isVectorAllowed: boolean,
+    files: LogoIntakeFiles,
   ): Promise<ILogoUploadIntake> => {
     if (!isSvgUpload(file)) {
-      const { format, height, width } = await readSize(file.buffer);
+      const { format, height, width } = await readSize(file.buffer, files);
       return {
         body: file.buffer,
         contentType: file.mimetype,
@@ -76,7 +94,7 @@ export const readLogoUploadIntake = traced(
       }
       throw error;
     }
-    const { format, height, width } = await readSize(vector);
+    const { format, height, width } = await readSize(vector, files);
     if (format !== ASSET_ORIGINAL_FORMAT_SVG || !width || !height) {
       // librsvg needs a size: an SVG without width/height or a viewBox, or one
       // it cannot parse, would store an empty logo.

@@ -1,5 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type {
   BlueskyEmbed,
   BlueskyPostRecord,
@@ -62,6 +63,7 @@ export class BlueskyPublisherService extends BasePublisherService {
     protected readonly logger: LoggerService,
     private readonly blueskyService: BlueskyService,
     private readonly postsService: PostsService,
+    private readonly filesClient: FilesClientService,
   ) {
     super(configService, logger);
   }
@@ -263,6 +265,7 @@ export class BlueskyPublisherService extends BasePublisherService {
         prepared = await prepareBlueskyImage(
           download.buffer,
           download.contentType,
+          this.filesClient,
         );
       } catch (error: unknown) {
         throw new BlueskyMediaError(

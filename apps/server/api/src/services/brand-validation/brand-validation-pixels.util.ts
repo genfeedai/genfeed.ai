@@ -3,9 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { safeSharp } from '@libs/media/safe-sharp.util';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import ffmpegPath from 'ffmpeg-static';
-import sharp from 'sharp';
 
 const FFMPEG_DURATION_PATTERN = /Duration: (\d+):(\d{2}):(\d{2}(?:\.\d+)?)/;
 
@@ -40,14 +39,15 @@ export interface BrandEncodedVisual {
   frames: readonly Uint8Array[];
 }
 
-const decoderLabel = () => `sharp/libvips-${sharp.versions.vips}`;
+/**
+ * Only what this util needs of the files client. The API never decodes an image:
+ * the files service opens the bytes, so a crafted file cannot crash this process.
+ */
+export type BrandImageFiles = Pick<FilesClientService, 'processImage'>;
 
-function openRaster(bytes: Uint8Array) {
-  return safeSharp(Buffer.from(bytes), {
-    failOn: 'error',
-    limitInputPixels: MAX_INPUT_PIXELS,
-  });
-}
+/** Whether a mirrored decode names an image format the checks read. */
+const isRasterFormat = (format: string | undefined): boolean =>
+  format !== undefined && IMAGE_FORMATS.has(format);
 
 /**
  * Decodes a still image to bounded sRGB RGBA. Returns null for anything the
@@ -56,31 +56,46 @@ function openRaster(bytes: Uint8Array) {
  */
 export async function decodeBrandImage(
   bytes: Uint8Array,
+  files: BrandImageFiles | undefined,
 ): Promise<BrandDecodedVisual | null> {
+  if (!files) return null;
   try {
-    const source = openRaster(bytes);
-    const metadata = await source.metadata();
-    if (!metadata.format || !IMAGE_FORMATS.has(metadata.format)) return null;
-    const { data, info } = await source
-      .resize({
-        fit: 'inside',
-        height: BRAND_PIXEL_MAX_EDGE,
-        kernel: 'nearest',
-        width: BRAND_PIXEL_MAX_EDGE,
-        withoutEnlargement: true,
-      })
-      .toColourspace('srgb')
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    if (info.channels !== 4 || info.width < 1 || info.height < 1) return null;
+    const processed = await files.processImage(Buffer.from(bytes), {
+      failOn: 'error',
+      limitInputPixels: MAX_INPUT_PIXELS,
+      outputs: [
+        {
+          encode: { format: 'raw' },
+          steps: [
+            {
+              fit: 'inside',
+              height: BRAND_PIXEL_MAX_EDGE,
+              kernel: 'nearest',
+              op: 'resize',
+              width: BRAND_PIXEL_MAX_EDGE,
+              withoutEnlargement: true,
+            },
+            { op: 'srgb' },
+            { op: 'ensureAlpha' },
+          ],
+        },
+      ],
+    });
+    const [frame] = processed.outputs;
+    if (!isRasterFormat(processed.metadata.format) || !frame) return null;
+    if (frame.channels !== 4 || frame.width < 1 || frame.height < 1)
+      return null;
     return {
-      decoder: decoderLabel(),
+      decoder: processed.decoder,
       frames: [
         {
-          height: info.height,
-          rgba: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-          width: info.width,
+          height: frame.height,
+          rgba: new Uint8Array(
+            frame.data.buffer,
+            frame.data.byteOffset,
+            frame.data.byteLength,
+          ),
+          width: frame.width,
         },
       ],
     };
@@ -92,22 +107,32 @@ export async function decodeBrandImage(
 /** Re-encodes a still as a PNG a vision model can read, or null when it is not a raster image. */
 export async function encodeBrandAnalysisImage(
   bytes: Uint8Array,
+  files: BrandImageFiles | undefined,
 ): Promise<BrandEncodedVisual | null> {
+  if (!files) return null;
   try {
-    const source = openRaster(bytes);
-    const metadata = await source.metadata();
-    if (!metadata.format || !IMAGE_FORMATS.has(metadata.format)) return null;
-    const png = await source
-      .resize({
-        fit: 'inside',
-        height: BRAND_ANALYSIS_MAX_EDGE,
-        width: BRAND_ANALYSIS_MAX_EDGE,
-        withoutEnlargement: true,
-      })
-      .toColourspace('srgb')
-      .png()
-      .toBuffer();
-    return { decoder: decoderLabel(), frames: [new Uint8Array(png)] };
+    const processed = await files.processImage(Buffer.from(bytes), {
+      failOn: 'error',
+      limitInputPixels: MAX_INPUT_PIXELS,
+      outputs: [
+        {
+          encode: { format: 'png' },
+          steps: [
+            {
+              fit: 'inside',
+              height: BRAND_ANALYSIS_MAX_EDGE,
+              op: 'resize',
+              width: BRAND_ANALYSIS_MAX_EDGE,
+              withoutEnlargement: true,
+            },
+            { op: 'srgb' },
+          ],
+        },
+      ],
+    });
+    const [png] = processed.outputs;
+    if (!isRasterFormat(processed.metadata.format) || !png) return null;
+    return { decoder: processed.decoder, frames: [new Uint8Array(png.data)] };
   } catch {
     return null;
   }
@@ -227,7 +252,7 @@ export async function sampleBrandVideoPngFrames(
       if (stdout.length === 0) return null;
       frames.push(new Uint8Array(stdout));
     }
-    return { decoder: `ffmpeg+${decoderLabel()}`, frames };
+    return { decoder: 'ffmpeg', frames };
   } catch {
     return null;
   } finally {

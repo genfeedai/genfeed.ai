@@ -3,6 +3,7 @@ import {
   VisualProjectBrandContextService,
 } from '@api/collections/visual-projects/services/visual-project-brand-context.service';
 import { BrandRenderFontStagingService } from '@api/services/brand-render-evidence/brand-render-font-staging.service';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { ILlmCompletionRoute } from '@api/services/integrations/llm/dto/llm-completion-route.dto';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import {
@@ -24,7 +25,6 @@ import type {
   IVisualSandboxMedia,
 } from '@genfeedai/contracts/interfaces';
 import type { VisualRevision } from '@genfeedai/prisma';
-import { safeSharp } from '@libs/media/safe-sharp.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { z } from 'zod';
@@ -72,6 +72,7 @@ export class VisualProjectAuthoringService {
     private readonly prisma: PrismaService,
     private readonly brandFonts: BrandRenderFontStagingService,
     private readonly brandContext: VisualProjectBrandContextService,
+    private readonly files: FilesClientService,
   ) {}
   async authorParameters(
     revision: VisualRevision,
@@ -160,6 +161,7 @@ export class VisualProjectAuthoringService {
     const palette = await checkFramePalette(
       media.map((frame) => Buffer.from(frame.bytes, 'base64')),
       brief?.paletteRoles ?? [],
+      this.files,
     );
     return { brief, palette };
   }
@@ -171,24 +173,37 @@ export class VisualProjectAuthoringService {
     if (media.length !== 3)
       throw new UnprocessableEntityException('visual_check_missing_frames');
     const images = await Promise.all(
-      media.map(async (frame) => ({
-        type: 'image_url',
-        image_url: {
-          url: `data:image/png;base64,${(
-            await safeSharp(Buffer.from(frame.bytes, 'base64'), {
-              limitInputPixels: 1920 * 1080,
-            })
-              .resize({
-                width: 512,
-                height: 512,
-                fit: 'inside',
-                withoutEnlargement: true,
-              })
-              .png()
-              .toBuffer()
-          ).toString('base64')}`,
-        },
-      })),
+      media.map(async (frame) => {
+        // The files service decodes the frame; this process never does.
+        const { outputs } = await this.files.processImage(
+          Buffer.from(frame.bytes, 'base64'),
+          {
+            limitInputPixels: 1920 * 1080,
+            outputs: [
+              {
+                encode: { format: 'png' },
+                steps: [
+                  {
+                    fit: 'inside',
+                    height: 512,
+                    op: 'resize',
+                    width: 512,
+                    withoutEnlargement: true,
+                  },
+                ],
+              },
+            ],
+          },
+        );
+        const [resized] = outputs;
+        if (!resized) throw new Error('visual_check_frame_unreadable');
+        return {
+          type: 'image_url',
+          image_url: {
+            url: `data:image/png;base64,${resized.data.toString('base64')}`,
+          },
+        };
+      }),
     );
     const logo = brand?.brief?.requiredLogo;
     const logoImage = logo

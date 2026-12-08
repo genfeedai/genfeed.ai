@@ -188,6 +188,10 @@ describe('FilesClientService', () => {
       ['copy', (s) => s.copyInS3('a.png', 'b.png', 'images', 'images')],
       ['split-image', (s) => s.splitImage('https://cdn.test/a.png', 2, 2)],
       [
+        'images/process',
+        (s) => s.processImage(Buffer.from('x'), { outputs: [] }),
+      ],
+      [
         'split-image direct upload',
         (s) => s.splitImageAndUpload('https://cdn.test/a.png', 2, 2),
       ],
@@ -370,6 +374,55 @@ describe('FilesClientService', () => {
       expect.anything(),
       expect.objectContaining({ timeout: expect.any(Number) }),
     );
+  });
+
+  describe('processImage', () => {
+    const response = (bytes: string) => ({
+      data: {
+        decoder: 'sharp/libvips-8.17.0',
+        metadata: { format: 'png', height: 10, width: 20 },
+        outputs: [
+          {
+            channels: 4,
+            dataBase64: Buffer.from(bytes).toString('base64'),
+            format: 'png',
+            height: 5,
+            width: 10,
+          },
+        ],
+      },
+    });
+
+    it('sends the image as base64 and returns the outputs as buffers', async () => {
+      const { post, service } = createHarness();
+      post.mockReturnValue(of(response('tile')));
+
+      const result = await service.processImage(Buffer.from('source'), {
+        limitInputPixels: 1_000_000,
+        outputs: [{ encode: { format: 'png' }, steps: [{ op: 'rotate' }] }],
+      });
+
+      expect(post).toHaveBeenCalledWith(
+        `${BASE}/v1/files/images/process`,
+        expect.objectContaining({
+          inputBase64: Buffer.from('source').toString('base64'),
+          limitInputPixels: 1_000_000,
+        }),
+        expect.objectContaining({ timeout: 60_000 }),
+      );
+      expect(result.metadata).toEqual({ format: 'png', height: 10, width: 20 });
+      expect(result.outputs[0].data.toString()).toBe('tile');
+      expect(result.outputs[0]).toMatchObject({ channels: 4, width: 10 });
+    });
+
+    it('rejects an answer that does not match the contract', async () => {
+      const { post, service } = createHarness();
+      post.mockReturnValue(of({ data: { outputs: 'nope' } }));
+
+      await expect(
+        service.processImage(Buffer.from('x'), { outputs: [] }),
+      ).rejects.toThrow();
+    });
   });
 
   describe('media perception', () => {
