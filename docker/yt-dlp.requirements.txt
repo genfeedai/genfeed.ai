@@ -1,0 +1,5 @@
+# yt-dlp version shared by every runtime image (docker/Dockerfile*), installed
+# with hash checking. To bump it, change the version and the wheel hash together
+# from https://pypi.org/project/yt-dlp/#files.
+yt-dlp==2026.12.6 \
+    --hash=sha256:68889fa4cd4a5fc89487cd0c53bb7e33ec1ec8213df249604a6a6bb7adde1992
