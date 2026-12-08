@@ -12,5 +12,7 @@
   "editLinkAction": "Edit",
   "noWebsiteLinksDescription": "Links to your website, shop or notes, shown on your public profile.",
   "invalidBrandId": "Invalid brand ID.",
-  "brandNotFound": "Brand not found."
+  "brandNotFound": "Brand not found.",
+  "searchLinks": "Search links",
+  "noMatchingLinks": "No links match your search."
 }

@@ -443,7 +443,8 @@ export class BrandsController extends BaseCRUDController<
 
   /**
    * Resolve logo, banner and reference assets (`Asset` rows keyed by
-   * `parentBrandId`); without it the setup checklist reports a missing logo.
+   * `parentBrandId`), connected accounts and links; without it the setup
+   * checklist reports a missing logo and the Links page lists nothing.
    */
   public override async decorateForResponse(
     brand: BrandDocument,
@@ -453,6 +454,7 @@ export class BrandsController extends BaseCRUDController<
       brand,
       this.brandsService,
       this.credentialsService,
+      this.linksService,
     );
   }
 
