@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { ImageProcessService } from '@files/services/image-process/image-process.service';
 import type { ImageProcessRequest } from '@genfeedai/contracts/api-types/contracts';
 import {
@@ -149,13 +150,8 @@ describe('ImageProcessService', () => {
   });
 
   it('stops a size ladder at the first output that fits', async () => {
-    const noisy = await sharp({
-      create: {
-        channels: 3,
-        height: 600,
-        noise: { mean: 128, sigma: 60, type: 'gaussian' },
-        width: 600,
-      },
+    const noisy = await sharp(randomBytes(600 * 600 * 3), {
+      raw: { channels: 3, height: 600, width: 600 },
     })
       .png()
       .toBuffer();
