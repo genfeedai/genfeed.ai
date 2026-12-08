@@ -6,7 +6,7 @@ import {
   useDesktopStudioThread,
 } from '@genfeedai/agent/stores/desktop-studio.store';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   DesktopCliAgentStartupPhase,
   IDesktopLocalThreadForkRecord,
@@ -14,7 +14,8 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { Check, CornerUpLeft, GitBranch, Loader2 } from 'lucide-react';
+import Spinner from '@ui/primitives/spinner';
+import { Check, CornerUpLeft, GitBranch } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
 
@@ -125,9 +126,12 @@ export function AgentStudioThreadControls({
           data-testid="desktop-startup-phase-badge"
           icon={
             startupPhase === 'ready' ? (
-              <Check aria-hidden="true" className="size-3" />
+              <Check aria-hidden="true" className="size-3.5" />
             ) : (
-              <Loader2 aria-hidden="true" className="size-3 animate-spin" />
+              <Spinner
+                ariaLabel={translate(getStartupPhaseKey(startupPhase))}
+                size={ComponentSize.XS}
+              />
             )
           }
           shape="pill"

@@ -224,7 +224,7 @@ export function AgentRemoteCompanionButton({
                         {translate('oneTimeCode')}
                       </p>
                       <p
-                        className="mt-1 font-mono text-lg font-semibold tracking-widest text-foreground"
+                        className="mt-1 font-mono text-lg font-semibold tracking-label text-foreground"
                         data-testid="remote-companion-pairing-code"
                       >
                         {pairing.code}

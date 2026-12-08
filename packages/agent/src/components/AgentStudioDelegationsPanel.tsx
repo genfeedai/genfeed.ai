@@ -5,16 +5,24 @@ import {
   cancelDesktopStudioDelegation,
   useDesktopStudioThread,
 } from '@genfeedai/agent/stores/desktop-studio.store';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+  ComponentSize,
+} from '@genfeedai/contracts';
 import type {
   ContentSpecialistRole,
   DesktopLocalDelegationStatus,
   IDesktopLocalDelegationRecord,
 } from '@genfeedai/contracts/desktop';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import Card from '@ui/card/Card';
 import { Badge, type BadgeProps } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { ArrowUpRight, Loader2, Sparkles, X } from 'lucide-react';
+import Spinner from '@ui/primitives/spinner';
+import { ArrowUpRight, Sparkles, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
 
@@ -179,74 +187,80 @@ export function AgentStudioDelegationsPanel({
           const isCancelling = cancellingId === item.taskId;
           return (
             <li
-              className="rounded-card border border-border bg-background p-2.5"
               data-testid={`studio-delegation-${item.taskId}`}
               key={item.taskId}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-foreground">
-                    {item.title}
-                  </p>
-                  <p className="mt-0.5 text-2xs text-muted-foreground">
-                    {translate(getRoleLabelKey(item.role))}
-                    {item.model ? ` · ${item.model}` : ` · ${item.runtimeKey}`}
-                  </p>
-                </div>
-                <Badge
-                  casing="normal"
-                  icon={
-                    item.status === 'working' ? (
-                      <Loader2
-                        aria-hidden="true"
-                        className="size-3 animate-spin"
-                      />
-                    ) : undefined
-                  }
-                  shape="pill"
-                  size="sm"
-                  variant={getDelegationBadgeVariant(item.status)}
-                >
-                  {translate(getDelegationStatusKey(item.status))}
-                </Badge>
-              </div>
-
-              {item.summary || item.brief ? (
-                <p className="mt-1.5 line-clamp-2 text-2xs text-muted-foreground">
-                  {item.summary ?? item.brief}
-                </p>
-              ) : null}
-
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <Button
-                  onClick={() => {
-                    if (onOpenThread) {
-                      onOpenThread(item.childThreadId);
-                    } else {
-                      setActiveThread(item.childThreadId);
+              <Card gap={CardGap.NONE} padding={CardPadding.SM}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-foreground">
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 text-2xs text-muted-foreground">
+                      {translate(getRoleLabelKey(item.role))}
+                      {item.model
+                        ? ` · ${item.model}`
+                        : ` · ${item.runtimeKey}`}
+                    </p>
+                  </div>
+                  <Badge
+                    casing="normal"
+                    icon={
+                      item.status === 'working' ? (
+                        <Spinner
+                          ariaLabel={translate('statusWorking')}
+                          size={ComponentSize.XS}
+                        />
+                      ) : undefined
                     }
-                  }}
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.GHOST}
-                  withWrapper={false}
-                >
-                  <ArrowUpRight aria-hidden="true" className="mr-1 size-3" />
-                  {translate('openThread')}
-                </Button>
+                    shape="pill"
+                    size="sm"
+                    variant={getDelegationBadgeVariant(item.status)}
+                  >
+                    {translate(getDelegationStatusKey(item.status))}
+                  </Badge>
+                </div>
 
-                {isActive ? (
+                {item.summary || item.brief ? (
+                  <p className="mt-1.5 line-clamp-2 text-2xs text-muted-foreground">
+                    {item.summary ?? item.brief}
+                  </p>
+                ) : null}
+
+                <div className="mt-2 flex items-center justify-between gap-2">
                   <Button
-                    disabled={isCancelling}
-                    onClick={() => void handleCancel(item.taskId)}
+                    onClick={() => {
+                      if (onOpenThread) {
+                        onOpenThread(item.childThreadId);
+                      } else {
+                        setActiveThread(item.childThreadId);
+                      }
+                    }}
                     size={ButtonSize.SM}
                     variant={ButtonVariant.GHOST}
                     withWrapper={false}
                   >
-                    <X aria-hidden="true" className="mr-1 size-3" />
-                    {translate('cancel')}
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="mr-1 size-3.5"
+                    />
+                    {translate('openThread')}
                   </Button>
-                ) : null}
-              </div>
+
+                  {isActive ? (
+                    <Button
+                      disabled={isCancelling}
+                      onClick={() => void handleCancel(item.taskId)}
+                      size={ButtonSize.SM}
+                      variant={ButtonVariant.GHOST}
+                      withWrapper={false}
+                    >
+                      <X aria-hidden="true" className="mr-1 size-3.5" />
+                      {translate('cancel')}
+                    </Button>
+                  ) : null}
+                </div>
+              </Card>
             </li>
           );
         })}
