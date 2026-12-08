@@ -51,7 +51,9 @@
     "noPostingSetsYet": "No posting sets yet",
     "ready": "Ready",
     "setColumn": "Set",
-    "statusColumn": "Status"
+    "statusColumn": "Status",
+    "searchSets": "Search sets",
+    "noMatchingSets": "No sets match your search."
   },
   "rssSources": {
     "rssSources": "RSS sources",
@@ -93,7 +95,9 @@
     "pollStarted": "Polling started.",
     "saved": "RSS source saved.",
     "sourceColumn": "Source",
-    "updateFailed": "Could not update the RSS source."
+    "updateFailed": "Could not update the RSS source.",
+    "searchSources": "Search sources",
+    "noMatchingSources": "No sources match your search."
   },
   "readiness": {
     "title": "Readiness",

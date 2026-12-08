@@ -10,6 +10,8 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { isCancelledRequest } from '@services/core/operation-error';
 import { useQueryClient } from '@tanstack/react-query';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
+import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -37,6 +39,11 @@ import { useNotifyOnLoadError } from '@/hooks/utils/use-notify-on-load-error/use
 
 const EMPTY_POSTING_SETS: IPostingSet[] = [];
 
+function matchesSearch(postingSet: IPostingSet, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  return !needle || postingSet.label.toLowerCase().includes(needle);
+}
+
 /** A request the client or the API called off: nothing to report. */
 function isCancelledLoad(error: unknown): boolean {
   return (
@@ -56,6 +63,7 @@ export default function BrandPostingSets() {
   const {
     brand,
     brandId,
+    handleRefreshBrand,
     hasBrandId,
     isLoading: isBrandLoading,
   } = useBrandDetail();
@@ -99,6 +107,26 @@ export default function BrandPostingSets() {
   const { error: loadError, errorUpdatedAt } = postingSetsQuery;
   const hasLoadFailed = loadError !== null && !isCancelledLoad(loadError);
   const postingSets = postingSetsQuery.data ?? EMPTY_POSTING_SETS;
+
+  const [search, setSearch] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const rows = useMemo(
+    () => postingSets.filter((postingSet) => matchesSearch(postingSet, search)),
+    [postingSets, search],
+  );
+  const isFilteredEmpty = postingSets.length > 0 && rows.length === 0;
+
+  // The brand carries the connected accounts a set groups, so a refresh
+  // reloads both.
+  const { refetch: refetchPostingSets } = postingSetsQuery;
+  const refresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([handleRefreshBrand(), refetchPostingSets()]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [handleRefreshBrand, refetchPostingSets]);
 
   useNotifyOnLoadError({
     errorUpdatedAt,
@@ -272,10 +300,29 @@ export default function BrandPostingSets() {
   const isBrandMissing = !isBrandLoading && !brand;
 
   return (
+    // moduleChrome keeps search, refresh and Create Set in one bar on every
+    // state, like the other list pages, instead of a padded title row.
     <Container
       fullWidth
       icon={ListChecks}
       label={t('postingSets')}
+      leading={
+        <SearchField
+          ariaLabel={t('searchSets')}
+          onSearch={setSearch}
+          placeholder={t('searchSets')}
+          value={search}
+        />
+      }
+      moduleChrome
+      refresh={
+        <ButtonRefresh
+          isRefreshing={isRefreshing}
+          onClick={() => {
+            void refresh();
+          }}
+        />
+      }
       right={
         <SubbarControls
           primaryAction={
@@ -298,19 +345,23 @@ export default function BrandPostingSets() {
           actions={actions}
           ariaLabel={t('postingSets')}
           columns={columns}
-          empty={{
-            action: {
-              icon: Plus,
-              label: t('createSet'),
-              onClick: openCreate,
-            },
-            description: t('noPostingSetsDescription'),
-            icon: ListChecks,
-            title: t('noPostingSetsYet'),
-          }}
+          empty={
+            isFilteredEmpty
+              ? { icon: ListChecks, title: t('noMatchingSets') }
+              : {
+                  action: {
+                    icon: Plus,
+                    label: t('createSet'),
+                    onClick: openCreate,
+                  },
+                  description: t('noPostingSetsDescription'),
+                  icon: ListChecks,
+                  title: t('noPostingSetsYet'),
+                }
+          }
           getRowKey={(postingSet) => postingSet.id}
           isLoading={isBrandLoading || postingSetsQuery.isPending}
-          items={postingSets}
+          items={rows}
         />
       )}
 

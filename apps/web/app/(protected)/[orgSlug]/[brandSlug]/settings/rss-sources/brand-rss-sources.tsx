@@ -12,6 +12,8 @@ import type { ICredential, IRssSource } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
+import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -61,6 +63,15 @@ function stripScheme(url: string): string {
   return url.replace(URL_SCHEME_PATTERN, '');
 }
 
+function matchesSearch(source: IRssSource, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  return (
+    !needle ||
+    source.label.toLowerCase().includes(needle) ||
+    source.feedUrl.toLowerCase().includes(needle)
+  );
+}
+
 /**
  * A brand's RSS sources as a table: each feed turns new items into posts for
  * the channels it targets. Add Source is the page's main button and opens a
@@ -72,12 +83,38 @@ export default function BrandRssSources() {
   const {
     brand,
     brandId,
+    handleRefreshBrand,
     hasBrandId,
     isLoading: isBrandLoading,
   } = useBrandDetail();
-  const { create, isLoading, pollNow, remove, sources, update } = useRssSources(
-    { brandId },
+  const {
+    create,
+    isLoading,
+    pollNow,
+    refresh: refreshSources,
+    remove,
+    sources,
+    update,
+  } = useRssSources({ brandId });
+
+  const [search, setSearch] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const rows = useMemo(
+    () => sources.filter((source) => matchesSearch(source, search)),
+    [sources, search],
   );
+  const isFilteredEmpty = sources.length > 0 && rows.length === 0;
+
+  // The brand carries the connected accounts a source targets, so a refresh
+  // reloads both.
+  const refresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([handleRefreshBrand(), refreshSources()]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [handleRefreshBrand, refreshSources]);
 
   const timezone =
     (brand?.agentConfig as { schedule?: { timezone?: string } } | undefined)
@@ -324,10 +361,29 @@ export default function BrandRssSources() {
   const isBrandMissing = !isBrandLoading && !brand;
 
   return (
+    // moduleChrome keeps search, refresh and Add Source in one bar on every
+    // state, like the other list pages, instead of a padded title row.
     <Container
       fullWidth
       icon={Rss}
       label={t('rssSources')}
+      leading={
+        <SearchField
+          ariaLabel={t('searchSources')}
+          onSearch={setSearch}
+          placeholder={t('searchSources')}
+          value={search}
+        />
+      }
+      moduleChrome
+      refresh={
+        <ButtonRefresh
+          isRefreshing={isRefreshing}
+          onClick={() => {
+            void refresh();
+          }}
+        />
+      }
       right={
         <SubbarControls
           primaryAction={
@@ -350,15 +406,23 @@ export default function BrandRssSources() {
           actions={actions}
           ariaLabel={t('rssSources')}
           columns={columns}
-          empty={{
-            action: { icon: Plus, label: t('addSource'), onClick: openAdd },
-            description: t('noRssSourcesDescription'),
-            icon: Rss,
-            title: t('noRssSourcesYet'),
-          }}
+          empty={
+            isFilteredEmpty
+              ? { icon: Rss, title: t('noMatchingSources') }
+              : {
+                  action: {
+                    icon: Plus,
+                    label: t('addSource'),
+                    onClick: openAdd,
+                  },
+                  description: t('noRssSourcesDescription'),
+                  icon: Rss,
+                  title: t('noRssSourcesYet'),
+                }
+          }
           getRowKey={(source) => source.id}
           isLoading={isBrandLoading || isLoading}
-          items={sources}
+          items={rows}
         />
       )}
 

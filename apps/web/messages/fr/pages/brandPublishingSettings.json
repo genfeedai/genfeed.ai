@@ -51,7 +51,9 @@
     "noPostingSetsYet": "Aucun groupe de publication pour l’instant",
     "ready": "Prêt",
     "setColumn": "Groupe",
-    "statusColumn": "Statut"
+    "statusColumn": "Statut",
+    "searchSets": "Rechercher des groupes",
+    "noMatchingSets": "Aucun groupe ne correspond à votre recherche."
   },
   "rssSources": {
     "rssSources": "Sources RSS",
@@ -93,7 +95,9 @@
     "pollStarted": "Interrogation lancée.",
     "saved": "Source RSS enregistrée.",
     "sourceColumn": "Source",
-    "updateFailed": "Impossible de mettre à jour la source RSS."
+    "updateFailed": "Impossible de mettre à jour la source RSS.",
+    "searchSources": "Rechercher des sources",
+    "noMatchingSources": "Aucune source ne correspond à votre recherche."
   },
   "readiness": {
     "title": "Disponibilité",

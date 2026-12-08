@@ -51,7 +51,9 @@
     "noPostingSetsYet": "Aún no hay conjuntos de publicación",
     "ready": "Listo",
     "setColumn": "Conjunto",
-    "statusColumn": "Estado"
+    "statusColumn": "Estado",
+    "searchSets": "Buscar conjuntos",
+    "noMatchingSets": "Ningún conjunto coincide con tu búsqueda."
   },
   "rssSources": {
     "rssSources": "Fuentes RSS",
@@ -93,7 +95,9 @@
     "pollStarted": "Consulta iniciada.",
     "saved": "Fuente RSS guardada.",
     "sourceColumn": "Fuente",
-    "updateFailed": "No se pudo actualizar la fuente RSS."
+    "updateFailed": "No se pudo actualizar la fuente RSS.",
+    "searchSources": "Buscar fuentes",
+    "noMatchingSources": "Ninguna fuente coincide con tu búsqueda."
   },
   "readiness": {
     "title": "Preparación",
