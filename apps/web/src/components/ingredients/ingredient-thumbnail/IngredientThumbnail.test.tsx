@@ -225,6 +225,40 @@ describe('IngredientThumbnail', () => {
     );
   });
 
+  it('plays an extensionless video grant instead of passing it to the image', () => {
+    mocks.grant = {
+      url: 'https://signed.test/ingredients/videos/0a1b2c?sig=1',
+    };
+
+    const { container } = render(
+      <IngredientThumbnail alt="Reel" ingredient={videoIngredient} size={64} />,
+    );
+
+    expect(screen.getByLabelText('Reel')).toHaveAttribute(
+      'src',
+      'https://signed.test/ingredients/videos/0a1b2c?sig=1#t=0.001',
+    );
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('shows the first frame of a video whose URL has no file extension', () => {
+    const extensionless = {
+      ...videoIngredient,
+      ingredientUrl: 'https://cdn.test/ingredients/videos/0a1b2c3d',
+      thumbnailUrl: `${EnvironmentService.assetsEndpoint}/placeholders/portrait.jpg`,
+    } as IIngredient;
+
+    const { container } = render(
+      <IngredientThumbnail alt="Reel" ingredient={extensionless} size={64} />,
+    );
+
+    expect(screen.getByLabelText('Reel')).toHaveAttribute(
+      'src',
+      'https://cdn.test/ingredients/videos/0a1b2c3d#t=0.001',
+    );
+    expect(container.querySelector('img')).toBeNull();
+  });
+
   it('keeps the generic placeholder for a video that has no playable file yet', () => {
     const rendering = {
       ...videoIngredient,
