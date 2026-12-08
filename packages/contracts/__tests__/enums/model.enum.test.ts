@@ -11,8 +11,8 @@ import {
 
 describe('model.enum', () => {
   describe('ModelKey', () => {
-    it('should have 177 members', () => {
-      expect(Object.values(MODEL_KEYS)).toHaveLength(177);
+    it('should have 178 members', () => {
+      expect(Object.values(MODEL_KEYS)).toHaveLength(178);
     });
 
     it('should have correct values', () => {
@@ -47,6 +47,9 @@ describe('model.enum', () => {
       );
       expect(MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1).toBe(
         'google/nano-banana-2.1',
+      );
+      expect(MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3).toBe(
+        'google/nano-banana-3',
       );
       expect(MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_LITE).toBe(
         'google/nano-banana-2-lite',
