@@ -3,7 +3,11 @@ import { UpdateCredentialDto } from '@api/collections/credentials/dto/update-cre
 import { type CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { toCredentialPlatform } from '@api/collections/credentials/utils/credential-platform.util';
-import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
+import {
+  disconnectBrandAccountUnlessRefreshedByPeer,
+  REFRESH_CREDENTIAL_SELECT,
+  type TokenRefreshService,
+} from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -61,14 +65,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-
-interface TokenRefreshService {
-  refreshToken(
-    orgId: string,
-    brandId: string,
-    credentialId?: string,
-  ): Promise<unknown>;
-}
 
 @AutoSwagger()
 @Controller('credentials')
@@ -193,14 +189,7 @@ export class CredentialsController {
   ): Promise<JsonApiSingleResponse> {
     const credential = await this.credentialsService.findOneSelect(
       { id: credentialId, organizationId: user.organizationId },
-      {
-        accessToken: true,
-        brandId: true,
-        id: true,
-        organizationId: true,
-        platform: true,
-        refreshToken: true,
-      },
+      REFRESH_CREDENTIAL_SELECT,
     );
 
     if (!credential) {
@@ -220,10 +209,9 @@ export class CredentialsController {
       );
     }
 
-    const credentialOrganizationId = credential.organizationId ?? undefined;
-    const credentialBrandId = credential.brandId ?? undefined;
+    const { brandId, organizationId } = credential;
 
-    if (!credentialOrganizationId || !credentialBrandId) {
+    if (!organizationId || !brandId) {
       throw new HttpException(
         {
           detail: 'Credential is missing brand or organization context',
@@ -234,15 +222,11 @@ export class CredentialsController {
     }
 
     try {
-      await refresher.refreshToken(
-        credentialOrganizationId,
-        credentialBrandId,
-        credential.id,
-      );
+      await refresher.refreshToken(organizationId, brandId, credential.id);
 
       const updatedCredential = await this.credentialsService.findOne({
         id: credential.id,
-        organizationId: credentialOrganizationId,
+        organizationId,
       });
 
       return updatedCredential
@@ -250,9 +234,9 @@ export class CredentialsController {
         : returnNotFound(this.constructorName, credentialId);
     } catch {
       const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
-        brandId: credentialBrandId,
+        brandId,
         credentialId: credential.id,
-        organizationId: credentialOrganizationId,
+        organizationId,
         platform,
         store: this.credentialsService,
         usedAccessToken: credential.accessToken,
