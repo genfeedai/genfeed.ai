@@ -5,6 +5,7 @@ import {
   MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
   MEDIA_GENERATION_WORKLOAD_TYPE,
 } from '@genfeedai/contracts/constants';
+import { traced } from '@libs/tracing/traced';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 /** How far back refunded generation failures are counted. */
@@ -54,32 +55,38 @@ export class GenerationPausedAfterFailuresException extends HttpException {
  * credits and is not counted. Runs inside the reservation's transaction so the
  * count and the new hold are one decision.
  */
-export async function assertGenerationFailureCapNotReached(
-  tx: PrismaTransactionClient,
-  input: { organizationId: string; workloadType?: string | null },
-  now: Date = new Date(),
-): Promise<void> {
-  if (!input.workloadType || !GATED_WORKLOAD_TYPES.has(input.workloadType)) {
-    return;
-  }
+export const assertGenerationFailureCapNotReached = traced(
+  'assertGenerationFailureCapNotReached',
+  async (
+    tx: PrismaTransactionClient,
+    input: { organizationId: string; workloadType?: string | null },
+    now: Date = new Date(),
+  ): Promise<void> => {
+    if (!input.workloadType || !GATED_WORKLOAD_TYPES.has(input.workloadType)) {
+      return;
+    }
 
-  const failures = await tx.creditReservation.count({
-    take: GENERATION_FAILURE_CAP,
-    where: {
-      amount: { gt: 0 },
-      isDeleted: false,
-      organizationId: input.organizationId,
-      status: {
-        in: [CreditReservationStatus.RELEASED, CreditReservationStatus.EXPIRED],
+    const failures = await tx.creditReservation.count({
+      take: GENERATION_FAILURE_CAP,
+      where: {
+        amount: { gt: 0 },
+        isDeleted: false,
+        organizationId: input.organizationId,
+        status: {
+          in: [
+            CreditReservationStatus.RELEASED,
+            CreditReservationStatus.EXPIRED,
+          ],
+        },
+        updatedAt: {
+          gte: new Date(now.getTime() - GENERATION_FAILURE_WINDOW_MS),
+        },
+        workloadType: MEDIA_GENERATION_WORKLOAD_TYPE,
       },
-      updatedAt: {
-        gte: new Date(now.getTime() - GENERATION_FAILURE_WINDOW_MS),
-      },
-      workloadType: MEDIA_GENERATION_WORKLOAD_TYPE,
-    },
-  });
+    });
 
-  if (failures >= GENERATION_FAILURE_CAP) {
-    throw new GenerationPausedAfterFailuresException();
-  }
-}
+    if (failures >= GENERATION_FAILURE_CAP) {
+      throw new GenerationPausedAfterFailuresException();
+    }
+  },
+);
