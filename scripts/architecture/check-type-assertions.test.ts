@@ -174,18 +174,23 @@ describe('stripCommentsAndStrings', () => {
 });
 
 describe('evaluateTypeAssertions', () => {
+  const emptyBaseline = {
+    as_never: {},
+    ts_expect_error: {},
+  };
   const emptyScan = {
     as_any: {},
     as_never: {},
+    ts_expect_error: {},
     ts_ignore: {},
   };
 
   it('bans production as any with no baseline escape hatch', () => {
     expect(
-      evaluateTypeAssertions(
-        { as_never: {} },
-        { ...emptyScan, as_any: { 'apps/server/api/src/foo.ts': 1 } },
-      ),
+      evaluateTypeAssertions(emptyBaseline, {
+        ...emptyScan,
+        as_any: { 'apps/server/api/src/foo.ts': 1 },
+      }),
     ).toEqual([
       {
         actual: 1,
@@ -198,10 +203,10 @@ describe('evaluateTypeAssertions', () => {
 
   it('bans production @ts-ignore the same way', () => {
     expect(
-      evaluateTypeAssertions(
-        { as_never: {} },
-        { ...emptyScan, ts_ignore: { 'packages/ui/src/x.ts': 2 } },
-      ),
+      evaluateTypeAssertions(emptyBaseline, {
+        ...emptyScan,
+        ts_ignore: { 'packages/ui/src/x.ts': 2 },
+      }),
     ).toEqual([
       {
         actual: 2,
@@ -228,7 +233,7 @@ describe('evaluateTypeAssertions', () => {
   it('still ratchets as never: growth, new file, and stale baseline', () => {
     expect(
       evaluateTypeAssertions(
-        { as_never: { 'kept.ts': 2, 'stale.ts': 3 } },
+        { as_never: { 'kept.ts': 2, 'stale.ts': 3 }, ts_expect_error: {} },
         {
           ...emptyScan,
           as_never: { 'kept.ts': 4, 'stale.ts': 1, 'new.ts': 1 },
@@ -258,27 +263,125 @@ describe('evaluateTypeAssertions', () => {
     ]);
   });
 
+  it('ratchets production @ts-expect-error: new file, growth, and stale baseline', () => {
+    expect(
+      evaluateTypeAssertions(
+        {
+          as_never: {},
+          ts_expect_error: { 'kept.ts': 1, 'stale.ts': 2 },
+        },
+        {
+          ...emptyScan,
+          ts_expect_error: { 'kept.ts': 2, 'new.ts': 1, 'stale.ts': 1 },
+        },
+      ),
+    ).toEqual([
+      {
+        actual: 2,
+        baseline: 1,
+        file: 'kept.ts',
+        kind: 'ts_expect_error',
+        type: 'growth',
+      },
+      {
+        actual: 1,
+        file: 'new.ts',
+        kind: 'ts_expect_error',
+        type: 'new_file',
+      },
+      {
+        actual: 1,
+        baseline: 2,
+        file: 'stale.ts',
+        kind: 'ts_expect_error',
+        type: 'stale_baseline',
+      },
+    ]);
+  });
+
   it('does not persist banned kinds when rewriting the ratchet baseline', () => {
     expect(
       ratchetBaselineFromScan({
         as_any: { 'apps/server/api/src/foo.ts': 1 },
         as_never: { 'apps/server/api/src/bar.ts': 2 },
+        ts_expect_error: { 'apps/server/api/src/qux.ts': 1 },
         ts_ignore: { 'apps/server/api/src/baz.ts': 1 },
       }),
     ).toEqual({
       as_never: { 'apps/server/api/src/bar.ts': 2 },
+      ts_expect_error: { 'apps/server/api/src/qux.ts': 1 },
     });
   });
 });
 
 describe('suppression directive policy', () => {
-  it('allows documented @ts-expect-error directives', () => {
-    expect(
-      scanTypeAssertions(
-        [`${SUPPRESSION_FIXTURES}/allowed-ts-expect-error.ts`],
-        [],
-      ),
-    ).toEqual([]);
+  it('flags unbaselined @ts-expect-error directives including the Kling webhook TS2345 replay', () => {
+    const fixtureFile = `${SUPPRESSION_FIXTURES}/kling-webhook-ts-expect-error.ts`;
+    const occurrences = scanTypeAssertions([fixtureFile], []);
+    const actual = scanToCounts(occurrences);
+    const violations = evaluateTypeAssertions(
+      { as_never: {}, ts_expect_error: {} },
+      actual,
+    );
+
+    expect(occurrences).toEqual([
+      {
+        file: fixtureFile,
+        kind: 'ts_expect_error',
+        line: 15,
+        text: '// @ts-expect-error',
+      },
+    ]);
+    expect(violations).toEqual([
+      {
+        actual: 1,
+        file: fixtureFile,
+        kind: 'ts_expect_error',
+        type: 'new_file',
+      },
+    ]);
+
+    const summary = formatTypeAssertionSummary(actual, violations, occurrences);
+    expect(summary).toContain(`${fixtureFile}:15`);
+    expect(summary).toContain(
+      'new production `@ts-expect-error` directive is forbidden',
+    );
+    expect(summary).toContain(
+      'Remove the directive or give the value a real type; do not add a new baseline entry.',
+    );
+  });
+
+  it('detects documented @ts-expect-error directives in production fixtures', () => {
+    const fixtureFile = `${SUPPRESSION_FIXTURES}/allowed-ts-expect-error.ts`;
+    const actual = scanToCounts(scanTypeAssertions([fixtureFile], []));
+    const violations = evaluateTypeAssertions(
+      { as_never: {}, ts_expect_error: {} },
+      actual,
+    );
+
+    expect(violations).toEqual([
+      {
+        actual: 1,
+        file: fixtureFile,
+        kind: 'ts_expect_error',
+        type: 'new_file',
+      },
+    ]);
+  });
+
+  it('ignores JSDoc prose that mentions @ts-expect-error without a directive comment', () => {
+    const dtoFile =
+      'apps/server/api/src/endpoints/webhooks/dto/replicate-webhook-payload.dto.ts';
+
+    expect(scanTypeAssertions([dtoFile], [])).toEqual([]);
+  });
+
+  it('excludes test files from the production scan by default', () => {
+    const occurrences = scanTypeAssertions([
+      'scripts/architecture/check-type-assertions.test.ts',
+    ]);
+
+    expect(occurrences).toEqual([]);
   });
 
   it('bans @ts-ignore directives with the matching diagnostic', () => {
@@ -288,7 +391,10 @@ describe('suppression directive policy', () => {
         [],
       ),
     );
-    const violations = evaluateTypeAssertions({ as_never: {} }, actual);
+    const violations = evaluateTypeAssertions(
+      { as_never: {}, ts_expect_error: {} },
+      actual,
+    );
 
     expect(violations).toEqual([
       {

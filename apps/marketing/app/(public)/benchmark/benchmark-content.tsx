@@ -81,7 +81,9 @@ function TaskCard({ task }: { task: BenchmarkTask }) {
         </Heading>
         <Badge variant="secondary">{task.medium}</Badge>
         {task.isDraft ? (
-          <Badge variant="outline">Season Two draft</Badge>
+          <Badge variant="outline">
+            {task.medium === 'video' ? 'Season Two draft' : 'Draft'}
+          </Badge>
         ) : null}
       </div>
       <Text className="mt-4 max-w-2xl text-base leading-7 text-foreground/70">
@@ -112,6 +114,14 @@ export default function BenchmarkContent({
 }: BenchmarkContentProps) {
   const imageTasks = data?.tasks.filter((task) => !task.isDraft) ?? [];
   const draftTasks = data?.tasks.filter((task) => task.isDraft) ?? [];
+  const hasImageDrafts = draftTasks.some((task) => task.medium !== 'video');
+  const activeSeasonIds = new Set(data?.season.contestantIds ?? []);
+  const activeContestants =
+    data?.contestants.filter(
+      (contestant) =>
+        contestant.retiredAt === null &&
+        (activeSeasonIds.size === 0 || activeSeasonIds.has(contestant.id)),
+    ) ?? [];
 
   return (
     <MarketingEntrance>
@@ -197,7 +207,9 @@ export default function BenchmarkContent({
                       as="h2"
                       className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl"
                     >
-                      Video, not yet running
+                      {hasImageDrafts
+                        ? 'Drafts, not yet running'
+                        : 'Video, not yet running'}
                     </Heading>
                   </div>
                   <Text className="max-w-md text-sm leading-6 text-foreground/60">
@@ -226,7 +238,7 @@ export default function BenchmarkContent({
                 so.
               </Text>
               <div className="mt-8 flex flex-wrap gap-3">
-                {data.contestants.map((contestant) => (
+                {activeContestants.map((contestant) => (
                   <span
                     className="rounded-full border border-foreground/10 px-4 py-2 text-sm text-foreground/70"
                     key={contestant.id}

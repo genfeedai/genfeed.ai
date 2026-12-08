@@ -26,11 +26,12 @@ export interface SatoriFont {
   data: Buffer;
   name: string;
   style: 'normal';
-  weight: 400 | 500 | 700;
+  weight: 400 | 500 | 700 | 900;
 }
 
 let cached: Promise<SatoriFont[]> | undefined;
 let marketingFonts: Promise<SatoriFont[]> | undefined;
+let satoshiBlackFonts: Promise<SatoriFont[]> | undefined;
 
 async function readFonts(): Promise<SatoriFont[]> {
   return await Promise.all(
@@ -69,4 +70,17 @@ export async function loadMarketingSatoriFonts(): Promise<SatoriFont[]> {
   ]);
 
   return await marketingFonts;
+}
+
+/** Satoshi with Black (900) weight added for bold G3-style social cards. */
+export async function loadSatoshiBlackSatoriFonts(): Promise<SatoriFont[]> {
+  satoshiBlackFonts ??= Promise.all([
+    loadSatoshiSatoriFonts(),
+    readFile(new URL('./files/Satoshi-Black.otf', import.meta.url)),
+  ]).then(([fonts, data]) => [
+    ...fonts,
+    { data: Buffer.from(data), name: 'Satoshi', style: 'normal', weight: 900 },
+  ]);
+
+  return await satoshiBlackFonts;
 }

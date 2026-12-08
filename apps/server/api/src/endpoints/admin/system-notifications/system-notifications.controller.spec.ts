@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 describe('deployment notification administration', () => {
   it('rejects ordinary users and serializes only operator history', async () => {
     const originalIps = process.env.ADMIN_ALLOWED_IPS;
-    process.env.ADMIN_ALLOWED_IPS = '127.0.0.1';
+    delete process.env.ADMIN_ALLOWED_IPS;
     const overview = vi.fn().mockResolvedValue({
       id: 'system-notifications',
       configuration: { enabled: true },

@@ -6,6 +6,7 @@ metadata:
   author: genfeedai
   version: 1.0.0
   short-description: "Write an Instagram feed post: caption, hashtags, alt text and the image brief."
+  cover: "https://cdn.genfeed.ai/assets/cards/skills/instagram.webp"
   tags: instagram, social-media, content-creation, captions, hashtags
   outputs: text
   triggers: "write an instagram caption; instagram post; write ig caption; hashtag strategy; caption for this photo"
@@ -149,11 +150,12 @@ The skill works fully without Genfeed.
 
 ## Checklist
 
+- [ ] Caption length and hashtag placement follow the owner's brand voice when it sets them (some owners want 3 to 5 words with hashtags in the first comment)
 - [ ] Hook lands in the first 125 characters
 - [ ] Caption gives real value
 - [ ] Clear CTA
 - [ ] 3 to 5 relevant hashtags in the caption, none more than 5
-- [ ] No engagement bait, no third-party watermark; AI disclosure set if made with AI
+- [ ] No engagement bait, no third-party watermark; no AI-generated, likeness or disclaimer wording in the caption, description or first comment (the platform label field is separate)
 - [ ] Alt text added
 - [ ] Image quality and brand fit confirmed
 - [ ] Every fact and number is real

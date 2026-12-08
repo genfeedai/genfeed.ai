@@ -254,6 +254,48 @@ describe('benchmark page', () => {
     expect(screen.getByText('Motion coherence')).toBeInTheDocument();
   });
 
+  it('hides retired contestants and labels image drafts without calling them video', () => {
+    render(
+      <BenchmarkContent
+        data={{
+          contestants: [
+            ...CONTESTANTS,
+            {
+              addedAt: '2026-09-10T00:00:00.000Z',
+              id: 'retired.model',
+              isCompiled: false,
+              label: 'Retired Model',
+              mediums: ['image'],
+              modelId: 'provider/retired',
+              provider: 'provider',
+              retiredAt: '2026-11-06T00:00:00.000Z',
+            },
+          ],
+          season: SEASON,
+          tasks: [
+            ...TASKS,
+            {
+              id: 'youtube-thumbnail-presenter',
+              isDraft: true,
+              medium: 'image',
+              outputSpec: { aspectRatio: '16:9', count: 1 },
+              prompt: 'A creator holds a vintage lens.',
+              rationale: 'Tests presenter likeness with title text.',
+              referenceRoles: ['character-sheet'],
+              rubric: ['Is the face consistent?'],
+              title: 'YouTube thumbnail presenter',
+              version: 2,
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.queryByText('Retired Model')).not.toBeInTheDocument();
+    expect(screen.getByText('Drafts, not yet running')).toBeInTheDocument();
+    expect(screen.getByText('Draft')).toBeInTheDocument();
+  });
+
   it('refuses to render a ladder when the bench cannot be read', () => {
     render(<BenchmarkContent data={null} />);
 

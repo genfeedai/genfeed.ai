@@ -41,7 +41,7 @@ const succeeded = (
   status: 'succeeded',
 });
 
-const failed = (status: string, error?: string): ReplicateWebhookPayload => ({
+const failed = (status: string, error?: unknown): ReplicateWebhookPayload => ({
   error,
   id: PREDICTION,
   model: 'owner/some-model',
@@ -693,6 +693,11 @@ describe('ReplicateGenerationWebhookHandler', () => {
   describe('failed generations', () => {
     it.each([
       ['the provider error', failed('failed', 'NSFW content'), 'NSFW content'],
+      [
+        'a serialized non-string provider error',
+        failed('failed', { code: 'E_SAFETY', reason: 'blocked' }),
+        JSON.stringify({ code: 'E_SAFETY', reason: 'blocked' }),
+      ],
       ['a canceled message', failed('canceled'), 'Generation was canceled'],
       ['a generic message', failed('failed'), 'Generation failed'],
     ])('fails the output with %s', async (_case, payload, error) => {

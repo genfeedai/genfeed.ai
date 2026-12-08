@@ -11,8 +11,8 @@ import {
 
 describe('model.enum', () => {
   describe('ModelKey', () => {
-    it('should have 176 members', () => {
-      expect(Object.values(MODEL_KEYS)).toHaveLength(176);
+    it('should have 177 members', () => {
+      expect(Object.values(MODEL_KEYS)).toHaveLength(177);
     });
 
     it('should have correct values', () => {
@@ -200,6 +200,7 @@ describe('model.enum', () => {
       expect(MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_7_T2V).toBe(
         'wan-video/wan-2.7-t2v',
       );
+      expect(MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN).toBe('alibaba/happywan');
       expect(MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3).toBe(
         'minimax/hailuo-2.3',
       );

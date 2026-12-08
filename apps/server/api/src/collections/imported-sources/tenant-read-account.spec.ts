@@ -251,6 +251,7 @@ describe('account selected data and original authorization', () => {
       );
       const assets = vi.fn(async (brands: BrandDocument[]) => brands);
       const credentials = vi.fn(async () => []);
+      const links = vi.fn(async () => []);
       const controller = instance(BrandsController.prototype, {
         brandsService: {
           findOne,
@@ -260,6 +261,7 @@ describe('account selected data and original authorization', () => {
         service: { findOne },
         credentialsService: { find: credentials },
         entityName: 'Brand',
+        linksService: { find: links },
         serializer: null,
       });
       const request = requestFor();
@@ -280,6 +282,10 @@ describe('account selected data and original authorization', () => {
       expect(credentials).toHaveBeenCalledWith({
         brandId: selectedBrand,
         organizationId: selectedOrg,
+        isDeleted: false,
+      });
+      expect(links).toHaveBeenCalledWith({
+        brandId: selectedBrand,
         isDeleted: false,
       });
       expect(user.organizationId).toBe(originalOrg);

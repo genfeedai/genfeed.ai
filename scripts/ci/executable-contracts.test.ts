@@ -151,6 +151,14 @@ const REPOSITORY_CONTRACTS = [
     command: ['bun', 'run', 'check:composite-tenant-relations'],
     name: 'composite tenant relations',
   },
+  {
+    command: ['bun', 'run', 'check:refresh-disconnect'],
+    name: 'token-refresh disconnect helper',
+  },
+  {
+    command: ['bun', 'run', 'check:credit-hold-settlement'],
+    name: 'credit hold failure settlement',
+  },
 ] as const;
 
 describe('executable repository contracts', () => {

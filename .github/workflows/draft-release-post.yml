@@ -1,0 +1,108 @@
+name: Draft release post
+
+# Sends the hand-written patch notes in docs/release-notes/<tag>.md to a Genfeed
+# workflow webhook once a Release run has finished successfully, so the public
+# changelog page the post links to is live. The workflow (`release-x-post` in
+# genfeedai/catalog) writes a short X post and saves it as a draft for a member
+# to review; nothing is published or scheduled. Dispatch it with a tag to queue
+# a draft for any release whose notes file is on master.
+#
+# Needs the repository secrets GENFEED_RELEASE_POST_WEBHOOK_URL and
+# GENFEED_RELEASE_POST_WEBHOOK_SECRET. Without them, or without a notes file for
+# the tag, an automatic run only warns and the Release run is unaffected. A
+# manual dispatch fails loudly instead.
+on:
+  workflow_run:
+    workflows:
+      - Release
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: stable release tag (vX.Y.Z) whose notes file is on master
+        required: true
+        type: string
+
+concurrency:
+  group: draft-release-post-${{ inputs.tag || github.event.workflow_run.display_title }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    name: Queue the X draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # A re-run of a Release run would queue the same release twice.
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.run_attempt == 1)
+    # An automatic run never turns a finished release red; a manual one shows
+    # its failure.
+    continue-on-error: ${{ github.event_name == 'workflow_run' }}
+    steps:
+      - name: Resolve the tag
+        id: tag
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            tag="$INPUT_TAG"
+          else
+            # Release names its runs "Release <tag>".
+            tag="${RUN_TITLE#Release }"
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            if [ "$EVENT" = "workflow_dispatch" ]; then
+              echo "::error::\"$tag\" is not a stable vX.Y.Z release; nothing queued"
+              exit 1
+            fi
+            echo "::warning::\"$tag\" is not a stable vX.Y.Z release; nothing queued"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the notes and the sender
+        if: steps.tag.outputs.tag != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci/draft-release-post.mjs
+            docs/release-notes
+          sparse-checkout-cone-mode: false
+
+      - name: Queue the draft
+        if: steps.tag.outputs.tag != ''
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          WEBHOOK_SECRET: ${{ secrets.GENFEED_RELEASE_POST_WEBHOOK_SECRET }}
+          WEBHOOK_URL: ${{ secrets.GENFEED_RELEASE_POST_WEBHOOK_URL }}
+        run: |
+          notes="docs/release-notes/${TAG}.md"
+          problem=""
+          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_SECRET" ]; then
+            problem="GENFEED_RELEASE_POST_WEBHOOK_URL or GENFEED_RELEASE_POST_WEBHOOK_SECRET is not set"
+          elif [ ! -f "$notes" ]; then
+            problem="$notes is not on master"
+          fi
+          if [ -n "$problem" ]; then
+            if [ "$EVENT" = "workflow_dispatch" ]; then
+              echo "::error::$problem; nothing queued"
+              exit 1
+            fi
+            echo "::warning::$problem; nothing queued"
+            exit 0
+          fi
+          NOTES_FILE="$notes" node scripts/ci/draft-release-post.mjs

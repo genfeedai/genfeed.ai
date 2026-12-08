@@ -88,6 +88,14 @@ test.describe('Brand profile, socials and links', () => {
     await expect(
       authenticatedPage.getByRole('button', { name: 'Add link' }).first(),
     ).toBeVisible({ timeout: 30000 });
+    // Search and refresh share the header bar with Add link, like the other
+    // list pages.
+    await expect(
+      authenticatedPage.getByRole('textbox', { name: 'Search links' }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Refresh' }),
+    ).toBeVisible();
     // With no links the table's empty state repeats the same action.
     await expect(
       authenticatedPage.getByText('No website links yet.'),

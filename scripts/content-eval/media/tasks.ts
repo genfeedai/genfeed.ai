@@ -23,10 +23,10 @@ import {
  */
 
 export const BENCH_TASK_PACK_REVISION =
-  '851b7c85dab18e39342f3bd017ae776f39b3c35e';
+  '45dfc2b074f5c962cfccca98ae61aaade94e4c15';
 
 export const BENCH_TASK_PACK_DIR = fileURLToPath(
-  new URL('./tasks/bench-851b7c8', import.meta.url),
+  new URL('./tasks/bench-45dfc2b', import.meta.url),
 );
 
 export const KELDER_BRAND_KEY = 'kelder';

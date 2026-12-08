@@ -223,6 +223,15 @@ export class MeteredController {
       expect(binding).toEqual(settledOnCompletion);
     });
 
+    it('settles failure holds via generationBilling.releaseOutput in every collection that binds outputs', () => {
+      const binding = collectionsCalling(/generationBilling\.bindOutput\(/);
+      const releasing = collectionsCalling(
+        /generationBilling\.releaseOutput\(/,
+      );
+
+      expect(binding.filter((name) => !releasing.includes(name))).toEqual([]);
+    });
+
     it('keeps no per-model fallback price in a generation service', () => {
       const offenders = collectSourceFiles(API_SRC)
         .filter((file) =>

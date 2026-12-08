@@ -16,6 +16,10 @@ import type { Prisma } from '@genfeedai/prisma';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { Injectable } from '@nestjs/common';
 import type { IReplicateModel } from '@workers/interfaces/model-discovery.interface';
+import {
+  recordModelPriceObservation,
+  recordObservedPriceChange,
+} from '@workers/services/model-price-observation.util';
 import type {
   ModelPriceChangeAlert,
   ModelPricingUnavailableAlert,
@@ -134,21 +138,13 @@ export class ReplicateModelContractSyncService {
         : null;
 
     if (reviewed && comparison?.status === 'unchanged') {
-      // The same rates and billing rules observed again: roll verification forward.
-      const reviewedPricing = reviewed.contract.pricing;
-      if (isRecord(reviewedPricing))
-        await prisma.modelProviderContract.update({
-          data: {
-            lastSeenAt: now,
-            ...(reviewedSchemaRepair(reviewed.contract, candidate) ?? {}),
-            pricing: {
-              ...reviewedPricing,
-              verifiedAt: now.toISOString(),
-            } as Prisma.InputJsonValue,
-          },
-          where: { id: reviewed.contract.id },
-        });
-      await this.markFresh(model.id, now);
+      await this.confirmUnchangedRates(
+        model.id,
+        endpoint,
+        reviewed,
+        candidate,
+        now,
+      );
       return { drifted: false, quarantined: false, version: candidate.version };
     }
 
@@ -161,22 +157,18 @@ export class ReplicateModelContractSyncService {
     const quarantined = candidate.mappingStatus === 'quarantined';
 
     if (reviewed && comparison?.status === 'changed') {
-      // The provider changed a price or billing rule. The reviewed rate keeps charging and the
-      // model stays active; an operator approves the pending contract.
-      await markRateReview(prisma, model.id, candidate.version, now);
-      return {
-        drifted: true,
-        priceChange: {
-          changes: comparison.changes,
-          modelKey,
-          pendingRateHash: comparison.pendingRateHash,
-          provider: ModelProvider.REPLICATE,
-          sourceUrl: candidate.observed?.sourceUrl ?? null,
-          ...assessRateChangeUrgency(comparison.changes),
-        },
+      return await this.handleRateChange(
+        model.id,
+        modelKey,
+        endpoint,
+        reviewed,
+        candidate,
+        observedPricing,
+        comparison,
+        contract.version,
         quarantined,
-        version: contract.version,
-      };
+        now,
+      );
     }
 
     if (
@@ -206,6 +198,15 @@ export class ReplicateModelContractSyncService {
         },
         where: { id: model.id },
       });
+      if (candidate.billingFailure === REPLICATE_PROMOTIONAL_PRICE_FAILURE) {
+        await this.recordPromotionalBlock(
+          model.id,
+          endpoint,
+          reviewed,
+          candidate.version,
+          now,
+        );
+      }
       return {
         drifted: false,
         quarantined,
@@ -246,6 +247,104 @@ export class ReplicateModelContractSyncService {
       refreshFailure: this.priceMissingFailure(model, modelKey, candidate),
       version: contract.version,
     };
+  }
+
+  private async handleRateChange(
+    modelId: string,
+    modelKey: string,
+    endpoint: string,
+    reviewed: NonNullable<Awaited<ReturnType<typeof loadReviewedRateContract>>>,
+    candidate: ReplicateCandidateContract,
+    observedPricing: ReviewedProviderPricing | null,
+    comparison: Extract<
+      ReturnType<typeof compareProviderRates>,
+      { status: 'changed' }
+    >,
+    version: string,
+    quarantined: boolean,
+    now: Date,
+  ): Promise<ReplicateContractSyncResult> {
+    const prisma = this.modelsService.prisma;
+    await markRateReview(prisma, modelId, candidate.version, now);
+    await recordObservedPriceChange(prisma, {
+      contractVersion: candidate.version,
+      endpoint,
+      modelId,
+      observedAt: now,
+      observedRates: observedPricing?.rates ?? [],
+      provider: ModelProvider.REPLICATE,
+      reviewedRates: reviewed.pricing.rates,
+      sourceUrl: candidate.observed?.sourceUrl ?? null,
+    });
+    return {
+      drifted: true,
+      priceChange: {
+        changes: comparison.changes,
+        modelKey,
+        pendingRateHash: comparison.pendingRateHash,
+        provider: ModelProvider.REPLICATE,
+        sourceUrl: candidate.observed?.sourceUrl ?? null,
+        ...assessRateChangeUrgency(comparison.changes),
+      },
+      quarantined,
+      version,
+    };
+  }
+
+  private async confirmUnchangedRates(
+    modelId: string,
+    endpoint: string,
+    reviewed: NonNullable<Awaited<ReturnType<typeof loadReviewedRateContract>>>,
+    candidate: ReplicateCandidateContract,
+    now: Date,
+  ): Promise<void> {
+    const prisma = this.modelsService.prisma;
+    const reviewedPricing = reviewed.contract.pricing;
+    if (isRecord(reviewedPricing)) {
+      await prisma.modelProviderContract.update({
+        data: {
+          lastSeenAt: now,
+          ...(reviewedSchemaRepair(reviewed.contract, candidate) ?? {}),
+          pricing: {
+            ...reviewedPricing,
+            verifiedAt: now.toISOString(),
+          } as Prisma.InputJsonValue,
+        },
+        where: { id: reviewed.contract.id },
+      });
+    }
+    await this.markFresh(modelId, now);
+    await recordModelPriceObservation(prisma, {
+      contractVersion: reviewed.contract.version,
+      endpoint,
+      eventType: 'VERIFIED',
+      modelId,
+      observedAt: now,
+      provider: ModelProvider.REPLICATE,
+      rates: reviewed.pricing.rates,
+      sourceUrl:
+        candidate.observed?.sourceUrl ?? reviewed.pricing.sourceUrl ?? null,
+    });
+  }
+
+  private async recordPromotionalBlock(
+    modelId: string,
+    endpoint: string,
+    reviewed: NonNullable<Awaited<ReturnType<typeof loadReviewedRateContract>>>,
+    contractVersion: string,
+    now: Date,
+  ): Promise<void> {
+    await recordModelPriceObservation(this.modelsService.prisma, {
+      contractVersion,
+      endpoint,
+      eventType: 'PROMO_DETECTED',
+      isPromotion: true,
+      modelId,
+      observedAt: now,
+      provider: ModelProvider.REPLICATE,
+      rates: reviewed.pricing.rates,
+      sourceUrl: reviewed.pricing.sourceUrl ?? null,
+    });
   }
 
   /**

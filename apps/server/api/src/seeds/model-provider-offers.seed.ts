@@ -187,6 +187,69 @@ export const FLIQ_SEEDANCE_MINI_INPUT_SCHEMA = fliqSeedanceInputSchema(
   4000,
 );
 
+const FAL_HAPPY_WAN_COMMON_PROPERTIES = {
+  prompt: { type: 'string', minLength: 1, maxLength: 25000 },
+  resolution: {
+    type: 'string',
+    enum: ['480p', '720p', '1080p'],
+    default: '1080p',
+  },
+  aspect_ratio: {
+    type: 'string',
+    enum: ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+    default: 'adaptive',
+  },
+  duration: { type: 'integer', minimum: 2, maximum: 45, default: 5 },
+  audio: { type: 'boolean', default: true },
+  enable_safety_checker: { type: 'boolean', default: true },
+};
+
+/**
+ * fal's Happy Wan text-to-video input (api.fal.ai OpenAPI, read 2026-12-08).
+ */
+export const FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA = {
+  $id: 'fal-happy-wan-text',
+  type: 'object',
+  additionalProperties: false,
+  properties: FAL_HAPPY_WAN_COMMON_PROPERTIES,
+  required: ['prompt'],
+};
+
+/**
+ * fal's Happy Wan image-to-video input (api.fal.ai OpenAPI, read 2026-12-08).
+ */
+export const FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA = {
+  $id: 'fal-happy-wan-image',
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    ...FAL_HAPPY_WAN_COMMON_PROPERTIES,
+    start_image_url: { type: 'string', format: 'uri' },
+    end_image_url: { type: 'string', format: 'uri' },
+  },
+  required: ['prompt'],
+};
+
+/**
+ * fal's Happy Wan reference-to-video input (api.fal.ai OpenAPI, read
+ * 2026-12-08), without reference video/audio fields so input-video billing is
+ * never incurred.
+ */
+export const FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA = {
+  $id: 'fal-happy-wan-reference',
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    ...FAL_HAPPY_WAN_COMMON_PROPERTIES,
+    reference_image_urls: {
+      type: 'array',
+      items: { type: 'string', format: 'uri' },
+      maxItems: 50,
+    },
+  },
+  required: ['prompt'],
+};
+
 const PROVIDER_REGISTRATIONS = [
   {
     category: 'video',
@@ -268,6 +331,33 @@ const PROVIDER_REGISTRATIONS = [
     label: 'Seedream 5.5 · Fliq',
     schemaFamily: 'fliq-seedream-5-5',
     schema: FLIQ_SEEDREAM_INPUT_SCHEMA,
+  },
+  {
+    category: 'video',
+    provider: 'fal',
+    key: 'fal/alibaba/happy-wan/text-to-video',
+    endpoint: 'alibaba/happy-wan/text-to-video',
+    label: 'HappyWan text to video · fal',
+    schemaFamily: 'video-text-v1',
+    schema: FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
+  },
+  {
+    category: 'video',
+    provider: 'fal',
+    key: 'fal/alibaba/happy-wan/image-to-video',
+    endpoint: 'alibaba/happy-wan/image-to-video',
+    label: 'HappyWan image to video · fal',
+    schemaFamily: 'video-image-v1',
+    schema: FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
+  },
+  {
+    category: 'video',
+    provider: 'fal',
+    key: 'fal/alibaba/happy-wan/reference-to-video',
+    endpoint: 'alibaba/happy-wan/reference-to-video',
+    label: 'HappyWan reference to video · fal',
+    schemaFamily: 'video-reference-v1',
+    schema: FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
   },
 ] as const;
 

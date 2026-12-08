@@ -1,17 +1,18 @@
 /**
- * Production `as any` and `@ts-expect-error` are banned (floor is 0).
- * `@ts-expect-error` remains allowed for intentional, documented type errors.
- * Production `as never` is a shrinking ratchet — counts may only go down.
+ * Production `as any` and `@ts-ignore` are banned (floor is 0).
+ * Production `as never` and `@ts-expect-error` are shrinking ratchets — new
+ * production directives are forbidden, and counts may only go down toward 0.
  *
- * These casts hide real type holes (domain enum vs Prisma enum was the
- * TurboRunStatus crash class). When an `as never` file hits zero, drop its
- * baseline entry in the same PR. Do not add `as any` / `@ts-expect-error` baseline
- * entries — remove the cast.
+ * These casts and suppressions hide real type holes (domain enum vs Prisma
+ * enum was the TurboRunStatus crash class; bare `TS2345` suppressions masked
+ * untyped webhook failure payloads). When a ratcheted file hits zero, drop its
+ * baseline entry in the same PR. Do not add new baseline entries — remove the
+ * cast or directive, or give the value a real type.
  *
  * Tests and stories are out of scope for this floor — clean them separately.
  *
  *   bun run check:type-assertions
- *   bun run check:type-assertions --update-baseline  # as never only
+ *   bun run check:type-assertions --update-baseline  # shrink-only ratchets
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +22,10 @@ import { globSync } from 'glob';
 const LINE_BREAK_PATTERN = /\r?\n/;
 
 export const BANNED_ASSERTION_KINDS = ['as_any', 'ts_ignore'] as const;
-export const RATCHETED_ASSERTION_KINDS = ['as_never'] as const;
+export const RATCHETED_ASSERTION_KINDS = [
+  'as_never',
+  'ts_expect_error',
+] as const;
 
 export type BannedAssertionKind = (typeof BANNED_ASSERTION_KINDS)[number];
 export type RatchetedAssertionKind = (typeof RATCHETED_ASSERTION_KINDS)[number];
@@ -37,15 +41,20 @@ export type TypeAssertionOccurrence = {
 /** Per-kind file counts from a production scan. */
 export type TypeAssertionScan = Record<AssertionKind, Record<string, number>>;
 
-/** On-disk ratchet. Banned kinds are not stored — they must stay at zero. */
+/** On-disk ratchets. Banned kinds are not stored — they must stay at zero. */
 export type TypeAssertionBaseline = {
   as_never: Record<string, number>;
+  ts_expect_error: Record<string, number>;
 };
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const BASELINE_PATH = path.join(
   ROOT,
   'scripts/architecture/type-assertions.baseline.json',
+);
+const TS_EXPECT_ERROR_BASELINE_PATH = path.join(
+  ROOT,
+  'scripts/architecture/ts-expect-error.baseline.json',
 );
 
 const INCLUDE_GLOBS = ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'];
@@ -70,8 +79,14 @@ const IGNORE_GLOBS = [
 const KIND_PATTERNS: Record<AssertionKind, RegExp> = {
   as_any: /\bas any\b/g,
   as_never: /\bas never\b/g,
+  ts_expect_error: /(?:\/\/|\/\*)\s*@ts-expect-error\b/g,
   ts_ignore: /@ts-ignore\b/g,
 };
+
+const COMMENT_DIRECTIVE_KINDS: ReadonlySet<AssertionKind> = new Set([
+  'ts_expect_error',
+  'ts_ignore',
+]);
 
 /**
  * `as any` / `as never` are code constructs, so prose and string data that
@@ -243,8 +258,10 @@ export function scanTypeAssertions(
       for (const [kind, pattern] of Object.entries(KIND_PATTERNS) as Array<
         [AssertionKind, RegExp]
       >) {
-        // A ts-ignore directive lives in a comment by definition; casts do not.
-        const haystack = kind === 'ts_ignore' ? line : stripped.code;
+        // Comment directives live in comments by definition; casts do not.
+        const haystack = COMMENT_DIRECTIVE_KINDS.has(kind)
+          ? line
+          : stripped.code;
         pattern.lastIndex = 0;
         if (!pattern.test(haystack)) {
           continue;
@@ -288,6 +305,7 @@ export function scanToCounts(
   return {
     as_any: groupCounts(occurrences, 'as_any'),
     as_never: groupCounts(occurrences, 'as_never'),
+    ts_expect_error: groupCounts(occurrences, 'ts_expect_error'),
     ts_ignore: groupCounts(occurrences, 'ts_ignore'),
   };
 }
@@ -295,7 +313,10 @@ export function scanToCounts(
 export function ratchetBaselineFromScan(
   actual: TypeAssertionScan,
 ): TypeAssertionBaseline {
-  return { as_never: actual.as_never };
+  return {
+    as_never: actual.as_never,
+    ts_expect_error: actual.ts_expect_error,
+  };
 }
 
 function total(counts: Record<string, number>): number {
@@ -305,23 +326,41 @@ function total(counts: Record<string, number>): number {
 type LegacyBaselineJson = {
   as_any?: Record<string, number>;
   as_never?: Record<string, number>;
+  ts_expect_error?: Record<string, number>;
   ts_ignore?: Record<string, number>;
 };
 
-export function readBaselineShape(raw: unknown): TypeAssertionBaseline {
+export function readBaselineShape(
+  raw: unknown,
+  rawTsExpectError?: unknown,
+): TypeAssertionBaseline {
   const parsed = (raw ?? {}) as LegacyBaselineJson;
-  return { as_never: parsed.as_never ?? {} };
+  const parsedExpectError = (rawTsExpectError ?? {}) as LegacyBaselineJson;
+  return {
+    as_never: parsed.as_never ?? {},
+    ts_expect_error:
+      parsedExpectError.ts_expect_error ?? parsed.ts_expect_error ?? {},
+  };
 }
 
 function readBaseline(): TypeAssertionBaseline {
   const raw = readFileSync(BASELINE_PATH, 'utf8');
-  return readBaselineShape(JSON.parse(raw) as unknown);
+  const rawTsExpectError = readFileSync(TS_EXPECT_ERROR_BASELINE_PATH, 'utf8');
+  return readBaselineShape(
+    JSON.parse(raw) as unknown,
+    JSON.parse(rawTsExpectError) as unknown,
+  );
 }
 
 function writeBaseline(baseline: TypeAssertionBaseline): void {
   writeFileSync(
     BASELINE_PATH,
-    `${JSON.stringify(baseline, null, 2)}\n`,
+    `${JSON.stringify({ as_never: baseline.as_never }, null, 2)}\n`,
+    'utf8',
+  );
+  writeFileSync(
+    TS_EXPECT_ERROR_BASELINE_PATH,
+    `${JSON.stringify({ ts_expect_error: baseline.ts_expect_error }, null, 2)}\n`,
     'utf8',
   );
 }
@@ -377,73 +416,107 @@ export function evaluateTypeAssertions(
     }
   }
 
-  const baseMap = baseline.as_never;
-  const actualMap = actual.as_never;
-  const files = [
-    ...new Set([...Object.keys(baseMap), ...Object.keys(actualMap)]),
-  ].sort((left, right) => left.localeCompare(right));
+  for (const kind of RATCHETED_ASSERTION_KINDS) {
+    const baseMap = baseline[kind] ?? {};
+    const actualMap = actual[kind];
+    const files = [
+      ...new Set([...Object.keys(baseMap), ...Object.keys(actualMap)]),
+    ].sort((left, right) => left.localeCompare(right));
 
-  for (const file of files) {
-    const baseCount = baseMap[file] ?? 0;
-    const actualCount = actualMap[file] ?? 0;
+    for (const file of files) {
+      const baseCount = baseMap[file] ?? 0;
+      const actualCount = actualMap[file] ?? 0;
 
-    if (actualCount > baseCount) {
-      if (baseCount === 0) {
-        violations.push({
-          actual: actualCount,
-          file,
-          kind: 'as_never',
-          type: 'new_file',
-        });
-      } else {
+      if (actualCount > baseCount) {
+        if (baseCount === 0) {
+          violations.push({
+            actual: actualCount,
+            file,
+            kind,
+            type: 'new_file',
+          });
+        } else {
+          violations.push({
+            actual: actualCount,
+            baseline: baseCount,
+            file,
+            kind,
+            type: 'growth',
+          });
+        }
+      } else if (actualCount < baseCount) {
         violations.push({
           actual: actualCount,
           baseline: baseCount,
           file,
-          kind: 'as_never',
-          type: 'growth',
+          kind,
+          type: 'stale_baseline',
         });
       }
-    } else if (actualCount < baseCount) {
-      violations.push({
-        actual: actualCount,
-        baseline: baseCount,
-        file,
-        kind: 'as_never',
-        type: 'stale_baseline',
-      });
     }
   }
 
   return violations;
 }
 
+function formatLinesFor(
+  occurrences: readonly TypeAssertionOccurrence[] | undefined,
+  kind: AssertionKind,
+  file: string,
+): string {
+  if (!occurrences) {
+    return '';
+  }
+  const lines = occurrences
+    .filter((item) => item.kind === kind && item.file === file)
+    .map((item) => item.line);
+  if (lines.length === 0) {
+    return '';
+  }
+  return `:${lines.join(',')}`;
+}
+
 export function formatTypeAssertionSummary(
   actual: TypeAssertionScan,
   violations: TypeAssertionViolation[],
+  occurrences?: readonly TypeAssertionOccurrence[],
 ): string {
   let output = 'Type assertions (production sources)\n';
-  output += `  as any:     ${total(actual.as_any)} (banned — must stay 0)\n`;
-  output += `  @ts-ignore: ${total(actual.ts_ignore)} (banned — must stay 0)\n`;
-  output += `  as never:   ${total(actual.as_never)} across ${Object.keys(actual.as_never).length} files (ratchet)\n`;
+  output += `  as any:           ${total(actual.as_any)} (banned — must stay 0)\n`;
+  output += `  @ts-ignore:       ${total(actual.ts_ignore)} (banned — must stay 0)\n`;
+  output += `  as never:         ${total(actual.as_never)} across ${Object.keys(actual.as_never).length} files (ratchet)\n`;
+  output += `  @ts-expect-error: ${total(actual.ts_expect_error)} across ${Object.keys(actual.ts_expect_error).length} files (ratchet — new production directives forbidden)\n`;
 
   if (violations.length === 0) {
-    return `${output}  OK — banned kinds empty, as never at or below baseline.\n`;
+    return `${output}  OK — banned kinds empty, ratcheted kinds at or below baseline.\n`;
   }
 
   output += '\nViolations:\n';
   for (const violation of violations) {
+    const lineSuffix = formatLinesFor(
+      occurrences,
+      violation.kind,
+      violation.file,
+    );
     if (violation.type === 'banned') {
       const syntax = violation.kind === 'as_any' ? '`as any`' : '`@ts-ignore`';
       const remedy =
         violation.kind === 'as_any'
           ? 'Remove the cast'
-          : 'Use `@ts-expect-error` for an intentional, documented type error, or fix the error';
-      output += `  [BAN ${violation.kind}] ${violation.file}: ${violation.actual} — production ${syntax} is forbidden. ${remedy}; do not add a baseline entry.\n`;
+          : 'Fix the type error at the source';
+      output += `  [BAN ${violation.kind}] ${violation.file}${lineSuffix}: ${violation.actual} — production ${syntax} is forbidden. ${remedy}; do not add a baseline entry.\n`;
     } else if (violation.type === 'new_file') {
-      output += `  [NEW ${violation.kind}] ${violation.file}: ${violation.actual} (was 0)\n`;
+      if (violation.kind === 'ts_expect_error') {
+        output += `  [NEW ${violation.kind}] ${violation.file}${lineSuffix}: ${violation.actual} (was 0) — a new production \`@ts-expect-error\` directive is forbidden. Remove the directive or give the value a real type; do not add a new baseline entry.\n`;
+      } else {
+        output += `  [NEW ${violation.kind}] ${violation.file}${lineSuffix}: ${violation.actual} (was 0)\n`;
+      }
     } else if (violation.type === 'growth') {
-      output += `  [GROW ${violation.kind}] ${violation.file}: ${violation.actual} > baseline ${violation.baseline}\n`;
+      if (violation.kind === 'ts_expect_error') {
+        output += `  [GROW ${violation.kind}] ${violation.file}${lineSuffix}: ${violation.actual} > baseline ${violation.baseline} — a new production \`@ts-expect-error\` directive is forbidden. Remove the directive or give the value a real type; do not add a new baseline entry.\n`;
+      } else {
+        output += `  [GROW ${violation.kind}] ${violation.file}${lineSuffix}: ${violation.actual} > baseline ${violation.baseline}\n`;
+      }
     } else {
       output += `  [STALE ${violation.kind}] ${violation.file}: baseline ${violation.baseline} but only ${violation.actual} remain — prune baseline\n`;
     }
@@ -459,7 +532,7 @@ export function formatTypeAssertionSummary(
   }
   if (hasRatchetDrift) {
     output +=
-      '\nFor as never cleanups: bun run check:type-assertions --update-baseline\n';
+      '\nFor shrink-only ratchet cleanups: bun run check:type-assertions --update-baseline\n';
   }
 
   return output;
@@ -476,17 +549,21 @@ function main(): void {
       (violation) => violation.type === 'banned',
     );
     if (banned.length > 0) {
-      process.stdout.write(formatTypeAssertionSummary(actual, banned));
+      process.stdout.write(
+        formatTypeAssertionSummary(actual, banned, occurrences),
+      );
       process.exit(1);
     }
     writeBaseline(ratchetBaselineFromScan(actual));
     process.stdout.write(
-      `Updated as never baseline (${total(actual.as_never)} across ${Object.keys(actual.as_never).length} files).\n`,
+      `Updated ratchet baselines (as never: ${total(actual.as_never)} across ${Object.keys(actual.as_never).length} files; @ts-expect-error: ${total(actual.ts_expect_error)} across ${Object.keys(actual.ts_expect_error).length} files).\n`,
     );
     process.exit(0);
   }
 
-  process.stdout.write(formatTypeAssertionSummary(actual, violations));
+  process.stdout.write(
+    formatTypeAssertionSummary(actual, violations, occurrences),
+  );
 
   if (violations.length > 0) {
     process.exit(1);

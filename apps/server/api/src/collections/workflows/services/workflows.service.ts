@@ -806,6 +806,7 @@ export class WorkflowsService extends BaseService<
     workflowId: string,
     userId: string,
     organizationId: string,
+    authorization?: string,
   ): Promise<WorkflowEntity> {
     const workflow = await this.findMutableOwnedOrThrow(workflowId, {
       organizationId,
@@ -817,8 +818,9 @@ export class WorkflowsService extends BaseService<
       isTemplate: true,
     });
 
-    if (this.marketplaceApiClient) {
-      const seller = await this.marketplaceApiClient.getSellerByUserId(userId);
+    if (this.marketplaceApiClient && authorization) {
+      const seller =
+        await this.marketplaceApiClient.getSellerProfile(authorization);
 
       if (seller) {
         const nodes = workflow.nodes || [];
@@ -826,8 +828,7 @@ export class WorkflowsService extends BaseService<
         const nodeTypes = [...new Set(nodes.map((node) => node.type))];
 
         const listing = await this.marketplaceApiClient.createListing(
-          seller.id,
-          organizationId,
+          authorization,
           {
             description:
               workflow.description ||
@@ -856,10 +857,9 @@ export class WorkflowsService extends BaseService<
         );
 
         if (listing) {
-          // Auto-approve (submit for review)
           await this.marketplaceApiClient.submitForReview(
             listing.id,
-            seller.id,
+            authorization,
           );
         }
       }
