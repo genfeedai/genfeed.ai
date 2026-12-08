@@ -3,11 +3,11 @@ import { UpdateCredentialDto } from '@api/collections/credentials/dto/update-cre
 import { type CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { toCredentialPlatform } from '@api/collections/credentials/utils/credential-platform.util';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import {
-  disconnectBrandAccountUnlessRefreshedByPeer,
   REFRESH_CREDENTIAL_SELECT,
   type TokenRefreshService,
-} from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
+} from '@api/collections/credentials/utils/credential-token-refresh.util';
 import { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';

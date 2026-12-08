@@ -15,7 +15,7 @@ export function boundGraphLimit(limit: number): number {
   return Math.min(Math.max(Math.floor(limit), 1), 100);
 }
 
-export function toGraphDate(value?: string): Date {
+function toGraphDate(value?: string): Date {
   const parsed = value ? new Date(value) : new Date();
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 }
