@@ -16,5 +16,6 @@
   ],
   "references": {},
   "outputs": ["json", "text"],
-  "tags": ["prompt", "image-generation", "video-generation", "ai", "creative"]
+  "tags": ["prompt", "image-generation", "video-generation", "ai", "creative"],
+  "cover": "https://cdn.genfeed.ai/assets/cards/skills/image-tools.webp"
 }

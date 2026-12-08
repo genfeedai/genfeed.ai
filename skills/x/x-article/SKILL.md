@@ -6,6 +6,7 @@ metadata:
   author: genfeedai
   version: 1.0.0
   short-description: "Write a long-form X Article and the promo post that sends the timeline to it."
+  cover: "https://cdn.genfeed.ai/assets/cards/skills/x.webp"
   tags: x, twitter, article, long-form, content-creation
   outputs: text
   triggers: "write an X article; long-form post on X; turn this into an X article; X article about"

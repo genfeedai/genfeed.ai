@@ -245,11 +245,10 @@ export class ToolRegistryService implements OnModuleInit {
     @Optional() private readonly localTurn?: McpLocalTurn,
   ) {}
 
-  /** What a call that still awaits the person's yes reads to say what holds it. */
-  private readonly preview = {
-    client: this.clientService,
-    logger: this.logger,
-  };
+  /** What a call awaiting the person's yes reads. A getter: es2022 field initialisers run before parameter properties. */
+  private get preview() {
+    return { client: this.clientService, logger: this.logger };
+  }
 
   /**
    * Every MCP-surfaced tool, unfiltered. Prefer {@link getToolsForRole} for

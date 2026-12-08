@@ -41,8 +41,10 @@ describe('SkillRegistryController', () => {
         description: 'Generate images',
         name: 'Image Gen',
         slug: 'image-gen',
+        version: '1.0.0',
       },
     ],
+    updatedAt: '2026-01-01T00:00:00Z',
   };
 
   beforeEach(async () => {
