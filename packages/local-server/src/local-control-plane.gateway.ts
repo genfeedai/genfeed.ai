@@ -13,6 +13,7 @@ import {
   FORWARDED_REQUEST_HEADERS,
   FORWARDED_RESPONSE_HEADERS,
   isAllowedUpstreamUrl,
+  type LocalControlPlaneFetch,
   parseJsonObject,
   parseRemoteScopes,
   REMOTE_SESSION_PATH_PATTERN,
@@ -21,7 +22,6 @@ import {
   STREAM_PATH_PATTERN,
   writeJson,
 } from './local-control-plane.http';
-import type { LocalControlPlaneFetch } from './local-control-plane.server';
 import type { LocalRunStore } from './local-run-store';
 import type { McpGatewayRegistry } from './mcp-gateway.registry';
 import {

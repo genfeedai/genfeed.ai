@@ -44,6 +44,7 @@ import {
   DELEGATION_CANCEL_PATH_PATTERN,
   isDecisionStatus,
   isLocalRunStatus,
+  type LocalControlPlaneFetch,
   parseJsonObject,
   RUN_EVENTS_PATH_PATTERN,
   readBearerToken,
@@ -84,19 +85,7 @@ export const GENFEED_STUDIO_MCP_PATH = '/mcp/studio';
 const LOOPBACK_HOST = '127.0.0.1';
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 120_000;
 
-export type LocalControlPlaneFetch = (
-  input: string,
-  init: {
-    body?: string;
-    headers: Record<string, string>;
-    method: string;
-    signal: AbortSignal;
-  },
-) => Promise<{
-  headers: { get(name: string): string | null };
-  status: number;
-  text(): Promise<string>;
-}>;
+export type { LocalControlPlaneFetch };
 
 export interface LocalControlPlaneServerOptions {
   /** SQLite file path, or `:memory:` for ephemeral/test runs. */

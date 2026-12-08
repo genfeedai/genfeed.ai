@@ -15,11 +15,32 @@ import type {
   IDesktopLocalThreadForkRecord,
 } from '@genfeedai/contracts/desktop';
 import { isContentSpecialistRole } from './content-specialist-roster';
-import type {
-  LocalRunEventRecord,
-  LocalRunRecord,
-  LocalRunStatus,
-} from './local-run-store';
+
+export type LocalRunStatus = 'cancelled' | 'completed' | 'failed' | 'running';
+
+export interface LocalRunRecord {
+  completedAt: string | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  model: string | null;
+  runtimeKey: string;
+  sessionId: string | null;
+  startedAt: string;
+  status: LocalRunStatus;
+  threadId: string;
+  turnId: string;
+  updatedAt: string;
+  workspaceFolder: string | null;
+}
+
+export interface LocalRunEventRecord {
+  createdAt: string;
+  id: number;
+  kind: string;
+  payload: Record<string, unknown>;
+  threadId: string;
+  turnId: string;
+}
 
 export const LOCAL_RUN_STORE_SCHEMA_SQL = `
   CREATE TABLE IF NOT EXISTS local_runs (

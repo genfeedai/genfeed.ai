@@ -55,7 +55,6 @@ import {
   DesktopCliAgentRequestError,
   killDesktopCliProcessTree,
   parseDesktopCliAgentTurnRequest,
-  redactSecrets,
   toPersistedToolCall,
 } from './cli-agent-runtime-request.util';
 import { buildDesktopToolPath } from './local-tools.util';
@@ -68,7 +67,15 @@ import {
 
 export { classifyDesktopCliAgentFailure, parseDesktopCliAgentTurnRequest };
 
+const GENFEED_KEY_PATTERN = /\bgf[cl]?_[A-Za-z0-9._-]+/g;
+const BEARER_TOKEN_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
+
+function redactSecrets(value: string): string {
+  return value
+    .replace(GENFEED_KEY_PATTERN, '[redacted]')
+    .replace(BEARER_TOKEN_PATTERN, 'Bearer [redacted]');
+}
 
 /** The Genfeed API calls the runtime needs (implemented by DesktopCloudService). */
 export interface DesktopCliAgentCloudClient {
