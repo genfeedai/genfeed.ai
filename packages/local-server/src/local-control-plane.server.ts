@@ -73,6 +73,7 @@ import {
   type LocalProviderSwitchPlan,
   planProviderSwitch,
 } from './provider-capabilities';
+import { serveRemoteCompanionPage } from './remote-companion-page';
 import {
   type RemoteExchangeResult,
   RemoteSessionAuthManager,
@@ -81,6 +82,7 @@ import { handleStudioMcpJsonRpc } from './studio-mcp-router';
 
 export const GENFEED_MCP_GATEWAY_PATH = '/mcp/up/genfeed';
 export const GENFEED_STUDIO_MCP_PATH = '/mcp/studio';
+export const GENFEED_COMPANION_PATH = '/companion';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 120_000;
@@ -120,6 +122,12 @@ export class LocalControlPlaneServer {
   private readonly gateway: McpGatewayRegistry;
   private readonly outputHub: EphemeralOutputHub;
   private readonly remoteAuth: RemoteSessionAuthManager;
+  private readonly delegationCancelledListeners = new Set<
+    (delegation: IDesktopLocalDelegationRecord) => void
+  >();
+  private readonly delegationRequestedListeners = new Set<
+    (delegation: IDesktopLocalDelegationRecord) => void
+  >();
   private readonly stateListeners = new Set<() => void>();
   private readonly store: LocalRunStore;
   private readonly upstreamTimeoutMs: number;
@@ -225,6 +233,24 @@ export class LocalControlPlaneServer {
     };
   }
 
+  onDelegationRequested(
+    listener: (delegation: IDesktopLocalDelegationRecord) => void,
+  ): () => void {
+    this.delegationRequestedListeners.add(listener);
+    return () => {
+      this.delegationRequestedListeners.delete(listener);
+    };
+  }
+
+  onDelegationCancelled(
+    listener: (delegation: IDesktopLocalDelegationRecord) => void,
+  ): () => void {
+    this.delegationCancelledListeners.add(listener);
+    return () => {
+      this.delegationCancelledListeners.delete(listener);
+    };
+  }
+
   private emitStateChanged(): void {
     for (const listener of this.stateListeners) {
       listener();
@@ -248,6 +274,7 @@ export class LocalControlPlaneServer {
           this.emitStateChanged();
         }
       },
+      studioEndpoint: this.address.studioMcpUrl,
       turnToken: binding.turnToken,
     };
   }
@@ -335,6 +362,9 @@ export class LocalControlPlaneServer {
   ): IDesktopLocalDelegationRecord {
     const record = this.store.createDelegation(input);
     this.emitStateChanged();
+    for (const listener of this.delegationRequestedListeners) {
+      listener(record);
+    }
     return record;
   }
 
@@ -351,11 +381,17 @@ export class LocalControlPlaneServer {
   }
 
   cancelDelegation(taskId: string): IDesktopLocalDelegationRecord | null {
-    return this.updateDelegationStatus({
+    const record = this.updateDelegationStatus({
       status: 'cancelled',
       summary: 'Cancelled by operator.',
       taskId,
     });
+    if (record) {
+      for (const listener of this.delegationCancelledListeners) {
+        listener(record);
+      }
+    }
+    return record;
   }
 
   getDelegation(taskId: string): IDesktopLocalDelegationRecord | null {
@@ -487,6 +523,11 @@ export class LocalControlPlaneServer {
         pendingDecisions: this.store.countPendingDecisions(),
         service: 'genfeed-local-control-plane',
       });
+      return;
+    }
+
+    if (method === 'GET' && pathname === GENFEED_COMPANION_PATH) {
+      serveRemoteCompanionPage(response);
       return;
     }
 

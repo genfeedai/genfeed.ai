@@ -15,6 +15,9 @@ import type { DesktopLocalAgentTransport } from '@genfeedai/contracts/desktop';
 /** MCP server name the CLIs see; Claude exposes tools as `mcp__genfeed__*`. */
 export const GENFEED_MCP_SERVER_NAME = 'genfeed';
 
+/** Local Studio MCP server name for specialist delegation & decision inbox tools. */
+export const GENFEED_STUDIO_MCP_SERVER_NAME = 'genfeed_studio';
+
 /** Env var that carries the `gf_` key to Codex (never written to disk). */
 export const GENFEED_MCP_TOKEN_ENV_VAR = 'GENFEED_API_KEY';
 

@@ -50,7 +50,7 @@ describe('AgentRemoteCompanionButton', () => {
     fireEvent.click(screen.getByTestId('agent-remote-companion-button'));
 
     expect(screen.getByTestId('remote-companion-endpoint')).toHaveTextContent(
-      'http://127.0.0.1:41901',
+      'http://127.0.0.1:41901/companion',
     );
     expect(screen.getByText('Phone companion')).toBeInTheDocument();
 

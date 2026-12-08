@@ -182,7 +182,7 @@ export function AgentRemoteCompanionButton({
                     className="mt-0.5 font-mono text-xs text-foreground"
                     data-testid="remote-companion-endpoint"
                   >
-                    {status.baseUrl}
+                    {`${status.baseUrl}/companion`}
                   </p>
                 </div>
               ) : null}

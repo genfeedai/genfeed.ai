@@ -24,6 +24,7 @@ import {
   type DesktopCliAgentRuntimeDefinition,
   GENFEED_MCP_SERVER_NAME,
   GENFEED_MCP_TOKEN_ENV_VAR,
+  GENFEED_STUDIO_MCP_SERVER_NAME,
 } from '../cli-agent-runtime.constants';
 import {
   type CliAgentParsedResult,
@@ -79,6 +80,7 @@ export interface LocalAgentTurnExecutionContext {
   resumeSessionId: string | null;
   runtime: DesktopCliAgentRuntimeDefinition;
   spawnProcess: LocalAgentSpawnProcess;
+  studioMcpEndpoint?: string | null;
   systemPrompt: string;
   threadId: string;
   token: string;
@@ -190,6 +192,7 @@ function buildGenfeedAcpMcpServer(
   token: string,
   threadId: string,
   turnId: string,
+  name: string = GENFEED_MCP_SERVER_NAME,
 ): AcpHttpMcpServerConfig {
   return {
     headers: [
@@ -197,7 +200,7 @@ function buildGenfeedAcpMcpServer(
       { name: AGENT_LOCAL_TURN_THREAD_HEADER, value: threadId },
       { name: AGENT_LOCAL_TURN_TURN_HEADER, value: turnId },
     ],
-    name: GENFEED_MCP_SERVER_NAME,
+    name,
     type: 'http',
     url: mcpEndpoint,
   };
@@ -537,6 +540,17 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
             context.threadId,
             request.turnId,
           ),
+          ...(context.studioMcpEndpoint
+            ? [
+                buildGenfeedAcpMcpServer(
+                  context.studioMcpEndpoint,
+                  context.token,
+                  context.threadId,
+                  request.turnId,
+                  GENFEED_STUDIO_MCP_SERVER_NAME,
+                ),
+              ]
+            : []),
         ],
         onAbortReady,
         resumeSessionId: context.resumeSessionId,
@@ -652,10 +666,14 @@ async function prepareStreamJsonInvocation(
       directory: context.mcpConfigDir,
       localTurn: { threadId: context.threadId, turnId: request.turnId },
       mcpEndpoint: context.mcpEndpoint,
+      ...(context.studioMcpEndpoint
+        ? { studioMcpEndpoint: context.studioMcpEndpoint }
+        : {}),
       token: context.token,
       turnId: request.turnId,
     });
     const args = buildClaudeCliArgs({
+      ...(context.studioMcpEndpoint ? { hasStudioMcp: true } : {}),
       mcpConfigPath: mcpConfig.path,
       model: request.model,
       resumeSessionId: context.resumeSessionId,
@@ -680,6 +698,9 @@ async function prepareStreamJsonInvocation(
     mcpEndpoint: context.mcpEndpoint,
     model: request.model,
     resumeSessionId: context.resumeSessionId,
+    ...(context.studioMcpEndpoint
+      ? { studioMcpEndpoint: context.studioMcpEndpoint }
+      : {}),
   });
   const instructions = context.resumeSessionId
     ? pageContextPrompt
