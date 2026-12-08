@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { buildSecurityHeaders } from './content-security-policy';
 
 function buildContentSecurityPolicy(
-  options: { connectOrigins?: readonly (string | undefined)[] } = {},
+  options: {
+    connectOrigins?: readonly (string | undefined)[];
+    mediaOrigins?: readonly (string | undefined)[];
+  } = {},
 ): string {
   const policy = buildSecurityHeaders({ ...options, isProduction: true }).find(
     (header) => header.key === 'Content-Security-Policy',
