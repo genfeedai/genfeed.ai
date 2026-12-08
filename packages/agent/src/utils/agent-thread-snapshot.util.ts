@@ -406,6 +406,9 @@ export function mapSnapshotPendingInputRequest(
 
   return {
     allowFreeText: pendingInputRequest.allowFreeText,
+    ...(pendingInputRequest.dismissible !== undefined
+      ? { dismissible: pendingInputRequest.dismissible }
+      : {}),
     isMultiSelect: pendingInputRequest.isMultiSelect,
     maxSelections: pendingInputRequest.maxSelections,
     fieldId: pendingInputRequest.fieldId,
@@ -413,6 +416,9 @@ export function mapSnapshotPendingInputRequest(
     metadata: pendingInputRequest.metadata,
     options: pendingInputRequest.options,
     prompt: pendingInputRequest.prompt,
+    ...(pendingInputRequest.questions?.length
+      ? { questions: pendingInputRequest.questions }
+      : {}),
     recommendedOptionId: pendingInputRequest.recommendedOptionId,
     runId:
       pendingInputRequest.runId ??

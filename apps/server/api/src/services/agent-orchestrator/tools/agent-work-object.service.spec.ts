@@ -572,7 +572,7 @@ describe('AgentWorkObjectService review and scope boundary', () => {
     expect(publisher.publishInputRequest).not.toHaveBeenCalled();
   });
 
-  it.each([0, 6])('rejects %i choices before publishing', async (count) => {
+  it.each([0, 10])('rejects %i choices before publishing', async (count) => {
     await expect(
       service.requestInput(
         {
@@ -586,7 +586,111 @@ describe('AgentWorkObjectService review and scope boundary', () => {
         },
         context as never,
       ),
-    ).rejects.toThrow('five');
+    ).rejects.toThrow('nine');
+    expect(publisher.publishInputRequest).not.toHaveBeenCalled();
+  });
+
+  it('publishes batched multi-question prompts with dismissible flag and derived first-question summary', async () => {
+    await service.requestInput(
+      {
+        dismissible: true,
+        questions: [
+          {
+            header: 'Aspect ratio',
+            id: 'aspect',
+            options: [
+              { id: '9:16', label: '9:16 vertical' },
+              { id: '16:9', label: '16:9 landscape' },
+            ],
+            prompt: 'Which aspect ratio should this video use?',
+            recommendedOptionId: '9:16',
+          },
+          {
+            header: 'Duration',
+            id: 'duration',
+            options: [
+              { id: '6s', label: '6 seconds' },
+              { id: '12s', label: '12 seconds' },
+            ],
+            prompt: 'How long should the clip be?',
+          },
+        ],
+        requestId: 'video-brief-1',
+        title: 'Video setup',
+      },
+      context as never,
+    );
+
+    expect(publisher.publishInputRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowFreeText: true,
+        dismissible: true,
+        inputRequestId: 'video-brief-1',
+        options: [
+          { id: '9:16', label: '9:16 vertical' },
+          { id: '16:9', label: '16:9 landscape' },
+        ],
+        prompt: 'Which aspect ratio should this video use?',
+        questions: [
+          expect.objectContaining({
+            header: 'Aspect ratio',
+            id: 'aspect',
+            recommendedOptionId: '9:16',
+          }),
+          expect.objectContaining({
+            header: 'Duration',
+            id: 'duration',
+          }),
+        ],
+        recommendedOptionId: '9:16',
+        title: 'Video setup',
+      }),
+    );
+  });
+
+  it('rejects duplicate question ids and nested image approval quotes in batched questions', async () => {
+    await expect(
+      service.requestInput(
+        {
+          questions: [
+            {
+              id: 'dup',
+              options: [{ id: 'a', label: 'A' }],
+              prompt: 'First?',
+            },
+            {
+              id: 'dup',
+              options: [{ id: 'b', label: 'B' }],
+              prompt: 'Second?',
+            },
+          ],
+          requestId: 'dup-batch',
+          title: 'Batch',
+        },
+        context as never,
+      ),
+    ).rejects.toThrow('uniquely identified questions');
+
+    await expect(
+      service.requestInput(
+        {
+          questions: [
+            {
+              id: 'quote',
+              options: [
+                { id: 'approve_and_generate', label: 'Approve and generate' },
+                { id: 'cancel', label: 'Cancel' },
+              ],
+              prompt: 'Generate one image for 2 GEN?',
+              title: 'One square image',
+            },
+          ],
+          requestId: 'nested-quote',
+          title: 'Batch',
+        },
+        context as never,
+      ),
+    ).rejects.toThrow('priced approval card');
     expect(publisher.publishInputRequest).not.toHaveBeenCalled();
   });
 });

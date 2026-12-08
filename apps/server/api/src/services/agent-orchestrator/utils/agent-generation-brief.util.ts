@@ -162,5 +162,9 @@ export function buildUnresolvedBriefMessage(
       field.suggestion ? `${field.label} (${field.suggestion})` : field.label,
     )
     .join('; ');
-  return `Ask before building this ${BRIEF_NOUNS[brief.kind]}. It still needs: ${wanted}. Send one request_input card for each, with a few options and free text allowed, then stop until the person answers and call ${brief.toolName} again with their answers. If the person already gave a value in this conversation, pass it instead of asking.`;
+  const instruction =
+    brief.fields.length > 1
+      ? 'Send one request_input call with a `questions` array (one item per missing detail, each with a few options and free text allowed)'
+      : 'Send one request_input card with a few options and free text allowed';
+  return `Ask before building this ${BRIEF_NOUNS[brief.kind]}. It still needs: ${wanted}. ${instruction}, then stop until the person answers and call ${brief.toolName} again with their answers. If the person already gave a value in this conversation, pass it instead of asking.`;
 }

@@ -344,6 +344,9 @@ export function AgentChatContainer({
         latestProposedPlan={container.latestProposedPlan}
         layoutMode={promptBarLayoutMode}
         onClearError={() => container.setError(null)}
+        onDismissInputRequest={(inputRequestId) => {
+          useAgentChatStore.getState().clearPendingInputRequest(inputRequestId);
+        }}
         onKeepWaiting={container.handleKeepWaiting}
         onStopAndRetry={container.handleStopAndRetry}
         onOverlayElement={setComposerOverlayElement}

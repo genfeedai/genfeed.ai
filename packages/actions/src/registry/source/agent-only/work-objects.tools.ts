@@ -6,15 +6,24 @@ export const AGENT_WORK_OBJECT_TOOLS: SourceTool[] = [
     creditCost: 0,
     requiredRole: 'user',
     description:
-      'Ask a consequential format, source, variant or path choice as cards. Always use this instead of asking in prose. Stop and wait for the answer before spending.',
+      'Ask one or more consequential format, source, variant or path choices in a docked question drawer. Always use this instead of asking in prose. When 2 to 5 brief details are missing, pass them together in `questions` in one call instead of splitting across turns. Stop and wait for the answer before spending.',
     parameters: {
       type: 'object',
-      required: ['requestId', 'title', 'prompt', 'options'],
+      required: ['requestId', 'title'],
       properties: {
         requestId: { type: 'string' },
         title: { type: 'string' },
-        prompt: { type: 'string' },
+        prompt: {
+          type: 'string',
+          description:
+            'Single-question prompt text. Required unless `questions` is provided.',
+        },
         recommendedOptionId: { type: 'string' },
+        dismissible: {
+          type: 'boolean',
+          description:
+            'Allow dismissing the question drawer without answering; defaults to false.',
+        },
         allowFreeText: {
           type: 'boolean',
           description: 'Allow a typed answer; defaults to true.',
@@ -24,10 +33,10 @@ export const AGENT_WORK_OBJECT_TOOLS: SourceTool[] = [
           description:
             'Allow multiple options before confirmation; defaults to false.',
         },
-        maxSelections: { type: 'integer', minimum: 1, maximum: 5 },
+        maxSelections: { type: 'integer', minimum: 1, maximum: 9 },
         options: {
           type: 'array',
-          maxItems: 5,
+          maxItems: 9,
           minItems: 1,
           items: {
             type: 'object',
@@ -37,6 +46,41 @@ export const AGENT_WORK_OBJECT_TOOLS: SourceTool[] = [
               description: { type: 'string' },
             },
             required: ['id', 'label'],
+          },
+        },
+        questions: {
+          type: 'array',
+          maxItems: 5,
+          minItems: 1,
+          description:
+            'Optional batch of 1 to 5 sequential questions answered in one drawer before the run continues.',
+          items: {
+            type: 'object',
+            required: ['id', 'prompt', 'options'],
+            properties: {
+              id: { type: 'string' },
+              header: { type: 'string' },
+              title: { type: 'string' },
+              prompt: { type: 'string' },
+              recommendedOptionId: { type: 'string' },
+              allowFreeText: { type: 'boolean' },
+              isMultiSelect: { type: 'boolean' },
+              maxSelections: { type: 'integer', minimum: 1, maximum: 9 },
+              options: {
+                type: 'array',
+                maxItems: 9,
+                minItems: 1,
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string' },
+                    label: { type: 'string' },
+                    description: { type: 'string' },
+                  },
+                  required: ['id', 'label'],
+                },
+              },
+            },
           },
         },
       },
