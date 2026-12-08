@@ -423,6 +423,30 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
       },
     },
     {
+      compilerId: WAN_VIDEO_COMPILER_ID,
+      compilerVersion: REMAINING_VIDEO_COMPILER_VERSION,
+      profiles: [
+        profile('happywan-capability', MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN, {
+          audioSupported: true,
+          maxReferences: 50,
+          nativeFields: [
+            'first_frame_image',
+            'last_frame_image',
+            'reference_images',
+          ],
+        }),
+      ],
+      spec: {
+        aspectRatioField: 'aspect_ratio',
+        durationField: 'duration',
+        extraReferenceField: 'reference_images',
+        firstFrameField: 'first_frame_image',
+        lastFrameField: 'last_frame_image',
+        modelLabel: 'HappyWan',
+        resolutionField: 'resolution',
+      },
+    },
+    {
       compilerId: SEEDANCE_VIDEO_COMPILER_ID,
       compilerVersion: REMAINING_VIDEO_COMPILER_VERSION,
       profiles: [

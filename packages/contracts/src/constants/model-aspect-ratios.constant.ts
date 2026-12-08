@@ -160,4 +160,6 @@ export const ASPECT_RATIOS = {
   WAN_27: ['16:9', '9:16', '1:1', '4:3', '3:4'] as const,
   // Wan 3 also takes 'adaptive', which is not a ratio the picker offers.
   WAN_3: ['16:9', '9:16', '1:1', '4:3', '3:4'] as const,
+  // HappyWan also takes 'adaptive', which is not a ratio the picker offers.
+  HAPPYWAN: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'] as const,
 } as const;

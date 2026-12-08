@@ -1,5 +1,9 @@
 import { associateProviderVariant } from '@api/collections/models/utils/associate-provider-variant.util';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import {
+  buildModelPriceHistory,
+  normalizePriceObservationRow,
+} from '@api/collections/models/utils/model-price-history.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
@@ -104,6 +108,27 @@ export class ModelProviderOffersService {
         AND ("workflowExecutionId" IS NULL OR "costEvidence" IN ('observed', 'calculated', 'byok'))
       GROUP BY date, provider ORDER BY date, provider
     `);
+      const sourceIds = [
+        ...new Set([
+          model.id,
+          ...sources.map((offer) => offer.executionModel.id),
+        ]),
+      ];
+      // tenant-scope-ignore: price observations belong to platform catalog model ids resolved above
+      const rawObservations = this.prisma.modelPriceObservation?.findMany
+        ? await this.prisma.modelPriceObservation.findMany({
+            orderBy: { observedAt: 'desc' },
+            take: 180,
+            where: {
+              modelId: { in: sourceIds },
+              observedAt: { gte: since },
+            },
+          })
+        : [];
+      const priceHistory = buildModelPriceHistory(
+        sources,
+        rawObservations.map(normalizePriceObservationRow),
+      );
       return {
         description: model.description,
         marginMultiplier: getRuntimeMarginMultiplier(),
@@ -116,6 +141,7 @@ export class ModelProviderOffersService {
         offers,
         candidates,
         usage,
+        priceHistory,
         periodDays,
       };
     });

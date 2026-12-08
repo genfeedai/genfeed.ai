@@ -7,6 +7,9 @@ import { FAL_REALTIME_SCHEMA_FIXTURES } from '@api/seeds/fixtures/fal-realtime-r
 import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
 import { TRELLIS_SCHEMA_FIXTURES } from '@api/seeds/fixtures/trellis-rate-schemas';
 import {
+  FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
+  FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+  FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
   KIE_KLING_INPUT_SCHEMA,
   KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
   KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
@@ -14,6 +17,7 @@ import {
   KIE_WAN_3_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
+import alibabaHappyWanOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/alibaba-happywan.schema.json';
 import flux3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/flux-3-image.schema.json';
 import ideogramOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/ideogram-4-5.schema.json';
 import minimaxH3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/minimax-h3.schema.json';
@@ -67,8 +71,50 @@ function kieFixture(
   };
 }
 
+const FAL_VIDEO_OUTPUT = {
+  type: 'object',
+  properties: {
+    video: {
+      type: 'object',
+      properties: { url: { type: 'string', format: 'uri' } },
+      required: ['url'],
+    },
+    duration: { type: 'number' },
+  },
+  required: ['video', 'duration'],
+};
+
+function falVideoFixture(
+  schemaFamily: string,
+  input: Prisma.InputJsonObject,
+): SchemaFixture {
+  return {
+    schemaFamily,
+    openapi: {
+      openapi: '3.1.0',
+      components: { schemas: { Input: input, Output: FAL_VIDEO_OUTPUT } },
+    },
+  };
+}
+
 /** Input schemas the pre-sheet seeds shipped, for rows that have none yet. */
 const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
+  'alibaba/happywan': {
+    openapi: alibabaHappyWanOpenapi,
+    schemaFamily: 'replicate-video-v1',
+  },
+  'alibaba/happy-wan/text-to-video': falVideoFixture(
+    'video-text-v1',
+    FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
+  ),
+  'alibaba/happy-wan/image-to-video': falVideoFixture(
+    'video-image-v1',
+    FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
+  ),
+  'alibaba/happy-wan/reference-to-video': falVideoFixture(
+    'video-reference-v1',
+    FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+  ),
   'kling-3.0/video': {
     schemaFamily: 'kie-kling-3.0',
     openapi: {

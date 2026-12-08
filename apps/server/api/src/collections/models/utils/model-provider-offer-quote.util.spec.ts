@@ -1,5 +1,8 @@
 import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
 import {
+  FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
+  FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+  FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
   FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDREAM_INPUT_SCHEMA,
@@ -278,6 +281,9 @@ describe('MiniMax H3 routing to kie', () => {
       endpoint,
       pricing: {
         ...offer.providerContracts[0].pricing,
+        ...(entry.invariantSelectors
+          ? { invariantSelectors: entry.invariantSelectors }
+          : {}),
         rates:
           entry.rates as (typeof offer.providerContracts)[0]['pricing']['rates'],
       },
@@ -411,6 +417,9 @@ describe('Wan 3.0 routing to kie', () => {
       endpoint,
       pricing: {
         ...offer.providerContracts[0].pricing,
+        ...(entry.invariantSelectors
+          ? { invariantSelectors: entry.invariantSelectors }
+          : {}),
         rates:
           entry.rates as (typeof offer.providerContracts)[0]['pricing']['rates'],
       },
@@ -775,6 +784,9 @@ describe('Seedream 5.5 routing to Fliq', () => {
       endpoint,
       pricing: {
         ...offer.providerContracts[0].pricing,
+        ...(entry.invariantSelectors
+          ? { invariantSelectors: entry.invariantSelectors }
+          : {}),
         rates:
           entry.rates as (typeof offer.providerContracts)[0]['pricing']['rates'],
       },
@@ -847,5 +859,199 @@ describe('Seedream 5.5 routing to Fliq', () => {
     const quote = await fixture(false)({ height: 1440, width: 2560 });
 
     expect(quote?.provider).toBe('fal');
+  });
+});
+
+describe('HappyWan routing between Replicate and fal', () => {
+  const REPLICATE = 'alibaba/happywan';
+  const FAL_TEXT = 'alibaba/happy-wan/text-to-video';
+  const FAL_IMAGE = 'alibaba/happy-wan/image-to-video';
+  const FAL_REF = 'alibaba/happy-wan/reference-to-video';
+
+  function happyWanReviewed(id: string, provider: string, endpoint: string) {
+    const offer = registration(id, provider, 0);
+    const entry = findReviewedRateSheetEntry(provider, endpoint);
+    if (!entry) throw new Error(`missing ${provider} rate for ${endpoint}`);
+    offer.key = provider === 'replicate' ? endpoint : `fal/${endpoint}`;
+    offer.endpoint = endpoint;
+    offer.pricingType = 'conditional';
+    offer.providerContracts[0] = {
+      ...offer.providerContracts[0],
+      endpoint,
+      pricing: {
+        ...offer.providerContracts[0].pricing,
+        ...(entry.invariantSelectors
+          ? { invariantSelectors: entry.invariantSelectors }
+          : {}),
+        rates:
+          entry.rates as (typeof offer.providerContracts)[0]['pricing']['rates'],
+      },
+    };
+    return offer;
+  }
+
+  function fixture(options?: {
+    disabledProviders?: string[];
+    falDiscountFactor?: number;
+  }) {
+    const replicate = happyWanReviewed(
+      'replicate-happywan',
+      'replicate',
+      REPLICATE,
+    );
+    const falOffer = (
+      id: string,
+      endpoint: string,
+      schema: Record<string, unknown>,
+    ) => {
+      const offer = {
+        ...happyWanReviewed(id, 'fal', endpoint),
+        providerInputSchema: schema,
+      };
+      const discount = options?.falDiscountFactor;
+      if (discount !== undefined) {
+        offer.providerContracts[0] = {
+          ...offer.providerContracts[0],
+          pricing: {
+            ...offer.providerContracts[0].pricing,
+            rates: offer.providerContracts[0].pricing.rates.map((rate) => ({
+              ...rate,
+              unitPriceUsd: rate.unitPriceUsd * discount,
+            })),
+          },
+        };
+      }
+      return offer;
+    };
+    const offers = [
+      {
+        id: 'offer-replicate',
+        isActive: true,
+        priority: 0,
+        executionModel: replicate,
+      },
+      {
+        id: 'offer-fal-text',
+        isActive: true,
+        priority: 1,
+        executionModel: falOffer(
+          'fal-happy-text',
+          FAL_TEXT,
+          FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
+        ),
+      },
+      {
+        id: 'offer-fal-image',
+        isActive: true,
+        priority: 2,
+        executionModel: falOffer(
+          'fal-happy-image',
+          FAL_IMAGE,
+          FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
+        ),
+      },
+      {
+        id: 'offer-fal-ref',
+        isActive: true,
+        priority: 3,
+        executionModel: falOffer(
+          'fal-happy-ref',
+          FAL_REF,
+          FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+        ),
+      },
+    ];
+    const prisma = {
+      model: {
+        findFirst: vi.fn().mockResolvedValue({
+          ...replicate,
+          providerOffers: offers,
+        }),
+      },
+      providerRoutingSetting: {
+        findMany: vi.fn().mockResolvedValue(
+          (options?.disabledProviders ?? []).map((provider) => ({
+            provider,
+          })),
+        ),
+      },
+    } as unknown as PrismaService;
+    return (providerInput: Record<string, unknown>) =>
+      findModelProviderOfferQuote(prisma, replicate.key, 'org-1', {
+        duration: Number(providerInput.duration ?? 5),
+        providerInput,
+      });
+  }
+
+  it('keeps Replicate primary at equal price and attaches matching fal endpoint as fallback', async () => {
+    const quote = await fixture()({
+      aspect_ratio: '16:9',
+      duration: 5,
+      first_frame_image: 'https://example.com/start.png',
+      generate_audio: true,
+      prompt: 'Ocean waves at sunrise',
+      resolution: '1080p',
+    });
+
+    expect(quote?.routedDispatch).toMatchObject({
+      endpoint: REPLICATE,
+      fallback: {
+        endpoint: FAL_IMAGE,
+        provider: 'fal',
+        providerCostUsd: 1,
+      },
+      provider: 'replicate',
+    });
+  });
+
+  it('routes to fal reference-to-video when fal is cheaper and keeps Replicate as fallback', async () => {
+    const quote = await fixture({ falDiscountFactor: 0.5 })({
+      aspect_ratio: '16:9',
+      duration: 10,
+      generate_audio: true,
+      prompt: 'Use Image 1 and Image 2',
+      reference_images: [
+        'https://example.com/a.png',
+        'https://example.com/b.png',
+      ],
+      resolution: '720p',
+      task_type: 'reference',
+    });
+
+    expect(quote?.routedDispatch).toMatchObject({
+      endpoint: FAL_REF,
+      fallback: {
+        endpoint: REPLICATE,
+        provider: 'replicate',
+        providerCostUsd: 1,
+      },
+      provider: 'fal',
+    });
+    expect(quote?.preparedProviderInput).toEqual({
+      aspect_ratio: '16:9',
+      audio: true,
+      duration: 10,
+      enable_safety_checker: true,
+      prompt: 'Use Image 1 and Image 2',
+      reference_image_urls: [
+        'https://example.com/a.png',
+        'https://example.com/b.png',
+      ],
+      resolution: '720p',
+    });
+  });
+
+  it('fails over to fal text-to-video when Replicate routing is switched off', async () => {
+    const quote = await fixture({ disabledProviders: ['replicate'] })({
+      aspect_ratio: '16:9',
+      duration: 5,
+      prompt: 'Sunset over mountains',
+      resolution: '480p',
+    });
+
+    expect(quote?.routedDispatch).toMatchObject({
+      endpoint: FAL_TEXT,
+      provider: 'fal',
+    });
   });
 });

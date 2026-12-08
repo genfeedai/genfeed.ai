@@ -3373,6 +3373,40 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-24T11:30:00.000Z',
   },
   {
+    endpoint: 'alibaba/happywan',
+    provider: 'replicate',
+    // Replicate billing tiers (read 2026-12-08): $0.05 / $0.10 / $0.20 per
+    // second of output video at 480p / 720p / 1080p; native audio carries no
+    // surcharge. Input video seconds bill separately and are not sent by the
+    // request builder.
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    invariantSelectors: ['generate_audio'],
+    sourceUrl: 'https://replicate.com/alibaba/happywan',
+    verifiedAt: '2026-12-08T08:50:00.000Z',
+  },
+  {
     endpoint: 'kwaivgi/kling-v4.0',
     provider: 'replicate',
     // Replicate bills $0.157/s (720p) and $0.235/s (1080p) for text, keyframe or
@@ -4869,5 +4903,101 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
     sourceUrl: 'https://replicate.com/hyper3d/rodin',
     verifiedAt: '2026-11-10T00:00:00.000Z',
+  },
+  {
+    // fal model page (read 2026-12-08): $0.05/s at 480p, $0.10/s at 720p,
+    // $0.20/s at 1080p; native audio carries no surcharge. Temporary launch
+    // promo discounts are excluded from reviewed list rates.
+    endpoint: 'alibaba/happy-wan/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    invariantSelectors: ['audio'],
+    sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/text-to-video',
+    verifiedAt: '2026-12-08T08:50:00.000Z',
+  },
+  {
+    // Same fal page rates as text-to-video above (read 2026-12-08).
+    endpoint: 'alibaba/happy-wan/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    invariantSelectors: ['audio'],
+    sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/image-to-video',
+    verifiedAt: '2026-12-08T08:50:00.000Z',
+  },
+  {
+    // Same fal page rates as text-to-video above (read 2026-12-08). Reference
+    // video seconds bill separately and are declined by the offer adapter.
+    endpoint: 'alibaba/happy-wan/reference-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    invariantSelectors: ['audio'],
+    sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/reference-to-video',
+    verifiedAt: '2026-12-08T08:50:00.000Z',
   },
 ];

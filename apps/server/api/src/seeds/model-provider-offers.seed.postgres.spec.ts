@@ -92,9 +92,9 @@ describe.skipIf(!connectionString)(
         state: await klingRegistration(db),
       }));
 
-      // Two provider switches, five Kie models and four Fliq models.
+      // Two provider switches, five Kie models, four Fliq models and three fal HappyWan models.
       expect(result).toEqual({
-        first: 11,
+        first: 14,
         second: 0,
         fliq: { isActive: false },
         state: [

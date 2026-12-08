@@ -1,4 +1,7 @@
 import {
+  FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
+  FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+  FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
   FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDANCE_MINI_INPUT_SCHEMA,
@@ -614,5 +617,133 @@ describe('Fliq Seedream 5.5 offer', () => {
     ],
   ])('declines %s', (_label, request) => {
     expect(map(request)).toBeNull();
+  });
+});
+
+describe('fal HappyWan offers', () => {
+  const TEXT = 'alibaba/happy-wan/text-to-video';
+  const IMAGE = 'alibaba/happy-wan/image-to-video';
+  const REFERENCE = 'alibaba/happy-wan/reference-to-video';
+  const FIRST = 'https://example.com/first.png';
+  const LAST = 'https://example.com/last.png';
+
+  it('maps a text-to-video request to fal text-to-video and declines other modes', () => {
+    const providerInput = {
+      aspect_ratio: '16:9',
+      duration: 10,
+      generate_audio: false,
+      prompt: 'City rain at night',
+      resolution: '720p',
+    };
+
+    expect(
+      mapProviderOfferInput(
+        FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
+        { providerInput },
+        { endpoint: TEXT },
+      ),
+    ).toEqual({
+      aspect_ratio: '16:9',
+      audio: false,
+      duration: 10,
+      enable_safety_checker: true,
+      prompt: 'City rain at night',
+      resolution: '720p',
+    });
+    expect(
+      mapProviderOfferInput(
+        FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
+        { providerInput },
+        { endpoint: IMAGE },
+      ),
+    ).toBeNull();
+  });
+
+  it('maps first and last frame images to fal image-to-video', () => {
+    const providerInput = {
+      aspect_ratio: '9:16',
+      duration: 8,
+      first_frame_image: FIRST,
+      generate_audio: true,
+      last_frame_image: LAST,
+      prompt: 'Morph smoothly',
+      resolution: '1080p',
+    };
+
+    expect(
+      mapProviderOfferInput(
+        FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
+        { providerInput },
+        { endpoint: IMAGE },
+      ),
+    ).toEqual({
+      aspect_ratio: '9:16',
+      audio: true,
+      duration: 8,
+      enable_safety_checker: true,
+      end_image_url: LAST,
+      prompt: 'Morph smoothly',
+      resolution: '1080p',
+      start_image_url: FIRST,
+    });
+    expect(
+      mapProviderOfferInput(
+        FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
+        { providerInput },
+        { endpoint: TEXT },
+      ),
+    ).toBeNull();
+  });
+
+  it('maps reference images to fal reference-to-video and drops task_type', () => {
+    const providerInput = {
+      aspect_ratio: '21:9',
+      duration: 15,
+      prompt: 'Use Image 1 and Image 2',
+      reference_images: [FIRST, LAST],
+      resolution: '480p',
+      task_type: 'reference',
+    };
+
+    expect(
+      mapProviderOfferInput(
+        FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+        { providerInput },
+        { endpoint: REFERENCE },
+      ),
+    ).toEqual({
+      aspect_ratio: '21:9',
+      audio: true,
+      duration: 15,
+      enable_safety_checker: true,
+      prompt: 'Use Image 1 and Image 2',
+      reference_image_urls: [FIRST, LAST],
+      resolution: '480p',
+    });
+  });
+
+  it.each([
+    ['reference videos', { reference_videos: ['https://example.com/v.mp4'] }],
+    ['reference audios', { reference_audios: ['https://example.com/a.mp3'] }],
+    ['edit task', { task_type: 'edit' }],
+    ['extend task', { task_type: 'extend' }],
+    ['auto duration -1', { duration: -1 }],
+    ['blank prompt', { prompt: '   ' }],
+  ])('leaves a request with %s on Replicate', (_label, extra) => {
+    expect(
+      mapProviderOfferInput(
+        FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
+        {
+          providerInput: {
+            aspect_ratio: '16:9',
+            duration: 5,
+            prompt: 'Sunrise',
+            resolution: '1080p',
+            ...extra,
+          },
+        },
+        { endpoint: TEXT },
+      ),
+    ).toBeNull();
   });
 });

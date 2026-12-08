@@ -13,6 +13,10 @@ import {
   prepareFalModelContract,
 } from '@workers/services/fal-model-contract.util';
 import { observeFalRateSheet } from '@workers/services/fal-rate-sheet-observation.util';
+import {
+  computePromotionDiscountPct,
+  recordModelPriceObservation,
+} from '@workers/services/model-price-observation.util';
 import type {
   ModelPriceChangeAlert,
   ModelPricingUnavailableAlert,
@@ -138,6 +142,16 @@ export class FalModelContractSyncService {
         where: { id: reviewed.contract.id },
       });
       await this.markFresh(model.id, now);
+      await recordModelPriceObservation(prisma, {
+        contractVersion: reviewed.contract.version,
+        endpoint: providerModel.endpoint_id,
+        eventType: 'VERIFIED',
+        modelId: model.id,
+        observedAt: now,
+        provider: ModelProvider.FAL,
+        rates: reviewed.pricing.rates,
+        sourceUrl: reviewed.pricing.sourceUrl ?? FAL_PRICING_SOURCE_URL,
+      });
       return { drifted: false, quarantined: false, version: candidate.version };
     }
 
@@ -154,6 +168,29 @@ export class FalModelContractSyncService {
       // The provider changed a price. The reviewed rate keeps charging and the
       // model stays active; an operator approves the pending contract.
       await markRateReview(prisma, model.id, candidate.version, now);
+      const changedRates =
+        sheet.status === 'changed'
+          ? sheet.pricing.rates
+          : (observed?.rates ?? []);
+      const discountPct = computePromotionDiscountPct(
+        reviewed.pricing.rates,
+        changedRates,
+      );
+      await recordModelPriceObservation(prisma, {
+        contractVersion: candidate.version,
+        endpoint: providerModel.endpoint_id,
+        eventType:
+          discountPct !== null && discountPct >= 15
+            ? 'PROMO_DETECTED'
+            : 'PRICE_CHANGED',
+        isPromotion: discountPct !== null && discountPct >= 15,
+        modelId: model.id,
+        observedAt: now,
+        promoDiscountPct: discountPct,
+        provider: ModelProvider.FAL,
+        rates: changedRates,
+        sourceUrl: FAL_PRICING_SOURCE_URL,
+      });
       return {
         drifted: true,
         priceChange: {
