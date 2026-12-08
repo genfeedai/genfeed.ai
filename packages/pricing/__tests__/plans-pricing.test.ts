@@ -97,15 +97,17 @@ describe('plan price formatting', () => {
   });
 
   it('formats included credits per tier', () => {
-    expect(formatPlanIncludedCredits('pro')).toBe('2,200 credits');
-    expect(formatPlanIncludedCredits('scale')).toBe('31,500 credits');
+    expect(formatPlanIncludedCredits('pro')).toBe('4,900 credits');
+    expect(formatPlanIncludedCredits('scale')).toBe('70,000 credits');
     expect(formatPlanIncludedCredits('payg')).toBe('');
     expect(formatPlanIncludedCredits('enterprise')).toBe('');
   });
 
   it('builds PLAN_COPY tokens from the same sources', () => {
     expect(PLAN_COPY.scale).toEqual({
-      includedCredits: '31,500 credits',
+      creditRateAdvantage: '~29%',
+      includedCredits: '70,000 credits',
+      includedCreditsValue: '$700',
       monthlyPrice: '$499/month',
       name: 'Scale',
       nameWithPrice: 'Scale ($499/month)',
@@ -114,20 +116,41 @@ describe('plan price formatting', () => {
     expect(PLAN_COPY.enterprise.nameWithPrice).toBe('Enterprise (custom)');
   });
 
-  // The plan keeps its margin when the grant is fully spent: the credits cost
-  // `grant × $0.01 ÷ multiplier` in provider fees against the monthly price.
-  it.each([
-    { margin: 0.7, tier: 'pro' },
-    { margin: 0.58, tier: 'scale' },
-  ] as const)(
-    'holds about $margin plan margin on $tier when the grant is spent',
-    ({ margin, tier }) => {
-      const { includedCredits, price } = getPlanByTier(tier);
-      const providerCost =
-        (Number(includedCredits) * CREDIT_VALUE_DOLLARS) /
-        DEFAULT_GENERATION_MARGIN_MULTIPLIER;
+  it('leaves derived credit-rate copy empty for tiers without a priced grant', () => {
+    expect(PLAN_COPY.payg.creditRateAdvantage).toBe('');
+    expect(PLAN_COPY.payg.includedCreditsValue).toBe('');
+    expect(PLAN_COPY.enterprise.creditRateAdvantage).toBe('');
+    expect(PLAN_COPY.enterprise.includedCreditsValue).toBe('');
+  });
 
-      expect(1 - providerCost / Number(price)).toBeCloseTo(margin, 1);
+  // Pro and Creator are priced at the PAYG rate (no bonus); only Scale
+  // carries a credit bonus over it.
+  it.each([
+    { bonus: 0, tier: 'creator' },
+    { bonus: 0, tier: 'pro' },
+    { bonus: 0.4, tier: 'scale' },
+  ] as const)(
+    'prices $tier at a $bonus credit bonus over the PAYG rate',
+    ({ bonus, tier }) => {
+      const { includedCredits, price } = getPlanByTier(tier);
+      const actualBonus =
+        (Number(includedCredits) * CREDIT_VALUE_DOLLARS) / Number(price) - 1;
+
+      expect(actualBonus).toBeCloseTo(bonus, 1);
+    },
+  );
+
+  // The grants are one cent a credit or better and never move with the
+  // generation multiplier: a lower margin changes what an output costs in
+  // credits, not what a plan gives.
+  it.each(['creator', 'pro', 'scale'] as const)(
+    'gives at least a cent a credit on %s',
+    (tier) => {
+      const { includedCredits, price } = getPlanByTier(tier);
+
+      expect(
+        Number(includedCredits) * CREDIT_VALUE_DOLLARS,
+      ).toBeGreaterThanOrEqual(Number(price));
     },
   );
 
@@ -341,19 +364,19 @@ describe('pricing constants', () => {
   it('publishes Stripe contracts by tier rather than product display name', () => {
     expect(SUBSCRIPTION_PRICE_CONTRACTS.creator).toEqual({
       currency: 'usd',
-      includedMonthlyCredits: 850,
+      includedMonthlyCredits: 1_900,
       interval: 'month',
       unitAmount: 1_900,
     });
     expect(SUBSCRIPTION_PRICE_CONTRACTS.pro).toEqual({
       currency: 'usd',
-      includedMonthlyCredits: 2_200,
+      includedMonthlyCredits: 4_900,
       interval: 'month',
       unitAmount: 4_900,
     });
     expect(SUBSCRIPTION_PRICE_CONTRACTS.scale).toEqual({
       currency: 'usd',
-      includedMonthlyCredits: 31_500,
+      includedMonthlyCredits: 70_000,
       interval: 'month',
       unitAmount: 49_900,
     });
@@ -465,11 +488,11 @@ describe('website plan catalogue', () => {
     );
   });
 
-  it('sells Creator at $19 with 850 credits, no BYOK and no brand model training', () => {
+  it('sells Creator at $19 with 1,900 credits, no BYOK and no brand model training', () => {
     const creator = getPlanByTier('creator');
 
     expect(creator.price).toBe(19);
-    expect(creator.includedCredits).toBe(850);
+    expect(creator.includedCredits).toBe(1_900);
     expect(creator.includedCredits).toBe(TIER_INCLUDED_MONTHLY_CREDITS.creator);
     expect(creator.features).toContain(
       '2 trend scans and 2 competitor ad scans a day',
@@ -494,7 +517,7 @@ describe('website plan catalogue', () => {
     const scale = getScalePlan();
 
     expect(scale.interval).toBe('month');
-    expect(scale.includedCredits).toBe(31_500);
+    expect(scale.includedCredits).toBe(70_000);
     expect(scale.includedCredits).toBe(TIER_INCLUDED_MONTHLY_CREDITS.scale);
     expect(scale.features).toContain('Unlimited seats and client workspaces');
     expect(scale.features).toContain('Brand model training');

@@ -121,8 +121,8 @@ const DIFFERENTIATORS = [
   {
     body: (
       <>
-        At the {PLAN_COPY.payg.name} rate one credit is one cent, and a credit
-        buys the same output on every plan. A FLUX.3 image costs{' '}
+        At the {PLAN_COPY.payg.name} rate one credit is one cent, and
+        subscriptions buy credits cheaper. A FLUX.3 image costs{' '}
         {IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} credits at 1K and an
         8-second reel costs 600 credits, and you see the price before you
         generate.
@@ -136,7 +136,8 @@ const DIFFERENTIATORS = [
         Try it on your brand, then pay when you publish: {PLAN_COPY.payg.name}{' '}
         tops up from $10 and you pay only for what you generate. Subscriptions
         are month to month, and {PLAN_COPY.scale.nameWithPrice} includes{' '}
-        {PLAN_COPY.scale.includedCredits} a month.
+        {PLAN_COPY.scale.includedCredits} at a{' '}
+        {PLAN_COPY.scale.creditRateAdvantage} better rate.
       </>
     ),
     title: 'No subscription required',

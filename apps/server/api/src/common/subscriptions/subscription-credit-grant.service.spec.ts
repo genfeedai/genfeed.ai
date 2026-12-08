@@ -67,7 +67,7 @@ describe('SubscriptionCreditGrantService', () => {
       await expect(
         service.resolveMonthlyCredits(CREATOR_MONTHLY_PRICE_ID),
       ).resolves.toBe(TIER_INCLUDED_MONTHLY_CREDITS.creator);
-      expect(TIER_INCLUDED_MONTHLY_CREDITS.creator).toBe(850);
+      expect(TIER_INCLUDED_MONTHLY_CREDITS.creator).toBe(1_900);
     });
 
     it('falls back to the tier table when the price carries no metadata', async () => {
