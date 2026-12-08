@@ -36,21 +36,34 @@ describe('draft applicability (#7727)', () => {
   });
 });
 
-describe('brand mode applicability', () => {
-  it.each(['image', 'video'] as const)('accepts brandMode on %s', (type) => {
-    expect(
-      findInapplicableMediaGenerationParameters(type, { brandMode: 'raw' }),
-    ).toEqual([]);
-  });
-
-  it.each(['voice', 'music'] as const)(
-    'rejects brandMode on %s, which has no brand enhancement',
+describe('brand mode and structured prompt applicability', () => {
+  it.each(['image', 'video', 'music', 'voice'] as const)(
+    'accepts brandMode, harness, and structuredPrompt on %s',
     (type) => {
       expect(
-        findInapplicableMediaGenerationParameters(type, { brandMode: 'raw' }),
-      ).toEqual(['brandMode']);
+        findInapplicableMediaGenerationParameters(type, {
+          brandMode: 'raw',
+          harness: false,
+          structuredPrompt: { intent: 'Test goal' },
+        }),
+      ).toEqual([]);
     },
   );
+
+  it('rejects brandMode and structuredPrompt on avatar', () => {
+    expect(
+      findInapplicableMediaGenerationParameters('avatar', {
+        brandMode: 'raw',
+        structuredPrompt: { intent: 'Test goal' },
+      }),
+    ).toEqual(['brandMode', 'structuredPrompt']);
+  });
+
+  it.each(['voice', 'avatar'] as const)('accepts isVerbatim on %s', (type) => {
+    expect(
+      findInapplicableMediaGenerationParameters(type, { isVerbatim: true }),
+    ).toEqual([]);
+  });
 });
 
 describe('media generation type parsing', () => {

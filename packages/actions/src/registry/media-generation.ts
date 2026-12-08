@@ -36,12 +36,17 @@ export const MEDIA_GENERATION_CREDIT_FLOORS: Readonly<
 
 const SHARED_PARAMETERS = ['type', 'prompt', 'brandId'] as const;
 
+const STRUCTURED_MEDIA_PARAMETERS = [
+  'brandMode',
+  'harness',
+  'structuredPrompt',
+] as const;
+
 const VISUAL_PARAMETERS = [
   'aspectRatio',
-  'brandMode',
+  ...STRUCTURED_MEDIA_PARAMETERS,
   'model',
   'characterHandles',
-  'harness',
   'idempotencyKey',
   'references',
   'requestedSkillSlugs',
@@ -58,7 +63,12 @@ export const MEDIA_GENERATION_TYPE_PARAMETERS: Readonly<
   Record<MediaGenerationType, ReadonlySet<string>>
 > = {
   image: new Set([...SHARED_PARAMETERS, ...VISUAL_PARAMETERS, 'outputs']),
-  music: new Set([...SHARED_PARAMETERS, 'duration', 'model']),
+  music: new Set([
+    ...SHARED_PARAMETERS,
+    ...STRUCTURED_MEDIA_PARAMETERS,
+    'duration',
+    'model',
+  ]),
   video: new Set([
     ...SHARED_PARAMETERS,
     ...VISUAL_PARAMETERS,
@@ -69,7 +79,12 @@ export const MEDIA_GENERATION_TYPE_PARAMETERS: Readonly<
     'isDraft',
     'videoReferences',
   ]),
-  voice: new Set([...SHARED_PARAMETERS, 'voiceId']),
+  voice: new Set([
+    ...SHARED_PARAMETERS,
+    ...STRUCTURED_MEDIA_PARAMETERS,
+    'isVerbatim',
+    'voiceId',
+  ]),
   // The talking-head render of the saved identity (default avatar + voice).
   avatar: new Set([
     ...SHARED_PARAMETERS,
