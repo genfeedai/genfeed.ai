@@ -10,6 +10,8 @@ import {
   packBrandKitBundle,
   unpackBrandKitBundle,
 } from '@api/collections/brands/utils/brand-kit-bundle.util';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BrandKitSlot, FontFamily } from '@genfeedai/contracts';
 import type { BrandKitBundleManifest } from '@genfeedai/contracts/api-types/contracts/brand-kit-bundle.contract';
@@ -152,7 +154,9 @@ function harness(fonts: Array<{ id: string; sha256: string }>): Harness {
   return {
     brandWrites,
     fontUploads,
-    service: new BrandKitBundleService(prisma, kitAssets, fontService),
+    service: new BrandKitBundleService(prisma, kitAssets, fontService, {
+      processImage: fakeProcessImage,
+    } as unknown as FilesClientService),
     slotWrites,
   };
 }

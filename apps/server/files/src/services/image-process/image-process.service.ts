@@ -81,6 +81,8 @@ function applyStep(
       return image.toColourspace('srgb');
     case 'ensureAlpha':
       return image.ensureAlpha();
+    case 'removeAlpha':
+      return image.removeAlpha();
     case 'compositeSvg':
       return image.composite([
         { input: decodeBase64(step.inputBase64, 'The SVG overlay') },

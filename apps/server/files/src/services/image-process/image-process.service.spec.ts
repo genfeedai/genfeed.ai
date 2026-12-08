@@ -119,10 +119,15 @@ describe('ImageProcessService', () => {
             { op: 'ensureAlpha' },
           ],
         },
+        {
+          encode: { format: 'raw' },
+          steps: [{ op: 'removeAlpha' }],
+        },
       ],
     });
 
-    const [out] = result.outputs;
+    const [out, opaque] = result.outputs;
+    expect(opaque.channels).toBe(3);
     expect(out.channels).toBe(4);
     expect(Buffer.from(out.dataBase64, 'base64').byteLength).toBe(
       out.width * out.height * 4,

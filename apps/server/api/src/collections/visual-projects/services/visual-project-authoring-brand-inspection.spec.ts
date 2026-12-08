@@ -1,4 +1,5 @@
 import { VisualProjectAuthoringService } from '@api/collections/visual-projects/services/visual-project-authoring.service';
+import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
 import type { IVisualSandboxMedia } from '@genfeedai/contracts/interfaces';
 import type { VisualRevision } from '@genfeedai/prisma';
 import sharp from 'sharp';
@@ -40,6 +41,7 @@ function serviceWith(brief: unknown) {
     {} as never,
     {} as never,
     { inspectionBrief: vi.fn().mockResolvedValue(brief) } as never,
+    { processImage: fakeProcessImage } as never,
   );
 }
 const response = (verdict: object) =>

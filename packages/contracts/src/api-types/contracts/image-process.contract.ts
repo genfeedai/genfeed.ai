@@ -78,6 +78,7 @@ export const imageProcessStepSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('grayscale') }).strict(),
   z.object({ op: z.literal('srgb') }).strict(),
   z.object({ op: z.literal('ensureAlpha') }).strict(),
+  z.object({ op: z.literal('removeAlpha') }).strict(),
   /** Draws an SVG (as bytes, never a path) over the image. */
   z
     .object({

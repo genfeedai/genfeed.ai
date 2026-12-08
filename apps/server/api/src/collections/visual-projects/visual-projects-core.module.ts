@@ -16,6 +16,7 @@ import { BrandRenderEvidenceModule } from '@api/services/brand-render-evidence/b
 import { BrandedGenerationReceiptsModule } from '@api/services/branded-generation-receipts/branded-generation-receipts.module';
 import { BrandedTextGenerationModule } from '@api/services/branded-text-generation/branded-text-generation.module';
 import { ByokModule } from '@api/services/byok/byok.module';
+import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatcher.module';
 import { SkillRuntimeModule } from '@api/services/skill-runtime/skill-runtime.module';
@@ -24,6 +25,7 @@ import { Module } from '@nestjs/common';
 
 @Module({
   imports: [
+    FilesClientModule,
     CreditsModule,
     IngredientsModule,
     WorkflowsCoreModule,
