@@ -8,10 +8,7 @@ import {
 } from '@api/collections/reply-bot-configs/dto/author-reply-loop.dto';
 import { CreateReplyBotConfigDto } from '@api/collections/reply-bot-configs/dto/create-reply-bot-config.dto';
 import { ReplyBotConfigsQueryDto } from '@api/collections/reply-bot-configs/dto/reply-bot-configs-query.dto';
-import {
-  TestReplyGenerationDto,
-  TriggerReplyBotPollingDto,
-} from '@api/collections/reply-bot-configs/dto/reply-bot-test-bodies.dto';
+import { TestReplyGenerationDto } from '@api/collections/reply-bot-configs/dto/reply-bot-test-bodies.dto';
 import {
   AddReplyTargetDto,
   DiscoverReplyTargetsDto,
@@ -343,7 +340,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
   @ApiResponse({ description: 'Polling job queued', status: 200 })
   async triggerPolling(
     @CurrentUser() user: User,
-    @Body() body: TriggerReplyBotPollingDto,
+    @Body() body: { credentialId: string },
   ): Promise<{ jobId: string }> {
     const jobId = await this.replyBotOrchestratorService.queueOrganizationBots(
       user.organizationId,

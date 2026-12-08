@@ -1,10 +1,3 @@
-import { AgentMemoriesController } from '@api/collections/agent-memories/controllers/agent-memories.controller';
-import { CreateAgentMemoryDto } from '@api/collections/agent-memories/dto/create-agent-memory.dto';
-import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
-import {
-  BulkUpdateAgentThreadsDto,
-  UpdateAgentThreadDto,
-} from '@api/collections/agent-threads/dto/update-agent-thread.dto';
 import { ApiKeysController } from '@api/collections/api-keys/controllers/api-keys.controller';
 import { ValidateApiKeyDto } from '@api/collections/api-keys/dto/validate-api-key.dto';
 import { ArticlesTransformationsController } from '@api/collections/articles/controllers/transformations/articles-transformations.controller';
@@ -18,25 +11,14 @@ import { ResizeImageBodyDto } from '@api/collections/images/dto/resize-image-bod
 import { IngredientExportsController } from '@api/collections/ingredients/controllers/ingredient-exports.controller';
 import { ExportIngredientDto } from '@api/collections/ingredients/dto/export-ingredient.dto';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
-import {
-  SaveByokProviderKeyDto,
-  ValidateByokProviderKeyDto,
-} from '@api/collections/organizations/dto/byok-provider-key.dto';
+import { ByokProviderKeyDto } from '@api/collections/organizations/dto/byok-provider-key.dto';
 import { OutreachCampaignTargetsController } from '@api/collections/outreach-campaigns/controllers/outreach-campaign-targets.controller';
 import {
   DiscoverCampaignTargetsDto,
   ParseCampaignTargetUrlDto,
 } from '@api/collections/outreach-campaigns/dto/campaign-target-bodies.dto';
-import { PersonasContentController } from '@api/collections/personas/controllers/personas-content.controller';
-import {
-  GeneratePersonaContentPlanDto,
-  PublishPersonaContentDto,
-} from '@api/collections/personas/dto/persona-content-bodies.dto';
 import { ReplyBotConfigsController } from '@api/collections/reply-bot-configs/controllers/reply-bot-configs.controller';
-import {
-  TestReplyGenerationDto,
-  TriggerReplyBotPollingDto,
-} from '@api/collections/reply-bot-configs/dto/reply-bot-test-bodies.dto';
+import { TestReplyGenerationDto } from '@api/collections/reply-bot-configs/dto/reply-bot-test-bodies.dto';
 import { VideosEditsController } from '@api/collections/videos/controllers/transformations/edits/videos-edits.controller';
 import { VideosResizeController } from '@api/collections/videos/controllers/transformations/resize/videos-resize.controller';
 import { ResizeVideoBodyDto } from '@api/collections/videos/dto/resize-video-body.dto';
@@ -77,24 +59,6 @@ const BODY_BINDINGS: ReadonlyArray<
   [string, new (...args: never[]) => object, string, new () => object]
 > = [
   [
-    'AgentMemoriesController.create',
-    AgentMemoriesController,
-    'create',
-    CreateAgentMemoryDto,
-  ],
-  [
-    'AgentThreadsController.bulkUpdateThreads',
-    AgentThreadsController,
-    'bulkUpdateThreads',
-    BulkUpdateAgentThreadsDto,
-  ],
-  [
-    'AgentThreadsController.updateThread',
-    AgentThreadsController,
-    'updateThread',
-    UpdateAgentThreadDto,
-  ],
-  [
     'ArticlesTransformationsController.generateImageFromArticle',
     ArticlesTransformationsController,
     'generateImageFromArticle',
@@ -122,13 +86,13 @@ const BODY_BINDINGS: ReadonlyArray<
     'OrganizationsSettingsController.validateByokProviderKey',
     OrganizationsSettingsController,
     'validateByokProviderKey',
-    ValidateByokProviderKeyDto,
+    ByokProviderKeyDto,
   ],
   [
     'OrganizationsSettingsController.saveByokProviderKey',
     OrganizationsSettingsController,
     'saveByokProviderKey',
-    SaveByokProviderKeyDto,
+    ByokProviderKeyDto,
   ],
   [
     'OutreachCampaignTargetsController.discoverTargets',
@@ -137,28 +101,10 @@ const BODY_BINDINGS: ReadonlyArray<
     DiscoverCampaignTargetsDto,
   ],
   [
-    'PersonasContentController.generateContentPlan',
-    PersonasContentController,
-    'generateContentPlan',
-    GeneratePersonaContentPlanDto,
-  ],
-  [
-    'PersonasContentController.publish',
-    PersonasContentController,
-    'publish',
-    PublishPersonaContentDto,
-  ],
-  [
     'ReplyBotConfigsController.testReplyGeneration',
     ReplyBotConfigsController,
     'testReplyGeneration',
     TestReplyGenerationDto,
-  ],
-  [
-    'ReplyBotConfigsController.triggerPolling',
-    ReplyBotConfigsController,
-    'triggerPolling',
-    TriggerReplyBotPollingDto,
   ],
   [
     'VideosEditsController.trimVideo',

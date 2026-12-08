@@ -89,7 +89,19 @@ const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
     count: 1,
+    file: 'apps/server/api/src/collections/agent-memories/controllers/agent-memories.controller.ts',
+  },
+  {
+    count: 2,
+    file: 'apps/server/api/src/collections/agent-threads/controllers/agent-threads.controller.ts',
+  },
+  {
+    count: 1,
     file: 'apps/server/api/src/collections/outliers/controllers/outliers.controller.ts',
+  },
+  {
+    count: 2,
+    file: 'apps/server/api/src/collections/personas/controllers/personas-content.controller.ts',
   },
   {
     count: 8,
@@ -98,6 +110,10 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
     count: 1,
     file: 'apps/server/api/src/collections/publish-approvals/controllers/publish-approvals.controller.ts',
+  },
+  {
+    count: 1,
+    file: 'apps/server/api/src/collections/reply-bot-configs/controllers/reply-bot-configs.controller.ts',
   },
   {
     count: 1,

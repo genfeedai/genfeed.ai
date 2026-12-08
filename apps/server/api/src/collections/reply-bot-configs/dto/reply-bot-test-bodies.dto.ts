@@ -3,7 +3,6 @@ import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 const POST_TEXT_MAX = 10_000;
 const AUTHOR_MAX = 200;
-const ID_MAX = 100;
 
 /** Body of a dry run of a reply bot: one incoming post. */
 export class TestReplyGenerationDto {
@@ -18,13 +17,4 @@ export class TestReplyGenerationDto {
   @IsNotEmpty()
   @MaxLength(AUTHOR_MAX)
   readonly author!: string;
-}
-
-/** Body of a manual polling run. */
-export class TriggerReplyBotPollingDto {
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(ID_MAX)
-  readonly credentialId!: string;
 }

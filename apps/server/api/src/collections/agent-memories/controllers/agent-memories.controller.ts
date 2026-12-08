@@ -1,7 +1,11 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { toWorkflowActor } from '@api/authorization/brand-access/workflow-actor.util';
 import { CorrectAgentMemoryDto } from '@api/collections/agent-memories/dto/correct-agent-memory.dto';
-import { CreateAgentMemoryDto } from '@api/collections/agent-memories/dto/create-agent-memory.dto';
+import type {
+  AgentMemoryContentType,
+  AgentMemoryKind,
+  AgentMemoryScope,
+} from '@api/collections/agent-memories/schemas/agent-memory.schema';
 import { AgentMemoriesService } from '@api/collections/agent-memories/services/agent-memories.service';
 import { AgentMemoryCaptureService } from '@api/collections/agent-memories/services/agent-memory-capture.service';
 import { AgentMemoryRevisionsService } from '@api/collections/agent-memories/services/agent-memory-revisions.service';
@@ -176,7 +180,25 @@ export class AgentMemoriesController {
   @ApiOperation({ summary: 'Create a new memory entry' })
   async create(
     @Req() _req: Request,
-    @Body() body: CreateAgentMemoryDto,
+    @Body() body: {
+      campaignId?: string;
+      content: string;
+      summary?: string;
+      tags?: string[];
+      sourceMessageId?: string;
+      kind?: AgentMemoryKind;
+      scope?: AgentMemoryScope;
+      contentType?: AgentMemoryContentType;
+      brandId?: string;
+      platform?: string;
+      sourceType?: string;
+      sourceUrl?: string;
+      sourceContentId?: string;
+      importance?: number;
+      confidence?: number;
+      performanceSnapshot?: Record<string, unknown>;
+      saveToContextMemory?: boolean;
+    },
     @CurrentUser() user: User,
   ) {
     try {
