@@ -1,4 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { recordTrendProviderOutcome } from '@api/collections/trends/utils/trend-refresh-evidence.util';
 import {
   SERVER_TOKENS,
@@ -183,7 +185,8 @@ export class InstagramService {
   constructor(
     private readonly configService: ConfigService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
   ) {
@@ -273,7 +276,11 @@ export class InstagramService {
       );
     }
 
-    await this.requireUnifiedLoginConnection(credential);
+    await this.requireUnifiedLoginConnection(
+      organizationId,
+      brandId,
+      credential,
+    );
 
     // A Business Integration System User token has no refresh exchange. It
     // lasts as configured (never, by default) until the client removes the
@@ -418,9 +425,11 @@ export class InstagramService {
 
     if (!credential.accessToken) {
       // Mark as disconnected if no access token available
-      await this.credentialsService.patch(credential.id, {
-        isConnected: false,
-      });
+      await this.disconnectInstagramUnlessRefreshed(
+        organizationId,
+        brandId,
+        credential,
+      );
       throw new Error(
         'Instagram access token not found. Please reconnect your account.',
       );
@@ -429,9 +438,34 @@ export class InstagramService {
     // Decrypt access token before use
     const decryptedAccessToken = EncryptionUtil.decrypt(credential.accessToken);
 
-    await this.requireUnifiedLoginConnection(credential);
+    await this.requireUnifiedLoginConnection(
+      organizationId,
+      brandId,
+      credential,
+    );
 
-    return this.revalidateBusinessToken(credential, decryptedAccessToken);
+    return this.revalidateBusinessToken(
+      organizationId,
+      brandId,
+      credential,
+      decryptedAccessToken,
+    );
+  }
+
+  private async disconnectInstagramUnlessRefreshed(
+    organizationId: string,
+    brandId: string,
+    credential: CredentialDocument,
+  ): Promise<CredentialDocument | null> {
+    const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
+      brandId,
+      credentialId: credential.id,
+      organizationId,
+      platform: CredentialPlatform.INSTAGRAM,
+      store: this.credentialsService,
+      usedAccessToken: credential.accessToken,
+    });
+    return refreshed;
   }
 
   /**
@@ -441,15 +475,19 @@ export class InstagramService {
    * reconnects.
    */
   private async requireUnifiedLoginConnection(
+    organizationId: string,
+    brandId: string,
     credential: CredentialDocument,
   ): Promise<void> {
     if (credential.externalBusinessId) {
       return;
     }
 
-    await this.credentialsService.patch(credential.id, {
-      isConnected: false,
-    });
+    await this.disconnectInstagramUnlessRefreshed(
+      organizationId,
+      brandId,
+      credential,
+    );
     throw new Error(
       'Instagram now connects without a Facebook Page. Please reconnect your account.',
     );
@@ -463,6 +501,8 @@ export class InstagramService {
    * it connected for the next attempt.
    */
   private async revalidateBusinessToken(
+    organizationId: string,
+    brandId: string,
     credential: CredentialDocument,
     decryptedAccessToken: string,
   ): Promise<InstagramCredentialResponse> {
@@ -484,9 +524,14 @@ export class InstagramService {
       const tokenInfo = response.data?.data;
 
       if (!tokenInfo?.is_valid) {
-        await this.credentialsService.patch(credential.id, {
-          isConnected: false,
-        });
+        const refreshed = await this.disconnectInstagramUnlessRefreshed(
+          organizationId,
+          brandId,
+          credential,
+        );
+        if (refreshed) {
+          return toInstagramCredentialResponse(refreshed);
+        }
         throw new Error(
           'Instagram connection is no longer valid. Please reconnect your account.',
         );
@@ -514,9 +559,14 @@ export class InstagramService {
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       if (isInstagramAuthorizationError(error)) {
-        await this.credentialsService.patch(credential.id, {
-          isConnected: false,
-        });
+        const refreshed = await this.disconnectInstagramUnlessRefreshed(
+          organizationId,
+          brandId,
+          credential,
+        );
+        if (refreshed) {
+          return toInstagramCredentialResponse(refreshed);
+        }
       }
       throw error;
     }

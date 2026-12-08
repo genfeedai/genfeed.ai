@@ -1,3 +1,5 @@
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
@@ -63,7 +65,8 @@ export class GoogleAdsService {
   constructor(
     private readonly configService: ConfigService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly httpService: HttpService,
     private readonly loggerService: LoggerService,
   ) {}
@@ -281,9 +284,20 @@ export class GoogleAdsService {
       // must leave `isConnected` alone: the hourly refresh cron skips
       // disconnected rows, so one network blip would disconnect it for good.
       if (isGoogleRefreshTokenRejectedError(error)) {
-        await this.credentialsService.patch(credential.id, {
-          isConnected: false,
-        });
+        const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer(
+          {
+            brandId,
+            credentialId: credential.id,
+            organizationId,
+            platform: CredentialPlatform.GOOGLE_ADS,
+            store: this.credentialsService,
+            usedAccessToken: credential.accessToken,
+            usedRefreshToken: credential.refreshToken,
+          },
+        );
+        if (refreshed) {
+          return refreshed;
+        }
       }
 
       throw error;

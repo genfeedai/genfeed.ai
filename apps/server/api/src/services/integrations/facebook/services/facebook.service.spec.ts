@@ -1,3 +1,4 @@
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import {
   SERVER_TOKENS,
@@ -34,11 +35,12 @@ describe('FacebookService', () => {
     findOne: vi.fn(),
     mergeWarmupSignals: vi.fn(),
     patch: vi.fn(),
+    patchIfUnchanged: vi.fn().mockResolvedValue(true),
     // Multi-account resolution routes through `resolveBrandAccount`; the double
     // answers with whatever `findOne` is primed to return so the existing
     // single-account cases keep describing one connected account.
     resolveBrandAccount: vi.fn(),
-  } satisfies ServerCredentialStore;
+  } satisfies ServerCredentialStore & ConditionalCredentialWriter;
   mockCredentialsService.resolveBrandAccount.mockImplementation(
     (options: { credentialId?: string | null }) =>
       (mockCredentialsService.findOne as Mock)(options),

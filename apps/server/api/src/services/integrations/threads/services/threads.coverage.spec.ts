@@ -41,6 +41,7 @@ const MOCK_CREDENTIAL = {
   accessToken: 'enc-access-token',
   externalHandle: 'vincentshipsit',
   externalId: 'threads-user-1',
+  updatedAt: new Date('2026-12-01T00:00:00Z'),
   userId: 'user-1',
 };
 
@@ -53,6 +54,7 @@ describe('ThreadsService (coverage)', () => {
   let credentialsService: {
     findOne: ReturnType<typeof vi.fn>;
     patch: ReturnType<typeof vi.fn>;
+    patchIfUnchanged: ReturnType<typeof vi.fn>;
     resolveBrandAccount: ReturnType<typeof vi.fn>;
   };
   let httpService: {
@@ -63,6 +65,7 @@ describe('ThreadsService (coverage)', () => {
     const credentialsMock = {
       findOne: vi.fn(),
       patch: vi.fn(),
+      patchIfUnchanged: vi.fn().mockResolvedValue(true),
       // Multi-account resolution routes through `resolveBrandAccount`; the double
       // answers with whatever `findOne` is primed to return so the existing
       // single-account cases keep describing one connected account.
@@ -131,15 +134,17 @@ describe('ThreadsService (coverage)', () => {
         ...MOCK_CREDENTIAL,
         accessToken: null,
       });
-      credentialsService.patch.mockResolvedValue({});
 
       await expect(service.refreshToken('org-1', 'brand-1')).rejects.toThrow(
         'Threads access token not found',
       );
 
-      expect(credentialsService.patch).toHaveBeenCalledWith('credential-1', {
-        isConnected: false,
-      });
+      expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+        'credential-1',
+        'org-1',
+        expect.any(Date),
+        { isConnected: false },
+      );
       expect(activityRecorder.record).toHaveBeenCalledTimes(1);
     });
 
@@ -198,15 +203,17 @@ describe('ThreadsService (coverage)', () => {
           }),
         ),
       );
-      credentialsService.patch.mockResolvedValue({});
 
       await expect(service.refreshToken('org-1', 'brand-1')).rejects.toThrow(
         'Request failed with status code 400',
       );
 
-      expect(credentialsService.patch).toHaveBeenCalledWith('credential-1', {
-        isConnected: false,
-      });
+      expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+        'credential-1',
+        'org-1',
+        expect.any(Date),
+        { isConnected: false },
+      );
       expect(activityRecorder.record).toHaveBeenCalledTimes(1);
       expect(activityRecorder.record).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -222,6 +229,33 @@ describe('ThreadsService (coverage)', () => {
           userId: 'user-1',
         }),
       );
+    });
+
+    it('reuses a peer-refreshed token instead of disconnecting on a lost race', async () => {
+      const peerRefreshed = {
+        ...MOCK_CREDENTIAL,
+        accessToken: 'enc-peer-fresh-token',
+        updatedAt: new Date('2026-12-01T00:01:00Z'),
+      };
+      credentialsService.findOne
+        .mockResolvedValueOnce(MOCK_CREDENTIAL)
+        .mockResolvedValue(peerRefreshed);
+      httpService.get.mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('Request failed with status code 400'), {
+            response: {
+              data: { error: { code: 190, type: 'OAuthException' } },
+              status: 400,
+            },
+          }),
+        ),
+      );
+
+      const result = await service.refreshToken('org-1', 'brand-1');
+
+      expect(result).toEqual(peerRefreshed);
+      expect(credentialsService.patchIfUnchanged).not.toHaveBeenCalled();
+      expect(activityRecorder.record).not.toHaveBeenCalled();
     });
 
     it.each([
