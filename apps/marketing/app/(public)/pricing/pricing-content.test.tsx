@@ -196,12 +196,12 @@ describe('PricingContent', () => {
     );
   });
 
-  it('sells Creator at $19 with 850 credits and no bring-your-own-key', () => {
+  it('sells Creator at $19 with 1,900 credits and no bring-your-own-key', () => {
     render(<PricingContent />);
     const creator = within(screen.getByLabelText('Creator'));
 
     expect(creator.getByText('$19')).toBeInTheDocument();
-    expect(creator.getByText('850 credits included')).toBeInTheDocument();
+    expect(creator.getByText('1,900 credits included')).toBeInTheDocument();
     expect(creator.queryByText('Bring your own key')).not.toBeInTheDocument();
     expect(creator.queryByText('Brand model training')).not.toBeInTheDocument();
   });
@@ -216,9 +216,9 @@ describe('PricingContent', () => {
     expect(
       pro.getByText('Watched competitors rescanned for you'),
     ).toBeInTheDocument();
-    expect(pro.getByText('2,200 credits included')).toBeInTheDocument();
+    expect(pro.getByText('4,900 credits included')).toBeInTheDocument();
     expect(pro.getAllByRole('listitem')[0]).toHaveTextContent(
-      '2,200 credits included',
+      '4,900 credits included',
     );
     expect(pro.getByText('Bring your own key')).toBeInTheDocument();
   });
@@ -234,7 +234,7 @@ describe('PricingContent', () => {
     [
       'Creator',
       [
-        '850 credits included',
+        '1,900 credits included',
         '2 trend scans and 2 competitor ad scans a day',
         'Inbox and workflows',
         '10 to 25 posts a day per account',
@@ -245,7 +245,7 @@ describe('PricingContent', () => {
     [
       'Pro',
       [
-        '2,200 credits included',
+        '4,900 credits included',
         'Trend scans in your niche: 5 a day',
         'Competitor ad scans: 5 a day',
         'Watched competitors rescanned for you',
@@ -259,7 +259,7 @@ describe('PricingContent', () => {
     [
       'Scale',
       [
-        '31,500 credits included',
+        '70,000 credits included',
         'Trend scans and competitor ad scans: 25 a day each',
         'Everything else in Pro',
         'Unlimited seats and client workspaces',
@@ -424,8 +424,8 @@ describe('PricingContent', () => {
       render(<PricingContent />);
 
       expect(screen.getByText('$999')).toBeInTheDocument();
-      expect(screen.getByText('31,500 credits included')).toBeInTheDocument();
-      expect(screen.getByText('2,200 credits included')).toBeInTheDocument();
+      expect(screen.getByText('70,000 credits included')).toBeInTheDocument();
+      expect(screen.getByText('4,900 credits included')).toBeInTheDocument();
     });
   });
 
@@ -450,7 +450,7 @@ describe('PricingContent', () => {
   it('says nothing but the credit grant under the price', () => {
     // Seats, organizations, and API access are bullets. Repeating any of them
     // here is what made the Scale card read "Unlimited seats" twice.
-    expect(getPriceQualifier(getScalePlan())).toBe('31,500 credits included');
+    expect(getPriceQualifier(getScalePlan())).toBe('70,000 credits included');
     expect(getPriceQualifier(getPlanByTier('payg'))).toBe('No monthly fee');
   });
 
