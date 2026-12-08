@@ -105,7 +105,9 @@ describe('plan price formatting', () => {
 
   it('builds PLAN_COPY tokens from the same sources', () => {
     expect(PLAN_COPY.scale).toEqual({
+      creditRateAdvantage: '~29%',
       includedCredits: '70,000 credits',
+      includedCreditsValue: '$700',
       monthlyPrice: '$499/month',
       name: 'Scale',
       nameWithPrice: 'Scale ($499/month)',
@@ -113,6 +115,30 @@ describe('plan price formatting', () => {
     });
     expect(PLAN_COPY.enterprise.nameWithPrice).toBe('Enterprise (custom)');
   });
+
+  it('leaves derived credit-rate copy empty for tiers without a priced grant', () => {
+    expect(PLAN_COPY.payg.creditRateAdvantage).toBe('');
+    expect(PLAN_COPY.payg.includedCreditsValue).toBe('');
+    expect(PLAN_COPY.enterprise.creditRateAdvantage).toBe('');
+    expect(PLAN_COPY.enterprise.includedCreditsValue).toBe('');
+  });
+
+  // Pro and Creator are priced at the PAYG rate (no bonus); only Scale
+  // carries a credit bonus over it.
+  it.each([
+    { bonus: 0, tier: 'creator' },
+    { bonus: 0, tier: 'pro' },
+    { bonus: 0.4, tier: 'scale' },
+  ] as const)(
+    'prices $tier at a $bonus credit bonus over the PAYG rate',
+    ({ bonus, tier }) => {
+      const { includedCredits, price } = getPlanByTier(tier);
+      const actualBonus =
+        (Number(includedCredits) * CREDIT_VALUE_DOLLARS) / Number(price) - 1;
+
+      expect(actualBonus).toBeCloseTo(bonus, 1);
+    },
+  );
 
   // The grants are one cent a credit or better and never move with the
   // generation multiplier: a lower margin changes what an output costs in
