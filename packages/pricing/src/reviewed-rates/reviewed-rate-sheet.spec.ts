@@ -308,6 +308,34 @@ describe('reviewed rate sheet', () => {
   );
 
   it.each([
+    ['replicate', 'alibaba/happywan', '480p', 0.25],
+    ['replicate', 'alibaba/happywan', '720p', 0.5],
+    ['replicate', 'alibaba/happywan', '1080p', 1.0],
+    ['fal', 'alibaba/happy-wan/text-to-video', '480p', 0.25],
+    ['fal', 'alibaba/happy-wan/image-to-video', '720p', 0.5],
+    ['fal', 'alibaba/happy-wan/reference-to-video', '1080p', 1.0],
+  ] as const)(
+    'prices %s %s at %s for five seconds at $%s',
+    (provider, endpoint, resolution, expected) => {
+      const entry = findReviewedRateSheetEntry(provider, endpoint);
+      if (!entry) throw new Error(`missing ${provider} entry for ${endpoint}`);
+      const quote = quoteModelBillablePricing(
+        profileFor(entry),
+        {
+          duration: 5,
+          modelKey: entry.endpoint,
+          provider,
+          selectors: { resolution },
+        },
+        1,
+        entry.verifiedAt,
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      expect(quote.snapshot.providerCostUsd).toBeCloseTo(expected, 10);
+    },
+  );
+
+  it.each([
     // [endpoint, width, height, expected provider USD]
     ['microsoft/mai-image-2.7/text-to-image', 1024, 1024, 0.037557],
     ['microsoft/mai-image-2.7/text-to-image', 768, 1360, 0.037557],
