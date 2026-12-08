@@ -65,7 +65,9 @@ export class BrandLogoColorsService {
     } catch {
       throw new UnprocessableEntityException('brand_logo_unreadable');
     }
-    const decoded = await decodeBrandImage(bytes, this.files);
+    const decoded = await decodeBrandImage(bytes, this.files, {
+      propagateOutages: true,
+    });
     const frame = decoded?.frames[0];
     if (!frame) throw new UnprocessableEntityException('brand_logo_unreadable');
     return extractBrandLogoColors(frame);

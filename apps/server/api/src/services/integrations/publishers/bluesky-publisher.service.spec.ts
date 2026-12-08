@@ -235,6 +235,45 @@ describe('BlueskyPublisherService', () => {
       });
     });
 
+    it('retries later when the image service is down and rejects an unreadable image for good', async () => {
+      bluesky.media = {
+        buffer: await sharp({
+          create: { background: '#336699', channels: 3, height: 30, width: 60 },
+        })
+          .png()
+          .toBuffer(),
+        contentType: 'image/png',
+      };
+      const context = makeContext({
+        category: PostCategory.IMAGE,
+        ingredients: ['image-1'],
+      });
+
+      processImage.mockRejectedValueOnce(
+        Object.assign(new Error('Request failed with status code 503'), {
+          isAxiosError: true,
+          response: { status: 503 },
+        }),
+      );
+      await expect(publisher.publish(context)).rejects.toMatchObject({
+        kind: 'retry_later',
+      });
+      expect(bluesky.records).toHaveLength(0);
+
+      processImage.mockRejectedValueOnce(
+        Object.assign(new Error('Request failed with status code 422'), {
+          isAxiosError: true,
+          response: { status: 422 },
+        }),
+      );
+      const rejected = await publisher.publish(context);
+      expect(rejected).toMatchObject({
+        errorCode: 'media_rejected',
+        errorKind: 'content_rejected',
+        success: false,
+      });
+    });
+
     it('uploads an MP4 and embeds it as a video', async () => {
       bluesky.media = {
         buffer: Buffer.from('fake mp4 bytes'),

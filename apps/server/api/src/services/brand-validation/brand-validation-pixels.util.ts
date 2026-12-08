@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { isUnreadableImageError } from '@api/services/files-microservice/client/image-process-error.util';
 import ffmpegPath from 'ffmpeg-static';
 
 const FFMPEG_DURATION_PATTERN = /Duration: (\d+):(\d{2}):(\d{2}(?:\.\d+)?)/;
@@ -57,6 +58,7 @@ const isRasterFormat = (format: string | undefined): boolean =>
 export async function decodeBrandImage(
   bytes: Uint8Array,
   files: BrandImageFiles | undefined,
+  options: { propagateOutages?: boolean } = {},
 ): Promise<BrandDecodedVisual | null> {
   if (!files) return null;
   try {
@@ -99,7 +101,10 @@ export async function decodeBrandImage(
         },
       ],
     };
-  } catch {
+  } catch (error) {
+    // Brand validation reads a failure as unknown; a caller that must tell an
+    // outage from an unreadable file asks for the outage to propagate.
+    if (options.propagateOutages && !isUnreadableImageError(error)) throw error;
     return null;
   }
 }

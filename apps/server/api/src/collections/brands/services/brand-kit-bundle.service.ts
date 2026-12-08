@@ -366,7 +366,14 @@ export class BrandKitBundleService {
         skipped.push({ file: entry.file, reason: 'missing_file' });
         continue;
       }
-      const mimeType = await this.detectImageType(bytes);
+      let mimeType: BrandKitBundleImageType | undefined;
+      try {
+        mimeType = await this.detectImageType(bytes);
+      } catch {
+        // The files service is down: this entry fails, the rest still import.
+        skipped.push({ file: entry.file, reason: 'upload_failed' });
+        continue;
+      }
       if (!mimeType) {
         skipped.push({ file: entry.file, reason: 'unsupported_image' });
         continue;
