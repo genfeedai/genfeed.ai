@@ -15,5 +15,6 @@
   ],
   "references": {},
   "outputs": ["files", "json"],
-  "tags": ["motion", "remotion", "video", "local", "worker", "genfeed"]
+  "tags": ["motion", "remotion", "video", "local", "worker", "genfeed"],
+  "cover": "https://cdn.genfeed.ai/assets/cards/skills/video-tools.webp"
 }

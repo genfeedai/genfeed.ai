@@ -19,6 +19,10 @@ rules:
       # (checkout ref: master) and posts them to a webhook. It never checks out
       # or runs code from the triggering run.
       - announce-release.yml
+      # Same shape as announce-release.yml: it reads the notes file from master
+      # (checkout ref: master) and posts it to a Genfeed workflow webhook that
+      # saves an X draft. It never checks out or runs code from the triggering run.
+      - draft-release-post.yml
       # pull_request_target without PR code: it checks out the default branch
       # only ("pull_request_target must never run code from the contribution's
       # branch") and rechecks the CLA status through the API.

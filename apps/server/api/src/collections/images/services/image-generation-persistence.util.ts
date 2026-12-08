@@ -14,6 +14,7 @@ import type { ImagesService } from '@api/collections/images/services/images.serv
 import { PromptEntity } from '@api/collections/prompts/entities/prompt.entity';
 import type { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import {
+  canonicalPromptSlotColumns,
   promptRenderRecord,
   promptSlotColumns,
 } from '@api/collections/prompts/utils/prompt-slots.util';
@@ -263,11 +264,15 @@ export async function persistImageDocuments(
   }
   if (providerInput) providerInput.prompt = generationHarness.enhancedPrompt;
 
-  // Keep the text the model was sent next to the slots it was rendered from.
-  await dependencies.promptsService.patch(
-    promptData.id,
-    promptRenderRecord(generationHarness.enhancedPrompt),
-  );
+  // Keep the text the model was sent next to the slots it was rendered from,
+  // syncing enhanced + user-locked canonical slots onto the Prompt row (#12590).
+  await dependencies.promptsService.patch(promptData.id, {
+    ...canonicalPromptSlotColumns(
+      generationHarness.structuredPrompt,
+      generationHarness.slotProvenance,
+    ),
+    ...promptRenderRecord(generationHarness.enhancedPrompt),
+  });
 
   const { metadataData, ingredientData } =
     await dependencies.sharedService.createMediaDocuments(user, {

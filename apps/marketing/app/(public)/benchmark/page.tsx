@@ -1,6 +1,9 @@
 import { metadata as siteMetadata } from '@helpers/media/metadata/metadata.helper';
 import BenchmarkContent from '@public/benchmark/benchmark-content';
-import { getBenchmarkData } from '@public/benchmark/benchmark-loader';
+import {
+  getBenchmarkArenaData,
+  getBenchmarkData,
+} from '@public/benchmark/benchmark-loader';
 import { EnvironmentService } from '@services/core/environment.service';
 import type { Metadata } from 'next';
 
@@ -46,7 +49,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function BenchmarkPage() {
-  const data = await getBenchmarkData();
+  const [data, initialArena] = await Promise.all([
+    getBenchmarkData(),
+    getBenchmarkArenaData(),
+  ]);
 
-  return <BenchmarkContent data={data} />;
+  return <BenchmarkContent data={data} initialArena={initialArena} />;
 }

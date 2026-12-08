@@ -523,7 +523,12 @@
     "useAnswer": "Utiliser cette réponse",
     "submit": "Envoyer les réponses",
     "failed": "Votre réponse n’a pas été enregistrée. Réessayez.",
-    "answerPlaceholder": "Saisissez votre propre réponse"
+    "answerPlaceholder": "Saisissez votre propre réponse, ou laissez ce champ vide pour utiliser l’option sélectionnée",
+    "collapse": "Masquer la question et ses options",
+    "expand": "Afficher la question et ses options",
+    "dismiss": "Fermer la question sans répondre",
+    "previous": "Question précédente",
+    "next": "Suivant"
   },
   "turboRunResultCard": {
     "noDraftPreview": "Aucun aperçu disponible pour ce brouillon.",

@@ -1,4 +1,5 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import {
   SERVER_TOKENS,
@@ -64,7 +65,8 @@ export class ThreadsService {
   constructor(
     private readonly configService: ConfigService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
     private readonly activityRecorder: ActivityRecorderService,

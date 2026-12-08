@@ -3,6 +3,8 @@
 import { ButtonVariant, LinkCategory, ModalEnum } from '@genfeedai/contracts';
 import type { ILink } from '@genfeedai/contracts/interfaces';
 import { openModal } from '@genfeedai/helpers/ui/modal/modal.helper';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
+import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -10,7 +12,7 @@ import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { LinkIcon, Pencil, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { LazyModalBrandLink } from '@/components/lazy/modal/LazyModal';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 
@@ -19,6 +21,15 @@ function isManualLink(link: ILink): boolean {
     !link.category ||
     link.category === LinkCategory.WEBSITE ||
     link.category === LinkCategory.OTHER
+  );
+}
+
+function matchesSearch(link: ILink, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  return (
+    !needle ||
+    link.label.toLowerCase().includes(needle) ||
+    link.url.toLowerCase().includes(needle)
   );
 }
 
@@ -49,7 +60,24 @@ export default function BrandLinks() {
     handleRefreshBrand,
   } = useBrandDetail();
 
-  const rows = useMemo(() => links.filter(isManualLink), [links]);
+  const [search, setSearch] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const manualLinks = useMemo(() => links.filter(isManualLink), [links]);
+  const rows = useMemo(
+    () => manualLinks.filter((link) => matchesSearch(link, search)),
+    [manualLinks, search],
+  );
+  const isFilteredEmpty = manualLinks.length > 0 && rows.length === 0;
+
+  const refresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await handleRefreshBrand();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [handleRefreshBrand]);
 
   const openLinkModal = useCallback(
     (link?: ILink) => {
@@ -120,9 +148,28 @@ export default function BrandLinks() {
   }
 
   return (
+    // moduleChrome keeps search, refresh and Add link in one bar on every
+    // state, like the other list pages, instead of a padded title row.
     <Container
       icon={LinkIcon}
       label={t('linksTitle')}
+      leading={
+        <SearchField
+          ariaLabel={t('searchLinks')}
+          onSearch={setSearch}
+          placeholder={t('searchLinks')}
+          value={search}
+        />
+      }
+      moduleChrome
+      refresh={
+        <ButtonRefresh
+          isRefreshing={isRefreshing}
+          onClick={() => {
+            void refresh();
+          }}
+        />
+      }
       right={
         <SubbarControls
           primaryAction={
@@ -145,16 +192,20 @@ export default function BrandLinks() {
           actions={actions}
           ariaLabel={t('linksTitle')}
           columns={columns}
-          empty={{
-            action: {
-              icon: Plus,
-              label: t('addLink'),
-              onClick: () => openLinkModal(),
-            },
-            description: t('noWebsiteLinksDescription'),
-            icon: LinkIcon,
-            title: t('noWebsiteLinks'),
-          }}
+          empty={
+            isFilteredEmpty
+              ? { icon: LinkIcon, title: t('noMatchingLinks') }
+              : {
+                  action: {
+                    icon: Plus,
+                    label: t('addLink'),
+                    onClick: () => openLinkModal(),
+                  },
+                  description: t('noWebsiteLinksDescription'),
+                  icon: LinkIcon,
+                  title: t('noWebsiteLinks'),
+                }
+          }
           getRowKey={(link) => link.id}
           isLoading={isLoading}
           items={rows}

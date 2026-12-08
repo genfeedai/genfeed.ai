@@ -5,6 +5,7 @@ import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized
 import { canOptimizeImageSource } from '@genfeedai/utils/media/image-optimization.util';
 import {
   getIngredientPreviewUrl,
+  hasImageFileExtension,
   isPlaceholderPreviewUrl,
   isRasterPreviewUrl,
 } from '@genfeedai/utils/media/ingredient-preview.util';
@@ -50,8 +51,10 @@ export default function IngredientThumbnail({
   const thumbnailSrc = isRasterPreviewUrl(rawThumbnailCandidate)
     ? rawThumbnailCandidate
     : undefined;
+  // A video's grant URL is the video file, never a poster, even when the URL
+  // has no extension to say so.
   const primarySrc = grant
-    ? isGrantRaster
+    ? isGrantRaster && !isVideo
       ? grantUrl
       : undefined
     : getIngredientPreviewUrl(ingredient);
@@ -65,10 +68,12 @@ export default function IngredientThumbnail({
     ? grantUrl
     : (ingredient?.ingredientUrl ?? undefined);
   const isPlayableRaster: boolean = isRasterPreviewUrl(playableUrl);
+  // A video's file is the video whatever its URL looks like: prod video URLs
+  // have no extension, so only a URL that names an image rules it out.
   const isPlayableFile =
     Boolean(playableUrl) &&
-    !isPlayableRaster &&
-    !isPlaceholderPreviewUrl(playableUrl);
+    !isPlaceholderPreviewUrl(playableUrl) &&
+    (isVideo ? !hasImageFileExtension(playableUrl) : !isPlayableRaster);
   const videoSrc = isVideo && isPlayableFile ? playableUrl : undefined;
   // The model returns a generic Genfeed image as the poster of every video
   // without a stored thumbnail. That is no poster: show the real first frame

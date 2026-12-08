@@ -49,6 +49,13 @@ async function resolveStoredAudioReference(
   };
 }
 
+export interface StoredVideoReferenceOptions {
+  /** Longest reference the provider accepts; defaults to 10 seconds. */
+  maxSeconds?: number;
+  /** The provider reads the container from the URL path, so it needs an `.mp4` name. */
+  namedSource?: boolean;
+}
+
 export async function resolveStoredVideoReference(
   ingredients: Pick<IngredientsService, 'findOne'>,
   files: Pick<
@@ -61,8 +68,7 @@ export async function resolveStoredVideoReference(
   referenceId: string,
   organizationId: string,
   role: string,
-  /** The provider reads the container from the URL path, so it needs an `.mp4` name. */
-  namedSource = false,
+  options: StoredVideoReferenceOptions = {},
 ): Promise<{ duration: number; url: string }> {
   const ingredient = await ingredients.findOne(
     {
@@ -88,8 +94,9 @@ export async function resolveStoredVideoReference(
     Boolean(ingredient.s3Key),
     config.isAuthorizedMediaDeliveryEnabled,
     role,
+    options.maxSeconds,
   );
-  if (namedSource) {
+  if (options.namedSource) {
     return {
       duration,
       url: await presignNamedProviderVideoSource(files, {

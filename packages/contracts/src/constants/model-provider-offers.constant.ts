@@ -137,4 +137,28 @@ export const MODEL_PROVIDER_ASSOCIATIONS = [
     provider: 'fliq',
     endpoint: 'dola-seedream-5-5-261028',
   },
+  // HappyWan on fal: split by task (text-to-video, image-to-video with
+  // start/end frames, reference-to-video with reference images), reviewed
+  // against fal's live OpenAPI and Replicate's schema (2026-12-08). Both list
+  // $0.05 / $0.10 / $0.20 per second at 480p / 720p / 1080p with audio
+  // included, so whichever provider is cheaper or active wins and the other
+  // serves as automatic fallback.
+  {
+    modelKey: 'alibaba/happywan',
+    executionModelKey: 'fal/alibaba/happy-wan/text-to-video',
+    provider: 'fal',
+    endpoint: 'alibaba/happy-wan/text-to-video',
+  },
+  {
+    modelKey: 'alibaba/happywan',
+    executionModelKey: 'fal/alibaba/happy-wan/image-to-video',
+    provider: 'fal',
+    endpoint: 'alibaba/happy-wan/image-to-video',
+  },
+  {
+    modelKey: 'alibaba/happywan',
+    executionModelKey: 'fal/alibaba/happy-wan/reference-to-video',
+    provider: 'fal',
+    endpoint: 'alibaba/happy-wan/reference-to-video',
+  },
 ] as const;

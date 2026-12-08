@@ -3,6 +3,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
 import {
   getIngredientPreviewUrl,
+  hasImageFileExtension,
   isRasterPreviewUrl,
 } from './ingredient-preview.util';
 
@@ -32,7 +33,29 @@ describe('isRasterPreviewUrl', () => {
   });
 });
 
+describe('hasImageFileExtension', () => {
+  it('is true only for a URL that names an image file', () => {
+    expect(hasImageFileExtension('https://cdn.example/a.webp?v=1')).toBe(true);
+    expect(hasImageFileExtension('https://cdn.example/a.PNG')).toBe(true);
+    expect(hasImageFileExtension('https://cdn.example/clip.mp4')).toBe(false);
+    expect(
+      hasImageFileExtension('https://cdn.example/ingredients/videos/0a1b2c'),
+    ).toBe(false);
+    expect(hasImageFileExtension(undefined)).toBe(false);
+  });
+});
+
 describe('getIngredientPreviewUrl', () => {
+  it('never uses an extensionless video URL as the poster', () => {
+    expect(
+      getIngredientPreviewUrl(
+        video({
+          ingredientUrl: 'https://cdn.example/ingredients/videos/0a1b2c',
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
   it('uses the thumbnail for a video and never the mp4', () => {
     expect(
       getIngredientPreviewUrl(

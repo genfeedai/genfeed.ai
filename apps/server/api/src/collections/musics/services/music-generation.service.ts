@@ -675,19 +675,33 @@ export class MusicGenerationService {
     }
   }
 
-  private handleFailedGeneration(
+  private async handleFailedGeneration(
     user: User,
     brandId: string,
     ingredientId: string,
     websocketPath: string,
     error: string,
   ): Promise<void> {
-    return this.musicGenerationNotificationsService.handleFailedGeneration(
+    await this.releaseOutputCredits(user.organizationId, ingredientId);
+    await this.musicGenerationNotificationsService.handleFailedGeneration(
       user,
       brandId,
       ingredientId,
       websocketPath,
       error,
     );
+  }
+
+  private async releaseOutputCredits(
+    organizationId: string,
+    ingredientId: string,
+  ): Promise<void> {
+    try {
+      await this.generationBilling.releaseOutput(ingredientId, organizationId);
+    } catch (error: unknown) {
+      this.loggerService.error('Music credit release failed', error, {
+        ingredientId,
+      });
+    }
   }
 }

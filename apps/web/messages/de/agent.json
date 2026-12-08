@@ -523,7 +523,12 @@
     "useAnswer": "Diese Antwort verwenden",
     "submit": "Antworten senden",
     "failed": "Ihre Antwort wurde nicht gespeichert. Versuchen Sie es erneut.",
-    "answerPlaceholder": "Geben Sie Ihre eigene Antwort ein"
+    "answerPlaceholder": "Geben Sie Ihre eigene Antwort ein oder lassen Sie das Feld leer, um die ausgewählte Option zu verwenden",
+    "collapse": "Frage und Optionen ausblenden",
+    "expand": "Frage und Optionen anzeigen",
+    "dismiss": "Frage ohne Antwort schließen",
+    "previous": "Vorherige Frage",
+    "next": "Weiter"
   },
   "turboRunResultCard": {
     "noDraftPreview": "Für diesen Entwurf ist keine Vorschau verfügbar.",

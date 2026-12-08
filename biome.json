@@ -1,6 +1,6 @@
 {
   "root": true,
-  "$schema": "https://biomejs.dev/schemas/2.6.2/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": {
     "includes": [
       "**",
@@ -11,7 +11,6 @@
       "!**/build",
       "!**/out",
       "!**/coverage",
-      "!**/.plasmo",
       "!**/.plasmo",
       "!**/test-results",
       "!**/playwright/artifacts",
@@ -24,7 +23,6 @@
       "!**/.env.*",
       "!**/next-env.d.ts",
       "!packages/ui/web-tokens.css",
-      "!**/.agents",
       "!**/.agents",
       "!.agents",
       "!.worktrees",

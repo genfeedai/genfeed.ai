@@ -6,6 +6,7 @@ metadata:
   author: genfeedai
   version: 1.0.0
   short-description: "Generate optimized image and video prompts for AI generation"
+  cover: "https://cdn.genfeed.ai/assets/cards/skills/image-tools.webp"
   tags: prompt, image-generation, video-generation, ai, creative
   outputs: json, text
   triggers: "generate a prompt for; write me a prompt; create an image prompt; create a video prompt; optimize this prompt; improve this prompt; make a prompt for; prompt for generating"

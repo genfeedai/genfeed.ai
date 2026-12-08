@@ -2,9 +2,10 @@
 
 import ModelPricingDetails from '@app/(protected)/admin/automation/models/model-pricing-details';
 import { ButtonVariant } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { APP_ROUTES, modelSlugFromKey } from '@genfeedai/contracts/constants';
 import type {
   AdminModelDetail,
+  ModelPriceObservationPoint,
   UpdateModelProviderRouting,
 } from '@genfeedai/contracts/interfaces';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
@@ -322,6 +323,53 @@ export default function ModelDetailContent() {
       render: (provider) => usd(provider.vendorCostUsd),
     },
   ];
+  const priceHistoryRows = [...(model.priceHistory ?? [])].sort(
+    (left, right) => Date.parse(right.observedAt) - Date.parse(left.observedAt),
+  );
+  const priceHistoryColumns: TableColumn<ModelPriceObservationPoint>[] = [
+    {
+      header: t('priceHistoryDate'),
+      key: 'observedAt',
+      render: (row) => row.observedAt.slice(0, 10),
+    },
+    {
+      header: t('provider'),
+      key: 'provider',
+      render: (row) => row.provider,
+    },
+    {
+      header: t('priceHistoryEvent'),
+      key: 'eventType',
+      render: (row) =>
+        row.isPromotion && row.promoDiscountPct
+          ? `${row.eventType} (-${Math.round(row.promoDiscountPct)}%)`
+          : row.eventType,
+    },
+    {
+      header: t('priceHistoryRange'),
+      key: 'minUnitPriceUsd',
+      render: (row) => {
+        if (row.minUnitPriceUsd === null) return '-';
+        const unit = row.billingUnit ?? 'unit';
+        if (
+          row.maxUnitPriceUsd !== null &&
+          Math.abs(row.maxUnitPriceUsd - row.minUnitPriceUsd) > 1e-6
+        ) {
+          return `${usd(row.minUnitPriceUsd)} – ${usd(row.maxUnitPriceUsd)} / ${unit}`;
+        }
+        return `${usd(row.minUnitPriceUsd)} / ${unit}`;
+      },
+    },
+    {
+      header: t('priceHistoryStatus'),
+      key: 'isPromotion',
+      render: (row) => (
+        <Badge variant={row.isPromotion ? 'default' : 'secondary'}>
+          {row.isPromotion ? t('priceHistoryPromo') : t('priceHistoryVerified')}
+        </Badge>
+      ),
+    },
+  ];
   return (
     <main className="mx-auto w-full max-w-7xl space-y-8 p-6">
       <header className="space-y-3">
@@ -338,7 +386,17 @@ export default function ModelDetailContent() {
               {model.key} · {model.category}
             </p>
           </div>
-          <Badge>{model.isActive ? t('active') : t('inactive')}</Badge>
+          <div className="flex items-center gap-3">
+            <a
+              className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              href={`https://genfeed.ai/models/${modelSlugFromKey(model.key)}`}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {t('viewPublicPage')}
+            </a>
+            <Badge>{model.isActive ? t('active') : t('inactive')}</Badge>
+          </div>
         </div>
       </header>
       <section className="space-y-4" aria-labelledby="model-settings">
@@ -491,6 +549,24 @@ export default function ModelDetailContent() {
           getRowKey={(row) => row.key}
           items={pricingRows}
         />
+      </section>
+      <section className="space-y-4" aria-labelledby="model-price-history">
+        <h2 id="model-price-history" className="text-lg font-semibold">
+          {t('priceHistoryTitle')}
+        </h2>
+        <p className="text-sm text-muted-foreground">{t('priceHistoryHint')}</p>
+        {priceHistoryRows.length > 0 ? (
+          <Table<ModelPriceObservationPoint>
+            ariaLabel={t('priceHistoryTitle')}
+            columns={priceHistoryColumns}
+            getRowKey={(row) => row.id}
+            items={priceHistoryRows}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t('priceHistoryEmpty')}
+          </p>
+        )}
       </section>
       <section className="space-y-4" aria-labelledby="model-usage">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

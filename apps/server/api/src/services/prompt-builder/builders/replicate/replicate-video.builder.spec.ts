@@ -1038,6 +1038,91 @@ describe('ReplicateVideoBuilder', () => {
     });
   });
 
+  describe('buildPrompt - Alibaba HappyWan', () => {
+    const baseParams: PromptBuilderParams = {
+      height: 1080,
+      modelCategory: ModelCategory.VIDEO,
+      prompt: 'A neon-lit rainstorm over Tokyo',
+      width: 1920,
+    };
+    const image = (n: number) => `https://cdn.example.com/${n}.png`;
+
+    it('is a supported model', () => {
+      expect(builder.getSupportedModels()).toContain(
+        MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+      );
+    });
+
+    it('builds text-to-video with default 1080p resolution and clamps duration to 2-45s', () => {
+      const result = builder.buildPrompt(
+        MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+        {
+          ...baseParams,
+          duration: 45,
+          isAudioEnabled: true,
+        },
+        'A neon-lit rainstorm over Tokyo',
+      );
+
+      expect(result).toEqual({
+        aspect_ratio: '16:9',
+        duration: 45,
+        generate_audio: true,
+        prompt: 'A neon-lit rainstorm over Tokyo',
+        resolution: '1080p',
+      });
+      expect(
+        builder.buildPrompt(
+          MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+          { ...baseParams, duration: 1, resolution: '480p' },
+          'Short clip',
+        ),
+      ).toMatchObject({ duration: 2, resolution: '480p' });
+      expect(
+        builder.buildPrompt(
+          MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+          { ...baseParams, duration: 90, resolution: '720p' },
+          'Long clip',
+        ),
+      ).toMatchObject({ duration: 45, resolution: '720p' });
+    });
+
+    it('sends first and last frame images without reference_images', () => {
+      const result = builder.buildPrompt(
+        MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+        {
+          ...baseParams,
+          endFrame: image(2),
+          references: [image(1)],
+        },
+        'Smooth morph between keyframes',
+      );
+
+      expect(result).toMatchObject({
+        first_frame_image: image(1),
+        last_frame_image: image(2),
+      });
+      expect(result).not.toHaveProperty('reference_images');
+    });
+
+    it('routes multiple images to reference_images with task_type reference up to 50', () => {
+      const references = Array.from({ length: 55 }, (_, i) => image(i + 1));
+      const result = builder.buildPrompt(
+        MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+        { ...baseParams, references },
+        'Character sheet scenes',
+      ) as {
+        first_frame_image?: string;
+        reference_images?: string[];
+        task_type?: string;
+      };
+
+      expect(result.task_type).toBe('reference');
+      expect(result.reference_images).toHaveLength(50);
+      expect(result.first_frame_image).toBeUndefined();
+    });
+  });
+
   describe('buildPrompt - Kling V2.1', () => {
     it('should require reference image', () => {
       const params: PromptBuilderParams = {

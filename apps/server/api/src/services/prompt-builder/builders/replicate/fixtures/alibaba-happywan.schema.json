@@ -1,0 +1,124 @@
+{
+  "openapi": "3.0.2",
+  "info": {
+    "title": "Cog",
+    "version": "0.23.1"
+  },
+  "x-provider-evidence": {
+    "url": "https://replicate.com/alibaba/happywan",
+    "fetchedAt": "2026-12-08T08:50:00Z",
+    "observedVersion": "37e0925d2d69af893a0d2ef94392a74ee42d34a97d6fd2624af2de8f4d88d578",
+    "note": "Published component snapshot from Replicate alibaba/happywan."
+  },
+  "components": {
+    "schemas": {
+      "Input": {
+        "properties": {
+          "aspect_ratio": {
+            "default": "adaptive",
+            "description": "Aspect ratio of the generated video",
+            "enum": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
+            "title": "aspect_ratio",
+            "type": "string",
+            "x-order": 8
+          },
+          "duration": {
+            "default": 5,
+            "description": "Duration in seconds (2-45), or -1 to let the model choose",
+            "maximum": 45,
+            "minimum": -1,
+            "title": "Duration",
+            "type": "integer",
+            "x-order": 9
+          },
+          "first_frame_image": {
+            "description": "Image to use as the first frame. Cannot be combined with reference inputs.",
+            "format": "uri",
+            "nullable": true,
+            "title": "First Frame Image",
+            "type": "string",
+            "x-order": 1
+          },
+          "generate_audio": {
+            "default": true,
+            "description": "Generate audio for the video",
+            "title": "Generate Audio",
+            "type": "boolean",
+            "x-order": 10
+          },
+          "last_frame_image": {
+            "description": "Image to use as the last frame. Cannot be combined with reference inputs.",
+            "format": "uri",
+            "nullable": true,
+            "title": "Last Frame Image",
+            "type": "string",
+            "x-order": 2
+          },
+          "prompt": {
+            "default": "",
+            "description": "Text prompt. Refer to references as Image 1, Video 1, Audio 1, etc. Optional when media is provided.",
+            "title": "Prompt",
+            "type": "string",
+            "x-order": 0
+          },
+          "reference_audios": {
+            "default": [],
+            "description": "Reference audio (wav/mp3, up to 10, 2-45s each, 45s total)",
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "title": "Reference Audios",
+            "type": "array",
+            "x-order": 5
+          },
+          "reference_images": {
+            "default": [],
+            "description": "Reference images (up to 50)",
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "title": "Reference Images",
+            "type": "array",
+            "x-order": 3
+          },
+          "reference_videos": {
+            "default": [],
+            "description": "Reference videos (mp4/mov, up to 10, 2-45s each, 45s total)",
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "title": "Reference Videos",
+            "type": "array",
+            "x-order": 4
+          },
+          "resolution": {
+            "default": "1080p",
+            "description": "Output video resolution",
+            "enum": ["480p", "720p", "1080p"],
+            "title": "resolution",
+            "type": "string",
+            "x-order": 7
+          },
+          "task_type": {
+            "default": "auto",
+            "description": "Task for reference inputs. 'edit' and 'extend' need a reference video.",
+            "enum": ["auto", "reference", "edit", "extend"],
+            "title": "task_type",
+            "type": "string",
+            "x-order": 6
+          }
+        },
+        "title": "Input",
+        "type": "object"
+      },
+      "Output": {
+        "format": "uri",
+        "title": "Output",
+        "type": "string"
+      }
+    }
+  }
+}

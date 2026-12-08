@@ -869,12 +869,16 @@ export class AgentStreamPublisherService {
       commandId: `input-request:${data.inputRequestId}`,
       payload: {
         allowFreeText: data.allowFreeText,
+        ...(data.dismissible !== undefined
+          ? { dismissible: data.dismissible }
+          : {}),
         isMultiSelect: data.isMultiSelect,
         maxSelections: data.maxSelections,
         fieldId: data.fieldId,
         metadata: data.metadata,
         options: data.options,
         prompt: data.prompt,
+        ...(data.questions ? { questions: data.questions } : {}),
         recommendedOptionId: data.recommendedOptionId,
         requestId: data.inputRequestId,
         title: data.title,

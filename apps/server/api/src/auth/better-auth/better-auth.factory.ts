@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { isDisposableEmail } from '@api/auth/shared/signup-email-policy.util';
 import { type DashOptions, dash } from '@better-auth/infra';
@@ -27,14 +26,15 @@ import type {
 import { isPlatformSuperAdmin } from './better-auth-access.util';
 import { assertAccountSignInAllowed } from './better-auth-account-throttle.util';
 import {
+  buildBetterAuthEmailPasswordOptions,
+  generateHandle,
+} from './better-auth-email-password.util';
+import {
   assertImpersonationTargetHasWorkspace,
   isSuperAdminCaller,
 } from './better-auth-impersonation.util';
 import { betterAuthUserAdditionalFields } from './better-auth-user-fields';
 import { desktopSession } from './plugins/desktop-session.plugin';
-
-const NON_ALPHANUMERIC_RUNS_PATTERN = /[^a-z0-9]+/g;
-const EDGE_HYPHENS_PATTERN = /^-+|-+$/g;
 
 /**
  * Prefix + GC window for Better Auth rate-limit counters in Redis. Active keys
@@ -485,25 +485,6 @@ export function buildBetterAuthAdminOptions(): AdminOptions {
 }
 
 /**
- * Derive a unique, URL-safe `User.handle` for first-party sign-ups. The existing
- * `handle` column is required + unique and Better Auth does not populate it, so a
- * `user.create.before` hook fills it. The random suffix avoids collisions on the
- * unique index without a read-then-write race.
- */
-function generateHandle(input: {
-  email?: string | null;
-  name?: string | null;
-}): string {
-  const base =
-    (input.email?.split('@')[0] ?? input.name ?? 'user')
-      .toLowerCase()
-      .replace(NON_ALPHANUMERIC_RUNS_PATTERN, '-')
-      .replace(EDGE_HYPHENS_PATTERN, '')
-      .slice(0, 24) || 'user';
-  return `${base}-${randomUUID().slice(0, 8)}`;
-}
-
-/**
  * Build the first-time user hooks as a directly testable auth boundary.
  *
  * The before hook supplies the required Genfeed handle that Better Auth does
@@ -777,6 +758,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     sendMagicLink,
     sendResetPassword,
     sendVerificationEmail,
+    onExistingUserSignUp,
     onUserCreated,
     onEmailVerified,
     onSessionCreated,
@@ -822,18 +804,10 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     },
     // The email-verification policy is applied per request by the hook below;
     // these boot values only hold until the first request.
-    emailAndPassword: {
-      enabled: true,
-      requireEmailVerification: false,
-      revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ token, url, user }) => {
-        await sendResetPassword({
-          token,
-          url,
-          user: { email: user.email },
-        });
-      },
-    },
+    emailAndPassword: buildBetterAuthEmailPasswordOptions({
+      onExistingUserSignUp,
+      sendResetPassword,
+    }),
     emailVerification: {
       // Free signup credits wait for a verified mailbox; credit them the
       // moment the link is followed. Awaited so the grant lands before the

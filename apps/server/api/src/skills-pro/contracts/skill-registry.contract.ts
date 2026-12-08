@@ -39,10 +39,12 @@ export interface SkillsProStorefrontEntryDto {
   description: string;
   name: string;
   slug: string;
+  version: string;
 }
 
-/** Public marketing projection; intentionally smaller than the app registry. */
+/** Public marketing and CLI listing projection; omits private storage fields. */
 export interface SkillsProStorefrontCatalogDto {
   bundlePrice: number;
   skills: SkillsProStorefrontEntryDto[];
+  updatedAt: string;
 }

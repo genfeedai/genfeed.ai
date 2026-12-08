@@ -3,6 +3,7 @@
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import { isTikTokInboxDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
+import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Badge } from '@ui/primitives/badge';
 import DateText from '@ui/time/DateText';
@@ -36,6 +37,8 @@ export default function PostSidebarDestination({
   post,
   credential,
   isPublished,
+  channelOptions,
+  onSelectChannel,
 }: PostSidebarDestinationProps) {
   const translate = useTranslations('ui.postDetailInspector');
   const accountLinks = useAccountLinks(credential);
@@ -47,6 +50,15 @@ export default function PostSidebarDestination({
   const isTikTokProcessing =
     post.platform === CredentialPlatform.TIKTOK &&
     post.targetExecutionState === TargetExecutionState.PUBLISHING;
+
+  // A draft can sit with no channel; until one is chosen the header asks for it
+  // instead of naming an account the post does not have.
+  const isChannelPickable =
+    !isPublished &&
+    !credential &&
+    !post.credentialId &&
+    Boolean(onSelectChannel) &&
+    (channelOptions?.length ?? 0) > 0;
 
   const facts: DestinationFact[] = [];
 
@@ -84,20 +96,47 @@ export default function PostSidebarDestination({
       data-testid="post-destination"
     >
       <div className="flex items-center justify-between gap-3">
-        <ConnectedAccount
-          account={
-            credential
-              ? {
-                  ...toConnectedAccount(credential),
-                  platform: post.platform ?? credential.platform,
+        {isChannelPickable && onSelectChannel ? (
+          <div
+            className="flex min-w-0 flex-col gap-1"
+            data-testid="post-channel-picker"
+          >
+            <span className="text-xs text-muted-foreground">
+              {translate('channelPickerLabel')}
+            </span>
+            <AccountPicker
+              ariaLabel={translate('channelPickerAriaLabel')}
+              className="-m-1"
+              items={(channelOptions ?? []).map((option) => ({
+                ...toConnectedAccount(option),
+                id: option.id,
+              }))}
+              onValueChange={(id) => {
+                if (id) {
+                  void onSelectChannel(id);
                 }
-              : { name: platformLabel, platform: post.platform ?? '' }
-          }
-          handleHref={accountLinks.handleHref}
-          layout="stacked"
-          nameHref={accountLinks.nameHref}
-          size="lg"
-        />
+              }}
+              size="md"
+              type="single"
+              value={undefined}
+            />
+          </div>
+        ) : (
+          <ConnectedAccount
+            account={
+              credential
+                ? {
+                    ...toConnectedAccount(credential),
+                    platform: post.platform ?? credential.platform,
+                  }
+                : { name: platformLabel, platform: post.platform ?? '' }
+            }
+            handleHref={accountLinks.handleHref}
+            layout="stacked"
+            nameHref={accountLinks.nameHref}
+            size="lg"
+          />
+        )}
 
         <div className="flex shrink-0 items-center gap-2">
           {isTikTokInboxDelivered(post) ? (

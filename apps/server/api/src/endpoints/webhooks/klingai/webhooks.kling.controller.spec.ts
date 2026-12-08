@@ -113,6 +113,21 @@ describe('KlingWebhookController', () => {
     expect(mediaWrites).toEqual([]);
   });
 
+  it('serializes a non-string task_error payload as a string message', async () => {
+    await controller.handleCallback(tokenRequest(WEBHOOK_SECRET), {
+      task_error: { code: 'RATE_LIMITED', detail: 'try later' },
+      task_id: '124',
+      task_status: 'failed',
+    });
+
+    expect(failures).toEqual([
+      {
+        externalId: '124',
+        message: JSON.stringify({ code: 'RATE_LIMITED', detail: 'try later' }),
+      },
+    ]);
+  });
+
   it('hands a callback with custom_id to the metadata handler', async () => {
     const body = {
       custom_id: 'custom_123',

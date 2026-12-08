@@ -241,6 +241,8 @@ import { RateLimitClientService } from './services/rate-limit-client.service';
                 (await platformSettings.getFeatureSettings())
                   .isEmailVerificationRequired,
             }),
+          onExistingUserSignUp: (params) =>
+            mailer.sendExistingAccountNotice(params),
           sendMagicLink: (params) => mailer.sendMagicLink(params),
           sendResetPassword: (params) => mailer.sendResetPassword(params),
           sendVerificationEmail: (params) =>

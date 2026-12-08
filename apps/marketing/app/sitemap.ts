@@ -8,6 +8,7 @@ import { helpArticleSlugs } from '@data/help-articles.data';
 import { getAllIntegrationSlugs } from '@data/integrations.data';
 import { launchArticleSlugs } from '@data/launch-articles.data';
 import { MCP_CHANNEL_SLUGS } from '@data/mcp-channels.data';
+import { modelDetailHref } from '@data/model-credits';
 import { getAllPresetSlugs, hasPresetPages } from '@data/presets.data';
 import { getAllProductSlugs } from '@data/products.data';
 import { getPublishedReleases } from '@data/releases.data';
@@ -20,6 +21,7 @@ import {
   GENFEED_BRAND_HANDLE,
 } from '@genfeedai/contracts/constants';
 import { releasePath } from '@public/changelog/release-notes';
+import { getPublicModels } from '@public/models/models-loader';
 import { PublicService } from '@services/external/public.service';
 import { withLanguageVersions } from '@website-src/i18n/marketing-locales';
 import type { MetadataRoute } from 'next';
@@ -546,8 +548,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // The list page stays listed when the releases source is unavailable.
   }
 
+  // Each public model has its own pricing & provider comparison page under /models/[slug].
+  let modelRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const models = await getPublicModels();
+    modelRoutes = (models ?? []).map((model) => ({
+      changeFrequency: 'daily' as const,
+      priority: 0.8,
+      url: `${SITE_URL}${modelDetailHref(model.key)}`,
+    }));
+  } catch {
+    // The catalog list page stays listed when the public models API is unavailable.
+  }
+
   const allRoutes = [
     ...staticRoutes,
+    ...modelRoutes,
     ...agentClientRoutes,
     ...agentClientChannelRoutes,
     ...mcpChannelRoutes,

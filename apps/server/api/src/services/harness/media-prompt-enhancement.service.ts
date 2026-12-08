@@ -12,6 +12,8 @@ import {
   PromptEnhancementResponseError,
   PromptEnhancementService,
 } from '@api/services/prompt-enhancement/prompt-enhancement.service';
+import type { StructuredMediaLockedSlots } from '@api/services/prompt-enhancement/structured-media-prompt-output.util';
+import type { StructuredPromptSlotProvenance } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
 import type {
   BrandIdentitySnapshotV1,
   GenerationBrandMode,
@@ -23,6 +25,7 @@ import {
   buildMediaEnhancerBrief,
   buildMediaPromptFromHarness,
   type ContentHarnessBrief,
+  normalizeCanonicalStructuredPrompt,
   selectMediaKnowledgeSources,
 } from '@genfeedai/harness';
 import { resolveMediaSubjectLock } from '@genfeedai/helpers/brand/brand-offering.helper';
@@ -50,6 +53,10 @@ export interface MediaPromptEnhancementInput {
   contentType: 'image' | 'video';
   /** The user's explicit Studio picks, bound into the enhanced prompt. */
   creativeDirection?: MediaCreativeDirection;
+  /** Explicit user structured slots locked server-side during enhancement and preserved in raw mode. */
+  lockedSlots?: StructuredMediaLockedSlots;
+  /** Video only: whether the target model generates audio. */
+  hasAudio?: boolean;
   model?: string;
   harness?: boolean;
   /**
@@ -139,6 +146,24 @@ function hasKnowledgeSelection(
   );
 }
 
+function buildLockedUserReceiptFields(
+  contentType: 'image' | 'video',
+  lockedSlots: StructuredMediaLockedSlots | undefined,
+): Pick<GenerationHarnessReceipt, 'slotProvenance' | 'structuredPrompt'> {
+  if (!lockedSlots) return {};
+  const normalized = normalizeCanonicalStructuredPrompt({
+    ...lockedSlots,
+    assetType: contentType,
+  });
+  const slotKeys = Object.keys(normalized).filter((key) => key !== 'assetType');
+  if (slotKeys.length === 0) return {};
+  const slotProvenance: StructuredPromptSlotProvenance = {};
+  for (const key of slotKeys) {
+    slotProvenance[key] = 'user';
+  }
+  return { slotProvenance, structuredPrompt: normalized };
+}
+
 @Traced()
 @Injectable()
 export class MediaPromptEnhancementService {
@@ -178,9 +203,14 @@ export class MediaPromptEnhancementService {
       (knowledgeSelection && !preferences.isEnabled)
         ? 'request'
         : preferences.source;
+    const lockedReceiptFields = buildLockedUserReceiptFields(
+      input.contentType,
+      input.lockedSlots,
+    );
     const receipt: GenerationHarnessReceipt = {
       originalPrompt: input.prompt,
       enhancedPrompt: input.prompt,
+      ...lockedReceiptFields,
       brandId: input.brandId,
       brandMode: 'raw',
       ...(input.promptAuthor ? { promptAuthor: input.promptAuthor } : {}),
@@ -225,21 +255,25 @@ export class MediaPromptEnhancementService {
         brief,
         snapshot.generationRules.video,
       );
-      const { result, negativePrompt } = await this.promptEnhancement.enhance({
-        actorUserId: input.actorUserId,
-        organizationId: input.organizationId,
-        brandId: input.brandId,
-        userPrompt: input.prompt.trim(),
-        subjectRule: subjectLock,
-        ...(enhancerBrief ? { brandBrief: enhancerBrief } : {}),
-        ...(input.creativeDirection
-          ? { creativeDirection: input.creativeDirection }
-          : {}),
-        promptId: input.promptId,
-        ...(requestedSkillSlugs ? { requestedSkillSlugs } : {}),
-        model: input.model,
-        contentType: input.contentType,
-      });
+      const { result, negativePrompt, structuredPrompt, slotProvenance } =
+        await this.promptEnhancement.enhance({
+          actorUserId: input.actorUserId,
+          organizationId: input.organizationId,
+          brandId: input.brandId,
+          userPrompt: input.prompt.trim(),
+          subjectRule: subjectLock,
+          ...(enhancerBrief ? { brandBrief: enhancerBrief } : {}),
+          ...(input.creativeDirection
+            ? { creativeDirection: input.creativeDirection }
+            : {}),
+          ...(input.lockedSlots ? { lockedSlots: input.lockedSlots } : {}),
+          ...(input.hasAudio !== undefined ? { hasAudio: input.hasAudio } : {}),
+          structuredOutput: true,
+          promptId: input.promptId,
+          ...(requestedSkillSlugs ? { requestedSkillSlugs } : {}),
+          model: input.model,
+          contentType: input.contentType,
+        });
       stage = 'response';
       const enhancedPrompt = buildMediaPromptFromHarness(result, brief, {
         subjectLock,
@@ -252,6 +286,8 @@ export class MediaPromptEnhancementService {
       return {
         ...receipt,
         enhancedPrompt,
+        ...(structuredPrompt ? { structuredPrompt } : {}),
+        ...(slotProvenance ? { slotProvenance } : {}),
         ...(negativePrompt ? { negativePrompt } : {}),
         ...(enhancerBrief ? { enhancerBrief } : {}),
         brandMode: mode,
@@ -271,30 +307,34 @@ export class MediaPromptEnhancementService {
       )
         throw error;
       if (error instanceof PromptEnhancementResponseError) stage = 'response';
-      const failure = {
-        contentType: input.contentType === 'video' ? 'video' : 'image',
-        model: await this.promptEnhancement
-          .resolveModel()
-          .catch(() => 'unresolved'),
-        stage,
-        ...describeEnhancementError(error),
-        // Which integrity check failed (a reason code and a schema path, never
-        // brand content), so the next failure of this kind is diagnosable.
-        ...(error instanceof BrandIdentityIntegrityError
-          ? {
-              integrityDetail: error.detail,
-              integrityReason: error.reason,
-            }
-          : {}),
-      };
-      const message =
-        'Media prompt brand enhancement failed; generating with the original prompt';
-      // A provider failure means the configured text model is unreachable:
-      // an operator configuration problem, not a per-request hiccup.
-      if (stage === 'provider') this.logger.error(message, undefined, failure);
-      else this.logger.warn(message, failure);
+      await this.logEnhancementFailure(input, stage, error);
       return { ...receipt, isEnhancementFailed: true };
     }
+  }
+
+  private async logEnhancementFailure(
+    input: MediaPromptEnhancementInput,
+    stage: MediaPromptEnhancementStage,
+    error: unknown,
+  ): Promise<void> {
+    const failure = {
+      contentType: input.contentType === 'video' ? 'video' : 'image',
+      model: await this.promptEnhancement
+        .resolveModel()
+        .catch(() => 'unresolved'),
+      stage,
+      ...describeEnhancementError(error),
+      ...(error instanceof BrandIdentityIntegrityError
+        ? {
+            integrityDetail: error.detail,
+            integrityReason: error.reason,
+          }
+        : {}),
+    };
+    const message =
+      'Media prompt brand enhancement failed; generating with the original prompt';
+    if (stage === 'provider') this.logger.error(message, undefined, failure);
+    else this.logger.warn(message, failure);
   }
 
   /**

@@ -1,4 +1,5 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type {
   GoogleSearchConsoleSearchAnalyticsResponse,
@@ -166,9 +167,18 @@ export class GoogleSearchConsoleService {
       });
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
-      await this.credentialsService.patch(credential.id, {
-        isConnected: false,
+      const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
+        brandId,
+        credentialId: credential.id,
+        organizationId,
+        platform: CredentialPlatform.GOOGLE_SEARCH_CONSOLE,
+        store: this.credentialsService,
+        usedAccessToken: credential.accessToken,
+        usedRefreshToken: credential.refreshToken,
       });
+      if (refreshed) {
+        return refreshed;
+      }
       throw error;
     }
   }

@@ -34,7 +34,7 @@ function options(
     argv,
     createDispatcher: async () => createStubDispatcher(),
     dispatcherKind: 'stub',
-    fixturePath: 'scripts/content-eval/media/tasks/bench-851b7c8',
+    fixturePath: 'scripts/content-eval/media/tasks/bench-45dfc2b',
     judgeRegistryKeys: JUDGES,
     maxCredits: 500,
     models: [

@@ -24,6 +24,10 @@ export default defineConfig({
       swcrc: false,
       jsc: {
         parser: { decorators: true, syntax: 'typescript' },
+        // The server build targets es2022, where class fields initialise
+        // before constructor parameter properties; mirror it so a field that
+        // reads one fails here, not only in production.
+        target: 'es2022',
         transform: { decoratorMetadata: true, legacyDecorator: true },
       },
       module: { type: 'es6' },

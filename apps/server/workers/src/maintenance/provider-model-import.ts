@@ -44,6 +44,7 @@ const replicateCandidates: readonly [string, ModelCategory][] = [
     ModelCategory.VIDEO,
   ]),
   ['alibaba/wan-3', ModelCategory.VIDEO],
+  ['alibaba/happywan', ModelCategory.VIDEO],
   ['alibaba/qwen-image-3', ModelCategory.IMAGE],
   ['alibaba/qwen-image-3-pro', ModelCategory.IMAGE],
   ['xai/grok-imagine-image-2', ModelCategory.IMAGE],
@@ -77,6 +78,11 @@ const falFamilies: readonly [string, ModelCategory, readonly string[]][] = [
   ]),
   [
     'alibaba/wan-3.0',
+    ModelCategory.VIDEO,
+    ['text-to-video', 'image-to-video', 'reference-to-video'],
+  ],
+  [
+    'alibaba/happy-wan',
     ModelCategory.VIDEO,
     ['text-to-video', 'image-to-video', 'reference-to-video'],
   ],
