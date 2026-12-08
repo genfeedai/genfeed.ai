@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { buildSecurityHeaders } from './content-security-policy';
 
 function buildContentSecurityPolicy(
-  options: { connectOrigins?: readonly (string | undefined)[] } = {},
+  options: {
+    connectOrigins?: readonly (string | undefined)[];
+    mediaOrigins?: readonly (string | undefined)[];
+  } = {},
 ): string {
   const policy = buildSecurityHeaders({ ...options, isProduction: true }).find(
-    (header) => header.key === 'Content-Security-Policy-Report-Only',
+    (header) => header.key === 'Content-Security-Policy',
   );
   return policy?.value ?? '';
 }
@@ -87,6 +90,18 @@ describe('buildContentSecurityPolicy', () => {
     );
   });
 
+  it('lets a self-hosted install load media from its own files host', () => {
+    const policy = buildContentSecurityPolicy({
+      mediaOrigins: ['http://localhost:3012/local', undefined, 'not a url'],
+    });
+
+    expect(directive(policy, 'img-src')).toContain('http://localhost:3012');
+    expect(directive(policy, 'media-src')).toContain('http://localhost:3012');
+    expect(directive(buildContentSecurityPolicy(), 'img-src')).not.toContain(
+      'http://localhost:3012',
+    );
+  });
+
   it('reports violations to the same-origin report route', () => {
     expect(directive(buildContentSecurityPolicy(), 'report-uri')).toEqual([
       '/api/csp-report',
@@ -95,22 +110,22 @@ describe('buildContentSecurityPolicy', () => {
 });
 
 describe('buildSecurityHeaders', () => {
-  it('ships the policy report-only in production', () => {
+  it('enforces the policy in production', () => {
     const headers = buildSecurityHeaders({ isProduction: true });
 
     expect(headers.map((header) => header.key)).toEqual([
       'X-Content-Type-Options',
       'Referrer-Policy',
       'Permissions-Policy',
-      'Content-Security-Policy-Report-Only',
+      'Content-Security-Policy',
     ]);
   });
 
-  it('never enforces the policy', () => {
+  it('no longer ships a report-only policy', () => {
     const headers = buildSecurityHeaders({ isProduction: true });
 
     expect(headers.map((header) => header.key)).not.toContain(
-      'Content-Security-Policy',
+      'Content-Security-Policy-Report-Only',
     );
   });
 
