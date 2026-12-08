@@ -339,7 +339,6 @@ export class VideoGenerationPreparationService {
     const promptData = await this.createGenerationPrompt(
       resolved,
       promptText,
-      generationHarness.enhancedPrompt,
       generationHarness,
     );
     const { metadataData, ingredientData } =
@@ -477,8 +476,7 @@ export class VideoGenerationPreparationService {
   private createGenerationPrompt(
     resolved: ResolvedVideoGenerationRequest,
     promptText: string,
-    sentPrompt: string,
-    generationHarness?: GenerationHarnessReceipt,
+    generationHarness: GenerationHarnessReceipt,
   ) {
     const { createVideoDto, user } = resolved;
     return this.promptsService.create(
@@ -491,10 +489,10 @@ export class VideoGenerationPreparationService {
         userId: user.userId ?? user.id,
         ...promptSlotColumns(createVideoDto),
         ...canonicalPromptSlotColumns(
-          generationHarness?.structuredPrompt,
-          generationHarness?.slotProvenance,
+          generationHarness.structuredPrompt,
+          generationHarness.slotProvenance,
         ),
-        ...promptRenderRecord(sentPrompt),
+        ...promptRenderRecord(generationHarness.enhancedPrompt),
       }),
     );
   }

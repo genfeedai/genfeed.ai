@@ -15,8 +15,9 @@ import {
   throwImageGatewayTimeoutIfPending,
 } from '@api/collections/images/services/image-generation-completion.util';
 import {
-  buildImageBriefDirection,
+  buildImageBriefRunInput,
   buildImageDirection,
+  resolveRawImageDispatchPrompt,
 } from '@api/collections/images/services/image-generation-direction.util';
 import {
   type ImageGenerationPersistenceParams,
@@ -70,7 +71,6 @@ import {
   buildGenerationBriefExemptionSource,
   type GenerationBriefPersistedEvidence,
 } from '@genfeedai/contracts/api-types/contracts/generation-brief-compiler.contract';
-import { QWEN_IMAGE_MODEL_KEY } from '@genfeedai/contracts/api-types/contracts/generation-capability-profile.contract';
 import {
   isFlux3ImageModel,
   isImageEditModel,
@@ -80,7 +80,6 @@ import type {
   GenerationHarnessReceipt,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
-import { renderModelWirePrompt } from '@genfeedai/harness';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -516,8 +515,7 @@ export class ImageGenerationService {
     model: string,
     promptOriginalText: string,
   ) {
-    const imageDirection = buildImageDirection(createImageDto);
-    const hasLockedSlots = Object.keys(imageDirection.lockedSlots).length > 0;
+    const { enhancer, lockedSlots } = buildImageDirection(createImageDto);
     const generationHarness = await this.enhancementService.enhance({
       actorUserId: user.userId ?? user.id,
       isApiKey: user.isApiKey,
@@ -527,10 +525,8 @@ export class ImageGenerationService {
       brandId,
       prompt: promptOriginalText,
       contentType: 'image',
-      ...(imageDirection.enhancer.lines.length > 0
-        ? { creativeDirection: imageDirection.enhancer }
-        : {}),
-      ...(hasLockedSlots ? { lockedSlots: imageDirection.lockedSlots } : {}),
+      ...(enhancer.lines.length > 0 ? { creativeDirection: enhancer } : {}),
+      ...(Object.keys(lockedSlots).length > 0 ? { lockedSlots } : {}),
       model,
       harness: createImageDto.harness,
       ...(createImageDto.brandMode
@@ -781,75 +777,24 @@ export class ImageGenerationService {
     evidence: GenerationBriefPersistedEvidence;
     generationSource: string;
   }> {
-    const avoid = [
-      ...(params.createImageDto.blacklist ?? []),
-      ...(params.createImageDto.negativePrompt
-        ? [params.createImageDto.negativePrompt]
-        : []),
-      ...(params.generationHarness.negativePrompt &&
-      params.model === QWEN_IMAGE_MODEL_KEY
-        ? [params.generationHarness.negativePrompt]
-        : []),
-    ];
-
-    const isStructuredApplied =
-      params.generationHarness.status === 'applied' &&
-      Boolean(params.generationHarness.structuredPrompt);
-
-    const direction = isStructuredApplied
-      ? { composition: '' }
-      : buildImageBriefDirection(
-          {
-            ...params.createImageDto,
-            style: params.style || params.createImageDto.style,
-          },
-          params.generationHarness.enhancedPrompt,
-        );
-
     try {
-      const compiled = runImageGenerationBrief({
-        avoid,
-        brandingMode: params.createImageDto.brandingMode,
-        composition: direction.composition,
-        fidelityMode: params.createImageDto.fidelityMode,
-        height: params.height,
-        isBrandingEnabled: params.createImageDto.isBrandingEnabled,
-        lighting: isStructuredApplied
-          ? undefined
-          : params.createImageDto.lighting,
-        model: params.model,
-        objective: params.generationHarness.enhancedPrompt,
-        quality: params.createImageDto.quality,
-        referenceIds: params.referenceIds,
-        references: params.runReferences,
-        scene: isStructuredApplied ? undefined : params.createImageDto.scene,
-        seed: params.createImageDto.seed,
-        subjects: direction.subjects,
-        surface: 'studio',
-        visualDirection: direction.visualDirection,
-        width: params.width,
-      });
+      const compiled = runImageGenerationBrief(buildImageBriefRunInput(params));
       if (params.generationHarness.status === 'skipped') {
         if (compiled.dispatch) {
-          compiled.dispatch.prompt = params.generationHarness.structuredPrompt
-            ? renderModelWirePrompt(params.generationHarness.structuredPrompt, {
-                lead: params.generationHarness.originalPrompt,
-                supportsNegativePrompt: false,
-              }).prompt
-            : params.generationHarness.originalPrompt;
+          compiled.dispatch.prompt = resolveRawImageDispatchPrompt(
+            params.generationHarness,
+          );
         }
         compiled.evidence = rawPromptBriefEvidence(compiled.evidence);
         compiled.generationSource = buildGenerationBriefExemptionSource(
           'raw_prompt_requested',
         );
       }
-
       compiled.dispatch = await this.admissionService.resolveDispatchReferences(
         compiled,
         params.organizationId,
         params.grantedAvatarOwners,
       );
-
       return compiled;
     } catch (error: unknown) {
       if (error instanceof GenerationBriefCompileError) {

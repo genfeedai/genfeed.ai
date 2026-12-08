@@ -307,30 +307,34 @@ export class MediaPromptEnhancementService {
       )
         throw error;
       if (error instanceof PromptEnhancementResponseError) stage = 'response';
-      const failure = {
-        contentType: input.contentType === 'video' ? 'video' : 'image',
-        model: await this.promptEnhancement
-          .resolveModel()
-          .catch(() => 'unresolved'),
-        stage,
-        ...describeEnhancementError(error),
-        // Which integrity check failed (a reason code and a schema path, never
-        // brand content), so the next failure of this kind is diagnosable.
-        ...(error instanceof BrandIdentityIntegrityError
-          ? {
-              integrityDetail: error.detail,
-              integrityReason: error.reason,
-            }
-          : {}),
-      };
-      const message =
-        'Media prompt brand enhancement failed; generating with the original prompt';
-      // A provider failure means the configured text model is unreachable:
-      // an operator configuration problem, not a per-request hiccup.
-      if (stage === 'provider') this.logger.error(message, undefined, failure);
-      else this.logger.warn(message, failure);
+      await this.logEnhancementFailure(input, stage, error);
       return { ...receipt, isEnhancementFailed: true };
     }
+  }
+
+  private async logEnhancementFailure(
+    input: MediaPromptEnhancementInput,
+    stage: MediaPromptEnhancementStage,
+    error: unknown,
+  ): Promise<void> {
+    const failure = {
+      contentType: input.contentType === 'video' ? 'video' : 'image',
+      model: await this.promptEnhancement
+        .resolveModel()
+        .catch(() => 'unresolved'),
+      stage,
+      ...describeEnhancementError(error),
+      ...(error instanceof BrandIdentityIntegrityError
+        ? {
+            integrityDetail: error.detail,
+            integrityReason: error.reason,
+          }
+        : {}),
+    };
+    const message =
+      'Media prompt brand enhancement failed; generating with the original prompt';
+    if (stage === 'provider') this.logger.error(message, undefined, failure);
+    else this.logger.warn(message, failure);
   }
 
   /**

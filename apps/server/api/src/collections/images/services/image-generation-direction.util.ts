@@ -1,9 +1,14 @@
+import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import { omitMentionedText } from '@api/services/generation-brief/omit-mentioned-text.util';
 import type { MediaCreativeDirection } from '@api/services/prompt-enhancement/media-prompt-output.util';
+import type { ImageGenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
+import { QWEN_IMAGE_MODEL_KEY } from '@genfeedai/contracts/api-types/contracts/generation-capability-profile.contract';
 import type { ImageStructuredPrompt } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
+import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import {
   humanizePromptToken,
   normalizeCanonicalStructuredPrompt,
+  renderModelWirePrompt,
 } from '@genfeedai/harness';
 
 /** The Studio picks that steer a still, as the request carries them. */
@@ -114,5 +119,77 @@ export function buildImageBriefDirection(
     composition,
     ...(subject ? { subjects: [subject] } : {}),
     ...(visualDirection ? { visualDirection } : {}),
+  };
+}
+
+/**
+ * Raw-mode (`harness: false`) prompt for images: preserves explicit user
+ * structured picks cleanly while returning `originalPrompt` unchanged when no
+ * picks were supplied.
+ */
+export function resolveRawImageDispatchPrompt(
+  generationHarness: GenerationHarnessReceipt,
+): string {
+  return generationHarness.structuredPrompt
+    ? renderModelWirePrompt(generationHarness.structuredPrompt, {
+        lead: generationHarness.originalPrompt,
+        supportsNegativePrompt: false,
+      }).prompt
+    : generationHarness.originalPrompt;
+}
+
+/** Assemble the canonical brief-compiler input for an image generation request. */
+export function buildImageBriefRunInput(params: {
+  createImageDto: CreateImageDto;
+  generationHarness: GenerationHarnessReceipt;
+  height: number;
+  model: string;
+  referenceIds: string[];
+  runReferences?: readonly ImageGenerationBriefReference[];
+  style?: string;
+  width: number;
+}) {
+  const avoid = [
+    ...(params.createImageDto.blacklist ?? []),
+    ...(params.createImageDto.negativePrompt
+      ? [params.createImageDto.negativePrompt]
+      : []),
+    ...(params.generationHarness.negativePrompt &&
+    params.model === QWEN_IMAGE_MODEL_KEY
+      ? [params.generationHarness.negativePrompt]
+      : []),
+  ];
+  const isStructuredApplied =
+    params.generationHarness.status === 'applied' &&
+    Boolean(params.generationHarness.structuredPrompt);
+  const direction = isStructuredApplied
+    ? { composition: '' }
+    : buildImageBriefDirection(
+        {
+          ...params.createImageDto,
+          style: params.style || params.createImageDto.style,
+        },
+        params.generationHarness.enhancedPrompt,
+      );
+
+  return {
+    avoid,
+    brandingMode: params.createImageDto.brandingMode,
+    composition: direction.composition,
+    fidelityMode: params.createImageDto.fidelityMode,
+    height: params.height,
+    isBrandingEnabled: params.createImageDto.isBrandingEnabled,
+    lighting: isStructuredApplied ? undefined : params.createImageDto.lighting,
+    model: params.model,
+    objective: params.generationHarness.enhancedPrompt,
+    quality: params.createImageDto.quality,
+    referenceIds: params.referenceIds,
+    references: params.runReferences,
+    scene: isStructuredApplied ? undefined : params.createImageDto.scene,
+    seed: params.createImageDto.seed,
+    subjects: direction.subjects,
+    surface: 'studio' as const,
+    visualDirection: direction.visualDirection,
+    width: params.width,
   };
 }

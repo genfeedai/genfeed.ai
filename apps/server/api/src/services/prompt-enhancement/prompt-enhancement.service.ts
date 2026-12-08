@@ -184,21 +184,11 @@ export class PromptEnhancementService {
     const isStructuredMedia = Boolean(
       input.contentType && input.structuredOutput === true,
     );
-    const systemContent = input.contentType
-      ? [
-          guidance,
-          isStructuredMedia
-            ? resolveStructuredMediaPromptContract(input.contentType)
-            : resolveMediaPromptOutputContract(input.contentType),
-          input.subjectRule?.trim()
-            ? `Subject rule (applies to what is depicted, never to be quoted):\n${input.subjectRule.trim()}`
-            : '',
-          input.brandBrief?.trim() ?? '',
-          formatCreativeDirection(input.creativeDirection),
-        ]
-          .filter(Boolean)
-          .join('\n\n')
-      : guidance;
+    const systemContent = this.buildSystemContent(
+      guidance,
+      input,
+      isStructuredMedia,
+    );
     if (this.skills?.recordPromptEvidence) {
       void Promise.resolve(
         this.skills.recordPromptEvidence({
@@ -249,6 +239,40 @@ export class PromptEnhancementService {
       isByok: Boolean(options?.byokApiKey),
       ...(sectionReceipts.length > 0 ? { skillSections: sectionReceipts } : {}),
     };
+    return this.parseEnhancementOutput(result, input, isStructuredMedia, usage);
+  }
+
+  private buildSystemContent(
+    guidance: string,
+    input: PromptEnhancementInput,
+    isStructuredMedia: boolean,
+  ): string {
+    if (!input.contentType) return guidance;
+    return [
+      guidance,
+      isStructuredMedia
+        ? resolveStructuredMediaPromptContract(input.contentType)
+        : resolveMediaPromptOutputContract(input.contentType),
+      input.subjectRule?.trim()
+        ? `Subject rule (applies to what is depicted, never to be quoted):\n${input.subjectRule.trim()}`
+        : '',
+      input.brandBrief?.trim() ?? '',
+      formatCreativeDirection(input.creativeDirection),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+
+  private parseEnhancementOutput(
+    result: string,
+    input: PromptEnhancementInput,
+    isStructuredMedia: boolean,
+    usage: {
+      tokensUsed: number;
+      isByok: boolean;
+      skillSections?: SkillSectionReceipt[];
+    },
+  ): PromptEnhancementResult {
     if (!input.contentType) return { result, ...usage };
     if (isStructuredMedia) {
       const structured = parseStructuredMediaPromptResponse(
