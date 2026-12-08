@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
@@ -288,11 +289,21 @@ test.describe('Post Detail — attached media', () => {
   const post = testPosts[0];
   const videoId = 'ingredient-video-001';
   const videoUrl = 'https://cdn.genfeed.ai/ingredients/videos/e2e-video.mp4';
+  const videoFixture = path.join(
+    process.cwd(),
+    'playwright/e2e/fixtures/media/studio-clip.mp4',
+  );
 
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
       plan: 'pro',
+    });
+
+    // The CDN answers 403 for a key it does not hold. A video that fails to
+    // load is replaced by the placeholder, so the file has to be served.
+    await authenticatedPage.route(videoUrl, async (route) => {
+      await route.fulfill({ contentType: 'video/mp4', path: videoFixture });
     });
 
     // The post carries one video through the `ingredients` relationship, with
