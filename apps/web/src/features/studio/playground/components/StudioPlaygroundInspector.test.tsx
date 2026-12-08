@@ -137,8 +137,16 @@ vi.mock('@services/ingredients/images.service', () => ({
   ImagesService: { getInstance: () => mocks.categoryService },
 }));
 
+vi.mock('@services/ingredients/musics.service', () => ({
+  MusicsService: { getInstance: () => mocks.categoryService },
+}));
+
 vi.mock('@services/ingredients/videos.service', () => ({
   VideosService: { getInstance: () => mocks.categoryService },
+}));
+
+vi.mock('@services/ingredients/voices.service', () => ({
+  VoicesService: { getInstance: () => mocks.categoryService },
 }));
 
 vi.mock('@services/core/logger.service', () => ({
@@ -1634,6 +1642,129 @@ describe('StudioPlaygroundInspector', () => {
           'Could not load the submitted prompt. Reopen this asset to retry.',
         ),
       ).toBeNull();
+    });
+  });
+
+  describe('structured prompt receipt and diff', () => {
+    it('renders structured prompt blocks, compares against parentJob, and triggers onVary from Edit slots', async () => {
+      const user = userEvent.setup();
+      const onVary = vi.fn();
+      mocks.findOne.mockResolvedValue({
+        brandId: 'brand-1',
+        generationHarness: {
+          appliedPacks: [],
+          brandId: 'brand-1',
+          brandMode: 'approved_brand',
+          enhancedPrompt:
+            'Founder at oak desk. Golden hour side sunlight. Close-up.',
+          originalPrompt: 'A founder at a desk',
+          slotProvenance: {
+            camera: 'user',
+            lighting: 'enhanced',
+            subject: 'enhanced',
+          },
+          source: 'brand',
+          status: 'applied',
+          structuredPrompt: {
+            assetType: 'image',
+            camera: 'Close-up',
+            intent: 'Founder launch portrait',
+            lighting: 'Golden hour side sunlight',
+            subject: 'Founder at oak desk',
+          },
+        },
+        id: 'ing-1',
+      });
+
+      const parentJob: StudioPlaygroundJob = {
+        ...recipeJob,
+        id: 'job-parent',
+        ingredient: {
+          brandId: 'brand-1',
+          generationHarness: {
+            appliedPacks: [],
+            brandId: 'brand-1',
+            enhancedPrompt: 'Founder at oak desk. Overcast studio lighting.',
+            originalPrompt: 'A founder at a desk',
+            source: 'brand',
+            status: 'applied',
+            structuredPrompt: {
+              assetType: 'image',
+              lighting: 'Overcast studio lighting',
+              subject: 'Founder at oak desk',
+            },
+          },
+          id: 'ing-parent',
+        } as unknown as IIngredient,
+        ingredientId: 'ing-parent',
+      };
+
+      render(
+        <StudioPlaygroundInspector
+          job={recipeJob}
+          onRemix={vi.fn()}
+          onSelect={vi.fn()}
+          onUseInPost={vi.fn()}
+          onVary={onVary}
+          parentJob={parentJob}
+          runJobs={[recipeJob]}
+        />,
+      );
+
+      expect(await screen.findByText('Structured prompt')).toBeVisible();
+      const blocks = screen.getByTestId('structured-prompt-blocks');
+      expect(within(blocks).getByText('Founder launch portrait')).toBeVisible();
+      const diff = screen.getByTestId('structured-prompt-diff');
+      expect(within(diff).getByText('Changes from previous run')).toBeVisible();
+      expect(within(diff).getByText('Overcast studio lighting')).toBeVisible();
+
+      await user.click(
+        within(blocks).getByRole('button', { name: 'Edit slots' }),
+      );
+      expect(onVary).toHaveBeenCalledTimes(1);
+    });
+
+    it('loads structured prompt receipts for music generations', async () => {
+      mocks.findOne.mockResolvedValue({
+        brandId: 'brand-1',
+        generationHarness: {
+          appliedPacks: [],
+          brandId: 'brand-1',
+          enhancedPrompt: 'Warm indie electronic, 118 BPM, instrumental only.',
+          originalPrompt: 'Upbeat product demo track',
+          source: 'brand',
+          status: 'applied',
+          structuredPrompt: {
+            assetType: 'music',
+            genre: 'Warm indie electronic',
+            tempo: '118 BPM',
+            vocals: 'Instrumental only',
+          },
+        },
+        id: 'music-1',
+      });
+
+      const musicJob: StudioPlaygroundJob = {
+        ...recipeJob,
+        id: 'job-music-1',
+        ingredientId: 'music-1',
+        recipe: undefined,
+        type: 'music',
+      };
+
+      render(
+        <StudioPlaygroundInspector
+          job={musicJob}
+          onRemix={vi.fn()}
+          onSelect={vi.fn()}
+          onUseInPost={vi.fn()}
+          onVary={vi.fn()}
+          runJobs={[musicJob]}
+        />,
+      );
+
+      expect(await screen.findByText('Warm indie electronic')).toBeVisible();
+      expect(screen.getByText('118 BPM')).toBeVisible();
     });
   });
 });

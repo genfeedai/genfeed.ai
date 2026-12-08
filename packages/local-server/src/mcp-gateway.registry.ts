@@ -24,6 +24,7 @@ export interface McpGatewayTurnBinding {
 export interface McpGatewayTurnHandle {
   readonly endpoint: string;
   readonly revoke: () => void;
+  readonly studioEndpoint?: string;
   readonly turnToken: string;
 }
 

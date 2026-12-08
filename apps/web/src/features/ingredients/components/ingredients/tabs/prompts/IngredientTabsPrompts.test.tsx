@@ -1,7 +1,12 @@
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import IngredientTabsPrompts from '@/features/ingredients/components/ingredients/tabs/prompts/IngredientTabsPrompts';
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
 
 describe('IngredientTabsPrompts', () => {
   const ingredient = { id: 'ingredient-1' } as IIngredient;
@@ -29,6 +34,42 @@ describe('IngredientTabsPrompts', () => {
     expect(screen.getByText('Watercolor')).toBeInTheDocument();
     expect(screen.queryByText('Prompt Context')).not.toBeInTheDocument();
     expect(screen.queryByText('None')).not.toBeInTheDocument();
+  });
+
+  it('renders canonical structured blocks without duplicating legacy slot rows', () => {
+    render(
+      <IngredientTabsPrompts
+        ingredient={
+          {
+            generationHarness: {
+              appliedPacks: [],
+              brandId: 'brand-1',
+              enhancedPrompt: 'Minimalist ceramic mug. Close-up. Editorial.',
+              originalPrompt: 'Ceramic mug',
+              source: 'brand',
+              status: 'applied',
+              structuredPrompt: {
+                assetType: 'image',
+                camera: 'Close-up',
+                style: 'Editorial',
+                subject: 'Minimalist ceramic mug',
+              },
+            },
+            id: 'ingredient-2',
+            prompt: {
+              camera: 'Close-up',
+              fontFamily: 'Inter',
+              style: 'Editorial',
+            },
+          } as unknown as IIngredient
+        }
+      />,
+    );
+
+    expect(screen.getByText('Structured prompt')).toBeInTheDocument();
+    expect(screen.getByText('Minimalist ceramic mug')).toBeInTheDocument();
+    expect(screen.getAllByText('Close-up')).toHaveLength(1);
+    expect(screen.getByText('Inter')).toBeInTheDocument();
   });
 
   it('should apply correct styles and classes', () => {

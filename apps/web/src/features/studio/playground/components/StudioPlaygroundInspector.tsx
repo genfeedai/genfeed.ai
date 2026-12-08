@@ -160,10 +160,17 @@ export default function StudioPlaygroundInspector({
   ) : null;
 
   const isFailed = job.status === IngredientStatus.FAILED;
+  const comparePrompt =
+    parentJob?.ingredient?.generationHarness?.structuredPrompt ??
+    siblingJobs.find(
+      (candidate) => candidate.ingredient?.generationHarness?.structuredPrompt,
+    )?.ingredient?.generationHarness?.structuredPrompt ??
+    null;
   const tabItems = [
     {
       content: (
         <StudioInspectorRecipePanel
+          comparePrompt={comparePrompt}
           currentReceipt={currentReceipt}
           onEditSlots={() => onVary(continuationJob)}
           promptText={promptText}

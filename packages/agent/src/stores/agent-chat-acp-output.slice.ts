@@ -1,3 +1,8 @@
+import type {
+  ContentSpecialistRole,
+  DesktopCliAgentStartupPhase,
+} from '@genfeedai/contracts/desktop';
+
 const AGENT_OUTPUT_LAYOUT_MODE_KEY = 'genfeed:agent:output-layout-mode';
 
 export type AgentOutputLayoutMode = 'board' | 'focus' | 'studio';
@@ -24,15 +29,21 @@ export interface AgentChatAcpOutputState {
   focusedOutputId: string | null;
   /** Active UX layout mode for content generation & variations. */
   outputLayoutMode: AgentOutputLayoutMode;
+  /** Current local CLI/ACP launch stage (`launching` → `ready`), or null when idle. */
+  desktopStartupPhase: DesktopCliAgentStartupPhase | null;
   /** Pending or recently resolved local ACP permission requests. */
   pendingAcpPermissions: PendingAcpPermission[];
   /** Starred/picked winning variant id per output group id. */
   pinnedVariantIds: Record<string, string>;
+  /** Optional content specialist role pinned for the next local Desktop turn. */
+  selectedSpecialistRole: ContentSpecialistRole | null;
 }
 
 export interface AgentChatAcpOutputActions {
   setAcpConfigValue: (id: string, value: string) => void;
+  setDesktopStartupPhase: (phase: DesktopCliAgentStartupPhase | null) => void;
   setDraftRequestedModel: (model: string | null) => void;
+  setSelectedSpecialistRole: (role: ContentSpecialistRole | null) => void;
   addPendingAcpPermission: (permission: PendingAcpPermission) => void;
   resolvePendingAcpPermission: (
     requestId: string,
@@ -96,6 +107,7 @@ export function createAgentChatAcpOutputSlice(
           (item) => item.turnId !== turnId,
         ),
       })),
+    desktopStartupPhase: null,
     draftRequestedModel: null,
     focusedOutputId: null,
     outputLayoutMode: readPersistedOutputLayoutMode(),
@@ -107,6 +119,7 @@ export function createAgentChatAcpOutputSlice(
           item.requestId === requestId ? { ...item, resolution } : item,
         ),
       })),
+    selectedSpecialistRole: null,
     setAcpConfigValue: (id, value) =>
       set((state) => ({
         acpConfigValues: {
@@ -114,12 +127,14 @@ export function createAgentChatAcpOutputSlice(
           [id]: value,
         },
       })),
+    setDesktopStartupPhase: (phase) => set({ desktopStartupPhase: phase }),
     setDraftRequestedModel: (model) => set({ draftRequestedModel: model }),
     setFocusedOutputId: (id) => set({ focusedOutputId: id }),
     setOutputLayoutMode: (mode) => {
       persistOutputLayoutMode(mode);
       set({ outputLayoutMode: mode });
     },
+    setSelectedSpecialistRole: (role) => set({ selectedSpecialistRole: role }),
     togglePinnedVariant: (groupId, variantId) =>
       set((state) => {
         const next = { ...state.pinnedVariantIds };

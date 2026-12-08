@@ -623,6 +623,9 @@ export class DesktopCliAgentRuntimeService {
         resumeSessionId: params.resumeSessionId,
         runtime,
         spawnProcess: this.spawnProcess,
+        ...(gatewayHandle?.studioEndpoint
+          ? { studioMcpEndpoint: gatewayHandle.studioEndpoint }
+          : {}),
         systemPrompt: params.systemPrompt,
         threadId: params.threadId,
         token: gatewayHandle ? gatewayHandle.turnToken : params.token,

@@ -38,7 +38,9 @@ const mocks = vi.hoisted(() => ({
   brandDetail: {} as Record<string, unknown>,
   create: vi.fn(),
   error: vi.fn(),
+  handleRefreshBrand: vi.fn(),
   pollNow: vi.fn(),
+  refresh: vi.fn(),
   remove: vi.fn(),
   sources: [] as unknown[],
   success: vi.fn(),
@@ -59,6 +61,7 @@ vi.mock('@/hooks/data/content/use-rss-sources', () => ({
     create: mocks.create,
     isLoading: false,
     pollNow: mocks.pollNow,
+    refresh: mocks.refresh,
     remove: mocks.remove,
     sources: mocks.sources,
     update: mocks.update,
@@ -85,13 +88,19 @@ vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
     label,
+    leading,
+    refresh,
     right,
   }: {
     children: ReactNode;
     label?: string;
+    leading?: ReactNode;
+    refresh?: ReactNode;
     right?: ReactNode;
   }) => (
     <main aria-label={label}>
+      {leading}
+      {refresh}
       <div data-testid="page-header-primary">{right}</div>
       {children}
     </main>
@@ -107,10 +116,13 @@ describe('BrandRssSources', () => {
         credentials: CREDENTIALS,
       },
       brandId: 'brand-1',
+      handleRefreshBrand: mocks.handleRefreshBrand,
       hasBrandId: true,
       isLoading: false,
     };
     mocks.sources = [];
+    mocks.handleRefreshBrand.mockResolvedValue(undefined);
+    mocks.refresh.mockResolvedValue(undefined);
     mocks.create.mockResolvedValue({ id: 'rss-1' });
     mocks.update.mockResolvedValue({});
     mocks.pollNow.mockResolvedValue({});
@@ -137,6 +149,43 @@ describe('BrandRssSources', () => {
     render(<BrandRssSources />);
 
     expect(screen.getByText('No RSS sources yet')).toBeVisible();
+  });
+
+  it('reloads the brand and the sources from the Refresh button', async () => {
+    render(<BrandRssSources />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => {
+      expect(mocks.handleRefreshBrand).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('narrows the table by label or feed URL from the search field', async () => {
+    mocks.sources = [
+      BROKEN_SOURCE,
+      {
+        ...BROKEN_SOURCE,
+        feedUrl: 'https://news.example/rss',
+        id: 'rss-news',
+        label: 'Daily news',
+      },
+    ];
+    render(<BrandRssSources />);
+    const search = screen.getByRole('textbox', { name: 'Search sources' });
+
+    fireEvent.change(search, { target: { value: 'news.example' } });
+
+    await waitFor(() => expect(screen.queryByText('Broken feed')).toBeNull());
+    expect(screen.getByText('Daily news')).toBeVisible();
+
+    fireEvent.change(search, { target: { value: 'nothing-here' } });
+
+    expect(
+      await screen.findByText('No sources match your search.'),
+    ).toBeVisible();
+    expect(screen.queryByText('No RSS sources yet')).toBeNull();
   });
 
   it('adds a source from the dialog with the chosen channel and brand timezone', async () => {

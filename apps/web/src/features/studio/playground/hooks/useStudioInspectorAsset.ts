@@ -7,19 +7,25 @@ import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { ImagesService } from '@services/ingredients/images.service';
+import { MusicsService } from '@services/ingredients/musics.service';
 import { VideosService } from '@services/ingredients/videos.service';
+import { VoicesService } from '@services/ingredients/voices.service';
 import { useMemo } from 'react';
 import { useIngredientGenerationCost } from '@/components/ingredients/inspector/use-ingredient-generation-cost';
 
 interface ReceiptServices {
   images: ImagesService;
+  musics: MusicsService;
   videos: VideosService;
+  voices: VoicesService;
 }
 
 function createReceiptServices(token: string): ReceiptServices {
   return {
     images: ImagesService.getInstance(token),
+    musics: MusicsService.getInstance(token),
     videos: VideosService.getInstance(token),
+    voices: VoicesService.getInstance(token),
   };
 }
 
@@ -53,15 +59,18 @@ export function useStudioInspectorAsset({
       ? job.ingredient
       : null;
   const isSourceUnavailable = Boolean(job.ingredient && !ingredient);
-  // Only image and video generations carry a harness receipt, and the API
-  // reads a single asset through its category route; there is no generic
-  // single-ingredient read.
+  // Every media generation category (image, video, music, voice) carries a
+  // structured prompt + harness receipt read through its category route.
   const receiptCategory =
     job.type === 'image' || job.type === 'image-edit'
       ? 'image'
       : job.type === 'video' || job.type === 'avatar'
         ? 'video'
-        : null;
+        : job.type === 'music'
+          ? 'music'
+          : job.type === 'voice'
+            ? 'voice'
+            : null;
   const isReceiptReadEnabled =
     Boolean(ingredientId) && receiptCategory !== null && !isSourceUnavailable;
   // Cached per asset and brand: reopening an asset paints its receipt at once
@@ -73,7 +82,13 @@ export function useStudioInspectorAsset({
         throw new Error('studio_inspector_receipt_unavailable');
       }
       const service =
-        receiptCategory === 'image' ? services.images : services.videos;
+        receiptCategory === 'image'
+          ? services.images
+          : receiptCategory === 'video'
+            ? services.videos
+            : receiptCategory === 'music'
+              ? services.musics
+              : services.voices;
       return await service.findOne(ingredientId, undefined, signal);
     },
     queryKey: [

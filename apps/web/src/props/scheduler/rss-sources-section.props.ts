@@ -14,7 +14,8 @@ export interface UseRssSourcesResult {
   error: Error | null;
   isLoading: boolean;
   pollNow: (id: string) => Promise<IRssSource>;
-  refresh: () => void;
+  /** Resolves once the sources have been refetched. */
+  refresh: () => Promise<void>;
   remove: (id: string) => Promise<void>;
   sources: IRssSource[];
   update: (id: string, input: UpdateRssSourceInput) => Promise<IRssSource>;

@@ -578,4 +578,46 @@ describe('runDesktopCliAgentTurn', () => {
       globalThis.cancelAnimationFrame = originalCancelRaf;
     }
   });
+
+  it('tracks startup-phase events and forwards selectedSpecialistRole to startTurn', async () => {
+    useAgentChatStore.setState({
+      activeThreadId: 'thread-1',
+      selectedSpecialistRole: 'visual_thumbnail',
+    });
+    const { bridge, emit } = createBridge();
+
+    const done = runDesktopCliAgentTurn({
+      activeTurnRef,
+      bridge,
+      content: 'Design 3 thumbnail hooks',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+
+    expect(bridge.agentRuntime.startTurn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runtimeKey: 'local/claude-cli',
+        specialistRole: 'visual_thumbnail',
+      }),
+    );
+
+    emit({ phase: 'launching', type: 'startup-phase' });
+    expect(useAgentChatStore.getState().desktopStartupPhase).toBe('launching');
+
+    emit({ phase: 'ready', type: 'startup-phase' });
+    expect(useAgentChatStore.getState().desktopStartupPhase).toBe('ready');
+
+    emit({ text: 'First concept', type: 'text-delta' });
+    expect(useAgentChatStore.getState().desktopStartupPhase).toBeNull();
+
+    emit({
+      isPersisted: true,
+      sessionId: 'sess-1',
+      text: 'First concept',
+      toolCalls: [],
+      type: 'completed',
+    });
+    await done;
+    expect(useAgentChatStore.getState().desktopStartupPhase).toBeNull();
+  });
 });
