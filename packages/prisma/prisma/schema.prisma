@@ -11009,3 +11009,24 @@ enum AgentEventRunStatus {
   STARTED
   FAILED
 }
+
+/// Anonymous human pairwise vote on a public benchmark match (genfeed.ai/benchmark).
+/// One vote per visitor digest per match prevents ballot stuffing while storing no
+/// raw IP address or User-Agent. Global public table (not tenant-scoped).
+model BenchmarkVote {
+  id          String   @id @default(cuid())
+  seasonId    String
+  matchId     String
+  taskId      String
+  contestantA String
+  contestantB String
+  /// 'a' | 'b' | 'tie'
+  choice      String
+  /// Hex SHA-256 digest of visitor identity scoped to the match. Never raw IP/UA.
+  voterKey    String
+  createdAt   DateTime @default(now())
+
+  @@unique([matchId, voterKey], map: "benchmark_votes_match_voter_key")
+  @@index([seasonId, createdAt(sort: Asc)], map: "benchmark_votes_season_created_idx")
+  @@map("benchmark_votes")
+}
