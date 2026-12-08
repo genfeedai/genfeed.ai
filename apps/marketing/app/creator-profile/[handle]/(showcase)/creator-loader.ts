@@ -27,8 +27,8 @@ export const CREATOR_SECTION_SIZE = 6;
 export const CREATOR_TOP_POSTS = 3;
 export const CREATOR_LATEST_POSTS = 3;
 
-/** Articles on the profile: two rows of the blog's card grid. */
-export const CREATOR_LATEST_ARTICLES = 4;
+/** Articles on the profile: one row of the blog's card grid. */
+export const CREATOR_LATEST_ARTICLES = 3;
 
 /** The most the API returns in one page; the posts and articles galleries read whole lists in pages of it. */
 export const CREATOR_GALLERY_PAGE_SIZE = 100;
