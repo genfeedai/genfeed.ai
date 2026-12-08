@@ -11,10 +11,13 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type {
   PublishingContentLibraryItem,
+  PublishingContentSort,
   PublishingContentTypeFilter,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import {
+  DEFAULT_PUBLISHING_CONTENT_SORT,
   formatPublishingContentStatus,
+  PUBLISHING_CONTENT_SORTS,
   PUBLISHING_CONTENT_TYPES,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import {
@@ -40,12 +43,14 @@ export interface PublishingContentLibraryToolbarProps {
   isAttached?: boolean;
   /** Unfiltered rows; the facets show how many results sit behind each option. */
   items: readonly PublishingContentLibraryItem[];
+  sortValue: PublishingContentSort;
   sourceValue?: PostsSourceFilter;
   statusOptions: FilterOption[];
   statusValue: string[];
   typeValue: PublishingContentTypeFilter;
   onChannelChange: (value: string) => void;
   onClear: () => void;
+  onSortChange: (value: PublishingContentSort) => void;
   onSourceChange: (value: PostsSourceFilter | undefined) => void;
   onStatusChange: (value: string[]) => void;
   onTypeChange: (value: PublishingContentTypeFilter) => void;
@@ -100,12 +105,14 @@ export default function PublishingContentLibraryToolbar({
   channelValue,
   isAttached,
   items,
+  sortValue,
   sourceValue,
   statusOptions,
   statusValue,
   typeValue,
   onChannelChange,
   onClear,
+  onSortChange,
   onSourceChange,
   onStatusChange,
   onTypeChange,
@@ -120,6 +127,13 @@ export default function PublishingContentLibraryToolbar({
       newsletter: translate('typeNewsletter'),
       post: translate('typePost'),
     };
+
+  const sortLabels: Record<PublishingContentSort, string> = {
+    newest: translate('sortNewest'),
+    oldest: translate('sortOldest'),
+    'scheduled-earliest': translate('sortScheduledEarliest'),
+    'scheduled-latest': translate('sortScheduledLatest'),
+  };
 
   const facets: FilterMenuFacet[] = [
     {
@@ -191,6 +205,21 @@ export default function PublishingContentLibraryToolbar({
       })),
       selection: 'multiple',
       values: statusValue,
+    },
+    {
+      // The list has no column header to sort by, so order lives here. It
+      // picks a view rather than narrowing: it never lights the filter badge.
+      defaultValue: DEFAULT_PUBLISHING_CONTENT_SORT,
+      isCounted: false,
+      key: 'sort',
+      label: translate('sortAria'),
+      onChange: (value) => onSortChange(value as PublishingContentSort),
+      options: PUBLISHING_CONTENT_SORTS.map((sort) => ({
+        label: sortLabels[sort],
+        value: sort,
+      })),
+      selection: 'single',
+      value: sortValue,
     },
   ];
 
