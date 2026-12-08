@@ -553,6 +553,7 @@ describe('WorkflowCrudController', () => {
         id,
         mockUser.userId,
         mockUser.organizationId,
+        undefined,
       );
       expect(
         mockWorkflowsService.findMutableOwnedOrThrow,

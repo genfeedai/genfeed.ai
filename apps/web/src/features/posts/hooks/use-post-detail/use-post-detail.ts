@@ -16,7 +16,10 @@ import {
 } from '@/features/posts/hooks/use-post-detail/use-post-detail-actions';
 import { usePostDetailDrafts } from '@/features/posts/hooks/use-post-detail/use-post-detail-drafts';
 import { usePostDetailMedia } from '@/features/posts/hooks/use-post-detail/use-post-detail-media';
-import { usePostDetailState } from '@/features/posts/hooks/use-post-detail/use-post-detail-state';
+import {
+  type UsePostDetailStateReturn,
+  usePostDetailState,
+} from '@/features/posts/hooks/use-post-detail/use-post-detail-state';
 import { usePostDetailThread } from '@/features/posts/hooks/use-post-detail/use-post-detail-thread';
 
 export interface UsePostDetailOptions {
@@ -152,6 +155,9 @@ export interface UsePostDetailReturn {
 
   // Refresh
   refreshPost: () => Promise<void>;
+
+  // Writes fields of the post and shows the result
+  updateActivePost: UsePostDetailStateReturn['updateActivePost'];
 
   // Navigation
   pathname: string;
@@ -310,6 +316,7 @@ export function usePostDetail({
     setScheduleDraft: drafts.setScheduleDraft,
     setViewMode: state.setViewMode,
     sortedChildren: state.sortedChildren,
+    updateActivePost: state.updateActivePost,
     viewMode: state.viewMode,
   };
 }

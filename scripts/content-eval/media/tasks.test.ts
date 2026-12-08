@@ -24,9 +24,23 @@ const PINNED_FILES = [
   ['image/prompt-adherence.json', 'tasks/image/prompt-adherence.json'],
   ['image/text-in-image.json', 'tasks/image/text-in-image.json'],
   ['image/unbranded-quality.json', 'tasks/image/unbranded-quality.json'],
+  [
+    'image/youtube-thumbnail-presenter.json',
+    'tasks/image/youtube-thumbnail-presenter.json',
+  ],
+  ['image/youtube-thumbnail.json', 'tasks/image/youtube-thumbnail.json'],
   ['video/camera-instruction.json', 'tasks/video/camera-instruction.json'],
   ['video/first-frame-fidelity.json', 'tasks/video/first-frame-fidelity.json'],
+  ['video/kinetic-typography.json', 'tasks/video/kinetic-typography.json'],
+  ['video/long-form-presenter.json', 'tasks/video/long-form-presenter.json'],
   ['video/motion-coherence.json', 'tasks/video/motion-coherence.json'],
+  [
+    'video/native-audio-dialogue.json',
+    'tasks/video/native-audio-dialogue.json',
+  ],
+  ['video/product-in-motion.json', 'tasks/video/product-in-motion.json'],
+  ['video/social-hook.json', 'tasks/video/social-hook.json'],
+  ['video/text-in-video.json', 'tasks/video/text-in-video.json'],
   ['kelder-brand-kit.json', 'fixtures/brand-kit/synthetic-brand-kit.json'],
 ] as const;
 
@@ -35,7 +49,7 @@ describe('pinned bench task pack', () => {
     expect(BENCH_TASK_PACK_REVISION).toBe(BENCH_REVISION);
   });
 
-  it('loads the 6 Season One image tasks with Kelder on the brand-kit task', async () => {
+  it('loads the 7 Season One image tasks with Kelder on the brand-kit task', async () => {
     const tasks = await loadBenchTasks({
       includeDrafts: false,
       medium: 'image',
@@ -47,6 +61,7 @@ describe('pinned bench task pack', () => {
       'prompt-adherence',
       'text-in-image',
       'unbranded-quality',
+      'youtube-thumbnail',
     ]);
     expect(
       tasks.find(({ task }) => task.id === 'brand-kit-fidelity')?.brandKey,
@@ -54,7 +69,7 @@ describe('pinned bench task pack', () => {
     expect(tasks.every((task) => task.visibility === 'public')).toBe(true);
   });
 
-  it('keeps the 3 video tasks as drafts unless drafts are requested', async () => {
+  it('keeps the 9 video tasks as drafts unless drafts are requested', async () => {
     expect(
       await loadBenchTasks({ includeDrafts: false, medium: 'video' }),
     ).toEqual([]);
@@ -62,7 +77,7 @@ describe('pinned bench task pack', () => {
       includeDrafts: true,
       medium: 'video',
     });
-    expect(drafts).toHaveLength(3);
+    expect(drafts).toHaveLength(9);
     expect(drafts.every(({ task }) => task.isDraft)).toBe(true);
   });
 

@@ -131,7 +131,7 @@ describe('CORS Configuration', () => {
           (o) =>
             o instanceof RegExp &&
             o.test('https://genfeed.ai') &&
-            !o.test('https://admin.genfeed.ai'),
+            !o.test('https://app.genfeed.ai'),
         ) as RegExp;
 
         expect(mainDomainPattern).toBeDefined();
@@ -144,7 +144,7 @@ describe('CORS Configuration', () => {
         });
 
         const subdomainPattern = origins.find(
-          (o) => o instanceof RegExp && o.test('https://admin.genfeed.ai'),
+          (o) => o instanceof RegExp && o.test('https://console.genfeed.ai'),
         ) as RegExp;
 
         expect(subdomainPattern).toBeDefined();
@@ -206,7 +206,7 @@ describe('CORS Configuration', () => {
           (o) =>
             o instanceof RegExp &&
             o.test('https://genfeed.ai') &&
-            !o.test('https://admin.genfeed.ai'),
+            !o.test('https://app.genfeed.ai'),
         ) as RegExp;
 
         expect(mainDomainPattern.test('http://genfeed.ai')).toBe(false);
@@ -218,10 +218,10 @@ describe('CORS Configuration', () => {
         });
 
         const subdomainPattern = origins.find(
-          (o) => o instanceof RegExp && o.test('https://admin.genfeed.ai'),
+          (o) => o instanceof RegExp && o.test('https://console.genfeed.ai'),
         ) as RegExp;
 
-        expect(subdomainPattern.test('http://admin.genfeed.ai')).toBe(false);
+        expect(subdomainPattern.test('http://console.genfeed.ai')).toBe(false);
         expect(subdomainPattern.test('http://app.genfeed.ai')).toBe(false);
       });
 
@@ -231,7 +231,7 @@ describe('CORS Configuration', () => {
         });
 
         const subdomainPattern = origins.find(
-          (o) => o instanceof RegExp && o.test('https://admin.genfeed.ai'),
+          (o) => o instanceof RegExp && o.test('https://console.genfeed.ai'),
         ) as RegExp;
 
         expect(subdomainPattern.test('https://evil.genfeed.ai')).toBe(false);
@@ -288,9 +288,9 @@ describe('CORS Configuration', () => {
   describe('GENFEED_SUBDOMAINS', () => {
     it('should include all standard subdomains', () => {
       const expectedSubdomains = [
-        'admin',
         'app',
         'chatgpt',
+        'console',
         'docs',
         'login',
         'shop',

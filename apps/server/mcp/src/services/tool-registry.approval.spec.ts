@@ -572,6 +572,22 @@ describe('ToolRegistryService — approval queue', () => {
       expect(client.controlScheduledRelease).not.toHaveBeenCalled();
     });
 
+    it('asks for confirmation of a resume instead of failing on the preview context', async () => {
+      const { client, registry } = build();
+
+      const result = (await registry.handleToolCall({
+        arguments: { action: 'resume', releaseId: 'release-7' },
+        name: 'control_scheduled_release',
+      })) as { structuredContent?: { code?: string } };
+
+      expect(result.structuredContent?.code).toBe('confirmation_required');
+      expect(client.scheduler.previewReleasePolicyHolds).toHaveBeenCalledWith({
+        action: 'resume',
+        releaseId: 'release-7',
+      });
+      expect(client.controlScheduledRelease).not.toHaveBeenCalled();
+    });
+
     it('does not preview a call that publishes nothing, or one already confirmed', async () => {
       const { client, registry } = build();
 

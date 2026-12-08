@@ -264,7 +264,7 @@ describe('getCreatorHighlights', () => {
     });
     expect(findPublicArticlesPage).toHaveBeenCalledWith({
       brand: 'brand-highlights',
-      limit: 4,
+      limit: 3,
       page: 1,
       sortBy: 'publishedAt',
       sortOrder: 'desc',
@@ -476,7 +476,7 @@ describe('CreatorProfile', () => {
       reacted('p7', 0),
     ];
     findPublicPostsPage.mockResolvedValue(page(posts, 7));
-    const articles = Array.from({ length: 4 }, (_, index) => ({
+    const articles = Array.from({ length: 3 }, (_, index) => ({
       ...ARTICLE,
       id: `a${index}`,
       label: `Article ${index}`,
@@ -499,7 +499,7 @@ describe('CreatorProfile', () => {
     ]);
     expect(
       hrefs.filter((href) => href.startsWith('/@acme/articles/')),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
     expect(screen.getByRole('heading', { name: 'Top posts' })).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'See all 7 posts' }),

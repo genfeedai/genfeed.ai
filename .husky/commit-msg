@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
 
 # Commit messages are public and permanent. Reject an email address, a phone
-# number, a chat or support link, a competitor name, private console terms or
-# an AI Co-Authored-By trailer before the commit exists. The same scan runs on
-# the pull request in CI (PR Text Gate). Bypass with `git commit --no-verify`.
+# number, a chat or support link, a competitor name or private console terms
+# before the commit exists. The same scan runs on the pull request in CI (PR
+# Text Gate). Bypass with `git commit --no-verify`.
 export PATH="$HOME/.bun/bin:$PATH"
 
 node scripts/ci/pr-text-gate.mjs --commit-msg "$1"

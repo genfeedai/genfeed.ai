@@ -33,7 +33,7 @@ describe('collectGenerationSourceIds', () => {
 });
 
 describe('prepareGenerationBrief reference videos', () => {
-  async function prepare(model: string) {
+  async function prepare(model: string, duration = 5) {
     const copyInS3 = vi.fn().mockResolvedValue(undefined);
     const getPresignedDownloadUrlForObjectKey = vi
       .fn()
@@ -53,7 +53,7 @@ describe('prepareGenerationBrief reference videos', () => {
       ingredientsService: {
         findOne: vi.fn().mockResolvedValue({
           id: 'video-1',
-          metadata: { duration: 5 },
+          metadata: { duration },
           s3Key: 'ingredients/videos/video-1',
         }),
       },
@@ -92,6 +92,23 @@ describe('prepareGenerationBrief reference videos', () => {
       'https://storage.test/provider-inputs/videos/video-1.mp4?Signature=x',
     ]);
   });
+
+  it.each([
+    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH, 20, 21, 20],
+    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4, 30, 31, 30],
+  ])(
+    'allows %s reference videos up to the provider limit',
+    async (modelKey, allowed, tooLong, limit) => {
+      const { result } = await prepare(modelKey, allowed);
+      expect(result.compiledDispatch?.reference_videos).toHaveLength(1);
+
+      await expect(prepare(modelKey, tooLong)).rejects.toMatchObject({
+        response: {
+          detail: expect.stringContaining(`between 3 and ${limit} seconds`),
+        },
+      });
+    },
+  );
 
   it('leaves other models on the stored key', async () => {
     const { copyInS3, result } = await prepare(

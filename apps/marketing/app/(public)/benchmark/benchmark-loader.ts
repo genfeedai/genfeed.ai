@@ -22,6 +22,11 @@ const FETCH_TIMEOUT_MS = 8000;
 export type BenchmarkMedium = 'image' | 'video';
 export type SeasonState = 'announced' | 'open' | 'closed';
 
+export interface BenchmarkTaskVariant {
+  id: string;
+  prompt: string;
+}
+
 export interface BenchmarkTask {
   id: string;
   version: number;
@@ -30,6 +35,7 @@ export interface BenchmarkTask {
   title: string;
   rationale: string;
   prompt: string;
+  variants?: BenchmarkTaskVariant[];
   referenceRoles: string[];
   outputSpec: {
     aspectRatio: string;
@@ -190,6 +196,15 @@ function parseTasks(value: unknown): BenchmarkTask[] {
 
     const outputSpec = isRecord(entry.outputSpec) ? entry.outputSpec : {};
     const durationSeconds = asNumber(outputSpec.durationSeconds);
+    const variants = Array.isArray(entry.variants)
+      ? entry.variants.filter(isRecord).flatMap((variant) => {
+          const variantId = asString(variant.id);
+          const variantPrompt = asString(variant.prompt);
+          return variantId && variantPrompt
+            ? [{ id: variantId, prompt: variantPrompt }]
+            : [];
+        })
+      : [];
 
     return [
       {
@@ -206,6 +221,7 @@ function parseTasks(value: unknown): BenchmarkTask[] {
         referenceRoles: asStringArray(entry.referenceRoles),
         rubric: asStringArray(entry.rubric),
         title: asString(entry.title) || entry.id,
+        ...(variants.length > 0 && { variants }),
         version: asNumber(entry.version),
       },
     ];

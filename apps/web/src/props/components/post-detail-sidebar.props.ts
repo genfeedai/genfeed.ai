@@ -29,6 +29,10 @@ export interface PostDetailSidebarProps {
   isPublishBlocked?: boolean;
   /** Where the user connects an account when the post has none. */
   connectChannelHref?: string;
+  /** Connected accounts a draft with no channel can be pointed at. */
+  channelOptions?: ICredential[];
+  /** Points the post at one of the `channelOptions`. */
+  onSelectChannel?: (credentialId: string) => void | Promise<void>;
   isSavingSchedule: boolean;
   isScheduleDirty: boolean;
   isScoringSeo?: boolean;
@@ -74,6 +78,9 @@ export interface PostSidebarDestinationProps {
   post: IPost;
   credential: ICredential | undefined;
   isPublished: boolean;
+  /** Connected accounts to choose from while the post has no channel. */
+  channelOptions?: ICredential[];
+  onSelectChannel?: (credentialId: string) => void | Promise<void>;
 }
 
 export interface PostSidebarWhenDockProps {

@@ -149,6 +149,7 @@ export class SkillRegistryService {
     return {
       bundlePrice: registry.bundlePrice,
       skills: registry.skills.map((skill) => this.toStorefrontMetadata(skill)),
+      updatedAt: registry.updatedAt,
     };
   }
 
@@ -217,6 +218,7 @@ export class SkillRegistryService {
       description: skill.description,
       name: skill.name,
       slug: skill.slug,
+      version: skill.version,
     };
   }
 }

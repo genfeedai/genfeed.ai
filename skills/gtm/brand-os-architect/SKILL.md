@@ -6,6 +6,7 @@ metadata:
   author: genfeedai
   version: 1.0.0
   short-description: "Create source-backed Brand OS systems for AI-era brands"
+  cover: "https://cdn.genfeed.ai/assets/cards/skills/brand.webp"
   tags: branding, brand-os, positioning, visual-identity, content-strategy, launch-storytelling, source-backed, brand
   outputs: text
   triggers: "brand os; brand operating system; brand system; ai-readable brand book; brand kit generator; source-backed brand strategy; launch storytelling; japanese color references; cute studies; build a brand os"

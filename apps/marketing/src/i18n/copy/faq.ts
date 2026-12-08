@@ -3,6 +3,7 @@ import { FAQ_CATEGORIES } from '@data/faq.data';
 import {
   DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   FREE_API_RATE_LIMIT,
+  formatPlanCreditRateAdvantage,
   getPlanByTier,
   IMAGE_CREDIT_COSTS,
   multiplierToMarkupPercent,
@@ -94,6 +95,7 @@ function buildTokens(locale: TranslatedLocale): FaqTokens {
   return {
     agentNames: agentClients.map((client) => client.name).join(', '),
     apiRateLimit: number.format(FREE_API_RATE_LIMIT),
+    creditAdvantage: formatPlanCreditRateAdvantage('scale'),
     enterprise: PLAN_COPY.enterprise.name,
     generationMarkup: `${multiplierToMarkupPercent(DEFAULT_GENERATION_MARGIN_MULTIPLIER)}`,
     imageMaxCredits: number.format(IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits),
