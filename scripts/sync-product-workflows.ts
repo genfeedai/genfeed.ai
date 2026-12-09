@@ -106,7 +106,10 @@ export function approvedModels(
     UNIFIED_MODEL_CATALOG.map((entry) => [entry.key, entry.lifecycle]),
   );
   for (const key of extraKeys.split(',')) {
-    if (key.trim()) models.set(key.trim(), ModelLifecycle.AVAILABLE);
+    const approved = key.trim();
+    // A catalog entry keeps its lifecycle: an approval cannot un-retire it.
+    if (approved && !models.has(approved))
+      models.set(approved, ModelLifecycle.AVAILABLE);
   }
   return models;
 }

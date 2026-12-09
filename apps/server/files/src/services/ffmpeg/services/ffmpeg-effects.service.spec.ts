@@ -140,6 +140,7 @@ describe('FFmpegEffectsService', () => {
       const args = coreService.executeFFmpeg.mock.calls[0]?.[0] as string[];
       expect(args).toContain('1:a?');
       expect(args).not.toContain('-an');
+      expect(args.join(' ')).toContain('-af apad');
     });
   });
 

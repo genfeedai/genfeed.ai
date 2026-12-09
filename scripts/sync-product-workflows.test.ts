@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ModelLifecycle } from '../packages/contracts/src/enums/model.enum';
 import {
   approvedModels,
   renderGenerated,
@@ -122,6 +123,15 @@ describe('renderGenerated', () => {
           approvedModels('acme/made-up-model'),
         ),
       ).not.toThrow();
+    });
+
+    it('keeps a retired catalog model retired when it is also listed as approved', () => {
+      const retired = [...approvedModels('').entries()].find(
+        ([, lifecycle]) => lifecycle === ModelLifecycle.RETIRED,
+      )?.[0] as string;
+
+      expect(retired).toBeDefined();
+      expect(approvedModels(retired).get(retired)).toBe(ModelLifecycle.RETIRED);
     });
   });
 
