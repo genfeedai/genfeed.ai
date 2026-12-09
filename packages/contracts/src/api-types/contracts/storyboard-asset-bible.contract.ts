@@ -26,6 +26,19 @@ export const STORYBOARD_ASSET_BIBLE_LIMITS = {
   maxAngles: 6,
 } as const;
 
+/**
+ * How big a subject really is (#12699): one measurement in centimetres and
+ * what it measures, for example 34 cm seated height. A prompt that only says
+ * "small" leaves the model to redraw the size on every image.
+ */
+export const storyboardAssetRealSizeSchema = z
+  .object({
+    valueCm: z.number().finite().positive().max(100_000),
+    /** What the number measures, for example "seated height" or "length". */
+    measure: z.string().trim().min(1).max(40),
+  })
+  .strict();
+
 export const storyboardAssetEntrySchema = z
   .object({
     id: storyboardIdSchema,
@@ -48,6 +61,13 @@ export const storyboardAssetEntrySchema = z
     chosenAssetId: storyboardIdSchema.optional(),
     /** Character bodies only; the realistic recipe defaults to outdoor. */
     sheetEnvironment: storyboardSheetEnvironmentSchema.optional(),
+    /** The subject's real size; shots that include it state it relative to the others. */
+    realSize: storyboardAssetRealSizeSchema.optional(),
+    /**
+     * A photo of the subject at true size beside objects of known size. It is
+     * sent as a reference in every shot that includes the subject.
+     */
+    scaleAssetId: storyboardIdSchema.optional(),
   })
   .strict()
   .superRefine((entry, ctx) => {
@@ -68,6 +88,12 @@ export const storyboardAssetEntrySchema = z
         code: 'custom',
         path: ['castMemberId'],
         message: 'Only a face or body belongs to a cast member.',
+      });
+    if (entry.scaleAssetId && !entry.realSize)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['realSize'],
+        message: 'A scale reference needs the subject’s real size.',
       });
     if (entry.kind !== 'character_body' && entry.sheetEnvironment)
       ctx.addIssue({
@@ -166,6 +192,9 @@ export const STORYBOARD_ASSET_SOURCE_ACTION_PREFIX = 'storyboard-asset-';
 export type StoryboardAssetKind = z.infer<typeof storyboardAssetKindSchema>;
 export type StoryboardSheetEnvironment = z.infer<
   typeof storyboardSheetEnvironmentSchema
+>;
+export type StoryboardAssetRealSize = z.infer<
+  typeof storyboardAssetRealSizeSchema
 >;
 export type StoryboardAssetEntry = z.infer<typeof storyboardAssetEntrySchema>;
 export type StoryboardAssetAction = z.infer<typeof storyboardAssetActionSchema>;

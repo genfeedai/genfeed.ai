@@ -260,6 +260,28 @@ export const MCP_STORYBOARD_VIDEO_TOOLS: SourceTool[] = [
                 enum: ['neutral', 'outdoor'],
                 description: 'Bodies only. Default outdoor.',
               },
+              realSize: {
+                type: 'object',
+                additionalProperties: false,
+                description:
+                  "The subject's real size. Shots that include it state its size relative to the other sized subjects.",
+                properties: {
+                  valueCm: { type: 'number', exclusiveMinimum: 0 },
+                  measure: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 40,
+                    description:
+                      'What the number measures, e.g. seated height.',
+                  },
+                },
+                required: ['valueCm', 'measure'],
+              },
+              scaleAssetId: {
+                ...id,
+                description:
+                  'A photo of the subject at true size beside objects of known size. Needs realSize. Sent with every shot that includes the subject.',
+              },
             },
             required: ['id', 'kind', 'label'],
           },

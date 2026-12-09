@@ -1,3 +1,4 @@
+import type { StoryboardAssetEntry } from './storyboard-asset-bible.contract';
 import type {
   StoryboardPlan,
   StoryboardReferenceRole,
@@ -51,6 +52,67 @@ export function storyboardShotCast(plan: StoryboardPlan, shot: StoryboardShot) {
     ),
   ];
   return { speaker, cast };
+}
+
+/**
+ * The asset bible entries with a real size that a shot includes (#12699): its
+ * cast members' faces and bodies, and the props and places its action names.
+ * One entry per subject label; the first one wins.
+ */
+export function storyboardShotSizedEntries(
+  plan: StoryboardPlan,
+  shot: StoryboardShot,
+): StoryboardAssetEntry[] {
+  const { cast } = storyboardShotCast(plan, shot);
+  const castIds = new Set(cast.map((member) => member.id));
+  const seen = new Set<string>();
+  return (plan.assetBible ?? []).filter((entry) => {
+    if (!entry.realSize) return false;
+    const label = entry.label.trim();
+    const isIncluded = entry.castMemberId
+      ? castIds.has(entry.castMemberId)
+      : mentions(shot.action, label);
+    if (!isIncluded || seen.has(label.toLowerCase())) return false;
+    seen.add(label.toLowerCase());
+    return true;
+  });
+}
+
+function formatCm(value: number): string {
+  return `${Number.isInteger(value) ? value : Number(value.toFixed(1))} cm`;
+}
+
+/**
+ * The relative-size line for a shot: each sized subject's real size, then how
+ * the smallest compares with each larger one that is measured the same way.
+ * A bare number is not enough for a model to hold the size, so the ratio is
+ * stated too.
+ */
+export function storyboardShotScaleLine(
+  plan: StoryboardPlan,
+  shot: StoryboardShot,
+): string {
+  const sized = storyboardShotSizedEntries(plan, shot);
+  if (sized.length === 0) return '';
+  const sizes = sized.flatMap((entry) =>
+    entry.realSize ? [{ label: entry.label.trim(), ...entry.realSize }] : [],
+  );
+  const absolute = sizes.map(
+    (size) =>
+      `${size.label} is about ${formatCm(size.valueCm)} (${size.measure})`,
+  );
+  const ratios = sizes.flatMap((small) =>
+    sizes
+      .filter(
+        (large) =>
+          large.measure === small.measure && large.valueCm > small.valueCm,
+      )
+      .map(
+        (large) =>
+          `${small.label} is about ${Math.round((small.valueCm / large.valueCm) * 100)}% of ${large.label}'s ${small.measure}`,
+      ),
+  );
+  return `Real sizes, keep them in proportion: ${[...absolute, ...ratios].join('; ')}.`;
 }
 
 function seconds(value: number): string {
@@ -112,11 +174,25 @@ export function storyboardShotNamedReferences(
         isPerson: role === 'character_face' || role === 'character_body',
       })),
   );
+  // A sized subject's true-size photo goes after the role references.
+  const scales = storyboardShotSizedEntries(plan, shot).flatMap((entry) =>
+    entry.scaleAssetId && entry.realSize
+      ? [
+          {
+            assetId: entry.scaleAssetId,
+            phrase: `a true-size scale reference for ${entry.label.trim()} (about ${formatCm(entry.realSize.valueCm)}, ${entry.realSize.measure})`,
+            hasRole: true,
+            isPerson: false,
+          },
+        ]
+      : [],
+  );
+  const named = [...roles, ...scales];
   const stillId =
     shot.stillFreshness === 'fresh' ? shot.stillAssetId : undefined;
-  if (!stillId) return roles;
+  if (!stillId) return named;
   // A still that also has a role is sent once and described both ways.
-  const stillRole = roles.find((reference) => reference.assetId === stillId);
+  const stillRole = named.find((reference) => reference.assetId === stillId);
   return [
     {
       assetId: stillId,
@@ -125,7 +201,7 @@ export function storyboardShotNamedReferences(
         : 'the opening frame',
       hasRole: Boolean(stillRole),
     },
-    ...roles.filter((reference) => reference !== stillRole),
+    ...named.filter((reference) => reference !== stillRole),
   ];
 }
 
@@ -195,6 +271,7 @@ export function compileStoryboardShotPrompt(
             .join('; ')}.`
         : '',
       shot.action.trim(),
+      storyboardShotScaleLine(plan, shot),
       ...(shot.cuts ?? []).map(cutLine),
       options.isAudioEnabled && shot.dialogue?.trim()
         ? `Spoken line: "${shot.dialogue.trim()}"`
