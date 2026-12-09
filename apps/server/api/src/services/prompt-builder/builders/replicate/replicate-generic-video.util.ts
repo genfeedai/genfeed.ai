@@ -60,7 +60,7 @@ function resolveDuration(
   requested: number | undefined,
 ): number | undefined {
   if (!property) return undefined;
-  const allowed = readDurations(property as Record<string, unknown>);
+  const allowed = readDurations(property as unknown as Record<string, unknown>);
   const fallback =
     typeof property.default === 'number' && property.default > 0
       ? property.default
@@ -176,7 +176,7 @@ function mapImageInputs(
 
   if (useReferences && references.length > 0) {
     const limit = readMaxItems(
-      schema.properties[referenceField] as Record<string, unknown>,
+      schema.properties[referenceField] as unknown as Record<string, unknown>,
     );
     input[referenceField] = limit ? references.slice(0, limit) : references;
     return;
