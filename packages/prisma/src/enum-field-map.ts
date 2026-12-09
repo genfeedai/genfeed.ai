@@ -3963,6 +3963,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     allFields: [
       'amountCents',
       'attribution',
+      'claimRequestedAt',
       'claimedUserId',
       'costCents',
       'createdAt',

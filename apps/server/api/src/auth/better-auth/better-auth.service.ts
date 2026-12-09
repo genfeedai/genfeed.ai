@@ -159,6 +159,24 @@ export class BetterAuthService {
     return this.handler;
   }
 
+  /**
+   * Emails a one-time sign-in link to an address. Better Auth creates the
+   * account when the link is followed and none exists, so the address is
+   * proven by the click. Nothing is returned that could sign anyone in.
+   */
+  async requestMagicLink(input: {
+    callbackURL: string;
+    email: string;
+  }): Promise<void> {
+    if (!this.instance) {
+      throw new Error('Better Auth magic link requested while disabled');
+    }
+    await this.instance.api.signInMagicLink({
+      body: { callbackURL: input.callbackURL, email: input.email },
+      headers: new Headers(),
+    });
+  }
+
   /** Mint the exact Better Auth cookie the desktop shell must install. */
   async createDesktopSessionCookie(
     userId: string,

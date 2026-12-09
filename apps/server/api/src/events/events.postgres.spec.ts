@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import type { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
+import type { UserSetupService } from '@api/collections/users/services/user-setup.service';
 import { EventCheckoutService } from '@api/events/event-checkout.service';
+import { EventClaimService } from '@api/events/event-claim.service';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import type { EventImageGeneratorService } from '@api/events/event-image-generator.service';
@@ -167,6 +170,32 @@ describe.skipIf(!connectionString)(
       logger,
     );
 
+    const magicLinks: Array<{ callbackURL: string; email: string }> = [];
+    const betterAuth = {
+      isEnabled: true,
+      requestMagicLink: async (input: {
+        callbackURL: string;
+        email: string;
+      }) => {
+        magicLinks.push(input);
+      },
+    } as unknown as BetterAuthService;
+    let setupIds = { brandId: '', organizationId: '' };
+    const userSetup = {
+      initializeUserResources: async () => ({
+        brand: { id: setupIds.brandId },
+        organization: { id: setupIds.organizationId },
+      }),
+    } as unknown as UserSetupService;
+    const claims = new EventClaimService(
+      db,
+      orders,
+      betterAuth,
+      userSetup,
+      config,
+      logger,
+    );
+
     async function newUpload(): Promise<string> {
       const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
       const { uploadId } = await uploads.create({
@@ -242,6 +271,7 @@ describe.skipIf(!connectionString)(
     beforeEach(() => {
       sentEmails.length = 0;
       captured.length = 0;
+      magicLinks.length = 0;
       generatorShouldFail = false;
     });
 
@@ -453,6 +483,101 @@ describe.skipIf(!connectionString)(
         where: { id: paid.orderId },
       });
       expect(kept.isDeleted).toBe(false);
+    });
+
+    it('emails a sign-in link for a claim and imports the photos when that buyer signs in', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      const token = links.tokenFor(orderId);
+
+      // Someone with the photo link asks to open them in Genfeed: the answer
+      // carries no way in, and the link goes to the paid address only.
+      const answer = await claims.requestClaim(token);
+      expect(JSON.stringify(answer)).not.toContain(email);
+      expect(magicLinks).toHaveLength(1);
+      expect(magicLinks[0].email).toBe(email);
+      expect(magicLinks[0].callbackURL).toContain('utm_source=event-christmas');
+      await claims.requestClaim(token);
+      expect(magicLinks).toHaveLength(1);
+
+      const suffix = randomUUID().slice(0, 8);
+      const userId = `claim-user-${suffix}`;
+      const organizationId = `claim-org-${suffix}`;
+      const brandId = `claim-brand-${suffix}`;
+      await prisma.user.create({
+        data: {
+          email: email.toUpperCase(),
+          emailVerified: false,
+          handle: `claim-${suffix}`,
+          id: userId,
+        },
+      });
+      await prisma.organization.create({
+        data: {
+          id: organizationId,
+          label: 'Claim fixture',
+          slug: `claim-${suffix}`,
+          userId,
+        },
+      });
+      await prisma.brand.create({
+        data: {
+          id: brandId,
+          label: 'Claim fixture',
+          organizationId,
+          slug: `claim-${suffix}`,
+          userId,
+        },
+      });
+      setupIds = { brandId, organizationId };
+
+      // An unverified address proves nothing, so nothing moves.
+      await claims.importForUser(userId);
+      expect(
+        (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
+          .claimedUserId,
+      ).toBeNull();
+
+      await prisma.user.update({
+        data: { emailVerified: true },
+        where: { id: userId },
+      });
+      await claims.importForUser(userId);
+      await claims.importForUser(userId);
+
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.claimedUserId).toBe(userId);
+      const imported = await prisma.ingredient.findMany({
+        where: { organizationId },
+      });
+      expect(imported).toHaveLength(3);
+      expect(imported.every((row) => row.s3Key?.includes(orderId))).toBe(true);
+      expect(imported.every((row) => row.brandId === brandId)).toBe(true);
+      expect((await orders.view(token)).claimed).toBe(true);
+    });
+
+    it('imports nothing for an order whose buyer never asked to open it in Genfeed', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+
+      const suffix = randomUUID().slice(0, 8);
+      const userId = `noclaim-user-${suffix}`;
+      await prisma.user.create({
+        data: {
+          email,
+          emailVerified: true,
+          handle: `noclaim-${suffix}`,
+          id: userId,
+        },
+      });
+      await claims.importForUser(userId);
+
+      expect(
+        (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
+          .claimedUserId,
+      ).toBeNull();
     });
 
     it('opens the order only on its private token', async () => {

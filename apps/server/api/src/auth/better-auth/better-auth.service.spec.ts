@@ -51,6 +51,42 @@ describe('BetterAuthService', () => {
     });
   });
 
+  describe('magic link request', () => {
+    it('hands the address and landing page to the magic-link endpoint', async () => {
+      const sent: unknown[] = [];
+      const service = new BetterAuthService({
+        api: {
+          signInMagicLink: async (input: unknown) => {
+            sent.push(input);
+            return { status: true };
+          },
+        },
+      } as unknown as ConstructorParameters<typeof BetterAuthService>[0]);
+
+      await service.requestMagicLink({
+        callbackURL: 'https://app.genfeed.test/',
+        email: 'buyer@example.com',
+      });
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        body: {
+          callbackURL: 'https://app.genfeed.test/',
+          email: 'buyer@example.com',
+        },
+      });
+    });
+
+    it('refuses while Better Auth is off', async () => {
+      await expect(
+        new BetterAuthService(null).requestMagicLink({
+          callbackURL: 'https://app.genfeed.test/',
+          email: 'buyer@example.com',
+        }),
+      ).rejects.toThrow(/disabled/);
+    });
+  });
+
   describe('desktop session cookie issuance', () => {
     it('returns the exact signed cookie emitted by the plugin endpoint', async () => {
       const headers = new Headers();

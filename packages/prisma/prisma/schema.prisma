@@ -8499,6 +8499,9 @@ model EventOrder {
   attribution         Json     @default("{}")
   costCents           Int      @default(0)
   claimedUserId       String?
+  /// When the buyer asked to open the photos in Genfeed; the emailed magic link
+  /// they follow signs them in, and the session imports the photos.
+  claimRequestedAt    DateTime?
   paidAt              DateTime?
   readyAt             DateTime?
   deliveryEmailSentAt DateTime?
