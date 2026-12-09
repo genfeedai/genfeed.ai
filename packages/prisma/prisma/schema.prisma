@@ -5052,6 +5052,11 @@ model Model {
   capabilities          String[] @default([])
   durations             Int[]    @default([])
   draftModelKeys        String[] @default([])
+  /// Seed-owned fields an operator changed; the deploy sync leaves them alone.
+  operatorOverriddenFields String[] @default([])
+  /// Resolution choices offered for the model, from its provider schema or the catalog.
+  resolutions           String[] @default([])
+  defaultResolution     String?
   recommendedFor        String[] @default([])
   supportsFeatures      String[] @default([])
   defaultAspectRatio    String?

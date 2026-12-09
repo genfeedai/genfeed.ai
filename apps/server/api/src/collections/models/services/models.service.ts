@@ -12,6 +12,7 @@ import {
   type PublicModelCatalogFilters,
 } from '@api/collections/models/services/public-model-catalog.types';
 import { findModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { mergeOperatorOverriddenFields } from '@api/collections/models/utils/model-operator-overrides.util';
 import { withoutUnpriceableModels } from '@api/collections/models/utils/model-pricing-attention.util';
 import {
   findModelProviderOfferQuote,
@@ -462,6 +463,13 @@ export class ModelsService extends BaseService<
       updateDto as Record<string, unknown>,
       getModelProviderConfig(existing),
     );
+    // An operator edit to a platform model outlives the next catalog sync.
+    if (existing && existing.organizationId === null) {
+      data.operatorOverriddenFields = mergeOperatorOverriddenFields(
+        existing.operatorOverriddenFields,
+        data,
+      );
+    }
     // tenant-scope-ignore: patch is bound to the id plus the platform-or-active-tenant arm from withPlatformTenantArm
     const updated = await this.prisma.model.update({
       data: data as Prisma.ModelUpdateInput,
@@ -802,6 +810,10 @@ export class ModelsService extends BaseService<
     const data = this.splitModelData(
       patch as Record<string, unknown>,
       getModelProviderConfig(existing),
+    );
+    data.operatorOverriddenFields = mergeOperatorOverriddenFields(
+      existing.operatorOverriddenFields,
+      updateDto as Record<string, unknown>,
     );
     const updated = await this.prisma.$transaction(async (transaction) => {
       const nextModel = await transaction.model.update({

@@ -966,6 +966,24 @@ describe('ModelsService', () => {
       }),
     );
   });
+  it('records the seed-owned fields an operator edits on a platform model', async () => {
+    modelDelegate.findUnique.mockResolvedValue(
+      makeModel({ operatorOverriddenFields: ['label'], organizationId: null }),
+    );
+    modelDelegate.update.mockResolvedValue(makeModel());
+    await service.patch('model-1', {
+      isActive: true,
+      maxReferences: 14,
+    });
+    expect(modelDelegate.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          operatorOverriddenFields: ['label', 'maxReferences'],
+        }),
+      }),
+    );
+  });
+
   it('stores a Replicate schema with enums inlined from its OpenAPI document on approval', async () => {
     modelDelegate.findFirst.mockResolvedValue(
       makeModel({
