@@ -1,9 +1,23 @@
+import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import {
   isReplicateSubmissionRejected,
   ReplicatePredictionFailedError,
   ReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { HttpException, HttpStatus } from '@nestjs/common';
+
+/**
+ * True when the provider's own answer shows the output can never arrive, so
+ * its credit hold may be released at once: Replicate refused or failed it, or
+ * fal reported it failed or removed it from the queue. A wait that merely ran
+ * out is not one: the request may still be running.
+ */
+export function isKnownVideoDispatchFailure(error: unknown): boolean {
+  return (
+    error instanceof FalRequestFailedError ||
+    isReplicateSubmissionRejected(error)
+  );
+}
 
 /**
  * Maps a submission Replicate refused outright, or a prediction it reported
@@ -13,7 +27,10 @@ import { HttpException, HttpStatus } from '@nestjs/common';
  * released. Any other error is returned unchanged.
  */
 export function toVideoDispatchException(error: unknown): unknown {
-  if (error instanceof ReplicatePredictionFailedError) {
+  if (
+    error instanceof ReplicatePredictionFailedError ||
+    error instanceof FalRequestFailedError
+  ) {
     return new HttpException(
       {
         detail:
