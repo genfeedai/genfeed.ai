@@ -56,4 +56,14 @@ describe('toPrismaJson', () => {
       tags: ['ok', 'fire 🔥'],
     });
   });
+
+  it('preserves __proto__ as an own enumerable JSON property', () => {
+    const parsed: unknown = JSON.parse('{"__proto__":{"kept":1},"safe":2}');
+    const sanitized = toPrismaJson(parsed);
+
+    expect(JSON.stringify(sanitized)).toBe('{"__proto__":{"kept":1},"safe":2}');
+    expect(
+      Object.hasOwn(sanitized as Record<string, unknown>, '__proto__'),
+    ).toBe(true);
+  });
 });

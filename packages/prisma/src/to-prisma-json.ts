@@ -30,7 +30,12 @@ function sanitizePostgresJsonValue(value: unknown): unknown {
   if (value !== null && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value)) {
-      out[sanitizePostgresJsonString(key)] = sanitizePostgresJsonValue(entry);
+      Object.defineProperty(out, sanitizePostgresJsonString(key), {
+        configurable: true,
+        enumerable: true,
+        value: sanitizePostgresJsonValue(entry),
+        writable: true,
+      });
     }
     return out;
   }
