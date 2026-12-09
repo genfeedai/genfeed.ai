@@ -627,6 +627,71 @@ describe('MediaPromptEnhancementService', () => {
     });
   });
 
+  describe('generation context and kept wording (#12697)', () => {
+    const generationContext = {
+      aspectRatio: '9:16',
+      durationSeconds: 5,
+      hasStartFrame: true,
+      references: [{ role: 'a reference image' }],
+    };
+
+    it('hands the attached media to the rewrite and lists the fields on the receipt', async () => {
+      const { service, promptEnhancement } = setup();
+      const receipt = await service.enhance({
+        ...input,
+        contentType: 'video',
+        generationContext,
+      });
+      expect(promptEnhancement.enhance.mock.calls[0]?.[0]).toMatchObject({
+        generationContext,
+      });
+      expect(receipt.wordingMode).toBe('rewritten');
+      expect(receipt.enhancerContext).toEqual([
+        'references',
+        'startFrame',
+        'duration',
+        'aspectRatio',
+      ]);
+    });
+
+    it('omits the context field from the receipt when nothing was passed', async () => {
+      const { service } = setup();
+      const receipt = await service.enhance(input);
+      expect(receipt.enhancerContext).toBeUndefined();
+    });
+
+    it('keeps the caller wording: no rewrite, reference lines appended, receipt says so', async () => {
+      const { service, promptEnhancement } = setup();
+      const receipt = await service.enhance({
+        ...input,
+        contentType: 'video',
+        generationContext,
+        keepWording: true,
+        prompt: 'Vincent smashes the ball.',
+      });
+      expect(promptEnhancement.enhance).not.toHaveBeenCalled();
+      expect(receipt.status).toBe('applied');
+      expect(receipt.wordingMode).toBe('kept');
+      expect(receipt.enhancedPrompt).toContain('Vincent smashes the ball.');
+      expect(receipt.enhancedPrompt).toContain(
+        'Reference images: image 1 is a reference image.',
+      );
+    });
+
+    it('turns brand enhancement on for a keep-wording request but not over an explicit harness:false', async () => {
+      const off = setup(false);
+      const kept = await off.service.enhance({ ...input, keepWording: true });
+      expect(kept.wordingMode).toBe('kept');
+      const stopped = await off.service.enhance({
+        ...input,
+        harness: false,
+        keepWording: true,
+      });
+      expect(stopped.status).toBe('skipped');
+      expect(stopped.enhancedPrompt).toBe(input.prompt);
+    });
+  });
+
   it('hands the media brand brief to the text enhancer and records it on the receipt', async () => {
     const { service, harness, promptEnhancement } = setup();
     const privateGuidance = 'Private brand rendering guidance';

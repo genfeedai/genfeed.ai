@@ -39,6 +39,7 @@ const SHARED_PARAMETERS = ['type', 'prompt', 'brandId'] as const;
 const STRUCTURED_MEDIA_PARAMETERS = [
   'brandMode',
   'harness',
+  'keepWording',
   'structuredPrompt',
 ] as const;
 

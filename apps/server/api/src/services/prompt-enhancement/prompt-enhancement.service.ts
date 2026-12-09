@@ -12,7 +12,9 @@ import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import {
   formatCreativeDirection,
+  formatGenerationContext,
   type MediaCreativeDirection,
+  type MediaGenerationContext,
   parseMediaPromptOutput,
   resolveMediaPromptOutputContract,
 } from '@api/services/prompt-enhancement/media-prompt-output.util';
@@ -86,6 +88,8 @@ export interface PromptEnhancementInput {
   supportsExpressionTags?: boolean;
   /** The user's explicit Studio picks, bound into the media prompt. */
   creativeDirection?: MediaCreativeDirection;
+  /** What is attached to the generation: references, frames, duration, aspect ratio. */
+  generationContext?: MediaGenerationContext;
   /**
    * Operator rule on what the media may depict (brand offering lock). Sent as
    * guidance, never as part of the user's prompt, so the model does not treat
@@ -285,6 +289,7 @@ export class PromptEnhancementService {
         : '',
       input.brandBrief?.trim() ?? '',
       formatCreativeDirection(input.creativeDirection),
+      formatGenerationContext(input.generationContext),
     ]
       .filter(Boolean)
       .join('\n\n');

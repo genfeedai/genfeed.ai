@@ -327,6 +327,27 @@ describe('PromptEnhancementService', () => {
     );
   });
 
+  it('tells the rewrite what is attached so it writes motion from the start frame only', async () => {
+    const { service, openRouter } = setup();
+
+    await service.enhance({
+      ...input,
+      contentType: 'video',
+      generationContext: {
+        durationSeconds: 5,
+        hasStartFrame: true,
+        references: [{ role: 'a reference image' }],
+      },
+    });
+
+    const { messages } = openRouter.chatCompletion.mock.calls[0]?.[0] ?? {};
+    const [system] = messages;
+    expect(system.content).toContain('Attached to this generation (binding):');
+    expect(system.content).toContain('image 1 is a reference image');
+    expect(system.content).toContain('Write only the motion and the change');
+    expect(system.content).toContain('Clip length: 5 seconds');
+  });
+
   it('gives a video rewrite the clip contract, the subject rule and the binding direction', async () => {
     const { service, openRouter } = setup();
 

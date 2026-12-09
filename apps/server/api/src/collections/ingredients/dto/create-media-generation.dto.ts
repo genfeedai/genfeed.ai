@@ -37,6 +37,15 @@ export class CreateMediaGenerationDto extends CreateIngredientDto {
   readonly harness?: boolean;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsBoolean()
+  @ApiProperty({
+    description:
+      'Keep the prompt wording: the enhancer does not rewrite it, and reference-role lines and brand constraints are appended',
+    required: false,
+  })
+  readonly keepWording?: boolean;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsIn(['raw'])
   @ApiProperty({
     description:

@@ -1,4 +1,7 @@
 import {
+  formatGenerationContext,
+  formatKeptWordingLines,
+  generationContextFields,
   MEDIA_PROMPT_OUTPUT_CONTRACT,
   parseMediaPromptOutput,
 } from '@api/services/prompt-enhancement/media-prompt-output.util';
@@ -78,5 +81,55 @@ describe('MEDIA_PROMPT_OUTPUT_CONTRACT', () => {
   it('forbids model names and settings in the prompt', () => {
     expect(MEDIA_PROMPT_OUTPUT_CONTRACT).toContain('Never mention model names');
     expect(MEDIA_PROMPT_OUTPUT_CONTRACT).toContain('Negative prompt:');
+  });
+});
+
+describe('generation context (#12697)', () => {
+  const context = {
+    aspectRatio: '9:16',
+    durationSeconds: 5,
+    hasEndFrame: true,
+    hasStartFrame: true,
+    referenceVideoCount: 2,
+    references: [
+      { label: 'Mia', role: 'the face of the lead' },
+      { role: 'the place' },
+    ],
+  };
+
+  it('names each reference with its role and label and tells the enhancer to write motion only from a start frame', () => {
+    const text = formatGenerationContext(context);
+    expect(text).toContain(
+      'image 1 is the face of the lead (Mia); image 2 is the place',
+    );
+    expect(text).toContain('Write only the motion and the change');
+    expect(text).toContain('The action must arrive at it');
+    expect(text).toContain('2 reference videos are attached');
+    expect(text).toContain('Clip length: 5 seconds');
+    expect(text).toContain('Aspect ratio: 9:16');
+  });
+
+  it('is empty when nothing is attached', () => {
+    expect(formatGenerationContext(undefined)).toBe('');
+    expect(formatGenerationContext({})).toBe('');
+    expect(generationContextFields({})).toEqual([]);
+  });
+
+  it('lists the filled fields in a fixed order for the receipt', () => {
+    expect(generationContextFields(context)).toEqual([
+      'references',
+      'startFrame',
+      'endFrame',
+      'referenceVideos',
+      'duration',
+      'aspectRatio',
+    ]);
+  });
+
+  it('keeps only the reference-role line for kept wording', () => {
+    expect(formatKeptWordingLines(context)).toBe(
+      'Reference images: image 1 is the face of the lead (Mia); image 2 is the place.',
+    );
+    expect(formatKeptWordingLines({ durationSeconds: 5 })).toBe('');
   });
 });

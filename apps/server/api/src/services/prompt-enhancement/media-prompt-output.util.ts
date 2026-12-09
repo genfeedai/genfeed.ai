@@ -73,6 +73,103 @@ export function formatCreativeDirection(
   ].join('\n');
 }
 
+/**
+ * What is attached to one generation (#12697), so the enhancer writes for the
+ * request that will be sent, not for a text prompt alone.
+ */
+export interface MediaGenerationContext {
+  /** Reference images in the order the model receives them. */
+  references?: ReadonlyArray<{ role: string; label?: string }>;
+  hasStartFrame?: boolean;
+  hasEndFrame?: boolean;
+  /** Reference videos attached. */
+  referenceVideoCount?: number;
+  durationSeconds?: number;
+  aspectRatio?: string;
+}
+
+/** The names of the context fields that were filled, for the prompt receipt. */
+export function generationContextFields(
+  context: MediaGenerationContext | undefined,
+): string[] {
+  if (!context) return [];
+  const fields: string[] = [];
+  if (context.references?.length) fields.push('references');
+  if (context.hasStartFrame) fields.push('startFrame');
+  if (context.hasEndFrame) fields.push('endFrame');
+  if (context.referenceVideoCount) fields.push('referenceVideos');
+  if (context.durationSeconds) fields.push('duration');
+  if (context.aspectRatio?.trim()) fields.push('aspectRatio');
+  return fields;
+}
+
+function describeReference(
+  reference: { role: string; label?: string },
+  index: number,
+): string {
+  const label = reference.label?.trim();
+  return `image ${index + 1} is ${reference.role}${label ? ` (${label})` : ''}`;
+}
+
+/**
+ * The attached media, restated for the enhancer. With a start frame the
+ * enhancer writes the motion and change only: the frame already shows the
+ * scene, and a second description of it contradicts the frame.
+ */
+export function formatGenerationContext(
+  context: MediaGenerationContext | undefined,
+): string {
+  if (generationContextFields(context).length === 0 || !context) return '';
+  const references = context.references ?? [];
+  const lines = [
+    ...(references.length > 0
+      ? [
+          `Reference images attached: ${references.map(describeReference).join('; ')}. Name how each one is used; do not redescribe what an image already shows.`,
+        ]
+      : []),
+    ...(context.hasStartFrame
+      ? [
+          'A start frame is attached and is the first frame of the clip. Write only the motion and the change from that frame; do not describe the scene it already shows.',
+        ]
+      : []),
+    ...(context.hasEndFrame
+      ? [
+          'An end frame is attached and is the last frame of the clip. The action must arrive at it.',
+        ]
+      : []),
+    ...(context.referenceVideoCount
+      ? [
+          `${context.referenceVideoCount} reference video${context.referenceVideoCount === 1 ? ' is' : 's are'} attached for motion and camera; do not copy their scene.`,
+        ]
+      : []),
+    ...(context.durationSeconds
+      ? [
+          `Clip length: ${context.durationSeconds} seconds. Fit the action to it; one beat per few seconds.`,
+        ]
+      : []),
+    ...(context.aspectRatio?.trim()
+      ? [`Aspect ratio: ${context.aspectRatio.trim()}. Frame for it.`]
+      : []),
+  ];
+  return [
+    'Attached to this generation (binding):',
+    ...lines.map((line) => `- ${line}`),
+  ].join('\n');
+}
+
+/**
+ * The same attached-media facts as plain lines for the keep-wording mode, where
+ * no model rewrites the prompt: only reference roles are worth appending.
+ */
+export function formatKeptWordingLines(
+  context: MediaGenerationContext | undefined,
+): string {
+  const references = context?.references ?? [];
+  return references.length > 0
+    ? `Reference images: ${references.map(describeReference).join('; ')}.`
+    : '';
+}
+
 export interface ParsedMediaPrompt {
   prompt: string;
   negativePrompt?: string;
