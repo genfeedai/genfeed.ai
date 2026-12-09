@@ -466,6 +466,72 @@ describe('WorkflowReviewGateService — atomic gate claim', () => {
     expect(finalizer.finalizeExecution).toHaveBeenCalledTimes(1);
   });
 
+  it('previews the first of several media items and keeps all of them, with the caption, on the approved handles', async () => {
+    const slides = [1, 2, 3].map((n) => `https://cdn.example/slide-${n}.png`);
+    const execution = buildExecution();
+    executionsService.findOne.mockResolvedValue({
+      ...execution,
+      metadata: {
+        pendingApproval: {
+          ...execution.metadata.pendingApproval,
+          inputMedia: slides[0],
+          rawCaption: 'shot list',
+          rawMedia: slides,
+        },
+      },
+    });
+    const engine = {
+      convertToExecutableWorkflow: vi.fn((workflow) => ({
+        ...workflow,
+        nodes: [],
+        edges: [],
+      })),
+      applyRuntimeInputValues: vi.fn((_doc, workflow) => workflow),
+    };
+    const continueGraph = vi.fn().mockResolvedValue({ status: 'running' });
+    finalizer.mapRunResultToExecutionStatus.mockReturnValue(
+      WorkflowExecutionStatus.RUNNING,
+    );
+    const mounted = new WorkflowReviewGateService(
+      engine as never,
+      executionsService as never,
+      documentService as never,
+      {
+        collectDownstreamNodeIds: vi.fn().mockReturnValue(['publish']),
+      } as never,
+      {} as never,
+      finalizer as never,
+      actorMembership as never,
+      undefined,
+      continueGraph,
+    );
+
+    await mounted.submitReviewGateApproval(
+      WORKFLOW_ID,
+      EXECUTION_ID,
+      'user-1',
+      ORGANIZATION_ID,
+      NODE_ID,
+      true,
+    );
+
+    const stored = executionsService.updateNodeResult.mock.calls[0]?.[1]
+      .output as Record<string, unknown>;
+    expect(stored).toMatchObject({
+      caption: 'shot list',
+      inputMedia: slides[0],
+      inputMediaUrls: slides,
+      media: slides,
+      outputCaption: 'shot list',
+      outputMedia: slides,
+    });
+    const cache = continueGraph.mock.calls[0]?.[0].nodeOutputCache as Record<
+      string,
+      unknown
+    >;
+    expect(cache[NODE_ID]).toEqual({ caption: 'shot list', media: slides });
+  });
+
   it('preserves an explicit audio preview type through a review decision', async () => {
     const execution = buildExecution();
     executionsService.findOne.mockResolvedValue({
