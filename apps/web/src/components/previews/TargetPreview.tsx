@@ -25,6 +25,7 @@ export default function TargetPreview({
     <PlatformPreview
       accountLinks={hasAccountLinks ? accountLinks : undefined}
       className={className}
+      isPublished={isPublished}
       presentation={presentation}
       showValidation={!isPublished}
       statusLabel={isPublished ? translate('published') : undefined}

@@ -3,9 +3,11 @@
 import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import type { PlatformPreviewRendererProps } from '@genfeedai/props/components/platform-preview.props';
 import Card from '@ui/card/Card';
+import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
 import CaptionText, {
   CharacterCounter,
   LinkPreviewCard,
+  PreviewEngagementRow,
   renderCaptionEntities,
   ValidationIssues,
 } from '@ui/posts/platform-preview/PlatformPreviewCaption';
@@ -17,6 +19,7 @@ import {
 } from '@ui/posts/platform-preview/platform-preview.helpers';
 import { Bookmark, Heart, MessageCircle, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useContext } from 'react';
 
 export default function InstagramPreviewRenderer({
   target,
@@ -25,12 +28,12 @@ export default function InstagramPreviewRenderer({
   return (
     <PreviewShell target={target}>
       <MediaGrid target={target} variant="square" />
-      <div className="mt-3 flex items-center gap-4 text-foreground/70">
+      <PreviewEngagementRow className="mt-3 flex items-center gap-4 text-foreground/70">
         <Heart className="size-5" />
         <MessageCircle className="size-5" />
         <Send className="size-5" />
         <Bookmark className="ml-auto size-5" />
-      </div>
+      </PreviewEngagementRow>
       <div className="mt-3 flex items-start justify-between gap-3">
         <p className="description min-w-0 whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">
           <span className="font-semibold">{getAuthorName(target)}</span>{' '}
@@ -49,6 +52,7 @@ export function TikTokPreviewRenderer({
   target,
 }: PlatformPreviewRendererProps) {
   const translate = useTranslations('ui.platformPreview');
+  const { isPublished } = useContext(PreviewPresentation);
   return (
     <PreviewShell target={target}>
       <div
@@ -76,11 +80,13 @@ export function TikTokPreviewRenderer({
             }
           >
             <span>{target.platformLabel}</span>
-            <span className="tabular-nums">
-              {target.captionState.maxLength
-                ? `${target.captionState.count}/${target.captionState.maxLength}`
-                : target.captionState.count}
-            </span>
+            {isPublished ? null : (
+              <span className="tabular-nums">
+                {target.captionState.maxLength
+                  ? `${target.captionState.count}/${target.captionState.maxLength}`
+                  : target.captionState.count}
+              </span>
+            )}
           </div>
         </div>
       </div>

@@ -514,6 +514,121 @@ test.describe('Post Detail — account links', () => {
   });
 });
 
+test.describe('Post Detail — a published post with comments', () => {
+  const postId = 'post-published-with-comments';
+  const commentId = 'post-published-comment-1';
+  const postText = 'Shipping the new studio today';
+  const commentText = 'Try it now: genfeed.ai';
+
+  test.beforeEach(async ({ authenticatedPage }) => {
+    await mockActiveSubscription(authenticatedPage, {
+      credits: 1000,
+      plan: 'pro',
+    });
+
+    const publishedAt = new Date(Date.now() - 3_600_000).toISOString();
+    await authenticatedPage.route(
+      `**/api.genfeed.ai/**/posts/${postId}**`,
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            data: {
+              attributes: {
+                category: 'text',
+                createdAt: publishedAt,
+                description: postText,
+                label: 'Studio launch',
+                platform: 'linkedin',
+                publicationDate: publishedAt,
+                status: 'public',
+                totalComments: 4,
+                totalLikes: 12,
+                totalViews: 340,
+                updatedAt: publishedAt,
+              },
+              id: postId,
+              relationships: {
+                children: { data: [{ id: commentId, type: 'posts' }] },
+              },
+              type: 'posts',
+            },
+            included: [
+              {
+                attributes: {
+                  category: 'text',
+                  createdAt: publishedAt,
+                  description: commentText,
+                  order: 1,
+                  platform: 'linkedin',
+                  publicationDate: publishedAt,
+                  status: 'public',
+                  updatedAt: publishedAt,
+                },
+                id: commentId,
+                type: 'posts',
+              },
+            ],
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+  });
+
+  test('nests the comment under the post instead of drawing a second post card', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(postId);
+
+    const published = authenticatedPage.getByTestId('post-detail-published');
+    await expect(published).toBeVisible({ timeout: 15000 });
+    await expect(published.getByText(postText)).toBeVisible();
+
+    const comments = published.getByTestId('post-detail-comments');
+    await expect(comments).toBeVisible();
+    await expect(comments.getByTestId('post-detail-comment')).toHaveCount(1);
+    await expect(comments).toContainText(commentText);
+  });
+
+  test('shows engagement once, in the Performance cards', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(postId);
+
+    const published = authenticatedPage.getByTestId('post-detail-published');
+    await expect(
+      published.getByRole('region', { name: 'Performance' }),
+    ).toBeVisible({ timeout: 15000 });
+
+    // The post card is the post as it went out: no mock icon row and no
+    // character counter repeating what the cards above already say.
+    const thread = published.getByRole('region', { name: 'Published thread' });
+    await expect(thread.locator('svg.lucide-heart')).toHaveCount(0);
+    await expect(thread.locator('svg.lucide-bookmark')).toHaveCount(0);
+    await expect(published.getByText(/\d+\s*\/\s*\d+/)).toHaveCount(0);
+  });
+
+  test('keeps the details and the profile switch in the sidebar', async ({
+    authenticatedPage,
+  }) => {
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(postId);
+
+    const details = authenticatedPage.getByTestId('post-published-details');
+    await expect(details).toBeVisible({ timeout: 15000 });
+    await expect(
+      details.getByText('Show on my public Genfeed profile'),
+    ).toBeVisible();
+  });
+});
+
 test.describe('Post Detail — a failed channel of the same release', () => {
   const linkedinPostId = 'post-linkedin-published';
   const xPostId = 'post-x-failed';

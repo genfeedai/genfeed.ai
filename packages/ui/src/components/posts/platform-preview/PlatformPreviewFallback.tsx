@@ -26,7 +26,7 @@ export default function GenericPlatformPreviewRenderer({
   const translate = useTranslations('ui.platformPreview');
   return (
     <PreviewShell target={target}>
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end empty:hidden">
         <CharacterCounter state={target.captionState} />
       </div>
       <div className="mt-2">
