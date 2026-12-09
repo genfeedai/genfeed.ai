@@ -88,9 +88,30 @@ interface WorkflowBatchResults {
   status: string;
 }
 
+/** One variation branch of a run. */
+interface WorkflowRunVariation {
+  assetCategory?: string;
+  /** Library asset the variation produced. */
+  assetId?: string;
+  error?: string;
+  status: 'completed' | 'failed' | 'pending' | 'skipped';
+  /** One-based, as the workflow declares it. */
+  variationIndex: number;
+}
+
+/** Every variation a run declares, the skipped ones included. */
+interface WorkflowRunVariations {
+  available: number;
+  runId: string;
+  status: string;
+  variations: WorkflowRunVariation[];
+}
+
 export interface WorkflowRunResponse {
   /** Set when the run is a run over a list. */
   batch?: WorkflowBatchResults;
+  /** Set when the workflow declares variation branches. */
+  variations?: WorkflowRunVariations;
   id: string;
   workflowId?: string;
   status?: string;

@@ -112,9 +112,9 @@ export const OVERLAP_WORKFLOW_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Execute an existing workflow immediately. Select nodeIds to rerun edited steps while reusing locked outputs; pass required variables for full or partial execution. Pass items and itemInputKey to run it once per item (up to 100): each item feeds that input and variables hold the inputs every item shares. Add quote to get the price of one item and of the whole batch without starting anything.',
+      'Execute an existing workflow immediately. Select nodeIds to rerun edited steps while reusing locked outputs; pass required variables for full or partial execution. Pass items and itemInputKey to run it once per item (up to 100): each item feeds that input and variables hold the inputs every item shares. Add quote to get the price of one item and of the whole batch without starting anything. A catalog key as workflowId installs and runs it in one call. Pass variations to make fewer than all of the variations the workflow declares.',
     mcpDescription:
-      'Run a workflow now. nodeIds reruns edited steps using locked outputs; supply required variables for full/partial runs. items + itemInputKey runs it once per item (max 100; Library asset ids or URLs for media inputs); quote prices the batch and starts nothing.',
+      'Run a workflow now. nodeIds reruns edited steps using locked outputs; supply required variables for full/partial runs. items + itemInputKey runs it once per item (max 100; Library asset ids or URLs for media inputs); quote prices the batch and starts nothing. workflowId may be a catalog key: it installs and runs in this one call. variations: 1 makes a single version (each variation is a separate charge); get_workflow_run lists every variation with its Library asset id.',
     name: 'execute_workflow',
     parameters: {
       properties: {
@@ -155,8 +155,15 @@ export const OVERLAP_WORKFLOW_TOOLS: SourceTool[] = [
             'Variables to pass to the workflow (e.g., topic, style, platforms). With items these are the inputs every item shares.',
           ...JSON_OBJECT_SCHEMA,
         },
+        variations: {
+          description:
+            'How many variations to make, from 1 to the number the workflow declares (find_workflows shows it). Omit for all of them; each one is a separate charge, so pass 1 when the user wants a single version. The branches not run are reported as skipped.',
+          minimum: 1,
+          type: 'integer',
+        },
         workflowId: {
-          description: 'ID of the workflow to execute',
+          description:
+            'ID of a saved workflow, or the key of a catalog workflow (such as youtube-thumbnail-script), which is installed into the workspace on first use and then run, in this one call.',
           type: 'string',
         },
       },

@@ -298,7 +298,8 @@
             "model": "qwen/qwen-image",
             "negativePrompt": "tiny unreadable text, clutter, muddy colors, extra words, misspelled words, distorted face, low contrast, generic stock photo, watermark, logo",
             "style": "high-converting YouTube thumbnail with bold readable title text"
-          }
+          },
+          "variationIndex": 1
         },
         "inputVariableKeys": [],
         "label": "Thumbnail V1"
@@ -319,7 +320,8 @@
             "negativePrompt": "tiny unreadable text, clutter, muddy colors, extra words, misspelled words, distorted face, low contrast, generic stock photo, watermark, logo",
             "seed": 1107,
             "style": "alternate high-converting YouTube thumbnail with strong contrast and a different layout"
-          }
+          },
+          "variationIndex": 2
         },
         "inputVariableKeys": [],
         "label": "Thumbnail V2"
@@ -340,7 +342,8 @@
             "negativePrompt": "tiny unreadable text, clutter, muddy colors, extra words, misspelled words, distorted face, low contrast, generic stock photo, watermark, logo",
             "seed": 2209,
             "style": "alternate YouTube thumbnail concept with dramatic focal point and readable text hierarchy"
-          }
+          },
+          "variationIndex": 3
         },
         "inputVariableKeys": [],
         "label": "Thumbnail V3"

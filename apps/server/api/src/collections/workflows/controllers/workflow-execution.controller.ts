@@ -12,8 +12,10 @@ import { WorkflowExecutionAuthorizationService } from '@api/collections/workflow
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
+import { WorkflowRunVariationsService } from '@api/collections/workflows/services/workflow-run-variations.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -75,6 +77,8 @@ export class WorkflowExecutionController {
     readonly _loggerService: LoggerService,
     @Optional()
     private readonly workflowAdmissionPlan?: WorkflowGenerationAdmissionPlanService,
+    @Optional()
+    private readonly workflowRunVariations?: WorkflowRunVariationsService,
   ) {}
 
   /**
@@ -268,6 +272,32 @@ export class WorkflowExecutionController {
         }),
       };
     }, 'Failed to quote workflow variations');
+  }
+
+  /** Each variation branch of a run with its status and Library asset id. */
+  @TenantReadPolicy('selected')
+  @Get(':workflowId/executions/:runId/variations')
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async getRunVariations(
+    @Param('workflowId') workflowId: string,
+    @Param('runId') runId: string,
+    @CurrentUser() user: User,
+  ): Promise<{ data: unknown }> {
+    return wrapError(async () => {
+      const organizationId = resolveTenantReadScope(user).organizationId;
+      const execution = await this.workflowExecutionsService.findOne({
+        id: runId,
+        organizationId,
+        workflowId,
+      });
+      const variations = execution
+        ? await this.workflowRunVariations?.read(organizationId, runId)
+        : null;
+      if (!variations) {
+        throw new NotFoundException('Workflow run variations', runId);
+      }
+      return { data: variations };
+    }, 'Failed to get run variations');
   }
 
   @TenantReadPolicy('selected')

@@ -36,6 +36,7 @@ describe('AgentWorkflowToolExecuteService setWorkflowSchedule', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
   });
 
@@ -182,6 +183,7 @@ describe('AgentWorkflowToolExecuteService setWorkflowSchedule', () => {
 
 describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + contract)', () => {
   const workflowsService = {
+    createWorkflow: vi.fn(),
     findAll: vi.fn(),
     findOne: vi.fn(),
   };
@@ -205,7 +207,8 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
     quoteItemBatch: vi.fn(),
     startItemBatchExecution: vi.fn(),
   };
-  const templateSummaryService = { get: vi.fn() };
+  const templateSummaryService = { get: vi.fn(), list: vi.fn() };
+  const runVariations = { read: vi.fn() };
 
   let handler: AgentWorkflowToolExecuteService;
 
@@ -221,6 +224,7 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
       systemWorkflowRunner as never,
       batchService as never,
       templateSummaryService as never,
+      runVariations as never,
     );
   });
 
@@ -465,6 +469,146 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
     });
   });
 
+  it('passes variations to the run as an input', async () => {
+    workflowsService.findOne.mockResolvedValue({
+      id: 'wf-1',
+      inputVariables: [],
+    });
+    workflowExecutorService.executeManualWorkflow.mockResolvedValue({
+      executionId: 'exec-1',
+      status: 'RUNNING',
+    });
+
+    const result = await handler.executeWorkflow(
+      { variables: { topic: 'launch' }, variations: 1, workflowId: 'wf-1' },
+      ctx,
+    );
+
+    expect(result).toEqual({
+      creditsUsed: 0,
+      data: { id: 'exec-1', status: 'RUNNING', workflowId: 'wf-1' },
+      success: true,
+    });
+    expect(workflowExecutorService.executeManualWorkflow).toHaveBeenCalledWith(
+      'wf-1',
+      'user-1',
+      'org-1',
+      { topic: 'launch', variations: 1 },
+    );
+  });
+
+  it.each([0, -1, 1.5, '2'])('refuses variations %s', async (variations) => {
+    const result = await handler.executeWorkflow(
+      { variations, workflowId: 'wf-1' },
+      ctx,
+    );
+
+    expect(result).toEqual({
+      creditsUsed: 0,
+      error: 'variations must be a whole number of 1 or more',
+      success: false,
+    });
+    expect(
+      workflowExecutorService.executeManualWorkflow,
+    ).not.toHaveBeenCalled();
+  });
+
+  describe('a catalog key as workflowId', () => {
+    const key = 'youtube-thumbnail-script';
+
+    it('installs the pinned workflow once, then runs the copy in the same call', async () => {
+      workflowsService.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'copy-1',
+          inputVariables: [{ key: 'titleText', required: true }],
+        });
+      workflowsService.createWorkflow.mockResolvedValue({ id: 'copy-1' });
+      workflowExecutorService.executeManualWorkflow.mockResolvedValue({
+        executionId: 'exec-1',
+        status: 'RUNNING',
+      });
+
+      const result = await handler.executeWorkflow(
+        { variables: { titleText: 'Padel' }, variations: 1, workflowId: key },
+        ctx,
+      );
+
+      expect(workflowsService.createWorkflow).toHaveBeenCalledWith(
+        'user-1',
+        'org-1',
+        expect.objectContaining({
+          isScheduleEnabled: false,
+          metadata: expect.objectContaining({ sourceTemplateId: key }),
+          templateId: key,
+        }),
+        undefined,
+        undefined,
+      );
+      expect(workflowsService.findOne).toHaveBeenNthCalledWith(1, {
+        isDeleted: false,
+        organizationId: 'org-1',
+        sourceTemplateId: key,
+      });
+      expect(
+        workflowExecutorService.executeManualWorkflow,
+      ).toHaveBeenCalledWith('copy-1', 'user-1', 'org-1', {
+        titleText: 'Padel',
+        variations: 1,
+      });
+      expect(result).toEqual({
+        creditsUsed: 0,
+        data: {
+          catalogKey: key,
+          id: 'exec-1',
+          installedNow: true,
+          installedWorkflowId: 'copy-1',
+          status: 'RUNNING',
+          workflowId: 'copy-1',
+        },
+        success: true,
+      });
+    });
+
+    it('runs the copy an earlier call installed instead of installing another', async () => {
+      workflowsService.findOne.mockResolvedValue({
+        id: 'copy-1',
+        inputVariables: [],
+      });
+      workflowExecutorService.executeManualWorkflow.mockResolvedValue({
+        executionId: 'exec-2',
+        status: 'RUNNING',
+      });
+
+      const result = await handler.executeWorkflow({ workflowId: key }, ctx);
+
+      expect(result.success).toBe(true);
+      expect(result.data).toMatchObject({
+        id: 'exec-2',
+        installedNow: false,
+        installedWorkflowId: 'copy-1',
+        workflowId: 'copy-1',
+      });
+      expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
+    });
+
+    it('leaves an unknown id to the saved-workflow lookup', async () => {
+      workflowsService.findOne.mockResolvedValue(null);
+
+      const result = await handler.executeWorkflow(
+        { workflowId: 'not-in-the-catalog' },
+        ctx,
+      );
+
+      expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        creditsUsed: 0,
+        error: 'Workflow not-in-the-catalog not found',
+        success: false,
+      });
+    });
+  });
+
   it('executes a hidden system workflow through the shared runner, not a workflow-ID special case', async () => {
     const longFormResult = {
       content: 'Long-form result',
@@ -685,6 +829,7 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
     findOne: vi.fn(),
   };
   const batchService = { readBatchResults: vi.fn() };
+  const runVariations = { read: vi.fn() };
   const ctx = {
     organizationId: 'org-1',
     userId: 'user-1',
@@ -695,6 +840,7 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
   beforeEach(() => {
     vi.clearAllMocks();
     batchService.readBatchResults.mockResolvedValue(null);
+    runVariations.read.mockResolvedValue(null);
     handler = new AgentWorkflowToolExecuteService(
       {} as never,
       {} as never,
@@ -703,7 +849,28 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
       {} as never,
       batchService as never,
       {} as never,
+      runVariations as never,
     );
+  });
+
+  it('adds each variation with its Library asset id, the skipped ones included', async () => {
+    const variations = {
+      available: 3,
+      runId: 'run-1',
+      status: 'COMPLETED',
+      variations: [
+        { assetId: 'img-1', status: 'completed', variationIndex: 1 },
+        { status: 'skipped', variationIndex: 2 },
+        { status: 'skipped', variationIndex: 3 },
+      ],
+    };
+    workflowExecutionsService.findOne.mockResolvedValue({ id: 'run-1' });
+    runVariations.read.mockResolvedValue(variations);
+
+    const result = await handler.getWorkflowRun({ runId: 'run-1' }, ctx);
+
+    expect(runVariations.read).toHaveBeenCalledWith('org-1', 'run-1');
+    expect(result.data).toEqual({ run: { id: 'run-1' }, variations });
   });
 
   it('adds each item of a run over a list, in the order the list was given', async () => {
@@ -859,6 +1026,7 @@ describe('AgentWorkflowToolExecuteService partial reruns', () => {
     {} as never,
     {} as never,
     system as never,
+    {} as never,
     {} as never,
     {} as never,
   );
