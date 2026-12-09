@@ -102,6 +102,10 @@ function createHandler() {
       {} as never,
       upscaleGateway as never,
     ),
+    {
+      refusal: vi.fn().mockResolvedValue(null),
+      record: vi.fn().mockResolvedValue(undefined),
+    } as never,
   );
 
   return {
@@ -260,6 +264,10 @@ describe('AgentMediaGenerationToolHandler ownership', () => {
       assetGeneration as never,
       turboRun as never,
       transformGeneration as never,
+      {
+        refusal: vi.fn().mockResolvedValue(null),
+        record: vi.fn().mockResolvedValue(undefined),
+      } as never,
     );
     const params = { prompt: 'A launch visual' };
 
@@ -322,6 +330,10 @@ describe('AgentMediaGenerationToolHandler generateAsIdentity script', () => {
       assetGeneration as never,
       {} as never,
       {} as never,
+      {
+        refusal: vi.fn().mockResolvedValue(null),
+        record: vi.fn().mockResolvedValue(undefined),
+      } as never,
     );
     return { assetGeneration, handler, textGeneration };
   }
@@ -465,6 +477,10 @@ describe('AgentMediaGenerationToolHandler generate', () => {
       assetGeneration as never,
       {} as never,
       {} as never,
+      {
+        refusal: vi.fn().mockResolvedValue(null),
+        record: vi.fn().mockResolvedValue(undefined),
+      } as never,
     );
     return { assetGeneration, handler, result };
   }
@@ -2147,6 +2163,10 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
       {} as never,
       turboRunOwner,
       {} as never,
+      {
+        refusal: vi.fn().mockResolvedValue(null),
+        record: vi.fn().mockResolvedValue(undefined),
+      } as never,
     );
 
     return {
@@ -2417,6 +2437,10 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
       {} as never,
       turboRunOwner,
       {} as never,
+      {
+        refusal: vi.fn().mockResolvedValue(null),
+        record: vi.fn().mockResolvedValue(undefined),
+      } as never,
     );
 
     const result = await handler.generateTurboContent(
@@ -2468,6 +2492,10 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
       {} as never,
       turboRunOwner,
       {} as never,
+      {
+        refusal: vi.fn().mockResolvedValue(null),
+        record: vi.fn().mockResolvedValue(undefined),
+      } as never,
     );
 
     await handler.generateTurboContent(
@@ -2777,5 +2805,91 @@ describe('AgentMediaGenerationToolHandler video upscale', () => {
         'The source video length is unknown, so this upscale cannot be priced.',
       success: false,
     });
+  });
+});
+
+describe('AgentMediaGenerationToolHandler video piece gate', () => {
+  const context = {
+    brandId: 'brand-1',
+    organizationId: 'org-1',
+    userId: 'user-1',
+  } as never;
+
+  function buildGated(refusal: unknown) {
+    const generateVideo = vi
+      .fn()
+      .mockResolvedValue({ creditsUsed: 0, data: {}, success: true });
+    const generateImage = vi
+      .fn()
+      .mockResolvedValue({ creditsUsed: 0, data: {}, success: true });
+    const gate = {
+      record: vi.fn().mockResolvedValue(undefined),
+      refusal: vi.fn().mockResolvedValue(refusal),
+    };
+    const handler = new AgentMediaGenerationToolHandler(
+      {} as never,
+      { generateImage, generateVideo } as never,
+      {} as never,
+      {} as never,
+      gate as never,
+    );
+    return { gate, generateImage, generateVideo, handler };
+  }
+
+  it('refuses a further clip before the video is generated', async () => {
+    const refusal = { creditsUsed: 0, error: 'plan it', success: false };
+    const { gate, generateVideo, handler } = buildGated(refusal);
+
+    const result = await handler.generate(
+      { prompt: 'second clip', type: 'video' },
+      context,
+    );
+
+    expect(result).toBe(refusal);
+    expect(generateVideo).not.toHaveBeenCalled();
+    expect(gate.record).not.toHaveBeenCalled();
+  });
+
+  it('counts a clip that started and passes the brief id to the gate', async () => {
+    const { gate, generateVideo, handler } = buildGated(null);
+
+    const result = await handler.generate(
+      { briefId: 'brief_ab12', prompt: 'a clip', type: 'video' },
+      context,
+    );
+
+    expect(result.success).toBe(true);
+    expect(generateVideo).toHaveBeenCalledTimes(1);
+    expect(gate.refusal).toHaveBeenCalledWith(
+      { briefId: 'brief_ab12', prompt: 'a clip' },
+      context,
+    );
+    expect(gate.record).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not gate or count an image', async () => {
+    const { gate, generateImage, handler } = buildGated({
+      error: 'no',
+      success: false,
+    });
+
+    await handler.generate({ prompt: 'a still', type: 'image' }, context);
+
+    expect(generateImage).toHaveBeenCalledTimes(1);
+    expect(gate.refusal).not.toHaveBeenCalled();
+    expect(gate.record).not.toHaveBeenCalled();
+  });
+
+  it('does not count a clip that failed to start', async () => {
+    const { gate, generateVideo, handler } = buildGated(null);
+    generateVideo.mockResolvedValue({
+      creditsUsed: 0,
+      error: 'provider down',
+      success: false,
+    });
+
+    await handler.generate({ prompt: 'a clip', type: 'video' }, context);
+
+    expect(gate.record).not.toHaveBeenCalled();
   });
 });

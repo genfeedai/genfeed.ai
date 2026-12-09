@@ -283,7 +283,10 @@ export class AgentBriefToolHandler {
         hook: card.hook,
         ...(kitRevision !== undefined ? { kitRevision } : {}),
         ...(lengthSeconds !== undefined ? { lengthSeconds } : {}),
-        note: 'Nothing is generated yet. Wait for the person to press Generate versions or Generate one on the brief card.',
+        note:
+          format === 'video' && scenes.length > 1
+            ? 'Nothing is generated yet. Wait for the person to press a button on the brief card. If the scenes are more than one clip, plan them with generate_media(action=plan_video) instead of separate media calls; a further clip with no approved plan is refused.'
+            : 'Nothing is generated yet. Wait for the person to press Generate versions or Generate one on the brief card.',
         ...(referenceScenesRead
           ? {
               referenceScenes: `The scenes follow the reference video: ${scenes.length} scenes, ${referenceScenesRead.durationSeconds} seconds. Your own scenes were replaced; do not rewrite them.`,

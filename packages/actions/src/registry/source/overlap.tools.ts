@@ -250,6 +250,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
             'Voice or avatar only. For voice, defaults to true (speaks prompt byte-for-byte; pass false to polish cadence). For avatar, true speaks prompt as written and false/omitted writes a script from the topic.',
           type: 'boolean',
         },
+        briefId: {
+          description:
+            'Image or video only. The id generate_media(action=brief) returned, for a version of that brief. Versions of one brief are alternates of one piece, so they are not counted as further clips. Leave it out for anything else.',
+          type: 'string',
+        },
         harness: {
           description:
             'Image, video, music or voice only. Override saved prompt enhancement for this generation. False preserves the prompt text and explicit structuredPrompt slots without LLM rewriting.',

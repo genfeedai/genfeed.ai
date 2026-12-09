@@ -6,6 +6,7 @@ import {
   buildBriefEditPrompt,
   buildBriefGenerateOnePrompt,
   buildBriefGenerateVersionsPrompt,
+  buildBriefPlanPrompt,
   buildOnBrandLine,
   buildVersionsMorePrompt,
   clampBriefVersionCount,
@@ -17,6 +18,7 @@ describe('brief prompts', () => {
     const prompt = buildBriefGenerateVersionsPrompt('brief_ab12');
     expect(prompt).toContain('Generate 3 versions of brief brief_ab12');
     expect(prompt).toContain('its own generate_media(action=media) call');
+    expect(prompt).toContain('passes briefId brief_ab12');
     expect(prompt).toContain('generate_media(action=versions)');
   });
 
@@ -33,6 +35,7 @@ describe('brief prompts', () => {
       expect(buildBriefGenerateVersionsPrompt(id)).toBe('');
       expect(buildBriefGenerateOnePrompt(id)).toBe('');
       expect(buildBriefEditPrompt(id)).toBe('');
+      expect(buildBriefPlanPrompt(id)).toBe('');
       expect(buildVersionsMorePrompt(id, 2)).toBe('');
     }
   });
@@ -46,6 +49,21 @@ describe('brief prompts', () => {
       BRIEF_AGENT_INSTRUCTION,
     ].join(' ');
     expect(all).not.toMatch(/credit|price|cost|\$/i);
+  });
+});
+
+describe('video plan routing', () => {
+  it('sends a video of more than one clip to plan_video', () => {
+    expect(BRIEF_AGENT_INSTRUCTION).toContain('plan_video, then start_video');
+    expect(BRIEF_AGENT_INSTRUCTION).toContain('with briefId');
+    expect(BRIEF_AGENT_INSTRUCTION).toContain('no approved plan is refused');
+  });
+
+  it('asks for the shot plan without rendering anything', () => {
+    const prompt = buildBriefPlanPrompt('brief_ab12');
+    expect(prompt).toContain('brief brief_ab12');
+    expect(prompt).toContain('generate_media(action=plan_video)');
+    expect(prompt).toContain('Do not render any clip until I approve it');
   });
 });
 
