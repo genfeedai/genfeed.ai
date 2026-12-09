@@ -181,6 +181,8 @@ describe.skipIf(!connectionString)(
         logger as never,
         { invalidateForOrganization: vi.fn() } as never,
         { queueDeduction: vi.fn() } as never,
+        // These media holds never reach the quote-group release path.
+        {} as never,
       );
     });
     afterEach(async () => {

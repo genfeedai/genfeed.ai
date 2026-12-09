@@ -1,5 +1,6 @@
 import type { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { GenerationHoldRecoveryService } from '@api/collections/credits/services/generation-hold-recovery.service';
+import type { GenerationQuoteGroupService } from '@api/collections/credits/services/generation-quote-group.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { avatarEngineSnapshot } from '@api/helpers/utils/credits/avatar-duration-quote.fixture';
 import type { CreditDeductionQueueService } from '@api/queues/credit-deduction/credit-deduction-queue.service';
@@ -13,6 +14,7 @@ import {
   CreditReservationStatus,
   IngredientStatus,
 } from '@genfeedai/contracts';
+import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
 import type { CreditHoldRecoveryInput } from '@genfeedai/contracts/interfaces';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { HttpService } from '@nestjs/axios';
@@ -87,6 +89,8 @@ describe('media hold provider and operator recovery', () => {
   let errors: [string, Row][];
   let auditFailure: Error | undefined;
   let isCrunLookupDown: boolean;
+  let groupReleases: string[];
+  let groupCannotRelease: boolean;
   let service: GenerationHoldRecoveryService;
 
   const hold = () => holds.find((row) => row.id === 'hold') as Row;
@@ -126,6 +130,8 @@ describe('media hold provider and operator recovery', () => {
     errors = [];
     auditFailure = undefined;
     isCrunLookupDown = false;
+    groupReleases = [];
+    groupCannotRelease = false;
 
     const prisma = {
       creditReservation: {
@@ -142,7 +148,7 @@ describe('media hold provider and operator recovery', () => {
             id?: { gt: string };
             organizationId: string;
             status: { in: string[] };
-            workloadType: string;
+            workloadType: string | { in: string[] };
           };
         }) =>
           holds
@@ -150,7 +156,9 @@ describe('media hold provider and operator recovery', () => {
               (row) =>
                 row.organizationId === where.organizationId &&
                 row.isDeleted === false &&
-                row.workloadType === where.workloadType &&
+                (typeof where.workloadType === 'string'
+                  ? row.workloadType === where.workloadType
+                  : where.workloadType.in.includes(String(row.workloadType))) &&
                 (row.expiresAt as Date) <= where.expiresAt.lte &&
                 where.status.in.includes(row.status as string) &&
                 (!where.id || (row.id as string) > where.id.gt),
@@ -257,6 +265,9 @@ describe('media hold provider and operator recovery', () => {
         afterCommit: async (commit: string) => {
           timeline.push(`after-commit:${commit}`);
         },
+        record: async (activity: Row) => {
+          audits.push(activity);
+        },
         recordInTransaction: async (_tx: unknown, activity: Row) => {
           if (auditFailure) throw auditFailure;
           audits.push(activity);
@@ -297,6 +308,15 @@ describe('media hold provider and operator recovery', () => {
           topUps.push(charge);
         },
       } as unknown as CreditDeductionQueueService,
+      {
+        releaseUnresolved: async (reservationId: string) => {
+          groupReleases.push(reservationId);
+          if (groupCannotRelease) return;
+          Object.assign(holds.find((row) => row.id === reservationId) as Row, {
+            status: CreditReservationStatus.RELEASED,
+          });
+        },
+      } as unknown as GenerationQuoteGroupService,
     );
   });
 
@@ -644,6 +664,80 @@ describe('media hold provider and operator recovery', () => {
       apply({ organizationId: 'other-org', reason: 'Verified completion' }),
     ).rejects.toThrow('Credit hold not found');
     expect(hold().status).toBe(CreditReservationStatus.RESERVED);
+  });
+
+  describe('video quote-group holds', () => {
+    const groupHold = (fields: Partial<Row> = {}) =>
+      makeHold({
+        id: 'group',
+        metadata: { boundOutputIds: ['asset'] },
+        workloadId: 'group-uuid',
+        workloadType: MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
+        ...fields,
+      });
+    const release = (fields: Partial<CreditHoldRecoveryInput> = {}) =>
+      apply({
+        action: CreditHoldRecoveryAction.RELEASE,
+        reservationId: 'group',
+        ...fields,
+      });
+
+    it('releases an expired group hold through its quote group and audits it', async () => {
+      holds = [groupHold()];
+
+      await release();
+
+      expect(groupReleases).toEqual(['group']);
+      expect(holds[0].status).toBe(CreditReservationStatus.RELEASED);
+      expect(audits).toEqual([
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: CreditHoldRecoveryAction.RELEASE,
+            afterStatus: CreditReservationStatus.RELEASED,
+            reservationId: 'group',
+          }),
+        }),
+      ]);
+      expect(invalidated).toEqual(['org']);
+    });
+
+    it('refuses to charge a group hold', async () => {
+      holds = [groupHold()];
+
+      await expect(
+        release({ action: CreditHoldRecoveryAction.CHARGE }),
+      ).rejects.toThrow('can only be released');
+      expect(groupReleases).toEqual([]);
+    });
+
+    it('leaves a group hold that has not expired yet', async () => {
+      holds = [groupHold({ expiresAt: new Date(Date.now() + 60_000) })];
+
+      await expect(release()).rejects.toThrow('not stuck yet');
+      expect(groupReleases).toEqual([]);
+    });
+
+    it('does not report a release the quote group did not make', async () => {
+      holds = [groupHold()];
+      groupCannotRelease = true;
+
+      await expect(release()).rejects.toThrow('could not be released');
+      expect(audits).toEqual([]);
+    });
+
+    it('lists a group hold as releasable and never chargeable', async () => {
+      holds = [groupHold()];
+
+      const report = await service.list('org');
+
+      expect(report.rows).toEqual([
+        expect.objectContaining({
+          canCharge: false,
+          canRelease: true,
+          id: 'group',
+        }),
+      ]);
+    });
   });
 
   describe('list', () => {
