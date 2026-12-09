@@ -11,7 +11,7 @@ import * as Sentry from '@sentry/nestjs';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** How long an item stays in the Trash before its files are deleted. */
-export const TRASH_RETENTION_DAYS = 30;
+const TRASH_RETENTION_DAYS = 30;
 const BATCH_SIZE = 100;
 const DELETE_CONCURRENCY = 5;
 const MAX_PURGES_PER_RUN = 5_000;
