@@ -25,7 +25,7 @@ everything else is validated as a Better Auth JWT.
 
 ## Create a Key in the App
 
-1. Open organization settings at `/{orgSlug}/~/connectors/api-keys`.
+1. Open **Connectors** from the plug icon in the app rail and choose **Genfeed API keys**. A link that opens it directly is `/agent?connectors=api-keys`, for example `http://localhost:3000/agent?connectors=api-keys`.
 2. In **Genfeed API keys**, enter a label and an optional description.
 3. Pick a scope preset — **MCP**, **Read**, or **Content** — or select
    individual scopes.
@@ -34,7 +34,7 @@ everything else is validated as a Better Auth JWT.
    once and cannot be retrieved again.
 
 MCP clients can use the guided **Connect** flow in your instance's web app
-(`/connectors`, for example `http://localhost:3000/connectors`) instead, which
+(**Connectors → Agents**, or `http://localhost:3000/agent?connectors=agents`) instead, which
 creates an MCP-scoped key and runs an authenticated connection check. See
 [MCP Server](/api-reference/mcp).
 

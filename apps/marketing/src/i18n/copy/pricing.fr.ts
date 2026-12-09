@@ -108,7 +108,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
       items: [
         { answer: freeCredits, question: 'Puis-je essayer avant de payer ?' },
         {
-          answer: `Plus d’analyses de votre niche et des publicités concurrentes : ${scanLimit(t.scans.pro)} avec Pro et ${scanLimit(t.scans.scale)} avec Scale, contre ${scanLimit(t.scans.free)} avec ${payg}. Une offre payante réanalyse aussi les concurrents que vous suivez, lit les vidéos tendance dans Genfeed, et ajoute la boîte de réception, les workflows, plus de publications par jour et le choix du modèle de votre agent. Enregistrer et remixer ce qu’une analyse trouve est ouvert à tous les comptes.`,
+          answer: `Plus d’analyses de votre niche et des publicités concurrentes : ${scanLimit(t.scans.creator)} avec Creator, ${scanLimit(t.scans.pro)} avec Pro et ${scanLimit(t.scans.scale)} avec Scale, contre ${scanLimit(t.scans.free)} avec ${payg}. Une offre payante réanalyse aussi les concurrents que vous suivez, lit les vidéos tendance dans Genfeed, et ajoute la boîte de réception, les workflows, plus de publications par jour et le choix du modèle de votre agent. Enregistrer et remixer ce qu’une analyse trouve est ouvert à tous les comptes.`,
           question: 'Que débloque une offre payante ?',
         },
         {
@@ -139,7 +139,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
           question: 'Puis-je utiliser mon propre agent ?',
         },
         {
-          answer: `Oui, avec toutes les offres. ${t.proName} et ${t.scaleName} ont des limites plus élevées.`,
+          answer: `Oui, avec toutes les offres. ${t.creatorName}, ${t.proName} et ${t.scaleName} ont des limites plus élevées.`,
           question: 'Existe-t-il une API ?',
         },
       ],
@@ -153,6 +153,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
         enterprise:
           'Offre Enterprise avec conditions de production sur mesure, limites d’API personnalisées et support dédié.',
         payg: 'Crédits payés à la production, sans frais mensuels. Achetez des packs de crédits pour des images, des vidéos, de la voix et des articles.',
+        creator: `Pour les créateurs en solo : les applications payantes, ${t.fmt(t.creatorCredits)} crédits par mois, des exports propres et le modèle d’agent de votre choix.`,
         pro: `Pour les créateurs et les marques uniques : toutes les applications, une réserve de ${t.fmt(t.proCredits)} crédits, des exports propres et le modèle d’agent de votre choix.`,
         scale: `Pour les agences : places et espaces de travail clients illimités, une réserve commune de ${t.fmt(t.scaleCredits)} crédits, des exports propres, l’entraînement du modèle de marque et des limites d’API plus élevées.`,
       },
@@ -181,11 +182,19 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
       title: 'Combien coûte une production',
     },
     planCtas: {
+      creator: `Démarrer ${t.creatorName}`,
       payg: 'Acheter des crédits',
       pro: `Démarrer ${t.proName}`,
       scale: `Démarrer ${t.scaleName}`,
     },
     planFeatures: {
+      creator: [
+        `Analyses de tendances et de publicités concurrentes : ${scanLimit(t.scans.creator)} chacune`,
+        'Boîte de réception et workflows',
+        `${t.postsMin} à ${t.postsMax} publications par jour et par compte`,
+        'Choix du modèle de l’agent',
+        `${t.fmt(t.apiRateCreator)} requêtes API/min`,
+      ],
       payg: [
         freeScans(t.scans.free),
         '1 place, 1 espace de travail',

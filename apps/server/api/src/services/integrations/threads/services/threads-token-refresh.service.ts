@@ -1,4 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
@@ -31,7 +33,8 @@ export class ThreadsTokenRefreshService {
     private readonly loggerService: LoggerService,
     private readonly activityRecorder: ActivityRecorderService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly httpService: HttpService,
     private readonly graphUrl: string,
   ) {}
@@ -59,12 +62,15 @@ export class ThreadsTokenRefreshService {
       const error = new Error(
         'Threads access token not found. Please reconnect your account.',
       );
-      await this.markRefreshDisconnected(
+      const refreshedByPeer = await this.markRefreshDisconnected(
         credential,
         organizationId,
         brandId,
         error,
       );
+      if (refreshedByPeer) {
+        return refreshedByPeer;
+      }
       throw error;
     }
 
@@ -103,12 +109,15 @@ export class ThreadsTokenRefreshService {
         error,
       );
       if (isThreadsRefreshRejectedError(error)) {
-        await this.markRefreshDisconnected(
+        const refreshedByPeer = await this.markRefreshDisconnected(
           credential,
           organizationId,
           brandId,
           error,
         );
+        if (refreshedByPeer) {
+          return refreshedByPeer;
+        }
       }
       throw error;
     }
@@ -119,16 +128,28 @@ export class ThreadsTokenRefreshService {
     organizationId: string,
     brandId: string,
     error: unknown,
-  ): Promise<void> {
+  ): Promise<CredentialDocument | null> {
     // Already disconnected, and its activity already recorded: a later refresh
     // of it would otherwise add another one.
     if (credential.isConnected === false) {
-      return;
+      return null;
     }
 
-    await this.credentialsService.patch(credential.id, {
-      isConnected: false,
-    });
+    const { isDisconnected, refreshed } =
+      await disconnectBrandAccountUnlessRefreshedByPeer({
+        brandId,
+        credentialId: credential.id,
+        organizationId,
+        platform: CredentialPlatform.THREADS,
+        store: this.credentialsService,
+        usedAccessToken: credential.accessToken,
+      });
+    if (refreshed) {
+      return refreshed;
+    }
+    if (!isDisconnected) {
+      return null;
+    }
 
     const reason = (error as Error)?.message ?? 'Token refresh failed';
     const handle =
@@ -150,5 +171,7 @@ export class ThreadsTokenRefreshService {
       userId: credential.userId ?? undefined,
       value: `Threads integration disconnected: ${reason}`,
     });
+
+    return null;
   }
 }

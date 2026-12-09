@@ -5,6 +5,7 @@ import {
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PublishApprovalsService } from '@api/index';
+import { isYoutubePlatform } from '@api/publish-approvals/youtube-member-approval';
 import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import {
   deriveReleaseStatusProjectionFromTargets,
@@ -355,6 +356,9 @@ export class ReleaseRecurrenceMaterializerService {
     });
 
     for (const sourceTarget of context.targets) {
+      // YouTube needs a member to approve each upload in the app, so a recurrence
+      // never clones a YouTube target.
+      if (isYoutubePlatform(sourceTarget.platform)) continue;
       await this.cloneTarget(tx, sourceTarget, occurrence.id, context);
     }
     return occurrence;

@@ -2,6 +2,7 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
+import StructuredPromptDiff from '@ui/ingredients/tabs/prompts/StructuredPromptDiff';
 import { Button } from '@ui/primitives/button';
 import {
   DefinitionDetail,
@@ -16,6 +17,7 @@ import type { StudioInspectorRecipePanelProps } from '@/features/studio/props/st
 
 /** The prompt as written, its slots, the text sent to the renderer and the harness receipt. */
 export default function StudioInspectorRecipePanel({
+  comparePrompt,
   currentReceipt,
   onEditSlots,
   promptText,
@@ -24,6 +26,13 @@ export default function StudioInspectorRecipePanel({
   storedPrompt,
 }: StudioInspectorRecipePanelProps): ReactElement {
   const translate = useTranslations('pages.studioPlayground');
+  const translateHarness = useTranslations(
+    'ui.generationHarness.structuredPrompt',
+  );
+  const structuredPrompt =
+    currentReceipt?.generationHarness?.structuredPrompt ?? null;
+  const hasCanonicalStructuredPrompt = Boolean(structuredPrompt);
+
   return (
     <div className="flex flex-col gap-3 px-4 py-3">
       <p className="text-xs font-medium">
@@ -32,7 +41,9 @@ export default function StudioInspectorRecipePanel({
       <p className="whitespace-pre-wrap text-xs text-muted-foreground">
         {recipe?.originalText ?? translate('continuation.originalUnavailable')}
       </p>
-      {storedPrompt && storedPrompt.slots.length > 0 ? (
+      {!hasCanonicalStructuredPrompt &&
+      storedPrompt &&
+      storedPrompt.slots.length > 0 ? (
         <section
           aria-label={translate('inspector.promptSlots.title')}
           className="flex flex-col gap-2"
@@ -67,7 +78,7 @@ export default function StudioInspectorRecipePanel({
           />
         </section>
       ) : null}
-      {storedPrompt?.renderedPrompt ? (
+      {!hasCanonicalStructuredPrompt && storedPrompt?.renderedPrompt ? (
         <section
           aria-label={translate('inspector.sentText.title')}
           className="flex flex-col gap-1.5"
@@ -92,22 +103,35 @@ export default function StudioInspectorRecipePanel({
         {translate('continuation.effectiveRecipe')}
       </p>
       {currentReceipt?.generationHarness ? (
-        <GenerationHarnessReceipt receipt={currentReceipt.generationHarness} />
+        <GenerationHarnessReceipt
+          onEditSlots={onEditSlots}
+          receipt={currentReceipt.generationHarness}
+        />
+      ) : null}
+      {structuredPrompt && comparePrompt ? (
+        <StructuredPromptDiff
+          after={structuredPrompt}
+          before={comparePrompt}
+          className="border-t border-border pt-3"
+          label={translateHarness('diff.compareWithPrevious')}
+        />
       ) : null}
       {receiptError ? (
         <p role="status" className="text-xs text-muted-foreground">
           {translate('inspector.receiptLoadError')}
         </p>
       ) : null}
-      {promptText ? (
-        <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-foreground/80">
-          {promptText}
-        </pre>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          {translate('inspector.emptyRecipe')}
-        </p>
-      )}
+      {!hasCanonicalStructuredPrompt ? (
+        promptText ? (
+          <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-foreground/80">
+            {promptText}
+          </pre>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {translate('inspector.emptyRecipe')}
+          </p>
+        )
+      ) : null}
     </div>
   );
 }

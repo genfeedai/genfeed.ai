@@ -57,6 +57,8 @@ export interface UsePostDetailActionsReturn {
   handleContentSave: () => Promise<void>;
   handleScheduleSave: () => Promise<void>;
   handlePublishNow: () => Promise<void>;
+  /** Approves a post a publish hold paused, so it goes back on its schedule. */
+  handleApproveHeld: () => Promise<void>;
   handleRetryPublish: () => Promise<void>;
   handlePublishViaTikTokApp: () => Promise<void>;
   handleDeletePost: () => void;
@@ -290,6 +292,34 @@ export function usePostDetailActions({
     setIsSavingSchedule,
   ]);
 
+  // A member's resume in the app is the human review a publish hold waits for.
+  const handleApproveHeld = useCallback(async () => {
+    if (!post) {
+      return;
+    }
+
+    setIsSavingSchedule(true);
+    try {
+      const releases = await getReleaseGroupsService();
+      const groupId = await resolveReleaseGroupId();
+      await releases.resume(groupId);
+      await fetchPost();
+      notificationsService.success('Post approved');
+    } catch (err) {
+      logger.error('Failed to approve held post', err);
+      notificationsService.error('Failed to approve this post');
+    } finally {
+      setIsSavingSchedule(false);
+    }
+  }, [
+    fetchPost,
+    getReleaseGroupsService,
+    notificationsService,
+    post,
+    resolveReleaseGroupId,
+    setIsSavingSchedule,
+  ]);
+
   // A failed target can't be re-scheduled through the release (409 "cannot be
   // scheduled from failed"); the retry endpoint re-arms it, and its failed
   // thread replies, instead.
@@ -493,6 +523,7 @@ export function usePostDetailActions({
   );
 
   return {
+    handleApproveHeld,
     handleContentSave,
     handleDraftThread,
     handleDeletePost,

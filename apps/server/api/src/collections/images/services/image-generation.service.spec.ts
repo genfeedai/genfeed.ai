@@ -7,6 +7,7 @@ import { resolveImageGenerationProvider } from '@api/collections/images/services
 import { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
 import { ImageGenerationProviderRegistryService } from '@api/collections/images/services/image-generation-provider-registry.service';
 import { FalImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fal-image-generation-provider.adapter';
+import { FliqImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fliq-image-generation-provider.adapter';
 import { HiggsFieldImageGenerationProviderAdapter } from '@api/collections/images/services/providers/higgsfield-image-generation-provider.adapter';
 import { KlingAiImageGenerationProviderAdapter } from '@api/collections/images/services/providers/klingai-image-generation-provider.adapter';
 import { LeonardoImageGenerationProviderAdapter } from '@api/collections/images/services/providers/leonardo-image-generation-provider.adapter';
@@ -301,6 +302,7 @@ const createService = () => {
   const providerRegistry = new ImageGenerationProviderRegistryService(
     new KlingAiImageGenerationProviderAdapter(klingAIService as never),
     new FalImageGenerationProviderAdapter(falService as never),
+    new FliqImageGenerationProviderAdapter({} as never),
     new LeonardoImageGenerationProviderAdapter(leonardoaiService as never),
     new ReplicateImageGenerationProviderAdapter(replicateService as never),
     new SdxlImageGenerationProviderAdapter(),
@@ -2195,5 +2197,112 @@ describe('FLUX.3 editing default and exact alias dispatch', () => {
     expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
     expect(enhancementService.enhance).not.toHaveBeenCalled();
     expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
+  });
+
+  it('binds image Studio picks into enhancement and persists canonical structured slots onto the Prompt row', async () => {
+    const { service, enhancementService, promptsService, replicateService } =
+      createService();
+    enhancementService.enhance.mockResolvedValue({
+      appliedPacks: [],
+      brandId: RESOLVED_BRAND,
+      brandMode: 'approved_brand',
+      enhancedPrompt:
+        'Startup founder holding an espresso cup. Close up. Golden hour.',
+      originalPrompt: 'founder drinking espresso',
+      slotProvenance: { camera: 'user', lighting: 'user', subject: 'enhanced' },
+      status: 'applied',
+      structuredPrompt: {
+        assetType: 'image',
+        camera: 'close up',
+        intent: 'Candid founder hero',
+        lighting: 'golden hour',
+        subject: 'startup founder holding an espresso cup',
+      },
+      source: 'default',
+    });
+
+    await service.generateImage(
+      buildUser(),
+      baseDto({
+        camera: 'close-up',
+        lighting: 'golden-hour',
+        model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO,
+        text: 'founder drinking espresso',
+      }),
+      buildRequest(),
+    );
+
+    expect(enhancementService.enhance).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentType: 'image',
+        creativeDirection: {
+          lines: ['Camera: close up', 'Lighting: golden hour'],
+        },
+        lockedSlots: {
+          camera: 'close up',
+          lighting: 'golden hour',
+        },
+      }),
+    );
+    expect(promptsService.patch).toHaveBeenCalledWith(
+      'prompt-doc',
+      expect.objectContaining({
+        assetType: 'image',
+        camera: 'close up',
+        intent: 'Candid founder hero',
+        lighting: 'golden hour',
+        renderedPrompt:
+          'Startup founder holding an espresso cup. Close up. Golden hour',
+        subject: 'startup founder holding an espresso cup',
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(1),
+    );
+    const dispatchedPrompt = replicateService.generateTextToImage.mock
+      .calls[0]?.[1]?.prompt as string;
+    expect(dispatchedPrompt).toBe(
+      'Startup founder holding an espresso cup. Close up. Golden hour',
+    );
+  });
+
+  it('preserves explicit user picks when raw mode skips LLM enhancement on images', async () => {
+    const { service, enhancementService, replicateService } = createService();
+    enhancementService.enhance.mockResolvedValue({
+      appliedPacks: [],
+      brandId: RESOLVED_BRAND,
+      brandMode: 'raw',
+      enhancedPrompt: 'founder drinking espresso',
+      originalPrompt: 'founder drinking espresso',
+      slotProvenance: { camera: 'user', lighting: 'user' },
+      source: 'request',
+      status: 'skipped',
+      structuredPrompt: {
+        assetType: 'image',
+        camera: 'close up',
+        lighting: 'golden hour',
+      },
+    });
+
+    await service.generateImage(
+      buildUser(),
+      baseDto({
+        camera: 'close-up',
+        harness: false,
+        lighting: 'golden-hour',
+        model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO,
+        text: 'founder drinking espresso',
+      }),
+      buildRequest(),
+    );
+
+    await vi.waitFor(() =>
+      expect(replicateService.generateTextToImage).toHaveBeenCalledTimes(1),
+    );
+    const dispatchedPrompt = replicateService.generateTextToImage.mock
+      .calls[0]?.[1]?.prompt as string;
+    expect(dispatchedPrompt).toBe(
+      'founder drinking espresso. Close up. Golden hour.',
+    );
   });
 });

@@ -114,7 +114,7 @@ export class GoogleBusinessController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
-    @Body() body: Partial<CreateCredentialVerifyDto>,
+    @Body() body: CreateCredentialVerifyDto,
   ) {
     await throwIfOAuthCallbackError(
       this.credentialsService,

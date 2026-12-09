@@ -1,4 +1,5 @@
-import { safeSharp } from '@libs/media/safe-sharp.util';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { isUnreadableImageError } from '@api/services/files-microservice/client/image-process-error.util';
 import { traced } from '@libs/tracing/traced';
 
 const HEX_COLOR = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i;
@@ -67,14 +68,34 @@ interface IDominantColor {
   share: number;
 }
 
-async function dominantColors(frame: Buffer): Promise<IDominantColor[]> {
-  const { data, info } = await safeSharp(frame, {
+/** Only what this util needs of the files client. */
+export type PaletteCheckFiles = Pick<FilesClientService, 'processImage'>;
+
+async function dominantColors(
+  frame: Buffer,
+  files: PaletteCheckFiles,
+): Promise<IDominantColor[]> {
+  // The files service decodes the frame and returns a small raw RGB sample.
+  const { outputs } = await files.processImage(frame, {
     limitInputPixels: 1920 * 1080,
-  })
-    .resize({ width: SAMPLE_SIZE, height: SAMPLE_SIZE, fit: 'inside' })
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
+    outputs: [
+      {
+        encode: { format: 'raw' },
+        steps: [
+          {
+            fit: 'inside',
+            height: SAMPLE_SIZE,
+            op: 'resize',
+            width: SAMPLE_SIZE,
+          },
+          { op: 'removeAlpha' },
+        ],
+      },
+    ],
+  });
+  const [info] = outputs;
+  if (!info) throw new Error('The frame could not be sampled');
+  const data = info.data;
   const buckets = new Map<
     number,
     { count: number; sum: [number, number, number] }
@@ -123,6 +144,7 @@ export const checkFramePalette = traced(
   async (
     frames: readonly Buffer[],
     palette: readonly IVisualPaletteColor[],
+    files: PaletteCheckFiles,
   ): Promise<IVisualPaletteCheck> => {
     const approved = palette.flatMap((entry) => {
       const rgb = parseHex(entry.color);
@@ -136,7 +158,7 @@ export const checkFramePalette = traced(
     >();
     try {
       for (const [index, frame] of frames.entries())
-        for (const color of await dominantColors(frame)) {
+        for (const color of await dominantColors(frame, files)) {
           if (Math.hypot(color.lab[1], color.lab[2]) <= NEUTRAL_CHROMA)
             continue;
           const nearest = approved.reduce((best, entry) =>
@@ -154,8 +176,11 @@ export const checkFramePalette = traced(
               nearest: `${nearest.role} ${nearest.color.toUpperCase()}`,
             });
         }
-    } catch {
-      return { status: 'not_checked', issues: [] };
+    } catch (error) {
+      // An unreadable frame is not checked; an outage must not read as a pass.
+      if (isUnreadableImageError(error))
+        return { status: 'not_checked', issues: [] };
+      throw error;
     }
     const issues = [...offenders.values()]
       .sort((a, b) => b.share - a.share)

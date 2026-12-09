@@ -51,6 +51,9 @@ export function assertOrganizationSettingsPatchAllowed(
   ) {
     throw new ForbiddenException('Release access is managed by Genfeed');
   }
+  if (!isSuperAdmin && Object.hasOwn(settingsDto, 'isStorageRetentionExempt')) {
+    throw new ForbiddenException('Storage retention is managed by Genfeed');
+  }
 }
 
 /** True when a settings patch sets any daily publishing cap. */

@@ -3,6 +3,7 @@
 import { useAgentOutputHost } from '@contexts/ui/agent-output-host-context';
 import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import {
   type AgentOutputLayoutMode,
   AgentOutputsBoardView,
@@ -23,6 +24,7 @@ import { Columns2, LayoutGrid, MessageSquare, Sparkles } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
 import type { AgentMasterWorkspaceProps } from '@/features/agents/props/agent-master-workspace.props';
 import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
@@ -45,7 +47,9 @@ const FOCUS_TAB_ID = 'focus';
  * left, split 50/50 with the Threads panel on the right. Both read like one
  * conversation design, with no header above the master. The topbar's Context
  * icon swaps the right side to Context. Threads the master starts show up in
- * the panel, where one can be read and steered without leaving the page. The
+ * the panel, where one can be read and steered without leaving the page. The top
+ * bar's panel toggle hides and shows that column, so the orchestrator can take
+ * the full width. The
  * thread open on the right is the one in the URL (`/agent/[id]`), so a reload
  * or a shared link opens it; the list is `/agent/threads`.
  */
@@ -222,6 +226,12 @@ export default function AgentMasterWorkspace({
     [translateWorkspace],
   );
 
+  // On desktop the top bar's panel toggle opens and closes the Threads column.
+  const toggleThreadsPanel = useCallback(() => {
+    host?.onCloseContext();
+    setIsThreadsDrawerOpen((open) => !open);
+  }, [host, setIsThreadsDrawerOpen]);
+
   const modeSwitcher = useMemo(
     () => (
       <div
@@ -237,11 +247,9 @@ export default function AgentMasterWorkspace({
         {outputLayoutMode !== 'focus' ? (
           <Button
             aria-pressed={isThreadsDrawerOpen}
+            className="md:hidden"
             data-testid="agent-threads-toggle"
-            onClick={() => {
-              host?.onCloseContext();
-              setIsThreadsDrawerOpen((open) => !open);
-            }}
+            onClick={toggleThreadsPanel}
             size={ButtonSize.SM}
             variant={
               isThreadsDrawerOpen
@@ -258,11 +266,10 @@ export default function AgentMasterWorkspace({
     ),
     [
       handleLayoutModeChange,
-      host,
       isThreadsDrawerOpen,
       layoutModeOptions,
       outputLayoutMode,
-      setIsThreadsDrawerOpen,
+      toggleThreadsPanel,
       translate,
     ],
   );
@@ -344,11 +351,21 @@ export default function AgentMasterWorkspace({
     ],
   );
 
+  // The start screen is the first screen of a new workspace: the brand kit
+  // exists (onboarding is done) and the Orchestrator has started no thread.
+  const { currentUser } = useCurrentUser();
+  const showStartScreen =
+    currentUser?.isOnboardingCompleted === true &&
+    !threads.some((thread) => thread.id !== masterThreadId);
+
   const agentNode =
     isLoading && !hasFailed ? null : (
       <AgentThreadOpenProvider value={openThreadInPanel}>
         <AgentThreadResolutionProvider value={resolution}>
-          <AgentWorkspacePageShell threadId={masterThreadId ?? undefined} />
+          <AgentWorkspacePageShell
+            showStartScreen={showStartScreen}
+            threadId={masterThreadId ?? undefined}
+          />
         </AgentThreadResolutionProvider>
       </AgentThreadOpenProvider>
     );
@@ -359,9 +376,16 @@ export default function AgentMasterWorkspace({
     !isThreadsDrawerOpen &&
     !host?.isContextOpen;
 
+  // The drawer opens by itself for a thread URL and the list route, and the
+  // top bar toggle closes it again. Focus has no toggle, so an open thread
+  // keeps showing there.
+  const isThreadsShown =
+    outputLayoutMode === 'focus'
+      ? Boolean(openThreadId) || isThreadsDrawerOpen
+      : isThreadsDrawerOpen;
   const activeTabId = host?.isContextOpen
     ? CONTEXT_TAB_ID
-    : openThreadId || isThreadsDrawerOpen
+    : isThreadsShown
       ? THREADS_TAB_ID
       : isFocusMode
         ? FOCUS_TAB_ID
@@ -370,26 +394,36 @@ export default function AgentMasterWorkspace({
           : BRAND_HUB_TAB_ID;
 
   return (
-    <AgentOutputLayout
-      activeTabId={activeTabId}
-      agent={agentNode}
-      agentHeader={
-        isFocusMode ? (
-          <div className="flex w-full items-center justify-end">
-            {modeSwitcher}
-          </div>
-        ) : undefined
-      }
-      headerActions={modeSwitcher}
-      isOutputExpandable={!isFocusMode}
-      labels={{
-        agent: translateWorkspace('master'),
-        collapseOutput: translate('collapseOutput'),
-        expandOutput: translate('expandOutput'),
-        output: translate('output'),
-        resizePanes: translate('resizePanes'),
-      }}
-      tabs={tabs}
-    />
+    <>
+      {outputLayoutMode === 'focus' ? null : (
+        <ShellPanelToggle
+          collapseLabel={translateWorkspace('hideThreads')}
+          expandLabel={translateWorkspace('showThreads')}
+          isCollapsed={!isThreadsDrawerOpen}
+          onToggle={toggleThreadsPanel}
+        />
+      )}
+      <AgentOutputLayout
+        activeTabId={activeTabId}
+        agent={agentNode}
+        agentHeader={
+          isFocusMode ? (
+            <div className="flex w-full items-center justify-end">
+              {modeSwitcher}
+            </div>
+          ) : undefined
+        }
+        headerActions={modeSwitcher}
+        isOutputExpandable={!isFocusMode}
+        labels={{
+          agent: translateWorkspace('orchestrator'),
+          collapseOutput: translate('collapseOutput'),
+          expandOutput: translate('expandOutput'),
+          output: translate('output'),
+          resizePanes: translate('resizePanes'),
+        }}
+        tabs={tabs}
+      />
+    </>
   );
 }

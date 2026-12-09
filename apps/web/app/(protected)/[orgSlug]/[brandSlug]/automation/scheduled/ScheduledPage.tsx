@@ -7,6 +7,7 @@ import {
   toBrandListParams,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import { SkeletonTable } from '@ui/display/skeleton/skeleton';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
@@ -67,6 +68,15 @@ export default function ScheduledPage() {
     ...listParams,
     isReady: isCollectionFetchReady(collectionScope),
   });
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refresh]);
   const editedConversation = conversations.find(
     (conversation) => conversation.id === conversationDialog,
   );
@@ -160,6 +170,12 @@ export default function ScheduledPage() {
       icon={RefreshCw}
       label={translate('title')}
       leading={searchField}
+      refresh={
+        <ButtonRefresh
+          isRefreshing={isRefreshing}
+          onClick={() => void handleRefresh()}
+        />
+      }
       right={
         isLoading || hasLoadError || isEmpty ? undefined : (
           <SubbarControls

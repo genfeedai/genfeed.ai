@@ -205,6 +205,11 @@ export class StreamableHttpService {
         : {}),
     });
 
+    // Answered without a token on purpose (see PUBLIC_DISCOVERY_METHODS in
+    // mcp/public-discovery.ts): the server card lists no tools, so registries
+    // and scanners learn the catalog only from here. It is names and schemas,
+    // already public in this repository; every `tools/call` still needs a
+    // bearer token.
     server.setRequestHandler('tools/list', () =>
       ListToolsResultSchema.parse({
         tools: filterBrandKitTools(

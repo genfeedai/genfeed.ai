@@ -7,14 +7,14 @@ import { FAL_REALTIME_SCHEMA_FIXTURES } from '@api/seeds/fixtures/fal-realtime-r
 import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
 import { TRELLIS_SCHEMA_FIXTURES } from '@api/seeds/fixtures/trellis-rate-schemas';
 import {
-  KIE_KLING_INPUT_SCHEMA,
-  KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
-  KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
-  KIE_SEEDANCE_FAST_INPUT_SCHEMA,
-  KIE_WAN_3_INPUT_SCHEMA,
+  FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
+  FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+  FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
+import alibabaHappyWanOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/alibaba-happywan.schema.json';
 import flux3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/flux-3-image.schema.json';
+import googleNanoBanana3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/google-nano-banana-3.schema.json';
 import ideogramOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/ideogram-4-5.schema.json';
 import minimaxH3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/minimax-h3.schema.json';
 import minimaxH3HighspeedOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/minimax-h3-highspeed.schema.json';
@@ -45,64 +45,53 @@ export interface RateSeedOptions {
   reviewedBy?: string;
 }
 
-/** kie returns the generated files as `resultUrls` for every model. */
-const KIE_VIDEO_OUTPUT = {
+const FAL_VIDEO_OUTPUT = {
   type: 'object',
   properties: {
-    resultUrls: { type: 'array', items: { type: 'string', format: 'uri' } },
+    video: {
+      type: 'object',
+      properties: { url: { type: 'string', format: 'uri' } },
+      required: ['url'],
+    },
+    duration: { type: 'number' },
   },
-  required: ['resultUrls'],
+  required: ['video', 'duration'],
 };
 
-function kieFixture(
+function falVideoFixture(
   schemaFamily: string,
   input: Prisma.InputJsonObject,
 ): SchemaFixture {
   return {
     schemaFamily,
     openapi: {
-      openapi: '3.0.0',
-      components: { schemas: { Input: input, Output: KIE_VIDEO_OUTPUT } },
+      openapi: '3.1.0',
+      components: { schemas: { Input: input, Output: FAL_VIDEO_OUTPUT } },
     },
   };
 }
 
 /** Input schemas the pre-sheet seeds shipped, for rows that have none yet. */
 const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
-  'kling-3.0/video': {
-    schemaFamily: 'kie-kling-3.0',
-    openapi: {
-      openapi: '3.0.0',
-      components: {
-        schemas: {
-          Input: KIE_KLING_INPUT_SCHEMA,
-          Output: {
-            type: 'object',
-            properties: {
-              resultUrls: {
-                type: 'array',
-                items: { type: 'string', format: 'uri' },
-              },
-            },
-            required: ['resultUrls'],
-          },
-        },
-      },
-    },
+  'alibaba/happywan': {
+    openapi: alibabaHappyWanOpenapi,
+    schemaFamily: 'replicate-video-v1',
   },
-
-  'minimax-h3/text-to-video': kieFixture(
-    'kie-minimax-h3-text',
-    KIE_MINIMAX_H3_TEXT_INPUT_SCHEMA,
+  'google/nano-banana-3': {
+    openapi: googleNanoBanana3Openapi,
+    schemaFamily: 'replicate-image-v1',
+  },
+  'alibaba/happy-wan/text-to-video': falVideoFixture(
+    'video-text-v1',
+    FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
   ),
-  'minimax-h3/image-to-video': kieFixture(
-    'kie-minimax-h3-image',
-    KIE_MINIMAX_H3_IMAGE_INPUT_SCHEMA,
+  'alibaba/happy-wan/image-to-video': falVideoFixture(
+    'video-image-v1',
+    FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   ),
-  'wan/3-0-video': kieFixture('kie-wan-3', KIE_WAN_3_INPUT_SCHEMA),
-  'bytedance/seedance-2-fast': kieFixture(
-    'kie-seedance-2-fast',
-    KIE_SEEDANCE_FAST_INPUT_SCHEMA,
+  'alibaba/happy-wan/reference-to-video': falVideoFixture(
+    'video-reference-v1',
+    FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
   ),
   'black-forest-labs/flux-3-image': {
     openapi: flux3Openapi,
@@ -412,7 +401,7 @@ export async function seedReviewedProviderRates(
   let written = 0;
   for (const entry of entries)
     if (
-      entry.provider === 'kie' ||
+      entry.provider === 'fliq' ||
       entry.provider === ModelProvider.REPLICATE ||
       entry.provider === ModelProvider.FAL ||
       entry.provider === ModelProvider.HEYGEN ||

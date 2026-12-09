@@ -3,6 +3,8 @@ import {
   CredentialRefreshRejectedException,
   CredentialRefreshTargetMissingException,
 } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
@@ -26,7 +28,8 @@ import { OAuth2Client } from 'google-auth-library';
 export class YoutubeAuthService {
   constructor(
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly loggerService: LoggerService,
     private readonly configService: ConfigService,
   ) {}
@@ -56,9 +59,14 @@ export class YoutubeAuthService {
     }
 
     if (!credentials.refreshToken) {
-      await this.credentialsService.patch(credentials.id, {
-        isConnected: false,
-        isDeleted: false,
+      await disconnectBrandAccountUnlessRefreshedByPeer({
+        brandId,
+        credentialId: credentials.id,
+        organizationId,
+        platform: CredentialPlatform.YOUTUBE,
+        store: this.credentialsService,
+        usedAccessToken: credentials.accessToken,
+        usedRefreshToken: null,
       });
 
       throw new CredentialRefreshRejectedException(
@@ -96,10 +104,28 @@ export class YoutubeAuthService {
       const response =
         isRecord(error) && isRecord(error.response) ? error.response : null;
       if (isRecord(response?.data) && response.data.error === 'invalid_grant') {
-        if (credentials.isConnected) {
-          await this.credentialsService.patch(credentials.id, {
-            isConnected: false,
+        const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer(
+          {
+            brandId,
+            credentialId: credentials.id,
+            organizationId,
+            platform: CredentialPlatform.YOUTUBE,
+            store: this.credentialsService,
+            usedAccessToken: credentials.accessToken,
+            usedRefreshToken: credentials.refreshToken,
+          },
+        );
+        if (refreshed?.accessToken) {
+          oauthClient.setCredentials({
+            access_token: EncryptionUtil.decrypt(refreshed.accessToken),
+            expiry_date: refreshed.accessTokenExpiry
+              ? new Date(refreshed.accessTokenExpiry).getTime()
+              : undefined,
+            refresh_token: refreshed.refreshToken
+              ? EncryptionUtil.decrypt(refreshed.refreshToken)
+              : undefined,
           });
+          return oauthClient;
         }
         throw new CredentialRefreshRejectedException({
           detail:

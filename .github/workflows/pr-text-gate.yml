@@ -3,8 +3,8 @@ run-name: "PR Text Gate · #${{ github.event.pull_request.number }}"
 
 # A pull request title, body and commit messages are public and permanent. This
 # fails a pull request whose text holds an email address, a phone number, a
-# chat or support tool link, a competitor name, private console or CRM terms,
-# or an AI Co-Authored-By trailer. The same scanner runs in the commit-msg hook.
+# chat or support tool link, a competitor name, or private console or CRM
+# terms. The same scanner runs in the commit-msg hook.
 #
 # pull_request_target with the default branch checked out, never the pull
 # request's: a branch that edits scripts/ci/pr-text-gate.mjs must not be able to

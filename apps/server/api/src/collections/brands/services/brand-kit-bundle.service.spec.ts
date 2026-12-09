@@ -10,6 +10,8 @@ import {
   packBrandKitBundle,
   unpackBrandKitBundle,
 } from '@api/collections/brands/utils/brand-kit-bundle.util';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BrandKitSlot, FontFamily } from '@genfeedai/contracts';
 import type { BrandKitBundleManifest } from '@genfeedai/contracts/api-types/contracts/brand-kit-bundle.contract';
@@ -56,7 +58,10 @@ interface Harness {
   fontUploads: string[];
 }
 
-function harness(fonts: Array<{ id: string; sha256: string }>): Harness {
+function harness(
+  fonts: Array<{ id: string; sha256: string }>,
+  processImage: typeof fakeProcessImage = fakeProcessImage,
+): Harness {
   const brandWrites: unknown[] = [];
   const slotWrites: BrandKitSlotImageWrite[] = [];
   const fontUploads: string[] = [];
@@ -152,7 +157,9 @@ function harness(fonts: Array<{ id: string; sha256: string }>): Harness {
   return {
     brandWrites,
     fontUploads,
-    service: new BrandKitBundleService(prisma, kitAssets, fontService),
+    service: new BrandKitBundleService(prisma, kitAssets, fontService, {
+      processImage,
+    } as unknown as FilesClientService),
     slotWrites,
   };
 }
@@ -263,6 +270,37 @@ describe('BrandKitBundleService', () => {
       caption: { fontFamily: FontFamily.POPPINS_BOLD, source: 'preset' },
     });
     expect([...files.keys()]).toEqual(['logos/logo_primary.png']);
+  });
+
+  it('skips only the image whose read fails when the files service goes down mid-import', async () => {
+    let calls = 0;
+    const { service, slotWrites } = harness([], async (input, request) => {
+      calls += 1;
+      if (calls === 2)
+        throw Object.assign(new Error('unavailable'), {
+          isAxiosError: true,
+          response: { status: 503 },
+        });
+      return fakeProcessImage(input, request);
+    });
+    const zip = packBrandKitBundle(
+      IMPORT_MANIFEST,
+      new Map([
+        ['logos/logo_primary.png', png],
+        ['logos/logo_icon.png', png],
+        ['banners/x_header.png', jpeg],
+        ['fonts/font-1.woff2', FONT_BYTES],
+      ]),
+    );
+
+    const result = await service.importBundle(ACTOR, zip);
+
+    expect(result.skipped).toEqual([
+      { file: 'logos/logo_icon.png', reason: 'upload_failed' },
+    ]);
+    expect(result.logos).toEqual([BrandKitSlot.LOGO_PRIMARY]);
+    expect(result.banners).toEqual([BrandKitSlot.X_HEADER]);
+    expect(slotWrites).toHaveLength(2);
   });
 
   it('imports images into their slots and points font roles at the new font', async () => {

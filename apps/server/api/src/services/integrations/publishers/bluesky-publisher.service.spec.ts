@@ -1,5 +1,6 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
   type BlueskyPostRecord,
   BlueskyService,
@@ -118,6 +119,12 @@ class FakeBlueskyService {
   listPublishVerificationPage = vi.fn();
 }
 
+// Stands in for the files service: reports the size of the real test image.
+const processImage = vi.fn(async (input: Buffer) => {
+  const { format, height, width } = await sharp(input).metadata();
+  return { decoder: 'test', metadata: { format, height, width }, outputs: [] };
+});
+
 describe('BlueskyPublisherService', () => {
   let publisher: BlueskyPublisherService;
   let bluesky: FakeBlueskyService;
@@ -141,6 +148,7 @@ describe('BlueskyPublisherService', () => {
           useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
         },
         { provide: BlueskyService, useValue: bluesky },
+        { provide: FilesClientService, useValue: { processImage } },
         {
           provide: PostsService,
           useValue: {
@@ -224,6 +232,45 @@ describe('BlueskyPublisherService', () => {
             image: expect.objectContaining({ mimeType: 'image/png' }),
           },
         ],
+      });
+    });
+
+    it('retries later when the image service is down and rejects an unreadable image for good', async () => {
+      bluesky.media = {
+        buffer: await sharp({
+          create: { background: '#336699', channels: 3, height: 30, width: 60 },
+        })
+          .png()
+          .toBuffer(),
+        contentType: 'image/png',
+      };
+      const context = makeContext({
+        category: PostCategory.IMAGE,
+        ingredients: ['image-1'],
+      });
+
+      processImage.mockRejectedValueOnce(
+        Object.assign(new Error('Request failed with status code 503'), {
+          isAxiosError: true,
+          response: { status: 503 },
+        }),
+      );
+      await expect(publisher.publish(context)).rejects.toMatchObject({
+        kind: 'retry_later',
+      });
+      expect(bluesky.records).toHaveLength(0);
+
+      processImage.mockRejectedValueOnce(
+        Object.assign(new Error('Request failed with status code 422'), {
+          isAxiosError: true,
+          response: { status: 422 },
+        }),
+      );
+      const rejected = await publisher.publish(context);
+      expect(rejected).toMatchObject({
+        errorCode: 'media_rejected',
+        errorKind: 'content_rejected',
+        success: false,
       });
     });
 

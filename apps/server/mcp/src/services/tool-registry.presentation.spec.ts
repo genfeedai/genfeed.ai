@@ -77,6 +77,10 @@ function build() {
     }),
     evaluateMcpToolResult: vi.fn().mockResolvedValue({ outcome: 'allowed' }),
     isApprovalRequired: vi.fn().mockResolvedValue(true),
+    runConfirmed: vi.fn(async (work: () => Promise<unknown>) => work()),
+    runYoutubeApproved: vi.fn(
+      async (_approvalId: string, work: () => Promise<unknown>) => work(),
+    ),
     createApproval: vi.fn(async (toolName, args) => {
       approval = {
         id: 'approval-private',

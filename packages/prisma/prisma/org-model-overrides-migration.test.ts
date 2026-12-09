@@ -63,13 +63,13 @@ describePostgres('organization model overrides migration on PostgreSQL', () => {
             ('m_hidden', 'p/hidden', NULL, true, false, false, 'AVAILABLE'),
             ('m_retired', 'p/retired', NULL, false, false, true, 'RETIRED'),
             ('m_off', 'p/off', NULL, false, false, true, 'AVAILABLE'),
-            ('m_variant', 'kie/a', NULL, true, true, true, 'AVAILABLE'),
+            ('m_variant', 'fal/a', NULL, true, true, true, 'AVAILABLE'),
             ('m_own', 'genfeedai/org-mixed/face', 'org_mixed', true, false, false, 'AVAILABLE'),
             ('m_foreign', 'genfeedai/org-other/face', 'org_other', true, false, false, 'AVAILABLE');
 
           INSERT INTO "organization_settings" ("id", "organizationId", "enabledModelIds") VALUES
             -- Ids and keys mixed, plus entries that never count again.
-            ('s_mixed', 'org_mixed', ARRAY['m_a', 'p/b', 'm_legacy', 'p/hidden', 'm_retired', 'm_off', 'kie/a', 'm_own', 'm_foreign']),
+            ('s_mixed', 'org_mixed', ARRAY['m_a', 'p/b', 'm_legacy', 'p/hidden', 'm_retired', 'm_off', 'fal/a', 'm_own', 'm_foreign']),
             ('s_empty', 'org_empty', ARRAY[]::text[]),
             ('s_retired_only', 'org_retired', ARRAY['m_retired', 'p/retired']),
             ('s_foreign_only', 'org_foreign', ARRAY['m_foreign']),

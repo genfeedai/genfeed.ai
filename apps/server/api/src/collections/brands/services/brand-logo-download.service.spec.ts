@@ -1,6 +1,7 @@
 import type { BrandFontActor } from '@api/collections/brands/services/brand-font-assets.service';
 import type { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { BrandLogoDownloadService } from '@api/collections/brands/services/brand-logo-download.service';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BrandKitSlot } from '@genfeedai/contracts';
 import { HttpException } from '@nestjs/common';
@@ -53,9 +54,54 @@ describe('BrandLogoDownloadService', () => {
       references: [],
     }),
   };
+  // Stands in for the files service: opens the image and makes the one encode asked for.
+  const files = {
+    processImage: async (
+      input: Buffer,
+      request: {
+        density?: number;
+        outputs: Array<{
+          encode: { format: 'png' | 'webp' };
+          steps: Array<{
+            fit?: 'inside';
+            height?: number;
+            width?: number;
+            withoutEnlargement?: boolean;
+          }>;
+        }>;
+      },
+    ) => {
+      const { format, height, width } = await sharp(input, {
+        density: request.density,
+      }).metadata();
+      const outputs = [];
+      for (const output of request.outputs) {
+        const [resize] = output.steps;
+        const pipeline = sharp(input, { density: request.density }).resize({
+          fit: resize.fit,
+          height: resize.height,
+          width: resize.width,
+          withoutEnlargement: resize.withoutEnlargement,
+        });
+        const { data, info } = await (output.encode.format === 'webp'
+          ? pipeline.webp()
+          : pipeline.png()
+        ).toBuffer({ resolveWithObject: true });
+        outputs.push({
+          channels: info.channels,
+          data,
+          format: info.format,
+          height: info.height,
+          width: info.width,
+        });
+      }
+      return { decoder: 'test', metadata: { format, height, width }, outputs };
+    },
+  };
   const service = new BrandLogoDownloadService(
     prisma as unknown as PrismaService,
     brandKitAssets as unknown as BrandKitAssetsService,
+    files as unknown as FilesClientService,
   );
 
   beforeEach(async () => {

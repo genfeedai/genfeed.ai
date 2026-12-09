@@ -58,6 +58,46 @@ export function isPolicyBoundApprovalOrigin(
   return origin === ActionOrigin.WORKFLOW || origin === ActionOrigin.MCP;
 }
 
+/** Whether this request is an MCP publish the person confirmed in the conversation. */
+export function isConfirmedInConversation(): boolean {
+  return getActionOriginContext().isConfirmedInConversation === true;
+}
+
+/** Whether an approval was minted by an MCP publish the person confirmed. */
+export function readProvenanceConfirmed(provenance: unknown): boolean {
+  return (
+    provenance !== null &&
+    typeof provenance === 'object' &&
+    !Array.isArray(provenance) &&
+    (provenance as Record<string, unknown>).isConfirmedInConversation === true
+  );
+}
+
+/** The MCP approval a member answered Approve on for the YouTube call that minted an approval. */
+export function readProvenanceYoutubeApprovalId(
+  provenance: unknown,
+): string | undefined {
+  if (
+    provenance === null ||
+    typeof provenance !== 'object' ||
+    Array.isArray(provenance)
+  ) {
+    return undefined;
+  }
+  const id = (provenance as Record<string, unknown>).youtubeApprovalId;
+  return typeof id === 'string' && id.length > 0 ? id : undefined;
+}
+
+/** Whether an approval was minted by the in-app agent after the member pressed Approve in the thread. */
+export function readProvenanceThreadConfirmed(provenance: unknown): boolean {
+  return (
+    provenance !== null &&
+    typeof provenance === 'object' &&
+    !Array.isArray(provenance) &&
+    (provenance as Record<string, unknown>).isMemberConfirmedInThread === true
+  );
+}
+
 export function restoreApprovalProvenance(
   provenance: Record<string, unknown>,
   actorUserId: string,
@@ -69,6 +109,15 @@ export function restoreApprovalProvenance(
         : actorUserId,
     ...(typeof provenance.apiKeyId === 'string'
       ? { apiKeyId: provenance.apiKeyId }
+      : {}),
+    ...(provenance.isConfirmedInConversation === true
+      ? { isConfirmedInConversation: true }
+      : {}),
+    ...(provenance.isMemberConfirmedInThread === true
+      ? { isMemberConfirmedInThread: true }
+      : {}),
+    ...(typeof provenance.youtubeApprovalId === 'string'
+      ? { youtubeApprovalId: provenance.youtubeApprovalId }
       : {}),
     origin: normalizeActionOrigin(provenance.origin),
   });

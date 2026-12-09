@@ -379,6 +379,18 @@ export type NanoBanana2CapabilityProfile = z.infer<
 >;
 
 export const NANO_BANANA_2_CAPABILITY_PROFILE_VERSION = 2;
+export const NANO_BANANA_3_ASPECT_RATIOS = [
+  '1:1',
+  '2:3',
+  '3:2',
+  '3:4',
+  '4:3',
+  '4:5',
+  '5:4',
+  '9:16',
+  '16:9',
+  '21:9',
+] as const;
 export const NANO_BANANA_2_ASPECT_RATIOS = [
   '1:1',
   '1:4',
@@ -402,9 +414,10 @@ function buildNanoBanana2CapabilityProfile(input: {
   maxReferences: number;
   hasResolution: boolean;
   hasSafetyFilterLevel: boolean;
+  aspectRatios?: readonly string[];
 }): NanoBanana2CapabilityProfile {
   return nanoBanana2CapabilityProfileSchema.parse({
-    aspectRatios: [...NANO_BANANA_2_ASPECT_RATIOS],
+    aspectRatios: [...(input.aspectRatios ?? NANO_BANANA_2_ASPECT_RATIOS)],
     audio: { supported: false },
     defaultAspectRatio: '1:1',
     defaults: {
@@ -442,10 +455,12 @@ export const NANO_BANANA_2_LITE_CAPABILITY_PROFILE_ID =
   'nano-banana-2-lite-capability';
 export const NANO_BANANA_2_1_CAPABILITY_PROFILE_ID =
   'nano-banana-2-1-capability';
+export const NANO_BANANA_3_CAPABILITY_PROFILE_ID = 'nano-banana-3-capability';
 export const NANO_BANANA_PRO_MODEL_KEY = 'google/nano-banana-pro';
 export const NANO_BANANA_2_MODEL_KEY = 'google/nano-banana-2';
 export const NANO_BANANA_2_1_MODEL_KEY = 'google/nano-banana-2.1';
 export const NANO_BANANA_2_LITE_MODEL_KEY = 'google/nano-banana-2-lite';
+export const NANO_BANANA_3_MODEL_KEY = 'google/nano-banana-3';
 
 export const NANO_BANANA_PRO_CAPABILITY_PROFILE =
   buildNanoBanana2CapabilityProfile({
@@ -475,6 +490,15 @@ export const NANO_BANANA_2_1_CAPABILITY_PROFILE =
   buildNanoBanana2CapabilityProfile({
     id: NANO_BANANA_2_1_CAPABILITY_PROFILE_ID,
     modelKey: NANO_BANANA_2_1_MODEL_KEY,
+    maxReferences: 14,
+    hasResolution: true,
+    hasSafetyFilterLevel: false,
+  });
+export const NANO_BANANA_3_CAPABILITY_PROFILE =
+  buildNanoBanana2CapabilityProfile({
+    aspectRatios: NANO_BANANA_3_ASPECT_RATIOS,
+    id: NANO_BANANA_3_CAPABILITY_PROFILE_ID,
+    modelKey: NANO_BANANA_3_MODEL_KEY,
     maxReferences: 14,
     hasResolution: true,
     hasSafetyFilterLevel: false,

@@ -1,9 +1,15 @@
-import { isTrustedMcpOriginProof } from '@api/action-origin/mcp-origin-proof.util';
+import {
+  isTrustedMcpConfirmationProof,
+  isTrustedMcpOriginProof,
+  readTrustedYoutubeApprovalProof,
+} from '@api/action-origin/mcp-origin-proof.util';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { normalizeActionOrigin, runWithActionOrigin } from '@api/index';
 import {
   ActionOrigin,
   MCP_ACTION_ORIGIN_PROOF_HEADER,
+  MCP_CONFIRMATION_PROOF_HEADER,
+  MCP_YOUTUBE_APPROVAL_PROOF_HEADER,
 } from '@genfeedai/contracts';
 import {
   GENERATION_ENTRY_HEADER,
@@ -39,11 +45,23 @@ export class ActionOriginInterceptor implements NestInterceptor {
     const metadata = request.user;
     const origin = this.resolveOrigin(request, metadata);
     const generationEntry = this.resolveGenerationEntry(origin, request);
+    const youtubeApprovalId =
+      origin === ActionOrigin.MCP
+        ? readTrustedYoutubeApprovalProof(
+            this.configService.get('GENFEEDAI_API_KEY'),
+            request.headers[MCP_YOUTUBE_APPROVAL_PROOF_HEADER],
+          )
+        : null;
     const context = {
+      ...(youtubeApprovalId ? { youtubeApprovalId } : {}),
       ...(this.hasRejectedMcpOriginProof(request)
         ? { isMcpOriginProofRejected: true }
         : {}),
       ...(generationEntry ? { generationEntry } : {}),
+      ...(origin === ActionOrigin.MCP &&
+      this.hasTrustedConfirmationProof(request)
+        ? { isConfirmedInConversation: true }
+        : {}),
       ...(metadata?.apiKeyId ? { apiKeyId: metadata.apiKeyId } : {}),
       ...(metadata?.userId || metadata?.id
         ? { actorUserId: metadata.userId || metadata.id }
@@ -112,6 +130,13 @@ export class ActionOriginInterceptor implements NestInterceptor {
     }
 
     return ActionOrigin.UI;
+  }
+
+  private hasTrustedConfirmationProof(request: ActionOriginRequest): boolean {
+    return isTrustedMcpConfirmationProof(
+      this.configService.get('GENFEEDAI_API_KEY'),
+      request.headers[MCP_CONFIRMATION_PROOF_HEADER],
+    );
   }
 
   private hasRejectedMcpOriginProof(request: ActionOriginRequest): boolean {

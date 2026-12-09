@@ -311,6 +311,32 @@ describe('reviewed provider rates seed', () => {
     ).toHaveProperty('properties.resolution');
   });
 
+  it('promotes Nano Banana 3 from its shipped schema before any provider contract was observed', async () => {
+    const nanoBanana3 = REVIEWED_RATE_SHEET_ENTRIES.find(
+      (entry) => entry.endpoint === 'google/nano-banana-3',
+    );
+    if (!nanoBanana3) throw new Error('missing Nano Banana 3 entry');
+    const prisma = harness(
+      modelRow({
+        endpoint: 'google/nano-banana-3',
+        key: 'google/nano-banana-3',
+        providerInputSchema: null,
+      }),
+      undefined,
+      [],
+    );
+
+    await seedReviewedProviderRates(prisma as never, [nanoBanana3]);
+
+    expect(prisma.modelProviderContract.upsert).toHaveBeenCalledTimes(1);
+    expect(prisma.model.updateMany.mock.calls[0]?.[0].data).toMatchObject({
+      providerSchemaFamily: 'replicate-image-v1',
+    });
+    expect(
+      prisma.model.updateMany.mock.calls[0]?.[0].data.providerInputSchema,
+    ).toHaveProperty('properties.resolution');
+  });
+
   it('promotes MiniMax H3 from its shipped schema although Replicate publishes no OpenAPI', async () => {
     const h3 = REVIEWED_RATE_SHEET_ENTRIES.find(
       (entry) => entry.endpoint === 'minimax/h3',
@@ -742,10 +768,10 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
     it('prices Avatar V at $0.12 per second for a digital twin only', async () => {
       const { profile } = await seededProfile('heygen/avatar-v');
 
-      // 5 s is $0.60: $1.665 on the first $0.50 plus $0.10 x 2.0 past the taper knee.
+      // 5 s is $0.60, sold at 3.33x: $1.998.
       expect(
         quote(profile, 'heygen/avatar-v', 5, 'digital_twin'),
-      ).toMatchObject({ snapshot: { credits: 187 }, status: 'priced' });
+      ).toMatchObject({ snapshot: { credits: 200 }, status: 'priced' });
       expect(
         quote(profile, 'heygen/avatar-v', 5, 'photo_avatar'),
       ).toMatchObject({ status: 'unresolved' });

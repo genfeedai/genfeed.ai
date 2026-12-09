@@ -6,22 +6,24 @@ import type { IBrandLogoDownload } from '@api/collections/brands/interfaces/bran
 import type { BrandFontActor } from '@api/collections/brands/services/brand-font-assets.service';
 import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AssetCategory,
   AssetParent,
   type BrandKitSlot,
 } from '@genfeedai/contracts';
+import type {
+  ImageProcessEncode,
+  ImageProcessStep,
+} from '@genfeedai/contracts/api-types/contracts';
 import { BRAND_KIT_BUNDLE_IMAGE_MAX_BYTES } from '@genfeedai/contracts/api-types/contracts/brand-kit-bundle.contract';
 import type { BrandLogoDownloadFormat } from '@genfeedai/contracts/constants';
 import { assertSafeObjectKey, createStorageProvider } from '@genfeedai/storage';
-import { safeSharp } from '@libs/media/safe-sharp.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import type { OutputInfo, Sharp } from 'sharp';
 
 const READ_TIMEOUT_MS = 15_000;
-const RENDER_TIMEOUT_SECONDS = 20;
 /** Refuse images larger than a 10,000 × 10,000 canvas before decoding them. */
 const IMAGE_MAX_PIXELS = 100_000_000;
 /** sharp reads an SVG's nominal size at 72 dpi. */
@@ -30,7 +32,9 @@ const SVG_MAX_DENSITY = 100_000;
 const NON_SLUG_PATTERN = /[^a-z0-9]+/g;
 const EDGE_DASHES_PATTERN = /^-+|-+$/g;
 
-type RenderedImage = { data: Buffer; info: OutputInfo };
+type RenderedImage = { data: Buffer; info: { height: number; width: number } };
+
+type ImageEncode = ImageProcessEncode;
 
 const CONTENT_TYPES: Readonly<Record<BrandLogoDownloadFormat, string>> = {
   png: 'image/png',
@@ -61,6 +65,7 @@ export class BrandLogoDownloadService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly brandKitAssets: BrandKitAssetsService,
+    private readonly files: FilesClientService,
   ) {}
 
   async download(
@@ -153,21 +158,20 @@ export class BrandLogoDownloadService {
     format: Exclude<BrandLogoDownloadFormat, 'svg'>,
   ): Promise<RenderedImage> {
     try {
-      const { height, width } = await safeSharp(vector).metadata();
-      const longestSide = Math.max(width ?? 0, height ?? 0) || size;
+      const { metadata } = await this.files.processImage(vector, {
+        limitInputPixels: IMAGE_MAX_PIXELS,
+        outputs: [],
+      });
+      const longestSide =
+        Math.max(metadata.width ?? 0, metadata.height ?? 0) || size;
       const density = Math.min(
         SVG_MAX_DENSITY,
         Math.max(1, (SVG_BASE_DENSITY * size) / longestSide),
       );
-      return await this.encode(
-        safeSharp(vector, {
-          density,
-          limitInputPixels: IMAGE_MAX_PIXELS,
-        }).resize({
-          fit: 'inside',
-          height: size,
-          width: size,
-        }),
+      return await this.render(
+        vector,
+        { density },
+        [{ fit: 'inside', height: size, op: 'resize', width: size }],
         format,
       );
     } catch {
@@ -182,13 +186,18 @@ export class BrandLogoDownloadService {
     format: Exclude<BrandLogoDownloadFormat, 'svg'>,
   ): Promise<RenderedImage> {
     try {
-      return await this.encode(
-        safeSharp(bytes, { limitInputPixels: IMAGE_MAX_PIXELS }).resize({
-          fit: 'inside',
-          height: size,
-          width: size,
-          withoutEnlargement: true,
-        }),
+      return await this.render(
+        bytes,
+        {},
+        [
+          {
+            fit: 'inside',
+            height: size,
+            op: 'resize',
+            width: size,
+            withoutEnlargement: true,
+          },
+        ],
         format,
       );
     } catch {
@@ -196,16 +205,27 @@ export class BrandLogoDownloadService {
     }
   }
 
-  private encode(
-    image: Sharp,
+  /** The files service opens the image and makes the one encode asked for. */
+  private async render(
+    bytes: Buffer,
+    options: { density?: number },
+    steps: ImageProcessStep[],
     format: Exclude<BrandLogoDownloadFormat, 'svg'>,
   ): Promise<RenderedImage> {
-    const encoded =
+    const encode: ImageEncode =
       format === 'webp'
-        ? image.webp({ quality: 90 })
-        : image.png({ compressionLevel: 9 });
-    return encoded
-      .timeout({ seconds: RENDER_TIMEOUT_SECONDS })
-      .toBuffer({ resolveWithObject: true });
+        ? { format: 'webp', quality: 90 }
+        : { compressionLevel: 9, format: 'png' };
+    const { outputs } = await this.files.processImage(bytes, {
+      ...options,
+      limitInputPixels: IMAGE_MAX_PIXELS,
+      outputs: [{ encode, steps }],
+    });
+    const [output] = outputs;
+    if (!output) throw new Error('brand_logo_render_empty');
+    return {
+      data: output.data,
+      info: { height: output.height, width: output.width },
+    };
   }
 }

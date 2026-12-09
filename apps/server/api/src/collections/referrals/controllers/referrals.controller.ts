@@ -7,7 +7,10 @@ import {
   ReferralsService,
 } from '@api/collections/referrals/services/referrals.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
-import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import {
+  AnyMemberWrite,
+  RolesDecorator,
+} from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -55,6 +58,7 @@ function parsePaginationValue(
   return Math.min(Math.max(parsed, 1), maximum);
 }
 
+@AnyMemberWrite()
 @AutoSwagger()
 @ApiTags('Referrals')
 @Controller('referrals')

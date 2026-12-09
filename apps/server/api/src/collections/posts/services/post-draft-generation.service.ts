@@ -292,10 +292,12 @@ export class PostDraftGenerationService {
         // itself stopped before reaching the provider.
         outcome.hasNewDispatch || paidCalls > 0 ? { model } : null,
       );
+    const split =
+      outcome.text && dto.platform === CredentialPlatform.INSTAGRAM
+        ? splitFirstComment(outcome.text)
+        : null;
     const description =
-      (outcome.text && dto.platform === CredentialPlatform.INSTAGRAM
-        ? splitFirstComment(outcome.text).caption
-        : outcome.text) ??
+      (split ? split.caption : outcome.text) ??
       (await this.readSavedDraft(dto.brandId, identity, outcome));
     return {
       brandedReceipt: {
@@ -306,6 +308,7 @@ export class PostDraftGenerationService {
         state: outcome.receipt.state,
       },
       description,
+      ...(split?.firstComment ? { firstComment: split.firstComment } : {}),
       learningReceipt,
       model,
       postId: outcome.postId,

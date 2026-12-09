@@ -4,6 +4,7 @@
  * This file provides comprehensive mocks for all AI/external service integrations.
  */
 
+import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
 import { vi } from 'vitest';
 
 export const createMockReplicateService = () => ({
@@ -625,6 +626,9 @@ export const createMockFilesClientService = () => ({
     s3Key: 'mock-upload-key',
     uploadUrl: 'https://example.com/upload/mock-file',
   }),
+  // Real sharp behind the files service's closed step vocabulary, so a path
+  // that decodes an image through the client still reads real pixels here.
+  processImage: vi.fn(fakeProcessImage),
   uploadToS3: vi.fn().mockResolvedValue({
     duration: 5,
     hasAudio: true,

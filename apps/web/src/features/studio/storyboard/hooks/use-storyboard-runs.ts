@@ -16,6 +16,8 @@ export interface UseStoryboardRunsResult {
   readonly isLoading: boolean;
   /** Loads the next page, or retries the page that last failed. */
   readonly loadMore: () => void;
+  /** Reloads the list from page 1. */
+  readonly refresh: () => void;
   readonly runs: StoryboardListRun[];
 }
 
@@ -141,11 +143,16 @@ export function useStoryboardRuns(search = ''): UseStoryboardRunsResult {
     }));
   }, [error, loadedPage]);
 
+  const refresh = useCallback(() => {
+    setRequest((current) => ({ attempt: current.attempt + 1, page: 1 }));
+  }, []);
+
   return {
     error,
     hasMore,
     isLoading,
     loadMore,
+    refresh,
     runs: runs.filter((run) => run.brandId === brandId),
   };
 }

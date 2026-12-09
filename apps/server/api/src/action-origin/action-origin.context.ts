@@ -29,6 +29,16 @@ export function sanitizeActionOriginContext(
     ...(typeof value?.apiKeyId === 'string' && value.apiKeyId.length > 0
       ? { apiKeyId: value.apiKeyId }
       : {}),
+    ...(value?.isConfirmedInConversation === true
+      ? { isConfirmedInConversation: true }
+      : {}),
+    ...(typeof value?.youtubeApprovalId === 'string' &&
+    value.youtubeApprovalId.length > 0
+      ? { youtubeApprovalId: value.youtubeApprovalId }
+      : {}),
+    ...(value?.isMemberConfirmedInThread === true
+      ? { isMemberConfirmedInThread: true }
+      : {}),
     ...(value?.isMcpOriginProofRejected === true
       ? { isMcpOriginProofRejected: true }
       : {}),
@@ -88,6 +98,9 @@ export function withActionOriginMetadata(
     actorUserId: _untrustedActorUserId,
     apiKeyId: _untrustedApiKeyId,
     origin: _untrustedOrigin,
+    isConfirmedInConversation: _untrustedConfirmation,
+    youtubeApprovalId: _untrustedYoutubeApprovalId,
+    isMemberConfirmedInThread: _untrustedThreadConfirmation,
     ...safeMetadata
   } = metadata ?? {};
   return {
@@ -97,6 +110,15 @@ export function withActionOriginMetadata(
       : {}),
     ...(normalized.actorUserId ? { actorUserId: normalized.actorUserId } : {}),
     ...(normalized.apiKeyId ? { apiKeyId: normalized.apiKeyId } : {}),
+    ...(normalized.isConfirmedInConversation
+      ? { isConfirmedInConversation: true }
+      : {}),
+    ...(normalized.youtubeApprovalId
+      ? { youtubeApprovalId: normalized.youtubeApprovalId }
+      : {}),
+    ...(normalized.isMemberConfirmedInThread
+      ? { isMemberConfirmedInThread: true }
+      : {}),
     origin: normalized.origin,
   };
 }

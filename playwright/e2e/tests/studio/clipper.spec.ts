@@ -531,14 +531,15 @@ test.describe('Clip Factory', () => {
           ingredientId: 'ingredient-upload-1',
           projectId: MOCK_PROJECT_ID,
           publicUrl: 'https://cdn.genfeed.ai/uploads/podcast.mp4',
-          uploadUrl: 'https://uploads.genfeed.test/podcast.mp4',
+          uploadUrl:
+            'https://genfeed-e2e-uploads.s3.us-west-1.amazonaws.com/podcast.mp4',
         }),
         contentType: 'application/json',
         status: 201,
       });
     });
     await authenticatedPage.route(
-      'https://uploads.genfeed.test/podcast.mp4',
+      'https://genfeed-e2e-uploads.s3.us-west-1.amazonaws.com/podcast.mp4',
       async (route) => {
         uploadCompleted = true;
         await route.fulfill({

@@ -255,3 +255,40 @@ describe('AllExceptionFilter', () => {
     expect(mockResponse.json.mock.calls[1][0].errors[0].meta).toBeUndefined();
   });
 });
+
+describe('AllExceptionFilter on a hosted deployment outside production', () => {
+  const respond = async (env: Record<string, string>) => {
+    const { AllExceptionFilter } = await import(
+      '@api/helpers/filters/all-exception/all-exception.filter'
+    );
+    const json = vi.fn();
+    const res = { json, status: vi.fn().mockReturnValue({ json }) };
+    const filter = new AllExceptionFilter(
+      { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
+      { get: (key: string) => env[key] ?? null } as never,
+    );
+    filter.catch(new RangeError('Maximum call stack size exceeded'), {
+      switchToHttp: () => ({
+        getRequest: () => ({ originalUrl: '/v1/tags', path: '/v1/tags' }),
+        getResponse: () => res,
+      }),
+    } as never);
+    return JSON.stringify(json.mock.calls[0]?.[0]);
+  };
+
+  it('keeps raw error text out of the response when GENFEED_CLOUD is set', async () => {
+    const body = await respond({
+      GENFEED_CLOUD: 'true',
+      NODE_ENV: 'development',
+    });
+
+    expect(body).not.toContain('Maximum call stack size exceeded');
+    expect(body).toContain('An unexpected error occurred');
+  });
+
+  it('still shows raw error text on a self-hosted development install', async () => {
+    const body = await respond({ NODE_ENV: 'development' });
+
+    expect(body).toContain('Maximum call stack size exceeded');
+  });
+});

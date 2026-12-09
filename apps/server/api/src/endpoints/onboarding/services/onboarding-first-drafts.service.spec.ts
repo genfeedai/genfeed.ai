@@ -194,6 +194,28 @@ describe('OnboardingFirstDraftsService', () => {
       expect(postGeneration.generateDraftText).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the hashtags of an Instagram post as its first comment', async () => {
+      runs.rewriteDraft.mockImplementation(
+        async (_user, _brand, _platform, write) => write(undefined),
+      );
+      postGeneration.generateDraftText.mockResolvedValueOnce({
+        brandedReceipt: { id: 'receipt_ig', state: 'ready' },
+        description: 'Slow mornings start here.',
+        firstComment: '#specialtycoffee #homebrew',
+        postId: 'post_ig',
+      });
+
+      const draft = await service.rewriteDraft(user, 'brand_1', 'instagram');
+
+      expect(draft).toMatchObject({
+        firstComment: '#specialtycoffee #homebrew',
+        platform: 'instagram',
+        text: 'Slow mornings start here.',
+      });
+      const [input] = postGeneration.generateDraftText.mock.calls[0];
+      expect(input.prompt).toContain('First comment:');
+    });
+
     it('writes a channel that had no post without an earlier draft to avoid', async () => {
       runs.rewriteDraft.mockImplementation(
         async (_user, _brand, _platform, write) => write(undefined),

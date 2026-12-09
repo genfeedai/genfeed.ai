@@ -1,5 +1,6 @@
 'use client';
 
+import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import PostCardFooter from '@/features/posts/components/card-footer/PostCardFooter';
 import type { PostDetailCardProps } from '@/features/posts/props/post-detail-card.props';
 import PostDetailCardBody from './PostDetailCardBody';
@@ -69,10 +70,15 @@ export default function PostDetailCard({
     performAutoSaveForPost,
   });
 
+  const cardMedia = isParent ? selectedMedia : localIngredients;
+  // An illustration replaces the post's media, so on a video post (a Reel, a
+  // Short) it would swap the video for a still image.
+  const canGenerateIllustration = !cardMedia.some(isVideoIngredient);
+
   const footerBar = isEditable ? (
     <PostCardFooter
       key={post.id}
-      selectedMedia={isParent ? selectedMedia : localIngredients}
+      selectedMedia={cardMedia}
       onChangeMedia={
         onChangeMedia ? (media) => onChangeMedia(post.id, media) : undefined
       }
@@ -98,7 +104,7 @@ export default function PostDetailCard({
       showDelete={!isParent}
       onDelete={!isParent ? openDeleteConfirm : undefined}
       onGenerateIllustration={
-        onGenerateIllustration
+        onGenerateIllustration && canGenerateIllustration
           ? () => onGenerateIllustration(post.id, descriptionValue)
           : undefined
       }

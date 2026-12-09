@@ -12,6 +12,7 @@ import type { TableColumn } from '@props/ui/display/table.props';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { ScenesService } from '@services/elements/scenes.service';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import { useElementRowSidebar } from '@ui/display/element-scope-badge/element-row-sidebar';
 import AppTable from '@ui/display/table/Table';
@@ -98,6 +99,12 @@ function ScenesListContent() {
   return (
     <Container
       label={translate('scenes')}
+      refresh={
+        <ButtonRefresh
+          isRefreshing={scenesQuery.isFetching}
+          onClick={() => void scenesQuery.refetch()}
+        />
+      }
       leading={
         <SearchField
           ariaLabel={searchT('scenes')}

@@ -441,6 +441,18 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'checkout',
   ],
   [
+    'collections/videos/controllers/transformations/upscale/videos-upscale-quote.controller.ts',
+    'Get',
+    "':videoId/upscale-quote'",
+    'quote',
+  ],
+  [
+    'collections/workflows/controllers/workflow-execution.controller.ts',
+    'Get',
+    "':workflowId/credits-estimate'",
+    'quote',
+  ],
+  [
     'services/router/router.controller.ts',
     'Post',
     "'estimate-generation-credits'",

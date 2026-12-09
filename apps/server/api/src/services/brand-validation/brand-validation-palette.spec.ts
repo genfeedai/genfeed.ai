@@ -13,6 +13,7 @@ import {
   hashBrandedGenerationArtifactManifestV1,
   hashBrandIdentitySnapshotV1,
 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import type { BrandArtifactProofV1 } from '@genfeedai/contracts/api-types/contracts';
 import { brandArtifactValidationReportV1Schema } from '@genfeedai/contracts/api-types/contracts';
 import type {
@@ -25,7 +26,7 @@ import { describe, expect, it } from 'vitest';
 function paletteProof(check?: { proof?: BrandArtifactProofV1 }) {
   return check?.proof?.kind === 'palette' ? check.proof : undefined;
 }
-const service = new BrandValidationService();
+const service = new BrandValidationService(fakeFilesClient);
 
 describe('CIEDE2000', () => {
   // Reference pairs from Sharma, Wu and Dalal, "The CIEDE2000 Color-Difference Formula" (2005).

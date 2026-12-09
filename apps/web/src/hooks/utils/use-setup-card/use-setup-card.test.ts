@@ -14,6 +14,12 @@ const mockScope = vi.hoisted(() => ({
   orgSlug: 'acme',
 }));
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/acme/coffee/settings/profile',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
   useCurrentUser: () => mockUseCurrentUser(),
 }));
@@ -60,7 +66,7 @@ vi.mock('@hooks/navigation/use-org-url', async () => {
           ? createBrandAppRoute(mockScope.orgSlug, mockScope.brandSlug, path)
           : orgHref(path);
 
-      return { activeHref, orgHref };
+      return { activeHref, brandSlug: mockScope.brandSlug, orgHref };
     },
   };
 });
@@ -144,7 +150,9 @@ describe('useSetupCard', () => {
     expect(preferences?.isCompleted).toBe(true);
     expect(preferences?.href).toBe('/acme/~/settings/brands');
     expect(platforms?.isCompleted).toBe(false);
-    expect(platforms?.href).toBe('/acme/coffee/connectors/socials');
+    expect(platforms?.href).toBe(
+      '/acme/coffee/settings/profile?connectors=socials',
+    );
     expect(result.current.completedCount).toBe(1);
   });
 
@@ -168,7 +176,9 @@ describe('useSetupCard', () => {
     const hrefFor = (key: string) =>
       result.current.steps.find((step) => step.key === key)?.href;
 
-    expect(hrefFor('platforms')).toBe('/acme/coffee/connectors/socials');
+    expect(hrefFor('platforms')).toBe(
+      '/acme/coffee/settings/profile?connectors=socials',
+    );
 
     mockScope.brandSlug = '';
     rerender();

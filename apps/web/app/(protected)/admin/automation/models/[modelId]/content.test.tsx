@@ -69,6 +69,25 @@ function detail(): AdminModelDetail {
         vendorCostUsd: 0.3,
       },
     ],
+    priceHistory: [
+      {
+        billingUnit: 'second',
+        contractVersion: 'v1',
+        currency: 'USD',
+        endpoint: 'fal-ai/model',
+        eventType: 'PROMO_DETECTED',
+        id: 'obs-1',
+        isPromotion: true,
+        maxUnitPriceUsd: 0.1,
+        minUnitPriceUsd: 0.05,
+        observedAt: '2026-12-08T09:00:00Z',
+        promoDiscountPct: 50,
+        promoEndsAt: '2026-12-14T23:59:59Z',
+        provider: 'fal',
+        rates: [],
+        sourceUrl: 'https://fal.ai/models/test',
+      },
+    ],
     offers: [
       {
         id: 'offer-1',
@@ -133,6 +152,13 @@ describe('admin model detail page', () => {
     expect(
       screen.getByRole('heading', { name: 'Usage and provider costs' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Price variation & promotions' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('PROMO_DETECTED (-50%)')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'View public page' }),
+    ).toHaveAttribute('href', 'https://genfeed.ai/models/google-model');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
   it('disables only this offer through the association endpoint', async () => {

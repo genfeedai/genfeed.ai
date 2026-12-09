@@ -163,6 +163,72 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
 }
 
+function joinPair(a: unknown, b: unknown): string | undefined {
+  const parts = [text(a)?.trim(), text(b)?.trim()].filter(
+    (part): part is string => Boolean(part),
+  );
+  return parts.length > 0 ? parts.join(', ') : undefined;
+}
+
+function joinList(value: unknown): string | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const items = value
+    .map((entry) => text(entry)?.trim())
+    .filter((entry): entry is string => Boolean(entry));
+  return items.length > 0 ? items.join(', ') : undefined;
+}
+
+function formatStructuredPromptBlocks(raw: unknown): string | undefined {
+  if (!isRecord(raw)) return undefined;
+  const assetType = text(raw.assetType);
+  if (!assetType) return undefined;
+
+  const blocks: string[] = [];
+  const push = (heading: string, value: string | undefined) => {
+    if (value) blocks.push(`${heading}\n${value}`);
+  };
+
+  if (assetType === 'image' || assetType === 'video') {
+    push('INTENT', text(raw.intent)?.trim());
+    push('SUBJECT', text(raw.subject)?.trim());
+    push('ACTION', text(raw.action)?.trim());
+    push('SCENE', text(raw.scene)?.trim());
+    push('CAMERA', joinPair(raw.camera, raw.lens));
+    if (assetType === 'video') {
+      push('CAMERA MOVEMENT', text(raw.cameraMovement)?.trim());
+      push('PACING', text(raw.pacing)?.trim());
+    }
+    push('LIGHTING', text(raw.lighting)?.trim());
+    push('STYLE & MOOD', joinPair(raw.style, raw.mood));
+    push('THEME', text(raw.theme)?.trim());
+    if (assetType === 'image') {
+      push('VISIBLE TEXT', text(raw.visibleText)?.trim());
+    } else {
+      push('AUDIO', joinList(raw.sounds));
+      push('SPEECH', text(raw.speech)?.trim());
+    }
+    push('AVOID', joinList(raw.avoid));
+  } else if (assetType === 'music') {
+    push('INTENT', text(raw.intent)?.trim());
+    push('GENRE', text(raw.genre)?.trim());
+    push('MOOD', text(raw.mood)?.trim());
+    push('TEMPO', text(raw.tempo)?.trim());
+    push('INSTRUMENTS', joinList(raw.instruments));
+    push('STRUCTURE', text(raw.structure)?.trim());
+    push('VOCALS', text(raw.vocals)?.trim());
+    push('AVOID', joinList(raw.avoid));
+  } else if (assetType === 'voice') {
+    push('INTENT', text(raw.intent)?.trim());
+    push('MODE', raw.isVerbatim !== false ? 'Verbatim' : 'Enhanced');
+    push('SCRIPT', text(raw.script));
+    push('DELIVERY', text(raw.delivery)?.trim());
+    push('PACING', text(raw.pacing)?.trim());
+    push('EMPHASIS', joinList(raw.emphasis));
+  }
+
+  return blocks.length > 0 ? blocks.join('\n\n') : undefined;
+}
+
 /**
  * Announces what a generation actually sent to the provider, so clients that
  * show only text content still see it. Identifiers, Knowledge and learning
@@ -185,8 +251,12 @@ export function harnessReceiptText(payload: unknown): string | undefined {
     )
     .join(', ');
   const original = text(receipt.originalPrompt);
+  const structuredBlocks = formatStructuredPromptBlocks(
+    receipt.structuredPrompt,
+  );
   return [
     `Prompt enhancement: ${isApplied ? 'applied' : 'skipped'}${source ? ` (${source})` : ''}`,
+    ...(structuredBlocks ? ['Structured prompt:', structuredBlocks] : []),
     isApplied ? 'Prompt sent to the model:' : 'Prompt sent unchanged:',
     sent,
     ...(isApplied && original && original !== sent
@@ -264,7 +334,7 @@ function organizationLines(value: unknown): string[] {
 
 export function accountToolText(
   value: unknown,
-  options: { brandsUrl?: string } = {},
+  options: { brandsUrl?: string; firstPaymentUrl?: string } = {},
 ): string {
   const data = isRecord(value) ? value : {};
   const profile = isRecord(data.profile) ? data.profile : undefined;
@@ -287,6 +357,12 @@ export function accountToolText(
     if (typeof profile.isOnboardingCompleted === 'boolean')
       lines.push(
         `Account setup: ${profile.isOnboardingCompleted ? 'Complete' : 'Incomplete'}`,
+      );
+    if (profile.needsFirstPayment === true)
+      lines.push(
+        `Add $5 to test the agents: it buys $10 of credits and opens publishing and scheduling${
+          options.firstPaymentUrl ? ` (${options.firstPaymentUrl})` : ''
+        }.`,
       );
   }
   if (credits)

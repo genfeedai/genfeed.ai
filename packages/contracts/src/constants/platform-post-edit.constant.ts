@@ -18,8 +18,19 @@ export interface PlatformPostEditCapability {
 export const PLATFORMS_WITH_POST_EDIT: Readonly<
   Partial<Record<CredentialPlatform, PlatformPostEditCapability>>
 > = {
+  [CredentialPlatform.BEEHIIV]: { title: true },
   [CredentialPlatform.DEV_TO]: { title: true },
+  [CredentialPlatform.DISCORD]: { title: false },
+  [CredentialPlatform.GHOST]: { title: true },
+  [CredentialPlatform.GOOGLE_BUSINESS]: { title: false },
+  [CredentialPlatform.LINKEDIN]: { title: false },
   [CredentialPlatform.MASTODON]: { title: false },
+  [CredentialPlatform.REDDIT]: { title: false },
+  [CredentialPlatform.SHOPIFY]: { title: true },
+  [CredentialPlatform.SLACK]: { title: false },
+  [CredentialPlatform.TELEGRAM]: { title: false },
+  [CredentialPlatform.WORDPRESS]: { title: true },
+  [CredentialPlatform.YOUTUBE]: { title: true },
 };
 
 export function getPostEditCapability(

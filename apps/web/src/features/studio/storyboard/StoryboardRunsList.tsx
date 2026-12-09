@@ -3,6 +3,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import { CREATIVE_PROJECTS_LIST_BODY_CLASS_NAME } from '@ui/layout/agent-output-layout/agent-pane.constant';
 import Container from '@ui/layout/container/Container';
@@ -34,7 +35,7 @@ export default function StoryboardRunsList(): ReactElement {
   const locale = useLocale();
   const { href } = useOrgUrl();
   const [search, setSearch] = useState('');
-  const { error, hasMore, isLoading, loadMore, runs } =
+  const { error, hasMore, isLoading, loadMore, refresh, runs } =
     useStoryboardRuns(search);
   const isSearching = search.trim() !== '';
   // The agent hears about the runs on screen once the list has loaded, so a
@@ -106,6 +107,7 @@ export default function StoryboardRunsList(): ReactElement {
         />
       }
       moduleChrome
+      refresh={<ButtonRefresh isRefreshing={isLoading} onClick={refresh} />}
       titleVisibility="sr-only"
     >
       <div className="flex flex-col gap-2">

@@ -20,6 +20,7 @@ import {
 } from '@api/services/brand-validation/brand-validation-verify.util';
 import type { BrandVisualAnalysis } from '@api/services/brand-validation/brand-visual-analysis.types';
 import { hashBrandIdentitySnapshotV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
   brandArtifactValidationReportV1Schema,
   brandGenerationArtifactV1Schema,
@@ -33,7 +34,7 @@ import type {
   BrandCapabilityPreflightResultV1,
 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
 /** What a caller may add to one validation. Absent means no provider-backed reading. */
 export interface BrandValidationOptions {
@@ -94,7 +95,14 @@ function snapshotInput(value: unknown) {
   assertBrandValidationRuleDomain(parsed);
   return parsed;
 }
+@Injectable()
 export class BrandValidationService {
+  /**
+   * `files` decodes artifact pixels in the files service, never in this process.
+   * Without it image and video checks that need pixels stay unknown.
+   */
+  constructor(@Optional() private readonly files?: FilesClientService) {}
+
   preflightBrandCapabilities(
     input: BrandCapabilityPreflightInputV1,
   ): BrandCapabilityPreflightResultV1 {
@@ -210,6 +218,7 @@ export class BrandValidationService {
       ),
       {
         ...options,
+        files: this.files,
         onFrameTexts: (frameTexts) => {
           read.frameTexts = frameTexts;
         },

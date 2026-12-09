@@ -8,10 +8,12 @@ import { DATE_FORMATS } from '@helpers/formatting/date/date.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { AgentCampaign } from '@services/automation/agent-campaigns.service';
 import { logger } from '@services/core/logger.service';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
 import CollectionView from '@ui/collection/CollectionView';
+import SearchField from '@ui/content/search-field/SearchField';
 import { SurfaceSummaryStrip } from '@ui/dashboard/SurfaceSummaryStrip';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -32,7 +34,7 @@ import {
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useAgentCampaigns } from '@/features/agents/hooks/agent-campaigns/use-agent-campaigns';
 import type {
   AgentCampaignItemProps,
@@ -286,10 +288,16 @@ function getCampaignKey(campaign: AgentCampaign): string {
 /*  Main Page                                                          */
 /* ------------------------------------------------------------------ */
 
+function matchesSearch(campaign: AgentCampaign, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  return !needle || campaign.label.toLowerCase().includes(needle);
+}
+
 export default function AgentCampaignsPage() {
   const translateText = useTranslations('pages.agentCampaigns.list');
 
   const translate = useTranslations('common.agentCampaign.collection');
+  const translateSearch = useTranslations('common.listSearch');
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
   // The "All" collection is server-paged; the stats strip and "Needs you" are
@@ -312,11 +320,29 @@ export default function AgentCampaignsPage() {
   const refresh = useCallback(async () => {
     await Promise.all([refreshPage(), refreshAll()]);
   }, [refreshAll, refreshPage]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refresh]);
   const { href } = useOrgUrl();
 
+  // A search runs over every campaign, so "All" shows the matches unpaged.
+  const [search, setSearch] = useState('');
+  const isSearching = search.trim().length > 0;
+  const matchingCampaigns = useMemo(
+    () => campaigns.filter((campaign) => matchesSearch(campaign, search)),
+    [campaigns, search],
+  );
+  const listedCampaigns = isSearching ? matchingCampaigns : pagedCampaigns;
+
   const needsYouCampaigns = useMemo(
-    () => campaigns.filter(isCampaignNeedingAttention),
-    [campaigns],
+    () => matchingCampaigns.filter(isCampaignNeedingAttention),
+    [matchingCampaigns],
   );
 
   const hasCampaigns = pagedCampaigns.length > 0 || campaigns.length > 0;
@@ -329,6 +355,22 @@ export default function AgentCampaignsPage() {
     <Container
       label={translateText('programs')}
       icon={LayoutDashboard}
+      leading={
+        isEmpty ? undefined : (
+          <SearchField
+            ariaLabel={translateSearch('programs')}
+            onSearch={setSearch}
+            placeholder={translateSearch('programs')}
+            value={search}
+          />
+        )
+      }
+      refresh={
+        <ButtonRefresh
+          isRefreshing={isRefreshing}
+          onClick={() => void handleRefresh()}
+        />
+      }
       right={
         <SubbarControls
           primaryAction={
@@ -406,18 +448,32 @@ export default function AgentCampaignsPage() {
             }
             isCountVisible
             isLoading={isLoading}
-            itemCount={pagedCampaigns.length}
+            itemCount={listedCampaigns.length}
             title={translate('all')}
           >
             <CollectionView
               data-testid="campaign-collection"
               getItemKey={getCampaignKey}
               isLoading={isLoading}
-              items={pagedCampaigns}
+              items={listedCampaigns}
               renderListItem={renderCampaignRow}
             />
           </CollectionSection>
-          <AutoPagination showTotal totalLabel="programs" totals={pageTotals} />
+          {/* CollectionSection hides itself with no items, so the no-match
+              note sits outside it. */}
+          {isSearching ? (
+            listedCampaigns.length === 0 && !isLoading ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {translateText('noMatchingPrograms')}
+              </p>
+            ) : null
+          ) : (
+            <AutoPagination
+              showTotal
+              totalLabel="programs"
+              totals={pageTotals}
+            />
+          )}
         </div>
       )}
     </Container>

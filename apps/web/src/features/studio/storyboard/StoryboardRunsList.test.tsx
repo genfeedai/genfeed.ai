@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   publishContext: vi.fn(),
   loadMore: vi.fn(),
+  refresh: vi.fn(),
   searches: [] as string[],
   state: {
     error: null as string | null,
@@ -19,7 +20,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/features/studio/storyboard/hooks/use-storyboard-runs', () => ({
   useStoryboardRuns: (search: string) => {
     mocks.searches.push(search);
-    return { ...mocks.state, loadMore: mocks.loadMore };
+    return {
+      ...mocks.state,
+      loadMore: mocks.loadMore,
+      refresh: mocks.refresh,
+    };
   },
 }));
 
@@ -144,6 +149,14 @@ describe('StoryboardRunsList', () => {
     mocks.state.runs = [];
     rerender(<StoryboardRunsList />);
     expect(screen.getByText('No storyboards match your search.')).toBeVisible();
+  });
+
+  it('reloads the runs from the Refresh button', () => {
+    render(<StoryboardRunsList />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('omits the runtime when the run has none and hides Needs you when nothing is waiting', () => {

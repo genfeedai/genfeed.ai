@@ -25,6 +25,7 @@ import type {
   IBetterAuthRateLimitStore,
   ICreateBetterAuthOptions,
 } from './better-auth.types';
+import { buildBetterAuthEmailPasswordOptions } from './better-auth-email-password.util';
 import {
   assertImpersonationTargetHasWorkspace,
   UNCLAIMED_WORKSPACE_IMPERSONATION_MESSAGE,
@@ -876,13 +877,15 @@ describe('createBetterAuthInstance source', () => {
     expect(source).toContain('buildAuthBeforeHook');
     expect(source).toContain('sendVerificationEmail');
     expect(source).toContain('sendResetPassword');
-    expect(source).toContain('revokeSessionsOnPasswordReset');
+    expect(source).toContain('buildBetterAuthEmailPasswordOptions');
     expect(source).toContain('accountLinking');
     expect(source).toContain('onAPIError');
     expect(source).toContain('skipStateCookieCheck');
     expect(source).toContain('trustedProviders');
     expect(source).toContain('enabled: true');
     expect(source).toContain('rateLimit');
+    expect(source).toContain('/reset-password');
+    expect(source).toContain('/verify-email');
   });
 
   it('registers the platform-role-gated admin plugin', () => {
@@ -950,5 +953,16 @@ describe('buildBetterAuthAdvancedOptions', () => {
       crossSubDomainCookies: { domain: '.genfeed.ai', enabled: true },
       database: { generateId: 'uuid' },
     });
+  });
+});
+
+describe('buildBetterAuthEmailPasswordOptions', () => {
+  it('keeps email/password enabled and revokes sessions on password reset', () => {
+    const options = buildBetterAuthEmailPasswordOptions({
+      sendResetPassword: vi.fn(),
+    });
+
+    expect(options.enabled).toBe(true);
+    expect(options.revokeSessionsOnPasswordReset).toBe(true);
   });
 });

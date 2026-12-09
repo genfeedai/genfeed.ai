@@ -1573,7 +1573,9 @@
   },
   "listSearch": {
     "captions": "Rechercher des légendes",
-    "scenes": "Rechercher des scènes"
+    "scenes": "Rechercher des scènes",
+    "brands": "Rechercher des marques",
+    "programs": "Rechercher des programmes"
   },
   "adminDashboard": {
     "activityChart": {
@@ -1833,6 +1835,12 @@
         "description": "Genfeed Desktop devrait être ouvert et terminer la connexion. S'il ne s'est pas ouvert, copiez le code ci-dessous et collez-le dans l'application.",
         "title": "Vérifiez l'application de bureau"
       },
+      "client": {
+        "cli": "Genfeed CLI",
+        "desktop": "Genfeed Desktop",
+        "label": "Application demandeuse",
+        "returnsTo": "Retourne vers {host}"
+      },
       "error": {
         "title": "Échec de l'authentification",
         "unknown": "Une erreur inconnue s'est produite."
@@ -2011,11 +2019,23 @@
   },
   "agentWorkspace": {
     "conversation": "Conversation",
-    "exitFullPage": "Retour au master et aux fils",
+    "exitFullPage": "Retour à l'orchestrateur et aux fils",
+    "hideThreads": "Masquer les fils",
     "layoutBoard": "Tableau",
     "layoutFocus": "Focus",
     "layoutStudio": "Studio",
-    "master": "Master"
+    "orchestrator": "Orchestrateur",
+    "showThreads": "Afficher les fils",
+    "start": {
+      "modeAgent": "Agent",
+      "modeLabel": "Façon de créer",
+      "modeQuickCreate": "Création rapide",
+      "runTechnique": "Lance la technique « {name} » pour ma marque.",
+      "startHere": "Commencer ici",
+      "techniqueKind": "Technique",
+      "techniques": "Techniques",
+      "title": "Que voulez-vous créer ?"
+    }
   },
   "agentOutput": {
     "agent": "Agent",
@@ -2034,11 +2054,11 @@
     "close": "Fermer l'agent",
     "description": "Discutez avec l'agent sans quitter cette page.",
     "label": "Agent",
-    "masterThread": "Master",
     "newThread": "Nouveau fil",
     "noThreads": "Aucun fil pour l'instant",
     "open": "Ouvrir l'agent",
     "openFullPage": "Ouvrir en pleine page",
+    "orchestratorThread": "Orchestrateur",
     "threadOpenFailed": "Impossible d'ouvrir le fil. Veuillez réessayer.",
     "threads": "Fils",
     "threadsLoading": "Chargement des fils",
@@ -2048,13 +2068,15 @@
   "agentThreads": {
     "actions": "Actions pour {title}",
     "breadcrumb": "Emplacement du fil",
-    "empty": "Aucun fil pour l'instant. Demandez au master d'en démarrer un.",
+    "empty": "Aucun fil pour l'instant. Demandez à l'orchestrateur d'en démarrer un.",
     "filters": {
       "owner": "Propriétaire",
       "ownerAll": "Tous",
       "ownerMine": "Les miens",
       "ownerShared": "Partagés avec moi"
     },
+    "gallery": "Galerie du fil",
+    "galleryCount": "{count, plural, one {# sortie} other {# sorties}}",
     "groups": {
       "earlier": "Plus tôt",
       "needsYou": "Besoin de vous",
@@ -2085,8 +2107,6 @@
     "noMessages": "Aucun message pour l'instant.",
     "nothingNeedsYou": "Rien ne nécessite votre attention.",
     "openFull": "Ouvrir en pleine page",
-    "openOutput": "Ouvrir la sortie",
-    "outputs": "Sorties",
     "planDecisionFailed": "Impossible d'envoyer votre décision. Réessayez.",
     "reopen": "Rouvrir",
     "reopenToSteer": "Rouvrez ce fil pour le piloter.",

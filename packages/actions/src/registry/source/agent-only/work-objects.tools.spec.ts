@@ -4,17 +4,24 @@ import { getToolsForSurface } from '../../tool-registry';
 import { AGENT_WORK_OBJECT_TOOLS } from './work-objects.tools';
 
 describe('Agent work-object contracts', () => {
-  it('requires one to five selectable choices in the exposed request-input schema', () => {
+  it('exposes one to nine selectable choices and optional batched questions in request_input', () => {
     expect(getActionDefinition('request_input')?.inputSchema).toMatchObject({
       properties: {
+        dismissible: { type: 'boolean' },
         options: {
           items: { required: ['id', 'label'], type: 'object' },
+          maxItems: 9,
+          minItems: 1,
+          type: 'array',
+        },
+        questions: {
+          items: { required: ['id', 'prompt', 'options'], type: 'object' },
           maxItems: 5,
           minItems: 1,
           type: 'array',
         },
       },
-      required: expect.arrayContaining(['options']),
+      required: expect.arrayContaining(['requestId', 'title']),
     });
   });
 

@@ -14,7 +14,11 @@ import {
   resolveImageGenerationCompletion,
   throwImageGatewayTimeoutIfPending,
 } from '@api/collections/images/services/image-generation-completion.util';
-import { buildImageBriefDirection } from '@api/collections/images/services/image-generation-direction.util';
+import {
+  buildImageBriefRunInput,
+  buildImageDirection,
+  resolveRawImageDispatchPrompt,
+} from '@api/collections/images/services/image-generation-direction.util';
 import {
   type ImageGenerationPersistenceParams,
   type ImageGenerationPersistenceResult,
@@ -67,7 +71,6 @@ import {
   buildGenerationBriefExemptionSource,
   type GenerationBriefPersistedEvidence,
 } from '@genfeedai/contracts/api-types/contracts/generation-brief-compiler.contract';
-import { QWEN_IMAGE_MODEL_KEY } from '@genfeedai/contracts/api-types/contracts/generation-capability-profile.contract';
 import {
   isFlux3ImageModel,
   isImageEditModel,
@@ -512,6 +515,7 @@ export class ImageGenerationService {
     model: string,
     promptOriginalText: string,
   ) {
+    const { enhancer, lockedSlots } = buildImageDirection(createImageDto);
     const generationHarness = await this.enhancementService.enhance({
       actorUserId: user.userId ?? user.id,
       isApiKey: user.isApiKey,
@@ -521,6 +525,8 @@ export class ImageGenerationService {
       brandId,
       prompt: promptOriginalText,
       contentType: 'image',
+      ...(enhancer.lines.length > 0 ? { creativeDirection: enhancer } : {}),
+      ...(Object.keys(lockedSlots).length > 0 ? { lockedSlots } : {}),
       model,
       harness: createImageDto.harness,
       ...(createImageDto.brandMode
@@ -771,61 +777,24 @@ export class ImageGenerationService {
     evidence: GenerationBriefPersistedEvidence;
     generationSource: string;
   }> {
-    const avoid = [
-      ...(params.createImageDto.blacklist ?? []),
-      ...(params.createImageDto.negativePrompt
-        ? [params.createImageDto.negativePrompt]
-        : []),
-      ...(params.generationHarness.negativePrompt &&
-      params.model === QWEN_IMAGE_MODEL_KEY
-        ? [params.generationHarness.negativePrompt]
-        : []),
-    ];
-
-    const direction = buildImageBriefDirection(
-      {
-        ...params.createImageDto,
-        style: params.style || params.createImageDto.style,
-      },
-      params.generationHarness.enhancedPrompt,
-    );
-
     try {
-      const compiled = runImageGenerationBrief({
-        avoid,
-        brandingMode: params.createImageDto.brandingMode,
-        composition: direction.composition,
-        fidelityMode: params.createImageDto.fidelityMode,
-        height: params.height,
-        isBrandingEnabled: params.createImageDto.isBrandingEnabled,
-        lighting: params.createImageDto.lighting,
-        model: params.model,
-        objective: params.generationHarness.enhancedPrompt,
-        quality: params.createImageDto.quality,
-        referenceIds: params.referenceIds,
-        references: params.runReferences,
-        scene: params.createImageDto.scene,
-        seed: params.createImageDto.seed,
-        subjects: direction.subjects,
-        surface: 'studio',
-        visualDirection: direction.visualDirection,
-        width: params.width,
-      });
+      const compiled = runImageGenerationBrief(buildImageBriefRunInput(params));
       if (params.generationHarness.status === 'skipped') {
-        if (compiled.dispatch)
-          compiled.dispatch.prompt = params.generationHarness.originalPrompt;
+        if (compiled.dispatch) {
+          compiled.dispatch.prompt = resolveRawImageDispatchPrompt(
+            params.generationHarness,
+          );
+        }
         compiled.evidence = rawPromptBriefEvidence(compiled.evidence);
         compiled.generationSource = buildGenerationBriefExemptionSource(
           'raw_prompt_requested',
         );
       }
-
       compiled.dispatch = await this.admissionService.resolveDispatchReferences(
         compiled,
         params.organizationId,
         params.grantedAvatarOwners,
       );
-
       return compiled;
     } catch (error: unknown) {
       if (error instanceof GenerationBriefCompileError) {

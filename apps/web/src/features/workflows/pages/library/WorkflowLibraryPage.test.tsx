@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   isDesktopShell: false,
   isLoading: false as boolean,
   isSystemWorkflow: false,
+  loadWorkflows: vi.fn(),
+  reloadHighlights: vi.fn(),
   selectedIds: new Set<string>(),
   toggleSelected: vi.fn(),
   workflows: [] as WorkflowSummary[],
@@ -82,7 +84,7 @@ vi.mock('./useWorkflowLibraryHighlights', () => ({
     toggleFavorite: mocks.toggleFavorite,
     updateWorkflow: vi.fn(),
     removeWorkflow: vi.fn(),
-    reload: vi.fn(),
+    reload: mocks.reloadHighlights,
   }),
 }));
 
@@ -127,11 +129,13 @@ vi.mock('@ui/layout/container/Container', () => ({
     children,
     headerTabs,
     leading,
+    refresh,
     right,
   }: {
     children?: ReactNode;
     headerTabs?: { tabs?: Array<{ href?: string; label: string }> };
     leading?: ReactNode;
+    refresh?: ReactNode;
     right?: ReactNode;
   }) => (
     <main>
@@ -142,6 +146,7 @@ vi.mock('@ui/layout/container/Container', () => ({
           </a>
         ))}
         {leading}
+        {refresh}
         {right}
       </header>
       {children}
@@ -305,7 +310,7 @@ vi.mock('./useWorkflowLibraryPage', () => ({
     isCapable: true,
     isConnected: true,
     isLoading: mocks.isLoading,
-    loadWorkflows: vi.fn(),
+    loadWorkflows: mocks.loadWorkflows,
     searchInput: '',
     setSearchInput: vi.fn(),
     workflows: mocks.workflows.map((workflow) => ({
@@ -365,6 +370,15 @@ describe('WorkflowLibraryPage card semantics', () => {
       search.compareDocumentPosition(newWorkflow) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('reloads the workflows and highlights from the Refresh button', () => {
+    render(<WorkflowLibraryPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(mocks.loadWorkflows).toHaveBeenCalledTimes(1);
+    expect(mocks.reloadHighlights).toHaveBeenCalledTimes(1);
   });
 
   it('keeps navigation, selection and schedule commands separate', () => {

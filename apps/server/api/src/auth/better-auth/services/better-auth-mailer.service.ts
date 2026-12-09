@@ -184,6 +184,41 @@ export class BetterAuthMailerService {
     });
   }
 
+  /**
+   * Tells the owner of an existing account that someone tried to sign up with
+   * their address. The sign-up response itself is identical to a new address,
+   * so this email is the only signal. It carries no token, only the sign-in
+   * page, and is deduplicated per address and hour so a caller cannot use it to
+   * flood an inbox. Delivery failures are logged, never thrown, so they cannot
+   * change what the sign-up route answers.
+   */
+  async sendExistingAccountNotice({ email }: { email: string }): Promise<void> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const addressId = createHash('sha256')
+      .update(normalizedEmail)
+      .digest('hex')
+      .slice(0, 16);
+    const hourBucket = new Date().toISOString().slice(0, 13);
+
+    try {
+      const loginUrl = new URL(
+        '/login',
+        this.configService.get('GENFEEDAI_APP_URL'),
+      ).toString();
+      await this.notificationsService.deliverEmail({
+        html: this.buildExistingAccountHtml(loginUrl),
+        idempotencyKey: `auth/existing-account/${addressId}/${hourBucket}`,
+        subject: 'You already have a Genfeed.ai account',
+        to: normalizedEmail,
+      });
+    } catch {
+      this.logger.warn('Existing-account email delivery failed', {
+        ...this.context,
+        emailDomain: normalizedEmail.split('@')[1] ?? 'unknown',
+      });
+    }
+  }
+
   async sendResetPassword({
     token,
     url,
@@ -252,6 +287,20 @@ export class BetterAuthMailerService {
         'If you did not create a Genfeed.ai account, you can safely ignore this email.',
       preheader: 'Verify your email address for Genfeed.ai.',
       title: 'Verify your email',
+    });
+  }
+
+  private buildExistingAccountHtml(url: string): string {
+    return buildSystemEmailHtml({
+      action: { label: 'Sign in', url },
+      bodyHtml: buildSystemEmailParagraph(
+        'Someone tried to create a Genfeed.ai account with this email address. You already have one, so nothing changed. Sign in, or reset your password from the sign-in page if you forgot it.',
+      ),
+      fallbackUrl: url,
+      footerNote:
+        'If this was not you, you can safely ignore this email. Your account and password are unchanged.',
+      preheader: 'You already have a Genfeed.ai account.',
+      title: 'You already have an account',
     });
   }
 

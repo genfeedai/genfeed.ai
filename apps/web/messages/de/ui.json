@@ -344,6 +344,33 @@
     "refresh": "Einstellungen aktualisieren",
     "requestOverride": "Überschreibung für diese Generierung",
     "sourcePreference": "Einstellung: {source}",
+    "structuredPrompt": {
+      "copied": "Kopiert",
+      "copyFormatted": "Formatiert kopieren",
+      "diff": {
+        "after": "Nachher",
+        "before": "Vorher",
+        "compareWithPrevious": "Änderungen gegenüber vorherigem Lauf",
+        "empty": "Alle Prompt-Felder stimmen überein.",
+        "hideUnchanged": "Unveränderte ausblenden",
+        "showUnchanged": "{count, plural, one {# unverändertes Feld anzeigen} other {# unveränderte Felder anzeigen}}",
+        "status": {
+          "added": "Hinzugefügt",
+          "changed": "Geändert",
+          "removed": "Entfernt",
+          "unchanged": "Unverändert"
+        },
+        "title": "Änderungen der Prompt-Felder"
+      },
+      "editSlots": "Felder bearbeiten",
+      "source": {
+        "brand": "Marke",
+        "enhanced": "Verbessert",
+        "user": "Du"
+      },
+      "title": "Strukturierter Prompt",
+      "wirePromptToggle": "Exakter Prompt an das Modell"
+    },
     "submittedPrompt": "Gesendeter Prompt",
     "systemDefault": "Systemstandard",
     "title": "Prompt-Verbesserung"
@@ -1000,6 +1027,9 @@
     "tiktokInboxFinish": "Öffnen Sie Ihren TikTok-Posteingang, um die Bearbeitung abzuschließen und zu veröffentlichen.",
     "tiktokProcessing": "Wird verarbeitet",
     "unknownPlatform": "Unbekannt",
+    "channelPickerLabel": "Kanal wählen",
+    "channelPickerAriaLabel": "Kanal für diesen Beitrag",
+    "channelSet": "Kanal gesetzt",
     "publishedPrefix": "Veröffentlicht am ",
     "scheduledPrefix": "Geplant für ",
     "workflowLineage": "Workflow-Herkunft",

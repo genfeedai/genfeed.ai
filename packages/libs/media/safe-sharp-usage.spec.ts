@@ -55,3 +55,17 @@ describe('image decoding in the API and files services', () => {
     },
   );
 });
+
+const SHARP_IMPORT =
+  /from\s+['"](?:sharp|@libs\/media\/safe-sharp\.util)['"]|require\(\s*['"]sharp['"]\s*\)/;
+
+describe('image decoding stays out of the API process', () => {
+  it('imports neither sharp nor safeSharp in the API service', () => {
+    const offenders = sourceFiles('api').filter((file) =>
+      SHARP_IMPORT.test(readFileSync(file, 'utf8')),
+    );
+
+    // The files service opens every image: a crafted file cannot take the API down.
+    expect(offenders).toEqual([]);
+  });
+});

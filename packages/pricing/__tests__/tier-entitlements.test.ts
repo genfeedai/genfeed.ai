@@ -1,6 +1,7 @@
 import { SubscriptionTier } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  CREATOR_API_RATE_LIMIT,
   FREE_API_RATE_LIMIT,
   FREE_SEAT_LIMIT,
   getApiEntitlementForTier,
@@ -14,6 +15,7 @@ import {
   hasApiAccess,
   hasByokAccess,
   hasTrainingAccess,
+  isByokBarredTier,
   PLAN_LIMIT_UNLIMITED,
   SCALE_API_RATE_LIMIT,
   SINGLE_ORGANIZATION_LIMIT,
@@ -109,6 +111,49 @@ describe('product limits', () => {
     expect(getOrganizationLimitForTier(SubscriptionTier.ENTERPRISE)).toBe(
       PLAN_LIMIT_UNLIMITED,
     );
+  });
+});
+
+describe('Creator tier', () => {
+  it('stays solo with one organization and an API ceiling between PAYG and Pro', () => {
+    expect(getSeatLimitForTier(SubscriptionTier.CREATOR)).toBe(FREE_SEAT_LIMIT);
+    expect(getOrganizationLimitForTier(SubscriptionTier.CREATOR)).toBe(
+      SINGLE_ORGANIZATION_LIMIT,
+    );
+    expect(getApiRateLimitForTier(SubscriptionTier.CREATOR)).toBe(
+      CREATOR_API_RATE_LIMIT,
+    );
+    expect(CREATOR_API_RATE_LIMIT).toBeGreaterThan(FREE_API_RATE_LIMIT);
+    expect(CREATOR_API_RATE_LIMIT).toBeLessThan(
+      getApiRateLimitForTier(SubscriptionTier.PRO) as number,
+    );
+  });
+
+  it('leaves out BYOK and brand model training', () => {
+    expect(hasByokAccess(SubscriptionTier.CREATOR)).toBe(false);
+    expect(hasTrainingAccess(SubscriptionTier.CREATOR)).toBe(false);
+  });
+
+  it('points a capped Creator organization at Scale', () => {
+    expect(getUpgradeTierForLimit('seats', SubscriptionTier.CREATOR)).toBe(
+      SubscriptionTier.SCALE,
+    );
+  });
+});
+
+describe('isByokBarredTier', () => {
+  it('bars only a known paid tier whose plan has no BYOK', () => {
+    expect(isByokBarredTier(SubscriptionTier.CREATOR)).toBe(true);
+    expect(isByokBarredTier(SubscriptionTier.PRO)).toBe(false);
+    expect(isByokBarredTier(SubscriptionTier.SCALE)).toBe(false);
+    expect(isByokBarredTier(SubscriptionTier.ENTERPRISE)).toBe(false);
+  });
+
+  it('leaves free, unknown and empty tiers to the paid-grant check', () => {
+    expect(isByokBarredTier(SubscriptionTier.FREE)).toBe(false);
+    expect(isByokBarredTier('unknown')).toBe(false);
+    expect(isByokBarredTier(null)).toBe(false);
+    expect(isByokBarredTier(undefined)).toBe(false);
   });
 });
 

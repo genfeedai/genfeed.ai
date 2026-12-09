@@ -11,8 +11,8 @@ import {
 
 describe('model.enum', () => {
   describe('ModelKey', () => {
-    it('should have 176 members', () => {
-      expect(Object.values(MODEL_KEYS)).toHaveLength(176);
+    it('should have 178 members', () => {
+      expect(Object.values(MODEL_KEYS)).toHaveLength(178);
     });
 
     it('should have correct values', () => {
@@ -47,6 +47,9 @@ describe('model.enum', () => {
       );
       expect(MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1).toBe(
         'google/nano-banana-2.1',
+      );
+      expect(MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3).toBe(
+        'google/nano-banana-3',
       );
       expect(MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_LITE).toBe(
         'google/nano-banana-2-lite',
@@ -200,6 +203,7 @@ describe('model.enum', () => {
       expect(MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_7_T2V).toBe(
         'wan-video/wan-2.7-t2v',
       );
+      expect(MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN).toBe('alibaba/happywan');
       expect(MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3).toBe(
         'minimax/hailuo-2.3',
       );

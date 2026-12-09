@@ -1,7 +1,10 @@
 'use client';
 
 import { AgentDesktopToolsButton } from '@genfeedai/agent/components/AgentDesktopToolsButton';
+import { AgentRemoteCompanionButton } from '@genfeedai/agent/components/AgentRemoteCompanionButton';
 import { AgentRuntimeSelector } from '@genfeedai/agent/components/AgentRuntimeSelector';
+import { AgentStudioSpecialistSelect } from '@genfeedai/agent/components/AgentStudioSpecialistSelect';
+import { AgentStudioThreadControls } from '@genfeedai/agent/components/AgentStudioThreadControls';
 import { AgentWorkspaceFolderControl } from '@genfeedai/agent/components/AgentWorkspaceFolderControl';
 import type { AgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
@@ -60,8 +63,11 @@ export function AgentDesktopRuntimeBar({
     ];
   }, [capabilities, translate]);
 
-  // Only Claude Code can work in a project folder and use local tools.
-  const isLocalClaude = selectedRuntime.key === 'local/claude-cli';
+  // Gate workspace/tooling controls from declared provider capabilities rather
+  // than branching on provider names; fall back only before capabilities load.
+  const supportsWorkspaceFolder =
+    capabilities?.features?.supportsWorkspaceFolder ??
+    selectedRuntime.key === 'local/claude-cli';
 
   return (
     <div
@@ -78,8 +84,17 @@ export function AgentDesktopRuntimeBar({
           onRuntimeChange={onRuntimeChange}
         />
 
-        {isLocalClaude ? <AgentWorkspaceFolderControl /> : null}
-        {isLocalClaude ? <AgentDesktopToolsButton /> : null}
+        {supportsWorkspaceFolder ? <AgentWorkspaceFolderControl /> : null}
+        {supportsWorkspaceFolder ? <AgentDesktopToolsButton /> : null}
+        <AgentRemoteCompanionButton />
+
+        {selectedRuntime.category === 'local' ? (
+          <AgentStudioSpecialistSelect />
+        ) : null}
+
+        <AgentStudioThreadControls
+          supportsFork={capabilities?.features?.supportsFork ?? true}
+        />
 
         {hasLiveModels && capabilities ? (
           <OptionSelect

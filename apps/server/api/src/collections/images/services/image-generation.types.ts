@@ -34,6 +34,7 @@ export type ImageGenerationProvider =
   | 'higgsfield'
   | 'klingai'
   | 'fal'
+  | 'fliq'
   | 'leonardo'
   | 'replicate'
   | 'sdxl';

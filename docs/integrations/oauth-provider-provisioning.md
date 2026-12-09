@@ -333,7 +333,7 @@ credentials are present.
    case before treating app registration as sufficient.
 2. Create a web app in [Reddit app preferences](https://www.reddit.com/prefs/apps)
    and register `{APP_ORIGIN}/oauth/reddit`.
-3. Genfeed requests `identity` and `submit` with permanent access.
+3. Genfeed requests `identity`, `submit` and `edit` with permanent access. `edit` lets Genfeed change the body of a text post (`/api/editusertext`); an account that connected without it reconnects once to edit.
 4. Set `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, `REDDIT_REDIRECT_URI`, and
    an identifying `REDDIT_USER_AGENT`.
 

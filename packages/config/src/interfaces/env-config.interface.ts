@@ -109,7 +109,7 @@ export interface IEnvConfig {
 
   CRUN_API_KEY?: string;
 
-  KIE_API_KEY?: string;
+  FLIQ_API_KEY?: string;
 
   MUREKA_API_KEY?: string;
   MUREKA_API_BASE_URL?: string;
@@ -308,6 +308,7 @@ export interface IEnvConfig {
   VALIDATION_AUDIO_FORMATS?: string;
 
   // Stripe subscription plans
+  STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY?: string;
   STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY?: string;
   STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY?: string;
   STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY?: string;

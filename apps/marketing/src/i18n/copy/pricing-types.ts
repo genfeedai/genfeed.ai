@@ -17,8 +17,12 @@ export interface PricingTokens {
   generationMarkupPercent: number;
   /** Dollar amount formatted for the page language. */
   usd: (value: number) => string;
+  apiRateCreator: number;
   apiRateFree: number;
   apiRateScale: number;
+  creatorCredits: number;
+  creatorName: string;
+  creatorPrice: number;
   doneWithYouMonthlyPrice: number;
   imageMaxCredits: number;
   imageMinCredits: number;
@@ -40,14 +44,19 @@ export interface PricingTokens {
   scaleCredits: number;
   scaleName: string;
   scalePrice: number;
-  scans: { free: ScanLimitToken; pro: ScanLimitToken; scale: ScanLimitToken };
+  scans: {
+    creator: ScanLimitToken;
+    free: ScanLimitToken;
+    pro: ScanLimitToken;
+    scale: ScanLimitToken;
+  };
   setupCredits: number;
   signUpGiftCredits: number;
   trialCredits: number;
   trialHours: number;
 }
 
-export type PricingPlanTier = 'payg' | 'pro' | 'scale';
+export type PricingPlanTier = 'payg' | 'creator' | 'pro' | 'scale';
 
 export interface PricingCompareLabels {
   adScans: string;

@@ -1,3 +1,5 @@
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import {
   SERVER_TOKENS,
@@ -55,7 +57,8 @@ export class FacebookService {
   constructor(
     private readonly configService: ConfigService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
   ) {
@@ -273,10 +276,19 @@ export class FacebookService {
       return credentials;
     } catch (error: unknown) {
       this.loggerService.error('Refresh token failed', error);
-      // Mark credential as disconnected if refresh fails
-      await this.credentialsService.patch(credentials.id, {
-        isConnected: false,
+      // Mark credential as disconnected if refresh fails, unless a peer stored
+      // a fresh token in the meantime.
+      const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
+        brandId,
+        credentialId: credentials.id,
+        organizationId,
+        platform: CredentialPlatform.FACEBOOK,
+        store: this.credentialsService,
+        usedAccessToken: credentials.accessToken,
       });
+      if (refreshed) {
+        return refreshed;
+      }
       throw error;
     }
   }

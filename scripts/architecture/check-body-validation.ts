@@ -96,51 +96,11 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/collections/agent-threads/controllers/agent-threads.controller.ts',
   },
   {
-    count: 1,
-    file: 'apps/server/api/src/collections/api-keys/controllers/api-keys.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/collections/articles/controllers/transformations/articles-transformations.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/branded-generation-receipts/controllers/branded-generation-feedback.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/images/controllers/transformations/images-resize.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/ingredients/controllers/ingredient-exports.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/collections/organizations/controllers/organizations-settings.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/outliers/controllers/outliers.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/collections/outreach-campaigns/controllers/outreach-campaign-targets.controller.ts',
-  },
-  {
     count: 2,
     file: 'apps/server/api/src/collections/personas/controllers/personas-content.controller.ts',
   },
   {
-    count: 8,
-    file: 'apps/server/api/src/collections/post-groups/controllers/post-groups.controller.ts',
-  },
-  {
     count: 1,
-    file: 'apps/server/api/src/collections/publish-approvals/controllers/publish-approvals.controller.ts',
-  },
-  {
-    count: 2,
     file: 'apps/server/api/src/collections/reply-bot-configs/controllers/reply-bot-configs.controller.ts',
   },
   {
@@ -148,70 +108,17 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/collections/schedules/controllers/schedules.controller.ts',
   },
   {
-    count: 2,
-    file: 'apps/server/api/src/collections/videos/controllers/transformations/edits/videos-edits.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/videos/controllers/transformations/resize/videos-resize.controller.ts',
-  },
-  {
     count: 1,
     file: 'apps/server/api/src/collections/workflows/controllers/webhooks.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/admin/credit-holds/credit-holds.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/admin/customer-instances/admin-customer-instances.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/endpoints/admin/model-pricing/model-detail.controller.ts',
-  },
-  {
-    count: 3,
-    file: 'apps/server/api/src/endpoints/admin/model-pricing/model-pricing.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/admin/operator-keys/operator-keys.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/admin/organization-api-keys/organization-api-keys.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/admin/organization-brands/organization-brand-os.controller.ts',
-  },
-  {
-    count: 3,
-    file: 'apps/server/api/src/endpoints/admin/organization-brands/organization-brands.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/admin/organization-credits/organization-credits.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/admin/organization-members/organization-members.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/admin/outlier-library/outlier-library.controller.ts',
-  },
-  {
-    count: 3,
-    file: 'apps/server/api/src/endpoints/admin/system-notifications/system-notifications.controller.ts',
   },
   {
     count: 3,
     file: 'apps/server/api/src/endpoints/ads-research/ads-research.controller.ts',
   },
-  { count: 1, file: 'apps/server/api/src/endpoints/dev/dev.controller.ts' },
+  {
+    count: 1,
+    file: 'apps/server/api/src/endpoints/dev/dev.controller.ts',
+  },
   {
     count: 1,
     file: 'apps/server/api/src/endpoints/webhooks/argil/webhooks.argil.controller.ts',
@@ -233,20 +140,8 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/services/integrations/beehiiv/controllers/beehiiv.controller.ts',
   },
   {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/bluesky/controllers/bluesky.controller.ts',
-  },
-  {
     count: 2,
-    file: 'apps/server/api/src/services/integrations/devto/controllers/devto.controller.ts',
-  },
-  {
-    count: 3,
     file: 'apps/server/api/src/services/integrations/facebook/controllers/facebook.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/fanvue/controllers/fanvue.controller.ts',
   },
   {
     count: 2,
@@ -254,31 +149,7 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   },
   {
     count: 1,
-    file: 'apps/server/api/src/services/integrations/google-ads/controllers/google-ads.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/google-business/controllers/google-business.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/google-search-console/controllers/google-search-console.controller.ts',
-  },
-  {
-    count: 2,
     file: 'apps/server/api/src/services/integrations/instagram/controllers/instagram.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/linkedin/controllers/linkedin.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/mastodon/controllers/mastodon.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/medium/controllers/medium.controller.ts',
   },
   {
     count: 2,
@@ -301,20 +172,12 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/services/integrations/opuspro/controllers/opuspro.controller.ts',
   },
   {
-    count: 2,
+    count: 1,
     file: 'apps/server/api/src/services/integrations/pinterest/controllers/pinterest.controller.ts',
   },
   {
     count: 1,
-    file: 'apps/server/api/src/services/integrations/reddit/controllers/reddit.controller.ts',
-  },
-  {
-    count: 2,
     file: 'apps/server/api/src/services/integrations/shopify/controllers/shopify.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/snapchat/controllers/snapchat.controller.ts',
   },
   {
     count: 1,
@@ -329,32 +192,12 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/services/integrations/threads/controllers/threads-callback.controller.ts',
   },
   {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/threads/controllers/threads.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/tiktok/controllers/tiktok.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/twitter/controllers/twitter.controller.ts',
-  },
-  {
     count: 2,
     file: 'apps/server/api/src/services/integrations/whatsapp/controllers/whatsapp.controller.ts',
   },
   {
-    count: 2,
+    count: 1,
     file: 'apps/server/api/src/services/integrations/wordpress/controllers/wordpress.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/x-ads/controllers/x-ads.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/youtube/controllers/youtube.controller.ts',
   },
   {
     count: 1,

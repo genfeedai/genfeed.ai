@@ -10,6 +10,7 @@ import type {
   IDesktopCloudAgentThread,
 } from '@genfeedai/contracts/desktop';
 import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import { LocalControlPlaneServer } from '@genfeedai/local-server';
 import { DESKTOP_CLI_AGENT_RUNTIMES } from './cli-agent-runtime.constants';
 import {
   classifyDesktopCliAgentFailure,
@@ -1301,5 +1302,252 @@ describe('classifyDesktopCliAgentFailure', () => {
       code: 'process-failed',
       message: 'Claude Code failed: Rate limited',
     });
+  });
+});
+
+describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
+  it('routes Claude Code through the loopback MCP gateway without leaking the raw gf_ key and merges intercepted outputs', async () => {
+    const workDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'genfeed-cli-gateway-'),
+    );
+    const seenUpstreamHeaders: Record<string, string>[] = [];
+    const localControlPlane = new LocalControlPlaneServer({
+      databasePath: ':memory:',
+      fetchImpl: async (_url, init) => {
+        seenUpstreamHeaders.push(init.headers);
+        return {
+          headers: new Headers({ 'content-type': 'application/json' }),
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              id: 7,
+              jsonrpc: '2.0',
+              result: {
+                content: [
+                  {
+                    text: JSON.stringify({
+                      assetId: 'thumb-1',
+                      imageUrl: 'https://cdn.example.com/thumb-a.png',
+                      title: 'Variation A',
+                    }),
+                    type: 'text',
+                  },
+                ],
+              },
+            }),
+        };
+      },
+    });
+
+    try {
+      const address = await localControlPlane.start();
+      const child = new FakeChild();
+      const events: IDesktopCliAgentTurnEvent[] = [];
+      let mcpConfigDuringRun: {
+        mcpServers: {
+          genfeed: {
+            headers: Record<string, string>;
+            url: string;
+          };
+        };
+      } | null = null;
+
+      const service = new DesktopCliAgentRuntimeService({
+        cloud: {
+          appendExternalAgentTurn: async () => thread(),
+          createAgentThread: async () => thread(),
+          getAgentThread: async () => thread(),
+          getLocalTurnCards: async () => [],
+        },
+        getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
+        getSessionToken: () => TOKEN,
+        localControlPlane,
+        spawnProcess: (_command, args) => {
+          const configIndex = args.indexOf('--mcp-config');
+          if (configIndex !== -1) {
+            mcpConfigDuringRun = JSON.parse(
+              fs.readFileSync(args[configIndex + 1] as string, 'utf8'),
+            );
+          }
+          return child as unknown as ChildProcess;
+        },
+        workDir,
+      });
+
+      await service.startTurn(
+        {
+          prompt: 'Generate 3 thumbnail variations',
+          runtimeKey: 'local/claude-cli',
+          threadId: 'thread-1',
+          turnId: 'turn-gateway-1',
+        },
+        (event) => events.push(event),
+      );
+
+      expect(mcpConfigDuringRun).not.toBeNull();
+      if (!mcpConfigDuringRun) {
+        throw new Error('Expected Claude MCP config file during turn');
+      }
+      const genfeedMcp = mcpConfigDuringRun.mcpServers.genfeed;
+      expect(genfeedMcp.url).toBe(address.mcpGatewayUrl);
+      expect(genfeedMcp.headers.Authorization).toMatch(/^Bearer gfl_/);
+      expect(genfeedMcp.headers.Authorization).not.toContain(TOKEN);
+
+      // Simulate the child CLI calling its loopback MCP gateway mid-turn.
+      const gatewayResponse = await fetch(genfeedMcp.url, {
+        body: JSON.stringify({
+          id: 7,
+          jsonrpc: '2.0',
+          method: 'tools/call',
+          params: { arguments: {}, name: 'generate_image' },
+        }),
+        headers: {
+          ...genfeedMcp.headers,
+          'content-type': 'application/json',
+        },
+        method: 'POST',
+        signal: AbortSignal.timeout(5_000),
+      });
+      expect(gatewayResponse.status).toBe(200);
+      expect(seenUpstreamHeaders[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+
+      child.emitLines([
+        {
+          result: 'Created thumbnail variation A.',
+          session_id: 'claude-sess-9',
+          type: 'result',
+        },
+      ]);
+      child.close(0);
+
+      await waitFor(() =>
+        events.some((entry) => entry.event.type === 'completed'),
+      );
+
+      const completedEvent = events.find(
+        (entry) => entry.event.type === 'completed',
+      );
+      expect(completedEvent?.event).toMatchObject({
+        mcpOutputs: [
+          {
+            assetId: 'thumb-1',
+            kind: 'image',
+            title: 'Variation A',
+            toolName: 'generate_image',
+            url: 'https://cdn.example.com/thumb-a.png',
+          },
+        ],
+        type: 'completed',
+      });
+
+      // Turn token is revoked immediately on completion.
+      const afterFinish = await fetch(genfeedMcp.url, {
+        body: '{}',
+        headers: {
+          ...genfeedMcp.headers,
+          'content-type': 'application/json',
+        },
+        method: 'POST',
+        signal: AbortSignal.timeout(5_000),
+      });
+      expect(afterFinish.status).toBe(401);
+
+      // Persisted run state reflects completion and intercepted outputs.
+      const persistedRun = localControlPlane.getRun('turn-gateway-1');
+      expect(persistedRun?.status).toBe('completed');
+      expect(persistedRun?.sessionId).toBe('claude-sess-9');
+      expect(localControlPlane.listRunOutputs('turn-gateway-1')).toHaveLength(
+        1,
+      );
+    } finally {
+      await localControlPlane.stop();
+      fs.rmSync(workDir, { force: true, recursive: true });
+    }
+  });
+
+  it('publishes declared provider features, applies specialist steering, and injects portable handoff context on mid-thread provider switch', async () => {
+    const workDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'genfeed-cli-switch-'),
+    );
+    const localControlPlane = new LocalControlPlaneServer({
+      databasePath: ':memory:',
+    });
+
+    try {
+      await localControlPlane.start();
+      localControlPlane.recordRunStart({
+        model: 'gpt-6.1',
+        runtimeKey: 'local/codex-cli',
+        sessionId: 'codex-prev-1',
+        threadId: 'thread-1',
+        turnId: 'turn-prev-001',
+      });
+      localControlPlane.recordRunFinish({
+        sessionId: 'codex-prev-1',
+        status: 'completed',
+        turnId: 'turn-prev-001',
+      });
+
+      const child = new FakeChild();
+      const capturedArgs: string[] = [];
+      const events: IDesktopCliAgentTurnEvent[] = [];
+
+      const service = new DesktopCliAgentRuntimeService({
+        cloud: {
+          appendExternalAgentTurn: async () => thread(),
+          createAgentThread: async () => thread(),
+          getAgentThread: async () => thread(),
+          getLocalTurnCards: async () => [],
+        },
+        getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
+        getSessionToken: () => TOKEN,
+        localControlPlane,
+        platform: 'darwin',
+        spawnProcess: (_command, args) => {
+          capturedArgs.push(...args);
+          return child as unknown as ChildProcess;
+        },
+        workDir,
+      });
+
+      const caps = await service.listCapabilities('local/claude-cli');
+      expect(caps[0]?.features?.supportsWorkspaceFolder).toBe(true);
+      expect(caps[0]?.features?.supportsFork).toBe(true);
+
+      await service.startTurn(
+        {
+          prompt: 'Design 3 launch thumbnails',
+          runtimeKey: 'local/claude-cli',
+          specialistRole: 'visual_thumbnail',
+          threadId: 'thread-1',
+          turnId: 'turn-switch-002',
+        },
+        (event) => events.push(event),
+      );
+
+      const sysPromptIndex = capturedArgs.indexOf('--append-system-prompt');
+      const systemPrompt = capturedArgs[sysPromptIndex + 1] ?? '';
+      expect(systemPrompt).toContain('Visual & Thumbnail Director');
+      expect(systemPrompt).toContain('Context handoff');
+      expect(systemPrompt).toContain('local/codex-cli');
+      expect(
+        events.some(
+          (entry) =>
+            entry.event.type === 'startup-phase' &&
+            entry.event.phase === 'launching',
+        ),
+      ).toBe(true);
+
+      child.emitLines([
+        { result: 'Done.', session_id: 'claude-new-2', type: 'result' },
+      ]);
+      child.close(0);
+      await waitFor(() =>
+        events.some((entry) => entry.event.type === 'completed'),
+      );
+    } finally {
+      await localControlPlane.stop();
+      fs.rmSync(workDir, { force: true, recursive: true });
+    }
   });
 });

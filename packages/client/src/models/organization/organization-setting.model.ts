@@ -50,6 +50,7 @@ export class OrganizationSetting
 
   declare public moduleOverrides?: IOrganizationSetting['moduleOverrides'];
   declare public releasedItemIds?: IOrganizationSetting['releasedItemIds'];
+  declare public isStorageRetentionExempt?: boolean;
   declare public readonly hasOrganizationBilling?: boolean;
   declare public readonly hasPaidModuleSubscription?: boolean | null;
   declare public readonly hasPurchasedCredits?: boolean | null;

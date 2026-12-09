@@ -2,6 +2,7 @@ import { ASSET_ORIGIN_GENERATION_PENDING } from '@api/collections/assets/constan
 import { extractBrandLogoColors } from '@api/collections/brands/utils/brand-logo-colors.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { decodeBrandImage } from '@api/services/brand-validation/brand-validation-pixels.util';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AssetCategory, AssetParent, BrandKitSlot } from '@genfeedai/contracts';
 import type { IBrandKitLogoColor } from '@genfeedai/contracts/interfaces';
@@ -22,7 +23,10 @@ const LOGO_READ_TIMEOUT_MS = 15_000;
 export class BrandLogoColorsService {
   private readonly storage = createStorageProvider();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly files: FilesClientService,
+  ) {}
 
   async fromPrimaryLogo(
     brandId: string,
@@ -61,7 +65,9 @@ export class BrandLogoColorsService {
     } catch {
       throw new UnprocessableEntityException('brand_logo_unreadable');
     }
-    const decoded = await decodeBrandImage(bytes);
+    const decoded = await decodeBrandImage(bytes, this.files, {
+      propagateOutages: true,
+    });
     const frame = decoded?.frames[0];
     if (!frame) throw new UnprocessableEntityException('brand_logo_unreadable');
     return extractBrandLogoColors(frame);

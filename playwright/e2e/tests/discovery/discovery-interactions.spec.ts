@@ -171,6 +171,14 @@ test.describe('Discovery — deep interactions', () => {
     // The creator's niche has its own column.
     await expect(row.getByText('Business')).toBeVisible();
 
+    // Refresh replaces the desk's own when the outlier library is open, and
+    // reloads the list.
+    const readsBeforeRefresh = requestedUrls.length;
+    await authenticatedPage.getByRole('button', { name: 'Refresh' }).click();
+    await expect
+      .poll(() => requestedUrls.length)
+      .toBeGreaterThan(readsBeforeRefresh);
+
     // The niche, type and account size facets sit in the one Filters menu and
     // are sent to the list as comma lists.
     const niche = await openFilterFacet(authenticatedPage, 'Niche');

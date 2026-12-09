@@ -4,6 +4,7 @@ import {
   ContextSidebarPanel,
   useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
+import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import {
   ButtonSize,
@@ -57,6 +58,7 @@ import { buildPostTargetPreview } from '@/features/posts/detail/post-detail-prev
 import { needsTikTokDeliveryChoice } from '@/features/posts/detail/tiktok-delivery.helper';
 import { usePostAgent } from '@/features/posts/hooks/use-post-agent/use-post-agent';
 import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-detail';
+import { usePostDetailFailedTargets } from '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets';
 import type { PostReviewSummary } from '@/props/components/post-detail-sidebar.props';
 
 const PUBLISHING_ROUTE_SEGMENT = 'publishing';
@@ -135,6 +137,7 @@ export default function PostDetail({
     dragOverDividerIndex,
     handleContentSave,
     handleScheduleSave,
+    handleApproveHeld,
     handlePublishNow,
     handleRetryPublish,
     handlePublishViaTikTokApp,
@@ -169,6 +172,7 @@ export default function PostDetail({
     getPostsService,
     notificationsService,
     refreshPost,
+    updateActivePost,
   } = hookData;
   const pathname = usePathname();
   // The editor page and a post selected on a Publishing list hand the agent
@@ -245,6 +249,8 @@ export default function PostDetail({
     () => guardTikTokPublish(handleScheduleSave),
     [guardTikTokPublish, handleScheduleSave],
   );
+  const { failedTargets, retryingTargetId, retryTarget } =
+    usePostDetailFailedTargets(post);
   const [isDeliveryDialogOpen, setIsDeliveryDialogOpen] = useState(false);
   // A failed TikTok video that has not recorded Inbox delivery asks how it
   // should go out; every other retry runs as before.
@@ -474,7 +480,9 @@ export default function PostDetail({
             description,
             credential,
           );
-          return preview ? <TargetPreview key={item.id} {...preview} /> : null;
+          return preview ? (
+            <TargetPreview hasAccountLinks key={item.id} {...preview} />
+          ) : null;
         })}
         {firstCommentText ? (
           <Card
@@ -513,6 +521,24 @@ export default function PostDetail({
   const editorHref = href(getPublishingPostHref(postId));
   const connectChannelHref = href(APP_ROUTES.SETTINGS.PROFILE);
 
+  // A draft with no channel can be pointed at any connected account of the
+  // brand; the server resolves the platform from the account.
+  const { credentials } = useBrand();
+  const channelOptions = useMemo(
+    () => credentials.filter((item) => item.isConnected !== false),
+    [credentials],
+  );
+  const selectChannel = useCallback(
+    async (credentialId: string) => {
+      await updateActivePost(
+        { credentialId },
+        translateInspector('channelSet'),
+      );
+      await refreshPost();
+    },
+    [refreshPost, translateInspector, updateActivePost],
+  );
+
   // Stable node for workspace Context adapter registration — rebuilding this
   // JSX every keystroke was thrashing parent memos. Hooks stay above early returns.
   const sidebar = useMemo(() => {
@@ -532,6 +558,7 @@ export default function PostDetail({
     ) : targetPreview ? (
       <TargetPreview
         {...targetPreview}
+        hasAccountLinks
         presentation={presentation === 'sidebar' ? 'compact' : 'full'}
       />
     ) : undefined;
@@ -562,6 +589,8 @@ export default function PostDetail({
         scheduleDraft={scheduleDraft}
         isPublishBlocked={isPublishBlocked}
         connectChannelHref={connectChannelHref}
+        channelOptions={channelOptions}
+        onSelectChannel={selectChannel}
         isSavingSchedule={isSavingSchedule}
         isScheduleDirty={isScheduleDirty}
         isScoringSeo={isScoringSeo}
@@ -579,6 +608,7 @@ export default function PostDetail({
     );
   }, [
     analyticsStats,
+    channelOptions,
     connectChannelHref,
     credential,
     descriptionDraft,
@@ -588,6 +618,7 @@ export default function PostDetail({
     publishNow,
     publishViaTikTokApp,
     saveSchedule,
+    selectChannel,
     isContentDirty,
     isPublished,
     isPublishBlocked,
@@ -628,8 +659,12 @@ export default function PostDetail({
           <div className="space-y-4 p-4">
             <PostDetailNeedsYou
               isPublished={isPublished}
+              onApproveHeld={handleApproveHeld}
               onPublishNow={publishNow}
+              failedTargets={failedTargets}
               onRetryPublish={retryPublish}
+              onRetryTarget={(targetId) => void retryTarget(targetId)}
+              retryingTargetId={retryingTargetId}
               onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
               post={post}
             />
@@ -751,8 +786,12 @@ export default function PostDetail({
             <PostDetailNeedsYou
               className="mb-6"
               isPublished={isPublished}
+              onApproveHeld={handleApproveHeld}
               onPublishNow={publishNow}
+              failedTargets={failedTargets}
               onRetryPublish={retryPublish}
+              onRetryTarget={(targetId) => void retryTarget(targetId)}
+              retryingTargetId={retryingTargetId}
               onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
               post={post}
             />

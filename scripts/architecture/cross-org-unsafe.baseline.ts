@@ -164,32 +164,32 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // behind IpWhitelistGuard and SuperAdminGuard.
     {
       file: 'apps/server/api/src/collections/models/services/model-provider-offers.service.ts',
-      line: 22,
+      line: 26,
     },
     {
       file: 'apps/server/api/src/collections/models/services/model-provider-offers.service.ts',
-      line: 125,
+      line: 151,
     },
     {
       file: 'apps/server/api/src/collections/models/services/model-provider-offers.service.ts',
-      line: 255,
+      line: 281,
     },
     // #6120: superadmin model lifecycle transition on the platform registry.
     // #6593: pricing projection extraction moves the existing three hatches;
     // authorization and cross-tenant behavior are unchanged.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 581,
+      line: 595,
     },
     // #6120: superadmin registry approve.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 707,
+      line: 721,
     },
     // #6120: superadmin registry reject.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 805,
+      line: 819,
     },
     // #6120: skill rows addressed by an already-authorized id or owner;
     // personal and system skills have no organization and grants cross
@@ -261,17 +261,17 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #7016: unchanged relocation preview, after extracting the async status controller; assertCanRelocate authorizes both tenants.
     {
       file: 'apps/server/api/src/collections/brands/controllers/brands.controller.ts',
-      line: 312,
+      line: 313,
     },
     // #7016: unchanged superadmin brand list filtered across organizations; retained after extracting async status reads.
     {
       file: 'apps/server/api/src/collections/brands/controllers/brands.controller.ts',
-      line: 387,
+      line: 391,
     },
     // #7016: unchanged relation hydration for already authorized brands, pinned to each row organization.
     {
       file: 'apps/server/api/src/collections/brands/controllers/brands.controller.ts',
-      line: 413,
+      line: 417,
     },
     // #7016: relocation admission retains the original source-tenant receipt; discovery is bound to initiator/request id and assertCanRelocate authorizes both organizations before creation or response.
     {
@@ -391,18 +391,18 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin list of another organization's credentials.
     {
       file: 'apps/server/api/src/collections/credentials/controllers/credentials.controller.ts',
-      line: 156,
+      line: 153,
     },
     // #6120: superadmin-only GET credential by id across organizations.
     {
       file: 'apps/server/api/src/collections/credentials/controllers/credentials.controller.ts',
-      line: 173,
+      line: 170,
     },
     // #6120: ledger idempotency keys are globally unique, so replay detection
     // is cross-organization.
     {
       file: 'apps/server/api/src/collections/credits/services/credits.utils.service.ts',
-      line: 701,
+      line: 702,
     },
     // The free-trial expiry sweep discovers never-paid organizations past the
     // window across tenants; each one is then expired in its own
@@ -420,13 +420,13 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // owned organizations.
     {
       file: 'apps/server/api/src/collections/credits/services/onboarding-credit-grants.service.ts',
-      line: 106,
+      line: 115,
     },
     // The free-trial entitlement is user-scoped across the user's owned
     // organizations, exactly like the signup gift above.
     {
       file: 'apps/server/api/src/collections/credits/services/onboarding-credit-grants.service.ts',
-      line: 456,
+      line: 506,
     },
     // Free-credit abuse gate: the same mailbox, IP and grant velocity are
     // compared across all other users' organizations by design.
@@ -501,7 +501,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // and wallets.
     {
       file: 'apps/server/api/src/collections/subscriptions/controllers/subscriptions.controller.ts',
-      line: 310,
+      line: 312,
     },
     // #6120: a granted reference lives in the owning organization; used only
     // when grantedOwners.has(id).

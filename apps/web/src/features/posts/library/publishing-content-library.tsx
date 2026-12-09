@@ -9,7 +9,6 @@ import {
   ViewType,
 } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
   createArtifactEditorRoute,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
@@ -46,6 +45,7 @@ import { Eye, Files, RotateCcw, Undo2 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 import PublishingContentBoard from '@/features/posts/library/publishing-content-board';
 import PublishingContentCard from '@/features/posts/library/publishing-content-card';
@@ -55,11 +55,14 @@ import {
   createPublishingBoardColumns,
   createPublishingContentAccounts,
   createPublishingContentLibraryItems,
+  DEFAULT_PUBLISHING_CONTENT_SORT,
   filterPublishingContentLibraryItems,
   formatPublishingContentChannel,
   formatPublishingContentStatus,
   type PublishingContentLibraryItem,
+  parsePublishingContentSort,
   parsePublishingContentType,
+  sortPublishingContentLibraryItems,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import PublishingContentLibraryToolbar, {
   PublishingContentLibrarySearch,
@@ -103,7 +106,8 @@ export default function PublishingContentLibrary() {
   });
   const { setLeadingNode, setIsRefreshing, setRefresh, setViewToggleNode } =
     usePostsLayout();
-  const { href, activeHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -270,15 +274,19 @@ export default function PublishingContentLibrary() {
     ? Math.max(1, requestedPage)
     : 1;
 
+  const sort = parsePublishingContentSort(parsedSearchParams.get('sort'));
   const filteredItems = useMemo(
     () =>
-      filterPublishingContentLibraryItems(items, {
-        channel,
-        search,
-        status,
-        type,
-      }),
-    [channel, items, search, status, type],
+      sortPublishingContentLibraryItems(
+        filterPublishingContentLibraryItems(items, {
+          channel,
+          search,
+          status,
+          type,
+        }),
+        sort,
+      ),
+    [channel, items, search, sort, status, type],
   );
   const isItemAttention = (item: PublishingContentLibraryItem) =>
     item.type === 'post' &&
@@ -313,6 +321,7 @@ export default function PublishingContentLibrary() {
         | 'platform'
         | 'post'
         | 'search'
+        | 'sort'
         | 'source'
         | 'status'
         | 'type'
@@ -681,12 +690,19 @@ export default function PublishingContentLibrary() {
           channelValue={channel}
           isAttached
           items={items}
+          sortValue={sort}
           sourceValue={source}
           statusOptions={statusOptions}
           statusValue={status}
           typeValue={type}
           onChannelChange={(value) => replaceQueryParam('platform', value)}
           onClear={clearFilters}
+          onSortChange={(value) =>
+            replaceQueryParam(
+              'sort',
+              value === DEFAULT_PUBLISHING_CONTENT_SORT ? '' : value,
+            )
+          }
           onSourceChange={(value) => replaceQueryParam('source', value ?? '')}
           onStatusChange={(value) => replaceQueryParam('status', value)}
           onTypeChange={(value) => replaceQueryParam('type', value)}
@@ -706,6 +722,7 @@ export default function PublishingContentLibrary() {
     replaceQueryParam,
     search,
     setLeadingNode,
+    sort,
     source,
     status,
     statusOptions,
@@ -801,6 +818,7 @@ export default function PublishingContentLibrary() {
         >
           <AppTable<PublishingContentLibraryItem>
             columns={columns}
+            hideHeader
             items={attentionItems}
             renderRowActions={renderRowActions}
             getItemId={(item) => item.id}
@@ -831,6 +849,7 @@ export default function PublishingContentLibrary() {
             emptyLabel={emptyT('title')}
             empty={emptyConfig}
             getItemId={(item) => item.id}
+            hideHeader
             getRowKey={(item) => `${item.type}:${item.id}`}
             activeRowId={activeRowId}
             isLoading={isLoading}
@@ -854,7 +873,7 @@ export default function PublishingContentLibrary() {
         release={selectedRelease}
         error={drawerError}
         pendingAction={pendingAction}
-        reconnectHref={activeHref(APP_ROUTES.CONNECTORS.SOCIALS)}
+        reconnectHref={connectorsHref('socials')}
         onChangeCampaign={(campaignId) => {
           if (selectedRelease)
             void mutateRelease('release:campaign', (service) =>

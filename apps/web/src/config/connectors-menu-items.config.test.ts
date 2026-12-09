@@ -1,36 +1,41 @@
+import { CONNECTORS_MODAL_SECTIONS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 import { CONNECTORS_MENU_ITEMS } from './connectors-menu-items.config';
 
 describe('CONNECTORS_MENU_ITEMS', () => {
   it('lists Socials first, then Agents as one row and the other sections, with no group or divider', () => {
     expect(
-      CONNECTORS_MENU_ITEMS.map((item) => [item.group, item.label, item.href]),
+      CONNECTORS_MENU_ITEMS.map((item) => [
+        item.group,
+        item.label,
+        item.section,
+      ]),
     ).toEqual([
-      ['', 'Socials', '/connectors/socials'],
-      ['', 'Agents', '/connectors/agents'],
-      ['', 'Provider keys', '/connectors/providers'],
-      ['', 'Genfeed API keys', '/connectors/api-keys'],
-      ['', 'Webhooks', '/connectors/webhooks'],
+      ['', 'Socials', 'socials'],
+      ['', 'Agents', 'agents'],
+      ['', 'Provider keys', 'providers'],
+      ['', 'Genfeed API keys', 'api-keys'],
+      ['', 'Webhooks', 'webhooks'],
     ]);
   });
 
-  it('lights the Agents row for the bare Connectors address and for every agent', () => {
-    const agents = CONNECTORS_MENU_ITEMS.find(
-      (item) => item.label === 'Agents',
+  it('has one row for every section of the modal and none that links to a page', () => {
+    expect(CONNECTORS_MENU_ITEMS.map((item) => item.section)).toEqual([
+      ...CONNECTORS_MODAL_SECTIONS,
+    ]);
+    expect(CONNECTORS_MENU_ITEMS.every((item) => item.href === undefined)).toBe(
+      true,
     );
-
-    expect(agents?.matchPaths).toEqual(['/connectors', '/connectors/agents']);
-    expect(agents?.matchSearchParams).toBeUndefined();
   });
 
   it('shows Socials at brand scope only, since a brand owns its accounts', () => {
     const socials = CONNECTORS_MENU_ITEMS.find(
-      (item) => item.label === 'Socials',
+      (item) => item.section === 'socials',
     );
 
     expect(socials?.hrefScope).toBe('brand');
     expect(
-      CONNECTORS_MENU_ITEMS.filter((item) => item.label !== 'Socials').every(
+      CONNECTORS_MENU_ITEMS.filter((item) => item.section !== 'socials').every(
         (item) => item.hrefScope === undefined,
       ),
     ).toBe(true);

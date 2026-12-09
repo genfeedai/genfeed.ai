@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createMarkup,
+  plainTextToEditorHtml,
   plainTextToHtml,
   sanitizeHtml,
   stripHtmlToPlainText,
@@ -325,6 +326,29 @@ describe('sanitize-html', () => {
     it('returns an empty string for empty input', () => {
       expect(plainTextToHtml('  ')).toBe('');
       expect(plainTextToHtml(null)).toBe('');
+    });
+  });
+
+  describe('plainTextToEditorHtml', () => {
+    it('hands markup to the editor exactly as the editor wrote it', () => {
+      const html =
+        '<p>One<br>Two</p><p><a target="_blank" rel="noopener noreferrer nofollow" href="https://genfeed.ai">link</a></p>';
+      expect(plainTextToEditorHtml(html)).toBe(html);
+      expect(plainTextToHtml(html)).not.toBe(html);
+    });
+
+    it('turns plain text into paragraphs like plainTextToHtml', () => {
+      expect(plainTextToEditorHtml('One\nTwo\n\nThree')).toBe(
+        '<p>One<br>Two</p><p>Three</p>',
+      );
+      expect(plainTextToEditorHtml('I <3 this & that')).toBe(
+        '<p>I &lt;3 this &amp; that</p>',
+      );
+    });
+
+    it('returns an empty string for empty input', () => {
+      expect(plainTextToEditorHtml('  ')).toBe('');
+      expect(plainTextToEditorHtml(undefined)).toBe('');
     });
   });
 });

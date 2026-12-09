@@ -136,6 +136,19 @@ export const ASPECT_RATIOS = {
     '16:9',
     '21:9',
   ] as const,
+  NANO_BANANA_3: [
+    'match_input_image',
+    '1:1',
+    '2:3',
+    '3:2',
+    '3:4',
+    '4:3',
+    '4:5',
+    '5:4',
+    '9:16',
+    '16:9',
+    '21:9',
+  ] as const,
   RUNWAY_GEN4: ['16:9', '9:16', '4:3', '3:4', '1:1', '21:9'] as const,
   SEEDANCE: ['16:9', '9:16', '4:3', '3:4', '1:1', '21:9'] as const,
   GPT_IMAGE: ['1:1', '3:2', '2:3'] as const,
@@ -160,4 +173,6 @@ export const ASPECT_RATIOS = {
   WAN_27: ['16:9', '9:16', '1:1', '4:3', '3:4'] as const,
   // Wan 3 also takes 'adaptive', which is not a ratio the picker offers.
   WAN_3: ['16:9', '9:16', '1:1', '4:3', '3:4'] as const,
+  // HappyWan also takes 'adaptive', which is not a ratio the picker offers.
+  HAPPYWAN: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'] as const,
 } as const;

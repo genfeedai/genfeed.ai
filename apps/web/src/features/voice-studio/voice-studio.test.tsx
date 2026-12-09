@@ -17,6 +17,10 @@ const api = vi.hoisted(() => ({
   sample: { durationSeconds: 90, isTooQuiet: false },
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../tests/next-intl.stub'
@@ -193,7 +197,7 @@ describe('VoiceStudio', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open Integrations' }),
-    ).toHaveAttribute('href', '/acme/connectors/providers');
+    ).toHaveAttribute('href', '?connectors=providers');
   });
 
   it('offers a retry when the connected accounts cannot be read', async () => {

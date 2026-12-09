@@ -6,6 +6,7 @@ metadata:
   author: genfeedai
   version: 1.0.0
   short-description: "Craft optimized prompts for AI image and short video generation"
+  cover: "https://cdn.genfeed.ai/assets/cards/skills/image-tools.webp"
   tags: image-generation, prompt-engineering, ai-art, creative, flux, dall-e, midjourney
   outputs: text
   triggers: "write an image prompt; create a prompt for; optimize this image prompt; write a video prompt; create a video prompt; prompt for flux; prompt for dall-e; prompt for midjourney; generate image prompt; improve this prompt; visual prompt; Genfeed prompt"

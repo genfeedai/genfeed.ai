@@ -1,4 +1,7 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
@@ -6,7 +9,7 @@ import { generateMockBrand } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
 import { exactUrlPattern } from '../../utils/exact-url';
 
-const CONNECTED_ACCOUNTS_ROUTE = brandPath(APP_ROUTES.CONNECTORS.SOCIALS);
+const CONNECTED_ACCOUNTS_ROUTE = brandPath(getConnectorsLandingPath('socials'));
 
 async function mockBrandWithXAccount(page: Page): Promise<void> {
   const brand = generateMockBrand({

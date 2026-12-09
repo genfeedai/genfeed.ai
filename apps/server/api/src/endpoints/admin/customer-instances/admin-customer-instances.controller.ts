@@ -72,14 +72,14 @@ export class AdminCustomerInstancesController {
   async upsert(
     @Param('organizationId') organizationId: string,
     @Param('reference') reference: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ): Promise<{ data: AdminCustomerInstanceView }> {
     const orgId = parseOrganizationId(organizationId);
     const instanceReference = parseReference(reference);
     const parsed = adminCustomerInstanceInputSchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException(
-        'apiUrl, role (images, voices, videos or full) and status (provisioning, running, stopped or terminated) are required',
+        'apiUrl, role (images, voices, videos, llm or full) and status (provisioning, running, stopped or terminated) are required',
       );
     }
 

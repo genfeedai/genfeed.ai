@@ -35,7 +35,7 @@ export interface CreatorRouteProps {
 }
 
 export interface CreatorProfileRouteProps extends CreatorRouteProps {
-  searchParams: Promise<{ page?: string; platform?: string; type?: string }>;
+  searchParams: Promise<{ page?: string; type?: string }>;
 }
 
 export interface CreatorPostRouteProps {
@@ -77,8 +77,6 @@ export interface ViewTrackerProps {
 export interface CreatorTabsProps {
   active: CreatorProfileView;
   counts: CreatorTabCounts;
-  /** The chosen kind's filter, shown right-aligned on the tabs' row. */
-  filter?: ReactNode;
   handle: string;
 }
 
@@ -87,15 +85,11 @@ export interface CreatorProfileLayoutProps {
   brand: Brand;
   children: ReactNode;
   counts: CreatorTabCounts;
-  /** The chosen kind's filter, shown right-aligned on the tabs' row. */
-  filter?: ReactNode;
   handle: string;
   reach?: CreatorReach | null;
 }
 
 export interface CreatorFooterProps {
-  /** The creator's handle, without the `@`. */
-  handle: string;
   referralCode?: string | null;
 }
 
@@ -153,37 +147,10 @@ export interface CreatorPostMediaProps {
   rendition?: { handle: string; postId: string };
 }
 
-/** One tile of the wall: a post or an article, with the date it went out. */
-export type CreatorFeedItem =
-  | { article: Article; at: string; kind: 'article' }
-  | { at: string; kind: 'post'; post: Post };
-
-export interface CreatorFeedProps {
-  /** The creator's picture, worn by text-only tiles as the account's avatar. */
-  brand: Brand;
-  handle: string;
-  items: CreatorFeedItem[];
-  /** Narrower tiles let a phone fit two columns, as posts do. */
-  minColumnWidth?: number;
-}
-
-export interface CreatorArticleTileProps {
-  article: Article;
-  handle: string;
-}
-
 export interface CreatorWallTileProps {
   brand: Brand;
   handle: string;
   post: Post;
-}
-
-export interface CreatorWallFilterProps {
-  /** The platform the wall is narrowed to, or null for every post. */
-  active: string | null;
-  handle: string;
-  /** Platforms the creator has connected, one chip each. */
-  platforms: string[];
 }
 
 export interface ProfileSubscribeProps {
@@ -302,19 +269,24 @@ export interface ClaimHandleBandProps {
   id?: string;
 }
 
-/** One post or article on a creator's posts page, as plain data for the client feed. */
+/** One article on a creator's articles page or profile, as plain data for the blog's card. */
 export interface CreatorContentItem {
   category: string;
   coverUrl?: string;
   href: string;
   id: string;
-  kind: 'article' | 'post';
   minutes: number;
   publishedAt: string;
   summary?: string;
   title: string;
 }
 
-export interface CreatorContentFeedProps {
-  items: CreatorContentItem[];
+export interface CreatorGalleryLayoutProps {
+  brand: Brand;
+  children: ReactNode;
+  handle: string;
+  /** The breadcrumb's last step. */
+  kind: 'articles' | 'posts';
+  subtitle: string;
+  title: string;
 }

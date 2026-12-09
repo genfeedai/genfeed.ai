@@ -33,6 +33,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
@@ -49,6 +50,7 @@ export default function BrandDetailIdentityCard({
   const translate = useTranslations('pages.identityDefaults');
   const router = useRouter();
   const { orgSlug, orgHref } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const ownerOrgSlug = getBrandOrganizationSlug(brand) || orgSlug;
   const libraryHref = (path: string) =>
     brand.slug
@@ -334,7 +336,7 @@ export default function BrandDetailIdentityCard({
             variant={ButtonVariant.SECONDARY}
             className="w-fit"
           >
-            <Link href={orgHref(APP_ROUTES.CONNECTORS.PROVIDERS)}>
+            <Link href={connectorsHref('providers')}>
               {translate('reconnectHeygen')}
             </Link>
           </Button>

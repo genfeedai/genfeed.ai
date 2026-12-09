@@ -1,3 +1,4 @@
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
@@ -40,11 +41,12 @@ describe('GoogleAdsService', () => {
       findOne: vi.fn(),
       mergeWarmupSignals: vi.fn(),
       patch: vi.fn(),
+      patchIfUnchanged: vi.fn().mockResolvedValue(true),
       // Multi-account resolution routes through `resolveBrandAccount`; the double
       // answers with whatever `findOne` is primed to return so the existing
       // single-account cases keep describing one connected account.
       resolveBrandAccount: vi.fn(),
-    } satisfies ServerCredentialStore;
+    } satisfies ServerCredentialStore & ConditionalCredentialWriter;
     credentialsMock.resolveBrandAccount.mockImplementation(
       (options: { credentialId?: string | null }) =>
         credentialsMock.findOne(options),
@@ -124,13 +126,20 @@ describe('GoogleAdsService', () => {
       });
     }
 
-    function primeCredential(): Mocked<ServerCredentialStore> {
+    function primeCredential(): Mocked<
+      ServerCredentialStore & ConditionalCredentialWriter
+    > {
       const store = (
         service as unknown as {
-          credentialsService: Mocked<ServerCredentialStore>;
+          credentialsService: Mocked<
+            ServerCredentialStore & ConditionalCredentialWriter
+          >;
         }
       ).credentialsService;
-      store.resolveBrandAccount.mockResolvedValue(credential as never);
+      store.resolveBrandAccount.mockResolvedValue({
+        ...credential,
+        updatedAt: new Date('2026-12-01T00:00:00Z'),
+      } as never);
       return store;
     }
 
@@ -158,9 +167,36 @@ describe('GoogleAdsService', () => {
         service.refreshToken('org-1', 'brand-1', 'cred-1'),
       ).rejects.toThrow();
 
-      expect(store.patch).toHaveBeenCalledWith('cred-1', {
-        isConnected: false,
-      });
+      expect(store.patchIfUnchanged).toHaveBeenCalledWith(
+        'cred-1',
+        'org-1',
+        expect.any(Date),
+        { isConnected: false },
+      );
+    });
+
+    it('reuses a peer-refreshed credential instead of disconnecting on invalid_grant', async () => {
+      const store = primeCredential();
+      const peerRefreshed = {
+        ...credential,
+        accessToken: 'fresh-peer-token',
+        refreshToken: 'enc-peer-refresh',
+        updatedAt: new Date('2026-12-01T00:01:00Z'),
+      };
+      store.resolveBrandAccount
+        .mockResolvedValueOnce({
+          ...credential,
+          updatedAt: new Date('2026-12-01T00:00:00Z'),
+        } as never)
+        .mockResolvedValue(peerRefreshed as never);
+      httpService.post.mockReturnValue(
+        throwError(() => tokenEndpointError(400, 'invalid_grant')),
+      );
+
+      const result = await service.refreshToken('org-1', 'brand-1', 'cred-1');
+
+      expect(result).toEqual(peerRefreshed);
+      expect(store.patchIfUnchanged).not.toHaveBeenCalled();
     });
 
     it('warns, and reports no error, when Google cannot be reached', async () => {

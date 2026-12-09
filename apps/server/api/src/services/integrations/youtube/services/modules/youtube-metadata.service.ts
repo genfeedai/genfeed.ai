@@ -136,6 +136,55 @@ export class YoutubeMetadataService {
     return video ? this.toVideoMetadata(videoId, video) : null;
   }
 
+  /**
+   * Replaces the title and description of a video the connected channel owns.
+   * `videos.update` clears every snippet field that is not sent and resets the
+   * audio language, so the current snippet is read first and sent back with
+   * only the title and description changed. Throws when the video is not
+   * visible to the channel or YouTube refuses the update.
+   */
+  async updateVideoText(
+    organizationId: string,
+    brandId: string,
+    videoId: string,
+    changes: { description: string; title: string },
+    credentialId?: string,
+  ): Promise<void> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    const auth = asYoutubeRequestAuth(
+      await this.youtubeAuthService.refreshToken(
+        organizationId,
+        brandId,
+        credentialId,
+      ),
+    );
+    const current = await this.youtubeAPI.videos.list({
+      auth,
+      id: [videoId],
+      part: ['snippet'],
+    });
+    const snippet = current.data.items?.[0]?.snippet;
+    if (!snippet?.categoryId) {
+      throw new Error('YouTube video not found for the connected channel');
+    }
+    await this.youtubeAPI.videos.update({
+      auth,
+      part: ['snippet'],
+      requestBody: {
+        id: videoId,
+        snippet: {
+          categoryId: snippet.categoryId,
+          defaultAudioLanguage: snippet.defaultAudioLanguage ?? undefined,
+          defaultLanguage: snippet.defaultLanguage ?? undefined,
+          description: changes.description,
+          tags: snippet.tags ?? undefined,
+          title: changes.title,
+        },
+      },
+    });
+    this.loggerService.log(`${url} succeeded`, { videoId });
+  }
+
   async getVideoStatus(
     organizationId: string,
     brandId: string,

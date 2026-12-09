@@ -412,7 +412,6 @@ export default function StudioPlaygroundComposer({
               outputControls={outputControls}
               presets={composerSetup.presets}
               referenceCount={crunReferenceCount ?? attachedAssets.length}
-              showEnhancementSettings={type === 'image' || type === 'video'}
               showPresets={type === 'image' || type === 'video'}
               systemPresets={systemPresetOptions}
               reasons={composerSetup.reasons}
@@ -424,11 +423,9 @@ export default function StudioPlaygroundComposer({
           )
         }
         reference={
-          <>
-            {referenceSources.length > 0 ? (
-              <PromptBarReferenceControls isChip sources={referenceSources} />
-            ) : null}
-          </>
+          referenceSources.length > 0 ? (
+            <PromptBarReferenceControls isChip sources={referenceSources} />
+          ) : null
         }
         trailing={
           <PromptBarSubmitSlot

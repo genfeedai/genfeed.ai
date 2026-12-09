@@ -2,25 +2,27 @@ import type {
   AgentChatMessage,
   AgentThread,
 } from '@genfeedai/agent/models/agent-chat.model';
+import { kindFromUrl } from '@genfeedai/agent/utils/extract-last-generated-asset.util';
 
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 
 export interface AgentThreadAsset {
-  kind: 'image' | 'video' | 'other';
+  kind: 'audio' | 'image' | 'video';
   url: string;
 }
 
 const VIDEO_EXTENSION = /\.(mp4|mov|webm|m4v)(\?|#|$)/i;
-const IMAGE_EXTENSION = /\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i;
 
+/** Agrees with how the thread's last generated asset was classified. */
 function kindOf(url: string, contentType?: string): AgentThreadAsset['kind'] {
-  if (contentType === 'video' || VIDEO_EXTENSION.test(url)) {
-    return 'video';
+  if (
+    contentType === 'video' ||
+    contentType === 'image' ||
+    contentType === 'audio'
+  ) {
+    return contentType;
   }
-  if (contentType === 'image' || IMAGE_EXTENSION.test(url)) {
-    return 'image';
-  }
-  return 'other';
+  return VIDEO_EXTENSION.test(url) ? 'video' : kindFromUrl(url);
 }
 
 /**

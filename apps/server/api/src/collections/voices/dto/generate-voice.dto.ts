@@ -1,8 +1,11 @@
+import { toCommaSeparatedStrings } from '@api/helpers/dto/comma-separated-strings.transform';
 import { IsRequestedSkillSlugs } from '@api/helpers/validation/requested-skill-slugs.validator';
 import { RouterPriority, VoiceProvider } from '@genfeedai/contracts';
 import { SPEECH_VOICE_PROVIDERS } from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsEnum,
   IsIn,
@@ -105,4 +108,74 @@ export class GenerateVoiceDto {
     required: false,
   })
   readonly waitForCompletion?: boolean;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
+    description:
+      'Human/eval goal for the voiceover (stored on the structured prompt, never spoken aloud)',
+    required: false,
+  })
+  readonly intent?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    default: true,
+    description:
+      'Keep spoken words byte-for-byte verbatim (default true). Set false only to let enhancement polish spoken cadence/phrasing.',
+    required: false,
+  })
+  readonly isVerbatim?: boolean;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
+    description:
+      'Vocal delivery tone and emotion (e.g. "warm, conversational, confident")',
+    required: false,
+  })
+  readonly delivery?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
+    description:
+      'Speaking pace cue (e.g. "measured", "energetic 1.1x"). Maps to provider speed when numeric speed is omitted.',
+    required: false,
+  })
+  readonly pacing?: string;
+
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  @Transform(toCommaSeparatedStrings)
+  @ApiProperty({
+    description: 'Key words or short phrases to emphasize',
+    required: false,
+    type: [String],
+  })
+  readonly emphasis?: string[];
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Override saved prompt enhancement for this voice generation. False skips LLM enhancement while preserving explicit structured slots.',
+    required: false,
+  })
+  readonly harness?: boolean;
+
+  @IsIn(['raw'])
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Explicit opt-out from brand identity resolution for this generation',
+    enum: ['raw'],
+    required: false,
+  })
+  readonly brandMode?: 'raw';
 }

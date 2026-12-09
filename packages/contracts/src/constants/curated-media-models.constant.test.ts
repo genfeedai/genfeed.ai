@@ -182,4 +182,19 @@ describe('CURATED_MEDIA_MODELS', () => {
       });
     },
   );
+
+  it('lists the Topaz video upscaler so the registry seed keeps it active', () => {
+    expect(
+      CURATED_MEDIA_MODELS.find(
+        (model) => model.key === MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+      ),
+    ).toMatchObject({
+      category: ModelCategory.VIDEO_UPSCALE,
+      costPerUnit: 7,
+      isDefault: false,
+      pricingType: PricingType.PER_SECOND,
+      provider: ModelProvider.REPLICATE,
+      providerCostUsd: 0.0202,
+    });
+  });
 });

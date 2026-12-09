@@ -3,19 +3,22 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useTranslations } from 'next-intl';
 import type { FirstDraftsChannelsProps } from '@/features/onboarding/props/first-drafts.props';
 import ConnectPlatforms from './connect-platforms';
+import StepHeader from './step-header';
 
-export default function ChannelsStep({ brandId }: FirstDraftsChannelsProps) {
+export default function ChannelsStep({
+  brandId,
+  onConnectedChange,
+}: FirstDraftsChannelsProps) {
   const t = useTranslations('pages.onboarding.firstDrafts');
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{t('channels.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t('channels.description')}
-        </p>
-      </div>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <StepHeader
+        description={t('channels.description')}
+        title={t('channels.title')}
+      />
       <ConnectPlatforms
         brandId={brandId}
+        onConnectedChange={onConnectedChange}
         returnTo={`${APP_ROUTES.ONBOARDING.BRAND}?step=channels`}
       />
     </div>

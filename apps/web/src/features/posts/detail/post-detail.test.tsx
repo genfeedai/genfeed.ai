@@ -30,6 +30,20 @@ vi.mock('@/features/posts/hooks/use-post-detail/use-post-detail', () => ({
   usePostDetail: (...args: unknown[]) => mockUsePostDetail(...args),
 }));
 
+const mockFailedTargets = vi.fn();
+const mockRetryTarget = vi.fn();
+
+vi.mock(
+  '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets',
+  () => ({
+    usePostDetailFailedTargets: () => ({
+      failedTargets: mockFailedTargets(),
+      retryingTargetId: null,
+      retryTarget: mockRetryTarget,
+    }),
+  }),
+);
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => path }),
 }));
@@ -222,7 +236,37 @@ function SidebarProbe() {
 describe('PostDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFailedTargets.mockReturnValue([]);
     mockUsePostDetail.mockReturnValue(buildHookData());
+  });
+
+  it('shows a failed channel of the release on the page that published, and retries it', async () => {
+    mockFailedTargets.mockReturnValue([
+      {
+        id: 'x-post',
+        message: 'Your monthly spend cap has been reached.',
+        platform: 'twitter',
+      },
+    ]);
+    mockUsePostDetail.mockReturnValue(
+      buildHookData({
+        isPublished: true,
+        post: buildPost({
+          groupId: 'release-1',
+          status: PostStatus.PUBLIC,
+        }),
+      }),
+    );
+
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+
+    expect(
+      screen.getByText('Your monthly spend cap has been reached.'),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry publish' }),
+    );
+    expect(mockRetryTarget).toHaveBeenCalledWith('x-post');
   });
 
   it('renders the header, content and sidebar for a loaded post', () => {

@@ -19,6 +19,8 @@ import {
   readBrandFontRoleFamilies,
   toSlotImages,
 } from '@api/services/agent-context-assembly/brand-context-fields.util';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { isUnreadableImageError } from '@api/services/files-microservice/client/image-process-error.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AssetParent, type BrandKitSlot } from '@genfeedai/contracts';
 import {
@@ -47,7 +49,6 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { assertSafeObjectKey, createStorageProvider } from '@genfeedai/storage';
-import { safeSharp } from '@libs/media/safe-sharp.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Logger } from '@nestjs/common';
 
@@ -96,6 +97,7 @@ export class BrandKitBundleService {
     private readonly prisma: PrismaService,
     private readonly brandKitAssets: BrandKitAssetsService,
     private readonly fonts: BrandFontAssetsService,
+    private readonly files: FilesClientService,
   ) {}
 
   async view(actor: BrandFontActor): Promise<IBrandKitView> {
@@ -364,7 +366,14 @@ export class BrandKitBundleService {
         skipped.push({ file: entry.file, reason: 'missing_file' });
         continue;
       }
-      const mimeType = await this.detectImageType(bytes);
+      let mimeType: BrandKitBundleImageType | undefined;
+      try {
+        mimeType = await this.detectImageType(bytes);
+      } catch {
+        // The files service is down: this entry fails, the rest still import.
+        skipped.push({ file: entry.file, reason: 'upload_failed' });
+        continue;
+      }
       if (!mimeType) {
         skipped.push({ file: entry.file, reason: 'unsupported_image' });
         continue;
@@ -442,12 +451,16 @@ export class BrandKitBundleService {
     bytes: Buffer,
   ): Promise<BrandKitBundleImageType | undefined> {
     try {
-      const { format } = await safeSharp(bytes, {
+      const { metadata } = await this.files.processImage(bytes, {
         limitInputPixels: IMAGE_MAX_PIXELS,
-      }).metadata();
+        outputs: [],
+      });
+      const { format } = metadata;
       return format ? IMAGE_TYPE_BY_SHARP_FORMAT[format] : undefined;
-    } catch {
-      return undefined;
+    } catch (error: unknown) {
+      // A file the files service refuses is not an image; an outage is not.
+      if (isUnreadableImageError(error)) return undefined;
+      throw error;
     }
   }
 }

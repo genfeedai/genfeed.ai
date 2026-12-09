@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -21,6 +22,7 @@ export class VideoRecipesController {
   constructor(private readonly routing: VideoRecipeRoutingService) {}
 
   /** Which model runs each step of a recipe for this brand, and why. Spends nothing. */
+  @AnyMemberWrite()
   @Post(':recipeKey/routing')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @HttpCode(200)

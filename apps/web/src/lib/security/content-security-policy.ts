@@ -1,10 +1,10 @@
 /**
  * Security headers for the web app.
  *
- * The Content-Security-Policy ships in report-only mode first: the app loads
- * user media and embeds from many hosts, so an enforced policy written from a
- * code inventory alone would break pages. Violations go to `/api/csp-report`;
- * the policy is tightened from those reports before it is enforced.
+ * The Content-Security-Policy is enforced in production. It was written from
+ * a code inventory and then tightened from report-only violations, because the
+ * app loads user media and embeds from many hosts. Violations still go to
+ * `/api/csp-report`, so a host the policy misses shows up as a Sentry warning.
  *
  * The policy is static (no nonce). A per-request nonce forces every page to
  * render dynamically, which would defeat `cacheComponents` and partial
@@ -24,6 +24,11 @@ interface SecurityHeader {
 interface ContentSecurityPolicyOptions {
   /** Origins the browser may fetch from beyond Genfeed's own hosts. */
   connectOrigins?: readonly (string | undefined)[];
+  /**
+   * Origins that serve media the app shows, beyond https. A self-hosted install
+   * serves files from its own host, usually over plain http.
+   */
+  mediaOrigins?: readonly (string | undefined)[];
 }
 
 const POSTHOG_ORIGINS = [
@@ -101,6 +106,13 @@ function buildContentSecurityPolicy(
     return origin ? [origin, toWebSocketOrigin(origin)] : [];
   });
 
+  const mediaSources = unique(
+    (options.mediaOrigins ?? []).flatMap((value) => {
+      const origin = toOrigin(value);
+      return origin ? [origin] : [];
+    }),
+  );
+
   const connectSources = unique([
     "'self'",
     ...GENFEED_ORIGINS,
@@ -132,8 +144,8 @@ function buildContentSecurityPolicy(
     // Generated and imported media come from provider CDNs the app does not
     // control, so images and media stay open to https until reports show the
     // real set.
-    ['img-src', ["'self'", 'data:', 'blob:', 'https:']],
-    ['media-src', ["'self'", 'blob:', 'data:', 'https:']],
+    ['img-src', ["'self'", 'data:', 'blob:', 'https:', ...mediaSources]],
+    ['media-src', ["'self'", 'blob:', 'data:', 'https:', ...mediaSources]],
     ['font-src', ["'self'", 'data:']],
     ['connect-src', connectSources],
     [
@@ -180,7 +192,7 @@ export function buildSecurityHeaders(
   // only add noise.
   if (options.isProduction) {
     headers.push({
-      key: 'Content-Security-Policy-Report-Only',
+      key: 'Content-Security-Policy',
       value: buildContentSecurityPolicy(options),
     });
   }

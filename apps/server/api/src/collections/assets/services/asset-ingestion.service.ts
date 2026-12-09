@@ -96,8 +96,7 @@ export class AssetIngestionService {
             parentId,
           )
         : undefined;
-      // Only brand logos and banners fill a kit slot; an organization logo
-      // or a reference has none.
+      // Only brand logos and banners fill a kit slot, nothing else does.
       const kitSlot =
         uploadDto.parentType === AssetParent.BRAND
           ? resolveBrandKitSlot(uploadDto.category, uploadDto.kitSlot)
@@ -109,6 +108,7 @@ export class AssetIngestionService {
         uploadDto.category === AssetCategory.LOGO &&
           uploadDto.parentType === AssetParent.BRAND &&
           Boolean(parentId && organizationId),
+        this.filesClientService,
       );
       const isBrandSlotUpload =
         uploadDto.parentType === AssetParent.BRAND &&

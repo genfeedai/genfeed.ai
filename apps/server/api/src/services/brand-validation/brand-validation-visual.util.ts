@@ -1,6 +1,7 @@
 import {
   type BrandDecodedVisual,
   type BrandEncodedVisual,
+  type BrandImageFiles,
   decodeBrandImage,
   encodeBrandAnalysisImage,
   sampleBrandVideoPngFrames,
@@ -30,7 +31,14 @@ export class BrandArtifactVisual {
   private encoded: Promise<BrandEncodedVisual | null> | null = null;
   private decoded: Promise<BrandDecodedVisual | null> | null = null;
 
-  constructor(input: BrandArtifactValidationInputV1) {
+  /**
+   * `files` is the files service client that decodes the pixels. Without it every
+   * decode answers null, so a caller that only reads the selection needs none.
+   */
+  constructor(
+    input: BrandArtifactValidationInputV1,
+    private readonly files?: BrandImageFiles,
+  ) {
     this.selected = select(input);
   }
 
@@ -45,7 +53,7 @@ export class BrandArtifactVisual {
     this.encoded ??=
       part.mediaKind === 'video'
         ? sampleBrandVideoPngFrames(bytes)
-        : encodeBrandAnalysisImage(bytes);
+        : encodeBrandAnalysisImage(bytes, this.files);
     return this.encoded;
   }
 
@@ -54,12 +62,13 @@ export class BrandArtifactVisual {
     if (this.selected.kind !== 'selected') return Promise.resolve(null);
     const { bytes, part } = this.selected;
     this.decoded ??= (async () => {
-      if (part.mediaKind === 'image') return decodeBrandImage(bytes);
+      if (part.mediaKind === 'image')
+        return decodeBrandImage(bytes, this.files);
       const sampled = await this.analysisFrames();
       if (!sampled) return null;
       const frames = [];
       for (const png of sampled.frames) {
-        const frame = (await decodeBrandImage(png))?.frames[0];
+        const frame = (await decodeBrandImage(png, this.files))?.frames[0];
         if (!frame) return null;
         frames.push(frame);
       }

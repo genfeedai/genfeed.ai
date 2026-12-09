@@ -63,11 +63,11 @@ describe.skipIf(!connectionString)(
       throw new Error('The rollback transaction committed');
     }
 
-    function klingRegistration(db: Prisma.TransactionClient) {
+    function seedanceRegistration(db: Prisma.TransactionClient) {
       return Promise.all([
         db.providerRoutingSetting.findUnique({
           select: { isActive: true },
-          where: { provider: 'kie' },
+          where: { provider: 'fliq' },
         }),
         db.model.findUnique({
           select: {
@@ -76,20 +76,21 @@ describe.skipIf(!connectionString)(
             isPublic: true,
             provider: true,
           },
-          where: { key: 'kie/kling-3.0' },
+          where: { key: 'fliq/seedance-2-0' },
         }),
       ]);
     }
 
-    it('registers Kie and its Kling, H3, Wan and Seedance models once, with the provider off', async () => {
+    it('registers the Fliq and fal models once, with Fliq off', async () => {
       const result = await inRolledBackDatabase(async (db, seed) => ({
         first: await seedProviderOfferRegistrations(seed),
         second: await seedProviderOfferRegistrations(seed),
-        state: await klingRegistration(db),
+        state: await seedanceRegistration(db),
       }));
 
+      // One provider switch, four Fliq models and three fal HappyWan models.
       expect(result).toEqual({
-        first: 6,
+        first: 8,
         second: 0,
         state: [
           { isActive: false },
@@ -97,7 +98,7 @@ describe.skipIf(!connectionString)(
             isActive: true,
             isProviderVariant: true,
             isPublic: false,
-            provider: 'kie',
+            provider: 'fliq',
           },
         ],
       });
@@ -106,42 +107,43 @@ describe.skipIf(!connectionString)(
     it('keeps the switches an operator already set', async () => {
       const result = await inRolledBackDatabase(async (db, seed) => {
         await db.providerRoutingSetting.create({
-          data: { isActive: true, provider: 'kie' },
+          data: { isActive: true, provider: 'fliq' },
         });
         await db.model.create({
           data: {
             category: 'video',
-            endpoint: 'kling-3.0/video',
+            endpoint: 'dreamina-seedance-2-0-260128',
             isActive: false,
             isProviderVariant: true,
             isPublic: false,
-            key: 'kie/kling-3.0',
-            label: 'Kling 3.0 · Kie.ai',
-            provider: 'kie',
+            key: 'fliq/seedance-2-0',
+            label: 'Seedance 2.0 · Fliq',
+            provider: 'fliq',
           },
         });
         return {
           written: await seedProviderOfferRegistrations(seed),
-          state: await klingRegistration(db),
+          state: await seedanceRegistration(db),
         };
       });
 
-      // The H3, Wan and Seedance rows are new; the operator's Kling and Kie switches survive.
+      // The other three Fliq models and three fal HappyWan models are new; the
+      // operator's Fliq switch and Seedance 2.0 model state survive.
       expect(result).toEqual({
-        written: 4,
+        written: 6,
         state: [
           { isActive: true },
           {
             isActive: false,
             isProviderVariant: true,
             isPublic: false,
-            provider: 'kie',
+            provider: 'fliq',
           },
         ],
       });
     });
 
-    /** The Replicate Kling model, Kie's copy of it, and an org that enabled Kie's copy. */
+    /** The Replicate Kling model, fal's copy of it, and an org that enabled fal's copy. */
     async function klingPair(
       db: Prisma.TransactionClient,
       execution: { isDefault: boolean; isProviderVariant: boolean },
@@ -170,16 +172,19 @@ describe.skipIf(!connectionString)(
       const source = await db.model.create({
         data: {
           category: 'video',
-          endpoint: 'kling-3.0/video',
-          key: 'kie/kling-3.0',
-          label: 'Kling 3.0 · Kie.ai',
-          provider: 'kie',
+          endpoint: 'fal-ai/kling-video/v3/pro/text-to-video',
+          key: 'fal-ai/kling-video/v3/pro',
+          label: 'Kling 3.0 Pro · fal',
+          provider: 'fal',
           ...execution,
         },
       });
       await db.organizationSetting.create({
         // The organization turned the provider copy on outside the catalog.
-        data: { enabledModelKeys: ['kie/kling-3.0'], organizationId },
+        data: {
+          enabledModelKeys: ['fal-ai/kling-video/v3/pro'],
+          organizationId,
+        },
       });
       return { logical, organizationId, source };
     }
@@ -236,7 +241,7 @@ describe.skipIf(!connectionString)(
             {
               isDefault: false,
               isProviderVariant: true,
-              key: 'kie/kling-3.0',
+              key: 'fal-ai/kling-video/v3/pro',
             },
             {
               isDefault: true,
@@ -250,7 +255,10 @@ describe.skipIf(!connectionString)(
           ]),
           setting: {
             disabledModelKeys: [],
-            enabledModelKeys: ['kie/kling-3.0', 'kwaivgi/kling-v3-video'],
+            enabledModelKeys: [
+              'fal-ai/kling-video/v3/pro',
+              'kwaivgi/kling-v3-video',
+            ],
           },
         },
       });
@@ -290,7 +298,7 @@ describe.skipIf(!connectionString)(
             {
               isDefault: false,
               isProviderVariant: true,
-              key: 'kie/kling-3.0',
+              key: 'fal-ai/kling-video/v3/pro',
             },
             {
               isDefault: false,
@@ -304,7 +312,7 @@ describe.skipIf(!connectionString)(
           ],
           setting: {
             disabledModelKeys: [],
-            enabledModelKeys: ['kie/kling-3.0'],
+            enabledModelKeys: ['fal-ai/kling-video/v3/pro'],
           },
         },
       });

@@ -21,6 +21,7 @@ describe('BeehiivService', () => {
   let service: BeehiivService;
   let httpGetMock: ReturnType<typeof vi.fn>;
   let httpPostMock: ReturnType<typeof vi.fn>;
+  let httpPatchMock: ReturnType<typeof vi.fn>;
   let credentialsFindOneMock: ReturnType<typeof vi.fn>;
   let credentialsResolveMock: ReturnType<typeof vi.fn>;
 
@@ -49,6 +50,7 @@ describe('BeehiivService', () => {
   beforeEach(async () => {
     httpGetMock = vi.fn();
     httpPostMock = vi.fn();
+    httpPatchMock = vi.fn();
     credentialsFindOneMock = vi.fn();
     // Multi-account resolution routes through `resolveBrandAccount`; the double
     // answers with whatever `findOne` is primed to return so the existing cases
@@ -75,6 +77,7 @@ describe('BeehiivService', () => {
           provide: HttpService,
           useValue: {
             get: httpGetMock,
+            patch: httpPatchMock,
             post: httpPostMock,
           },
         },
@@ -440,6 +443,41 @@ describe('BeehiivService', () => {
       await expect(service.getDecryptedApiKey(orgId, brandId)).rejects.toThrow(
         'Beehiiv credential or publication ID not found',
       );
+    });
+  });
+
+  describe('updatePost', () => {
+    it('patches the title and HTML body without touching the status', async () => {
+      httpPatchMock.mockReturnValue(of({ data: { data: { id: 'post_1' } } }));
+
+      await service.updatePost('key', 'pub_abc123', 'post_1', {
+        contentHtml: '<p>New</p>',
+        title: 'New title',
+      });
+
+      expect(httpPatchMock).toHaveBeenCalledWith(
+        'https://api.beehiiv.com/v2/publications/pub_abc123/posts/post_1',
+        { body_content: '<p>New</p>', title: 'New title' },
+        {
+          headers: {
+            Authorization: 'Bearer key',
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+    });
+
+    it('rejects when Beehiiv refuses the edit', async () => {
+      httpPatchMock.mockReturnValue(
+        throwError(() => ({ response: { status: 403 } })),
+      );
+
+      await expect(
+        service.updatePost('key', 'pub_abc123', 'post_1', {
+          contentHtml: 'x',
+          title: 't',
+        }),
+      ).rejects.toBeDefined();
     });
   });
 });

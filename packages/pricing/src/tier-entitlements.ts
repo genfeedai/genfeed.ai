@@ -4,6 +4,7 @@
  *
  *   Marketing plan (plans-pricing.ts)      → SubscriptionTier   → finite gates
  *   Pay As You Go (free)                   → FREE               → API at 60/min, solo, 1 org
+ *   Creator                                → CREATOR            → API at 120/min, solo, 1 org, monthly credits, no BYOK
  *   Pro                                    → PRO                → API at 300/min, solo, 1 org, monthly credits
  *   Scale                               → SCALE              → API, unlimited seats/orgs
  *   Enterprise                             → ENTERPRISE         → custom API, unlimited seats/orgs
@@ -74,6 +75,9 @@ export const SINGLE_ORGANIZATION_LIMIT = 1;
 /** API ceiling for the free (Pay As You Go) tier, in requests per minute. */
 export const FREE_API_RATE_LIMIT = 60;
 
+/** API ceiling for the Creator tier, in requests per minute. */
+export const CREATOR_API_RATE_LIMIT = 120;
+
 /** API ceiling for the Pro tier, in requests per minute. */
 export const PRO_API_RATE_LIMIT = 300;
 
@@ -93,6 +97,16 @@ export const TIER_PLAN_ENTITLEMENTS: Record<
   [SubscriptionTier.FREE]: {
     apiAccess: true,
     apiRateLimit: FREE_API_RATE_LIMIT,
+    brandLimit: PLAN_LIMIT_UNLIMITED,
+    byokAccess: false,
+    channelLimit: PLAN_LIMIT_UNLIMITED,
+    organizationLimit: SINGLE_ORGANIZATION_LIMIT,
+    seatLimit: FREE_SEAT_LIMIT,
+    trainingAccess: false,
+  },
+  [SubscriptionTier.CREATOR]: {
+    apiAccess: true,
+    apiRateLimit: CREATOR_API_RATE_LIMIT,
     brandLimit: PLAN_LIMIT_UNLIMITED,
     byokAccess: false,
     channelLimit: PLAN_LIMIT_UNLIMITED,
@@ -189,9 +203,23 @@ export function hasApiAccess(tier: string | null | undefined): boolean {
   return getApiEntitlementForTier(tier).apiAccess;
 }
 
-/** Whether a tier may bring its own provider keys (BYOK). Scale and above. */
+/** Whether a tier may bring its own provider keys (BYOK). Pro and above. */
 export function hasByokAccess(tier: string | null | undefined): boolean {
   return getPlanEntitlementForTier(tier).byokAccess;
+}
+
+/**
+ * Whether a stored tier is a known paid tier whose plan leaves BYOK out
+ * (Creator). Unknown tiers and `free` are not barred here: a paid grant whose
+ * tier column has not caught up (a lifetime seat) keeps the access it pays
+ * for, and the free tier is already held back by the paid-grant check.
+ */
+export function isByokBarredTier(tier: string | null | undefined): boolean {
+  if (!tier || tier === SubscriptionTier.FREE) {
+    return false;
+  }
+  const entitlement = TIER_PLAN_ENTITLEMENTS[tier as SubscriptionTier];
+  return entitlement !== undefined && !entitlement.byokAccess;
 }
 
 /** Whether a tier may create custom model trainings (LoRA). Scale and above. */

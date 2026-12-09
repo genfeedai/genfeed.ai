@@ -12,5 +12,6 @@
   ],
   "references": {},
   "outputs": ["text"],
-  "tags": ["linkedin", "article", "newsletter", "long-form", "content-creation", "b2b"]
+  "tags": ["linkedin", "article", "newsletter", "long-form", "content-creation", "b2b"],
+  "cover": "https://cdn.genfeed.ai/assets/cards/skills/linkedin.webp"
 }

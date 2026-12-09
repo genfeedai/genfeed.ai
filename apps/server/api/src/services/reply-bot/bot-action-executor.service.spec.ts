@@ -97,7 +97,6 @@ describe('BotActionExecutorService', () => {
     it.each([
       { isSupported: true, platform: ReplyBotPlatform.TWITTER },
       { isSupported: true, platform: ReplyBotPlatform.INSTAGRAM },
-      { isSupported: true, platform: ReplyBotPlatform.YOUTUBE },
       { isSupported: false, platform: ReplyBotPlatform.TIKTOK },
       { isSupported: false, platform: ReplyBotPlatform.REDDIT },
       { isSupported: false, platform: 'unknown' },
@@ -208,7 +207,7 @@ describe('BotActionExecutorService', () => {
       expect(result.error).toContain('organizationId and brandId required');
     });
 
-    it('should route to YouTube when platform is youtube', async () => {
+    it('never replies on YouTube without a member, and says a member must approve it', async () => {
       const credential: IReplyBotCredentialData = {
         accessToken: 'token',
         brandId: 'brand-1',
@@ -222,9 +221,6 @@ describe('BotActionExecutorService', () => {
         id: 'comment-123',
         text: 'Original comment',
       };
-      mockYoutubeService.replyToComment.mockResolvedValue({
-        commentId: 'yt-reply-1',
-      });
 
       const result = await service.postReply(
         credential,
@@ -232,15 +228,11 @@ describe('BotActionExecutorService', () => {
         'Thanks for watching!',
       );
 
-      expect(result.success).toBe(true);
-      expect(result.contentId).toBe('yt-reply-1');
-      expect(mockYoutubeService.replyToComment).toHaveBeenCalledWith(
-        'org-1',
-        'brand-1',
-        'comment-123',
-        'Thanks for watching!',
-        undefined,
+      expect(result.success).toBe(false);
+      expect(result.error).toContain(
+        'A member must approve this YouTube reply',
       );
+      expect(mockYoutubeService.replyToComment).not.toHaveBeenCalled();
     });
 
     it('should return error for YouTube when organizationId is missing', async () => {

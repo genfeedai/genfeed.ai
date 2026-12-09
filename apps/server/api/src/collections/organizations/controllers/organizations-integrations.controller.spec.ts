@@ -9,6 +9,7 @@ import { OrganizationsIntegrationsController } from '@api/collections/organizati
 import { CreateIntegrationDto } from '@api/endpoints/integrations/dto/create-integration.dto';
 import { UpdateIntegrationDto } from '@api/endpoints/integrations/dto/update-integration.dto';
 import { IntegrationsService } from '@api/endpoints/integrations/integrations.service';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { IntegrationPlatform, IntegrationStatus } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -61,6 +62,8 @@ describe('OrganizationsIntegrationsController', () => {
       ],
     })
       .overrideGuard(BetterAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

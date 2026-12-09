@@ -95,14 +95,15 @@ describe('CronTrendsService', () => {
     service.onModuleInit();
   });
 
-  it('queues one immutable refresh graph per daily window', async () => {
-    await service.refreshGlobalTrends(new Date('2026-08-28T12:15:00.000Z'));
+  it('queues one immutable refresh graph per three-day window', async () => {
+    // 2026-08-29 is Unix day 20694, the first day of window 6898.
+    await service.refreshGlobalTrends(new Date('2026-08-29T00:15:00.000Z'));
     expect(queue.queueSystemWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
         canonicalId: TRENDS_MAINTENANCE_WORKFLOW_IDS.REFRESH,
         trigger: WorkflowExecutionTrigger.SCHEDULED,
       }),
-      'trends-refresh-20693',
+      'trends-refresh-6898',
       {
         attempts: 3,
         dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
@@ -112,7 +113,7 @@ describe('CronTrendsService', () => {
       expect.objectContaining({
         canonicalId: TRENDS_MAINTENANCE_WORKFLOW_IDS.SCOPED_REFRESH,
       }),
-      'trends-scoped-refresh-20693',
+      'trends-scoped-refresh-6898',
       {
         attempts: 3,
         delayMs: SCOPED_REFRESH_START_DELAY_MS,
@@ -120,6 +121,26 @@ describe('CronTrendsService', () => {
       },
     );
     expect(trends.fetchAndCacheTrends).not.toHaveBeenCalled();
+  });
+
+  it('queues nothing on the two days between refreshes', async () => {
+    await service.refreshGlobalTrends(new Date('2026-08-30T00:15:00.000Z'));
+    await service.refreshGlobalTrends(new Date('2026-08-31T00:15:00.000Z'));
+    expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('runs again exactly three days later across a month end', async () => {
+    await service.refreshGlobalTrends(new Date('2026-08-29T00:15:00.000Z'));
+    await service.refreshGlobalTrends(new Date('2026-09-01T00:15:00.000Z'));
+    const keys = queue.queueSystemWorkflow.mock.calls.map(
+      (call: unknown[]) => call[1],
+    );
+    expect(keys).toEqual([
+      'trends-refresh-6898',
+      'trends-scoped-refresh-6898',
+      'trends-refresh-6899',
+      'trends-scoped-refresh-6899',
+    ]);
   });
 
   it('retains preview warmup as an action-backed workflow step', async () => {
@@ -288,7 +309,7 @@ describe('CronTrendsService', () => {
 
   it('does not queue when local schedulers are disabled', async () => {
     config.isDevSchedulersEnabled = false;
-    await service.refreshGlobalTrends();
+    await service.refreshGlobalTrends(new Date('2026-08-29T00:15:00.000Z'));
     expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
   });
 });

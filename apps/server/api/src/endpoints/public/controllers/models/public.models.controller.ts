@@ -1,16 +1,20 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { PublicModelsQueryDto } from '@api/endpoints/public/dto/public-models-query.dto';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
-import type { JsonApiCollectionResponse } from '@genfeedai/contracts/interfaces';
+import type {
+  JsonApiCollectionResponse,
+  PublicModelDetail,
+} from '@genfeedai/contracts/interfaces';
 import { ModelCatalogSerializer } from '@genfeedai/serializers';
 import { Public } from '@libs/decorators/public.decorator';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { Controller, Get, Query, Req } from '@nestjs/common';
+import { Controller, Get, Param, Query, Req } from '@nestjs/common';
 import type { Request as ExpressRequest } from 'express';
 
 @AutoSwagger()
@@ -70,5 +74,25 @@ export class PublicModelsController {
     const data = await this.modelsService.findPublicCatalog(filters, options);
 
     return serializeCollection(request, ModelCatalogSerializer, data);
+  }
+
+  /**
+   * Public detail view for one platform model, including multi-provider offer
+   * pricing, active promotions, and recorded price history (#12552).
+   */
+  @Get(':slug')
+  @Cache({
+    keyGenerator: (req) => `public:models:detail:${req.params?.slug ?? ''}`,
+    tags: ['models', 'public'],
+    ttl: 300,
+  })
+  async findPublicModelBySlug(
+    @Param('slug') slug: string,
+  ): Promise<PublicModelDetail> {
+    const detail = await this.modelsService.findPublicDetailBySlug(slug);
+    if (!detail) {
+      throw new NotFoundException(`Public model ${slug} not found`);
+    }
+    return detail;
   }
 }

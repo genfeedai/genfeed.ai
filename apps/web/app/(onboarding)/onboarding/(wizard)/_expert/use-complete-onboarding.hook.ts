@@ -133,9 +133,11 @@ export function useCompleteOnboarding(): (
       }
 
       // Cloud has no free tier: an organization that never paid leaves the
-      // onboarding on the plan and credits choice. Its drafts stay readable.
+      // onboarding on the plan and credits choice, unless the onboarding
+      // already offered it and the member chose to look around first. Its
+      // drafts stay readable either way.
       window.location.assign(
-        isNeverPaid
+        isNeverPaid && !options.isPlanChoiceSeen
           ? APP_ROUTES.ONBOARDING.PLANS
           : resolveOnboardingExitHref(
               selectedBrand,

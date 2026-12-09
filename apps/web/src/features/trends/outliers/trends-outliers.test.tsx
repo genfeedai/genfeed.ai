@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   openRemix: vi.fn().mockResolvedValue(undefined),
   params: {} as Record<string, string>,
   posts: [] as OutlierLibraryPostResponse[],
+  refetch: vi.fn(),
   setSearch: vi.fn(),
 }));
 
@@ -53,8 +54,9 @@ vi.mock('@hooks/auth/use-authed-query/use-authed-query', () => ({
         total: mocks.posts.length,
       },
       isError: false,
+      isFetching: false,
       isLoading: false,
-      refetch: vi.fn(),
+      refetch: mocks.refetch,
     };
   },
 }));
@@ -142,6 +144,14 @@ describe('TrendsOutliers', () => {
     expect(
       screen.getByText(/the median of their last 20 posts/),
     ).toBeInTheDocument();
+  });
+
+  it('reloads the outliers from the Refresh button', () => {
+    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('opens a row in its platform player with the read date, and remixes it from the library post', () => {

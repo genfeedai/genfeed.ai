@@ -247,16 +247,18 @@ describe('runCheckProductRouteInventory', () => {
     // Library types, Starred, Recent and shelves became filters on All
     // assets, the org-scoped copies of personal settings went, settings
     // models and admin ingredients take `?type=`. Brand Socials and Links
-    // became their own settings pages. The creator posts page joined the
-    // website routes. The Library's Prompts page left with the prompt gallery,
-    // which opens from the Playground's Presets menu.
+    // became their own settings pages. The creator posts and articles pages
+    // joined the website routes. The Library's Prompts page left with the prompt gallery,
+    // which opens from the Playground's Presets menu. The /connectors/* pages
+    // went: Connectors opens as a modal over the current page. The website added
+    // /models/:slug for public model pricing & provider detail pages.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 247,
-      protectedRouteCount: 270,
-      publicRouteCount: 133,
-      websitePublicRouteCount: 108,
+      protectedPageCount: 238,
+      protectedRouteCount: 261,
+      publicRouteCount: 135,
+      websitePublicRouteCount: 110,
     });
   });
 });

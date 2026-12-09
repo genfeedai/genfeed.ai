@@ -30,6 +30,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { BrandsService } from '@services/social/brands.service';
 import { useQuery } from '@tanstack/react-query';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
+import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -46,6 +47,7 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
 import BrandSidebarPanel from '@/features/brands/sidebar-panel/BrandSidebarPanel';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
@@ -71,6 +73,8 @@ const STATS_PAGE_SIZE = 100;
 
 function BrandsListContent() {
   const translateText = useTranslations('pages.organizationSettings.brands');
+  const translateSearch = useTranslations('common.listSearch');
+  const { search, setSearch } = useAdminSearchParam();
 
   const { organizationId, refreshBrands } = useBrand();
   const { openBrandCreateModal } = useBrandCreateModal();
@@ -135,7 +139,7 @@ function BrandsListContent() {
     isFetching: isRefreshing,
     refetch,
   } = useQuery({
-    queryKey: ['brands', organizationId, currentPage, sort],
+    queryKey: ['brands', organizationId, currentPage, sort, search],
     queryFn: async ({ signal }) => {
       if (!organizationId) {
         return null;
@@ -145,6 +149,7 @@ function BrandsListContent() {
         limit: ITEMS_PER_PAGE,
         organizationId,
         page: currentPage,
+        ...(search ? { search } : {}),
         ...(sort ? { sort } : {}),
       };
 
@@ -229,9 +234,10 @@ function BrandsListContent() {
   }, [refresh]);
 
   // The page only knows the org's full brand count when everything fits on
-  // the first page; otherwise the "keep one brand" check is left to the API.
+  // the first unfiltered page; otherwise the "keep one brand" check is left
+  // to the API.
   const sourceBrandCount =
-    currentPage === 1 && (brands?.length ?? 0) < ITEMS_PER_PAGE
+    !search && currentPage === 1 && (brands?.length ?? 0) < ITEMS_PER_PAGE
       ? brands?.length
       : undefined;
 
@@ -333,6 +339,14 @@ function BrandsListContent() {
     <Container
       label={translateText('brands')}
       icon={Building2}
+      leading={
+        <SearchField
+          ariaLabel={translateSearch('brands')}
+          onSearch={setSearch}
+          placeholder={translateSearch('brands')}
+          value={search}
+        />
+      }
       refresh={
         <ButtonRefresh
           isRefreshing={isRefreshing}
@@ -370,17 +384,28 @@ function BrandsListContent() {
         onSortChange={onSortChange}
         sortDirection={sortDirection}
         sortKey={sortKey}
-        emptyLabel={translateText('noBrandsYet')}
+        emptyLabel={
+          search
+            ? translateText('noMatchingBrands')
+            : translateText('noBrandsYet')
+        }
         emptyState={
-          <EmptyState
-            title={translateText('noBrandsYet')}
-            icon={Building2}
-            action={{
-              label: translateText('addBrand'),
-              onClick: () => openBrandCreateModal(() => void refresh()),
-              variant: ButtonVariant.DEFAULT,
-            }}
-          />
+          search ? (
+            <EmptyState
+              title={translateText('noMatchingBrands')}
+              icon={Building2}
+            />
+          ) : (
+            <EmptyState
+              title={translateText('noBrandsYet')}
+              icon={Building2}
+              action={{
+                label: translateText('addBrand'),
+                onClick: () => openBrandCreateModal(() => void refresh()),
+                variant: ButtonVariant.DEFAULT,
+              }}
+            />
+          )
         }
         getItemId={(brand) => brand.id}
         getRowKey={(brand) => brand.id}

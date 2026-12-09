@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { isDisposableEmail } from '@api/auth/shared/signup-email-policy.util';
 import { type DashOptions, dash } from '@better-auth/infra';
@@ -25,15 +24,17 @@ import type {
   ICreateBetterAuthOptions,
 } from './better-auth.types';
 import { isPlatformSuperAdmin } from './better-auth-access.util';
+import { assertAccountSignInAllowed } from './better-auth-account-throttle.util';
+import {
+  buildBetterAuthEmailPasswordOptions,
+  generateHandle,
+} from './better-auth-email-password.util';
 import {
   assertImpersonationTargetHasWorkspace,
   isSuperAdminCaller,
 } from './better-auth-impersonation.util';
 import { betterAuthUserAdditionalFields } from './better-auth-user-fields';
 import { desktopSession } from './plugins/desktop-session.plugin';
-
-const NON_ALPHANUMERIC_RUNS_PATTERN = /[^a-z0-9]+/g;
-const EDGE_HYPHENS_PATTERN = /^-+|-+$/g;
 
 /**
  * Prefix + GC window for Better Auth rate-limit counters in Redis. Active keys
@@ -48,6 +49,7 @@ const BETTER_AUTH_MAGIC_LINK_EXPIRES_IN_SECONDS = 300;
 const SIGN_UP_MAGIC_LINK_INTENT = 'signup';
 const ADMIN_CREATE_USER_PATH = '/admin/create-user';
 const ADMIN_IMPERSONATE_USER_PATH = '/admin/impersonate-user';
+const SIGN_IN_EMAIL_PATH = '/sign-in/email';
 
 type BetterAuthDatabaseHooks = NonNullable<BetterAuthOptions['databaseHooks']>;
 type BetterAuthMagicLinkDependencies = Pick<
@@ -483,25 +485,6 @@ export function buildBetterAuthAdminOptions(): AdminOptions {
 }
 
 /**
- * Derive a unique, URL-safe `User.handle` for first-party sign-ups. The existing
- * `handle` column is required + unique and Better Auth does not populate it, so a
- * `user.create.before` hook fills it. The random suffix avoids collisions on the
- * unique index without a read-then-write race.
- */
-function generateHandle(input: {
-  email?: string | null;
-  name?: string | null;
-}): string {
-  const base =
-    (input.email?.split('@')[0] ?? input.name ?? 'user')
-      .toLowerCase()
-      .replace(NON_ALPHANUMERIC_RUNS_PATTERN, '-')
-      .replace(EDGE_HYPHENS_PATTERN, '')
-      .slice(0, 24) || 'user';
-  return `${base}-${randomUUID().slice(0, 8)}`;
-}
-
-/**
  * Build the first-time user hooks as a directly testable auth boundary.
  *
  * The before hook supplies the required Genfeed handle that Better Auth does
@@ -709,11 +692,19 @@ export function applyEmailVerificationPolicy(
  */
 export function buildAuthBeforeHook({
   prisma,
+  rateLimitStore,
   resolveIsEmailVerificationRequired,
-}: Pick<ICreateBetterAuthOptions, 'prisma'> & {
+}: Pick<ICreateBetterAuthOptions, 'prisma' | 'rateLimitStore'> & {
   resolveIsEmailVerificationRequired: () => Promise<boolean>;
 }) {
   return createAuthMiddleware(async (ctx) => {
+    if (ctx.path === SIGN_IN_EMAIL_PATH && rateLimitStore) {
+      await assertAccountSignInAllowed(
+        rateLimitStore,
+        (ctx.body as { email?: unknown } | null)?.email,
+      );
+    }
+
     // A global hook runs before the endpoint's own admin check, so the target
     // is only looked up for a signed-in superadmin. Anyone else falls through
     // to the endpoint's 401 or 403, with no database work and no answer that
@@ -767,6 +758,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     sendMagicLink,
     sendResetPassword,
     sendVerificationEmail,
+    onExistingUserSignUp,
     onUserCreated,
     onEmailVerified,
     onSessionCreated,
@@ -812,18 +804,10 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     },
     // The email-verification policy is applied per request by the hook below;
     // these boot values only hold until the first request.
-    emailAndPassword: {
-      enabled: true,
-      requireEmailVerification: false,
-      revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ token, url, user }) => {
-        await sendResetPassword({
-          token,
-          url,
-          user: { email: user.email },
-        });
-      },
-    },
+    emailAndPassword: buildBetterAuthEmailPasswordOptions({
+      onExistingUserSignUp,
+      sendResetPassword,
+    }),
     emailVerification: {
       // Free signup credits wait for a verified mailbox; credit them the
       // moment the link is followed. Awaited so the grant lands before the
@@ -866,6 +850,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     hooks: {
       before: buildAuthBeforeHook({
         prisma,
+        rateLimitStore,
         resolveIsEmailVerificationRequired,
       }),
     },
@@ -874,6 +859,12 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     // Postgres). Omitted when no store is wired so the in-memory default holds.
     rateLimit: {
       enabled: true,
+      // Reset and verification tokens are long random values, but guesses
+      // against them were never limited; they now share the sign-in budget.
+      customRules: {
+        '/reset-password': { max: 5, window: 60 },
+        '/verify-email': { max: 5, window: 60 },
+      },
       ...(rateLimitStore
         ? { customStorage: buildRateLimitStorage(rateLimitStore) }
         : {}),

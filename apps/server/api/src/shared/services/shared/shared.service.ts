@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import type { IngredientServerCreate } from '@api/collections/ingredients/dto/create-ingredient.dto';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { assertUploadedStorageWithinQuota } from '@api/collections/ingredients/utils/uploaded-storage-quota.util';
 import type { CreateMetadataDto } from '@api/collections/metadata/dto/create-metadata.dto';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
@@ -10,8 +11,10 @@ import type {
   InternalMediaDocumentsInput,
   MediaDocumentsInput,
 } from '@api/shared/services/shared/media-documents.types';
+import { isCloudDeployment } from '@genfeedai/config';
 import {
   IngredientCategory,
+  IngredientOrigin,
   IngredientStatus,
   MetadataExtension,
 } from '@genfeedai/contracts';
@@ -246,7 +249,7 @@ export class SharedService {
   }
 
   public async createMediaDocuments(user: User, input: MediaDocumentsInput) {
-    return this.persistMediaDocuments(input, {
+    const ownership = {
       brandId:
         normalizeId(input.brandId, 'brandId') ??
         normalizeId(user.brandId, 'user.brandId'),
@@ -256,7 +259,23 @@ export class SharedService {
       userId:
         normalizeUserId(input.userId, 'userId') ??
         normalizeUserId(user.userId ?? user.id, '(user.userId ?? user.id)'),
-    });
+    };
+
+    // Every user-facing upload route creates its record here, so this is the
+    // one place the hosted upload ceiling is enforced. Self-hosted installs
+    // keep their own disk and have no ceiling.
+    if (
+      input.origin === IngredientOrigin.UPLOADED &&
+      ownership.organizationId &&
+      isCloudDeployment()
+    ) {
+      await assertUploadedStorageWithinQuota(
+        this.ingredientsService.prisma,
+        ownership.organizationId,
+      );
+    }
+
+    return this.persistMediaDocuments(input, ownership);
   }
 
   /**

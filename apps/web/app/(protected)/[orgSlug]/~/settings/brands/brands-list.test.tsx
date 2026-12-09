@@ -4,7 +4,13 @@ import {
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
 import { MemberRole } from '@genfeedai/contracts';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandsList from './brands-list';
@@ -90,6 +96,8 @@ const mockBrandStats = {
   ],
 };
 
+const listState = vi.hoisted(() => ({ empty: false }));
+
 vi.mock('@tanstack/react-query', () => ({
   useQuery: vi.fn((options: { queryKey: string[] }) => {
     if (options.queryKey[0] === 'member-organizations') {
@@ -104,7 +112,9 @@ vi.mock('@tanstack/react-query', () => ({
       return { data: mockBrandStats, refetch: vi.fn() };
     }
     return {
-      data: paginatedResponse(mockBrands, { totalDocs: 61, totalPages: 5 }),
+      data: listState.empty
+        ? paginatedResponse([])
+        : paginatedResponse(mockBrands, { totalDocs: 61, totalPages: 5 }),
       isLoading: false,
       refetch: vi.fn(),
     };
@@ -137,15 +147,19 @@ vi.mock(
 );
 
 const pushMock = vi.fn();
+const replaceMock = vi.fn();
 const searchState = vi.hoisted(() => ({ query: '' }));
 
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(() => '/brands'),
   useRouter: vi.fn(() => ({
     push: pushMock,
+    replace: replaceMock,
   })),
   useSearchParams: vi.fn(() => ({
-    get: vi.fn(() => null),
+    get: vi.fn((key: string) =>
+      new URLSearchParams(searchState.query).get(key),
+    ),
     toString: vi.fn(() => searchState.query),
   })),
 }));
@@ -172,6 +186,7 @@ describe('BrandsList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     accessState.isSuperAdmin = false;
+    listState.empty = false;
     searchState.query = '';
     userRole.value = 'member';
   });
@@ -273,7 +288,7 @@ describe('BrandsList', () => {
     ];
     await options.queryFn({ signal: new AbortController().signal });
 
-    expect(options.queryKey).toEqual(['brands', 'org-123', 1, apiSort]);
+    expect(options.queryKey).toEqual(['brands', 'org-123', 1, apiSort, '']);
     expect(findAllPage).toHaveBeenCalledWith(
       {
         limit: 20,
@@ -283,6 +298,72 @@ describe('BrandsList', () => {
       },
       expect.any(AbortSignal),
     );
+  });
+
+  it('sends the ?q= search to the API and keys the query by it', async () => {
+    const { useQuery } = await import('@tanstack/react-query');
+    const { useAuthedService } = await import(
+      '@hooks/auth/use-authed-service/use-authed-service'
+    );
+    const findAllPage = vi.fn().mockResolvedValue(paginatedResponse([]));
+    vi.mocked(useAuthedService).mockReturnValue((async () => ({
+      findAllPage,
+    })) as never);
+    searchState.query = 'q=acme';
+    render(<BrandsList />);
+
+    const [options] = vi.mocked(useQuery).mock.calls[0] as unknown as [
+      {
+        queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
+        queryKey: unknown[];
+      },
+    ];
+    await options.queryFn({ signal: new AbortController().signal });
+
+    expect(options.queryKey).toEqual([
+      'brands',
+      'org-123',
+      1,
+      undefined,
+      'acme',
+    ]);
+    expect(findAllPage).toHaveBeenCalledWith(
+      {
+        limit: 20,
+        organizationId: 'org-123',
+        page: 1,
+        search: 'acme',
+      },
+      expect.any(AbortSignal),
+    );
+    expect(screen.getByRole('textbox', { name: 'Search brands' })).toHaveValue(
+      'acme',
+    );
+  });
+
+  it('writes the search to ?q= from the search field', async () => {
+    render(<BrandsList />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search brands' }), {
+      target: { value: 'acme' },
+    });
+
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith('/brands?q=acme', {
+        scroll: false,
+      });
+    });
+  });
+
+  it('shows the no-match state instead of the add call to action when a search finds nothing', async () => {
+    listState.empty = true;
+    searchState.query = 'q=nothing-here';
+    render(<BrandsList />);
+
+    expect(
+      (await screen.findAllByText('No brands match your search.')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('No brands yet')).toBeNull();
   });
 
   it('shows the slug under the brand name and no Slug or Created column', () => {

@@ -197,7 +197,7 @@ export function buildSaveAdInput(
 }
 
 export function useAdsResearchPageClient() {
-  const { activeHref, href } = useOrgUrl();
+  const { href } = useOrgUrl();
   const translate = useTranslations('pages.adsResearch');
   const savedSourceLabel = translate('swipeFile.sourceLabel');
   const remixSurface = useOptionalDiscoveryRemix();
@@ -908,7 +908,6 @@ export function useAdsResearchPageClient() {
     handleCloseDetail,
     handleSelectAd,
     href,
-    activeHref,
     availableIndustries,
     industry,
     isLoading: source === 'saved' ? saved.isLoading : isLoading,

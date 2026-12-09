@@ -10,15 +10,14 @@ import CreatorTabs from './CreatorTabs';
  * The creator showcase on one centered column. The banner is the page's
  * backdrop: it runs full width behind the header and fades into the page, so
  * the creator's content is never squeezed under a thin strip. The profile
- * itself (`active` is null) is the header and one section per kind; a kind's
- * own view adds the tabs, with the kind's filter on their row.
+ * itself (`active` is null) is the header and its sections; the images and
+ * videos views add the tabs.
  */
 export default function CreatorProfileLayout({
   active,
   brand,
   children,
   counts,
-  filter,
   handle,
   reach,
 }: CreatorProfileLayoutProps): React.ReactElement {
@@ -54,12 +53,7 @@ export default function CreatorProfileLayout({
           reach={reach}
         />
         {active ? (
-          <CreatorTabs
-            active={active}
-            counts={counts}
-            filter={filter}
-            handle={handle}
-          />
+          <CreatorTabs active={active} counts={counts} handle={handle} />
         ) : null}
         <div className="min-w-0">{children}</div>
       </div>

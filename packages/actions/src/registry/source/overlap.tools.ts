@@ -153,9 +153,9 @@ export const OVERLAP_TOOLS: SourceTool[] = [
     // endpoint bills the real amount (issue #482).
     creditCost: Math.min(...Object.values(MEDIA_GENERATION_CREDIT_FLOORS)),
     description:
-      "Generate an image, video, voice (text-to-speech) or music track. Set type; a parameter marked for another type is rejected. For model, pass a key from get_generation_options models, or omit it so the router picks. Image and video results include generationHarness with the exact submitted prompt and enhancement status: show that prompt with the result instead of reconstructing it. Image and video require a resolved model-specific quote and confirmation. In the Agent a video starts as a draft (a fast, short, low-resolution render the user reviews first) and the full clip renders only when the user approves the draft; pass isDraft false only when the user asked for the full render directly. The endpoint bills the prepared request; an unresolved quote never means free generation. Type avatar renders a talking-head video of the brand's saved identity (default avatar plus voice): prompt is the topic Genfeed writes a spoken script for, or the exact words when isVerbatim is true. It needs a saved default avatar and voice and is billed per second of the rendered clip, not from a frozen quote; get_job_status polls it with the returned id.",
+      "Generate an image, video, voice (text-to-speech) or music track. Set type; a parameter marked for another type is rejected. For model, pass a key from get_generation_options models, or omit it so the router picks. Image, video, music and voice results include generationHarness with structuredPrompt and the exact submitted prompt: show that prompt with the result instead of reconstructing it. Pass optional structuredPrompt slots to lock specific categories (subject, scene, camera, lighting, genre, tempo, delivery, etc.) without losing them during enhancement. Image and video require a resolved model-specific quote and confirmation. In the Agent a video starts as a draft (a fast, short, low-resolution render the user reviews first) and the full clip renders only when the user approves the draft; pass isDraft false only when the user asked for the full render directly. The endpoint bills the prepared request; an unresolved quote never means free generation. Type avatar renders a talking-head video of the brand's saved identity (default avatar plus voice): prompt is the topic Genfeed writes a spoken script for, or the exact words when isVerbatim is true. It needs a saved default avatar and voice and is billed per second of the rendered clip, not from a frozen quote; get_job_status polls it with the returned id.",
     mcpDescription:
-      "Generate image, video, voice (TTS) or music. Rejects fields for other types. Use model keys from get_generation_options or omit for routing. For image/video, show generationHarness exact submitted prompt and enhancement status; do not reconstruct. Requires resolved model-specific quote and confirmation for image/video; bills the prepared request. Video runs exactly the model, duration and resolution passed; for a cheaper first look, send draft-sized settings (a fast model, lowest resolution, shortest length) with isDraft true, then the full settings once the draft is approved. Unresolved quotes never mean free generation. Type avatar renders a talking-head video of the brand's saved identity (default avatar plus voice): prompt is the topic Genfeed writes a spoken script for, or the exact words when isVerbatim is true. It needs a saved default avatar and voice and is billed per second of the rendered clip, not from a frozen quote; get_job_status polls it with the returned id.",
+      "Generate image, video, voice (TTS) or music. Rejects fields for other types. Use model keys from get_generation_options or omit for routing. Results include generationHarness exact submitted prompt and structuredPrompt; do not reconstruct. Optional structuredPrompt locks specific slots per type. Requires resolved model-specific quote and confirmation for image/video; bills the prepared request. Video runs exactly the model, duration and resolution passed; for a cheaper first look, send draft-sized settings (a fast model, lowest resolution, shortest length) with isDraft true, then the full settings once the draft is approved. Unresolved quotes never mean free generation. Type avatar renders a talking-head video of the brand's saved identity (default avatar plus voice): prompt is the topic Genfeed writes a spoken script for, or the exact words when isVerbatim is true. It needs a saved default avatar and voice and is billed per second of the rendered clip, not from a frozen quote; get_job_status polls it with the returned id.",
     name: 'generate',
     parameters: {
       properties: {
@@ -247,12 +247,12 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         isVerbatim: {
           description:
-            'Avatar only. True speaks prompt exactly as written. False or omitted: prompt is the topic and Genfeed writes the script from the brand brief first.',
+            'Voice or avatar only. For voice, defaults to true (speaks prompt byte-for-byte; pass false to polish cadence). For avatar, true speaks prompt as written and false/omitted writes a script from the topic.',
           type: 'boolean',
         },
         harness: {
           description:
-            'Image or video only. Override saved prompt enhancement for this generation. False preserves the prompt text exactly.',
+            'Image, video, music or voice only. Override saved prompt enhancement for this generation. False preserves the prompt text and explicit structuredPrompt slots without LLM rewriting.',
           type: 'boolean',
         },
         idempotencyKey: {
@@ -264,7 +264,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         brandMode: {
           description:
-            "Image or video only. Pass 'raw' only after the user explicitly chose to generate without brand: the prompt goes to the provider exactly as typed and no brand identity applies. Never set it on your own after a brand enhancement failure.",
+            "Image, video, music or voice only. Pass 'raw' only after the user explicitly chose to generate without brand: no brand identity applies. Never set it on your own after a brand enhancement failure.",
           enum: ['raw'],
           type: 'string',
         },
@@ -300,6 +300,44 @@ export const OVERLAP_TOOLS: SourceTool[] = [
               description: 'Task-only context text. Max 8000 characters.',
               type: 'string',
             },
+          },
+          type: 'object',
+        },
+        structuredPrompt: {
+          description:
+            'Image, video, music or voice only. Optional canonical structured prompt slots locked over LLM enhancement. Image/video: intent, subject, action, scene, camera, cameraMovement (video), lens, lighting, style, mood, theme, sounds (video), speech (video), avoid. Music: intent, genre, mood, tempo, instruments, structure, vocals, avoid. Voice: intent, delivery, pacing, emphasis, isVerbatim.',
+          properties: {
+            action: { type: 'string' },
+            avoid: { items: { type: 'string' }, maxItems: 12, type: 'array' },
+            camera: { type: 'string' },
+            cameraMovement: { type: 'string' },
+            delivery: { type: 'string' },
+            emphasis: {
+              items: { type: 'string' },
+              maxItems: 12,
+              type: 'array',
+            },
+            genre: { type: 'string' },
+            instruments: {
+              items: { type: 'string' },
+              maxItems: 12,
+              type: 'array',
+            },
+            intent: { type: 'string' },
+            isVerbatim: { type: 'boolean' },
+            lens: { type: 'string' },
+            lighting: { type: 'string' },
+            mood: { type: 'string' },
+            pacing: { type: 'string' },
+            scene: { type: 'string' },
+            sounds: { items: { type: 'string' }, maxItems: 12, type: 'array' },
+            speech: { type: 'string' },
+            structure: { type: 'string' },
+            style: { type: 'string' },
+            subject: { type: 'string' },
+            tempo: { type: 'string' },
+            theme: { type: 'string' },
+            vocals: { type: 'string' },
           },
           type: 'object',
         },

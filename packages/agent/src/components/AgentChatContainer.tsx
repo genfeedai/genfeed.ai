@@ -43,6 +43,7 @@ export function AgentChatContainer({
   emptyStateTitle = 'Start a thread',
   emptyStateDescription = 'Ask me to generate images, create posts, check analytics, and more',
   suggestedActions,
+  renderStartScreen,
   showSuggestedActionsWhenNotEmpty = false,
   onCopy,
   onRegenerate,
@@ -261,8 +262,12 @@ export function AgentChatContainer({
   // and comments on a waiting review. A question with no options is a plain
   // text request and keeps its own prompt as the placeholder.
   const pendingRequest = container.pendingInputRequest;
+  const hasPendingOptions = Boolean(
+    pendingRequest?.options?.length ||
+      pendingRequest?.questions?.some((question) => question.options?.length),
+  );
   const composerPlaceholder = pendingRequest
-    ? pendingRequest.allowFreeText !== false && pendingRequest.options?.length
+    ? pendingRequest.allowFreeText !== false && hasPendingOptions
       ? translateInputRequest('answerPlaceholder')
       : (pendingRequest.prompt ?? placeholder)
     : activeReviewActionId && reviewDockElement
@@ -339,6 +344,9 @@ export function AgentChatContainer({
         latestProposedPlan={container.latestProposedPlan}
         layoutMode={promptBarLayoutMode}
         onClearError={() => container.setError(null)}
+        onDismissInputRequest={(inputRequestId) => {
+          useAgentChatStore.getState().clearPendingInputRequest(inputRequestId);
+        }}
         onKeepWaiting={container.handleKeepWaiting}
         onStopAndRetry={container.handleStopAndRetry}
         onOverlayElement={setComposerOverlayElement}
@@ -438,6 +446,11 @@ export function AgentChatContainer({
               onStop={container.handleStopRun}
               placeholder={container.pendingInputRequest?.prompt ?? placeholder}
               promptBarSuggestions={emptyStatePromptBarSuggestions}
+              startScreen={
+                renderStartScreen && !isReadOnly
+                  ? renderStartScreen({ send: handleSuggestionSend })
+                  : undefined
+              }
               removeAttachment={container.removeAttachment}
               creditsAvailable={creditsRemaining}
             />

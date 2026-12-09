@@ -1,4 +1,7 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { assertRouteRenders } from '../../utils/route-assertions';
 
@@ -92,8 +95,16 @@ test.describe('Public Routes (Unauthenticated)', () => {
 test.describe('Connect (Authenticated)', () => {
   test.setTimeout(60_000);
 
-  test('renders Connectors', async ({ authenticatedPage }) => {
-    await assertRouteRenders(authenticatedPage, APP_ROUTES.CONNECTORS.AGENTS);
+  test('opens Connectors as a modal over the agent conversation', async ({
+    authenticatedPage,
+  }) => {
+    await assertRouteRenders(
+      authenticatedPage,
+      getConnectorsLandingPath('agents'),
+    );
+    await expect(
+      authenticatedPage.getByTestId('connectors-modal'),
+    ).toBeVisible();
   });
 });
 

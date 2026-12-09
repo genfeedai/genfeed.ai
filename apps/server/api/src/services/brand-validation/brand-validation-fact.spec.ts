@@ -16,6 +16,7 @@ import {
   hashBrandFactClaimsV1,
   hashBrandIdentitySnapshotV1,
 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import {
   type BrandFactClaimV1,
   brandArtifactValidationReportV1Schema,
@@ -26,7 +27,7 @@ import type {
 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import { describe, expect, it, vi } from 'vitest';
 
-const service = new BrandValidationService();
+const service = new BrandValidationService(fakeFilesClient);
 const zeroHash = `sha256:${'0'.repeat(64)}`;
 const DRAFT = 'Orders ship in two days. Free returns for 30 days.';
 

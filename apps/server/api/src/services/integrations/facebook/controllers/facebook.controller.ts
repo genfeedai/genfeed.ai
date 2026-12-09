@@ -106,7 +106,7 @@ export class FacebookController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
-    @Body() body: Partial<CreateCredentialVerifyDto>,
+    @Body() body: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);

@@ -66,9 +66,6 @@ export default function TaskContextProtectedSidebar(
         props.automationMenuItems,
         taskContextSearchParams,
       ),
-      connectorsMenuItems: props.connectorsMenuItems
-        ? applyTaskContext(props.connectorsMenuItems, taskContextSearchParams)
-        : undefined,
       discoveryMenuItems: applyTaskContext(
         props.discoveryMenuItems,
         taskContextSearchParams,

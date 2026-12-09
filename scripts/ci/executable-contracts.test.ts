@@ -91,6 +91,10 @@ const REPOSITORY_CONTRACTS = [
     name: 'request body validation',
   },
   {
+    command: ['bun', 'run', 'check:roles-guard'],
+    name: 'roles decorator needs RolesGuard',
+  },
+  {
     command: ['bun', 'run', 'check:http-timeout'],
     name: 'outbound HTTP timeout',
   },
@@ -146,6 +150,14 @@ const REPOSITORY_CONTRACTS = [
   {
     command: ['bun', 'run', 'check:composite-tenant-relations'],
     name: 'composite tenant relations',
+  },
+  {
+    command: ['bun', 'run', 'check:refresh-disconnect'],
+    name: 'token-refresh disconnect helper',
+  },
+  {
+    command: ['bun', 'run', 'check:credit-hold-settlement'],
+    name: 'credit hold failure settlement',
   },
 ] as const;
 

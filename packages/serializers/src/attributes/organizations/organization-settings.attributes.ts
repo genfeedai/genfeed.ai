@@ -49,6 +49,7 @@ export const organizationSettingsAttributes = createEntityAttributes([
   'agentPolicy',
   'moduleOverrides',
   'isReleasePreviewEnabled',
+  'isStorageRetentionExempt',
   'releasedItemIds',
   'isBreakoutResponsesEnabled',
   'isBreakoutAutoPublishEnabled',

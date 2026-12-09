@@ -19,7 +19,7 @@ import {
 
 /**
  * Transport for the shared video player, drawn like the shared audio
- * `MediaPlayer`: a round play button, a thin seek line, and `m:ss / m:ss`
+ * `MediaPlayer`: a round overlay play button, a thin seek line, and `m:ss / m:ss`
  * time. While paused the play button sits centred on the poster; while
  * playing it gives way to the footer, where the same button pauses.
  */
@@ -47,10 +47,10 @@ export default function VideoPlayerControls({
         <div className="nodrag nopan absolute top-[calc((100%-2.5rem)/2)] left-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
           <Button
             ariaLabel={playLabel}
-            className="size-10 shrink-0 rounded-full"
+            className="size-14 shrink-0 rounded-full backdrop-blur-sm"
             isDisabled={isDisabled}
             size={ButtonSize.ICON}
-            variant={ButtonVariant.DEFAULT}
+            variant={ButtonVariant.OVERLAY}
             withWrapper={false}
             onClick={(event) => {
               // Keep the click off any card or slide wrapped around the player.
@@ -59,12 +59,15 @@ export default function VideoPlayerControls({
             }}
             onPointerDown={(event) => event.stopPropagation()}
           >
-            <Play aria-hidden="true" className="size-4 translate-x-px" />
+            <Play
+              aria-hidden="true"
+              className="size-5 translate-x-0.5 fill-current"
+            />
           </Button>
         </div>
       )}
       <div
-        className="nodrag nopan absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center gap-1 border-t border-border/40 bg-background/90 px-2.5 py-1.5 text-foreground backdrop-blur-sm"
+        className="nodrag nopan absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center gap-1 border-t border-border/40 bg-background/90 px-2.5 py-1.5 text-foreground"
         onClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
         role="group"

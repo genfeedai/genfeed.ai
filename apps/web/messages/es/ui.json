@@ -344,6 +344,33 @@
     "refresh": "Actualizar los ajustes",
     "requestOverride": "Sustitución para esta generación",
     "sourcePreference": "Preferencia de {source}",
+    "structuredPrompt": {
+      "copied": "Copiado",
+      "copyFormatted": "Copiar con formato",
+      "diff": {
+        "after": "Después",
+        "before": "Antes",
+        "compareWithPrevious": "Cambios respecto a la ejecución anterior",
+        "empty": "Todos los campos del prompt coinciden.",
+        "hideUnchanged": "Ocultar sin cambios",
+        "showUnchanged": "{count, plural, one {Mostrar # campo sin cambios} other {Mostrar # campos sin cambios}}",
+        "status": {
+          "added": "Añadido",
+          "changed": "Cambiado",
+          "removed": "Eliminado",
+          "unchanged": "Sin cambios"
+        },
+        "title": "Cambios de campos del prompt"
+      },
+      "editSlots": "Editar campos",
+      "source": {
+        "brand": "Marca",
+        "enhanced": "Mejorado",
+        "user": "Tú"
+      },
+      "title": "Prompt estructurado",
+      "wirePromptToggle": "Prompt exacto enviado al modelo"
+    },
     "submittedPrompt": "Prompt enviado",
     "systemDefault": "Valor predeterminado del sistema",
     "title": "Mejora de prompts"
@@ -1000,6 +1027,9 @@
     "tiktokInboxFinish": "Abre tu bandeja de entrada de TikTok para terminar la edición y publicar.",
     "tiktokProcessing": "Procesando",
     "unknownPlatform": "Desconocida",
+    "channelPickerLabel": "Elegir un canal",
+    "channelPickerAriaLabel": "Canal de esta publicación",
+    "channelSet": "Canal definido",
     "publishedPrefix": "Publicado el ",
     "scheduledPrefix": "Programado para el ",
     "workflowLineage": "Procedencia del flujo de trabajo",

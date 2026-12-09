@@ -2,6 +2,8 @@ import type {
   CredentialDocument,
   CredentialPatch,
 } from '@api/collections/credentials/credential.types';
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
+import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
@@ -10,6 +12,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import {
   GOOGLE_BUSINESS_ACCOUNTS_URL,
   GOOGLE_BUSINESS_INFORMATION_URL,
+  GOOGLE_BUSINESS_LOCAL_POST_NAME_PATTERN,
   GOOGLE_BUSINESS_POSTS_URL,
   GOOGLE_BUSINESS_REDIRECT_PATH,
   GOOGLE_BUSINESS_REQUEST_TIMEOUT_MS,
@@ -71,7 +74,8 @@ export class GoogleBusinessService {
     private readonly httpService: HttpService,
     private readonly activityRecorder: ActivityRecorderService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
   ) {}
 
   /**
@@ -235,6 +239,34 @@ export class GoogleBusinessService {
     };
   }
 
+  /**
+   * Change the text of a standard update already on a location. Google's
+   * `localPosts.patch` takes the fields to change in `updateMask`; only
+   * `summary` (the post body) is sent, with the topic type the resource
+   * requires. Throws when Google refuses.
+   */
+  async updateLocalPostSummary(
+    credential: CredentialDocument,
+    postName: string,
+    summary: string,
+  ): Promise<void> {
+    if (!GOOGLE_BUSINESS_LOCAL_POST_NAME_PATTERN.test(postName)) {
+      throw new Error('Google Business post name is not a local post');
+    }
+    await this.withFreshToken(credential, (accessToken) =>
+      this.requestJson(
+        accessToken,
+        'PATCH',
+        `${GOOGLE_BUSINESS_POSTS_URL}/${postName}`,
+        {
+          data: { summary, topicType: 'STANDARD' },
+          params: { updateMask: 'summary' },
+        },
+        'post edit',
+      ),
+    );
+  }
+
   /** One page of a location's posts, newest first. */
   async listLocalPosts(
     credential: CredentialDocument,
@@ -355,7 +387,10 @@ export class GoogleBusinessService {
         error: error instanceof Error ? error.message : String(error),
       });
       if (isGoogleBusinessGrantRevokedError(error)) {
-        await this.markDisconnected(credential, error);
+        const refreshed = await this.markDisconnected(credential, error);
+        if (refreshed) {
+          return refreshed;
+        }
       }
       throw error;
     }
@@ -365,11 +400,30 @@ export class GoogleBusinessService {
   async markDisconnected(
     credential: CredentialDocument,
     error: unknown,
-  ): Promise<void> {
+  ): Promise<CredentialDocument | null> {
     if (credential.isConnected === false) {
-      return;
+      return null;
     }
-    await this.credentialsService.patch(credential.id, { isConnected: false });
+    if (!credential.brandId || !credential.organizationId) {
+      return null;
+    }
+
+    const { isDisconnected, refreshed } =
+      await disconnectBrandAccountUnlessRefreshedByPeer({
+        brandId: credential.brandId,
+        credentialId: credential.id,
+        organizationId: credential.organizationId,
+        platform: CredentialPlatform.GOOGLE_BUSINESS,
+        store: this.credentialsService,
+        usedAccessToken: credential.accessToken,
+        usedRefreshToken: credential.refreshToken,
+      });
+    if (refreshed) {
+      return refreshed;
+    }
+    if (!isDisconnected) {
+      return null;
+    }
 
     const reason = error instanceof Error ? error.message : 'Access revoked';
     const label =
@@ -384,9 +438,6 @@ export class GoogleBusinessService {
       version: 1,
     };
 
-    if (!credential.brandId || !credential.organizationId) {
-      return;
-    }
     await this.activityRecorder.record({
       alert: { payload: alertPayload },
       brandId: credential.brandId,
@@ -396,6 +447,8 @@ export class GoogleBusinessService {
       userId: credential.userId ?? undefined,
       value: `Google Business Profile integration disconnected: ${reason}`,
     });
+
+    return null;
   }
 
   /**
@@ -455,7 +508,7 @@ export class GoogleBusinessService {
 
   private async requestJson(
     accessToken: string,
-    method: 'GET' | 'POST',
+    method: 'GET' | 'PATCH' | 'POST',
     url: string,
     options: {
       data?: unknown;

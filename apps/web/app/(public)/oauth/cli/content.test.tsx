@@ -178,6 +178,34 @@ describe('CliAuthPage', () => {
     );
   });
 
+  it('names the requesting app in the shared consent card', async () => {
+    useSearchParamsMock.mockReturnValue(new URLSearchParams('port=4321'));
+    useAuthMock.mockReturnValue({
+      getToken: vi.fn(),
+      isLoaded: true,
+      isSignedIn: false,
+    });
+
+    const { unmount } = render(<CliAuthPage />);
+
+    expect(await screen.findByText('Requesting app')).toBeInTheDocument();
+    expect(screen.getByText('Genfeed CLI')).toBeInTheDocument();
+    expect(screen.getByText('Returns to 127.0.0.1:4321')).toBeInTheDocument();
+    unmount();
+
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams(
+        'desktop=1&return_to=genfeedai-desktop://auth&code_challenge=c&code_challenge_method=S256&state=s',
+      ),
+    );
+    render(<CliAuthPage />);
+
+    expect(await screen.findByText('Genfeed Desktop')).toBeInTheDocument();
+    expect(
+      screen.getByText('Returns to genfeedai-desktop://auth'),
+    ).toBeInTheDocument();
+  });
+
   it('validates the required localhost callback port', async () => {
     useSearchParamsMock.mockReturnValue(new URLSearchParams('port=bad'));
 

@@ -162,7 +162,7 @@ export class TwitterController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
-    @Body() createCredentialVerifyDto: Partial<CreateCredentialVerifyDto>,
+    @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 

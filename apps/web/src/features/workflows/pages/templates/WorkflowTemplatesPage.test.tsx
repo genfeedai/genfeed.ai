@@ -5,7 +5,6 @@ import {
 import '@testing-library/jest-dom/vitest';
 import { selectFilterOption } from '@app-tests/filter-menu.helpers';
 import { translateFromCatalog } from '@app-tests/next-intl.stub';
-import { MediaType } from '@genfeedai/contracts';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, StrictMode } from 'react';
@@ -146,11 +145,13 @@ vi.mock('@ui/layout/container/Container', () => ({
     children,
     headerTabs,
     leading,
+    refresh,
     right,
   }: {
     children?: ReactNode;
     headerTabs?: { tabs?: Array<{ href?: string; label: string }> };
     leading?: ReactNode;
+    refresh?: ReactNode;
     right?: ReactNode;
   }) => (
     <main>
@@ -161,6 +162,7 @@ vi.mock('@ui/layout/container/Container', () => ({
           </a>
         ))}
         {leading}
+        {refresh}
         {right}
       </header>
       {children}
@@ -379,6 +381,21 @@ describe('WorkflowTemplatesPage', () => {
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
     ).toEqual(['Featured', 'Browse by type', 'All templates']);
+  });
+
+  it('reloads every template source from the Refresh button', async () => {
+    await renderLoadedPage();
+    mocks.listTemplates.mockClear();
+    mocks.listFeatured.mockClear();
+    mocks.listSystemCatalog.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => {
+      expect(mocks.listTemplates).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.listFeatured).toHaveBeenCalledTimes(1);
+    expect(mocks.listSystemCatalog).toHaveBeenCalledTimes(1);
   });
 
   it('features the admin-pinned workflows, never catalog entries (#5511)', async () => {

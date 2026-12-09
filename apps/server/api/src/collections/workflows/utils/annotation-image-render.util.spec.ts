@@ -3,41 +3,87 @@ import {
   readStreamCapped,
   renderAnnotatedImage,
 } from '@api/collections/workflows/utils/annotation-image-render.util';
-import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-async function whiteImage(width: number, height: number): Promise<Buffer> {
-  return sharp({
-    create: {
-      background: { b: 255, g: 255, r: 255 },
-      channels: 3,
-      height,
-      width,
-    },
-  })
-    .png()
-    .toBuffer();
+function files(metadata: {
+  height?: number;
+  orientation?: number;
+  width?: number;
+}) {
+  const processImage = vi.fn(async (_input: Buffer, request) => ({
+    decoder: 'test',
+    metadata,
+    outputs: request.outputs.map(() => ({
+      channels: 4,
+      data: Buffer.from('png-bytes'),
+      format: 'png',
+      height: 100,
+      width: 200,
+    })),
+  }));
+  return { files: { processImage }, processImage };
 }
 
-describe('renderAnnotatedImage', () => {
-  it('paints the shape where its fractions land and keeps the image size', async () => {
-    const result = await renderAnnotatedImage(await whiteImage(200, 100), [
-      { height: 0.5, id: 'a', kind: 'rectangle', width: 0.5, x: 0.25, y: 0.25 },
-    ]);
+const RECTANGLE = {
+  height: 0.5,
+  id: 'a',
+  kind: 'rectangle' as const,
+  width: 0.5,
+  x: 0.25,
+  y: 0.25,
+};
 
+describe('renderAnnotatedImage', () => {
+  it('reads the size, then rotates and draws the overlay in the files service', async () => {
+    const { files: client, processImage } = files({ height: 100, width: 200 });
+    const source = Buffer.from('source');
+
+    const result = await renderAnnotatedImage(source, [RECTANGLE], client);
+
+    expect(result.data.toString()).toBe('png-bytes');
     expect(result).toMatchObject({ height: 100, width: 200 });
-    const { data, info } = await sharp(result.data)
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    const pixel = (x: number, y: number) => {
-      const offset = (y * info.width + x) * info.channels;
-      return [data[offset], data[offset + 1], data[offset + 2]];
-    };
-    // The left edge of the rectangle is x = 50, y = 50: red, not white.
-    expect(pixel(50, 50)).not.toEqual([255, 255, 255]);
-    // The centre of the rectangle and the corner of the image stay white.
-    expect(pixel(100, 50)).toEqual([255, 255, 255]);
-    expect(pixel(2, 2)).toEqual([255, 255, 255]);
+    expect(processImage).toHaveBeenCalledTimes(2);
+    const [first, second] = processImage.mock.calls.map((call) => call[1]);
+    expect(first).toMatchObject({ limitInputPixels: 50_000_000, outputs: [] });
+    expect(
+      second.outputs[0].steps.map((step: { op: string }) => step.op),
+    ).toEqual(['rotate', 'compositeSvg']);
+    expect(second.outputs[0].encode).toEqual({ format: 'png' });
+  });
+
+  it('draws the shapes at the size of the image', async () => {
+    const { files: client, processImage } = files({ height: 100, width: 200 });
+
+    await renderAnnotatedImage(Buffer.from('s'), [RECTANGLE], client);
+
+    const overlay = processImage.mock.calls[1][1].outputs[0].steps[1];
+    const svg = Buffer.from(overlay.inputBase64, 'base64').toString();
+    expect(svg).toContain('width="200"');
+    expect(svg).toContain('height="100"');
+  });
+
+  it('swaps width and height for a quarter-turn EXIF orientation', async () => {
+    const { files: client, processImage } = files({
+      height: 100,
+      orientation: 6,
+      width: 200,
+    });
+
+    await renderAnnotatedImage(Buffer.from('s'), [RECTANGLE], client);
+
+    const overlay = processImage.mock.calls[1][1].outputs[0].steps[1];
+    const svg = Buffer.from(overlay.inputBase64, 'base64').toString();
+    expect(svg).toContain('width="100"');
+    expect(svg).toContain('height="200"');
+  });
+
+  it('refuses an image with no readable size without drawing', async () => {
+    const { files: client, processImage } = files({});
+
+    await expect(
+      renderAnnotatedImage(Buffer.from('s'), [RECTANGLE], client),
+    ).rejects.toThrow('no readable dimensions');
+    expect(processImage).toHaveBeenCalledTimes(1);
   });
 });
 

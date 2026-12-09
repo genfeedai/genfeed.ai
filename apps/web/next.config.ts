@@ -193,7 +193,11 @@ const config = createAppNextConfig({
             process.env.NEXT_PUBLIC_API_ENDPOINT,
             process.env.NEXT_PUBLIC_MCP_ENDPOINT,
             process.env.NEXT_PUBLIC_POSTHOG_HOST,
+            // A self-hosted install talks to its own socket and files hosts.
+            process.env.NEXT_PUBLIC_WS_ENDPOINT,
+            process.env.NEXT_PUBLIC_CDN_URL,
           ],
+          mediaOrigins: [process.env.NEXT_PUBLIC_CDN_URL],
           isProduction: process.env.NODE_ENV === 'production',
         }),
       ],
@@ -277,34 +281,6 @@ const config = createAppNextConfig({
         `${APP_ROUTES.SETTINGS.ROOT}/${segment}`,
       ),
     })),
-    // Bare Connectors opens its first section. A redirect in configuration is
-    // answered before any page renders, so the router can prefetch it; a page
-    // that redirects during the server render has no prefetchable shell and
-    // every click on it waits on the server.
-    {
-      destination: createBrandAppRoute(
-        ':orgSlug',
-        ':brandSlug',
-        APP_ROUTES.CONNECTORS.AGENTS,
-      ),
-      permanent: false,
-      source: createBrandAppRoute(
-        GUARDED_ORG_SLUG,
-        ':brandSlug',
-        APP_ROUTES.CONNECTORS.ROOT,
-      ),
-    },
-    {
-      destination: createOrganizationAppRoute(
-        ':orgSlug',
-        APP_ROUTES.CONNECTORS.AGENTS,
-      ),
-      permanent: false,
-      source: createOrganizationAppRoute(
-        ':orgSlug',
-        APP_ROUTES.CONNECTORS.ROOT,
-      ),
-    },
     // Complete-path homes: bare `/[app]` → the `bareRootRedirect` of its route
     // manifest entry. The former Studio apps have no parent: each is its own
     // app (#5502).

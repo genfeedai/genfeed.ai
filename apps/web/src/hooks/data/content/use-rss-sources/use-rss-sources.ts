@@ -103,8 +103,8 @@ export function useRssSources(
     [getService, invalidate],
   );
 
-  const refresh = useCallback(() => {
-    void refetch();
+  const refresh = useCallback(async () => {
+    await refetch();
   }, [refetch]);
 
   return {

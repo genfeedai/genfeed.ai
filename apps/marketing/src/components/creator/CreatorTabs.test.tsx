@@ -18,10 +18,11 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-const COUNTS = { articles: 5, images: 0, posts: 1, videos: 0 };
+// Posts and articles have pages of their own; only media is a view of the wall.
+const COUNTS = { articles: 5, images: 4, posts: 1, videos: 2 };
 
 describe('CreatorTabs', () => {
-  it('offers All and each kind the creator has published, as queries on the profile', () => {
+  it('offers All and each media kind the creator has published, as queries on the profile', () => {
     render(<CreatorTabs active={null} counts={COUNTS} handle="acme" />);
 
     const nav = screen.getByRole('navigation', { name: 'Profile sections' });
@@ -31,15 +32,15 @@ describe('CreatorTabs', () => {
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
       ['All', '/@acme'],
-      ['Posts1', '/@acme?type=posts'],
-      ['Articles5', '/@acme?type=articles'],
+      ['Images4', '/@acme?type=images'],
+      ['Videos2', '/@acme?type=videos'],
     ]);
   });
 
   it('marks the chosen kind as the current page', () => {
-    render(<CreatorTabs active="articles" counts={COUNTS} handle="acme" />);
+    render(<CreatorTabs active="images" counts={COUNTS} handle="acme" />);
 
-    expect(screen.getByRole('link', { name: 'Articles 5' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Images 4' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -56,22 +57,5 @@ describe('CreatorTabs', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('data-scroll')),
     ).toEqual(['false', 'false', 'false']);
-  });
-
-  it('shows the filter on the same row as the tabs', () => {
-    render(
-      <CreatorTabs
-        active="posts"
-        counts={COUNTS}
-        filter={<button type="button">Filters</button>}
-        handle="acme"
-      />,
-    );
-
-    const nav = screen.getByRole('navigation', { name: 'Profile sections' });
-    const filters = screen.getByRole('button', { name: 'Filters' });
-
-    expect(nav.parentElement).toContainElement(filters);
-    expect(nav).not.toContainElement(filters);
   });
 });

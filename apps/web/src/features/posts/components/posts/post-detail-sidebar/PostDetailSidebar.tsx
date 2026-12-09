@@ -43,6 +43,8 @@ export default function PostDetailSidebar({
   scheduleDraft,
   isPublishBlocked = false,
   connectChannelHref,
+  channelOptions,
+  onSelectChannel,
   isSavingSchedule,
   isScheduleDirty,
   isScoringSeo = false,
@@ -343,6 +345,8 @@ export default function PostDetailSidebar({
         post={post}
         credential={credential}
         isPublished={isPublished}
+        {...(channelOptions ? { channelOptions } : {})}
+        {...(onSelectChannel ? { onSelectChannel } : {})}
       />
 
       {preview ? (

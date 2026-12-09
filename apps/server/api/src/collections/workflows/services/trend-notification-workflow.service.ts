@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
 import type { TrendNotificationCadence } from '@api/collections/workflows/templates/trend-notification-workflows.template';
+import {
+  readSentDigestKeys,
+  rememberSentDigestKeys,
+} from '@api/collections/workflows/utils/trend-digest-sent-history.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -20,6 +24,7 @@ import {
   type RawTrendSound,
   type RawTrendVideo,
   type TrendDigestItem,
+  trendDigestItemKey,
 } from '@genfeedai/helpers';
 import type { Setting } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
@@ -184,7 +189,7 @@ export class TrendNotificationWorkflowService {
   ): Promise<Record<string, unknown>> {
     const state = this.readRecord(input.state);
     if (state.status !== 'prepared') return state;
-    const trends = ['videos', 'hashtags', 'sounds'].flatMap((key) => {
+    const found = ['videos', 'hashtags', 'sounds'].flatMap((key) => {
       const result = this.readRecord(input[key]);
       return Array.isArray(result.trends)
         ? (result.trends as TrendDigestItem[])
@@ -192,8 +197,32 @@ export class TrendNotificationWorkflowService {
     });
     const minViralScore =
       typeof state.minViralScore === 'number' ? state.minViralScore : 70;
+    if (found.length === 0) {
+      return {
+        ...state,
+        reason: 'no_trends',
+        status: 'skipped',
+        trends: found,
+      };
+    }
+    // The stored trends only change when a refresh ran, which is once every few
+    // days. A window with nothing new since the last summary sends nothing,
+    // instead of the same items again as new.
+    const organizationId =
+      typeof state.organizationId === 'string' ? state.organizationId : null;
+    const sentKeys = organizationId
+      ? await readSentDigestKeys(this.cacheService, organizationId)
+      : new Set<string>();
+    const trends = found.filter(
+      (item) => !sentKeys.has(trendDigestItemKey(item)),
+    );
     if (trends.length === 0) {
-      return { ...state, reason: 'no_trends', status: 'skipped', trends };
+      return {
+        ...state,
+        reason: 'no_new_trends',
+        status: 'skipped',
+        trends,
+      };
     }
     const acquired = await this.cacheService.acquireLock(
       this.requiredString(state.markerKey, 'markerKey'),
@@ -208,6 +237,9 @@ export class TrendNotificationWorkflowService {
         status: 'skipped',
         trends,
       };
+    }
+    if (organizationId) {
+      await rememberSentDigestKeys(this.cacheService, organizationId, trends);
     }
     return {
       ...state,

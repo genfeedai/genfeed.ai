@@ -21,13 +21,20 @@ export type TargetPreviewRelease = Pick<
 export type TargetPreviewCredential = Pick<
   ICredential,
   'externalAvatar' | 'externalHandle' | 'externalName' | 'label' | 'platform'
->;
+> &
+  Partial<Pick<ICredential, 'brand' | 'externalId'>>;
 
 export interface TargetPreviewProps {
   release: TargetPreviewRelease;
   target: IChannelTarget;
   credential: TargetPreviewCredential;
   className?: string;
+  /**
+   * The author's name opens the account's brand page and the `@handle` its
+   * profile on the network. For a detail view only: never inside a link or
+   * button, and only for a real connected account (one with a handle).
+   */
+  hasAccountLinks?: boolean;
   /** `compact` is the flat card for a narrow side panel: author, media, text. */
   presentation?: PlatformPreviewProps['presentation'];
 }

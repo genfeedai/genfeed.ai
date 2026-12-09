@@ -9,6 +9,7 @@ import type {
 import { resolveImageGenerationProvider } from '@api/collections/images/services/image-generation-provider.util';
 import { CrunImageGenerationProviderAdapter } from '@api/collections/images/services/providers/crun-image-generation-provider.adapter';
 import { FalImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fal-image-generation-provider.adapter';
+import { FliqImageGenerationProviderAdapter } from '@api/collections/images/services/providers/fliq-image-generation-provider.adapter';
 import { HiggsFieldImageGenerationProviderAdapter } from '@api/collections/images/services/providers/higgsfield-image-generation-provider.adapter';
 import { KlingAiImageGenerationProviderAdapter } from '@api/collections/images/services/providers/klingai-image-generation-provider.adapter';
 import { LeonardoImageGenerationProviderAdapter } from '@api/collections/images/services/providers/leonardo-image-generation-provider.adapter';
@@ -32,6 +33,7 @@ export class ImageGenerationProviderRegistryService {
   constructor(
     klingAiAdapter: KlingAiImageGenerationProviderAdapter,
     falAdapter: FalImageGenerationProviderAdapter,
+    fliqAdapter: FliqImageGenerationProviderAdapter,
     leonardoAdapter: LeonardoImageGenerationProviderAdapter,
     replicateAdapter: ReplicateImageGenerationProviderAdapter,
     sdxlAdapter: SdxlImageGenerationProviderAdapter,
@@ -43,6 +45,7 @@ export class ImageGenerationProviderRegistryService {
       klingAiAdapter,
       higgsFieldAdapter,
       falAdapter,
+      fliqAdapter,
       leonardoAdapter,
       replicateAdapter,
       sdxlAdapter,

@@ -5,13 +5,11 @@
  */
 export const GENFEED_BRAND_HANDLE = 'genfeedai';
 
-/** The kinds of work a profile's wall can be narrowed to, in menu order. */
-export const CREATOR_PROFILE_TABS = [
-  'posts',
-  'images',
-  'videos',
-  'articles',
-] as const;
+/**
+ * The kinds of media a profile's wall can be narrowed to, in menu order. Posts
+ * and articles have pages of their own (`/posts`, `/articles`).
+ */
+export const CREATOR_PROFILE_TABS = ['images', 'videos'] as const;
 
 export type CreatorProfileTab = (typeof CREATOR_PROFILE_TABS)[number];
 
@@ -41,7 +39,12 @@ export function creatorArticlePreviewPath(
   return `${creatorArticlePath(handle, slug)}/preview`;
 }
 
-/** Every public post and article of the creator, newest first. */
+/** Every public article of the creator, newest first. */
+export function creatorArticlesPath(handle: string): string {
+  return `${creatorProfilePath(handle)}/articles`;
+}
+
+/** Every public post of the creator, newest first. */
 export function creatorPostsPath(handle: string): string {
   return `${creatorProfilePath(handle)}/posts`;
 }

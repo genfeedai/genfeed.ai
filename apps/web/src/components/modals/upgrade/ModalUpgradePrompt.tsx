@@ -28,6 +28,7 @@ import type { ModalUpgradePromptProps } from '@/props/modals/modal-upgrade-promp
 
 const TIER_LABELS: Record<SubscriptionTier, string> = {
   [SubscriptionTier.FREE]: 'Free',
+  [SubscriptionTier.CREATOR]: 'Creator',
   [SubscriptionTier.PRO]: 'Pro',
   [SubscriptionTier.SCALE]: 'Scale',
   [SubscriptionTier.ENTERPRISE]: 'Enterprise',
@@ -35,6 +36,7 @@ const TIER_LABELS: Record<SubscriptionTier, string> = {
 
 const TIER_PRICES: Record<SubscriptionTier, string> = {
   [SubscriptionTier.FREE]: '$0',
+  [SubscriptionTier.CREATOR]: '$19',
   [SubscriptionTier.PRO]: '$49',
   [SubscriptionTier.SCALE]: '$499',
   [SubscriptionTier.ENTERPRISE]: 'Custom',
@@ -42,6 +44,7 @@ const TIER_PRICES: Record<SubscriptionTier, string> = {
 
 const TIER_ORDER = [
   SubscriptionTier.FREE,
+  SubscriptionTier.CREATOR,
   SubscriptionTier.PRO,
   SubscriptionTier.SCALE,
   SubscriptionTier.ENTERPRISE,
@@ -61,8 +64,14 @@ const QUALITY_TIERS_BY_ACCESS: Map<QualityTier, SubscriptionTier> =
 function getRequiredTierForQuality(quality: QualityTier): SubscriptionTier {
   const tier = QUALITY_TIERS_BY_ACCESS.get(quality) ?? SubscriptionTier.SCALE;
 
-  // Pro cannot be bought until its Stripe price is configured, so point at the
-  // next plan that can.
+  // Creator and Pro cannot be bought until their Stripe prices are configured,
+  // so point at the next plan that can.
+  if (tier === SubscriptionTier.CREATOR && !EnvironmentService.plans.creator) {
+    return EnvironmentService.plans.pro
+      ? SubscriptionTier.PRO
+      : SubscriptionTier.SCALE;
+  }
+
   return tier === SubscriptionTier.PRO && !EnvironmentService.plans.pro
     ? SubscriptionTier.SCALE
     : tier;

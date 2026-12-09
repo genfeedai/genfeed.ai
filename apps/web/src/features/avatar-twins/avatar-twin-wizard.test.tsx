@@ -18,6 +18,10 @@ const api = vi.hoisted(() => ({
   brandUpdates: [] as unknown[],
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
   useCollectionScope: () => ({ brandId: 'brand-1' }),
 }));
@@ -176,7 +180,7 @@ describe('AvatarTwinWizard', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open Integrations' }),
-    ).toHaveAttribute('href', '/acme/connectors/providers');
+    ).toHaveAttribute('href', '?connectors=providers');
     expect(
       screen.queryByRole('button', { name: 'Turn on camera' }),
     ).not.toBeInTheDocument();

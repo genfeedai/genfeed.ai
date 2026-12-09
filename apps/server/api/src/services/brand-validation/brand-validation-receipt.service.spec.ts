@@ -1,3 +1,5 @@
+import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
@@ -329,7 +331,7 @@ function fixture(description = 'Example Co offers a plan.') {
     access,
     receipts,
   );
-  const validator = new BrandValidationService();
+  const validator = new BrandValidationService(fakeFilesClient);
   const adapter = new BrandValidationReceiptService(
     material,
     receipts,
@@ -1053,6 +1055,6 @@ describe('brand validation receipt completion adapter', () => {
     ).toEqual([BrandValidationReceiptService]);
     expect(
       Reflect.getMetadata(MODULE_METADATA.IMPORTS, BrandValidationModule),
-    ).toBeUndefined();
+    ).toEqual([FilesClientModule]);
   });
 });

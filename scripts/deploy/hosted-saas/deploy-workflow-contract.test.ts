@@ -157,6 +157,24 @@ describe('hosted SaaS Vercel deployment contract', () => {
       'echo "$STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY"',
     );
   });
+
+  test('passes the Creator price to the app only when it is a valid price id', async () => {
+    const vercel = await workflow('_deploy-hosted-saas-vercel.yml');
+
+    expect(vercel).toContain(
+      `STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY: \${{ vars.STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY }}`,
+    );
+    expect(vercel).toContain(
+      `NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY=%s\\n`,
+    );
+    expect(vercel).toContain(
+      `printf '%s' "$STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY" | grep -Eq '^price_[A-Za-z0-9]+$'`,
+    );
+    expect(vercel).toContain('Production Creator checkout is misconfigured.');
+    expect(vercel).not.toContain(
+      'echo "$STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY"',
+    );
+  });
 });
 
 describe('preview frontend deployment contract', () => {

@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   brandDetail: {} as Record<string, unknown>,
   error: vi.fn(),
   findAll: vi.fn(),
+  handleRefreshBrand: vi.fn(),
   postingSetsService: {} as Record<string, unknown>,
   remove: vi.fn(),
   save: vi.fn(),
@@ -81,13 +82,19 @@ vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
     label,
+    leading,
+    refresh,
     right,
   }: {
     children: ReactNode;
     label?: string;
+    leading?: ReactNode;
+    refresh?: ReactNode;
     right?: ReactNode;
   }) => (
     <main aria-label={label}>
+      {leading}
+      {refresh}
       <div data-testid="page-header-primary">{right}</div>
       {children}
     </main>
@@ -100,10 +107,12 @@ describe('BrandPostingSets', () => {
     mocks.brandDetail = {
       brand: { credentials: CREDENTIALS },
       brandId: 'brand-1',
+      handleRefreshBrand: mocks.handleRefreshBrand,
       hasBrandId: true,
       isLoading: false,
     };
     mocks.findAll.mockResolvedValue([]);
+    mocks.handleRefreshBrand.mockResolvedValue(undefined);
     mocks.save.mockResolvedValue({
       id: 'set-new',
       label: 'Launch accounts',
@@ -156,6 +165,41 @@ describe('BrandPostingSets', () => {
     render(<BrandPostingSets />, { wrapper: queryClientWrapper() });
 
     expect(await screen.findByText('No posting sets yet')).toBeVisible();
+  });
+
+  it('reloads the brand and the sets from the Refresh button', async () => {
+    render(<BrandPostingSets />, { wrapper: queryClientWrapper() });
+    expect(await screen.findByText('No posting sets yet')).toBeVisible();
+    mocks.findAll.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => {
+      expect(mocks.findAll).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.handleRefreshBrand).toHaveBeenCalledTimes(1);
+  });
+
+  it('narrows the table by name from the search field', async () => {
+    mocks.findAll.mockResolvedValue([
+      { id: 'set-1', label: 'Evening accounts', targets: [] },
+      { id: 'set-2', label: 'Morning accounts', targets: [] },
+    ]);
+    render(<BrandPostingSets />, { wrapper: queryClientWrapper() });
+    expect(await screen.findByText('Evening accounts')).toBeVisible();
+    const search = screen.getByRole('textbox', { name: 'Search sets' });
+
+    fireEvent.change(search, { target: { value: 'morning' } });
+
+    await waitFor(() =>
+      expect(screen.queryByText('Evening accounts')).toBeNull(),
+    );
+    expect(screen.getByText('Morning accounts')).toBeVisible();
+
+    fireEvent.change(search, { target: { value: 'nothing-here' } });
+
+    expect(await screen.findByText('No sets match your search.')).toBeVisible();
+    expect(screen.queryByText('No posting sets yet')).toBeNull();
   });
 
   it('paints cached sets at once when coming back while they revalidate', async () => {

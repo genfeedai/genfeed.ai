@@ -311,9 +311,11 @@ describe('TwitterService (coverage)', () => {
         'Twitter credential requires reconnection',
       );
 
-      expect(credentialsService.patch).toHaveBeenCalledWith(
+      expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
         cred.id,
-        expect.objectContaining({ isConnected: false }),
+        'org',
+        cred.updatedAt,
+        { isConnected: false },
       );
     });
 
@@ -2046,10 +2048,13 @@ describe('TwitterService (coverage)', () => {
         'Twitter credential requires reconnection',
       );
 
-      expect(credentialsService.patch).toHaveBeenCalledOnce();
-      expect(credentialsService.patch).toHaveBeenCalledWith('cred-id', {
-        isConnected: false,
-      });
+      expect(credentialsService.patchIfUnchanged).toHaveBeenCalledOnce();
+      expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
+        'cred-id',
+        expect.any(String),
+        expect.any(Date),
+        { isConnected: false },
+      );
       expect(activitiesService.record).toHaveBeenCalledOnce();
       expect(mockRefreshOAuth2Token).not.toHaveBeenCalled();
       expect(mockV2Get).not.toHaveBeenCalled();

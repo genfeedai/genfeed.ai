@@ -177,11 +177,11 @@ export const higgsfieldSchema = {
 };
 
 /**
- * Kie gateway video models. The key alone does not enable anything: Kie also
+ * Fliq Seedance video models. The key alone does not enable anything: Fliq also
  * starts globally disabled in admin until an operator activates a reviewed model.
  */
-export const kieSchema = {
-  KIE_API_KEY: Joi.string().optional().allow(''),
+export const fliqSchema = {
+  FLIQ_API_KEY: Joi.string().optional().allow(''),
 };
 
 /**

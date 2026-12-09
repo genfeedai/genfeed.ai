@@ -42,3 +42,41 @@ describe('isPublicMcpRequest', () => {
     expect(isPublicMcpRequest(body)).toBe(false);
   });
 });
+
+describe('tokenless MCP surface is listing only', () => {
+  it('opens exactly ping, resources/list and tools/list, never a call', () => {
+    const methods = [
+      'initialize',
+      'logging/setLevel',
+      'ping',
+      'prompts/get',
+      'prompts/list',
+      'resources/list',
+      'resources/read',
+      'resources/subscribe',
+      'resources/templates/list',
+      'server/discover',
+      'tools/call',
+      'tools/list',
+    ];
+
+    const open = methods.filter((method) =>
+      isPublicMcpRequest({ jsonrpc: '2.0', method }),
+    );
+
+    expect(open).toEqual(['ping', 'resources/list', 'tools/list']);
+  });
+
+  it('does not let a tools/call through by naming it in a batch or with params', () => {
+    expect(isPublicMcpRequest([{ jsonrpc: '2.0', method: 'tools/list' }])).toBe(
+      false,
+    );
+    expect(
+      isPublicMcpRequest({
+        jsonrpc: '2.0',
+        method: 'tools/call',
+        params: { name: 'tools/list' },
+      }),
+    ).toBe(false);
+  });
+});

@@ -66,8 +66,29 @@ describe('harness-profile-seed.util', () => {
     expect(payload.seedRules.guardrails).toEqual([
       'Do not sound like: wrapper marketing.',
     ]);
+    expect(payload.guardrails).toEqual([
+      'Do not sound like: wrapper marketing.',
+    ]);
     expect(payload.voice).toEqual({ bannedPhrases: ['wrapper marketing'] });
     expect(payload.thesis).toEqual({ offers: ['content OS'] });
+  });
+
+  it('deduplicates guardrails when seed.guardrails already contains formatted doNotSoundLike lines', () => {
+    const payload = packSeedToProfilePayload(
+      {
+        ...seed,
+        guardrails: [
+          'Do not sound like: wrapper marketing.',
+          'Prefer specificity.',
+        ],
+      },
+      'brand-1',
+    );
+
+    expect(payload.guardrails).toEqual([
+      'Do not sound like: wrapper marketing.',
+      'Prefer specificity.',
+    ]);
   });
 
   describe('reconcileSeedRules', () => {

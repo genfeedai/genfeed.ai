@@ -177,16 +177,19 @@
       "description": "Votre site web ou profil social nous aide à comprendre ce que vous faites et votre façon de vous exprimer.",
       "label": "Site web ou profil social",
       "placeholder": "votremarque.com ou un profil social",
-      "submit": "Envoyer le lien de la marque",
+      "submit": "Créer ma campagne",
       "noWebsite": "Je n’ai pas encore de lien",
       "connect": {
-        "title": "Connectez vos comptes (facultatif)",
-        "description": "La connexion importe vos publications récentes pour que Genfeed apprenne votre style. Vous pouvez passer et connecter plus tard."
+        "open": "Connecter vos comptes",
+        "another": "Connecter un autre compte",
+        "connected": "{count, plural, one {# compte connecté.} other {# comptes connectés.}} Genfeed lit vos publications récentes pour apprendre votre ton et construire votre kit de marque."
       }
     },
     "working": {
       "scanning": "Lecture de votre marque…",
-      "drafting": "Création de vos publications et médias…"
+      "drafting": "Création de vos publications et médias…",
+      "title": "Création de votre première campagne",
+      "description": "Cela prend environ une minute. Rien n'est publié."
     },
     "review": {
       "title": "Vos premières publications",
@@ -264,7 +267,8 @@
       "mediaRetry": "Nous n’avons pas pu créer le média. Vos brouillons sont enregistrés. Réessayez.",
       "rewrite": "Nous n’avons pas pu écrire une autre publication. Vos autres publications sont enregistrées. Réessayez.",
       "invalidUrl": "Cela ne ressemble pas à une adresse web. Essayez par exemple votremarque.com, ou passez le lien.",
-      "replay": "Vous avez déjà terminé l’onboarding : cette relecture affiche vos publications enregistrées et ne génère rien de nouveau."
+      "replay": "Vous avez déjà terminé l’onboarding : cette relecture affiche vos publications enregistrées et ne génère rien de nouveau.",
+      "checkout": "Le paiement ne s'est pas ouvert. Veuillez réessayer."
     },
     "loading": "Configuration de votre espace de travail",
     "verdict": {
@@ -291,9 +295,9 @@
     },
     "steps": {
       "output": "Voir votre résultat",
-      "agent": "Connecter l’agent",
       "channels": "Connecter vos canaux",
-      "prompt": "Aller à votre agent"
+      "activate": "Activer votre espace",
+      "desktop": "Obtenir l'app desktop"
     },
     "actions": {
       "label": "Actions d’onboarding",
@@ -318,58 +322,56 @@
     "brandFallback": "Votre marque",
     "masterAlt": "Image de campagne pour {brand}",
     "appName": "Genfeed",
-    "agent": {
-      "title": "Connecter l’agent",
-      "description": "À partir de maintenant, votre agent fait le travail. Choisissez celui que vous utilisez déjà.",
-      "clientLabel": "Client de l’agent",
-      "clients": {
-        "claude-code": {
-          "description": "Exécutez une commande dans Claude Code, puis connectez-vous depuis /mcp."
-        },
-        "codex": {
-          "description": "Exécutez une commande, puis connectez-vous depuis votre navigateur."
-        },
-        "generic": {
-          "description": "Collez l’adresse du serveur dans n’importe quel client compatible avec le MCP distant."
-        }
-      },
-      "copyCommand": "Copier la commande",
-      "copyAddress": "Copier l’adresse",
-      "copied": "Copié",
-      "copyFailed": "Nous n’avons pas pu copier. Sélectionnez le texte et copiez-le à la main.",
-      "waiting": "En attente de la connexion de {client}",
-      "connectedTitle": "{client} est connecté",
-      "connectedDescription": "Il peut voir votre marque, sa voix et votre bibliothèque.",
-      "statusError": "Nous n’avons pas pu vérifier la connexion. Nous continuons d’essayer."
-    },
     "channels": {
       "title": "Connectez vos canaux",
       "description": "Pour que votre agent puisse y publier. Vous pourrez en ajouter d’autres plus tard."
     },
-    "prompt": {
-      "title": "Allez maintenant voir votre agent",
-      "description": "Collez ceci dans {client}. Ce qu’il crée apparaît dans votre espace de travail.",
-      "copy": "Copier le premier prompt",
-      "textWithImages": "Regarde ma marque Genfeed et les tendances de la semaine. Rédige trois publications pour {brand}, génère une image pour chacune et enregistre-les pour que je les relise. Ne les publie pas.",
-      "credits": {
-        "label": "Vos crédits",
-        "balance": "{count, plural, one {# crédit} other {# crédits}}",
-        "unavailable": "Votre solde n’est pas disponible pour le moment.",
-        "empty": "Vous n’avez plus de crédits. Ajoutez-en pour que votre agent puisse continuer.",
-        "topUp": "Ajouter des crédits",
-        "note": "Votre agent puise dans le même solde. Les crédits gratuits expirent au bout de 3 jours sur un compte qui n’a jamais payé."
+    "activate": {
+      "title": "Activer votre espace",
+      "description": "Votre premier paiement ouvre la publication et la programmation. Commencez avec 5 $ et recevez {credits} crédits, ou choisissez un forfait. Vous pouvez passer cette étape et explorer d'abord.",
+      "cancelled": "Le paiement a été annulé. Rien n'a été débité.",
+      "paidTitle": "Tout est prêt",
+      "paidLabel": "Paiement reçu",
+      "paidBody": "La publication et la programmation sont ouvertes. Vos crédits peuvent mettre un instant à apparaître dans votre solde."
+    },
+    "desktop": {
+      "title": "Obtenir l'app desktop",
+      "description": "Genfeed Desktop est l'endroit où votre agent crée le contenu. Votre marque et les publications que vous venez de relire vous y attendent.",
+      "download": "Télécharger pour Mac",
+      "learnMore": "En savoir plus",
+      "preview": {
+        "label": "Genfeed Desktop sur l'écran Agent, en train de travailler sur une campagne pour {brand}",
+        "app": "Genfeed",
+        "agent": "Agent",
+        "threads": "Fils",
+        "working": "En cours · 1",
+        "runningThread": "Reel à partir de votre première publication",
+        "earlier": "Plus tôt · 1",
+        "doneThread": "Votre première campagne",
+        "tools": "Outils",
+        "request": "Fais un Reel à partir de la publication Instagram.",
+        "version": "Version {number}",
+        "completed": "TERMINÉ",
+        "chosen": "CHOISI",
+        "use": "Utiliser {version}",
+        "generateMore": "En générer 3 de plus",
+        "storyboard": "Ouvrir dans le storyboard",
+        "onComputer": "Sur cet ordinateur · finalisation de la version 2",
+        "captionsStep": "Incruster les sous-titres dans la police de la marque",
+        "captionsTool": "ffmpeg",
+        "exportStep": "Export 1080 × 1920",
+        "processing": "EN COURS",
+        "waiting": "EN ATTENTE",
+        "composer": "Demandez à l'agent de créer quelque chose"
       }
     }
   },
   "plans": {
-    "title": "Vos premières publications sont prêtes. Choisissez une offre pour les publier.",
-    "body": "Vos brouillons restent enregistrés. La publication et la programmation commencent avec votre premier paiement, une offre ou un pack de crédits.",
+    "title": "Vos premières publications sont prêtes. Choisissez comment commencer à publier.",
+    "body": "Vos brouillons restent enregistrés. La publication et la programmation commencent avec votre premier paiement : 5 $ pour démarrer, ou un forfait.",
     "choiceLabel": "Offre",
     "planCredits": "{target}. {credits} chaque mois.",
     "perMonth": "{price}/mois",
-    "creditsTitle": "Crédits uniquement",
-    "creditsDescription": "Sans abonnement. {credits} crédits pour commencer, achetez-en d’autres quand vous en avez besoin.",
-    "creditsPrice": "{price} pour commencer",
     "continue": "Continuer avec {plan}",
     "stripeNote": "Le paiement passe par Stripe Checkout.",
     "unavailable": "Indisponible pour le moment.",
@@ -384,7 +386,11 @@
     "paidBody": "Votre espace de travail est réglé. Vos premières publications sont dans Publication, prêtes à être programmées.",
     "openWorkspace": "Ouvrir mon espace de travail",
     "loadFailed": "Vos options d’offre n’ont pas pu être chargées.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "starterTitle": "Commencer avec 5 $",
+    "starterDescription": "Payez {pay}, recevez {value} de crédits ({credits} crédits). Sans abonnement.",
+    "starterPrice": "{price} une fois",
+    "pay": "Payer {price}"
   },
   "success": {
     "starterCredits": "{gift} crédits maintenant, {trial} de plus quand vous ajoutez une carte vérifiée. Les crédits gratuits durent {hours} heures.",

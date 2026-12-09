@@ -150,6 +150,22 @@ export const CURATED_MEDIA_MODELS = [
   },
   {
     category: ModelCategory.IMAGE,
+    cost: 12,
+    costTier: CostTier.MEDIUM,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.FAST,
+    description:
+      'Google Nano Banana 3 — precise image editing with transparent backgrounds, hex colour and font control, and up to 14 references at 1K, 2K, 4K, and 8K. The seeded USD is the 1K output price; 2K, 4K, and 8K bill from the reviewed rate sheet.',
+    isDefault: false,
+    isHighlighted: true,
+    key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+    label: 'Nano Banana 3',
+    provider: ModelProvider.REPLICATE,
+    providerConfig: { name: 'nano-banana-3', owner: 'google' },
+    providerCostUsd: 0.0336,
+  },
+  {
+    category: ModelCategory.IMAGE,
     cost: 2,
     costTier: CostTier.LOW,
     qualityTier: QualityTier.BASIC,
@@ -245,8 +261,9 @@ export const CURATED_MEDIA_MODELS = [
    */
   {
     category: ModelCategory.VIDEO,
-    cost: 100,
-    costPerUnit: 20,
+    // $0.0202 per second at 3.33x is 6.73, ceiled to 7 credits a second.
+    cost: 35,
+    costPerUnit: 7,
     costTier: CostTier.MEDIUM,
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.FAST,
@@ -638,6 +655,31 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.07,
   },
   /**
+   * HappyWan — Replicate and fal.ai list $0.05/s at 480p, $0.10/s at 720p,
+   * $0.20/s at 1080p (read 2026-12-08; native audio included at no surcharge).
+   * Seeded at the default 1080p rate so fallback pricing never undercharges;
+   * the reviewed rate sheet quotes each resolution band per second.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 150,
+    costPerUnit: 30,
+    costTier: CostTier.MEDIUM,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.MEDIUM,
+    description:
+      'Alibaba HappyWan — single-pass 2–45s video with native audio from text, first/last frames, or up to 50 reference images at 480p, 720p or 1080p.',
+    isDefault: false,
+    isHighlighted: true,
+    key: MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+    label: 'HappyWan',
+    minCost: 60,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.REPLICATE,
+    providerConfig: { name: 'happywan', owner: 'alibaba' },
+    providerCostUsd: 0.2,
+  },
+  /**
    * Seedream 5 Pro — Replicate list $0.045/img (1K) / $0.09/img (2K).
    * Seed at 2K list so higher-res runs do not undercharge.
    */
@@ -918,6 +960,32 @@ export const CURATED_MEDIA_MODELS = [
     provider: ModelProvider.REPLICATE,
     providerConfig: { name: 'video-upscaler', owner: 'bytedance' },
     providerCostUsd: 0.05,
+  },
+  /**
+   * Topaz video upscaler — USD per output second at 1080p/30 (reviewed rates
+   * in the pricing package pick the band by target resolution and frame rate).
+   * The registry seed creates a model that is not curated switched off, so
+   * Topaz is listed here to stay active.
+   */
+  {
+    category: ModelCategory.VIDEO_UPSCALE,
+    // $0.0202 per second at 3.33x is 6.73, ceiled to 7 credits a second.
+    cost: 35,
+    costPerUnit: 7,
+    costTier: CostTier.MEDIUM,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.MEDIUM,
+    description:
+      'Topaz video upscaler — AI upscale to 720p, 1080p or 4K at up to 60fps.',
+    isDefault: false,
+    isHighlighted: false,
+    key: MODEL_KEYS.REPLICATE_TOPAZ_VIDEO_UPSCALE,
+    label: 'Topaz Video Upscale',
+    minCost: 7,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.REPLICATE,
+    providerConfig: { name: 'video-upscale', owner: 'topazlabs' },
+    providerCostUsd: 0.0202,
   },
   /**
    * TRELLIS image-to-3D on Replicate. Builds a textured GLB from a photo plus

@@ -7,7 +7,10 @@ import type {
   IDesktopCliAgentPermissionRequestEvent,
   IDesktopCliAgentPermissionResponse,
 } from '@genfeedai/contracts/desktop';
-import { GENFEED_MCP_SERVER_NAME } from '../cli-agent-runtime.constants';
+import {
+  GENFEED_MCP_SERVER_NAME,
+  GENFEED_STUDIO_MCP_SERVER_NAME,
+} from '../cli-agent-runtime.constants';
 import type {
   AcpPermissionOption,
   AcpRequestPermissionParams,
@@ -15,7 +18,7 @@ import type {
 } from './acp-protocol.types';
 
 const GENFEED_MCP_TOOL_NAME_PATTERN = new RegExp(
-  `^mcp__${GENFEED_MCP_SERVER_NAME}__[a-z0-9][a-z0-9_-]*$`,
+  `^mcp__(?:${GENFEED_MCP_SERVER_NAME}|${GENFEED_STUDIO_MCP_SERVER_NAME})__[a-z0-9][a-z0-9_-]*$`,
   'i',
 );
 const DEFAULT_PERMISSION_TIMEOUT_MS = 5 * 60_000;

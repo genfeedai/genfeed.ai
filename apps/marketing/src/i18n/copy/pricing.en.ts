@@ -80,7 +80,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
       items: [
         { answer: freeCredits, question: 'Can I try it before I pay?' },
         {
-          answer: `More scans of your niche and of competitor ads: ${scanLimit(t.scans.pro)} on Pro and ${scanLimit(t.scans.scale)} on Scale, against ${scanLimit(t.scans.free)} on Pay As You Go. A plan also rescans the competitors you watch, plays trend videos inside Genfeed, and adds the inbox, workflows, more posts a day and your choice of agent model. Saving and remixing what a scan finds is open to every account.`,
+          answer: `More scans of your niche and of competitor ads: ${scanLimit(t.scans.creator)} on Creator, ${scanLimit(t.scans.pro)} on Pro and ${scanLimit(t.scans.scale)} on Scale, against ${scanLimit(t.scans.free)} on Pay As You Go. A plan also rescans the competitors you watch, plays trend videos inside Genfeed, and adds the inbox, workflows, more posts a day and your choice of agent model. Saving and remixing what a scan finds is open to every account.`,
           question: 'What does a plan unlock?',
         },
         {
@@ -111,7 +111,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
           question: 'Can I use my own agent?',
         },
         {
-          answer: `Yes, on every plan. ${t.proName} and ${t.scaleName} have higher limits.`,
+          answer: `Yes, on every plan. ${t.creatorName}, ${t.proName} and ${t.scaleName} have higher limits.`,
           question: 'Is there an API?',
         },
       ],
@@ -125,6 +125,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
         enterprise:
           'Enterprise plan with custom output terms, custom API limits, and dedicated support.',
         payg: 'Pay-per-output credits with no monthly fee. Buy credit packs for images, video, voice, and articles.',
+        creator: `For solo creators: the paid apps, ${t.fmt(t.creatorCredits)} credits a month, clean exports, and any agent model.`,
         pro: `For creators and single brands: every app, a pool of ${t.fmt(t.proCredits)} credits, clean exports, and any agent model.`,
         scale: `For agencies: unlimited seats and client workspaces, a shared pool of ${t.fmt(t.scaleCredits)} credits, clean exports, brand model training, and higher API limits.`,
       },

@@ -72,6 +72,7 @@ describe('GoogleBusinessService', () => {
       isConnected: true,
       organizationId: 'org-1',
       refreshToken: 'enc-refresh',
+      updatedAt: new Date('2026-12-01T00:00:00Z'),
       userId: 'user-1',
       ...overrides,
     }) as unknown as CredentialDocument;
@@ -136,6 +137,15 @@ describe('GoogleBusinessService', () => {
         patch: async (id: string, update: Record<string, unknown>) => {
           patches.push({ id, update });
           return { ...credential(), id, ...update };
+        },
+        patchIfUnchanged: async (
+          id: string,
+          _organizationId: string,
+          _expectedUpdatedAt: Date,
+          update: Record<string, unknown>,
+        ) => {
+          patches.push({ id, update });
+          return true;
         },
         resolveBrandAccount: async () => credential(),
       } as never,
@@ -285,6 +295,49 @@ describe('GoogleBusinessService', () => {
     expect(failure).toBeInstanceOf(GoogleBusinessApiError);
     expect((failure as GoogleBusinessApiError).isRequestRejected).toBe(true);
     expect((failure as Error).message).toContain('summary too long');
+  });
+
+  describe('updateLocalPostSummary', () => {
+    it('patches only the summary of the post, named in the update mask', async () => {
+      responses = [() => ({ name: 'accounts/1/locations/10/localPosts/5' })];
+
+      await service.updateLocalPostSummary(
+        credential(),
+        'accounts/1/locations/10/localPosts/5',
+        'New text',
+      );
+
+      expect(calls[0]).toMatchObject({
+        data: { summary: 'New text', topicType: 'STANDARD' },
+        headers: { Authorization: 'Bearer plain:enc-access' },
+        method: 'PATCH',
+        params: { updateMask: 'summary' },
+        url: 'https://mybusiness.googleapis.com/v4/accounts/1/locations/10/localPosts/5',
+      });
+    });
+
+    it('refuses a name that is not a local post, without calling Google', async () => {
+      await expect(
+        service.updateLocalPostSummary(
+          credential(),
+          'accounts/1/locations/10',
+          'New text',
+        ),
+      ).rejects.toThrow('not a local post');
+      expect(calls).toHaveLength(0);
+    });
+
+    it('throws when Google rejects the edit', async () => {
+      responses = [() => apiError(400, 'summary too long')];
+
+      await expect(
+        service.updateLocalPostSummary(
+          credential(),
+          'accounts/1/locations/10/localPosts/5',
+          'New text',
+        ),
+      ).rejects.toBeInstanceOf(GoogleBusinessApiError);
+    });
   });
 
   describe('refreshToken', () => {

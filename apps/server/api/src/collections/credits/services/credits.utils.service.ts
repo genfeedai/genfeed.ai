@@ -21,6 +21,7 @@ import {
 } from '@api/collections/credits/services/credit-transaction-options';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
+import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import {
@@ -987,5 +988,10 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       });
       throw error;
     }
+  }
+
+  /** Whether the organization never paid (see `readIsNeverPaid`). */
+  isNeverPaid(organizationId: string): Promise<boolean> {
+    return readIsNeverPaid(this.prisma, organizationId);
   }
 }

@@ -1,4 +1,5 @@
 import { AdminAnnouncementsModule } from '@api/endpoints/admin/announcements/announcements.module';
+import { AdminBrokenVideosModule } from '@api/endpoints/admin/broken-videos/broken-videos.module';
 import { AdminCommunityModule } from '@api/endpoints/admin/community/community.module';
 import { AdminCreditHoldsModule } from '@api/endpoints/admin/credit-holds/credit-holds.module';
 import { AdminCustomerInstancesModule } from '@api/endpoints/admin/customer-instances/admin-customer-instances.module';
@@ -30,6 +31,7 @@ import { Module } from '@nestjs/common';
 
 @Module({
   imports: [
+    AdminBrokenVideosModule,
     AdminCreditHoldsModule,
     AdminCustomerInstancesModule,
     AdminEconomicsModule,

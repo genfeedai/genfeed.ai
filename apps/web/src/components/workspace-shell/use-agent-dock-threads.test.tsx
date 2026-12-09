@@ -253,7 +253,7 @@ describe('useAgentDockThreads history and lifecycle', () => {
 
       await waitFor(() =>
         expect(result.current.threads.map((thread) => thread.title)).toEqual([
-          'Master',
+          'Orchestrator',
           'Spring launch plan',
         ]),
       );

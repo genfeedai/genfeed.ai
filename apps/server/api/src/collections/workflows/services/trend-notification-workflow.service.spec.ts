@@ -18,7 +18,16 @@ describe('TrendNotificationWorkflowService atomic actions', () => {
           { platform: 'tiktok', title: 'Signal', viralScore: 90 },
         ]),
     };
-    const cache = { acquireLock: vi.fn().mockResolvedValue(true) };
+    const stored = new Map<string, unknown>();
+    const cache = {
+      acquireLock: vi.fn().mockResolvedValue(true),
+      generateKey: vi.fn((...parts: string[]) => parts.join(':')),
+      get: vi.fn((key: string) => Promise.resolve(stored.get(key) ?? null)),
+      set: vi.fn((key: string, value: unknown) => {
+        stored.set(key, value);
+        return Promise.resolve();
+      }),
+    };
     const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
     return {
       cache,
@@ -76,6 +85,86 @@ describe('TrendNotificationWorkflowService atomic actions', () => {
     expect(cache.acquireLock).toHaveBeenCalledWith('marker-1', 100);
     expect(result.status).toBe('rendered');
   });
+  it('sends a trend once, not again on the days between two refreshes', async () => {
+    const { cache, service } = buildService();
+    const input = {
+      hashtags: { trends: [] },
+      sounds: { trends: [] },
+      state: {
+        cadence: 'daily',
+        markerKey: 'marker-1',
+        markerTtlSeconds: 100,
+        minViralScore: 70,
+        organizationId: 'org-1',
+        status: 'prepared',
+      },
+      videos: {
+        trends: [
+          {
+            platform: 'tiktok',
+            topic: 'Signal',
+            type: 'video',
+            viralScore: 90,
+          },
+        ],
+      },
+    };
+
+    const first = await service.renderTrendSummaryNotifications(input);
+    expect(first.status).toBe('rendered');
+
+    const second = await service.renderTrendSummaryNotifications(input);
+    expect(second).toMatchObject({
+      reason: 'no_new_trends',
+      status: 'skipped',
+    });
+    expect(cache.acquireLock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the items a refresh added and leaves out the ones already sent', async () => {
+    const { service } = buildService();
+    const state = {
+      cadence: 'daily',
+      markerKey: 'marker-1',
+      markerTtlSeconds: 100,
+      minViralScore: 70,
+      organizationId: 'org-1',
+      status: 'prepared',
+    };
+    const old = {
+      platform: 'tiktok',
+      topic: 'Signal',
+      type: 'video',
+      viralScore: 90,
+    };
+    await service.renderTrendSummaryNotifications({
+      hashtags: { trends: [] },
+      sounds: { trends: [] },
+      state,
+      videos: { trends: [old] },
+    });
+
+    const next = await service.renderTrendSummaryNotifications({
+      hashtags: { trends: [] },
+      sounds: { trends: [] },
+      state,
+      videos: {
+        trends: [
+          old,
+          {
+            platform: 'tiktok',
+            topic: 'Fresh clip',
+            type: 'video',
+            viralScore: 95,
+          },
+        ],
+      },
+    });
+
+    expect(next.status).toBe('rendered');
+    expect(readTrends(next).map((item) => item.topic)).toEqual(['Fresh clip']);
+  });
+
   /**
    * The ingest stores `viewCount` / `videoUrl`; the digest used to read
    * `views` / `url` and rendered nameless, countless, linkless rows. The

@@ -7,7 +7,6 @@
     "apps/server/api/src/collections/elements/styles/dto/create-style.dto.ts": 1,
     "apps/server/api/src/collections/models/services/crun-model-contract.util.ts": 1,
     "apps/server/api/src/collections/models/utils/fal-kling-v3-offer.util.ts": 4,
-    "apps/server/api/src/collections/models/utils/kie-seedance-fast-offer.util.ts": 1,
     "apps/server/api/src/collections/outliers/services/breakout-acceptance.execution.fixture.ts": 1,
     "apps/server/api/src/collections/trends/services/modules/trend-fetch.service.ts": 1,
     "apps/server/api/src/collections/videos/services/providers/fal-video-generation-provider.adapter.ts": 3,

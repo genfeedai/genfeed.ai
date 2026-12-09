@@ -175,4 +175,40 @@ describe('compileRemainingImageGenerationBrief', () => {
     expect(result.dispatch).not.toHaveProperty('seed');
     expect(result.dispatch.quality).toBe('high');
   });
+
+  describe('reference image sent to a model with no reference field', () => {
+    function briefWithReference(fidelityMode: 'guided' | 'off' | 'strict') {
+      return imageGenerationBriefSchema.parse({
+        constraints: [],
+        fidelityMode,
+        intent: { objective: 'a painting of a flag' },
+        mediaKind: 'image',
+        output: { aspectRatio: '1:1' },
+        references: [{ assetId: 'asset-1', role: 'subject' }],
+        version: 1,
+      });
+    }
+
+    const compile = (fidelityMode: 'guided' | 'off' | 'strict') =>
+      compileRemainingImageGenerationBrief({
+        brief: briefWithReference(fidelityMode),
+        family: familyFor(MODEL_KEYS.FAL_SEEDREAM_5_5),
+        modelKey: MODEL_KEYS.FAL_SEEDREAM_5_5,
+      });
+
+    it.each(['off', 'guided'] as const)(
+      'reports the dropped reference in %s mode instead of silently ignoring it',
+      (fidelityMode) => {
+        const result = compile(fidelityMode);
+
+        expect(result.evidence.omittedSignals).toContainEqual(
+          expect.objectContaining({ field: 'references' }),
+        );
+      },
+    );
+
+    it('rejects in strict mode', () => {
+      expect(() => compile('strict')).toThrow(/references/);
+    });
+  });
 });

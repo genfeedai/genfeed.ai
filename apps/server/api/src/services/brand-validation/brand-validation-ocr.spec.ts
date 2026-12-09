@@ -13,6 +13,7 @@ import {
   hashBrandedGenerationTextV1,
   hashBrandIdentitySnapshotV1,
 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import { brandArtifactValidationReportV1Schema } from '@genfeedai/contracts/api-types/contracts';
 import type {
   BrandArtifactValidationInputV1,
@@ -21,7 +22,7 @@ import type {
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
-const service = new BrandValidationService();
+const service = new BrandValidationService(fakeFilesClient);
 const hasVideoDecoder = await isBrandVideoDecoderAvailable();
 const identity = { id: 'replicate', model: 'acme/ocr', version: 'v-abc' };
 

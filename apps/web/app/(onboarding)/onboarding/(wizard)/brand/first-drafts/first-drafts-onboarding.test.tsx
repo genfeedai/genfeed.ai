@@ -41,11 +41,9 @@ const mocks = vi.hoisted(() => ({
   connectOptions: vi.fn(),
   search: new URLSearchParams(),
   steps: ['brand'] as string[],
-  agentStatus: {
-    connections: [] as Array<{ clientName: string | null }>,
-    status: 'unconfigured' as 'configured' | 'error' | 'unconfigured',
-  },
-  creditBalance: 100 as number | null,
+  isNeverPaid: false,
+  isMac: false,
+  openCheckout: vi.fn(),
 }));
 
 vi.mock('@contexts/onboarding/onboarding-context', () => ({
@@ -61,20 +59,91 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     organizationId: 'org-1',
   }),
 }));
-vi.mock('@app/(protected)/home/use-connect-genfeed-status', () => ({
-  useConnectGenfeedStatus: () => mocks.agentStatus,
+vi.mock('@/hooks/ui/use-is-mac-browser/use-is-mac-browser', () => ({
+  useIsMacBrowser: () => mocks.isMac,
 }));
-vi.mock('./use-onboarding-credit-balance', () => ({
-  useOnboardingCreditBalance: () => ({
-    balance: mocks.creditBalance,
-    isLoading: false,
+vi.mock('@/hooks/ui/use-is-desktop-client/use-is-desktop-client', () => ({
+  useIsDesktopClient: () => false,
+}));
+vi.mock(
+  '@/hooks/data/subscription/use-start-checkout/use-start-checkout',
+  () => ({ useStartCheckout: () => mocks.openCheckout }),
+);
+vi.mock('@genfeedai/pricing', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@genfeedai/pricing')>();
+  return {
+    ...actual,
+    getPlanByTier: (tier: Parameters<typeof actual.getPlanByTier>[0]) => ({
+      ...actual.getPlanByTier(tier),
+      stripePriceId: `price_${tier}`,
+    }),
+  };
+});
+vi.mock('@services/core/environment.service', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@services/core/environment.service')>();
+  return {
+    EnvironmentService: new Proxy(actual.EnvironmentService, {
+      get: (target, key) =>
+        key === 'plans'
+          ? { payg: 'price_payg' }
+          : key === 'apps'
+            ? { website: 'https://genfeed.ai' }
+            : Reflect.get(target, key),
+    }),
+  };
+});
+vi.mock(
+  '@hooks/auth/use-oauth-connect-platforms/use-oauth-connect-platforms',
+  () => ({
+    useOAuthConnectPlatforms: () => [
+      {
+        category: 'social',
+        isConnectAvailable: true,
+        label: 'Instagram',
+        platform: 'instagram',
+      },
+      {
+        category: 'publishing',
+        connectMethod: 'api_key',
+        isConnectAvailable: true,
+        label: 'Ghost',
+        platform: 'ghost',
+      },
+    ],
   }),
-}));
-vi.mock('@hooks/navigation/use-org-url/use-org-url', () => ({
-  useOrgUrl: () => ({
-    orgHref: (path: string) => `/acme/~${path}`,
+);
+vi.mock(
+  '@/features/brands/components/integrations/ConnectAccountModal',
+  () => ({
+    default: ({
+      onConnect,
+      open,
+      platformGroups,
+    }: {
+      onConnect: (item: { platform: string }) => void;
+      open: boolean;
+      platformGroups: Array<{
+        platforms: Array<{ label: string; platform: string }>;
+      }>;
+    }) =>
+      open ? (
+        <div role="dialog">
+          {platformGroups
+            .flatMap((group) => group.platforms)
+            .map((item) => (
+              <button
+                key={item.platform}
+                onClick={() => onConnect(item)}
+                type="button"
+              >
+                {item.label}
+              </button>
+            ))}
+        </div>
+      ) : null,
   }),
-}));
+);
 vi.mock('@contexts/user/user-context/user-context', () => ({
   useCurrentUser: () => ({
     currentUser: {
@@ -88,6 +157,29 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({ getToken: vi.fn() }),
 }));
+vi.mock('@hooks/auth/use-authed-query/use-authed-query', async () => {
+  const { useEffect, useState } = await import('react');
+  return {
+    useAuthedQuery: <TService, TData>({
+      queryFn,
+      service,
+    }: {
+      queryFn: (service: TService, signal: AbortSignal) => Promise<TData>;
+      service: (token: string) => TService;
+    }) => {
+      const [data, setData] = useState<TData | undefined>(undefined);
+      useEffect(() => {
+        const controller = new AbortController();
+        queryFn(service('token'), controller.signal).then(
+          (value) => setData(value),
+          () => undefined,
+        );
+        return () => controller.abort();
+      }, []);
+      return { data };
+    },
+  };
+});
 vi.mock('@helpers/auth/auth.helper', () => ({
   resolveAuthToken: () => Promise.resolve('token'),
 }));
@@ -143,6 +235,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => mocks.search,
 }));
 vi.mock('../../_expert/use-complete-onboarding.hook', () => ({
+  readIsNeverPaid: () => Promise.resolve(mocks.isNeverPaid),
   useCompleteOnboarding: () => mocks.completeOnboarding,
 }));
 vi.mock('@hooks/ui/use-theme-logo/use-theme-logo', () => ({
@@ -221,21 +314,13 @@ async function startFromLink(link = 'acme.co') {
     name: 'Website or social profile',
   });
   fireEvent.change(input, { target: { value: link } });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit brand link' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Build my campaign' }));
 }
 
 async function goToChannels() {
   await screen.findByText('twitter draft text');
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await screen.findByRole('radio', { name: /Claude/ });
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByTestId('connect-card-instagram');
-}
-
-async function goToPrompt() {
-  await goToChannels();
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  await screen.findByRole('heading', { name: 'Now go to your agent' });
 }
 
 function savedRun() {
@@ -263,8 +348,9 @@ describe('FirstDraftsOnboarding', () => {
     mocks.email = 'owner@gmail.com';
     mocks.steps = ['brand'];
     mocks.search = new URLSearchParams();
-    mocks.agentStatus = { connections: [], status: 'unconfigured' };
-    mocks.creditBalance = 100;
+    mocks.isNeverPaid = false;
+    mocks.isMac = false;
+    mocks.openCheckout.mockResolvedValue(undefined);
     mocks.completeOnboarding.mockResolvedValue(undefined);
     mocks.handleStepComplete.mockResolvedValue(undefined);
     mocks.scanBrand.mockResolvedValue(SCANNED);
@@ -307,25 +393,24 @@ describe('FirstDraftsOnboarding', () => {
     );
   });
 
-  it('offers an optional account connection on the brand step without blocking the scan', async () => {
+  it('opens the Connect account dialog from the brand step without blocking the scan', async () => {
     render(<FirstDraftsOnboarding />);
     await screen.findByRole('textbox');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Connect your accounts' }),
+    );
+    const dialog = await screen.findByRole('dialog');
     expect(
-      screen.getByRole('heading', { name: 'Connect your accounts (optional)' }),
+      within(dialog).getByRole('button', { name: 'Instagram' }),
     ).toBeInTheDocument();
-    await screen.findByTestId('connect-card-instagram');
-    for (const platform of ['tiktok', 'twitter', 'linkedin'])
-      expect(
-        screen.getByTestId(`connect-card-${platform}`),
-      ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /youtube/i }),
+      within(dialog).queryByRole('button', { name: 'Ghost' }),
     ).not.toBeInTheDocument();
     expect(mocks.connectOptions).toHaveBeenCalledWith({
       brandId: 'brand-1',
       returnTo: '/onboarding/brand',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Instagram' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Instagram' }));
     await waitFor(() =>
       expect(mocks.connectPlatform).toHaveBeenCalledWith('instagram'),
     );
@@ -333,31 +418,26 @@ describe('FirstDraftsOnboarding', () => {
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
   });
 
-  it('shows an account connected before the scan as connected', async () => {
+  it('counts the accounts connected before the scan', async () => {
     mocks.listReadiness.mockResolvedValue([
       { providerKey: 'twitter', credentialId: 'cred-1', canSchedule: true },
     ]);
     render(<FirstDraftsOnboarding />);
+    expect(await screen.findByText(/1 account connected\./)).toBeVisible();
     expect(
-      await screen.findByRole('button', { name: 'X connected' }),
-    ).toBeDisabled();
+      screen.getByRole('button', { name: 'Connect another account' }),
+    ).toBeInTheDocument();
   });
 
   it('navigates through saved steps while completed generation stays disabled', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     render(<FirstDraftsOnboarding />);
     await screen.findByText('twitter draft text');
-    const back = screen.getByRole('button', { name: 'Back' });
-    expect(back.textContent).toBe('');
     fireEvent.click(
       screen.getByRole('button', { name: 'Connect your channels' }),
     );
     expect(
       await screen.findByRole('button', { name: 'Connect Instagram' }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Agent' }));
-    expect(
-      await screen.findByRole('radio', { name: /Claude/ }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'See your output' }));
     expect(screen.getByText('twitter draft text')).toBeInTheDocument();
@@ -389,12 +469,14 @@ describe('FirstDraftsOnboarding', () => {
   });
 
   it('disables future steps before any run exists', async () => {
+    mocks.isNeverPaid = true;
+    mocks.isMac = true;
     render(<FirstDraftsOnboarding />);
     await screen.findByRole('textbox');
     for (const name of [
-      'Connect Agent',
+      'Activate your workspace',
       'Connect your channels',
-      'Go to your agent',
+      'Get the desktop app',
     ])
       expect(screen.getByRole('button', { name })).toBeDisabled();
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
@@ -473,18 +555,62 @@ describe('FirstDraftsOnboarding', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps a post the member would publish as pressed', async () => {
+    mocks.readDrafts.mockResolvedValue(savedRun());
+    render(<FirstDraftsOnboarding />);
+    await screen.findByText('twitter draft text');
+    const card = screen.getByTestId('onboarding-draft-twitter');
+    fireEvent.click(
+      within(card).getByRole('button', { name: "I'd post this" }),
+    );
+    await waitFor(() =>
+      expect(mocks.rateFeedback).toHaveBeenCalledWith(
+        'brand-1',
+        'receipt-twitter',
+        { rating: 'up', reasons: [] },
+      ),
+    );
+    expect(within(card).getByRole('button', { name: 'Kept' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('shows the hashtags of an Instagram post as its first comment', async () => {
+    const run = savedRun();
+    run.result = {
+      ...run.result,
+      drafts: run.result.drafts.map((draft) =>
+        draft.platform === 'instagram'
+          ? { ...draft, firstComment: '#coffee #roastery' }
+          : draft,
+      ),
+    };
+    mocks.readDrafts.mockResolvedValue(run);
+    render(<FirstDraftsOnboarding />);
+    const card = await screen.findByTestId('onboarding-draft-instagram');
+    expect(within(card).getByTestId('preview-first-comment')).toHaveTextContent(
+      '#coffee #roastery',
+    );
+    expect(
+      within(screen.getByTestId('onboarding-draft-twitter')).queryByTestId(
+        'preview-first-comment',
+      ),
+    ).not.toBeInTheDocument();
+  });
+
   it('Back and forward reuse the same pieces of content', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     render(<FirstDraftsOnboarding />);
     await screen.findByText('twitter draft text');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('textbox');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Build my campaign' }));
     await screen.findByText('twitter draft text');
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
   });
 
-  it('connects through logo cards and Back returns to the agent step without scheduling', async () => {
+  it('connects through logo cards and Back returns to the drafts without scheduling', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     render(<FirstDraftsOnboarding />);
     await goToChannels();
@@ -497,23 +623,23 @@ describe('FirstDraftsOnboarding', () => {
       expect(mocks.connectPlatform).toHaveBeenCalledWith('tiktok'),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(
-      await screen.findByRole('radio', { name: /Claude/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('twitter draft text')).toBeInTheDocument();
     expect(mocks.scheduleTarget).not.toHaveBeenCalled();
     expect(mocks.patchPost).not.toHaveBeenCalled();
   });
 
-  it('finishes from the last step onto the drafts they just reviewed', async () => {
+  it('finishes from the channels outside a Mac onto the drafts they just reviewed', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     render(<FirstDraftsOnboarding />);
     await goToChannels();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByRole('heading', { name: 'Now go to your agent' });
+    expect(
+      screen.queryByRole('button', { name: 'Get the desktop app' }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     await waitFor(() =>
       expect(mocks.completeOnboarding).toHaveBeenCalledWith({
         isLandingOnDrafts: true,
+        isPlanChoiceSeen: false,
       }),
     );
   });
@@ -530,123 +656,120 @@ describe('FirstDraftsOnboarding', () => {
     ).toBeDisabled();
   });
 
-  it('shows the setup command for the chosen agent and waits for it to connect', async () => {
+  it('offers an organization that never paid the $5 start after its drafts', async () => {
+    mocks.isNeverPaid = true;
     mocks.readDrafts.mockResolvedValue(savedRun());
     render(<FirstDraftsOnboarding />);
     await screen.findByText('twitter draft text');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(
-      await screen.findByText(/claude mcp add --transport http genfeed/),
+      await screen.findByRole('heading', { name: 'Activate your workspace' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText('Waiting for Claude to connect'),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: /Codex/ }));
-    expect(
-      screen.getByText(/codex mcp add genfeed --url /),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Waiting for Codex to connect')).toBeVisible();
-  });
-
-  it('confirms the agent once it has made its first request', async () => {
-    mocks.readDrafts.mockResolvedValue(savedRun());
-    mocks.agentStatus = {
-      connections: [{ clientName: 'Claude Code' }],
-      status: 'configured',
-    };
-    render(<FirstDraftsOnboarding />);
-    await screen.findByText('twitter draft text');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByText('Claude Code is connected')).toBeVisible();
-    expect(screen.queryByText(/Waiting for/)).not.toBeInTheDocument();
-  });
-
-  it('lets the member skip the agent and the channels and still finish', async () => {
-    mocks.readDrafts.mockResolvedValue(savedRun());
-    render(<FirstDraftsOnboarding />);
-    await screen.findByText('twitter draft text');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByRole('radio', { name: /Claude/ });
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    await screen.findByRole('button', { name: 'Connect Instagram' });
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    await screen.findByRole('heading', { name: 'Now go to your agent' });
-    expect(
-      screen.queryByRole('button', { name: 'Skip' }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
-    await waitFor(() => expect(mocks.completeOnboarding).toHaveBeenCalled());
-  });
-
-  it('gives Claude Code a first prompt that names the brand and asks for an image with each post', async () => {
-    mocks.readDrafts.mockResolvedValue(savedRun());
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText },
-    });
-    render(<FirstDraftsOnboarding />);
-    await goToPrompt();
-    const prompt =
-      'Look at my Genfeed brand and this week’s trends. Draft three posts for Your brand, generate an image for each, and save them for my review. Do not publish them.';
-    expect(screen.getByText(prompt)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Copy first prompt' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(prompt));
-    expect(await screen.findByRole('button', { name: 'Copied' })).toBeVisible();
-  });
-
-  it('asks Codex for an image with each post and shows the credit balance', async () => {
-    mocks.readDrafts.mockResolvedValue(savedRun());
-    mocks.creditBalance = 100;
-    render(<FirstDraftsOnboarding />);
-    await screen.findByText('twitter draft text');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(await screen.findByRole('radio', { name: /Codex/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    await screen.findByRole('button', { name: 'Connect Instagram' });
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    expect(
-      await screen.findByText(/generate an image for each/),
-    ).toBeInTheDocument();
-    expect(screen.getByText('100 credits')).toBeInTheDocument();
-    expect(screen.queryByText('Add credits')).not.toBeInTheDocument();
-  });
-
-  it('shows an empty balance with a way to add credits', async () => {
-    mocks.readDrafts.mockResolvedValue(savedRun());
-    mocks.creditBalance = 0;
-    render(<FirstDraftsOnboarding />);
-    await goToPrompt();
-    expect(screen.getByText('0 credits')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add credits' })).toHaveAttribute(
-      'href',
-      '/acme/~/settings/credits',
+    expect(screen.getByRole('radio', { name: /Start with \$5/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Pro/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pay $5' }));
+    await waitFor(() =>
+      expect(mocks.openCheckout).toHaveBeenCalledWith({
+        cancelUrl: `${window.location.origin}/onboarding/brand?step=activate&checkout=cancelled`,
+        offer: 'onboarding-starter',
+        quantity: 500,
+        stripePriceId: 'price_payg',
+        successUrl: `${window.location.origin}/onboarding/brand?step=activate&checkout=success`,
+      }),
     );
   });
 
-  it('says so when the balance cannot be read', async () => {
+  it('lets an unpaid member skip the payment and land in the workspace', async () => {
+    mocks.isNeverPaid = true;
     mocks.readDrafts.mockResolvedValue(savedRun());
-    mocks.creditBalance = null;
     render(<FirstDraftsOnboarding />);
-    await goToPrompt();
+    await screen.findByText('twitter draft text');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Activate your workspace' });
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    await screen.findByRole('button', { name: 'Connect Instagram' });
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await waitFor(() =>
+      expect(mocks.completeOnboarding).toHaveBeenCalledWith({
+        isLandingOnDrafts: true,
+        isPlanChoiceSeen: true,
+      }),
+    );
+    expect(mocks.openCheckout).not.toHaveBeenCalled();
+  });
+
+  it('confirms the payment when checkout returns', async () => {
+    mocks.search = new URLSearchParams('step=activate&checkout=success');
+    mocks.readDrafts.mockResolvedValue(savedRun());
+    render(<FirstDraftsOnboarding />);
+    expect(await screen.findByText('Payment received')).toBeVisible();
     expect(
-      screen.getByText('Your balance isn’t available right now.'),
+      screen.getByRole('button', { name: 'Activate your workspace' }),
+    ).toHaveAttribute('aria-current', 'step');
+    expect(
+      screen.queryByRole('button', { name: /^Pay / }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      await screen.findByRole('button', { name: 'Connect Instagram' }),
     ).toBeInTheDocument();
+  });
+
+  it('says a cancelled checkout charged nothing', async () => {
+    mocks.isNeverPaid = true;
+    mocks.search = new URLSearchParams('step=activate&checkout=cancelled');
+    mocks.readDrafts.mockResolvedValue(savedRun());
+    render(<FirstDraftsOnboarding />);
+    expect(
+      await screen.findByText('Checkout was cancelled. Nothing was charged.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Pay $5' })).toBeEnabled();
+  });
+
+  it('ends on a Mac with the desktop app and its Agent screen', async () => {
+    mocks.isMac = true;
+    mocks.readDrafts.mockResolvedValue(savedRun());
+    render(<FirstDraftsOnboarding />);
+    await goToChannels();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Get the desktop app' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Download for Mac' }),
+    ).toHaveAttribute('href', 'https://genfeed.ai/download/mac');
+    expect(
+      screen.getByRole('img', { name: /Genfeed Desktop on the Agent screen/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await waitFor(() => expect(mocks.completeOnboarding).toHaveBeenCalled());
   });
 
   it('resumes the step a member left from', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     sessionStorage.setItem(
       'genfeed.onboarding.view.["user-1","org-1","brand-1"]',
-      JSON.stringify({ phase: 'agent', url: 'acme.co' }),
+      JSON.stringify({ phase: 'channels', url: 'acme.co' }),
     );
     render(<FirstDraftsOnboarding />);
     expect(
-      await screen.findByRole('radio', { name: /Claude/ }),
+      await screen.findByTestId('connect-card-instagram'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Connect Agent' }),
+      screen.getByRole('button', { name: 'Connect your channels' }),
     ).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('falls back to the channels when the saved step is not offered', async () => {
+    mocks.readDrafts.mockResolvedValue(savedRun());
+    sessionStorage.setItem(
+      'genfeed.onboarding.view.["user-1","org-1","brand-1"]',
+      JSON.stringify({ phase: 'desktop', url: 'acme.co' }),
+    );
+    render(<FirstDraftsOnboarding />);
+    expect(
+      await screen.findByTestId('connect-card-instagram'),
+    ).toBeInTheDocument();
   });
 
   it('requires a skip confirmation and lets the user keep reviewing', async () => {
@@ -745,7 +868,7 @@ describe('FirstDraftsOnboarding', () => {
     render(<FirstDraftsOnboarding />);
     await screen.findByTestId('connect-card-instagram');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findByRole('radio', { name: /Claude/ });
+    await screen.findByText('twitter draft text');
     expect(mocks.replace).toHaveBeenCalledWith('/onboarding/brand');
   });
 

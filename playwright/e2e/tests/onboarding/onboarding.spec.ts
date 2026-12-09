@@ -13,7 +13,7 @@ test.describe('Output-first onboarding', () => {
       page.getByRole('textbox', { name: 'Website or social profile' }),
     ).toBeVisible();
     expect(draftRequests).toHaveLength(0);
-    await page.getByRole('button', { name: 'Submit brand link' }).click();
+    await page.getByRole('button', { name: 'Build my campaign' }).click();
     for (const platform of ['twitter', 'instagram', 'tiktok', 'linkedin'])
       await expect(page.getByText(`Round 1 ${platform} draft`)).toBeVisible();
     await expect(page.getByTestId('preview-account-header')).toHaveCount(4);
@@ -25,28 +25,11 @@ test.describe('Output-first onboarding', () => {
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     expect(draftRequests).toHaveLength(1);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Connect Agent' }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('claude mcp add --transport http genfeed', {
-        exact: false,
-      }),
-    ).toBeVisible();
-    await expect(page.getByText('Waiting for Claude to connect')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Connect Agent' }),
-    ).toHaveAttribute('aria-current', 'step');
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     for (const platform of ['instagram', 'tiktok', 'twitter', 'linkedin'])
       await expect(page.getByTestId(`connect-card-${platform}`)).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Connect your channels' }),
     ).toHaveAttribute('aria-current', 'step');
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Connect Agent' }),
-    ).toBeVisible();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await expect(
@@ -55,17 +38,14 @@ test.describe('Output-first onboarding', () => {
     expect(draftRequests).toHaveLength(1);
   });
 
-  test('offers an optional account connection before the scan', async ({
+  test('opens the Connect account dialog before the scan', async ({
     onboardingPage: page,
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await expect(
-      page.getByRole('heading', { name: 'Connect your accounts (optional)' }),
-    ).toBeVisible();
-    for (const platform of ['twitter', 'instagram', 'tiktok', 'linkedin'])
-      await expect(page.getByTestId(`connect-card-${platform}`)).toBeVisible();
-    await expect(page.getByTestId('connect-card-youtube')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Connect your accounts' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
     await page.route('https://mock-oauth.example.com/**', (route) =>
       route.fulfill({ body: '<html></html>', contentType: 'text/html' }),
     );
@@ -74,54 +54,22 @@ test.describe('Output-first onboarding', () => {
         request.method() === 'POST' &&
         request.url().includes('/services/twitter/connect'),
     );
-    await page.getByRole('button', { name: 'Connect X' }).click();
+    await dialog.getByRole('button', { name: /^X\b/ }).click();
     expect((await connectRequest).postDataJSON()).toMatchObject({
       brandId: expect.any(String),
     });
     expect(draftRequests).toHaveLength(0);
   });
 
-  test('ends on a copyable first prompt and finishes onto the reviewed drafts', async ({
+  test('finishes from the channels onto the reviewed drafts', async ({
     onboardingPage: page,
   }) => {
     await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await page.getByRole('button', { name: 'Submit brand link' }).click();
+    await page.getByRole('button', { name: 'Build my campaign' }).click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByTestId('connect-card-twitter')).toBeVisible();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Now go to your agent' }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('Draft three posts for', { exact: false }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Copy first prompt' }),
-    ).toBeVisible();
-    await expect(page.getByText('Your credits')).toBeVisible();
-    await page.getByRole('button', { name: 'Finish', exact: true }).click();
-    await expect(page).toHaveURL(
-      /\/test-org\/brand-1\/publishing\/posts\?status=draft$/,
-    );
-  });
-
-  test('lets the agent and channel steps be skipped and finished later', async ({
-    onboardingPage: page,
-  }) => {
-    await setupOnboardingFirstDraftsMocks(page);
-    await page.reload();
-    await page.getByRole('button', { name: 'Submit brand link' }).click();
-    await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByRole('button', { exact: true, name: 'Skip' }).click();
-    await expect(page.getByTestId('connect-card-twitter')).toBeVisible();
-    await page.getByRole('button', { exact: true, name: 'Skip' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Now go to your agent' }),
-    ).toBeVisible();
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(page).toHaveURL(
       /\/test-org\/brand-1\/publishing\/posts\?status=draft$/,
@@ -133,16 +81,15 @@ test.describe('Output-first onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await page.getByRole('button', { name: 'Submit brand link' }).click();
+    await page.getByRole('button', { name: 'Build my campaign' }).click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Connect Agent' }),
-    ).toBeVisible();
+    await expect(page.getByTestId('connect-card-twitter')).toBeVisible();
     await page.reload();
+    await expect(page.getByTestId('connect-card-twitter')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Connect Agent' }),
-    ).toBeVisible();
+      page.getByRole('button', { name: 'Connect your channels' }),
+    ).toHaveAttribute('aria-current', 'step');
     expect(draftRequests).toHaveLength(1);
   });
 
@@ -151,7 +98,7 @@ test.describe('Output-first onboarding', () => {
   }) => {
     await setupOnboardingFirstDraftsMocks(page, { isScanFailing: true });
     await page.getByRole('textbox').fill('https://instagram.com/brand');
-    await page.getByRole('button', { name: 'Submit brand link' }).click();
+    await page.getByRole('button', { name: 'Build my campaign' }).click();
     await expect(
       page.getByText("We couldn't read that link", { exact: false }),
     ).toBeVisible();
@@ -186,7 +133,7 @@ test.describe('Output-first onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.getByRole('textbox').fill('na');
-    await page.getByRole('button', { name: 'Submit brand link' }).click();
+    await page.getByRole('button', { name: 'Build my campaign' }).click();
     await expect(
       page.getByText('doesn’t look like a web address', { exact: false }),
     ).toBeVisible();

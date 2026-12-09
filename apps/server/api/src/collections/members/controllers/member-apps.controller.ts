@@ -3,6 +3,7 @@ import { MembersService } from '@api/collections/members/services/members.servic
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -34,6 +35,7 @@ import {
  * access, which every new piece of work checks on its own. Personal data is
  * never selected by query, so there is no tenant override here.
  */
+@AnyMemberWrite()
 @AutoSwagger()
 @Controller('members/me/apps')
 @UseGuards(RolesGuard)

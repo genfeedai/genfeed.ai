@@ -1,4 +1,7 @@
-import { TREND_REFRESH_WINDOW_MS } from '@api/collections/trends/services/modules/trend-refresh-health.service';
+import {
+  isTrendRefreshDay,
+  TREND_REFRESH_WINDOW_MS,
+} from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import {
   buildScopedTrendsRefreshWorkflowDefinition,
@@ -66,8 +69,16 @@ export class CronTrendsService implements OnModuleInit {
     );
   }
 
+  /**
+   * The platform schedule fires at 00:15 UTC every day; the refresh and its
+   * health check run only on every third UTC day (#11564), counted from the
+   * Unix epoch, so the gap is exactly 3 days across month and year ends. On
+   * the other days nothing is queued and no window closes, so no incident is
+   * raised for a day without a scheduled run.
+   */
   async refreshGlobalTrends(now = new Date()): Promise<void> {
     if (!this.configService.isDevSchedulersEnabled) return;
+    if (!isTrendRefreshDay(now)) return;
     try {
       await this.ingestionHealth.checkMissedWindows(now);
     } catch (error: unknown) {

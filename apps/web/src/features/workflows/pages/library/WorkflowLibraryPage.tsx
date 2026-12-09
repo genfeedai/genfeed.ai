@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
 import CollectionView from '@ui/collection/CollectionView';
@@ -11,7 +12,6 @@ import Container from '@ui/layout/container/Container';
 import SelectionToolbar from '@ui/lists/selection-toolbar/SelectionToolbar';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Button } from '@ui/primitives/button';
-import Spinner from '@ui/primitives/spinner';
 import {
   CalendarClock,
   Copy,
@@ -214,11 +214,17 @@ export default function WorkflowLibraryPage() {
         value={searchInput}
       />
     ),
+    refresh: (
+      <ButtonRefresh
+        isRefreshing={isLoading}
+        onClick={() => {
+          highlights.reload();
+          void loadWorkflows();
+        }}
+      />
+    ),
     right: (
       <div className="flex items-center gap-2">
-        {isLoading && workflows.length > 0 ? (
-          <Spinner className="size-4 shrink-0 text-foreground/60" />
-        ) : null}
         {isEmpty ? null : (
           <Button
             asChild

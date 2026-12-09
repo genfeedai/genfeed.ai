@@ -17,6 +17,7 @@ import type {
 } from '@genfeedai/props/ui/display/table.props';
 import { SkeletonTable } from '@ui/display/skeleton/skeleton';
 import { TableBodyRow } from '@ui/display/table/TableBodyRow';
+import { usePinnedHeader } from '@ui/display/table/use-pinned-header';
 import {
   isInteractiveTableTarget,
   useTableDragScroll,
@@ -282,7 +283,7 @@ export default function AppTable<T>({
   activeRowId,
   renderExpandedRow,
   hideHeader = false,
-  isHeaderPinned = false,
+  isHeaderPinned,
   getGroupHeading,
   sortKey,
   sortDirection = 'asc',
@@ -294,7 +295,8 @@ export default function AppTable<T>({
   const hasRowActions = actions.length > 0 || renderRowActions !== undefined;
   const scrollRegionLabel =
     scrollAriaLabel?.trim() || ariaLabel?.trim() || label?.trim();
-  const hasPinnedHeader = isHeaderPinned && !enableDragScroll;
+  const frameRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
   const dragScrollHandlers = useTableDragScroll(enableDragScroll);
 
   // A reload (sort, filter, page) keeps the rows on screen until the new ones
@@ -306,6 +308,16 @@ export default function AppTable<T>({
   }
   const items = settledItemsRef.current;
   const isRefreshing = isLoading && items.length > 0;
+
+  const hasPinnedHeader = usePinnedHeader({
+    frameRef,
+    hasHeader: !hideHeader,
+    isCompact,
+    isDragScroll: enableDragScroll,
+    isHeaderPinned,
+    rowCount: items.length,
+    tableRef,
+  });
 
   // Every row link prefetches on visibility, so a long list would queue a
   // request per row ahead of the shell's own destinations. Past the threshold
@@ -524,6 +536,7 @@ export default function AppTable<T>({
           />
         ) : null}
         <div
+          ref={frameRef}
           {...(enableDragScroll
             ? {
                 'aria-label': scrollRegionLabel,
@@ -542,6 +555,7 @@ export default function AppTable<T>({
           {...dragScrollHandlers}
         >
           <table
+            ref={tableRef}
             aria-busy={isRefreshing || undefined}
             aria-label={ariaLabel}
             aria-labelledby={!ariaLabel && label ? headingId : undefined}

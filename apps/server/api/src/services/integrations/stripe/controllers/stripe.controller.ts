@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { CreateCheckoutSessionDto } from '@api/collections/subscriptions/dto/create-subscription.dto';
 import { UsersService } from '@api/collections/users/services/users.service';
@@ -30,11 +31,13 @@ import {
   RateLimit,
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, BillingAccountMemberRole } from '@genfeedai/contracts';
 import {
   type ISubscriptionsService,
   SUBSCRIPTIONS_SERVICE,
 } from '@genfeedai/contracts/interfaces/billing';
+import { ONBOARDING_STARTER_OFFER } from '@genfeedai/pricing';
 import { StripeUrlSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -84,6 +87,7 @@ export class StripeController {
     private readonly billingAccountService: OrganizationBillingAccountService,
     private readonly billingAccountsService: BillingAccountsService,
     private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
   ) {}
 
   /**
@@ -101,6 +105,22 @@ export class StripeController {
       subscription,
     );
     return account.stripeCustomerId;
+  }
+
+  /**
+   * The $5 start is a first-payment offer: an organization that already paid,
+   * or one where billing does not apply, buys credits at the normal rate.
+   */
+  private async refuseStarter(
+    offer: CreateCheckoutSessionDto['offer'],
+    organizationId: string,
+  ): Promise<ReturnType<typeof returnBadRequest> | null> {
+    if (offer !== ONBOARDING_STARTER_OFFER) return null;
+    if (await readIsNeverPaid(this.prisma, organizationId)) return null;
+    return returnBadRequest({
+      message: 'The $5 start is only available for a first payment.',
+      success: false,
+    });
   }
 
   @RateLimit(RateLimitPresets.checkout)
@@ -126,8 +146,10 @@ export class StripeController {
     }
 
     try {
-      const { stripePriceId, quantity } = createCheckoutSessionDto;
+      const { offer, stripePriceId, quantity } = createCheckoutSessionDto;
       const { emailAddresses } = user;
+      const refusal = await this.refuseStarter(offer, user.organizationId);
+      if (refusal) return refusal;
 
       const email = emailAddresses?.[0]?.emailAddress;
 
@@ -221,6 +243,7 @@ export class StripeController {
         quantity,
         redirectUrls,
         { organizationId: user.organizationId },
+        offer,
       );
 
       await this.lifecycleEmailService.recordCheckoutStarted({

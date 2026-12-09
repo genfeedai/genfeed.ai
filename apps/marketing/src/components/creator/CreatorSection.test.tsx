@@ -5,14 +5,14 @@ import CreatorSection from './CreatorSection';
 describe('CreatorSection', () => {
   it('labels the kind and links to the rest of it with a full-width button', () => {
     render(
-      <CreatorSection href="/@acme?type=posts" title="Posts" total={9}>
+      <CreatorSection href="/@acme?type=images" title="Images" total={9}>
         <p>tiles</p>
       </CreatorSection>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Posts' })).toBeVisible();
-    const more = screen.getByRole('link', { name: 'View more posts' });
-    expect(more).toHaveAttribute('href', '/@acme?type=posts');
+    expect(screen.getByRole('heading', { name: 'Images' })).toBeVisible();
+    const more = screen.getByRole('link', { name: 'View more images' });
+    expect(more).toHaveAttribute('href', '/@acme?type=images');
     expect(more.className).toContain('w-full');
   });
 

@@ -342,6 +342,14 @@ export class AgentThreadRuntimeController {
     try {
       const organizationId = this.resolveOrganizationId(user);
       const userId = await this.resolveDatabaseUserId(user);
+      // Only a thread the caller may act in is queued; an unknown or foreign
+      // id is refused here instead of costing a worker run.
+      await this.resolveThreadOwnerForRead(
+        user,
+        organizationId,
+        threadId,
+        'collaborate',
+      );
 
       return await this.agentOrchestratorService.handleThreadUiAction(
         {
@@ -421,7 +429,7 @@ export class AgentThreadRuntimeController {
       return;
     }
 
-    await this.recordThreadMemoryFlush(
+    await this.agentThreadEngineService.recordMemoryFlush(
       threadId,
       organizationId,
       userId,
@@ -430,27 +438,12 @@ export class AgentThreadRuntimeController {
     );
   }
 
-  private async recordThreadMemoryFlush(
-    threadId: string,
-    organizationId: string,
-    userId: string,
-    content: string,
-    tags: string[],
-  ): Promise<void> {
-    await this.agentThreadEngineService.recordMemoryFlush(
-      threadId,
-      organizationId,
-      userId,
-      content,
-      tags,
-    );
-  }
-
   /** Opens a thread to its owner or a live share (#9936); returns the owner's id. */
   private async resolveThreadOwnerForRead(
     user: User,
     organizationId: string,
     threadId: string,
+    need: 'collaborate' | 'view' = 'view',
   ): Promise<string> {
     const { thread } = await this.agentThreadAccessService.assertAccess(
       {
@@ -461,7 +454,7 @@ export class AgentThreadRuntimeController {
         userId: await this.resolveDatabaseUserId(user),
       },
       threadId,
-      'view',
+      need,
     );
     return thread.userId;
   }

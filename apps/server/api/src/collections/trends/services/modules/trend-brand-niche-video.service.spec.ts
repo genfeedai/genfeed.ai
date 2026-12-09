@@ -48,7 +48,7 @@ describe('TrendBrandNicheVideoService', () => {
         expect.objectContaining({ externalId: 'a', isCurrent: true }),
         expect.objectContaining({ externalId: 'b' }),
       ],
-      expect.objectContaining({ ttl: 36 * 60 * 60 }),
+      expect.objectContaining({ ttl: 4 * 24 * 60 * 60 }),
     );
   });
 

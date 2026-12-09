@@ -3,6 +3,8 @@ import {
   EMAIL_PREVIEW_MAX_EDGE_PX,
   EmailMediaUrlService,
 } from '@api/services/email-media/email-media-url.service';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
@@ -61,7 +63,10 @@ function fixture(
   const urls = {
     buildUrl: (key: string) => `https://cdn.genfeed.ai/${key}?Signature=fresh`,
   } as unknown as MediaUrlService;
-  return new EmailMediaUrlService(config, prisma, urls, logger);
+  const files = {
+    processImage: fakeProcessImage,
+  } as unknown as FilesClientService;
+  return new EmailMediaUrlService(config, prisma, urls, logger, files);
 }
 
 const image: Row = {

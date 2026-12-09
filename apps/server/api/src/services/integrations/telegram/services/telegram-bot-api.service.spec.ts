@@ -103,4 +103,70 @@ describe('TelegramBotApiService', () => {
 
     expect(error.message).not.toContain('secret-part');
   });
+
+  describe('edit', () => {
+    it('edits the text of a text message', async () => {
+      const { requests, service } = buildService(200, {
+        ok: true,
+        result: { message_id: 77 },
+      });
+
+      await service.edit('bot-token', {
+        chatId: '@genfeed',
+        hasMedia: false,
+        messageId: '77',
+        text: 'Fixed',
+      });
+
+      expect(requests).toEqual([
+        {
+          body: {
+            chat_id: '@genfeed',
+            message_id: 77,
+            parse_mode: 'HTML',
+            text: 'Fixed',
+          },
+          url: 'https://api.telegram.org/botbot-token/editMessageText',
+        },
+      ]);
+    });
+
+    it('edits the caption of a message with media', async () => {
+      const { requests, service } = buildService(200, {
+        ok: true,
+        result: { message_id: 77 },
+      });
+
+      await service.edit('bot-token', {
+        chatId: '@genfeed',
+        hasMedia: true,
+        messageId: '77',
+        text: 'New caption',
+      });
+
+      expect(requests[0]).toMatchObject({
+        body: { caption: 'New caption', message_id: 77 },
+        url: 'https://api.telegram.org/botbot-token/editMessageCaption',
+      });
+    });
+
+    it('fails as rejected when Telegram refuses the edit', async () => {
+      const { service } = buildService(400, {
+        description: 'Bad Request: message is not modified',
+        error_code: 400,
+        ok: false,
+      });
+
+      const error = await failureOf(
+        service.edit('bot-token', {
+          chatId: '@genfeed',
+          hasMedia: false,
+          messageId: '77',
+          text: 'Same',
+        }),
+      );
+
+      expect(error.kind).toBe('rejected');
+    });
+  });
 });

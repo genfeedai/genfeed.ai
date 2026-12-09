@@ -6,6 +6,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const CREATOR_MONTHLY_PRICE_ID = 'price_creator_monthly';
 const SCALE_MONTHLY_PRICE_ID = 'price_scale_monthly';
 
 describe('SubscriptionCreditGrantService', () => {
@@ -16,6 +17,7 @@ describe('SubscriptionCreditGrantService', () => {
   const stripeService = { getPrice: vi.fn() };
 
   const configuredPrices: Record<string, string> = {
+    STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY: CREATOR_MONTHLY_PRICE_ID,
     STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY: SCALE_MONTHLY_PRICE_ID,
   };
 
@@ -59,6 +61,13 @@ describe('SubscriptionCreditGrantService', () => {
 
       expect(credits).toBe(12_000);
       expect(credits).not.toBe(TIER_INCLUDED_MONTHLY_CREDITS.scale);
+    });
+
+    it('falls back to the Creator tier grant when its price carries no metadata', async () => {
+      await expect(
+        service.resolveMonthlyCredits(CREATOR_MONTHLY_PRICE_ID),
+      ).resolves.toBe(TIER_INCLUDED_MONTHLY_CREDITS.creator);
+      expect(TIER_INCLUDED_MONTHLY_CREDITS.creator).toBe(1_900);
     });
 
     it('falls back to the tier table when the price carries no metadata', async () => {
@@ -210,6 +219,12 @@ describe('SubscriptionCreditGrantService', () => {
     it('maps a configured price id to its tier', () => {
       expect(service.resolveTierFromPriceId(SCALE_MONTHLY_PRICE_ID)).toBe(
         SubscriptionTier.SCALE,
+      );
+    });
+
+    it('maps the Creator price id to the Creator tier', () => {
+      expect(service.resolveTierFromPriceId(CREATOR_MONTHLY_PRICE_ID)).toBe(
+        SubscriptionTier.CREATOR,
       );
     });
 

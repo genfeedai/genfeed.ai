@@ -281,13 +281,17 @@ describe('PublishingContentLibrary', () => {
     );
   });
 
-  it('ends the table on Status and leaves Content unsortable', () => {
+  it('hides the column header, keeps it for screen readers, and offers no header sort', () => {
     render(<PublishingContentLibrary />);
 
+    // Content and status read for themselves; order is a Filters choice.
     const headers = screen
       .getAllByRole('columnheader')
       .map((header) => header.textContent);
     expect(headers.slice(0, 2)).toEqual(['Content', 'Status']);
+    expect(screen.getAllByRole('columnheader')[0].closest('thead')).toHaveClass(
+      'sr-only',
+    );
     expect(
       screen.queryByRole('columnheader', { name: 'Date' }),
     ).not.toBeInTheDocument();
@@ -296,6 +300,9 @@ describe('PublishingContentLibrary', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Content' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Status' }),
     ).not.toBeInTheDocument();
   });
 

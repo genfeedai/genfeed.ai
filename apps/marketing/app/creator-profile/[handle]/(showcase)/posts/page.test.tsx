@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getPublicBrandBySlug = vi.hoisted(() => vi.fn());
-const getCreatorContentItems = vi.hoisted(() => vi.fn());
+const getCreatorPosts = vi.hoisted(() => vi.fn());
 const notFound = vi.hoisted(() =>
   vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND');
@@ -12,7 +12,12 @@ const notFound = vi.hoisted(() =>
 
 vi.mock('next/navigation', () => ({ notFound }));
 vi.mock('../creator-loader', () => ({ getPublicBrandBySlug }));
-vi.mock('./posts-loader', () => ({ getCreatorContentItems }));
+vi.mock('./posts-loader', () => ({ getCreatorPosts }));
+vi.mock('@web-components/creator/CreatorWallTile', () => ({
+  default: ({ post }: { post: { id: string; label: string } }) => (
+    <a href={`/@vincentshipsit/posts/${post.id}`}>{post.label}</a>
+  ),
+}));
 vi.mock('@web-components/profile/ProfileSubscribe', () => ({
   default: () => null,
 }));
@@ -24,22 +29,15 @@ const brand = { id: 'brand-1', label: 'Vincent', slug: 'vincentshipsit' };
 describe('CreatorPostsPage', () => {
   beforeEach(() => {
     getPublicBrandBySlug.mockReset();
-    getCreatorContentItems.mockReset();
+    getCreatorPosts.mockReset();
     notFound.mockClear();
   });
 
-  it('lists the creator’s posts and articles under the handle', async () => {
+  it('lists the creator’s posts under the handle, with no switch to articles', async () => {
     getPublicBrandBySlug.mockResolvedValue(brand as Brand);
-    getCreatorContentItems.mockResolvedValue([
-      {
-        category: 'Post · DEV',
-        href: '/@vincentshipsit/posts/post-1',
-        id: 'post-1',
-        kind: 'post',
-        minutes: 4,
-        publishedAt: '2026-12-05T09:35:00Z',
-        title: 'Distribution is the job',
-      },
+    getCreatorPosts.mockResolvedValue([
+      { id: 'post-1', label: 'Distribution is the job' },
+      { id: 'post-2', label: 'Koro at the desk' },
     ]);
 
     render(
@@ -56,11 +54,20 @@ describe('CreatorPostsPage', () => {
         .getByRole('link', { name: /Distribution is the job/ })
         .getAttribute('href'),
     ).toBe('/@vincentshipsit/posts/post-1');
+    expect(
+      screen.getAllByRole('link', { name: /Koro|Distribution/ }),
+    ).toHaveLength(2);
+    expect(
+      screen.queryByRole('button', { name: /Articles/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('tab', { name: /Articles/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('says so when nothing is published yet', async () => {
     getPublicBrandBySlug.mockResolvedValue(brand as Brand);
-    getCreatorContentItems.mockResolvedValue([]);
+    getCreatorPosts.mockResolvedValue([]);
 
     render(
       await CreatorPostsPage({

@@ -33,6 +33,7 @@ function fixture(faces: unknown[]) {
     } as never,
     { approvedFonts } as never,
     { resolve } as never,
+    {} as never,
   );
   return { approvedFonts, resolve, service };
 }

@@ -9,6 +9,7 @@ import { buildVideoDirection } from '@api/collections/videos/services/video-gene
 import {
   resolveCompiledAudioReferences,
   resolveStoredVideoReference,
+  type StoredVideoReferenceOptions,
 } from '@api/collections/videos/services/video-generation-reference.util';
 import type { VideoReferenceUrlService } from '@api/collections/videos/services/video-reference-url.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -28,6 +29,24 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
+
+/**
+ * Kling 4.0 reads each reference video's container from the URL path, and takes
+ * 3 to 30 seconds per video (Flash: 3 to 20 seconds, 20 in total).
+ */
+const KLING_VIDEO_REFERENCE_OPTIONS: ReadonlyMap<
+  string,
+  StoredVideoReferenceOptions
+> = new Map([
+  [
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    { maxSeconds: 30, namedSource: true },
+  ],
+  [
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+    { maxSeconds: 20, namedSource: true },
+  ],
+]);
 
 export interface CompiledDispatchReferenceDeps {
   configService: ConfigService;
@@ -52,14 +71,19 @@ function compileVideoGenerationBrief(params: {
 } {
   const objective = params.generationHarness.enhancedPrompt;
   const { createVideoDto } = params;
+  const isStructuredApplied =
+    params.generationHarness.status === 'applied' &&
+    Boolean(params.generationHarness.structuredPrompt);
   // The enhanced prompt often already says the subject and action in its own words.
   const [subject] = omitMentionedText(objective, [createVideoDto.subject]);
   const [action] = omitMentionedText(objective, [createVideoDto.action]);
-  const direction = buildVideoDirection({
-    ...createVideoDto,
-    action,
-    subject,
-  }).brief;
+  const direction = isStructuredApplied
+    ? {}
+    : buildVideoDirection({
+        ...createVideoDto,
+        action,
+        subject,
+      }).brief;
   const avoid = [
     ...(params.createVideoDto.blacklist ?? []),
     ...(params.createVideoDto.negativePrompt
@@ -209,6 +233,9 @@ async function resolveCompiledDispatchReferenceUrls(
         value,
         organizationId,
         field,
+        model === undefined
+          ? undefined
+          : KLING_VIDEO_REFERENCE_OPTIONS.get(model),
       );
       referenceVideoSeconds += reference.duration;
       resolved[field] = reference.url;
@@ -229,6 +256,9 @@ async function resolveCompiledDispatchReferenceUrls(
               entry,
               organizationId,
               field,
+              model === undefined
+                ? undefined
+                : KLING_VIDEO_REFERENCE_OPTIONS.get(model),
             ),
           ),
       );

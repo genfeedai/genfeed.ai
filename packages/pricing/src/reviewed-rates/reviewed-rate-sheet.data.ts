@@ -8,149 +8,82 @@ import type { ReviewedRateSheetEntry } from './reviewed-rate-sheet.types';
  */
 export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
   {
-    provider: 'kie',
-    endpoint: 'kling-3.0/video',
-    sourceUrl: 'https://kie.ai/kling-3-0',
-    verifiedAt: '2026-10-23',
-    rates: [
-      {
-        component: 'video',
-        unit: 'second',
-        unitPriceUsd: 0.07,
-        when: { mode: 'std', sound: false },
-        isPerOutput: true,
-      },
-      {
-        component: 'video',
-        unit: 'second',
-        unitPriceUsd: 0.1,
-        when: { mode: 'std', sound: true },
-        isPerOutput: true,
-      },
-      {
-        component: 'video',
-        unit: 'second',
-        unitPriceUsd: 0.09,
-        when: { mode: 'pro', sound: false },
-        isPerOutput: true,
-      },
-      {
-        component: 'video',
-        unit: 'second',
-        unitPriceUsd: 0.135,
-        when: { mode: 'pro', sound: true },
-        isPerOutput: true,
-      },
-    ],
-  },
-  {
-    // kie model page (read 2026-11-23): "MiniMax H3 API is billed per second:
-    // 8 credits ($0.04) per second at 768P and 13 credits ($0.065) per second
-    // at 2K", 50% of the official price. Reference videos and images past the
-    // fifth are billed extra, so the offer adapter refuses reference input.
-    provider: 'kie',
-    endpoint: 'minimax-h3/text-to-video',
-    sourceUrl: 'https://kie.ai/minimax-h3',
-    verifiedAt: '2026-11-23',
+    // fliq model page (read 2026-12-07), per second without video input, at
+    // the pay-as-you-go list price (plans are 10% and 20% off). fliq says its
+    // per-second prices are estimates because billing follows the tokens the
+    // API reports; the generation margin covers that gap. Reference video is
+    // billed at a different "with video input" price, so the offer adapter
+    // refuses it. 4K is not priced because it is not offered: fliq's docs do
+    // not spell the 4K resolution value.
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-0-260128',
+    sourceUrl: 'https://letsfliq.com/models/seedance-2.0',
+    verifiedAt: '2026-12-07',
     rates: [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.04,
-        when: { resolution: '768P' },
-        isPerOutput: true,
-      },
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.065,
-        when: { resolution: '2K' },
-        isPerOutput: true,
-      },
-    ],
-  },
-  {
-    // kie model page (read 2026-11-23): "MiniMax H3 API is billed per second:
-    // 8 credits ($0.04) per second at 768P and 13 credits ($0.065) per second
-    // at 2K", 50% of the official price. Reference videos and images past the
-    // fifth are billed extra, so the offer adapter refuses reference input.
-    provider: 'kie',
-    endpoint: 'minimax-h3/image-to-video',
-    sourceUrl: 'https://kie.ai/minimax-h3',
-    verifiedAt: '2026-11-23',
-    rates: [
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.04,
-        when: { resolution: '768P' },
-        isPerOutput: true,
-      },
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.065,
-        when: { resolution: '2K' },
-        isPerOutput: true,
-      },
-    ],
-  },
-  {
-    // kie model page (read 2026-11-23): "Wan3.0 Video is billed per second: 8
-    // credits per second at 480P ($0.04), 16 at 720P ($0.08) and 32 at 1080P
-    // ($0.16)", 20% under Alibaba Cloud's $0.05 / $0.10 / $0.20; read again
-    // 2026-11-24, unchanged. That is now 14% over Replicate's $0.035 / $0.07 /
-    // $0.14, so this offer never wins a quote. Reference videos are billed
-    // extra, so the offer adapter never sends reference media.
-    provider: 'kie',
-    endpoint: 'wan/3-0-video',
-    sourceUrl: 'https://kie.ai/wan3.0-video',
-    verifiedAt: '2026-11-24',
-    rates: [
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.04,
-        when: { resolution: '480P' },
-        isPerOutput: true,
-      },
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.08,
-        when: { resolution: '720P' },
-        isPerOutput: true,
-      },
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.16,
-        when: { resolution: '1080P' },
-        isPerOutput: true,
-      },
-    ],
-  },
-  {
-    // kie model page (read 2026-11-23): "Seedance 2.0 Fast costs 11.7 credits
-    // ($0.059) per second at 480p and 24.8 credits ($0.124) at 720p" without
-    // video input; kie marks Seedance 2.0 prices as beta. Reference video is
-    // billed on input plus output seconds, so the offer adapter refuses it.
-    provider: 'kie',
-    endpoint: 'bytedance/seedance-2-fast',
-    sourceUrl: 'https://kie.ai/seedance-2-0',
-    verifiedAt: '2026-11-23',
-    rates: [
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.059,
+        unitPriceUsd: 0.0703,
         when: { resolution: '480p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.124,
+        unitPriceUsd: 0.1512,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.3742,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+  },
+  {
+    // fliq model page (read 2026-12-07), per second without video input.
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-0-fast-260128',
+    sourceUrl: 'https://letsfliq.com/models/seedance-2.0-fast',
+    verifiedAt: '2026-12-07',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.0562,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.121,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+  },
+  {
+    // fliq model page (read 2026-12-07), per second without video input.
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-0-mini-260615',
+    sourceUrl: 'https://letsfliq.com/models/seedance-2.0-mini',
+    verifiedAt: '2026-12-07',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.0352,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.0756,
         when: { resolution: '720p' },
         isPerOutput: true,
       },
@@ -902,6 +835,21 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-21T09:00:00.000Z',
   },
   {
+    // Fliq's 2K tier. The offer asks for that tier only, so the rate is flat.
+    endpoint: 'dola-seedream-5-5-261028',
+    provider: 'fliq',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.035,
+        when: {},
+      },
+    ],
+    sourceUrl: 'https://letsfliq.com/models/seedream-5.5',
+    verifiedAt: '2026-12-07',
+  },
+  {
     endpoint: 'fal-ai/elevenlabs/music',
     provider: 'fal',
     rates: [
@@ -1142,6 +1090,46 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
     sourceUrl: 'https://replicate.com/google/nano-banana-2.1',
     verifiedAt: '2026-10-06T18:40:00.000Z',
+  },
+  {
+    endpoint: 'google/nano-banana-3',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.0336,
+        when: {
+          resolution: '1K',
+        },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.0504,
+        when: {
+          resolution: '2K',
+        },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.1134,
+        when: {
+          resolution: '4K',
+        },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.3402,
+        when: {
+          resolution: '8K',
+        },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/google/nano-banana-3',
+    verifiedAt: '2026-12-08T22:40:00.000Z',
   },
   {
     endpoint: 'google/nano-banana-2-lite',
@@ -3276,6 +3264,40 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-24T11:30:00.000Z',
   },
   {
+    endpoint: 'alibaba/happywan',
+    provider: 'replicate',
+    // Replicate billing tiers (read 2026-12-08): $0.05 / $0.10 / $0.20 per
+    // second of output video at 480p / 720p / 1080p; native audio carries no
+    // surcharge. Input video seconds bill separately and are not sent by the
+    // request builder.
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    invariantSelectors: ['generate_audio'],
+    sourceUrl: 'https://replicate.com/alibaba/happywan',
+    verifiedAt: '2026-12-08T08:50:00.000Z',
+  },
+  {
     endpoint: 'kwaivgi/kling-v4.0',
     provider: 'replicate',
     // Replicate bills $0.157/s (720p) and $0.235/s (1080p) for text, keyframe or
@@ -4772,5 +4794,101 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
     sourceUrl: 'https://replicate.com/hyper3d/rodin',
     verifiedAt: '2026-11-10T00:00:00.000Z',
+  },
+  {
+    // fal model page (read 2026-12-08): $0.05/s at 480p, $0.10/s at 720p,
+    // $0.20/s at 1080p; native audio carries no surcharge. Temporary launch
+    // promo discounts are excluded from reviewed list rates.
+    endpoint: 'alibaba/happy-wan/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    invariantSelectors: ['audio'],
+    sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/text-to-video',
+    verifiedAt: '2026-12-08T08:50:00.000Z',
+  },
+  {
+    // Same fal page rates as text-to-video above (read 2026-12-08).
+    endpoint: 'alibaba/happy-wan/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    invariantSelectors: ['audio'],
+    sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/image-to-video',
+    verifiedAt: '2026-12-08T08:50:00.000Z',
+  },
+  {
+    // Same fal page rates as text-to-video above (read 2026-12-08). Reference
+    // video seconds bill separately and are declined by the offer adapter.
+    endpoint: 'alibaba/happy-wan/reference-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    invariantSelectors: ['audio'],
+    sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/reference-to-video',
+    verifiedAt: '2026-12-08T08:50:00.000Z',
   },
 ];

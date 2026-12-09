@@ -4,6 +4,7 @@ import type { IngredientDocument } from '@api/collections/ingredients/schemas/in
 import type { GenerateVoiceDto } from '@api/collections/voices/dto/generate-voice.dto';
 import { ElevenLabsSpeechBindingService } from '@api/collections/voices/services/elevenlabs-speech-binding.service';
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
+import { VoicePromptPreparationService } from '@api/collections/voices/services/voice-prompt-preparation.service';
 import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { readSpeechReceipt } from '@api/collections/voices/utils/elevenlabs-voice-binding.schema';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
@@ -18,7 +19,6 @@ import { HeyGenService } from '@api/services/integrations/heygen/services/heygen
 import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/services/heygen-speech-voices.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { RouterService } from '@api/services/router/router.service';
-import { SkillRuntimeService } from '@api/services/skill-runtime/skill-runtime.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import {
@@ -73,6 +73,7 @@ type VoiceGenerationParams = {
   organizationId: string;
   pinnedSkills?: PinnedRuntimeSkill[];
   requestedSkillSlugs?: string[];
+  speed?: number;
   text: string;
   userId: string;
   voiceId: string;
@@ -118,7 +119,8 @@ export class VoiceGenerationService implements OnModuleInit {
 
     private readonly activityRecorder: ActivityRecorderService,
     private readonly notifications: NotificationsPublisherService,
-    @Optional() private readonly skillRuntime?: SkillRuntimeService,
+    @Optional()
+    private readonly voicePromptPreparation?: VoicePromptPreparationService,
   ) {}
 
   onModuleInit(): void {
@@ -195,6 +197,12 @@ export class VoiceGenerationService implements OnModuleInit {
         user.organizationId,
         quote.credits,
       );
+    const preparedPrompt = this.voicePromptPreparation
+      ? await this.voicePromptPreparation.prepare(user, dto, model)
+      : {
+          ...(dto.speed !== undefined ? { speed: dto.speed } : {}),
+          spokenText: dto.text,
+        };
 
     const { ingredientData } = await this.sharedService.createMediaDocuments(
       user,
@@ -206,8 +214,17 @@ export class VoiceGenerationService implements OnModuleInit {
           speechModel.voiceProvider === VoiceProvider.HEYGEN
             ? MetadataExtension.WAV
             : MetadataExtension.MP3,
+        ...(preparedPrompt.generationHarness
+          ? {
+              generationHarness: preparedPrompt.generationHarness,
+              generationPrompt: preparedPrompt.spokenText,
+            }
+          : {}),
         model,
         organizationId: user.organizationId,
+        ...(preparedPrompt.promptId
+          ? { promptId: preparedPrompt.promptId }
+          : {}),
         status: IngredientStatus.PROCESSING,
         sourceActionId: dto.sourceActionId,
         voiceSource: 'generated',
@@ -233,8 +250,11 @@ export class VoiceGenerationService implements OnModuleInit {
       ingredientId,
       model,
       requestedSkillSlugs: dto.requestedSkillSlugs,
+      ...(preparedPrompt.speed !== undefined
+        ? { speed: preparedPrompt.speed }
+        : {}),
       organizationId: user.organizationId,
-      text: dto.text,
+      text: preparedPrompt.spokenText,
       userId,
       voiceId: dto.voiceId,
     });
@@ -576,7 +596,7 @@ export class VoiceGenerationService implements OnModuleInit {
 
   private async spokenText(params: VoiceGenerationParams): Promise<string> {
     if (!params.requestedSkillSlugs?.length) return params.text;
-    if (!this.skillRuntime) {
+    if (!this.voicePromptPreparation) {
       throw new HttpException(
         {
           detail: 'Selected skills are unavailable for this voice generation',
@@ -585,17 +605,7 @@ export class VoiceGenerationService implements OnModuleInit {
         HttpStatus.BAD_REQUEST,
       );
     }
-    return this.skillRuntime.applyAuthorizedSkillPrompt({
-      actorUserId: params.userId,
-      brandId: params.brandId,
-      modality: 'audio',
-      organizationId: params.organizationId,
-      ...(params.pinnedSkills?.length
-        ? { pinnedSkills: params.pinnedSkills }
-        : {}),
-      prompt: params.text,
-      requestedSkillSlugs: params.requestedSkillSlugs,
-    });
+    return this.voicePromptPreparation.applySpokenSkills(params);
   }
 
   private async pinsForVoice(
@@ -604,20 +614,10 @@ export class VoiceGenerationService implements OnModuleInit {
     if (params.pinnedSkills && params.pinnedSkills.length > 0) {
       return params.pinnedSkills;
     }
-    if (
-      !this.skillRuntime ||
-      !params.brandId ||
-      !params.requestedSkillSlugs?.length
-    ) {
+    if (!this.voicePromptPreparation) {
       return [];
     }
-    return this.skillRuntime.collectAuthorizedPins({
-      actorUserId: params.userId,
-      brandId: params.brandId,
-      modality: 'audio',
-      organizationId: params.organizationId,
-      requestedSkillSlugs: params.requestedSkillSlugs,
-    });
+    return this.voicePromptPreparation.collectSkillPins(params);
   }
 
   private async executeGeneration(
@@ -784,7 +784,10 @@ export class VoiceGenerationService implements OnModuleInit {
         params.organizationId,
         params.userId,
         connection.apiKey,
-        { modelId: speechModel.providerModelId },
+        {
+          modelId: speechModel.providerModelId,
+          ...(params.speed !== undefined ? { speed: params.speed } : {}),
+        },
       );
     } catch (error: unknown) {
       throw toElevenLabsActionableError(error);

@@ -78,7 +78,7 @@ export class OutliersController {
   async patchConfiguration(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - merged and parsed with a zod schema in OutlierConfigurationService.update
   ) {
     return serializeSingle(
       request,

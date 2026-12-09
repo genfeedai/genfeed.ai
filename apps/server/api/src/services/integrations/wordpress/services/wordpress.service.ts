@@ -247,6 +247,33 @@ export class WordpressService {
     }
   }
 
+  /**
+   * Replace the title and content of a post on a WordPress.com site (the
+   * "Edit a post" call). `status` is always sent: the call's documented default
+   * is `publish`, which would publish a post that was left as a draft.
+   */
+  public async updatePost(
+    accessToken: string,
+    siteId: string,
+    postId: string,
+    changes: { content: string; status: 'draft' | 'publish'; title: string },
+  ): Promise<void> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    try {
+      await firstValueFrom(
+        this.httpService.post<WordpressPostResponse>(
+          `${this.baseUrl}/rest/v1.1/sites/${encodeURIComponent(siteId)}/posts/${encodeURIComponent(postId)}`,
+          changes,
+          { headers: { Authorization: `Bearer ${accessToken}` } },
+        ),
+      );
+      this.loggerService.log(`${url} success`, { postId, siteId });
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
   public async getPostAnalytics(
     accessToken: string,
     siteId: string,

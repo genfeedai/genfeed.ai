@@ -1,3 +1,4 @@
+import type { BrandImageFiles } from '@api/services/brand-validation/brand-validation-pixels.util';
 import type { BrandArtifactVisual } from '@api/services/brand-validation/brand-validation-visual.util';
 import { BRAND_VISION_PENDING_REASON } from '@api/services/brand-validation/brand-vision-pending.util';
 import type {
@@ -10,8 +11,6 @@ import type {
   BrandArtifactValidationCheckV1,
   BrandArtifactValidationInputV1,
 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
-import { safeSharp } from '@libs/media/safe-sharp.util';
-import type { Sharp } from 'sharp';
 
 /** A detected region is compared with the approved asset only at or above this confidence. */
 export const BRAND_PLACEMENT_MIN_DETECTION_SCORE = 0.3;
@@ -46,15 +45,37 @@ function unknownCheck(
   return { ...check, reasonCode, result: 'unknown' };
 }
 
-async function grayscale(source: Sharp): Promise<Float64Array | null> {
+/**
+ * A comparison-sized grayscale copy of an image or a region of one, made by the
+ * files service. Null when the bytes cannot be read, so the check stays unknown.
+ */
+async function grayscale(
+  files: BrandImageFiles,
+  bytes: Uint8Array,
+  region?: { height: number; left: number; top: number; width: number },
+): Promise<Float64Array | null> {
   try {
-    const { data } = await source
-      .flatten({ background: '#ffffff' })
-      .resize(COMPARE_EDGE, COMPARE_EDGE, { fit: 'fill', kernel: 'nearest' })
-      .toColourspace('b-w')
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    return Float64Array.from(data);
+    const processed = await files.processImage(Buffer.from(bytes), {
+      outputs: [
+        {
+          encode: { format: 'raw' },
+          steps: [
+            ...(region ? [{ op: 'extract' as const, ...region }] : []),
+            { background: '#ffffff', op: 'flatten' },
+            {
+              fit: 'fill',
+              height: COMPARE_EDGE,
+              kernel: 'nearest',
+              op: 'resize',
+              width: COMPARE_EDGE,
+            },
+            { op: 'grayscale' },
+          ],
+        },
+      ],
+    });
+    const [output] = processed.outputs;
+    return output ? Float64Array.from(output.data) : null;
   } catch {
     return null;
   }
@@ -82,37 +103,47 @@ export function brandPixelSimilarity(a: Float64Array, b: Float64Array): number {
 }
 
 async function similarityOfRegion(
+  files: BrandImageFiles,
   frame: Uint8Array,
+  size: { height: number; width: number },
   region: BrandDetectedRegion,
   reference: Float64Array,
 ): Promise<number> {
+  const { width, height } = size;
+  const left = Math.max(0, Math.floor(region.box.x * width));
+  const top = Math.max(0, Math.floor(region.box.y * height));
+  const right = Math.min(
+    width,
+    Math.ceil((region.box.x + region.box.width) * width),
+  );
+  const bottom = Math.min(
+    height,
+    Math.ceil((region.box.y + region.box.height) * height),
+  );
+  if (right - left < 2 || bottom - top < 2) return 0;
+  const crop = await grayscale(files, frame, {
+    height: bottom - top,
+    left,
+    top,
+    width: right - left,
+  });
+  return crop ? brandPixelSimilarity(crop, reference) : 0;
+}
+
+/** The pixel size of an analysis frame, or null when the files service cannot read it. */
+async function frameSize(
+  files: BrandImageFiles,
+  frame: Uint8Array,
+): Promise<{ height: number; width: number } | null> {
   try {
-    const { width = 0, height = 0 } = await safeSharp(
-      Buffer.from(frame),
-    ).metadata();
-    if (!width || !height) return 0;
-    const left = Math.max(0, Math.floor(region.box.x * width));
-    const top = Math.max(0, Math.floor(region.box.y * height));
-    const right = Math.min(
-      width,
-      Math.ceil((region.box.x + region.box.width) * width),
-    );
-    const bottom = Math.min(
-      height,
-      Math.ceil((region.box.y + region.box.height) * height),
-    );
-    if (right - left < 2 || bottom - top < 2) return 0;
-    const crop = await grayscale(
-      safeSharp(Buffer.from(frame)).extract({
-        height: bottom - top,
-        left,
-        top,
-        width: right - left,
-      }),
-    );
-    return crop ? brandPixelSimilarity(crop, reference) : 0;
+    const { metadata } = await files.processImage(Buffer.from(frame), {
+      outputs: [],
+    });
+    return metadata.width && metadata.height
+      ? { height: metadata.height, width: metadata.width }
+      : null;
   } catch {
-    return 0;
+    return null;
   }
 }
 
@@ -134,10 +165,12 @@ export async function proveBrandPlacementChecks(
   checks: readonly BrandArtifactValidationCheckV1[],
   visual: BrandArtifactVisual,
   analysis: BrandVisualAnalysis | undefined,
+  files: BrandImageFiles | undefined,
 ): Promise<BrandArtifactValidationCheckV1[]> {
   if (
     input.artifact.mediaKind === 'text' ||
     !analysis ||
+    !files ||
     !checks.some((check) => placementOf(check))
   )
     return [...checks];
@@ -158,7 +191,7 @@ export async function proveBrandPlacementChecks(
       (candidate) => candidate.id === check.ruleId,
     );
     if (!reference || !asset?.contentHash) continue;
-    const pixels = await grayscale(safeSharp(Buffer.from(reference.bytes)));
+    const pixels = await grayscale(files, reference.bytes);
     if (pixels) references.set(check.ruleId, pixels);
   }
   const queries = new Set(
@@ -221,13 +254,20 @@ export async function proveBrandPlacementChecks(
       const candidates = regions
         .filter((region) => region.score >= BRAND_PLACEMENT_MIN_DETECTION_SCORE)
         .slice(0, MAX_REGIONS_PER_FRAME);
+      let size: Awaited<ReturnType<typeof frameSize>> | undefined;
       for (const region of candidates) {
         hasCandidates = true;
-        const similarity = await similarityOfRegion(
-          encoded.frames[frame],
-          region,
-          referencePixels,
-        );
+        if (size === undefined)
+          size = await frameSize(files, encoded.frames[frame]);
+        const similarity = size
+          ? await similarityOfRegion(
+              files,
+              encoded.frames[frame],
+              size,
+              region,
+              referencePixels,
+            )
+          : 0;
         if (similarity >= BRAND_PLACEMENT_MIN_SIMILARITY)
           matches.push({
             box: region.box,

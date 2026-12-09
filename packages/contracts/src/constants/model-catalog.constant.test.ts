@@ -359,6 +359,21 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     expect(rows[1]?.providerCostUsd).toBe(0.094);
   });
 
+  it('seeds HappyWan active, public and priced with 45s and 50 references', () => {
+    const row = UNIFIED_MODEL_CATALOG.find(
+      (entry) => entry.key === MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+    );
+
+    expect(row).toMatchObject({
+      category: ModelCategory.VIDEO,
+      isActive: true,
+      isPublic: true,
+      pricingType: PricingType.PER_SECOND,
+      providerCostUsd: 0.2,
+    });
+    expect(row?.cost).toBeGreaterThan(0);
+  });
+
   it('seeds Lyria 3 Pro as the only active music model and the music default', () => {
     const music = UNIFIED_MODEL_CATALOG.filter(
       (entry) => entry.category === ModelCategory.MUSIC,
@@ -390,6 +405,17 @@ describe('UNIFIED_MODEL_CATALOG', () => {
 
     expect(elevenMusic?.isActive).toBe(false);
     expect(elevenMusic?.lifecycle).not.toBe(ModelLifecycle.RECOMMENDED);
+  });
+
+  it('lists Nano Banana 3 on Replicate at the 1K price without making it the default', () => {
+    const nanoBanana3 = UNIFIED_MODEL_CATALOG.find(
+      (entry) => entry.key === 'google/nano-banana-3',
+    );
+
+    expect(nanoBanana3?.category).toBe(ModelCategory.IMAGE);
+    expect(nanoBanana3?.provider).toBe(ModelProvider.REPLICATE);
+    expect(nanoBanana3?.providerCostUsd).toBe(0.0336);
+    expect(nanoBanana3?.isDefault).toBe(false);
   });
 
   it('seeds Nano Banana 2.1 as the cloud image default', () => {

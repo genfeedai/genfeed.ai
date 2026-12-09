@@ -1,4 +1,5 @@
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
+import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants';
 import type { PrismaClient } from '@genfeedai/prisma';
 import type { IReplicateModel } from '@workers/interfaces/model-discovery.interface';
 import {
@@ -156,6 +157,30 @@ describe('provider import selection and parameters', () => {
         target.endpoint.startsWith('fal-ai/bytedance/seedance/v1/lite/'),
       ),
     ).toBe(false);
+  });
+  it('can import a catalog model that already has a reviewed rate, such as Nano Banana 3', () => {
+    const targets = providerModelImportTargets();
+    expect(targets).toContainEqual({
+      category: ModelCategory.IMAGE,
+      endpoint: 'google/nano-banana-3',
+      provider: ModelProvider.REPLICATE,
+    });
+    for (const model of UNIFIED_MODEL_CATALOG) {
+      if (
+        model.provider !== ModelProvider.REPLICATE ||
+        model.category !== ModelCategory.IMAGE
+      )
+        continue;
+      const endpoint = (model.endpoint ?? model.key).split(':')[0];
+      expect(
+        targets.some(
+          (target) =>
+            target.provider === ModelProvider.REPLICATE &&
+            target.endpoint === endpoint,
+        ),
+        `${model.key} has no import target`,
+      ).toBe(true);
+    }
   });
   it('includes the verified task variants and keeps provider identities separate', () => {
     const targets = providerModelImportTargets();

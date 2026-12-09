@@ -73,6 +73,19 @@ import { useAppProtectedLayout } from './useAppProtectedLayout';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
 
+// Lazy: the modal pulls in the Connectors page catalogs, which stay out of the
+// eager layout graph. It renders nothing until `?connectors=` is in the URL.
+// The Connect account dialog opens alone from `?connect-account=`.
+const LazyConnectAccountDialogHost = dynamic(
+  () =>
+    import('@/features/connectors/connect-account/ConnectAccountDialogHost'),
+  { ssr: false },
+);
+const LazyConnectorsModal = dynamic(
+  () => import('@/features/connectors/modal/ConnectorsModal'),
+  { ssr: false },
+);
+
 const LazyUniversalWorkspaceShell = dynamic(
   () => import('@/components/workspace-shell/UniversalWorkspaceShell'),
   {
@@ -143,7 +156,6 @@ function AppLayoutWithDynamicMenu({
   const {
     isAdminRoute,
     isAnalyticsRoute,
-    isConnectorsRoute,
     isConversationRoute,
     isEditorCanvasRoute,
     isLibraryRoute,
@@ -162,7 +174,6 @@ function AppLayoutWithDynamicMenu({
     agentApiService,
     adminMenuItems,
     analyticsMenuItems,
-    connectorsMenuItems,
     libraryMenuItems,
     menuItems,
     orgMenuItems,
@@ -268,7 +279,6 @@ function AppLayoutWithDynamicMenu({
         currentApp={currentApp}
         isAdminRoute={isAdminRoute}
         isAnalyticsRoute={isAnalyticsRoute}
-        isConnectorsRoute={isConnectorsRoute}
         isLibraryRoute={isLibraryRoute}
         isMessagesRoute={isMessagesRoute}
         isOrgRoute={isOrgRoute}
@@ -280,7 +290,6 @@ function AppLayoutWithDynamicMenu({
         settingsScope={settingsScope}
         adminMenuItems={adminMenuItems}
         analyticsMenuItems={analyticsMenuItems}
-        connectorsMenuItems={connectorsMenuItems}
         libraryMenuItems={libraryMenuItems}
         menuItems={menuItems}
         orgMenuItems={orgMenuItems}
@@ -297,12 +306,10 @@ function AppLayoutWithDynamicMenu({
   }, [
     adminMenuItems,
     analyticsMenuItems,
-    connectorsMenuItems,
     currentApp,
     activeNavPanel,
     isAdminRoute,
     isAnalyticsRoute,
-    isConnectorsRoute,
     isConversationRoute,
     isEditorCanvasRoute,
     isLibraryRoute,
@@ -356,13 +363,11 @@ function AppLayoutWithDynamicMenu({
               ? messagesMenuItems
               : isAnalyticsRoute
                 ? analyticsMenuItems
-                : isConnectorsRoute
-                  ? connectorsMenuItems
-                  : isDiscoveryRoute
-                    ? discoveryMenuItems
-                    : isOrgRoute
-                      ? orgMenuItems
-                      : menuItems;
+                : isDiscoveryRoute
+                  ? discoveryMenuItems
+                  : isOrgRoute
+                    ? orgMenuItems
+                    : menuItems;
   const shellBanner = (
     <>
       {/* Unconditional: the "Viewing as {user}" state must survive every
@@ -546,6 +551,8 @@ function AppLayoutWithDynamicMenu({
         <SettingsCommandsBridge currentApp={currentApp} />
         <PageCommandsBridge>{guardedMainLayout}</PageCommandsBridge>
         <GlobalTaskComposer />
+        <LazyConnectorsModal />
+        <LazyConnectAccountDialogHost />
         <LazyCommandPalette />
       </CommandPaletteProvider>
     </>

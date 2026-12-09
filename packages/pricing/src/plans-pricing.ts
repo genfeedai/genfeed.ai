@@ -1,14 +1,17 @@
 import {
   ceilDecimalPricingRatio,
   multiplyDecimalPricing,
-  sumDecimalPricing,
 } from './decimal-pricing';
 import {
   describeResearchScans,
   formatResearchScanLimit,
   RESEARCH_SCAN_LIMITS,
 } from './research-scan-limits';
-import { FREE_API_RATE_LIMIT, SCALE_API_RATE_LIMIT } from './tier-entitlements';
+import {
+  CREATOR_API_RATE_LIMIT,
+  FREE_API_RATE_LIMIT,
+  SCALE_API_RATE_LIMIT,
+} from './tier-entitlements';
 /**
  * Genfeed.ai Pricing Configuration
  *
@@ -19,10 +22,13 @@ import { FREE_API_RATE_LIMIT, SCALE_API_RATE_LIMIT } from './tier-entitlements';
  * - Credits are the user-facing unit of output: 1 credit = $0.01 PAYG.
  * - Pay As You Go has no subscription: buy credit packs, spend on any output
  * - Plans sell access: every app, seats, API limits and BYOK. Their included
- *   credits are a monthly allowance, not a discount on PAYG credits (Pro $49 →
- *   2,200 credits, Scale $499 → 31,500). Generation sells at 1.5× provider
- *   cost, so the allowance holds about 70% margin on Pro and 58% on Scale
- *   when it is fully spent; PAYG credits carry the 1.5× margin alone.
+ *   credits are a monthly allowance at one cent a credit or better (Creator
+ *   $19 → 1,900 credits, without BYOK; Pro $49 → 4,900 credits, matching the
+ *   pay-as-you-go rate; Scale $499 → 70,000 credits ≈ $700 of PAYG output, a
+ *   bonus on the bigger plan). Generation sells at 1.5× provider cost and the
+ *   margin only changes what a generation costs in credits, never the grant:
+ *   a fully spent allowance earns the 1.5× margin alone, and the plans earn
+ *   the rest from access and unspent credits.
  * - Seats are never a usage meter: FREE is solo (1 seat); every paid tier
  *   (Scale, Enterprise) has unlimited seats. Multi-organization workflows
  *   start at Scale. Brands and connected channels are unlimited so credits stay
@@ -62,12 +68,13 @@ interface PricingOutputsProps {
  * PLAN_LABELS. Nothing outside this file spells a plan name, so renaming a
  * plan is a one-line change here instead of a site-wide find-and-replace.
  */
-export type PlanTier = 'payg' | 'pro' | 'scale' | 'enterprise';
+export type PlanTier = 'payg' | 'creator' | 'pro' | 'scale' | 'enterprise';
 
 /**
  * Canonical display label per tier: the only place a plan name is written.
  */
 export const PLAN_LABELS = {
+  creator: 'Creator',
   enterprise: 'Enterprise',
   payg: 'Pay As You Go',
   pro: 'Pro',
@@ -112,6 +119,7 @@ export interface WebsitePlanProps extends PricingPlanProps {
 }
 
 const STRIPE_PRICE_IDS = {
+  creator: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY,
   enterprise:
     process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_ENTERPRISE_MONTHLY,
   pro: process.env.NEXT_PUBLIC_STRIPE_PRICE_SUBSCRIPTION_PRO_MONTHLY,
@@ -120,6 +128,7 @@ const STRIPE_PRICE_IDS = {
 
 /** Monthly USD price per tier (null = contact sales). */
 const PLAN_PRICES = {
+  creator: 19,
   enterprise: null,
   payg: 0,
   pro: 49,
@@ -211,21 +220,29 @@ export function getLaunchPriceTerm(
  * self-hosted deployments can price without a code change. These values are used
  * when a price carries no metadata but its tier is known.
  *
- * Sized against the 1.5× generation multiplier: Pro 2,200 credits is $22 of
- * output sold for $49, Scale 31,500 is $315 for $499.
+ * One credit is one cent, so Creator 1,900 is $19 of output for $19, Pro 4,900
+ * is $49 for $49 and Scale 70,000 is $700 for $499. The generation multiplier
+ * only changes what an output costs in credits, never these grants.
  */
 export const TIER_INCLUDED_MONTHLY_CREDITS: Record<string, number> = {
-  pro: 2_200,
-  scale: 31_500,
+  creator: 1_900,
+  pro: 4_900,
+  scale: 70_000,
 };
 
-export type SubscriptionPriceTier = 'pro' | 'scale';
+export type SubscriptionPriceTier = 'creator' | 'pro' | 'scale';
 
 /**
  * Stable Stripe price contracts keyed by Genfeed tier, never by Stripe product
  * display name, so a renamed wrong price is never accepted.
  */
 export const SUBSCRIPTION_PRICE_CONTRACTS = {
+  creator: {
+    currency: 'usd',
+    includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.creator,
+    interval: 'month',
+    unitAmount: PLAN_PRICES.creator * 100,
+  },
   pro: {
     currency: 'usd',
     includedMonthlyCredits: TIER_INCLUDED_MONTHLY_CREDITS.pro,
@@ -254,7 +271,7 @@ export const SUBSCRIPTION_PRICE_CONTRACTS = {
  * This is the authoritative source: whoever owns the Stripe account decides how
  * many credits a price includes, and a self-hosted operator can reprice without
  * touching code or redeploying. Set it on every recurring price, e.g.
- * `stripe prices update price_xxx --metadata included_monthly_credits=2200`.
+ * `stripe prices update price_xxx --metadata included_monthly_credits=4900`.
  */
 export const INCLUDED_MONTHLY_CREDITS_METADATA_KEY = 'included_monthly_credits';
 
@@ -288,30 +305,8 @@ export const CREDIT_VALUE_DOLLARS = 0.01;
  * `DEFAULT_AGENT_CHAT_MARGIN_MULTIPLIER` in `./agent-chat-margin`.
  */
 export const DEFAULT_GENERATION_MARGIN_MULTIPLIER = 1.5;
-/** Share of the sell price that is provider cost at the default multiplier. */
-export const BASE_PROVIDER_COST_FRACTION =
-  1 / DEFAULT_GENERATION_MARGIN_MULTIPLIER;
-/** Margin on the sell price at the default multiplier, in percent. */
-export const BASE_MARGIN_PERCENT = Math.round(
-  (1 - BASE_PROVIDER_COST_FRACTION) * 100,
-);
 /** Shared operator safety cap for every stored margin multiplier. */
 export const MAX_MARGIN_MULTIPLIER = 10;
-/**
- * Provider cost of one priced line (a render, a batch, a clip) up to which the
- * full generation multiplier applies. Only the slice of cost above it is
- * billed at the tapered multiplier. The taper only bites when an operator
- * raises the generation multiplier above `GENERATION_MARGIN_TAPER_MULTIPLIER`:
- * at the 1.5× default every dollar of cost carries the same multiplier.
- */
-export const GENERATION_MARGIN_TAPER_KNEE_USD = 0.5;
-/**
- * Sell/cost multiplier for the slice of provider cost above the knee, capped
- * by the operator multiplier so a lower knob can never be raised by the taper.
- * 2.0 = 50% margin on sell price.
- */
-export const GENERATION_MARGIN_TAPER_MULTIPLIER = 2;
-
 function formatPricingNumber(value: number): string {
   return value.toLocaleString('en-US');
 }
@@ -358,30 +353,8 @@ export function getRuntimeMarginMultiplier(): number {
 }
 
 /**
- * Sell price in USD for a provider cost: the full multiplier up to
- * `GENERATION_MARGIN_TAPER_KNEE_USD`, then the tapered multiplier (never above
- * the multiplier itself) on the remainder. Exact decimal arithmetic, so a cost
- * just over the knee never rounds a credit up through float noise.
- */
-function taperedSellPriceUsd(
-  providerCostUsd: number,
-  marginMultiplier: number,
-): number {
-  if (providerCostUsd <= GENERATION_MARGIN_TAPER_KNEE_USD) {
-    return multiplyDecimalPricing(providerCostUsd, marginMultiplier);
-  }
-  return sumDecimalPricing([
-    multiplyDecimalPricing(GENERATION_MARGIN_TAPER_KNEE_USD, marginMultiplier),
-    multiplyDecimalPricing(
-      sumDecimalPricing([providerCostUsd, -GENERATION_MARGIN_TAPER_KNEE_USD]),
-      Math.min(marginMultiplier, GENERATION_MARGIN_TAPER_MULTIPLIER),
-    ),
-  ]);
-}
-
-/**
  * What a generation sells for, in USD and before credit rounding, for a given
- * provider cost: the same tapered multiplier `applyMargin` converts to credits,
+ * provider cost: the same multiplier `applyMargin` converts to credits,
  * without the whole-credit rounding and the two credit floor. Use it to compare
  * a provider rate with what the rate sheet charges; a per-token or per-second
  * rate is far below one credit, so rounding would hide a loss.
@@ -394,20 +367,15 @@ export function sellPriceUsdForProviderCost(
     marginMultiplier,
     DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   );
-  return taperedSellPriceUsd(providerCostUsd, safeMultiplier);
+  return multiplyDecimalPricing(providerCostUsd, safeMultiplier);
 }
 
 /**
  * Apply the operator-configured **generation** margin multiplier to provider
  * cost and return the sell price in credits (1 credit = $0.01).
  *
- * Formula: Sell Price (USD) = min(cost, knee) * marginMultiplier
- *   + max(cost - knee, 0) * min(marginMultiplier, taperMultiplier)
- * Credits = Sell Price / CREDIT_VALUE_DOLLARS
- *
- * Expensive renders carry a lower multiplier on the cost above the knee
- * ($0.50), so premium video is not the place where the flat multiplier piles
- * up the most margin on the output a user is most likely to discard.
+ * Formula: Sell Price (USD) = cost * marginMultiplier
+ * Credits = ceil(Sell Price / CREDIT_VALUE_DOLLARS), never below 2.
  *
  * @param providerCostUsd Raw provider cost in USD for one priced line.
  * @param marginMultiplier Sell/cost ratio configured by platform operators in
@@ -430,7 +398,7 @@ export function applyMargin(
     DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   );
   const credits = ceilDecimalPricingRatio(
-    [taperedSellPriceUsd(providerCostUsd, safeMultiplier)],
+    [multiplyDecimalPricing(providerCostUsd, safeMultiplier)],
     CREDIT_VALUE_DOLLARS,
   );
   return Math.max(credits, 2); // absolute minimum floor
@@ -570,6 +538,31 @@ export const websitePlans: WebsitePlanProps[] = [
     type: 'payg',
     valueProposition:
       'Try Genfeed on one brand. Pay only for what you generate.',
+  },
+
+  // Creator Tier - the entry subscription: paid modules at $19
+  {
+    cta: 'Start Creator',
+    ctaHref: `${process.env.NEXT_PUBLIC_APPS_APP_ENDPOINT || 'https://app.genfeed.ai'}/sign-up?plan=creator`,
+    description: 'The paid apps for one creator',
+    features: [
+      describeResearchScans(SubscriptionTier.CREATOR),
+      'Inbox and workflows',
+      `${PLAN_POSTS_PER_DAY_RANGE} posts a day per account`,
+      'Choose your agent model',
+      `${CREATOR_API_RATE_LIMIT} API requests/min`,
+    ],
+    includedCredits: TIER_INCLUDED_MONTHLY_CREDITS.creator,
+    interval: 'month',
+    label: PLAN_LABELS.creator,
+    outputs: null,
+    price: PLAN_PRICES.creator,
+    stripePriceId: STRIPE_PRICE_IDS.creator,
+    target: 'Solo creators',
+    tier: 'creator',
+    type: 'subscription',
+    valueProposition:
+      'Automation, inbox and discovery for one creator, with credits included.',
   },
 
   // Pro Tier - one creator or brand, every app
@@ -736,7 +729,7 @@ export function formatPlanMonthlyPrice(tier: PlanTier): string {
 }
 
 /**
- * Included monthly credits for prose, e.g. "2,200 credits". Empty string for
+ * Included monthly credits for prose, e.g. "4,900 credits". Empty string for
  * tiers that grant no monthly credits.
  */
 export function formatPlanIncludedCredits(tier: PlanTier): string {
@@ -750,11 +743,48 @@ export function formatPlanIncludedCredits(tier: PlanTier): string {
 }
 
 /**
+ * Pay-as-you-go value of a tier's included credits, e.g. "$59". Empty string
+ * for tiers that grant no monthly credits.
+ */
+export function formatPlanIncludedCreditsValue(tier: PlanTier): string {
+  const { includedCredits } = getPlanByTier(tier);
+
+  if (includedCredits == null) {
+    return '';
+  }
+
+  return `$${formatPricingNumber(includedCredits * CREDIT_VALUE_DOLLARS)}`;
+}
+
+/**
+ * How much cheaper a tier's included credits are than the standard PAYG rate,
+ * e.g. "~17%". Derived from the tier's own price and credit grant so repricing
+ * a plan can never leave a stale percentage in marketing copy. Empty string for
+ * tiers with no price or no monthly credits.
+ */
+export function formatPlanCreditRateAdvantage(tier: PlanTier): string {
+  const { includedCredits, price } = getPlanByTier(tier);
+
+  if (includedCredits == null || !price) {
+    return '';
+  }
+
+  const effectiveRate = price / includedCredits;
+  const advantage = 1 - effectiveRate / CREDIT_VALUE_DOLLARS;
+
+  return `~${Math.round(advantage * 100)}%`;
+}
+
+/**
  * Ready-to-interpolate copy tokens for one plan.
  */
 export interface PlanCopyProps {
-  /** Included monthly credits in prose, e.g. "2,200 credits" ('' when none). */
+  /** How much cheaper included credits are than PAYG, e.g. "~17%" ('' when none). */
+  creditRateAdvantage: string;
+  /** Included monthly credits in prose, e.g. "4,900 credits" ('' when none). */
   includedCredits: string;
+  /** PAYG value of the included credits, e.g. "$59" ('' when none). */
+  includedCreditsValue: string;
   /** Prose price, e.g. "$49/month", "credits from $10", "custom". */
   monthlyPrice: string;
   /** Display name, e.g. "Scale". */
@@ -770,7 +800,9 @@ function buildPlanCopy(tier: PlanTier): PlanCopyProps {
   const monthlyPrice = formatPlanMonthlyPrice(tier);
 
   return {
+    creditRateAdvantage: formatPlanCreditRateAdvantage(tier),
     includedCredits: formatPlanIncludedCredits(tier),
+    includedCreditsValue: formatPlanIncludedCreditsValue(tier),
     monthlyPrice,
     name,
     nameWithPrice: `${name} (${monthlyPrice})`,
@@ -784,6 +816,7 @@ function buildPlanCopy(tier: PlanTier): PlanCopyProps {
  * so renaming or repricing a plan updates every surface at once.
  */
 export const PLAN_COPY = {
+  creator: buildPlanCopy('creator'),
   enterprise: buildPlanCopy('enterprise'),
   payg: buildPlanCopy('payg'),
   pro: buildPlanCopy('pro'),
@@ -853,6 +886,34 @@ export const PAYG_CREDIT_PACKS: CreditPackTier[] = [
   { bonus: null, credits: 10_000, label: '$100' },
   { bonus: null, credits: 100_000, label: '$1,000' },
 ];
+
+/**
+ * The first payment the onboarding offers: pay $5, get $10 of credits. It is
+ * a PAYG checkout of 500 credits with 500 bonus credits, sold only to an
+ * organization that never paid, once. It sits below the PAYG minimum on
+ * purpose, so it is never one of the top-up presets.
+ */
+export const ONBOARDING_STARTER_OFFER = 'onboarding-starter';
+export type CheckoutOffer = typeof ONBOARDING_STARTER_OFFER;
+export const ONBOARDING_STARTER_PACK: CreditPackTier = {
+  bonus: 500,
+  credits: 500,
+  label: '$5',
+};
+
+/**
+ * The pack a PAYG checkout of `paidCredits` sells: the $5 start only with its
+ * offer and its exact amount, otherwise the matching top-up preset, if any.
+ */
+export function resolvePaygCreditPack(
+  paidCredits: number,
+  offer?: string | null,
+): CreditPackTier | undefined {
+  return offer === ONBOARDING_STARTER_OFFER &&
+    paidCredits === ONBOARDING_STARTER_PACK.credits
+    ? ONBOARDING_STARTER_PACK
+    : PAYG_CREDIT_PACKS.find((p) => p.credits === paidCredits);
+}
 
 /** Subset of top-up presets shown on public marketing pages (website, home). */
 export const WEBSITE_CREDIT_PACKS = PAYG_CREDIT_PACKS.filter((p) =>

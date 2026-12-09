@@ -8,6 +8,7 @@ import {
 import { AgentAuthService } from '@api/agent-auth/services/agent-auth.service';
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { ApiAccessGuard } from '@api/helpers/guards/api-access/api-access.guard';
@@ -60,6 +61,7 @@ export class AgentAuthController {
     return this.agentAuthService.exchangeClaim(dto);
   }
 
+  @AnyMemberWrite()
   @Post('claim/inspect')
   @Public()
   @HttpCode(HttpStatus.OK)

@@ -1,12 +1,19 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { EnsureReleaseFromPostDto } from '@api/collections/post-groups/dto/ensure-release-from-post.dto';
 import { PostGroupsQueryDto } from '@api/collections/post-groups/dto/post-groups-query.dto';
+import { PreviewReleasePolicyDto } from '@api/collections/post-groups/dto/preview-release-policy.dto';
 import { PostGroupBatchService } from '@api/collections/post-groups/services/post-group-batch.service';
+import {
+  POLICY_PREVIEW_ACTIONS,
+  PostGroupPolicyPreviewService,
+  type ReleasePolicyAction,
+} from '@api/collections/post-groups/services/post-group-policy-preview.service';
 import { PostGroupRecurrenceService } from '@api/collections/post-groups/services/post-group-recurrence.service';
 import { PostGroupReopenService } from '@api/collections/post-groups/services/post-group-reopen.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -44,6 +51,7 @@ export class PostGroupsController {
     private readonly postGroupRecurrenceService: PostGroupRecurrenceService,
     private readonly postGroupBatchService: PostGroupBatchService,
     private readonly postGroupReopenService: PostGroupReopenService,
+    private readonly postGroupPolicyPreviewService: PostGroupPolicyPreviewService,
   ) {}
 
   @TenantReadPolicy('selected')
@@ -66,7 +74,7 @@ export class PostGroupsController {
   async create(
     @Req() req: Request,
     @CurrentUser() user: User,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - create: PostGroupContractService.parseCreateInput (zod)
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     const metadata = user;
@@ -85,12 +93,13 @@ export class PostGroupsController {
    * Checks every release of a batch without creating any (#10134). Returns the
    * releases that would be refused, by position.
    */
+  @AnyMemberWrite()
   @Post('batch/validate')
   @RequiredScopes(ApiKeyScope.POSTS_DRAFT, ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async validateBatch(
     @CurrentUser() user: User,
-    @Body() body: { releases?: unknown },
+    @Body() body: { releases?: unknown }, // body-validation-audit: ignore - each release goes through parseCreateInput (zod) in the batch service
   ) {
     this.postGroupBatchService.assertBatchShape(body?.releases);
     await this.postGroupBatchService.assertBrandAccess(
@@ -107,12 +116,13 @@ export class PostGroupsController {
   }
 
   /** The posts of a batch as a reviewer reads them (#10134). */
+  @AnyMemberWrite()
   @Post('batch/preview')
   @RequiredScopes(ApiKeyScope.POSTS_DRAFT, ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async previewBatch(
     @CurrentUser() user: User,
-    @Body() body: { releases?: unknown },
+    @Body() body: { releases?: unknown }, // body-validation-audit: ignore - each release goes through parseCreateInput (zod) in the batch service
   ) {
     this.postGroupBatchService.assertBatchShape(body?.releases);
     await this.postGroupBatchService.assertBrandAccess(
@@ -128,6 +138,48 @@ export class PostGroupsController {
   }
 
   /**
+   * The brand Policy holds a release would meet, stated before an MCP client
+   * asks the person to confirm it. Either `releases` the call would create, or
+   * an existing `releaseId` with the `action` that would run on it. Reads only.
+   */
+  @AnyMemberWrite()
+  @Post('policy-preview')
+  @RequiredScopes(ApiKeyScope.POSTS_DRAFT, ApiKeyScope.POSTS_SCHEDULE)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async previewPolicy(
+    @CurrentUser() user: User,
+    @Body() body: PreviewReleasePolicyDto,
+  ) {
+    if (typeof body?.releaseId === 'string' && body.releaseId) {
+      if (!POLICY_PREVIEW_ACTIONS.some((action) => action === body.action)) {
+        throw new BadRequestException(
+          'action must be publish-now, resume or reopen.',
+        );
+      }
+      return {
+        holds: await this.postGroupPolicyPreviewService.previewRelease(
+          user.organizationId,
+          body.releaseId,
+          body.action as ReleasePolicyAction,
+          body.scheduledDate,
+        ),
+      };
+    }
+    this.postGroupBatchService.assertBatchShape(body?.releases);
+    await this.postGroupBatchService.assertBrandAccess(
+      user.organizationId,
+      body.releases,
+      user.allowedBrandIds,
+    );
+    return {
+      holds: await this.postGroupPolicyPreviewService.previewReleases(
+        user.organizationId,
+        body.releases,
+      ),
+    };
+  }
+
+  /**
    * Creates a batch of releases; a bad release is reported by position and the
    * rest are created. Reached after the batch was approved.
    */
@@ -136,7 +188,7 @@ export class PostGroupsController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async createBatch(
     @CurrentUser() user: User,
-    @Body() body: { idempotencyKey?: unknown; releases?: unknown },
+    @Body() body: { idempotencyKey?: unknown; releases?: unknown }, // body-validation-audit: ignore - each release goes through parseCreateInput (zod) in the batch service
   ) {
     this.postGroupBatchService.assertBatchShape(body?.releases);
     const keyBase =
@@ -182,9 +234,11 @@ export class PostGroupsController {
     return serializeSingle(req, ReleaseGroupSerializer, data);
   }
 
+  @AnyMemberWrite()
   @Post('recurrence/preview')
   @RequiredScopes(ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
+  // body-validation-audit: ignore - previewRecurrenceOccurrences parses it with a zod schema
   previewRecurrence(@Body() body: unknown) {
     return this.postGroupRecurrenceService.preview(body);
   }
@@ -214,7 +268,7 @@ export class PostGroupsController {
     @Req() req: Request,
     @CurrentUser() user: User,
     @Param('id') id: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - action is matched against a closed list, and the body goes to parseUpdateInput (zod) or the reopen date check
   ) {
     const metadata = user;
     const organization = metadata.organizationId;
@@ -321,7 +375,7 @@ export class PostGroupsController {
     @CurrentUser() user: User,
     @Param('id') id: string,
     @Param('targetId') targetId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - action is matched against a closed list, and the body goes to parseTargetInput (zod)
   ) {
     const metadata = user;
     const action =
@@ -384,7 +438,7 @@ export class PostGroupsController {
     @Req() req: Request,
     @CurrentUser() user: User,
     @Param('id') id: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parseSeriesUpdate (zod) in the recurrence service
   ) {
     const organization = user.organizationId;
     const data = await this.postGroupRecurrenceService.editFuture(

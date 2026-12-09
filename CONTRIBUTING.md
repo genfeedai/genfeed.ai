@@ -363,7 +363,7 @@ Git hooks live in `.husky/`. Point git at them once per clone with
 `git config core.hooksPath .husky`. `pre-commit` runs Biome and the secret scan
 on staged files, and scans added Markdown for private addresses, numbers, chat
 links and console terms. `commit-msg` rejects a message with the same kind of
-text, a competitor name or an AI Co-Authored-By trailer; the PR Text Gate check
+text or a competitor name; the PR Text Gate check
 runs that scan on the pull request title, body and every commit. `pre-push` runs Biome on the files your branch changed since
 `origin/master` and type-checks only the workspaces those changes reach (the
 same selection CI uses), so a type error fails in seconds instead of after a CI

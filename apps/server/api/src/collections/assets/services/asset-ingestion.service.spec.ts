@@ -92,6 +92,19 @@ describe('AssetIngestionService', () => {
   };
   const filesClientService = {
     copyInS3: vi.fn(),
+    // The files service reads the size of an SVG; the other fixtures are not images, so it refuses them.
+    processImage: vi.fn(async (input: Buffer) => {
+      if (!input.toString().startsWith('<svg')) {
+        throw Object.assign(new Error('unreadable'), {
+          response: { status: 422 },
+        });
+      }
+      return {
+        decoder: 'test',
+        metadata: { format: 'svg', height: 20, width: 80 },
+        outputs: [],
+      };
+    }),
     uploadToS3: vi.fn(),
   };
   const ingredientsService = {

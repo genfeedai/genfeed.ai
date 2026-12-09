@@ -2,20 +2,32 @@ import {
   type StructuredPromptSource,
   structuredPromptFromSource,
 } from '@api/services/prompt-builder/utils/structured-prompt.util';
-import type { PromptRenderTarget } from '@genfeedai/harness';
+import type {
+  CanonicalStructuredPrompt,
+  StructuredPromptSlotProvenance,
+} from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
+import {
+  normalizeCanonicalStructuredPrompt,
+  type PromptRenderTarget,
+  toLegacyStructuredPromptSlots,
+} from '@genfeedai/harness';
+import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 
 /** The slot columns of a prompt row, as saved from a generation request. */
 export interface PromptSlotColumns {
   action?: string;
+  assetType?: string;
   blacklists?: string[];
   camera?: string;
   cameraMovement?: string;
+  intent?: string;
   lens?: string;
   lighting?: string;
   mood?: string;
   scene?: string;
   sounds?: string[];
   speech?: string;
+  structuredSlots?: Prisma.InputJsonValue;
   style?: string;
   subject?: string;
 }
@@ -35,6 +47,35 @@ export function promptSlotColumns(
 ): PromptSlotColumns {
   const { avoid, ...slots } = structuredPromptFromSource(source);
   return { ...slots, ...(avoid ? { blacklists: avoid } : {}) };
+}
+
+/**
+ * Project a canonical structured prompt + provenance onto both the 12 legacy
+ * visual columns (keeping `#8168` learning comparisons populated in sync) and
+ * the canonical `assetType` / `intent` / `structuredSlots` columns.
+ */
+export function canonicalPromptSlotColumns(
+  canonical: CanonicalStructuredPrompt | undefined,
+  provenance?: StructuredPromptSlotProvenance,
+): PromptSlotColumns {
+  if (!canonical) {
+    return {};
+  }
+  const normalized = normalizeCanonicalStructuredPrompt(canonical);
+  const { avoid, ...legacySlots } = toLegacyStructuredPromptSlots(normalized);
+  const hasProvenance = Boolean(
+    provenance && Object.keys(provenance).length > 0,
+  );
+  return {
+    ...legacySlots,
+    assetType: normalized.assetType,
+    ...(avoid ? { blacklists: avoid } : {}),
+    ...(normalized.intent ? { intent: normalized.intent } : {}),
+    structuredSlots: toPrismaJson({
+      prompt: normalized,
+      ...(hasProvenance ? { provenance } : {}),
+    }),
+  };
 }
 
 /** Media models are sent prose; the sent text is stored next to the slots it came from. */
