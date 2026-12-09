@@ -52,31 +52,43 @@ export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
         key: 'christmas-card',
         label: 'Christmas card',
         description: 'Red and gold studio portrait',
+        coverUrl:
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-card.webp',
       },
       {
         key: 'christmas-fireside',
         label: 'Cozy fireside',
         description: 'Warm light, knit blanket',
+        coverUrl:
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-fireside.webp',
       },
       {
         key: 'christmas-santa-hat-selfie',
         label: 'Santa hat selfie',
         description: 'Bright, playful, made to share',
+        coverUrl:
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-santa-hat-selfie.webp',
       },
       {
         key: 'christmas-snow-globe',
         label: 'Snow globe',
         description: 'You inside a winter scene',
+        coverUrl:
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-snow-globe.webp',
       },
       {
         key: 'christmas-ugly-sweater',
         label: 'Ugly sweater',
         description: 'The family chat favourite',
+        coverUrl:
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-ugly-sweater.webp',
       },
       {
         key: 'christmas-winter-walk',
         label: 'Winter walk',
         description: 'Snowy street at dusk',
+        coverUrl:
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-winter-walk.webp',
       },
     ],
   },

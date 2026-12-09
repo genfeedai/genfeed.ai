@@ -27,6 +27,14 @@ describe('EVENT_PAGES', () => {
     ]);
   });
 
+  it('gives every look a cover on the public CDN named after its key', () => {
+    for (const look of EVENT_PAGES.christmas.looks) {
+      expect(look.coverUrl).toBe(
+        `https://cdn.genfeed.ai/assets/cards/presets/${look.key}.webp`,
+      );
+    }
+  });
+
   it('prices the first look in full and each extra look at the extra price', () => {
     const config = EVENT_PAGES.christmas;
     expect(getEventOrderAmountCents(config, 0)).toBe(0);
