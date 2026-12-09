@@ -22,6 +22,7 @@ import {
 } from '@api/collections/credits/services/generation-hold-recovery-backoff.util';
 import { GenerationOutputTerminal } from '@api/collections/credits/services/generation-output-terminal';
 import { GenerationQuoteGroupService } from '@api/collections/credits/services/generation-quote-group.service';
+import { StuckHoldAlertService } from '@api/collections/credits/services/stuck-hold-alert.service';
 import type { ReservationCreditsConfig } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import {
   generationSubmissionIntentSchema,
@@ -108,6 +109,7 @@ export class GenerationBillingService {
     @Optional() private readonly holdRecovery?: GenerationHoldRecoveryService,
     @Optional() receipts?: MediaGenerationReceiptsService,
     @Optional() events?: EventEmitter2,
+    @Optional() private readonly stuckHoldAlerts?: StuckHoldAlertService,
   ) {
     this.byok = new GenerationByokUsage(queue, prisma, logger);
     this.terminal = new GenerationOutputTerminal(logger, receipts, events);
@@ -655,6 +657,7 @@ export class GenerationBillingService {
     }
     acted += await this.reconcileByok(now);
     acted += await this.quoteGroups.reconcile(now);
+    await this.alertStuckHolds(now);
     // The counts are the stuck-hold metric: intent holds still waiting for
     // proof and intent holds this sweep expired.
     this.logger.log('Generation hold reconciliation completed', {
@@ -665,6 +668,15 @@ export class GenerationBillingService {
       recoveredIntentHolds: stats.recoveredIntentHolds,
     });
     return acted;
+  }
+
+  /** The alert is a courtesy: a failure to send it never fails the sweep. */
+  private async alertStuckHolds(now: Date): Promise<void> {
+    try {
+      await this.stuckHoldAlerts?.alertOperators(now);
+    } catch (error: unknown) {
+      this.logger.error('Stuck credit hold alert sweep failed', error);
+    }
   }
 
   /**
