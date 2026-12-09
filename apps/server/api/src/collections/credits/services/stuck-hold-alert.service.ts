@@ -91,11 +91,7 @@ export class StuckHoldAlertService {
             destination: to,
             message: {
               action: 'send_email',
-              payload: {
-                html: email.html,
-                subject: email.subject,
-                text: email.text,
-              },
+              payload: { html: email.html, subject: email.subject, to },
               type: 'email',
             },
           })),
@@ -118,6 +114,7 @@ export class StuckHoldAlertService {
     // tenant-scope-ignore: platform operators are not tenant data
     const admins = await this.prisma.user.findMany({
       select: { email: true },
+      take: 50,
       where: { isDeleted: false, platformRole: 'SUPERADMIN' },
     });
     return [
@@ -137,13 +134,13 @@ export function buildStuckHoldEmail(input: {
   organizationId: string;
   organizationLabel: string;
   reservationId: string;
-}): { html: string; subject: string; text: string } {
+}): { html: string; subject: string } {
   const credits = Number.isInteger(input.amount)
     ? String(input.amount)
     : input.amount.toFixed(2);
   const subject = `Credits locked: ${credits} for ${input.organizationLabel}`;
   const summary =
-    'A generation hold is still reserved after its lease ran out. The provider outcome was unknown when it was kept, so it will not free itself. Release it if the output never arrived, or charge it if the output was delivered.';
+    'A generation hold is still reserved after its lease ran out. The provider outcome was unknown when it was kept. Release it if the output never arrived, or charge it if the output was delivered. Left alone, it is released 7 days after the lease ended.';
   const route = `/v1/admin/organizations/${input.organizationId}/credit-holds`;
   const rows = [
     { label: 'Organization', value: input.organizationLabel },
@@ -166,10 +163,5 @@ export function buildStuckHoldEmail(input: {
       title: subject,
     }),
     subject,
-    text: [
-      subject,
-      summary,
-      ...rows.map((row) => `${row.label}: ${row.value}`),
-    ].join('\n'),
   };
 }

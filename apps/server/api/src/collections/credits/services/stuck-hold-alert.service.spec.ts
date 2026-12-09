@@ -141,10 +141,8 @@ describe('buildStuckHoldEmail', () => {
     });
 
     expect(email.subject).toBe('Credits locked: 450 for Acme <Studio>');
-    expect(email.text).toContain('Reservation: hold-1');
-    expect(email.text).toContain(
-      'Admin route: /v1/admin/organizations/org-1/credit-holds',
-    );
+    expect(email.html).toContain('hold-1');
+    expect(email.html).toContain('/v1/admin/organizations/org-1/credit-holds');
     expect(email.html).toContain('Acme &lt;Studio&gt;');
     expect(email.html).not.toContain('<Studio>');
   });
