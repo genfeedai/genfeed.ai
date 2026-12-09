@@ -1,4 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { GeneratePersonaContentPlanDto } from '@api/collections/personas/dto/generate-persona-content-plan.dto';
+import { PublishPersonaContentDto } from '@api/collections/personas/dto/publish-persona-content.dto';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -19,7 +21,7 @@ import {
   RateLimit,
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ApiKeyScope, PostCategory } from '@genfeedai/contracts';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import { PostSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -79,25 +81,16 @@ export class PersonasContentController {
   @HttpCode(HttpStatus.OK)
   async generateContentPlan(
     @Param('id') id: string,
-    @Body()
-    body: { days: number; credentialId?: string },
+    @Body() body: GeneratePersonaContentPlanDto,
     @CurrentUser() user: User,
   ) {
     try {
       const context = this.resolvePersonaContext(user, id);
 
-      // Clamp days to safe range [1, 90]
-      const days = Math.max(
-        1,
-        Math.min(90, Math.floor(Number(body.days) || 1)),
-      );
-
       const input = {
         brandId: EntityIdUtil.validate(context.brandId, 'brandId'),
-        credentialId: body.credentialId
-          ? EntityIdUtil.validate(body.credentialId, 'credentialId')
-          : undefined,
-        days,
+        credentialId: body.credentialId,
+        days: body.days ?? 1,
         organizationId: context.organizationId,
         personaId: context.personaId,
         userId: context.userId,
@@ -137,13 +130,7 @@ export class PersonasContentController {
   @HttpCode(HttpStatus.OK)
   async publish(
     @Param('id') id: string,
-    @Body()
-    body: {
-      description: string;
-      ingredientIds?: string[];
-      category?: PostCategory;
-      scheduledDate?: string;
-    },
+    @Body() body: PublishPersonaContentDto,
     @CurrentUser() user: User,
   ) {
     try {
@@ -152,9 +139,7 @@ export class PersonasContentController {
         brandId: EntityIdUtil.validate(context.brandId, 'brandId'),
         category: body.category,
         description: body.description,
-        ingredientIds: body.ingredientIds
-          ? EntityIdUtil.validateMany(body.ingredientIds, 'ingredientIds')
-          : undefined,
+        ingredientIds: body.ingredientIds,
         organizationId: context.organizationId,
         personaId: context.personaId,
         scheduledDate: body.scheduledDate

@@ -1,3 +1,4 @@
+import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { DevController } from '@api/endpoints/dev/dev.controller';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
@@ -8,6 +9,7 @@ import type { LoggerService } from '@libs/logger/logger.service';
 import { HttpException } from '@nestjs/common';
 
 describe('DevController', () => {
+  const user = { organizationId: 'org-1' } as User;
   let controller: DevController;
   let configService: { ingredientsEndpoint: string; isProduction: boolean };
   let loggerService: {
@@ -51,22 +53,37 @@ describe('DevController', () => {
     );
 
     await expect(
-      controller.debugDiscordCard({ ingredientId: 'abc' }),
+      controller.debugDiscordCard({ ingredientId: 'abc' }, user),
     ).rejects.toThrow(HttpException);
   });
 
   it('throws BAD_REQUEST when ingredientId is missing', async () => {
     await expect(
-      controller.debugDiscordCard({ ingredientId: '' }),
+      controller.debugDiscordCard({ ingredientId: '' }, user),
     ).rejects.toThrow(HttpException);
   });
 
   it('throws NOT_FOUND when ingredient does not exist', async () => {
     ingredientsService.findOne.mockResolvedValue(null);
     const ingredientId = testId('ingredient').toString();
-    await expect(controller.debugDiscordCard({ ingredientId })).rejects.toThrow(
-      HttpException,
+    await expect(
+      controller.debugDiscordCard({ ingredientId }, user),
+    ).rejects.toThrow(HttpException);
+  });
+
+  it('looks the ingredient up inside the caller organization and sends no card for another one', async () => {
+    ingredientsService.findOne.mockResolvedValue(null);
+    const ingredientId = testId('ingredient').toString();
+
+    await expect(
+      controller.debugDiscordCard({ ingredientId }, user),
+    ).rejects.toThrow(HttpException);
+
+    expect(ingredientsService.findOne).toHaveBeenCalledWith(
+      { id: ingredientId, organizationId: 'org-1' },
+      expect.anything(),
     );
+    expect(notificationsService.dispatch).not.toHaveBeenCalled();
   });
 
   it('sends Discord notification for valid ingredient', async () => {
@@ -78,7 +95,7 @@ describe('DevController', () => {
       prompt: 'a sunset',
     });
 
-    const result = await controller.debugDiscordCard({ ingredientId });
+    const result = await controller.debugDiscordCard({ ingredientId }, user);
 
     expect(result.success).toBe(true);
     expect(result.data.category).toBe('image');
@@ -106,7 +123,7 @@ describe('DevController', () => {
       prompt: 'a test',
     });
 
-    const result = await controller.debugDiscordCard({ ingredientId });
+    const result = await controller.debugDiscordCard({ ingredientId }, user);
     expect(result.data.cdnUrl).toBe(
       `https://cdn.example.com/videos/${ingredientId}`,
     );
@@ -125,7 +142,7 @@ describe('DevController', () => {
       prompt: 'a test',
     });
 
-    const result = await controller.debugDiscordCard({ ingredientId });
+    const result = await controller.debugDiscordCard({ ingredientId }, user);
 
     expect(result.data.cdnUrl).toBe(
       `https://cdn.example.com/videos/${ingredientId}`,
@@ -142,7 +159,7 @@ describe('DevController', () => {
       prompt: 'test',
     });
 
-    await controller.debugDiscordCard({ ingredientId });
+    await controller.debugDiscordCard({ ingredientId }, user);
     expect(loggerService.log).toHaveBeenCalledTimes(2);
   });
 
@@ -156,9 +173,9 @@ describe('DevController', () => {
     });
     notificationsService.dispatch.mockRejectedValue(new Error('Redis down'));
 
-    await expect(controller.debugDiscordCard({ ingredientId })).rejects.toThrow(
-      HttpException,
-    );
+    await expect(
+      controller.debugDiscordCard({ ingredientId }, user),
+    ).rejects.toThrow(HttpException);
     expect(loggerService.error).toHaveBeenCalled();
   });
 

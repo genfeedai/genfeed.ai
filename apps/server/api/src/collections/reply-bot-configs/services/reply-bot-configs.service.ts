@@ -591,4 +591,19 @@ export class ReplyBotConfigsService extends BaseService<
       ])) ?? existing
     );
   }
+
+  /**
+   * A bot poll runs later in the background, where a credential of another
+   * organization would only fail. Refuse it before a job is queued.
+   */
+  async assertCredentialInOrganization(
+    organizationId: string,
+    credentialId: string,
+  ): Promise<void> {
+    const credential = await this.prisma.credential.findFirst({
+      select: { id: true },
+      where: { id: credentialId, isDeleted: false, organizationId },
+    });
+    if (!credential) throw new NotFoundException('Credential', credentialId);
+  }
 }
