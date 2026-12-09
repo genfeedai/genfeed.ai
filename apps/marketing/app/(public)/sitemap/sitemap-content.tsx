@@ -80,6 +80,7 @@ export const SITE_DIRECTORY: readonly DirectorySection[] = [
       { href: '/experts', label: 'For experts' },
       { href: '/vs', label: 'Genfeed vs alternatives' },
       { href: '/best', label: 'Best AI content tools' },
+      { href: '/christmas', label: 'Christmas photos' },
       { href: '/tools', label: 'Free tools' },
       { href: '/tools/ai-model-selector', label: 'Free AI model selector' },
       { href: '/tools/youtube-outliers', label: 'Free YouTube outlier finder' },

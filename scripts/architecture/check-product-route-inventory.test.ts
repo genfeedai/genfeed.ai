@@ -252,14 +252,15 @@ describe('runCheckProductRouteInventory', () => {
     // which opens from the Playground's Presets menu. The /connectors/* pages
     // went: Connectors opens as a modal over the current page. The website added
     // /models/:slug for public model pricing & provider detail pages. The creator
-    // profile gained its public analytics page.
+    // profile gained its public analytics page. The website added the Christmas event
+    // page with its thank-you and private photos routes.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
       protectedPageCount: 238,
       protectedRouteCount: 261,
-      publicRouteCount: 136,
-      websitePublicRouteCount: 111,
+      publicRouteCount: 142,
+      websitePublicRouteCount: 117,
     });
   });
 });
