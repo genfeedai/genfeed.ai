@@ -623,9 +623,9 @@ function buildReleaseView(resource: Record<string, unknown>): McpCardView {
 }
 
 /**
- * A queued batch of scheduled posts (#10134): the first three in full (their
- * whole text, never capped), then the rest as a count with the one link to the
- * web review. Past three posts the card offers no approval, only that link.
+ * A queued batch of scheduled posts (#10134): every post in full (its whole
+ * text, never capped) and one Approve all button for the batch. A batch that
+ * could not be previewed in full offers only the link to the web review.
  */
 function buildBatchApprovalView(
   data: Record<string, unknown>,
@@ -670,6 +670,7 @@ function buildBatchApprovalView(
         approvalId,
         batch.isApprovableHere === true && data.canApproveInCard === true,
         false,
+        total > 1 ? `Approve all ${total}` : 'Approve',
       ),
       description:
         batch.isApprovableHere === true

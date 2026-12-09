@@ -82,24 +82,16 @@ describe('buildBatchPending', () => {
     previewScheduledReleaseBatch: async (r: readonly unknown[]) => previewOf(r),
   };
 
-  it('shows up to three posts and lets the chat approve them', async () => {
-    const pending = await buildBatchPending(client, [{}, {}, {}], []);
-
-    expect(pending.isApprovableHere).toBe(true);
-    expect(pending.total).toBe(3);
-    expect(pending.posts).toHaveLength(3);
-  });
-
-  it('previews only the first three of a larger batch and offers no approval in the chat', async () => {
+  it('shows every post of a full week and lets the chat approve it', async () => {
     const pending = await buildBatchPending(
       client,
       Array.from({ length: 42 }, () => ({})),
       [{ index: 9, message: 'bad' }],
     );
 
-    expect(pending.isApprovableHere).toBe(false);
+    expect(pending.isApprovableHere).toBe(true);
     expect(pending.total).toBe(42);
-    expect(pending.posts.map((post) => post.index)).toEqual([0, 1, 2]);
+    expect(pending.posts).toHaveLength(42);
     expect(pending.invalid).toEqual([{ index: 9, message: 'bad' }]);
   });
 });

@@ -274,10 +274,23 @@ function postPromptLines(
   ];
 }
 
+const COMPACT_TEXT_CHARS = 120;
+
+/** One line per post: where, when, its title and the start of its text. */
+function compactPostLine(post: IScheduledReleaseBatchPost, n: number): string {
+  const text = post.text.replace(/\s+/g, ' ').trim();
+  const shown =
+    text.length > COMPACT_TEXT_CHARS
+      ? `${text.slice(0, COMPACT_TEXT_CHARS)}...`
+      : text;
+  return `${n}. ${post.platform}${post.accountLabel ? ` on ${post.accountLabel}` : ''}, ${post.scheduledAt ?? 'no time set'}, ${previewString(post.title)}: ${previewString(shown)}`;
+}
+
 /**
- * Up to three posts, each in full, so the person approves what they read. A
- * larger batch returns null: it is reviewed and approved once in Genfeed, and
- * the chat offers no approval for it.
+ * Every post of the batch, so the person approves what they read: each post in
+ * full when they fit, otherwise one line per post (the card shows each in
+ * full). A batch that cannot be shown in either form is reviewed and approved
+ * once in Genfeed, and the chat offers no approval for it.
  */
 function batchPromptMessage(
   batch: IScheduledReleaseBatchPending,
@@ -289,15 +302,22 @@ function batchPromptMessage(
   ) {
     return null;
   }
-  const lines = batch.posts.flatMap((post, index) =>
-    postPromptLines(post, index + 1),
-  );
-  const message = [
-    `Genfeed needs your approval. Schedule ${batch.total} ${batch.total === 1 ? 'post' : 'posts'}?`,
-    ...lines,
-    'Accept to schedule them now, or decline to cancel.',
+  const noun = batch.total === 1 ? 'post' : 'posts';
+  const question = `Genfeed needs your approval. Schedule ${batch.total} ${noun}?`;
+  const closing = 'Accept to schedule them now, or decline to cancel.';
+  const full = [
+    question,
+    ...batch.posts.flatMap((post, index) => postPromptLines(post, index + 1)),
+    closing,
   ].join('\n');
-  return message.length > PREVIEW_MAX_CHARS * 2 ? null : message;
+  if (full.length <= PREVIEW_MAX_CHARS * 2) return full;
+  const compact = [
+    question,
+    'Text is shortened here; the approval card shows each post in full.',
+    ...batch.posts.map((post, index) => compactPostLine(post, index + 1)),
+    closing,
+  ].join('\n');
+  return compact.length <= PREVIEW_MAX_CHARS * 4 ? compact : null;
 }
 
 /**
