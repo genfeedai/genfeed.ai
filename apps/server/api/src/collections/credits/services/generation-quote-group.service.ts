@@ -25,6 +25,7 @@ import {
   ActivitySource,
   CreditReservationStatus,
   IngredientCategory,
+  IngredientStatus,
 } from '@genfeedai/contracts';
 import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
 import type { ModelBillableCompletionInput } from '@genfeedai/contracts/interfaces';
@@ -34,6 +35,9 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 import { z } from 'zod';
+
+/** An unresolved group hold stays funded this long past expiry, then it is released. */
+const UNRESOLVED_RELEASE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface FalGenerationCompletionInput {
   ingredientId: string;
@@ -302,6 +306,113 @@ export class GenerationQuoteGroupService {
     await this.settleGroup(reservationId, organizationId);
   }
 
+  /**
+   * Releases a group hold whose submissions never reported back. An expired
+   * hold keeps unresolved outputs funded on purpose (the provider may still
+   * have rendered them), so this is only for an operator who has checked, or
+   * for a hold left for days. Outputs already completed are never released:
+   * they settle through their own completion evidence.
+   */
+  async releaseUnresolved(
+    reservationId: string,
+    organizationId: string,
+  ): Promise<void> {
+    await this.serializable(async (tx) => {
+      const hold = await tx.creditReservation.findFirst({
+        where: {
+          id: reservationId,
+          organizationId,
+          isDeleted: false,
+          workloadType: MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
+        },
+      });
+      if (!hold || hold.status !== CreditReservationStatus.RESERVED) return;
+      const metadata = metadataSchema.parse(hold.metadata);
+      // A storyboard line group cannot prove a line was never submitted.
+      if (
+        hasGenerationLineProtocol(
+          z.record(z.string(), z.unknown()).parse(hold.metadata),
+        ) &&
+        metadata.boundOutputIds.length === 0
+      )
+        throw new BusinessLogicException(
+          'A storyboard hold needs its own proof before release',
+        );
+      const completed = new Set(
+        metadata.completedArtifacts.map((artifact) => artifact.ingredientId),
+      );
+      const settled = new Set([...completed, ...metadata.failedOutputIds]);
+      const unresolved = metadata.boundOutputIds.filter(
+        (id) => !settled.has(id),
+      );
+      const finished = await tx.ingredient.findMany({
+        where: {
+          id: { in: unresolved },
+          organizationId,
+          isDeleted: false,
+          status: {
+            in: [IngredientStatus.GENERATED, IngredientStatus.VALIDATED],
+          },
+        },
+        select: { id: true },
+        take: unresolved.length,
+      });
+      if (finished.length > 0)
+        throw new BusinessLogicException(
+          'A finished output must settle before this hold can be released',
+        );
+      await tx.ingredient.updateMany({
+        where: {
+          id: { in: unresolved },
+          organizationId,
+          isDeleted: false,
+          status: { not: IngredientStatus.FAILED },
+        },
+        data: { status: IngredientStatus.FAILED },
+      });
+      await tx.creditReservation.updateMany({
+        where: {
+          id: reservationId,
+          organizationId,
+          isDeleted: false,
+          status: CreditReservationStatus.RESERVED,
+        },
+        data: {
+          metadata: toPrismaJson({
+            ...metadata,
+            dispatchClosed: true,
+            failedOutputIds: [...metadata.failedOutputIds, ...unresolved],
+          }),
+        },
+      });
+    });
+    await this.settleGroup(reservationId, organizationId);
+    // Settling can keep funding on purpose (a request fee the provider may
+    // still charge). With nothing completed, this explicit release wins.
+    const left = await this.prisma.creditReservation.findFirst({
+      where: {
+        id: reservationId,
+        organizationId,
+        isDeleted: false,
+        workloadType: MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
+        status: CreditReservationStatus.RESERVED,
+      },
+    });
+    if (!left) return;
+    const metadata = metadataSchema.parse(left.metadata);
+    if (metadata.completedArtifacts.length > 0)
+      throw new BusinessLogicException(
+        'A group with finished outputs settles from them, not by release',
+      );
+    await this.credits.releaseReservation({
+      organizationId,
+      reservationId,
+      expectedReservationMetadata: z
+        .record(z.string(), z.unknown())
+        .parse(left.metadata),
+    });
+  }
+
   async reconcileOutput(
     ingredientId: string,
     organizationId: string,
@@ -563,6 +674,10 @@ export class GenerationQuoteGroupService {
       for (const hold of holds) {
         try {
           const abandoned = await this.failAbandonedOutputs(hold);
+          if (await this.releaseIfLongUnresolved(hold, now)) {
+            count += 1;
+            continue;
+          }
           if (hold.expiresAt <= now)
             await this.expireDispatch(hold.id, hold.organizationId);
           if (hold.expiresAt > now || abandoned > 0)
@@ -585,6 +700,27 @@ export class GenerationQuoteGroupService {
       cursor = holds[holds.length - 1].id;
     }
     return count;
+  }
+
+  /** True when the hold was released; a hold that cannot be released yet follows the normal sweep. */
+  private async releaseIfLongUnresolved(
+    hold: { id: string; organizationId: string; expiresAt: Date },
+    now: Date,
+  ): Promise<boolean> {
+    if (hold.expiresAt.getTime() + UNRESOLVED_RELEASE_AFTER_MS > now.getTime())
+      return false;
+    try {
+      await this.releaseUnresolved(hold.id, hold.organizationId);
+      return true;
+    } catch (error: unknown) {
+      if (!(error instanceof BusinessLogicException)) throw error;
+      this.logger.warn('Group hold stays reserved for review', {
+        reservationId: hold.id,
+        organizationId: hold.organizationId,
+        reason: error.message,
+      });
+      return false;
+    }
   }
 
   /** A failure to read abandoned outputs must not block closing or settling the hold. */

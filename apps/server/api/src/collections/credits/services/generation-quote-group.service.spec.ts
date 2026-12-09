@@ -77,6 +77,11 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
+const matchesStatus = (status: unknown, expected: unknown): boolean =>
+  expected && typeof expected === 'object' && 'in' in expected
+    ? (expected as { in: unknown[] }).in.includes(status)
+    : status === expected;
+
 function price(
   profile: Partial<ModelBillablePricingProfile>,
   quantities: Partial<ModelBillableQuoteRequest>,
@@ -181,7 +186,10 @@ function world(
     },
     creditReservation: {
       findFirst: async ({ where }: { where: Row }) =>
-        ownsHold(where) ? structuredClone(hold) : null,
+        ownsHold(where) &&
+        (where.status === undefined || where.status === hold.status)
+          ? structuredClone(hold)
+          : null,
       findMany: async () =>
         hold.status === CreditReservationStatus.RESERVED
           ? [structuredClone(hold)]
@@ -225,7 +233,7 @@ function world(
             (row) =>
               where.id.in.includes(row.id) &&
               row.organizationId === where.organizationId &&
-              (row as Row).status === where.status &&
+              matchesStatus((row as Row).status, where.status) &&
               (row as Row).generationError === where.generationError,
           )
           .map((row) => structuredClone(row)),
@@ -233,9 +241,21 @@ function world(
         data,
         where,
       }: {
-        data: { generationBilling: Row };
+        data: { generationBilling: Row; status?: string };
         where: Row;
       }) => {
+        if (data.status) {
+          const ids = (where.id as { in: string[] }).in;
+          const targets = outputs.filter(
+            (row) =>
+              ids.includes(row.id) &&
+              row.organizationId === where.organizationId &&
+              (row as Row).status !== data.status,
+          );
+          for (const row of targets)
+            Object.assign(row, { status: data.status });
+          return { count: targets.length };
+        }
         const found = output(where);
         if (!found || found.generationBilling !== null) return { count: 0 };
         found.generationBilling = data.generationBilling;
@@ -867,6 +887,120 @@ describe('GenerationQuoteGroupService', () => {
 
       expect(state.outputs[0]?.generationBilling).toEqual(before);
       expect(state.hold.metadata.boundOutputIds).not.toContain('image-0');
+    });
+  });
+
+  describe('releaseUnresolved', () => {
+    const unresolved = (state: World) => {
+      state.hold.metadata.dispatchClosed = false;
+      state.hold.metadata.failedOutputIds = [];
+    };
+
+    it('fails every unresolved output and releases the hold', async () => {
+      const state = world();
+      unresolved(state);
+
+      await state.service.releaseUnresolved('hold-1', 'org-1');
+
+      expect(state.outputs.map((row) => (row as Row).status)).toEqual([
+        'FAILED',
+        'FAILED',
+        'FAILED',
+      ]);
+      expect(state.hold.status).toBe(CreditReservationStatus.RELEASED);
+      expect(state.ledger).toEqual([{ kind: 'release' }]);
+    });
+
+    it('settles what finished and fails only the rest', async () => {
+      const state = world();
+      unresolved(state);
+      state.recordComplete(0);
+
+      await state.service.releaseUnresolved('hold-1', 'org-1');
+
+      expect(state.hold.metadata.failedOutputIds).toEqual([
+        'image-1',
+        'image-2',
+      ]);
+      expect(state.ledger).toEqual([
+        expect.objectContaining({ amount: 4, kind: 'settle' }),
+      ]);
+    });
+
+    it('releases a per-request hold that settling would keep funded', async () => {
+      const state = world({ pricingType: 'per-request' });
+      unresolved(state);
+
+      await state.service.releaseUnresolved('hold-1', 'org-1');
+
+      expect(state.hold.status).toBe(CreditReservationStatus.RELEASED);
+      expect(state.ledger).toEqual([{ kind: 'release' }]);
+    });
+
+    it('refuses to release an output that finished but was never settled', async () => {
+      const state = world();
+      unresolved(state);
+      Object.assign(state.outputs[1], { status: 'GENERATED' });
+
+      await expect(
+        state.service.releaseUnresolved('hold-1', 'org-1'),
+      ).rejects.toThrow('A finished output must settle');
+      expect(state.hold.status).toBe(CreditReservationStatus.RESERVED);
+      expect(state.ledger).toEqual([]);
+    });
+
+    it('leaves another organization’s hold alone', async () => {
+      const state = world();
+      unresolved(state);
+
+      await state.service.releaseUnresolved('hold-1', 'org-2');
+
+      expect(state.hold.status).toBe(CreditReservationStatus.RESERVED);
+    });
+
+    it('releases nothing twice', async () => {
+      const state = world();
+      unresolved(state);
+
+      await state.service.releaseUnresolved('hold-1', 'org-1');
+      await state.service.releaseUnresolved('hold-1', 'org-1');
+
+      expect(state.ledger).toEqual([{ kind: 'release' }]);
+    });
+  });
+
+  describe('long-unresolved holds', () => {
+    it('releases a hold left unresolved for 7 days past its expiry', async () => {
+      const state = world();
+      state.hold.metadata.failedOutputIds = [];
+
+      await expect(
+        state.service.reconcile(new Date('2027-01-09')),
+      ).resolves.toBe(1);
+
+      expect(state.hold.status).toBe(CreditReservationStatus.RELEASED);
+    });
+
+    it('keeps it funded until then', async () => {
+      const state = world();
+      state.hold.metadata.failedOutputIds = [];
+
+      await state.service.reconcile(new Date('2027-01-07'));
+
+      expect(state.hold.status).toBe(CreditReservationStatus.RESERVED);
+    });
+
+    it('keeps sweeping a hold whose finished output still has to settle', async () => {
+      const state = world();
+      state.hold.metadata.failedOutputIds = [];
+      Object.assign(state.outputs[0], { status: 'GENERATED' });
+
+      await expect(
+        state.service.reconcile(new Date('2027-01-09')),
+      ).resolves.toBe(1);
+
+      expect(state.hold.status).toBe(CreditReservationStatus.RESERVED);
+      expect(state.warnings).toContain('Group hold stays reserved for review');
     });
   });
 

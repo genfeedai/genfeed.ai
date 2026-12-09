@@ -7,6 +7,7 @@ import {
   reportDurationSettlement,
   settleHeldDuration,
 } from '@api/collections/credits/services/generation-duration-settlement';
+import { GenerationQuoteGroupService } from '@api/collections/credits/services/generation-quote-group.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -28,6 +29,7 @@ import {
   parseCreditReservationStatus,
 } from '@genfeedai/contracts';
 import {
+  MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
   MEDIA_GENERATION_LATE_SETTLEMENT_KEY_PREFIX,
   MEDIA_GENERATION_WORKLOAD_TYPE,
 } from '@genfeedai/contracts/constants';
@@ -69,6 +71,7 @@ export class GenerationHoldRecoveryService {
     private readonly logger: LoggerService,
     private readonly bootstrapCache: AccessBootstrapCacheService,
     private readonly queue: CreditDeductionQueueService,
+    private readonly quoteGroups: GenerationQuoteGroupService,
   ) {}
 
   /** Five calls per sweep are budgeted by the caller. Never hold DB locks while polling. */
@@ -162,7 +165,12 @@ export class GenerationHoldRecoveryService {
       where: {
         organizationId,
         isDeleted: false,
-        workloadType: MEDIA_GENERATION_WORKLOAD_TYPE,
+        workloadType: {
+          in: [
+            MEDIA_GENERATION_WORKLOAD_TYPE,
+            MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
+          ],
+        },
         expiresAt: { lte: now },
         status: {
           in: [
@@ -201,6 +209,10 @@ export class GenerationHoldRecoveryService {
     const ingredientById = new Map(ingredients.map((item) => [item.id, item]));
     const rows: AdminCreditHoldRow[] = [];
     for (const hold of pageHolds) {
+      if (hold.workloadType === MEDIA_GENERATION_GROUP_WORKLOAD_TYPE) {
+        rows.push(this.groupRow(hold));
+        continue;
+      }
       let blockedReason: string | null = null;
       try {
         await this.assertEligible(hold, this.prisma);
@@ -264,6 +276,15 @@ export class GenerationHoldRecoveryService {
       throw new BusinessLogicException(
         'Provide a recovery reason between 8 and 500 characters',
       );
+    const group = await this.prisma.creditReservation.findFirst({
+      where: {
+        id: input.reservationId,
+        organizationId: input.organizationId,
+        isDeleted: false,
+        workloadType: MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
+      },
+    });
+    if (group) return this.releaseGroup(group, input, reason);
     const recovered = await this.reservations.runSerializable(async (tx) => {
       const hold = await tx.creditReservation.findFirst({
         where: {
@@ -388,6 +409,72 @@ export class GenerationHoldRecoveryService {
     await this.activities.afterCommit(recovered.recorded.commit);
     if (recovered.charge?.held)
       await this.topUpRecoveredCharge(recovered.hold, recovered.charge);
+  }
+
+  /** A video quote group has no single output to charge: it can only be released. */
+  private groupRow(hold: CreditReservation): AdminCreditHoldRow {
+    const isOpen = hold.status === CreditReservationStatus.RESERVED;
+    return {
+      id: hold.id,
+      amount: hold.amount,
+      status: parseCreditReservationStatus(hold.status),
+      ingredientId: null,
+      provider: null,
+      expiresAt: hold.expiresAt.toISOString(),
+      canRelease: isOpen,
+      canCharge: false,
+      blockedReason: isOpen
+        ? null
+        : 'Quote-group hold is already settled or released',
+    };
+  }
+
+  private async releaseGroup(
+    hold: CreditReservation,
+    input: CreditHoldRecoveryInput,
+    reason: string,
+  ): Promise<void> {
+    if (input.action !== CreditHoldRecoveryAction.RELEASE)
+      throw new BusinessLogicException(
+        'A quote-group hold settles from its outputs and can only be released',
+      );
+    if (hold.status !== CreditReservationStatus.RESERVED)
+      throw new BusinessLogicException('Credit hold is not reserved');
+    if (hold.expiresAt > new Date())
+      throw new BusinessLogicException('Credit hold is not stuck yet');
+    await this.quoteGroups.releaseUnresolved(hold.id, input.organizationId);
+    const after = await this.prisma.creditReservation.findFirst({
+      where: {
+        id: hold.id,
+        organizationId: input.organizationId,
+        isDeleted: false,
+      },
+      select: { status: true },
+    });
+    if (after?.status === CreditReservationStatus.RESERVED)
+      throw new BusinessLogicException('Credit hold could not be released');
+    await this.activities.record({
+      key: ActivityKey.CREDITS_ADD,
+      organizationId: input.organizationId,
+      userId: input.operatorUserId ?? hold.actorUserId ?? undefined,
+      source: ActivitySource.SCRIPT,
+      value: JSON.stringify({
+        description: `Credit hold release: ${reason}`,
+        value: 0,
+      }),
+      data: {
+        operation: 'media-credit-hold-recovery',
+        action: input.action,
+        reason,
+        reservationId: hold.id,
+        operatorUserId: input.operatorUserId ?? null,
+        billingAccountId: hold.billingAccountId,
+        amount: hold.amount,
+        beforeStatus: hold.status,
+        afterStatus: after?.status,
+      },
+    });
+    await this.bootstrapCache.invalidateForOrganization(input.organizationId);
   }
 
   /**
