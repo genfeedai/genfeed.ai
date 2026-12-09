@@ -67,6 +67,7 @@ import { FilesClientService } from '@api/services/files-microservice/client/file
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
 import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { buildVideoGenerationContext } from '@api/services/prompt-enhancement/media-generation-context.util';
 import { RouterService } from '@api/services/router/router.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
@@ -517,6 +518,8 @@ export class VideoGenerationPreparationService {
       prompt: promptText,
       contentType: 'video',
       creativeDirection: videoDirection.enhancer,
+      generationContext: buildVideoGenerationContext(createVideoDto),
+      ...(createVideoDto.keepWording ? { keepWording: true } : {}),
       ...(hasLockedSlots ? { lockedSlots: videoDirection.lockedSlots } : {}),
       hasAudio: createVideoDto.isAudioEnabled ?? true,
       model,

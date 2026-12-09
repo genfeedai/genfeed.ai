@@ -7,9 +7,15 @@ import { GenerationHarnessSettingsService } from '@api/services/harness/generati
 import { ContentHarnessService } from '@api/services/harness/harness.service';
 import { collectKnowledgeReceipts } from '@api/services/harness/harness-context-sources.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
-import type { MediaCreativeDirection } from '@api/services/prompt-enhancement/media-prompt-output.util';
+import {
+  formatKeptWordingLines,
+  generationContextFields,
+  type MediaCreativeDirection,
+  type MediaGenerationContext,
+} from '@api/services/prompt-enhancement/media-prompt-output.util';
 import {
   PromptEnhancementResponseError,
+  type PromptEnhancementResult,
   PromptEnhancementService,
 } from '@api/services/prompt-enhancement/prompt-enhancement.service';
 import type { StructuredMediaLockedSlots } from '@api/services/prompt-enhancement/structured-media-prompt-output.util';
@@ -56,6 +62,13 @@ export interface MediaPromptEnhancementInput {
   contentType: StructuredPromptAssetType;
   /** The user's explicit Studio picks, bound into the enhanced prompt. */
   creativeDirection?: MediaCreativeDirection;
+  /** What is attached to the generation; given to the enhancer and listed on the receipt. */
+  generationContext?: MediaGenerationContext;
+  /**
+   * Keep the caller's wording: no model rewrites the prompt. Reference-role
+   * lines and the brand's constraints are appended; the receipt says so.
+   */
+  keepWording?: boolean;
   /** Explicit user structured slots locked server-side during enhancement and preserved in raw mode. */
   lockedSlots?: StructuredMediaLockedSlots;
   /** Video only: whether the target model generates audio. */
@@ -203,7 +216,10 @@ export class MediaPromptEnhancementService {
     // turned it off. A raw request never enhances.
     const isEnabled =
       !isRaw &&
-      (input.harness ?? (preferences.isEnabled || Boolean(knowledgeSelection)));
+      (input.harness ??
+        (preferences.isEnabled ||
+          Boolean(knowledgeSelection) ||
+          Boolean(input.keepWording)));
     const source =
       isRaw ||
       input.harness !== undefined ||
@@ -256,6 +272,7 @@ export class MediaPromptEnhancementService {
       });
       if (!brief) throw new Error('Harness brief is unavailable');
       stage = 'provider';
+      const contextFields = generationContextFields(input.generationContext);
       const isVisual =
         input.contentType === 'image' || input.contentType === 'video';
       const subjectLock = isVisual
@@ -267,29 +284,13 @@ export class MediaPromptEnhancementService {
       const enhancerBrief = isVisual
         ? buildMediaEnhancerBrief(brief, snapshot.generationRules.video)
         : undefined;
+      const enhancement = await this.rewritePrompt(input, {
+        enhancerBrief,
+        requestedSkillSlugs,
+        subjectLock,
+      });
       const { result, negativePrompt, structuredPrompt, slotProvenance } =
-        await this.promptEnhancement.enhance({
-          actorUserId: input.actorUserId,
-          organizationId: input.organizationId,
-          brandId: input.brandId,
-          userPrompt:
-            input.contentType === 'voice' ? input.prompt : input.prompt.trim(),
-          ...(subjectLock ? { subjectRule: subjectLock } : {}),
-          ...(enhancerBrief ? { brandBrief: enhancerBrief } : {}),
-          ...(input.creativeDirection
-            ? { creativeDirection: input.creativeDirection }
-            : {}),
-          ...(input.lockedSlots ? { lockedSlots: input.lockedSlots } : {}),
-          ...(input.hasAudio !== undefined ? { hasAudio: input.hasAudio } : {}),
-          ...(input.supportsExpressionTags !== undefined
-            ? { supportsExpressionTags: input.supportsExpressionTags }
-            : {}),
-          structuredOutput: true,
-          promptId: input.promptId,
-          ...(requestedSkillSlugs ? { requestedSkillSlugs } : {}),
-          model: input.model,
-          contentType: input.contentType,
-        });
+        enhancement;
       stage = 'response';
       // Spoken TTS scripts must never have brand guidance suffixes appended.
       const enhancedPrompt =
@@ -310,6 +311,8 @@ export class MediaPromptEnhancementService {
         ...(slotProvenance ? { slotProvenance } : {}),
         ...(negativePrompt ? { negativePrompt } : {}),
         ...(enhancerBrief ? { enhancerBrief } : {}),
+        wordingMode: input.keepWording ? 'kept' : 'rewritten',
+        ...(contextFields.length > 0 ? { enhancerContext: contextFields } : {}),
         brandMode: mode,
         brandRevisionId: snapshot.revisionId,
         brandRevisionVersion: snapshot.revisionVersion,
@@ -330,6 +333,61 @@ export class MediaPromptEnhancementService {
       await this.logEnhancementFailure(input, stage, error);
       return { ...receipt, isEnhancementFailed: true };
     }
+  }
+
+  /**
+   * The prompt text and slots for one request: the enhancer's rewrite, or with
+   * `keepWording` the caller's text with the reference-role lines appended.
+   */
+  private async rewritePrompt(
+    input: MediaPromptEnhancementInput,
+    guidance: {
+      enhancerBrief?: string;
+      requestedSkillSlugs?: string[];
+      subjectLock?: string;
+    },
+  ): Promise<
+    Pick<
+      PromptEnhancementResult,
+      'negativePrompt' | 'result' | 'slotProvenance' | 'structuredPrompt'
+    >
+  > {
+    const { enhancerBrief, requestedSkillSlugs, subjectLock } = guidance;
+    if (input.keepWording) {
+      return {
+        result: [
+          input.prompt.trim(),
+          formatKeptWordingLines(input.generationContext),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      };
+    }
+    return this.promptEnhancement.enhance({
+      actorUserId: input.actorUserId,
+      organizationId: input.organizationId,
+      brandId: input.brandId,
+      userPrompt:
+        input.contentType === 'voice' ? input.prompt : input.prompt.trim(),
+      ...(subjectLock ? { subjectRule: subjectLock } : {}),
+      ...(enhancerBrief ? { brandBrief: enhancerBrief } : {}),
+      ...(input.creativeDirection
+        ? { creativeDirection: input.creativeDirection }
+        : {}),
+      ...(input.generationContext
+        ? { generationContext: input.generationContext }
+        : {}),
+      ...(input.lockedSlots ? { lockedSlots: input.lockedSlots } : {}),
+      ...(input.hasAudio !== undefined ? { hasAudio: input.hasAudio } : {}),
+      ...(input.supportsExpressionTags !== undefined
+        ? { supportsExpressionTags: input.supportsExpressionTags }
+        : {}),
+      structuredOutput: true,
+      promptId: input.promptId,
+      ...(requestedSkillSlugs ? { requestedSkillSlugs } : {}),
+      model: input.model,
+      contentType: input.contentType,
+    });
   }
 
   private async logEnhancementFailure(

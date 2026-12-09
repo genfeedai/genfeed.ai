@@ -255,6 +255,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
             'Image, video, music or voice only. Override saved prompt enhancement for this generation. False preserves the prompt text and explicit structuredPrompt slots without LLM rewriting.',
           type: 'boolean',
         },
+        keepWording: {
+          description:
+            "Image or video only. Keep your prompt wording: it is not rewritten, and the reference-role lines and the brand's constraints are appended. Use it instead of harness:false when the prompt is already written.",
+          type: 'boolean',
+        },
         idempotencyKey: {
           description:
             'Image or video only. A string you choose and keep for this one request, up to 80 characters. Resend the same key when you retry after an error or a timeout and the existing job is returned instead of a second billed one. A new request needs a new key.',

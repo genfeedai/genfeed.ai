@@ -8,9 +8,13 @@
 export function pickMediaGenerationOverrides(params: Record<string, unknown>): {
   brandMode?: 'raw';
   harness?: boolean;
+  keepWording?: boolean;
 } {
   return {
     ...(typeof params.harness === 'boolean' ? { harness: params.harness } : {}),
+    ...(typeof params.keepWording === 'boolean'
+      ? { keepWording: params.keepWording }
+      : {}),
     ...(params.brandMode === 'raw' ? { brandMode: 'raw' as const } : {}),
   };
 }

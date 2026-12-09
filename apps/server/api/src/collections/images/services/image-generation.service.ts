@@ -58,6 +58,7 @@ import {
 import { rawPromptBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
 import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { buildImageGenerationContext } from '@api/services/prompt-enhancement/media-generation-context.util';
 import { RouterService } from '@api/services/router/router.service';
 import { IngredientCompletionService } from '@api/shared/services/poll-until/ingredient-completion.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
@@ -526,6 +527,8 @@ export class ImageGenerationService {
       prompt: promptOriginalText,
       contentType: 'image',
       ...(enhancer.lines.length > 0 ? { creativeDirection: enhancer } : {}),
+      generationContext: buildImageGenerationContext(createImageDto),
+      ...(createImageDto.keepWording ? { keepWording: true } : {}),
       ...(Object.keys(lockedSlots).length > 0 ? { lockedSlots } : {}),
       model,
       harness: createImageDto.harness,

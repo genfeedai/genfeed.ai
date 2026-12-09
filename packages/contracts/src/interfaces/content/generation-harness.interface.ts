@@ -57,6 +57,18 @@ export interface GenerationHarnessReceipt {
   /** The media brand brief the enhancer was given, verbatim; absent when the brief had nothing visual. */
   enhancerBrief?: string;
   /**
+   * Whether the enhancer rewrote the prompt (`rewritten`) or the caller's
+   * wording was kept with reference-role lines and brand constraints appended
+   * (`kept`). Absent on receipts written before the mode existed.
+   */
+  wordingMode?: 'kept' | 'rewritten';
+  /**
+   * The attached-media facts the enhancer received (`references`,
+   * `startFrame`, `endFrame`, `referenceVideos`, `duration`, `aspectRatio`).
+   * Absent when none were passed.
+   */
+  enhancerContext?: string[];
+  /**
    * A receipt is either `applied` or `skipped`: enhancement off, an explicit
    * `raw` opt-out, or a failed enhancement that fell back to the prompt as
    * typed (`isEnhancementFailed`).
