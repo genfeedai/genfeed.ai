@@ -37,7 +37,7 @@ describe('summarizeWorkflowTemplate', () => {
         actionId: 'videoGen',
         aspectRatio: '16:9',
         duration: 8,
-        model: 'kwaivgi/kling-v4-flash',
+        model: 'kwaivgi/kling-v4.0',
         nodeId: 'video-gen',
         resolution: '1080p',
       },

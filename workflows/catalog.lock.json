@@ -66,19 +66,15 @@
     },
     {
       "path": "image-to-video/workflow.json",
-      "sha256": "358f43b4d819d4bc01db4a556e35f3ea56760cb087e84b2fa482b861d7b4ca88"
+      "sha256": "3b070a98e69e1fc2c01362754bfbf6290cb35b209d78e1a055370464b493957a"
     },
     {
       "path": "instagram-remix-review/workflow.json",
       "sha256": "ed5947b11201316c5f1c5bf9cecbd16ecfdb79181b7186bdbfe245cdb281bfac"
     },
     {
-      "path": "keyframe-camera-reel/workflow.json",
-      "sha256": "91e3bb17d1ccc39c01070dfe0985e8701a356c63602d5929e7c1ca68def4dd91"
-    },
-    {
       "path": "keyframe-contact-sheet/workflow.json",
-      "sha256": "ee9e6fa3f54384d37efce952580621636227c17870a08a284246bb1ec9f5b2d0"
+      "sha256": "dd455ec5b57de58e049c13c56e66055fd37f0516507513ffc28b1f0f4858ad23"
     },
     {
       "path": "launch-kit/workflow.json",
@@ -174,7 +170,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "974ef39847e2f3b8c13098b028680f7ef87220c1",
-  "sourceCommittedAt": "2026-12-09T21:48:40.000Z",
+  "sourceCommit": "0d4a724ca39ba310730f9422b034c7f292ae8f3e",
+  "sourceCommittedAt": "2026-12-09T22:15:49.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

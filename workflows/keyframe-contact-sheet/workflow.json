@@ -3,7 +3,7 @@
   "label": "Keyframe Contact Sheet",
   "category": "generation",
   "icon": "image",
-  "description": "Step 1 of the keyframe camera reel. Turns one subject photo and a shoot brief into a 3x3 contact sheet of nine keyframes: one action seen from nine camera placements, same set, light and outfit. Check hands, prop scale and screen direction, then cut the sheet into nine frames (inset crop, no borders) and run Keyframe Camera Reel.",
+  "description": "Turns one subject photo and a shoot brief into a 3x3 contact sheet of nine keyframes: one action seen from nine camera placements, same set, light and outfit. Check hands, prop scale and screen direction, then cut the sheet into nine frames (inset crop, no borders). Each frame can start or end a clip on a video model that accepts an end frame.",
   "inputVariables": [
     {
       "key": "subjectImage",
