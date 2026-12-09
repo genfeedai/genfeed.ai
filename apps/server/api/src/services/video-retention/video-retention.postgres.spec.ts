@@ -383,6 +383,19 @@ describe.skipIf(!connectionString)(
       expect(deletedKeys).toEqual([`ingredients/videos/vr-legacy-${suffix}`]);
     });
 
+    it('deletes a generated video edit under its own folder', async () => {
+      await video('edit', paygOrgId, 40, {
+        category: IngredientCategory.VIDEO_EDIT,
+        s3Key: `ingredients/video_edits/vr-edit-${suffix}`,
+      });
+
+      await service.sweep(NOW);
+
+      expect(deletedKeys).toEqual([
+        `ingredients/video_edits/vr-edit-${suffix}`,
+      ]);
+    });
+
     it('never deletes a key outside ingredients/videos/', async () => {
       await video('odd', paygOrgId, 40, { s3Key: 'ingredients/images/shared' });
 

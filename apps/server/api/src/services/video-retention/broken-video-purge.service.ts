@@ -3,6 +3,7 @@ import {
   STORED_STATUSES,
   VIDEO_CATEGORIES,
   VideoRetentionService,
+  type VideoRow,
 } from '@api/services/video-retention/video-retention.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientStatus } from '@genfeedai/contracts';
@@ -27,6 +28,8 @@ export type BrokenVideoPurgeOptions = {
   failedOlderThanHours: number;
   /** Most videos one call removes or lists. */
   limit: number;
+  /** Resume the missing-file scan after this video id (a previous `nextAfterId`). */
+  afterId?: string;
 };
 
 export type BrokenVideoPurgeResult = {
@@ -34,6 +37,11 @@ export type BrokenVideoPurgeResult = {
   failed: number;
   missingFile: number;
   purged: number;
+  /**
+   * Set when the missing-file scan stopped before the end of the Library; pass
+   * it as `afterId` to continue. Null when the scan reached the end.
+   */
+  nextAfterId: string | null;
   /** The videos selected, with why. At most `limit`. */
   videos: { id: string; reason: BrokenVideoReason }[];
 };
@@ -66,15 +74,30 @@ export class BrokenVideoPurgeService {
     options: BrokenVideoPurgeOptions,
     now = new Date(),
   ): Promise<BrokenVideoPurgeResult> {
-    const selected = await this.select(organizationId, options, now);
+    const { nextAfterId, selected } = await this.select(
+      organizationId,
+      options,
+      now,
+    );
 
     let purged = 0;
     if (!options.dryRun && selected.length > 0) {
+      // Each reason repeats the condition it was selected under, so a video
+      // retried since (FAILED to PROCESSING) or expired since is left alone.
+      const idsFor = (reason: BrokenVideoReason) =>
+        selected.filter((video) => video.reason === reason).map((v) => v.id);
       const result = await this.prisma.ingredient.updateMany({
         data: { isDeleted: true },
         where: scopedWhere(organizationId, {
-          id: { in: selected.map((video) => video.id) },
           isDeleted: false,
+          OR: [
+            { id: { in: idsFor('failed') }, status: IngredientStatus.FAILED },
+            {
+              id: { in: idsFor('missing-file') },
+              status: { in: STORED_STATUSES },
+              storageExpiredAt: null,
+            },
+          ],
           ...VideoRetentionService.neverPostedWhere(),
         }),
       });
@@ -91,6 +114,7 @@ export class BrokenVideoPurgeService {
       failed: selected.filter((video) => video.reason === 'failed').length,
       missingFile: selected.filter((video) => video.reason === 'missing-file')
         .length,
+      nextAfterId,
       purged,
       videos: selected,
     };
@@ -100,7 +124,10 @@ export class BrokenVideoPurgeService {
     organizationId: string,
     options: BrokenVideoPurgeOptions,
     now: Date,
-  ): Promise<{ id: string; reason: BrokenVideoReason }[]> {
+  ): Promise<{
+    nextAfterId: string | null;
+    selected: { id: string; reason: BrokenVideoReason }[];
+  }> {
     const failedBefore = new Date(
       now.getTime() - options.failedOlderThanHours * MS_PER_HOUR,
     );
@@ -120,12 +147,18 @@ export class BrokenVideoPurgeService {
       failedRows.map((row) => ({ id: row.id, reason: 'failed' }));
 
     const remaining = options.limit - selected.length;
+    let nextAfterId: string | null = null;
     if (remaining > 0) {
-      selected.push(
-        ...(await this.findMissingFiles(organizationId, remaining, now)),
+      const scan = await this.findMissingFiles(
+        organizationId,
+        remaining,
+        now,
+        options.afterId ?? null,
       );
+      selected.push(...scan.missing);
+      nextAfterId = scan.nextAfterId;
     }
-    return selected;
+    return { nextAfterId, selected };
   }
 
   /** Videos that claim a file the storage does not have, up to `limit`. */
@@ -133,36 +166,45 @@ export class BrokenVideoPurgeService {
     organizationId: string,
     limit: number,
     now: Date,
-  ): Promise<{ id: string; reason: 'missing-file' }[]> {
+    startAfterId: string | null,
+  ): Promise<{
+    missing: { id: string; reason: 'missing-file' }[];
+    nextAfterId: string | null;
+  }> {
     const cutoff = new Date(
       now.getTime() - MISSING_FILE_MIN_AGE_HOURS * MS_PER_HOUR,
     );
     const missing: { id: string; reason: 'missing-file' }[] = [];
-    let afterId: string | null = null;
+    let afterId: string | null = startAfterId;
+    let lastCheckedId: string | null = null;
+    let isExhausted = false;
     let checked = 0;
 
     while (missing.length < limit && checked < MAX_FILE_CHECKS) {
-      const rows: { id: string; s3Key: string | null }[] =
-        await this.prisma.ingredient.findMany({
-          orderBy: { id: 'asc' },
-          select: { id: true, s3Key: true },
-          take: limit,
-          where: scopedWhere(organizationId, {
-            category: { in: VIDEO_CATEGORIES },
-            createdAt: { lt: cutoff },
-            isDeleted: false,
-            status: { in: STORED_STATUSES },
-            storageExpiredAt: null,
-            ...VideoRetentionService.neverPostedWhere(),
-            ...(afterId ? { id: { gt: afterId } } : {}),
-          }),
-        });
-      if (rows.length === 0) break;
+      const rows: VideoRow[] = await this.prisma.ingredient.findMany({
+        orderBy: { id: 'asc' },
+        select: { category: true, id: true, s3Key: true },
+        take: limit,
+        where: scopedWhere(organizationId, {
+          category: { in: VIDEO_CATEGORIES },
+          createdAt: { lt: cutoff },
+          isDeleted: false,
+          status: { in: STORED_STATUSES },
+          storageExpiredAt: null,
+          ...VideoRetentionService.neverPostedWhere(),
+          ...(afterId ? { id: { gt: afterId } } : {}),
+        }),
+      });
+      if (rows.length === 0) {
+        isExhausted = true;
+        break;
+      }
       afterId = rows[rows.length - 1]?.id ?? null;
 
       for (let i = 0; i < rows.length; i += FILE_CHECK_CONCURRENCY) {
         const chunk = rows.slice(i, i + FILE_CHECK_CONCURRENCY);
         checked += chunk.length;
+        lastCheckedId = chunk[chunk.length - 1]?.id ?? lastCheckedId;
         const exists = await Promise.all(
           chunk.map((row) =>
             this.files.storedObjectExists(
@@ -178,6 +220,6 @@ export class BrokenVideoPurgeService {
         if (missing.length >= limit || checked >= MAX_FILE_CHECKS) break;
       }
     }
-    return missing;
+    return { missing, nextAfterId: isExhausted ? null : lastCheckedId };
   }
 }
