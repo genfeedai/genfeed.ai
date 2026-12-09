@@ -316,6 +316,15 @@ describe('AppProtectedRail', () => {
     mockPathname.value = '/acme/brand/library/assets';
     rerender(<AppProtectedRail orgSlug="acme" />);
     expect(appRailSpy.mock.lastCall?.[0].badges.library.count).toBe(0);
+    // Opening the Library from the rail is what clears the dot for good.
+    act(() =>
+      appRailSpy.mock.lastCall?.[0].onNavigationEvent({
+        from_app: 'workspace',
+        surface: 'desktop',
+        to_app: 'library',
+        via: 'click',
+      }),
+    );
     mockPathname.value = '/acme/brand/workspace';
     rerender(<AppProtectedRail orgSlug="acme" />);
     expect(appRailSpy.mock.lastCall?.[0].badges.library.count).toBe(0);

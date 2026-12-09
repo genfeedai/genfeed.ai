@@ -9,7 +9,7 @@ import { useState } from 'react';
 
 export type GenerationReadyKind = 'image' | 'video';
 
-export interface GenerationReadyToastLabels {
+interface GenerationReadyToastLabels {
   readonly dismiss: string;
   readonly open: string;
   readonly subtitle: string;
@@ -19,7 +19,7 @@ export interface GenerationReadyToastLabels {
 const MAX_STACKED_THUMBNAILS = 3;
 const STACK_OFFSET_PX = 10;
 const THUMBNAIL_PX = 56;
-export const GENERATION_READY_TOAST_MS = 7_000;
+const GENERATION_READY_TOAST_MS = 7_000;
 
 /** Results folded into the toast that is on screen, per kind. */
 const burst: Record<GenerationReadyKind, string[]> = { image: [], video: [] };

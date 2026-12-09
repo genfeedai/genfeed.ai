@@ -9,7 +9,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Suspense, useCallback, useEffect, useMemo } from 'react';
+import { Suspense, useCallback, useMemo } from 'react';
 import { AppRail } from '@/components/shell/app-rail/AppRail';
 import RailAccount from '@/components/shell/app-rail/RailAccount';
 import {
@@ -78,11 +78,8 @@ function AppProtectedRailContent({
   const isLibraryAssetsOpen = Boolean(
     pathname?.includes(APP_ROUTES.LIBRARY.ASSETS),
   );
-  // Looking at the Library's assets is what clears the dot.
-  // use-effect-audit: ignore clears the session store once the assets page is on screen
-  useEffect(() => {
-    if (isLibraryAssetsOpen && unseenGenerations > 0) clearUnseenGenerations();
-  }, [isLibraryAssetsOpen, unseenGenerations]);
+  // The dot is hidden while the assets are on screen; opening the Library from
+  // the rail (or the toast's Open button) is what clears it for good.
   const libraryCount = isLibraryAssetsOpen ? 0 : unseenGenerations;
   const translateRail = useTranslations('common.appRail');
   const translateMessages = useTranslations('common.messages');
@@ -137,6 +134,14 @@ function AppProtectedRailContent({
     [currentHref, searchParams],
   );
 
+  const handleNavigationEvent = useCallback(
+    (event: Parameters<typeof captureAppRailNavigation>[0]) => {
+      if (event.to_app === 'library') clearUnseenGenerations();
+      captureAppRailNavigation(event);
+    },
+    [],
+  );
+
   const { flags: platformFlags } = useFeatureFlagContext();
   const showAdmin = isAdminChrome || isSuperAdmin || isAdminInBrowser;
   // The admin rail is a different surface; only the app rail is remembered.
@@ -186,7 +191,7 @@ function AppProtectedRailContent({
   return (
     <AppRail
       surface={onNavigate ? 'drawer' : 'desktop'}
-      onNavigationEvent={captureAppRailNavigation}
+      onNavigationEvent={handleNavigationEvent}
       onReorderEvent={captureAppRailReorder}
       footer={<RailAccount />}
       badges={{

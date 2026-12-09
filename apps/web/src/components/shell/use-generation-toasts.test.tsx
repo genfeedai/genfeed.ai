@@ -221,7 +221,10 @@ describe('generation toasts', () => {
 
   it('opens the Library assets when a burst of results is folded into one toast', () => {
     mock.recent = [fixture()];
-    const { rerender } = renderHook(() => useGenerationToasts());
+    const { rerender, result } = renderHook(() => {
+      useGenerationToasts();
+      return useUnseenGenerationCount();
+    });
     mock.recent = [
       fixture({
         key: ActivityKey.IMAGE_GENERATED,
@@ -229,8 +232,10 @@ describe('generation toasts', () => {
       }),
     ];
     rerender();
-    mock.showReady.mock.calls[0][0].onOpen(3);
+    expect(result.current).toBe(1);
+    act(() => mock.showReady.mock.calls[0][0].onOpen(3));
     expect(mock.push).toHaveBeenCalledWith('/acme/coffee/library/assets');
+    expect(result.current).toBe(0);
   });
 
   it('says the generation was started over MCP, and lights the Library dot', () => {

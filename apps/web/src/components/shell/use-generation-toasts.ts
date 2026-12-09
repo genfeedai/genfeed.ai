@@ -27,7 +27,10 @@ import {
   isActiveGenerationActivity,
   mergeGenerationActivities,
 } from '@/components/shell/generation-activity.utils';
-import { addUnseenGenerations } from '@/components/shell/generation-unseen.store';
+import {
+  addUnseenGenerations,
+  clearUnseenGenerations,
+} from '@/components/shell/generation-unseen.store';
 import {
   getActivityDescription,
   getActivityIngredientPreviewUrl,
@@ -257,6 +260,7 @@ export function useGenerationToasts(): void {
             onOpen: (count) => {
               const target =
                 count > 1 ? libraryHref : (destination ?? libraryHref);
+              clearUnseenGenerations();
               if (target) router.push(target);
             },
             thumbnail,
