@@ -17,7 +17,7 @@ checks agent task contracts and assesses no model quality.
 ## Smoke run
 
 ```bash
-bun run eval:content:smoke -- --max-credits=300            # stub, free
+bun run eval:content:smoke -- --max-credits=600            # stub, free
 bun run eval:content:smoke -- --max-credits=300 --dispatcher=live
 ```
 
