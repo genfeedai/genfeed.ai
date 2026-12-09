@@ -139,6 +139,11 @@ Prefer deterministic workflows over one-off generation when the user wants produ
 Use prepare_workflow_trigger when the user should confirm slots in the UI first.
 `;
 
+const GENERAL_WORKFLOW_FIRST_PROMPT = `
+## Named deliverables
+When the request names a deliverable that has a catalog workflow (a YouTube thumbnail, a reel), run that workflow instead of generating one-off: find it with get_workflow_templates (query: the deliverable), read its slots with get_workflow_inputs, then execute_workflow with its key (it installs and runs in one call; variations: 1 for a single version) and show each variation from get_workflow_run with its Library asset id. With no match, generate directly.
+`;
+
 export const AGENT_TYPE_CONFIGS: Record<AgentType, AgentTypeConfig> = {
   [AgentType.GENERAL]: {
     defaultDailyCreditBudget: 100,
@@ -158,7 +163,7 @@ export const AGENT_TYPE_CONFIGS: Record<AgentType, AgentTypeConfig> = {
       'get_top_ingredients',
       'replicate_top_ingredient',
     ],
-    systemPromptSuffix: '',
+    systemPromptSuffix: GENERAL_WORKFLOW_FIRST_PROMPT,
   },
 
   [AgentType.X_CONTENT]: {

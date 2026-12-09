@@ -1025,6 +1025,59 @@ describe('ClientService (MCP)', () => {
       );
       expect(result.batch).toEqual(batch);
     });
+
+    it('adds each variation with its asset id when the workflow declares variations', async () => {
+      const variations = {
+        available: 3,
+        runId: 'run-3',
+        status: 'COMPLETED',
+        variations: [
+          { assetId: 'img-1', status: 'completed', variationIndex: 1 },
+          { status: 'skipped', variationIndex: 2 },
+          { status: 'skipped', variationIndex: 3 },
+        ],
+      };
+      (mockAxiosInstance.get as Mock).mockImplementation(async (url: string) =>
+        url.endsWith('/variations')
+          ? { data: { data: variations } }
+          : {
+              data: {
+                data: {
+                  attributes: { status: 'COMPLETED', workflowId: 'wf-1' },
+                  id: 'run-3',
+                },
+              },
+            },
+      );
+
+      const result = await service.getWorkflowRun('run-3');
+
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+        '/workflows/wf-1/executions/run-3/variations',
+      );
+      expect(result.variations).toEqual(variations);
+    });
+
+    it('leaves variations out when the workflow declares none', async () => {
+      (mockAxiosInstance.get as Mock).mockImplementation(
+        async (url: string) => {
+          if (url.endsWith('/variations')) throw new Error('404');
+          return {
+            data: {
+              data: {
+                attributes: { status: 'COMPLETED', workflowId: 'wf-1' },
+                id: 'run-4',
+              },
+            },
+          };
+        },
+      );
+
+      const result = await service.getWorkflowRun('run-4');
+
+      expect(result.variations).toBeUndefined();
+      expect(result.id).toBe('run-4');
+    });
   });
 
   describe('listWorkflowTemplates', () => {
@@ -1070,6 +1123,19 @@ describe('ClientService (MCP)', () => {
           variations: 1,
         },
       ]);
+    });
+
+    it('searches the catalog by deliverable', async () => {
+      (mockAxiosInstance.get as Mock).mockResolvedValue({
+        data: { data: [summary] },
+      });
+
+      await service.listWorkflowTemplates('youtube thumbnail');
+
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+        '/workflows/template-summaries',
+        { params: { query: 'youtube thumbnail' } },
+      );
     });
 
     it('reads one template by its catalog key', async () => {

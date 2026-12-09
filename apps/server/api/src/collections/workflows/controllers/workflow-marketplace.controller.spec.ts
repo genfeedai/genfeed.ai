@@ -127,8 +127,22 @@ describe('WorkflowMarketplaceController', () => {
 
       const result = await controller.getTemplateSummaries(user);
 
-      expect(mockTemplateSummaryService.list).toHaveBeenCalledWith('org-1');
+      expect(mockTemplateSummaryService.list).toHaveBeenCalledWith(
+        'org-1',
+        undefined,
+      );
       expect(result.data).toEqual([summary]);
+    });
+
+    it('passes the deliverable a client searches for', async () => {
+      mockTemplateSummaryService.list.mockResolvedValue([summary]);
+
+      await controller.getTemplateSummaries(user, 'youtube thumbnail');
+
+      expect(mockTemplateSummaryService.list).toHaveBeenCalledWith(
+        'org-1',
+        'youtube thumbnail',
+      );
     });
 
     it('prices for the pinned organization when a super admin overrides it', async () => {
@@ -141,6 +155,7 @@ describe('WorkflowMarketplaceController', () => {
 
       expect(mockTemplateSummaryService.list).toHaveBeenCalledWith(
         'pinned-org',
+        undefined,
       );
     });
 

@@ -75,6 +75,13 @@ export class AgentWorkflowToolHandler {
     return this.executeService.listWorkflows(params, ctx);
   }
 
+  async listWorkflowTemplates(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    return this.executeService.listWorkflowTemplates(params, ctx);
+  }
+
   async inspectWorkflow(
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,

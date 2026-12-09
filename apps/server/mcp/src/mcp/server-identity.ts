@@ -30,6 +30,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   'Use generate_text(action=content) for post copy. It saves a social draft and returns postId and receiptId. To add Library media, call save_post(action=post) with its postId, the same brandId, and mediaUrls. Use get_content(action=posts) to read back the draft.',
   WHAT_WORKED_AGENT_INSTRUCTION,
   BRIEF_AGENT_INSTRUCTION,
+  'For a named deliverable (a YouTube thumbnail, a reel), call find_workflows first and run the match with manage_workflow(action=execute) and its key as workflowId: it installs and runs in one call (variations: 1 for a single version), and get_workflow_run lists each variation with its Library asset id. No match: generate_media.',
   'Use get_assets to find Library media or generate_media(action=media) for images, video and audio. Media generation is asynchronous, so poll check_job(action=job) until the job finishes.',
   'Before setting model on generate_media (actions media and transform), call get_generation_catalog(action=options) and pass a returned models key. Omit model to let the router choose. Do not invent model aliases.',
   'Use save_post(action=post) without postId to save a new draft from supplied text or media. Never publish or schedule a post unless the user explicitly asks for it.',

@@ -1,0 +1,117 @@
+{
+  "key": "keyframe-contact-sheet",
+  "label": "Keyframe Contact Sheet",
+  "category": "generation",
+  "icon": "image",
+  "description": "Step 1 of the keyframe camera reel. Turns one subject photo and a shoot brief into a 3x3 contact sheet of nine keyframes: one action seen from nine camera placements, same set, light and outfit. Check hands, prop scale and screen direction, then cut the sheet into nine frames (inset crop, no borders) and run Keyframe Camera Reel.",
+  "inputVariables": [
+    {
+      "key": "subjectImage",
+      "label": "Subject photo",
+      "type": "image",
+      "required": true,
+      "description": "A clear photo of the person or product; it sets the face, outfit and props."
+    },
+    {
+      "key": "sheetPrompt",
+      "label": "Contact sheet prompt",
+      "type": "text",
+      "required": true,
+      "description": "Keep the template and finish it after ACTION AND SET with the action, the outfit and the location.",
+      "defaultValue": "Analyze the input image and silently inventory the subject's face, outfit and props. Output one 3x3 contact sheet (9 frames, each 16:9) of ONE continuous action in time order, seen from nine camera placements like one camera flying around it: 1 wide establishing, 2 medium on the face, 3 ultra-wide high corner, 4 low three-quarter at the peak of the action, 5 macro detail of the key moment, 6 close-up of the face at that moment with a strong expression, 7 side follow-through, 8 reverse angle on the result, 9 hero medium at the finish. Every close-up is the same moment as its neighbours, never a new pose. Keep one screen direction. Frames touch edge to edge: no gutters, borders, black bars or margins. No text or watermarks. Same set, light, outfit and props in all frames, real scale for every prop, correct anatomy and hands. One film look: shot on Fuji Velvia film with one hard light source, high contrast, overexposed highlights, visible film grain. ACTION AND SET: a padel player jumps and smashes a high lob on a night court under one floodlight, the opponent across the net misses it."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "subject-image",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Subject photo",
+        "config": {
+          "inputName": "subjectImage",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "sheet-prompt",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "Contact sheet prompt",
+        "config": {
+          "inputName": "sheetPrompt",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "sheet",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 75
+      },
+      "data": {
+        "label": "Contact sheet",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "nano-banana-pro",
+            "width": 1920,
+            "height": 1080
+          }
+        }
+      }
+    },
+    {
+      "id": "output-sheet",
+      "type": "genfeedAction",
+      "position": {
+        "x": 700,
+        "y": 75
+      },
+      "data": {
+        "label": "Contact sheet",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "image"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-subject",
+      "source": "subject-image",
+      "target": "sheet",
+      "sourceHandle": "value",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-prompt",
+      "source": "sheet-prompt",
+      "target": "sheet",
+      "sourceHandle": "value",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-output",
+      "source": "sheet",
+      "target": "output-sheet",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    }
+  ]
+}

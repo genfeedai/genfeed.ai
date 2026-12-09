@@ -2,11 +2,13 @@ import { WorkflowExecutionsService } from '@api/collections/workflow-executions/
 import type { WorkflowInputVariable } from '@api/collections/workflows/schemas/workflow.schema';
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
+import { WorkflowRunVariationsService } from '@api/collections/workflows/services/workflow-run-variations.service';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-definition';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { computeNextRunAtOrThrow } from '@api/collections/workflows/utils/cron-schedule.util';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -19,6 +21,7 @@ import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/u
 import {
   WorkflowExecutionStatus,
   WorkflowExecutionTrigger,
+  WorkflowTrigger,
 } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { toAgentScopeMetadata } from '@genfeedai/contracts/interfaces';
@@ -45,6 +48,7 @@ export class AgentWorkflowToolExecuteService {
     private readonly systemWorkflowRunner: SystemWorkflowRunnerService,
     private readonly batchWorkflowExecutionService: BatchWorkflowExecutionService,
     private readonly templateSummaryService: WorkflowTemplateSummaryService,
+    private readonly runVariationsService: WorkflowRunVariationsService,
   ) {}
 
   async listWorkflows(
@@ -78,6 +82,34 @@ export class AgentWorkflowToolExecuteService {
             updatedAt: workflow.updatedAt,
           };
         }),
+      },
+      success: true,
+    };
+  }
+
+  /** The catalog, or the workflows that make a deliverable such as "youtube thumbnail". */
+  async listWorkflowTemplates(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    const templates = await this.templateSummaryService.list(
+      ctx.organizationId,
+      readOptionalString(params.query),
+    );
+    return {
+      creditsUsed: 0,
+      data: {
+        count: templates.length,
+        templates: templates.map((template) => ({
+          category: template.category,
+          description: template.description,
+          estimate: template.estimate,
+          inputs: template.inputs,
+          key: template.key,
+          name: template.name,
+          outputs: template.outputs,
+          variations: template.variations,
+        })),
       },
       success: true,
     };
@@ -301,9 +333,20 @@ export class AgentWorkflowToolExecuteService {
       runId,
     );
 
+    // A run of a workflow with variation branches also reports each branch
+    // with its Library asset id, the skipped ones included.
+    const variations = await this.runVariationsService.read(
+      ctx.organizationId,
+      runId,
+    );
+
     return {
       creditsUsed: 0,
-      data: batch ? { batch, run } : { run },
+      data: {
+        ...(batch ? { batch } : {}),
+        run,
+        ...(variations ? { variations } : {}),
+      },
       success: true,
     };
   }
@@ -312,18 +355,31 @@ export class AgentWorkflowToolExecuteService {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
-    const workflowId = params.workflowId as string;
-    const inputValues =
-      (params.inputs as Record<string, unknown> | undefined) ??
-      (params.inputValues as Record<string, unknown> | undefined) ??
-      (params.variables as Record<string, unknown> | undefined) ??
-      {};
+    const requestedId = params.workflowId as string;
+    const variations = params.variations;
+    const inputValues = {
+      ...((params.inputs as Record<string, unknown> | undefined) ??
+        (params.inputValues as Record<string, unknown> | undefined) ??
+        (params.variables as Record<string, unknown> | undefined) ??
+        {}),
+      // How many variations to make; the engine rejects a count the workflow
+      // cannot honour, naming the allowed range.
+      ...(variations === undefined ? {} : { variations }),
+    };
 
     const paramsError = this.validateExecuteWorkflowParams(params);
     if (paramsError) return paramsError;
 
+    // A catalog key runs in one call: it is installed into the workspace first
+    // (once; a later run reuses that copy), then run like any saved workflow.
+    const installed = await this.installCatalogWorkflow(requestedId, ctx);
+    const workflowId = installed?.workflowId ?? requestedId;
+
     if (params.items !== undefined) {
-      return this.executeItemBatch(workflowId, inputValues, params, ctx);
+      return withInstalledCopy(
+        await this.executeItemBatch(workflowId, inputValues, params, ctx),
+        installed,
+      );
     }
 
     const nodeIds = params.nodeIds as string[] | undefined;
@@ -352,14 +408,69 @@ export class AgentWorkflowToolExecuteService {
       );
     }
 
-    return this.executeSavedWorkflow(
-      workflowId,
-      inputValues,
-      nodeIds,
-      respectLocks,
-      ctx,
-      tenantScope,
+    return withInstalledCopy(
+      await this.executeSavedWorkflow(
+        workflowId,
+        inputValues,
+        nodeIds,
+        respectLocks,
+        ctx,
+        tenantScope,
+      ),
+      installed,
     );
+  }
+
+  /**
+   * A catalog key (`youtube-thumbnail-script`) names a pinned workflow, not a
+   * saved one. Returns the workspace copy to run: the one an earlier run
+   * installed, else a fresh install of the pinned definition. Null for a
+   * saved workflow id or a system workflow.
+   */
+  private async installCatalogWorkflow(
+    workflowKey: string,
+    ctx: ToolExecutionContext,
+  ): Promise<{ key: string; workflowId: string; reused: boolean } | null> {
+    if (
+      typeof workflowKey !== 'string' ||
+      this.systemWorkflowRunner.getWorkflow(workflowKey) ||
+      !Object.hasOwn(WORKFLOW_TEMPLATES, workflowKey)
+    ) {
+      return null;
+    }
+
+    const existing = await this.workflowsService.findOne({
+      isDeleted: false,
+      sourceTemplateId: workflowKey,
+      organizationId: ctx.organizationId,
+    });
+    if (existing) {
+      return {
+        key: workflowKey,
+        reused: true,
+        workflowId: String(existing.id),
+      };
+    }
+
+    const template = WORKFLOW_TEMPLATES[workflowKey];
+    const workflow = await this.workflowsService.createWorkflow(
+      ctx.userId,
+      ctx.organizationId,
+      {
+        isScheduleEnabled: false,
+        label: template.name,
+        metadata: {
+          createdFrom: 'agent',
+          sourceTemplateId: workflowKey,
+          sourceType: 'seeded-template',
+        },
+        templateId: workflowKey,
+        trigger: WorkflowTrigger.MANUAL,
+      },
+      undefined,
+      resolveToolSchedulePrincipal(ctx),
+    );
+    return { key: workflowKey, reused: false, workflowId: String(workflow.id) };
   }
 
   /**
@@ -463,6 +574,17 @@ export class AgentWorkflowToolExecuteService {
           success: false,
         };
       }
+    }
+    if (
+      params.variations !== undefined &&
+      (!Number.isInteger(params.variations) ||
+        (params.variations as number) < 1)
+    ) {
+      return {
+        creditsUsed: 0,
+        error: 'variations must be a whole number of 1 or more',
+        success: false,
+      };
     }
     if (params.quote !== undefined && typeof params.quote !== 'boolean') {
       return {
@@ -796,4 +918,21 @@ export class AgentWorkflowToolExecuteService {
       updatedAt: workflow.updatedAt,
     };
   }
+}
+
+/** Says which workspace copy a catalog key ran, so the agent can reuse its id. */
+function withInstalledCopy(
+  result: AgentToolResult,
+  installed: { key: string; reused: boolean; workflowId: string } | null,
+): AgentToolResult {
+  if (!installed || !result.success) return result;
+  return {
+    ...result,
+    data: {
+      ...(result.data as Record<string, unknown>),
+      catalogKey: installed.key,
+      installedWorkflowId: installed.workflowId,
+      installedNow: !installed.reused,
+    },
+  };
 }

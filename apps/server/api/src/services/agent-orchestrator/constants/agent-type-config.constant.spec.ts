@@ -77,6 +77,16 @@ describe('getAgentTypeConfig', () => {
     expect(systemPromptSuffix).not.toContain('3-5 niche');
   });
 
+  it('sends the general agent to a catalog workflow before one-off generation', () => {
+    const { systemPromptSuffix } = getAgentTypeConfig(AgentType.GENERAL);
+    expect(systemPromptSuffix).toContain('get_workflow_templates');
+    expect(systemPromptSuffix).toContain('variations: 1');
+    expect(systemPromptSuffix).toContain('With no match, generate directly');
+    expect(getAgentTypeConfig(AgentType.GENERAL).defaultTools).toContain(
+      'get_workflow_templates',
+    );
+  });
+
   it('falls back to GENERAL for unknown agent type', () => {
     const config = getAgentTypeConfig('unknown' as AgentType);
     expect(config).toBe(AGENT_TYPE_CONFIGS[AgentType.GENERAL]);

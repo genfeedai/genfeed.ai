@@ -5,6 +5,7 @@ import {
 } from '@api/collections/workflows/templates/workflow-templates';
 import {
   estimateWorkflowTemplateCredits,
+  searchWorkflowTemplates,
   summarizeWorkflowTemplate,
   type WorkflowTemplateEstimate,
   type WorkflowTemplateMediaNodeSummary,
@@ -30,10 +31,24 @@ export class WorkflowTemplateSummaryService {
       : undefined;
   }
 
-  async list(organizationId: string): Promise<WorkflowTemplateWithEstimate[]> {
+  /** Every catalog workflow, or the ones that match a deliverable, best first. */
+  async list(
+    organizationId: string,
+    query?: string,
+  ): Promise<WorkflowTemplateWithEstimate[]> {
     const cache = new Map<string, Promise<number | null>>();
+    const templates = searchWorkflowTemplates(
+      Object.values(WORKFLOW_TEMPLATES),
+      query,
+      (template) => ({
+        category: template.category,
+        description: template.description,
+        key: template.id,
+        name: template.name,
+      }),
+    );
     return Promise.all(
-      Object.values(WORKFLOW_TEMPLATES).map((template) =>
+      templates.map((template) =>
         this.summarize(template, organizationId, cache),
       ),
     );

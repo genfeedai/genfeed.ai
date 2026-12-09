@@ -81,10 +81,12 @@ export class WorkflowMarketplaceController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTemplateSummaries(
     @CurrentUser() user: User,
+    @Query('query') query?: string,
   ): Promise<{ data: WorkflowTemplateWithEstimate[] }> {
     return {
       data: await this.templateSummaryService.list(
         resolveTenantReadScope(user).organizationId,
+        query,
       ),
     };
   }

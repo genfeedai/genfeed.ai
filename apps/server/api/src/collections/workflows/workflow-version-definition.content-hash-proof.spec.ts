@@ -186,6 +186,7 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'agent.tool.get_workflow_inputs',
   'agent.tool.get_workflow_run',
   'agent.tool.get_workflow_runs',
+  'agent.tool.get_workflow_templates',
   'agent.tool.get_workflows',
   'agent.tool.ingest_source_media',
   'agent.tool.initiate_oauth_connect',

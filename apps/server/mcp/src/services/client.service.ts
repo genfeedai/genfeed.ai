@@ -670,8 +670,8 @@ export class ClientService {
     return this.workflows.getWorkflowRun(runId);
   }
 
-  listWorkflowTemplates(): Promise<WorkflowTemplate[]> {
-    return this.workflows.listWorkflowTemplates();
+  listWorkflowTemplates(query?: string): Promise<WorkflowTemplate[]> {
+    return this.workflows.listWorkflowTemplates(query);
   }
 
   listSystemWorkflowCatalog(

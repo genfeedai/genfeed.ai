@@ -467,11 +467,11 @@ export class ToolRegistryService implements OnModuleInit {
     if (name === 'manage_organization_settings') return 'owner-settings';
     if (name === 'manage_brand_settings') return 'brand-settings';
     if (name === 'manage_channel_settings') return 'channel-settings';
+    if (WORKFLOW_STATUS_TOOL_NAMES.has(name)) return 'workflow-status';
     if (AGENT_EXECUTOR_TOOL_NAMES.has(name)) return 'agent-executor';
     if (ONBOARDING_TOOL_NAMES.has(name)) return 'onboarding';
     if (CONTENT_TOOL_NAMES.has(name)) return 'content';
     if (ANALYTICS_TOOL_NAMES.has(name)) return 'analytics';
-    if (WORKFLOW_STATUS_TOOL_NAMES.has(name)) return 'workflow-status';
     if (isMetaAdsTool(name)) return 'meta-ads';
     if (isGoogleAdsTool(name)) return 'google-ads';
     if (isTikTokAdsTool(name)) return 'tiktok-ads';

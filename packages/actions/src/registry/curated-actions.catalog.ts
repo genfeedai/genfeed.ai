@@ -1360,7 +1360,7 @@ export const CURATED_ACTION_CATALOG = [
   {
     category: 'workflow',
     name: 'get_workflow_templates',
-    surfaces: ['mcp'],
+    surfaces: ['agent', 'mcp'],
     toolset: 'workflows',
   },
   {

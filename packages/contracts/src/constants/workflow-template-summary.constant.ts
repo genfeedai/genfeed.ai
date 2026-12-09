@@ -223,3 +223,51 @@ export function estimateWorkflowTemplateCredits(
     unpricedNodeIds,
   };
 }
+
+const NON_ALPHANUMERIC = /[^a-z0-9]+/;
+
+function searchTokens(text: string): string[] {
+  return text.toLowerCase().split(NON_ALPHANUMERIC).filter(Boolean);
+}
+
+/**
+ * Catalog workflows that match a deliverable ("youtube thumbnail", "padel
+ * reel"), best first. Every word of the query must appear in the key, name,
+ * category or description; a word in the key or name counts three times, and
+ * the whole query written in a row in the key or name adds a bonus, so
+ * `youtube-thumbnail-script` leads "youtube thumbnail". An empty query keeps
+ * the catalog as it is.
+ */
+export function searchWorkflowTemplates<T>(
+  items: readonly T[],
+  query: string | undefined,
+  read: (item: T) => {
+    category: string;
+    description: string;
+    key: string;
+    name: string;
+  },
+): T[] {
+  const words = searchTokens(query ?? '');
+  if (words.length === 0) return [...items];
+
+  const scored: Array<{ item: T; order: number; score: number }> = [];
+  for (const [order, item] of items.entries()) {
+    const fields = read(item);
+    const title = searchTokens(`${fields.key} ${fields.name}`);
+    const rest = searchTokens(`${fields.category} ${fields.description}`);
+    let score = 0;
+    let matchesEveryWord = true;
+    for (const word of words) {
+      if (title.some((token) => token.startsWith(word))) score += 3;
+      else if (rest.some((token) => token.startsWith(word))) score += 1;
+      else matchesEveryWord = false;
+    }
+    if (!matchesEveryWord) continue;
+    if (` ${title.join(' ')} `.includes(` ${words.join(' ')} `)) score += 5;
+    scored.push({ item, order, score });
+  }
+  return scored
+    .sort((left, right) => right.score - left.score || left.order - right.order)
+    .map(({ item }) => item);
+}
