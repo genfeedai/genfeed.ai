@@ -8,6 +8,7 @@ vi.mock('@genfeedai/prisma', async () => {
 import type { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import type { AgentRoomDocument } from '@api/collections/agent-threads/schemas/agent-thread.schema';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import type { LoggerService } from '@libs/logger/logger.service';
@@ -16,6 +17,7 @@ type AgentThreadDelegate = {
   count: ReturnType<typeof vi.fn>;
   findMany: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
+  updateMany: ReturnType<typeof vi.fn>;
 };
 
 type FindManyArgs = {
@@ -29,6 +31,7 @@ const FIRST_PAGE = { limit: 50, page: 1, skip: 0 };
 
 describe('AgentThreadsService Prisma row contract', () => {
   let brandDelegate: { findMany: ReturnType<typeof vi.fn> };
+  let memoryDelegate: { findMany: ReturnType<typeof vi.fn> };
   let delegate: AgentThreadDelegate;
   let ingredientDelegate: { findMany: ReturnType<typeof vi.fn> };
   let executionFindMany: ReturnType<typeof vi.fn>;
@@ -41,13 +44,16 @@ describe('AgentThreadsService Prisma row contract', () => {
       count: vi.fn().mockResolvedValue(0),
       findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 2 }),
     };
+    memoryDelegate = { findMany: vi.fn().mockResolvedValue([]) };
     ingredientDelegate = { findMany: vi.fn().mockResolvedValue([]) };
     executionFindMany = vi.fn().mockResolvedValue([]);
     snapshotDelegate = { findMany: vi.fn().mockResolvedValue([]) };
 
     service = new AgentThreadsService(
       {
+        agentMemory: memoryDelegate,
         agentThread: delegate,
         agentThreadSnapshot: snapshotDelegate,
         brand: brandDelegate,
@@ -194,6 +200,59 @@ describe('AgentThreadsService Prisma row contract', () => {
     expect(result).toBe(barePrismaRow);
     expect(result.organizationId).toBe('org-1');
     expect(result.userId).toBe('user-1');
+  });
+
+  it('pins only memories of the organization and stores nothing for another one', async () => {
+    memoryDelegate.findMany.mockResolvedValue([{ id: 'memory-own' }]);
+
+    await expect(
+      service.updateThreadMetadata('thread-1', 'org-1', {
+        memoryEntryIds: ['memory-own', 'memory-of-another-org'],
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(memoryDelegate.findMany).toHaveBeenCalledWith({
+      select: { id: true },
+      where: {
+        id: { in: ['memory-own', 'memory-of-another-org'] },
+        isDeleted: false,
+        organizationId: 'org-1',
+      },
+    });
+    expect(delegate.update).not.toHaveBeenCalled();
+  });
+
+  it('pins memories that are all in the organization', async () => {
+    memoryDelegate.findMany.mockResolvedValue([{ id: 'memory-own' }]);
+    delegate.update.mockResolvedValue({ id: 'thread-1' });
+
+    await service.updateThreadMetadata('thread-1', 'org-1', {
+      memoryEntryIds: ['memory-own', 'memory-own'],
+    });
+
+    expect(delegate.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("archives threads of the caller only, even when the brand is another organization's", async () => {
+    delegate.updateMany.mockResolvedValue({ count: 0 });
+
+    const archived = await service.archiveAllThreads(
+      'user-1',
+      'org-1',
+      'brand-of-another-org',
+    );
+
+    expect(archived).toBe(0);
+    expect(delegate.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          brandId: 'brand-of-another-org',
+          organizationId: 'org-1',
+          status: AgentThreadStatus.ACTIVE,
+          userId: 'user-1',
+        }),
+      }),
+    );
   });
 
   it('attaches brand labels and the latest generated asset to listed threads', async () => {

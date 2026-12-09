@@ -1,7 +1,9 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { buildAgentMessageBrandWhere } from '@api/collections/agent-messages/utils/agent-message-brand.util';
+import { BulkUpdateAgentThreadsDto } from '@api/collections/agent-threads/dto/bulk-update-agent-threads.dto';
 import { CreateAgentThreadDto } from '@api/collections/agent-threads/dto/create-agent-thread.dto';
+import { UpdateAgentThreadDto } from '@api/collections/agent-threads/dto/update-agent-thread.dto';
 import { UpdateAgentThreadContextDto } from '@api/collections/agent-threads/dto/update-agent-thread-context.dto';
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
@@ -18,10 +20,7 @@ import {
   assertThreadArchivable,
   parseAgentThreadKind,
 } from '@api/collections/agent-threads/utils/agent-thread-kind.util';
-import {
-  type AgentThreadMetadataBody,
-  pickAgentThreadMetadata,
-} from '@api/collections/agent-threads/utils/agent-thread-metadata.util';
+import { pickAgentThreadMetadata } from '@api/collections/agent-threads/utils/agent-thread-metadata.util';
 import { resolveThreadModeForSource } from '@api/collections/agent-threads/utils/agent-thread-mode-for-source.util';
 import { TeammateMentionsService } from '@api/collections/mentions/services/teammate-mentions.service';
 import { UsersService } from '@api/collections/users/services/users.service';
@@ -371,7 +370,7 @@ export class AgentThreadsController {
       "Bulk-update the current user's threads by filter (currently archives all active threads)",
   })
   async bulkUpdateThreads(
-    @Body() body: { status?: AgentThreadStatus; brandId?: string | null },
+    @Body() body: BulkUpdateAgentThreadsDto,
     @CurrentUser() user: User,
   ) {
     try {
@@ -409,7 +408,7 @@ export class AgentThreadsController {
   async updateThread(
     @Req() req: Request,
     @Param('threadId') threadId: string,
-    @Body() body: AgentThreadMetadataBody & { status?: AgentThreadStatus },
+    @Body() body: UpdateAgentThreadDto,
     @CurrentUser() user: User,
   ) {
     try {
