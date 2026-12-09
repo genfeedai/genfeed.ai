@@ -51,6 +51,21 @@ import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { Injectable, Optional } from '@nestjs/common';
 
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
+const SPLIT_SCREEN_LAYOUTS = ['horizontal', 'vertical'] as const;
+const SPLIT_AUDIO_SOURCES = ['first', 'none', 'second'] as const;
+const TEXT_POSITIONS = ['bottom', 'center', 'top'] as const;
+
+/** Returns the value as one of the allowed options, or throws with `message`. */
+function pickOption<T extends string>(
+  value: string | undefined,
+  allowed: readonly T[],
+  message: string,
+): T | undefined {
+  if (!value) return undefined;
+  const match = allowed.find((option) => option === value);
+  if (match === undefined) throw new Error(message);
+  return match;
+}
 
 /** Maps a workflow videoStitch step onto the stitch service. */
 export function toWorkflowStitchRequest(
@@ -881,22 +896,16 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           : [];
         if (sources.length !== 2)
           throw new Error('effect-split-screen needs exactly two videos');
-        const layout = this.helper.readConfigString(node.config, 'layout');
-        const audioFrom = this.helper.readConfigString(
-          node.config,
-          'audioFrom',
+        const layout = pickOption(
+          this.helper.readConfigString(node.config, 'layout'),
+          SPLIT_SCREEN_LAYOUTS,
+          'Split screen layout must be horizontal or vertical',
         );
-        if (layout && layout !== 'horizontal' && layout !== 'vertical')
-          throw new Error('Split screen layout must be horizontal or vertical');
-        if (
-          audioFrom &&
-          audioFrom !== 'first' &&
-          audioFrom !== 'none' &&
-          audioFrom !== 'second'
-        )
-          throw new Error(
-            'Split screen audioFrom must be first, second or none',
-          );
+        const audioFrom = pickOption(
+          this.helper.readConfigString(node.config, 'audioFrom'),
+          SPLIT_AUDIO_SOURCES,
+          'Split screen audioFrom must be first, second or none',
+        );
         return this.runVideoEffect(node, context, sources, (urls, outputKey) =>
           files.splitScreen({
             ...(audioFrom ? { audioFrom } : {}),
@@ -925,14 +934,11 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           this.helper.readConfigString(node.config, 'text');
         if (!text?.trim())
           throw new Error('effect-text-overlay needs the text to set');
-        const position = this.helper.readConfigString(node.config, 'position');
-        if (
-          position &&
-          position !== 'bottom' &&
-          position !== 'center' &&
-          position !== 'top'
-        )
-          throw new Error('Text position must be top, center or bottom');
+        const position = pickOption(
+          this.helper.readConfigString(node.config, 'position'),
+          TEXT_POSITIONS,
+          'Text position must be top, center or bottom',
+        );
         const fontColor = this.helper.readConfigString(
           node.config,
           'textColor',

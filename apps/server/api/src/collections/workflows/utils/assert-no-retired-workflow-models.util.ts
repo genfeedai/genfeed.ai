@@ -27,7 +27,7 @@ function readNodeModelKey(node: ExecutableNode): string | null {
  */
 function isRetiredKey(
   key: string,
-  rows: readonly { key: string; lifecycle: ModelLifecycle }[],
+  rows: readonly { key: string; lifecycle: string }[],
 ): boolean {
   const matches = key.includes('/')
     ? rows.filter((row) => row.key === key)
