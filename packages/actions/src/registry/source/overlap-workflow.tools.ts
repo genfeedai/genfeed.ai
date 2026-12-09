@@ -112,12 +112,25 @@ export const OVERLAP_WORKFLOW_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Execute an existing workflow immediately. Select nodeIds to rerun edited steps while reusing locked outputs; pass required variables for full or partial execution.',
+      'Execute an existing workflow immediately. Select nodeIds to rerun edited steps while reusing locked outputs; pass required variables for full or partial execution. Pass items and itemInputKey to run it once per item (up to 100): each item feeds that input and variables hold the inputs every item shares. Add quote to get the price of one item and of the whole batch without starting anything.',
     mcpDescription:
-      'Run a workflow now. nodeIds reruns edited steps using locked outputs; supply required variables for full/partial runs.',
+      'Run a workflow now. nodeIds reruns edited steps using locked outputs; supply required variables for full/partial runs. items + itemInputKey runs it once per item (max 100; Library asset ids or URLs for media inputs); quote prices the batch and starts nothing.',
     name: 'execute_workflow',
     parameters: {
       properties: {
+        itemInputKey: {
+          description:
+            'With items: key of the workflow input each item feeds, such as sourceImage.',
+          type: 'string',
+        },
+        items: {
+          description:
+            'Run the workflow once per item (1 to 100). For an image, video or audio input pass Library asset ids or URLs; for a text input pass strings.',
+          items: { type: 'string' },
+          maxItems: 100,
+          minItems: 1,
+          type: 'array',
+        },
         nodeIds: {
           description:
             'Nonempty list of node IDs to rerun. Include affected downstream steps; unavailable dependencies fail explicitly.',
@@ -125,6 +138,11 @@ export const OVERLAP_WORKFLOW_TOOLS: SourceTool[] = [
           minItems: 1,
           uniqueItems: true,
           type: 'array',
+        },
+        quote: {
+          description:
+            'With items: return the price of one item and of the batch, and start nothing.',
+          type: 'boolean',
         },
         respectLocks: {
           default: true,
@@ -134,7 +152,7 @@ export const OVERLAP_WORKFLOW_TOOLS: SourceTool[] = [
         },
         variables: {
           description:
-            'Variables to pass to the workflow (e.g., topic, style, platforms)',
+            'Variables to pass to the workflow (e.g., topic, style, platforms). With items these are the inputs every item shares.',
           ...JSON_OBJECT_SCHEMA,
         },
         workflowId: {

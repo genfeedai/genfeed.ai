@@ -4,12 +4,12 @@ export const AGENT_WORKFLOW_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Get the input variable definitions for a workflow. Use this before execute_workflow to discover what inputs a workflow expects.',
+      'Get the input variable definitions for a workflow, or for a catalog workflow by its key (such as image-to-video), which also returns its outputs and the price of one run. Use this before execute_workflow to discover what inputs a workflow expects.',
     name: 'get_workflow_inputs',
     parameters: {
       properties: {
         workflowId: {
-          description: 'ID of the workflow to inspect',
+          description: 'ID of the workflow to inspect, or a catalog key',
           type: 'string',
         },
       },

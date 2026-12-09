@@ -1,4 +1,4 @@
-import type { WorkflowTemplateResource } from '@mcp/shared/interfaces/api-response.interface';
+import type { WorkflowTemplateEstimate } from '@genfeedai/contracts/constants/workflow-template-summary.constant';
 import type {
   SystemWorkflowCatalogEntry,
   SystemWorkflowCatalogListParams,
@@ -40,16 +40,39 @@ function resourceId(resource: JsonApiResource | undefined): string {
   return String(resource?.id ?? attrs.id ?? '');
 }
 
-/** Templates are plain catalog objects. Older payloads nest the same fields under `attributes`. */
-function readTemplateFields(
-  template: WorkflowTemplateResource,
-): Record<string, unknown> {
-  const root = readObjectLikeOrEmpty(template);
-  const attributes = readObjectLikeOrEmpty(root.attributes);
+const SAVED_WORKFLOW_ID_PATTERN =
+  /^(?:[0-9a-f]{24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+/** Saved workflow ids are UUIDs or 24-character hex ids; anything else is a catalog key. */
+export function isCatalogKey(id: string): boolean {
+  return !SAVED_WORKFLOW_ID_PATTERN.test(id);
+}
+
+function mapWorkflowTemplate(value: unknown): WorkflowTemplate {
+  const template = readObjectLikeOrEmpty(value);
+  const estimate = readObjectLikeOrEmpty(template.estimate);
   return {
-    ...root,
-    ...attributes,
-    id: template.id || asString(attributes.id) || asString(root.id) || '',
+    category: asString(template.category) ?? 'general',
+    description: asString(template.description) ?? 'No description available',
+    estimate: {
+      credits: asNumber(estimate.credits) ?? null,
+      ...(asNumber(estimate.oneVariationCredits) !== undefined
+        ? { oneVariationCredits: asNumber(estimate.oneVariationCredits) }
+        : {}),
+      status:
+        (asString(estimate.status) as WorkflowTemplateEstimate['status']) ??
+        'unavailable',
+      unpricedNodeIds: asArray(estimate.unpricedNodeIds).filter(
+        (id): id is string => typeof id === 'string',
+      ),
+    },
+    id: asString(template.key) ?? asString(template.id) ?? '',
+    inputs: asArray(template.inputs) as WorkflowTemplate['inputs'],
+    name: asString(template.name) ?? 'Untitled template',
+    outputs: asArray(template.outputs).filter(
+      (name): name is string => typeof name === 'string',
+    ),
+    variations: asNumber(template.variations) ?? 1,
   };
 }
 
@@ -211,6 +234,25 @@ export class WorkflowClient {
     );
   }
 
+  /**
+   * Reads one catalog workflow by its key: inputs, outputs and the price of
+   * one run, without creating a copy. A saved workflow id is not a catalog key.
+   */
+  inspectWorkflowTemplate(templateKey: string): Promise<WorkflowTemplate> {
+    this.base.logger.debug(`Inspecting workflow template: ${templateKey}`);
+
+    return this.base.request(
+      'inspecting workflow template',
+      async (http) => {
+        const response = await http.get(
+          `/workflows/template-summaries/${encodeURIComponent(templateKey)}`,
+        );
+        return mapWorkflowTemplate(response.data?.data);
+      },
+      this.base.failWithDetail('Failed to inspect workflow template'),
+    );
+  }
+
   duplicateWorkflow(workflowId: string): Promise<WorkflowResponse> {
     this.base.logger.debug(`Duplicating workflow ID: ${workflowId}`);
 
@@ -337,9 +379,18 @@ export class WorkflowClient {
         const response = await http.get(
           `/workflow-executions/${encodeURIComponent(runId)}`,
         );
-        return mapWorkflowRunResource(
-          this.base.unwrapData<JsonApiResource>(response),
+        const resource = this.base.unwrapData<JsonApiResource>(response);
+        const run = mapWorkflowRunResource(resource);
+        const inputValues = readObjectLikeOrEmpty(
+          readObjectLikeOrEmpty(resource?.attributes).inputValues,
         );
+        // A run over a list also reports each item, so a client can tell how
+        // many are done while it runs.
+        if (typeof inputValues.itemInputKey !== 'string') return run;
+        const batch = await http.get(
+          `/workflow-executions/${encodeURIComponent(runId)}/batch-results`,
+        );
+        return { ...run, batch: batch.data?.data };
       },
       this.base.failWithDetail('Failed to get workflow run'),
     );
@@ -405,27 +456,9 @@ export class WorkflowClient {
     return this.base.request(
       'listing workflow templates',
       async (http) => {
-        const response = await http.get('/workflows/templates');
+        const response = await http.get('/workflows/template-summaries');
 
-        return (
-          response.data?.data?.map((template: WorkflowTemplateResource) => {
-            const fields = readTemplateFields(template);
-            return {
-              category: asString(fields.category) ?? 'general',
-              creditsRequired: asNumber(fields.creditsRequired),
-              description:
-                asString(fields.description) ?? 'No description available',
-              estimatedDuration: asString(fields.estimatedDuration),
-              id: asString(fields.id) ?? '',
-              name:
-                asString(fields.name) ??
-                asString(fields.label) ??
-                asString(fields.title) ??
-                'Untitled template',
-              nodeCount: asArray(fields.nodes).length,
-            };
-          }) || []
-        );
+        return asArray(response.data?.data).map(mapWorkflowTemplate);
       },
       this.base.failWith('Failed to list workflow templates'),
     );

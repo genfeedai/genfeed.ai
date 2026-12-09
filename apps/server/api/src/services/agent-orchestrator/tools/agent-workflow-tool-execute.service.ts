@@ -1,7 +1,9 @@
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowInputVariable } from '@api/collections/workflows/schemas/workflow.schema';
+import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
+import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-definition';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
@@ -21,7 +23,12 @@ import {
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { toAgentScopeMetadata } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  Inject,
+  Injectable,
+} from '@nestjs/common';
 
 /**
  * List / inspect / duplicate / schedule / run / execute workflow tools.
@@ -36,6 +43,8 @@ export class AgentWorkflowToolExecuteService {
     private readonly workflowExecutionsService: WorkflowExecutionsService,
     @Inject(SYSTEM_WORKFLOW_RUNNER)
     private readonly systemWorkflowRunner: SystemWorkflowRunnerService,
+    private readonly batchWorkflowExecutionService: BatchWorkflowExecutionService,
+    private readonly templateSummaryService: WorkflowTemplateSummaryService,
   ) {}
 
   async listWorkflows(
@@ -286,9 +295,15 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
+    // A run over a list also reports each item, in the order the list was given.
+    const batch = await this.batchWorkflowExecutionService.readBatchResults(
+      ctx.organizationId,
+      runId,
+    );
+
     return {
       creditsUsed: 0,
-      data: { run },
+      data: batch ? { batch, run } : { run },
       success: true,
     };
   }
@@ -306,6 +321,10 @@ export class AgentWorkflowToolExecuteService {
 
     const paramsError = this.validateExecuteWorkflowParams(params);
     if (paramsError) return paramsError;
+
+    if (params.items !== undefined) {
+      return this.executeItemBatch(workflowId, inputValues, params, ctx);
+    }
 
     const nodeIds = params.nodeIds as string[] | undefined;
     const respectLocks = params.respectLocks !== false;
@@ -343,6 +362,65 @@ export class AgentWorkflowToolExecuteService {
     );
   }
 
+  /**
+   * One run per item, each feeding `itemInputKey`; `variables` are the inputs
+   * every item shares. With `quote` it prices the batch and starts nothing.
+   */
+  private async executeItemBatch(
+    workflowId: string,
+    baseInput: Record<string, unknown>,
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    if (this.systemWorkflowRunner.getWorkflow(workflowId)) {
+      return {
+        creditsUsed: 0,
+        error:
+          'A run over a list needs a saved workflow. Install the system workflow first.',
+        success: false,
+      };
+    }
+    const batch = {
+      baseInput,
+      itemInputKey: params.itemInputKey as string,
+      items: params.items as unknown[],
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      workflowId,
+    };
+
+    try {
+      if (params.quote === true) {
+        return {
+          creditsUsed: 0,
+          data: {
+            quote:
+              await this.batchWorkflowExecutionService.quoteItemBatch(batch),
+            workflowId,
+          },
+          success: true,
+        };
+      }
+      const runId =
+        await this.batchWorkflowExecutionService.startItemBatchExecution(batch);
+      return {
+        creditsUsed: 0,
+        data: {
+          runId,
+          itemCount: batch.items.length,
+          status: 'queued',
+          workflowId,
+        },
+        success: true,
+      };
+    } catch (error: unknown) {
+      if (error instanceof HttpException) {
+        return { creditsUsed: 0, error: error.message, success: false };
+      }
+      throw error;
+    }
+  }
+
   private validateExecuteWorkflowParams(
     params: Record<string, unknown>,
   ): AgentToolResult | null {
@@ -359,6 +437,45 @@ export class AgentWorkflowToolExecuteService {
       return {
         creditsUsed: 0,
         error: 'nodeIds must be a nonempty array of unique node IDs',
+        success: false,
+      };
+    }
+    if (params.items !== undefined) {
+      if (!Array.isArray(params.items) || params.items.length === 0) {
+        return {
+          creditsUsed: 0,
+          error: 'items must be a nonempty list',
+          success: false,
+        };
+      }
+      if (!readOptionalString(params.itemInputKey)) {
+        return {
+          creditsUsed: 0,
+          error:
+            'itemInputKey is required with items: the key of the workflow input each item feeds. Read the keys with get_workflow_inputs.',
+          success: false,
+        };
+      }
+      if (nodeIds !== undefined) {
+        return {
+          creditsUsed: 0,
+          error: 'items cannot be combined with nodeIds',
+          success: false,
+        };
+      }
+    }
+    if (params.quote !== undefined && typeof params.quote !== 'boolean') {
+      return {
+        creditsUsed: 0,
+        error: 'quote must be a boolean',
+        success: false,
+      };
+    }
+    if (params.quote === true && params.items === undefined) {
+      return {
+        creditsUsed: 0,
+        error:
+          'quote prices a run over a list: pass items (one item prices a single run)',
         success: false,
       };
     }
@@ -556,6 +673,27 @@ export class AgentWorkflowToolExecuteService {
           ),
           workflowId: systemWorkflow.canonicalId,
           workflowName: systemWorkflow.label,
+        },
+        success: true,
+      };
+    }
+
+    // A catalog key reads the template itself: no copy is created to see its
+    // inputs, and the price of one run comes with them.
+    const template = await this.templateSummaryService.get(
+      workflowId,
+      ctx.organizationId,
+    );
+    if (template) {
+      return {
+        creditsUsed: 0,
+        data: {
+          estimate: template.estimate,
+          inputs: template.inputs,
+          outputs: template.outputs,
+          variations: template.variations,
+          workflowId: template.key,
+          workflowName: template.name,
         },
         success: true,
       };

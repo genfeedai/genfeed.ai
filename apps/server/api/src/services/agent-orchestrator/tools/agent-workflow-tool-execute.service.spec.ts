@@ -34,6 +34,8 @@ describe('AgentWorkflowToolExecuteService setWorkflowSchedule', () => {
       workflowSchedulerService as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
     );
   });
 
@@ -199,18 +201,156 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
     userId: 'user-1',
   } as ToolExecutionContext;
 
+  const batchService = {
+    quoteItemBatch: vi.fn(),
+    startItemBatchExecution: vi.fn(),
+  };
+  const templateSummaryService = { get: vi.fn() };
+
   let handler: AgentWorkflowToolExecuteService;
 
   beforeEach(() => {
     vi.clearAllMocks();
     systemWorkflowRunner.getWorkflow.mockReturnValue(undefined);
+    templateSummaryService.get.mockResolvedValue(undefined);
     handler = new AgentWorkflowToolExecuteService(
       workflowsService as never,
       workflowExecutorService as never,
       {} as never,
       workflowExecutionsService as never,
       systemWorkflowRunner as never,
+      batchService as never,
+      templateSummaryService as never,
     );
+  });
+
+  it('describes a catalog workflow by its key without creating a copy', async () => {
+    templateSummaryService.get.mockResolvedValue({
+      estimate: { credits: 48, status: 'quoted', unpricedNodeIds: [] },
+      inputs: [{ key: 'startImage', required: true, type: 'image' }],
+      key: 'image-to-video',
+      name: 'Image to Video',
+      outputs: ['video'],
+      variations: 1,
+    });
+
+    const result = await handler.getWorkflowInputs(
+      { workflowId: 'image-to-video' },
+      ctx,
+    );
+
+    expect(templateSummaryService.get).toHaveBeenCalledWith(
+      'image-to-video',
+      'org-1',
+    );
+    expect(workflowsService.findOne).not.toHaveBeenCalled();
+    expect(result.data).toEqual({
+      estimate: { credits: 48, status: 'quoted', unpricedNodeIds: [] },
+      inputs: [{ key: 'startImage', required: true, type: 'image' }],
+      outputs: ['video'],
+      variations: 1,
+      workflowId: 'image-to-video',
+      workflowName: 'Image to Video',
+    });
+  });
+
+  it('starts one batch over a list of items and returns its id', async () => {
+    batchService.startItemBatchExecution.mockResolvedValue('batch-1');
+
+    const result = await handler.executeWorkflow(
+      {
+        itemInputKey: 'sourceImage',
+        items: ['asset-1', 'asset-2', 'asset-3'],
+        variables: { motionPrompt: 'slow push in' },
+        workflowId: 'wf-1',
+      },
+      ctx,
+    );
+
+    expect(batchService.startItemBatchExecution).toHaveBeenCalledWith({
+      baseInput: { motionPrompt: 'slow push in' },
+      itemInputKey: 'sourceImage',
+      items: ['asset-1', 'asset-2', 'asset-3'],
+      organizationId: 'org-1',
+      userId: 'user-1',
+      workflowId: 'wf-1',
+    });
+    expect(result).toEqual({
+      creditsUsed: 0,
+      data: {
+        runId: 'batch-1',
+        itemCount: 3,
+        status: 'queued',
+        workflowId: 'wf-1',
+      },
+      success: true,
+    });
+    expect(
+      workflowExecutorService.executeManualWorkflow,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('quotes a batch and starts nothing', async () => {
+    batchService.quoteItemBatch.mockResolvedValue({
+      itemCount: 3,
+      oneItemCredits: 40,
+      totalCredits: 120,
+    });
+
+    const result = await handler.executeWorkflow(
+      {
+        itemInputKey: 'sourceImage',
+        items: ['a', 'b', 'c'],
+        quote: true,
+        workflowId: 'wf-1',
+      },
+      ctx,
+    );
+
+    expect(result.data).toEqual({
+      quote: { itemCount: 3, oneItemCredits: 40, totalCredits: 120 },
+      workflowId: 'wf-1',
+    });
+    expect(batchService.startItemBatchExecution).not.toHaveBeenCalled();
+  });
+
+  it('refuses a list without the input it feeds', async () => {
+    const result = await handler.executeWorkflow(
+      { items: ['a'], workflowId: 'wf-1' },
+      ctx,
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('itemInputKey is required');
+    expect(batchService.startItemBatchExecution).not.toHaveBeenCalled();
+  });
+
+  it('refuses a list for a system workflow', async () => {
+    systemWorkflowRunner.getWorkflow.mockReturnValue({ canonicalId: 'sys' });
+
+    const result = await handler.executeWorkflow(
+      { itemInputKey: 'x', items: ['a'], workflowId: 'sys' },
+      ctx,
+    );
+
+    expect(result.error).toContain('needs a saved workflow');
+  });
+
+  it('returns the reason when a batch cannot start', async () => {
+    batchService.startItemBatchExecution.mockRejectedValue(
+      new BadRequestException('Missing required workflow inputs: motionPrompt'),
+    );
+
+    const result = await handler.executeWorkflow(
+      { itemInputKey: 'sourceImage', items: ['a'], workflowId: 'wf-1' },
+      ctx,
+    );
+
+    expect(result).toEqual({
+      creditsUsed: 0,
+      error: 'Missing required workflow inputs: motionPrompt',
+      success: false,
+    });
   });
 
   it('lists workflows scoped to the caller organization only', async () => {
@@ -544,6 +684,7 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
     findAll: vi.fn(),
     findOne: vi.fn(),
   };
+  const batchService = { readBatchResults: vi.fn() };
   const ctx = {
     organizationId: 'org-1',
     userId: 'user-1',
@@ -553,13 +694,41 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
 
   beforeEach(() => {
     vi.clearAllMocks();
+    batchService.readBatchResults.mockResolvedValue(null);
     handler = new AgentWorkflowToolExecuteService(
       {} as never,
       {} as never,
       {} as never,
       workflowExecutionsService as never,
       {} as never,
+      batchService as never,
+      {} as never,
     );
+  });
+
+  it('adds each item of a run over a list, in the order the list was given', async () => {
+    const batch = {
+      runId: 'batch-1',
+      doneCount: 2,
+      failedCount: 1,
+      itemCount: 3,
+      items: [
+        { index: 0, outputAssetId: 'video-a', status: 'completed' },
+        { error: 'Provider refused', index: 1, status: 'failed' },
+        { index: 2, status: 'running' },
+      ],
+      status: 'RUNNING',
+    };
+    workflowExecutionsService.findOne.mockResolvedValue({ id: 'batch-1' });
+    batchService.readBatchResults.mockResolvedValue(batch);
+
+    const result = await handler.getWorkflowRun({ runId: 'batch-1' }, ctx);
+
+    expect(batchService.readBatchResults).toHaveBeenCalledWith(
+      'org-1',
+      'batch-1',
+    );
+    expect(result.data).toEqual({ batch, run: { id: 'batch-1' } });
   });
 
   it('lists workflow runs scoped to the caller organization, converting offset to page', async () => {
@@ -690,6 +859,8 @@ describe('AgentWorkflowToolExecuteService partial reruns', () => {
     {} as never,
     {} as never,
     system as never,
+    {} as never,
+    {} as never,
   );
   beforeEach(() => {
     vi.resetAllMocks();

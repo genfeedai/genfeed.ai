@@ -78,21 +78,8 @@ interface TrendAttributes {
 }
 
 /**
- * Workflow template resource attributes from API
- */
-interface WorkflowTemplateAttributes {
-  category?: string;
-  creditsRequired?: number;
-  description?: string;
-  estimatedDuration?: number;
-  name?: string;
-  nodes?: unknown[];
-}
-
-/**
  * Type aliases for common API resource types
  */
 export type ArticleResource = ApiResource<ArticleAttributes>;
 export type PostResource = ApiResource<PostAttributes>;
 export type TrendResource = ApiResource<TrendAttributes>;
-export type WorkflowTemplateResource = ApiResource<WorkflowTemplateAttributes>;

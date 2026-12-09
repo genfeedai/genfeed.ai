@@ -1,6 +1,10 @@
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
+import type { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
+import type { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
+import type { WorkflowInputAssetResolverService } from '@api/collections/workflows/services/workflow-input-asset-resolver.service';
 import type { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
@@ -54,9 +58,28 @@ function setup() {
       if (id !== 'workflow-1' || scope.organizationId !== 'org-1') {
         throw new NotFoundException('Workflow');
       }
-      return { id: 'workflow-1', versionId: 'version-1' };
+      return {
+        id: 'workflow-1',
+        inputVariables: [
+          { key: 'sourceImage', label: 'Image', required: true, type: 'image' },
+          {
+            key: 'motionPrompt',
+            label: 'Motion',
+            required: true,
+            type: 'text',
+          },
+          { key: 'caption', label: 'Caption', required: false, type: 'text' },
+        ],
+        versionId: 'version-1',
+      };
     },
   };
+  const resolver = {
+    resolve: vi.fn(async (value: string) =>
+      value.startsWith('http') ? value : `https://cdn.example/images/${value}`,
+    ),
+  };
+  const admissionPlan = { quoteRun: vi.fn() };
   const runner = {
     enqueueWorkflow: async (
       execution: Record<string, unknown>,
@@ -76,8 +99,11 @@ function setup() {
     prisma as unknown as PrismaService,
     workflows as unknown as WorkflowsService,
     runner as unknown as SystemWorkflowRunnerService,
+    resolver as unknown as WorkflowInputAssetResolverService,
+    admissionPlan as unknown as WorkflowGenerationAdmissionPlanService,
+    {} as unknown as BatchWorkflowResultsService,
   );
-  return { queued, registered, service };
+  return { admissionPlan, queued, registered, resolver, service };
 }
 
 const batch = (ingredientIds: string[], workflowId = 'workflow-1') => ({
@@ -113,6 +139,8 @@ describe('BatchWorkflowExecutionService', () => {
             childWorkflowId: 'workflow-1',
             childWorkflowVersionId: 'version-1',
             items: ['ingredient-1', 'ingredient-2'],
+            itemInputKey: 'ingredientId',
+            baseInput: {},
           },
           organizationId: 'org-1',
           userId: 'user-1',
@@ -181,5 +209,141 @@ describe('BatchWorkflowExecutionService', () => {
     await expect(service.startBatchExecution(batch([]))).rejects.toThrow(
       'At least one ingredientId is required',
     );
+  });
+
+  describe('over a list of items', () => {
+    const items = (overrides: Record<string, unknown> = {}) => ({
+      baseInput: { motionPrompt: 'slow push in' },
+      itemInputKey: 'sourceImage',
+      items: ['asset-1', 'https://cdn.example/a.png', 'asset-3'],
+      organizationId: 'org-1',
+      userId: 'user-1',
+      workflowId: 'workflow-1',
+      ...overrides,
+    });
+
+    it('feeds each item to the named input and keeps the shared inputs', async () => {
+      const { queued, resolver, service } = setup();
+
+      await expect(service.startItemBatchExecution(items())).resolves.toBe(
+        'parent-execution-1',
+      );
+
+      expect(resolver.resolve).toHaveBeenCalledWith(
+        'asset-1',
+        'image',
+        'org-1',
+        'sourceImage',
+      );
+      expect(queued[0]?.execution).toMatchObject({
+        inputValues: {
+          baseInput: { motionPrompt: 'slow push in' },
+          childWorkflowId: 'workflow-1',
+          childWorkflowVersionId: 'version-1',
+          itemInputKey: 'sourceImage',
+          items: [
+            'https://cdn.example/images/asset-1',
+            'https://cdn.example/a.png',
+            'https://cdn.example/images/asset-3',
+          ],
+        },
+        metadata: { batchExecution: expect.objectContaining({ itemCount: 3 }) },
+      });
+    });
+
+    it('takes a list of texts for a text input', async () => {
+      const { queued, service } = setup();
+
+      await service.startItemBatchExecution(
+        items({
+          baseInput: { sourceImage: 'asset-9', motionPrompt: 'x' },
+          itemInputKey: 'caption',
+          items: ['one', 'two'],
+        }),
+      );
+
+      expect(queued[0]?.execution).toMatchObject({
+        inputValues: {
+          baseInput: {
+            motionPrompt: 'x',
+            sourceImage: 'https://cdn.example/images/asset-9',
+          },
+          items: ['one', 'two'],
+        },
+      });
+    });
+
+    it('names the declared inputs when the key is not one of them', async () => {
+      const { service } = setup();
+
+      await expect(
+        service.startItemBatchExecution(items({ itemInputKey: 'nope' })),
+      ).rejects.toThrow('Its inputs: sourceImage, motionPrompt, caption');
+    });
+
+    it('lists the required inputs the shared values leave out', async () => {
+      const { queued, service } = setup();
+
+      await expect(
+        service.startItemBatchExecution(items({ baseInput: {} })),
+      ).rejects.toThrow('Missing required workflow inputs: motionPrompt');
+      expect(queued).toEqual([]);
+    });
+
+    it('refuses an empty list and more than 100 items', async () => {
+      const { service } = setup();
+
+      await expect(
+        service.startItemBatchExecution(items({ items: [] })),
+      ).rejects.toThrow('At least one item is required');
+      await expect(
+        service.startItemBatchExecution(
+          items({ items: Array.from({ length: 101 }, (_, i) => `a-${i}`) }),
+        ),
+      ).rejects.toThrow('at most 100 items');
+    });
+
+    it('quotes one item and the whole batch without starting a run', async () => {
+      const { admissionPlan, queued, service } = setup();
+      admissionPlan.quoteRun.mockResolvedValue({
+        breakdown: [],
+        totalCredits: 40,
+      });
+
+      await expect(service.quoteItemBatch(items())).resolves.toEqual({
+        itemCount: 3,
+        oneItemCredits: 40,
+        totalCredits: 120,
+      });
+
+      expect(admissionPlan.quoteRun).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trigger: expect.objectContaining({
+            data: {
+              motionPrompt: 'slow push in',
+              sourceImage: 'https://cdn.example/images/asset-1',
+            },
+          }),
+          workflowVersionId: 'version-1',
+        }),
+      );
+      expect(queued).toEqual([]);
+    });
+
+    it('says the price is unavailable when the quote cannot be compiled', async () => {
+      const { admissionPlan, service } = setup();
+      admissionPlan.quoteRun.mockRejectedValue(
+        new BusinessLogicException(
+          'Workflow selected media operations are unresolved: video-gen',
+        ),
+      );
+
+      await expect(service.quoteItemBatch(items())).resolves.toEqual({
+        itemCount: 3,
+        oneItemCredits: null,
+        reason: 'Workflow selected media operations are unresolved: video-gen',
+        totalCredits: null,
+      });
+    });
   });
 });
