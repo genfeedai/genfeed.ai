@@ -119,6 +119,33 @@ describe('Christmas photos page', () => {
     ).toBeInTheDocument();
   });
 
+  it('says "Check your email" with the masked address after "Open in Genfeed"', async () => {
+    claimEventOrder.mockResolvedValue({ emailMasked: 'b***@example.com' });
+    const copy = renderPage();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.photos.claim }),
+    );
+
+    expect(
+      await screen.findByText(copy.photos.claimSentTitle),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('b***@example.com');
+    expect(window.location.assign).not.toHaveBeenCalled();
+  });
+
+  it('says the link could not be sent and stays on the page when claiming fails', async () => {
+    claimEventOrder.mockRejectedValue(new Error('down'));
+    const copy = renderPage();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.photos.claim }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      copy.photos.claimFailed,
+    );
+    expect(window.location.assign).not.toHaveBeenCalled();
+  });
+
   it('sends "Open in Genfeed" to sign-up with the Christmas tags while claim is not live', async () => {
     const copy = renderPage();
     fireEvent.click(

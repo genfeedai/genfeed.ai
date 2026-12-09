@@ -78,6 +78,8 @@ export default function ChristmasPhotos({
   const [isResendOpen, setIsResendOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [isClaiming, setIsClaiming] = useState(false);
+  const [claimedEmail, setClaimedEmail] = useState<string | null>(null);
+  const [claimError, setClaimError] = useState('');
 
   const shareUrl =
     typeof window === 'undefined' ? '' : window.location.href.split('#')[0];
@@ -139,15 +141,22 @@ export default function ChristmasPhotos({
   async function handleClaim() {
     if (isClaiming) return;
     setIsClaiming(true);
+    setClaimError('');
     trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_DISCOVER_CLICKED, {
       surface: 'photos',
     });
     try {
-      const signInUrl = await claimEventOrder(token);
-      window.location.assign(signInUrl ?? genfeedSignUpUrl('photos'));
+      const claimed = await claimEventOrder(token);
+      if (claimed === null) {
+        // The claim route is not live yet: a plain sign-up is the way in.
+        window.location.assign(genfeedSignUpUrl('photos'));
+        return;
+      }
+      setClaimedEmail(claimed.emailMasked || copy.thanks.unknown);
     } catch {
-      window.location.assign(genfeedSignUpUrl('photos'));
+      setClaimError(copy.photos.claimFailed);
     }
+    setIsClaiming(false);
   }
 
   if (loadState === 'gone' || loadState === 'error') {
@@ -291,19 +300,39 @@ export default function ChristmasPhotos({
             padding={CardPadding.LG}
             variant={CardVariant.BORDERED}
           >
-            <p className="font-semibold">{copy.photos.claimTitle}</p>
-            <p className="mt-1.5 text-sm text-foreground/70">
-              {copy.photos.claimBody}
-            </p>
-            <Button
-              className="mt-4 w-full"
-              disabled={isClaiming}
-              onClick={() => void handleClaim()}
-              size={ButtonSize.PUBLIC}
-              variant={ButtonVariant.SECONDARY}
-            >
-              {isClaiming ? <Spinner className="size-4" /> : copy.photos.claim}
-            </Button>
+            {claimedEmail === null ? (
+              <>
+                <p className="font-semibold">{copy.photos.claimTitle}</p>
+                <p className="mt-1.5 text-sm text-foreground/70">
+                  {copy.photos.claimBody}
+                </p>
+                {claimError ? (
+                  <p className="mt-3 text-sm text-destructive" role="alert">
+                    {claimError}
+                  </p>
+                ) : null}
+                <Button
+                  className="mt-4 w-full"
+                  disabled={isClaiming}
+                  onClick={() => void handleClaim()}
+                  size={ButtonSize.PUBLIC}
+                  variant={ButtonVariant.SECONDARY}
+                >
+                  {isClaiming ? (
+                    <Spinner className="size-4" />
+                  ) : (
+                    copy.photos.claim
+                  )}
+                </Button>
+              </>
+            ) : (
+              <div role="status">
+                <p className="font-semibold">{copy.photos.claimSentTitle}</p>
+                <p className="mt-1.5 text-sm text-foreground/70">
+                  {fillCopy(copy.photos.claimSentBody, { email: claimedEmail })}
+                </p>
+              </div>
+            )}
           </Card>
 
           <div className="mt-6 text-xs text-foreground/60">

@@ -108,6 +108,10 @@ export const CHRISTMAS_COPY_FR: ChristmasCopy = {
     claim: 'Ouvrir dans Genfeed',
     claimBody:
       'Facultatif. Ouvrez vos photos dans un compte Genfeed gratuit avec une bibliothèque. Rien n’est créé tant que vous n’appuyez pas.',
+    claimFailed: "Nous n'avons pas pu envoyer le lien. Réessayez.",
+    claimSentBody:
+      'Nous avons envoyé un lien à usage unique à {email}. Ouvrez-le et vos photos sont dans votre Bibliothèque Genfeed.',
+    claimSentTitle: 'Vérifiez vos e-mails',
     claimTitle: 'Gardez-les dans Genfeed',
     copied: 'Lien copié',
     copyLink: 'Copier le lien',
