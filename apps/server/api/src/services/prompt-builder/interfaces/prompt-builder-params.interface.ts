@@ -27,6 +27,11 @@ export interface PromptBuilderParams {
   lighting?: string;
   sounds?: string[];
   speech?: string;
+  /** Scene facts: who is where, real sizes, invariants, what must match before. */
+  layout?: string;
+  scale?: string;
+  constraints?: string;
+  continuity?: string;
 
   // UI/Processing parameters (not sent to AI models)
   fontFamily?: string;

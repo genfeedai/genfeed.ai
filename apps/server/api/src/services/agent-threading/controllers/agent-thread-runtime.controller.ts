@@ -16,6 +16,11 @@ import { AgentOrchestratorService } from '@api/services/agent-orchestrator/agent
 import type { AgentTurnAcknowledgement } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { AgentWorkObjectService } from '@api/services/agent-orchestrator/tools/agent-work-object.service';
 import { buildAgentInitiatingPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
+import {
+  AgentInputRequestResponseDto,
+  AgentThreadUiActionDto,
+  AgentWorkObjectActionDto,
+} from '@api/services/agent-threading/dto/agent-thread-runtime.dto';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import {
   assertInputRequestAnswerable,
@@ -24,8 +29,6 @@ import {
   resolveInputContinuationContent,
   toInputRequestResponse,
 } from '@api/services/agent-threading/utils/agent-input-request-response.util';
-import type { AgentWorkObjectActionPayload } from '@genfeedai/contracts/interfaces';
-import type { AgentInputRequestResponsePayload } from '@genfeedai/contracts/interfaces/ai/agent-input-request.interface';
 import { AgentThreadSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -119,7 +122,7 @@ export class AgentThreadRuntimeController {
   async actOnWorkObject(
     @Param('threadId') threadId: string,
     @Param('objectId') objectId: string,
-    @Body() body: AgentWorkObjectActionPayload,
+    @Body() body: AgentWorkObjectActionDto,
     @CurrentUser() user: User,
   ) {
     const scope = await this.workScope(threadId, user, body);
@@ -153,7 +156,7 @@ export class AgentThreadRuntimeController {
   private async workScope(
     threadId: string,
     user: User,
-    body?: AgentWorkObjectActionPayload,
+    body?: AgentWorkObjectActionDto,
   ) {
     const organizationId = this.resolveOrganizationId(user);
     const userId = await this.resolveDatabaseUserId(user);
@@ -235,8 +238,7 @@ export class AgentThreadRuntimeController {
   async respondToInputRequest(
     @Param('threadId') threadId: string,
     @Param('requestId') requestId: string,
-    @Body()
-    body: AgentInputRequestResponsePayload,
+    @Body() body: AgentInputRequestResponseDto,
     @CurrentUser() user: User,
   ) {
     try {
@@ -330,13 +332,7 @@ export class AgentThreadRuntimeController {
   @ApiOperation({ summary: 'Execute a thread UI action' })
   async respondToUiAction(
     @Param('threadId') threadId: string,
-    @Body()
-    body: {
-      action: string;
-      brandId?: string | null;
-      expectedContextVersion?: number;
-      payload?: Record<string, unknown>;
-    },
+    @Body() body: AgentThreadUiActionDto,
     @CurrentUser() user: User,
   ) {
     try {

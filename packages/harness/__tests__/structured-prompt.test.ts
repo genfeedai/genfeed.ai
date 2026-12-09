@@ -170,3 +170,77 @@ describe('renderStructuredPrompt (tagged)', () => {
     expect(rendered.target).toBe('tagged');
   });
 });
+
+describe('scene fact slots', () => {
+  const facts = {
+    constraints: 'Exactly one ball. The ball never passes through the net.',
+    continuity: 'Same court and same players as the start frame.',
+    layout:
+      'Vincent stands on the far side of the net, the opponent on the near side.',
+    scale:
+      'The racket is 68 cm long and reaches the player’s hip when held down.',
+  };
+
+  it('keeps the four scene facts and renders each as its own labelled sentence', () => {
+    const { prompt, usedSlots } = renderStructuredPrompt(
+      { ...facts, subject: 'two padel players' },
+      { target: 'prose' },
+    );
+    expect(usedSlots).toEqual(
+      expect.arrayContaining(['layout', 'scale', 'constraints', 'continuity']),
+    );
+    expect(prompt).toContain('Layout: Vincent stands on the far side');
+    expect(prompt).toContain('Scale: The racket is 68 cm long');
+    expect(prompt).toContain('Constraints: Exactly one ball.');
+    expect(prompt).toContain('Continuity: Same court');
+  });
+
+  it('puts layout and camera lines before the rest when asked to lead with layout', () => {
+    const { prompt, usedSlots } = renderStructuredPrompt(
+      {
+        camera: 'wide, behind the near player',
+        cameraMovement: 'slow push in',
+        lighting: 'floodlights',
+        subject: 'two padel players',
+        layout: facts.layout,
+      },
+      { leadWithLayout: true },
+    );
+    expect(usedSlots.slice(0, 3)).toEqual([
+      'layout',
+      'camera',
+      'cameraMovement',
+    ]);
+    expect(prompt.indexOf('Layout:')).toBeLessThan(prompt.indexOf('Camera:'));
+    expect(prompt.indexOf('Camera movement:')).toBeLessThan(
+      prompt.indexOf('Two padel players'),
+    );
+  });
+
+  it('keeps the usual order when not asked to lead with layout', () => {
+    const { prompt } = renderStructuredPrompt({
+      camera: 'wide',
+      layout: facts.layout,
+      subject: 'two padel players',
+    });
+    expect(prompt.indexOf('Two padel players')).toBeLessThan(
+      prompt.indexOf('Layout:'),
+    );
+  });
+
+  it('does not repeat a fact the lead already states', () => {
+    const { prompt } = renderStructuredPrompt(
+      { layout: facts.layout },
+      { lead: `Rally. ${facts.layout}` },
+    );
+    expect(prompt.match(/far side of the net/g)).toHaveLength(1);
+  });
+
+  it('renders the facts as tags for an LLM step', () => {
+    const { prompt } = renderStructuredPrompt(facts, { target: 'tagged' });
+    expect(prompt).toContain('<layout>');
+    expect(prompt).toContain('<scale>');
+    expect(prompt).toContain('<constraints>');
+    expect(prompt).toContain('<continuity>');
+  });
+});

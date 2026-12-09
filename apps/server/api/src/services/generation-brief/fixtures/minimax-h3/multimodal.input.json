@@ -37,10 +37,6 @@
     {
       "field": "intent.visualDirection",
       "source": "brand"
-    },
-    {
-      "field": "references.last_frame",
-      "source": "user"
     }
   ],
   "references": [
@@ -53,11 +49,6 @@
       "assetId": "asset_logo_789",
       "description": "Brand mark",
       "role": "subject"
-    },
-    {
-      "assetId": "asset_end_456",
-      "description": "Closing frame",
-      "role": "last_frame"
     },
     {
       "assetId": "synthetic_driver",

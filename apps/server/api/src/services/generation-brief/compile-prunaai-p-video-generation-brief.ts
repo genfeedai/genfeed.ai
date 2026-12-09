@@ -1,6 +1,7 @@
 import { recordOmittedGenerationBriefSignal } from '@api/services/generation-brief/compile-image-generation-brief.util';
 import { buildVideoGenerationBriefPrompt } from '@api/services/generation-brief/compile-video-generation-brief.util';
 import { GenerationBriefCompileError } from '@api/services/generation-brief/generation-brief-compile.error';
+import { buildEndFrameUnsupportedMessage } from '@api/services/generation-brief/video-end-frame-support';
 import type {
   GenerationFidelityPolicy,
   VideoGenerationBrief,
@@ -55,6 +56,15 @@ function resolveFirstFrameAssetId(
   let firstFrameAssetId: string | undefined;
 
   for (const reference of brief.references) {
+    if (reference.role === 'last_frame') {
+      throw new GenerationBriefCompileError(
+        buildEndFrameUnsupportedMessage(
+          'PrunaAI P-Video',
+          PRUNAAI_P_VIDEO_MODEL_KEY,
+        ),
+        'invalid_brief',
+      );
+    }
     // Identity references from the agent path have no other input here, so the
     // one image still becomes the first frame.
     if (

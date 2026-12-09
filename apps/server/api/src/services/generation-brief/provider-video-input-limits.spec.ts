@@ -1,0 +1,210 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { compileRemainingVideoGenerationBrief } from '@api/services/generation-brief/compile-remaining-video-generation-brief';
+import {
+  describeReferenceVideoViolation,
+  getProviderVideoInputLimits,
+  requireProviderVideoInputLimits,
+} from '@api/services/generation-brief/provider-video-input-limits';
+import { REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES } from '@api/services/generation-brief/remaining-video-generation-brief-families';
+import { videoGenerationBriefSchema } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { describe, expect, it } from 'vitest';
+
+interface RecordedSchema {
+  _source: string;
+  properties: Record<
+    string,
+    { description?: string; maximum?: number; minimum?: number }
+  >;
+}
+
+function recorded(name: string): RecordedSchema {
+  return JSON.parse(
+    readFileSync(
+      join(__dirname, 'fixtures/provider-schemas', `${name}.input.schema.json`),
+      'utf8',
+    ),
+  ) as RecordedSchema;
+}
+
+const MODELS = [
+  { file: 'kling-v4', modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4 },
+  {
+    file: 'kling-v4-flash',
+    modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+  },
+] as const;
+
+function familyFor(modelKey: string) {
+  const family = REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES.find((entry) =>
+    entry.profiles.some((profile) => profile.modelKey === modelKey),
+  );
+  if (!family) throw new Error(`No family for ${modelKey}`);
+  return family;
+}
+
+function brief(overrides: Record<string, unknown>) {
+  return videoGenerationBriefSchema.parse({
+    constraints: [],
+    fidelityMode: 'guided',
+    intent: { objective: 'the player returns a lob' },
+    mediaKind: 'video',
+    output: { aspectRatio: '9:16', durationSeconds: 5 },
+    version: 1,
+    ...overrides,
+  });
+}
+
+describe.each(MODELS)(
+  'provider input limits for $modelKey',
+  ({ file, modelKey }) => {
+    const schema = recorded(file);
+    const limits = getProviderVideoInputLimits(modelKey);
+
+    it('cites the schema it was recorded from', () => {
+      expect(limits?.source).toBe(schema._source);
+    });
+
+    it('pins the clip length to the recorded schema', () => {
+      expect(limits?.clipSeconds).toEqual({
+        max: schema.properties.duration.maximum,
+        min: schema.properties.duration.minimum,
+      });
+    });
+
+    it('pins reference video length, size and combined length to the recorded schema', () => {
+      const text = schema.properties.reference_videos.description ?? '';
+      const lengths = /(\d+)-(\d+) seconds each/.exec(text);
+      const sides = /(\d+)-(\d+)px per side/.exec(text);
+      const total = /(\d+) seconds in total/.exec(text);
+
+      expect(limits?.referenceVideoSeconds).toEqual({
+        max: Number(lengths?.[2]),
+        min: Number(lengths?.[1]),
+      });
+      expect(limits?.referenceVideoSidePx).toEqual({
+        max: Number(sides?.[2]),
+        min: Number(sides?.[1]),
+      });
+      expect(limits?.referenceVideosTotalSeconds).toBe(
+        total ? Number(total[1]) : undefined,
+      );
+    });
+
+    it('pins the image cap to the recorded schema', () => {
+      const text = schema.properties.reference_images.description ?? '';
+
+      expect(limits?.imagesInTotal).toBe(
+        Number(/Up to (\d+) images/.exec(text)?.[1]),
+      );
+    });
+
+    it('carries the limits into the capability profile', () => {
+      const profile = familyFor(modelKey).profiles.find(
+        (candidate) => candidate.modelKey === modelKey,
+      );
+
+      expect(profile?.duration.maxSeconds).toBe(limits?.clipSeconds.max);
+      expect(profile?.duration.minSeconds).toBe(limits?.clipSeconds.min);
+      expect(profile?.maxVideoReferences).toBe(limits?.referenceVideoCount);
+      expect(profile?.references.max).toBe(limits?.imagesInTotal);
+    });
+
+    it('rejects a clip longer than the provider allows instead of shortening it', () => {
+      const tooLong = (limits?.clipSeconds.max ?? 0) + 1;
+
+      expect(() =>
+        compileRemainingVideoGenerationBrief({
+          brief: brief({
+            output: { aspectRatio: '9:16', durationSeconds: tooLong },
+          }),
+          family: familyFor(modelKey),
+          modelKey,
+        }),
+      ).toThrow(`${tooLong} s was requested`);
+    });
+
+    it('keeps the longest clip the provider allows', () => {
+      const { dispatch } = compileRemainingVideoGenerationBrief({
+        brief: brief({
+          output: {
+            aspectRatio: '9:16',
+            durationSeconds: limits?.clipSeconds.max,
+          },
+        }),
+        family: familyFor(modelKey),
+        modelKey,
+      });
+
+      expect(dispatch.duration).toBe(limits?.clipSeconds.max);
+    });
+
+    it('sends a motion block-out and a turnaround together as reference videos', () => {
+      const { dispatch } = compileRemainingVideoGenerationBrief({
+        brief: brief({
+          references: [
+            { assetId: 'block-out', role: 'reference_video' },
+            { assetId: 'turnaround', role: 'reference_video' },
+          ],
+        }),
+        family: familyFor(modelKey),
+        modelKey,
+      });
+
+      expect(dispatch.reference_videos).toEqual(['block-out', 'turnaround']);
+    });
+
+    it('counts the start frame against the image cap', () => {
+      const cap = limits?.imagesInTotal ?? 0;
+
+      expect(() =>
+        compileRemainingVideoGenerationBrief({
+          brief: brief({
+            references: [
+              { assetId: 'start', role: 'first_frame' },
+              ...Array.from({ length: cap }, (_, index) => ({
+                assetId: `reference-${index}`,
+                role: 'character',
+              })),
+            ],
+          }),
+          family: familyFor(modelKey),
+          modelKey,
+        }),
+      ).toThrow(/at most 10 image references including the start/);
+    });
+  },
+);
+
+describe('describeReferenceVideoViolation', () => {
+  const limits = requireProviderVideoInputLimits(
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+  );
+
+  it('rejects the 540x960 block-out that Kling 4.0 refused with E006', () => {
+    expect(
+      describeReferenceVideoViolation(limits, {
+        height: 960,
+        seconds: 5,
+        width: 540,
+      }),
+    ).toMatch(/at least 700 px.*width 540/);
+  });
+
+  it('accepts a 720x1280 block-out', () => {
+    expect(
+      describeReferenceVideoViolation(limits, {
+        height: 1280,
+        seconds: 5,
+        width: 720,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('passes a video whose size is unknown', () => {
+    expect(
+      describeReferenceVideoViolation(limits, { seconds: 5 }),
+    ).toBeUndefined();
+  });
+});

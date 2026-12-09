@@ -5,6 +5,7 @@ import {
 import { buildRemainingVideoCapabilityProfile } from '@genfeedai/contracts/api-types/contracts/video-generation-capability-profile-remaining.contract';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { getDefaultVideoResolution } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
+import { requireProviderVideoInputLimits } from './provider-video-input-limits';
 import type { RemainingVideoGenerationBriefFamily } from './remaining-video-generation-brief-families';
 
 function klingV4Profile(
@@ -12,11 +13,14 @@ function klingV4Profile(
   modelKey: string,
   nativeFields: string[],
 ): ReturnType<typeof buildRemainingVideoCapabilityProfile> {
+  const limits = requireProviderVideoInputLimits(modelKey);
   return buildRemainingVideoCapabilityProfile({
     defaultResolution: getDefaultVideoResolution(modelKey),
     id,
-    maxReferences: 10,
-    maxVideoReferences: 1,
+    maxReferences: limits.imagesInTotal,
+    maxSeconds: limits.clipSeconds.max,
+    maxVideoReferences: limits.referenceVideoCount,
+    minSeconds: limits.clipSeconds.min,
     modelKey,
     nativeFields,
   });

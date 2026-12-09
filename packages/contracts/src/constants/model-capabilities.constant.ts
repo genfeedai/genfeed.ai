@@ -868,6 +868,8 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       durations: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
       hasAudioToggle: true,
       hasDurationEditing: true,
+      // The provider schema lists `end_image` (requires `start_image`).
+      hasEndFrame: true,
       hasResolutionOptions: true,
       hasSpeech: true,
       isBatchSupported: false,
@@ -875,9 +877,9 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxReferences: 1,
     },
     // Kling 4.0 (https://replicate.com/kwaivgi/kling-v4.0): 3-30 s, 720p or
-    // 1080p, start/middle/end keyframes, up to 10 images in total and a
-    // reference video (we send one; the schema caps only total seconds). No
-    // audio or negative-prompt input.
+    // 1080p, start/middle/end keyframes, up to 10 images in total and
+    // reference videos (3-30 s each; the schema sets no count, Genfeed sends
+    // up to three). No audio or negative-prompt input.
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4]: {
       aspectRatios: ASPECT_RATIOS.KLING_4,
       category: ModelCategory.VIDEO,
@@ -894,12 +896,13 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 10,
-      maxVideoReferences: 1,
+      maxVideoReferences: 3,
     },
     // Kling 4.0 Flash (https://replicate.com/kwaivgi/kling-v4-flash): the
     // faster, cheaper 4.0 at 720p only, 3-20 s. It takes a first frame and up
-    // to 10 images in total and a reference video (we send one), but no end
-    // frame, middle images or resolution.
+    // to 10 images in total and reference videos (3-20 s each, 20 s in
+    // total; Genfeed sends up to three), but no end frame, middle images or
+    // resolution.
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH]: {
       aspectRatios: ASPECT_RATIOS.KLING_4,
       category: ModelCategory.VIDEO,
@@ -913,7 +916,7 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 10,
-      maxVideoReferences: 1,
+      maxVideoReferences: 3,
     },
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_OMNI_VIDEO]: {
       aspectRatios: ASPECT_RATIOS.KLING,

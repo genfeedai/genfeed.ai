@@ -20,6 +20,16 @@ export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
     reason: 'an id issued by Stripe',
   },
   {
+    pattern: /^sessionId$/,
+    reason:
+      'a session key chosen by the client, the CLI, or a payment or analytics provider; it names no row of ours',
+  },
+  {
+    pattern: /^optionIds$/,
+    reason:
+      'keys of the options an agent offered in an input request; they name no row',
+  },
+  {
     pattern: /^(clientRequestId|requestId|parentCorrelationId)$/,
     reason: 'an idempotency or correlation key chosen by the caller',
   },

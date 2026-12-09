@@ -311,6 +311,27 @@ describe('WorkflowMediaProviderPlanService internal media URLs (#6037)', () => {
       .mock.calls[0][0];
     expect(ingredientIds).toEqual(['avatar-1', 'avatar-2']);
   });
+
+  it('rejects a lastFrame edge into a model with no end-frame input before any side effect', async () => {
+    const { f } = withHelper(true);
+
+    await expect(
+      f.service.prepareVideo({
+        context,
+        model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+        node: node('videoGen', {}),
+        params: {
+          brandId: 'brand-1',
+          lastFrame: 'avatar-2',
+          prompt: 'walk',
+          references: ['avatar-1'],
+        },
+      }),
+    ).rejects.toThrow('no end-frame input');
+
+    for (const effect of Object.values(f.sideEffects))
+      expect(effect).not.toHaveBeenCalled();
+  });
 });
 
 describe('WorkflowMediaProviderPlanService', () => {

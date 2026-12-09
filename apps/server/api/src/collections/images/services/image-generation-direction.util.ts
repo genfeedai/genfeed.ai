@@ -16,10 +16,14 @@ export interface ImageDirectionInput {
   action?: string;
   blacklist?: string[];
   camera?: string;
+  constraints?: string;
+  continuity?: string;
   intent?: string;
+  layout?: string;
   lens?: string;
   lighting?: string;
   mood?: string;
+  scale?: string;
   scene?: string;
   style?: string;
   subject?: string;
@@ -61,10 +65,14 @@ export function buildImageDirection(input: ImageDirectionInput): {
     assetType: 'image',
     avoid: input.blacklist,
     camera: input.camera,
+    constraints: input.constraints,
+    continuity: input.continuity,
     intent: input.intent,
+    layout: input.layout,
     lens: input.lens,
     lighting: input.lighting,
     mood: input.mood,
+    scale: input.scale,
     scene: input.scene,
     style: input.style,
     subject: input.subject,
@@ -76,6 +84,10 @@ export function buildImageDirection(input: ImageDirectionInput): {
     labeled('Subject', input.subject),
     labeled('Action', input.action),
     labeled('Setting', input.scene),
+    labeled('Layout', input.layout),
+    labeled('Scale', input.scale),
+    labeled('Constraints', input.constraints),
+    labeled('Continuity', input.continuity),
     labeled('Camera', input.camera, input.lens),
     labeled('Lighting', input.lighting),
     labeled('Style', input.style),

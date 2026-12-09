@@ -305,12 +305,14 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         structuredPrompt: {
           description:
-            'Image, video, music or voice only. Optional canonical structured prompt slots locked over LLM enhancement. Image/video: intent, subject, action, scene, camera, cameraMovement (video), lens, lighting, style, mood, theme, sounds (video), speech (video), avoid. Music: intent, genre, mood, tempo, instruments, structure, vocals, avoid. Voice: intent, delivery, pacing, emphasis, isVerbatim.',
+            'Image, video, music or voice only. Optional canonical structured prompt slots locked over LLM enhancement. Image/video: intent, subject, action, scene, layout (who is where, sides, screen direction), scale (real sizes of the named subjects and props), constraints (invariants such as object counts and contact rules), continuity (what must match the previous clip or the start frame), camera, cameraMovement (video), lens, lighting, style, mood, theme, sounds (video), speech (video), avoid. Music: intent, genre, mood, tempo, instruments, structure, vocals, avoid. Voice: intent, delivery, pacing, emphasis, isVerbatim.',
           properties: {
             action: { type: 'string' },
             avoid: { items: { type: 'string' }, maxItems: 12, type: 'array' },
             camera: { type: 'string' },
             cameraMovement: { type: 'string' },
+            constraints: { type: 'string' },
+            continuity: { type: 'string' },
             delivery: { type: 'string' },
             emphasis: {
               items: { type: 'string' },
@@ -325,10 +327,12 @@ export const OVERLAP_TOOLS: SourceTool[] = [
             },
             intent: { type: 'string' },
             isVerbatim: { type: 'boolean' },
+            layout: { type: 'string' },
             lens: { type: 'string' },
             lighting: { type: 'string' },
             mood: { type: 'string' },
             pacing: { type: 'string' },
+            scale: { type: 'string' },
             scene: { type: 'string' },
             sounds: { items: { type: 'string' }, maxItems: 12, type: 'array' },
             speech: { type: 'string' },

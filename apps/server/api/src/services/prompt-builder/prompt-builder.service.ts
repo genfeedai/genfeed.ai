@@ -207,6 +207,9 @@ export class PromptBuilderService {
       {
         // Video models generate audio unless the request turns it off.
         hasAudio: isVideo && (params.isAudioEnabled ?? true),
+        // Video models weight the start of a prompt: who stands where and how
+        // the camera sits come first.
+        leadWithLayout: isVideo,
         lead: promptText,
         skip: slotsUsedByTemplate(templateContent),
         target: 'prose',

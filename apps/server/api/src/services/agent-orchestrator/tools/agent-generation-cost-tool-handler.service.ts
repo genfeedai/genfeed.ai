@@ -1,5 +1,6 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
+import { resolveVideoQuoteResolution } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import {
@@ -114,7 +115,9 @@ export class AgentGenerationCostToolHandler {
     const resolvedAspectRatio =
       aspectRatio.value ?? (type === 'video' ? '16:9' : '1:1');
     const resolvedResolution =
-      resolution.value ?? (type === 'video' ? '720p' : '1K');
+      type === 'video'
+        ? resolveVideoQuoteResolution(concreteModelKey, resolution.value)
+        : (resolution.value ?? '1K');
     const dimensions = resolveStudioGenerationDimensions(
       resolvedAspectRatio,
       resolvedResolution,
