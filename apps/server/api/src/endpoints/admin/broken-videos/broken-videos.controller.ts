@@ -21,6 +21,7 @@ const MAX_LIMIT = 500;
 const identifier = z.string().trim().min(1).max(200);
 const purgeSchema = z
   .object({
+    afterId: identifier.optional(),
     dryRun: z.boolean().default(true),
     failedOlderThanHours: z.number().int().min(1).max(8760).default(24),
     limit: z.number().int().min(1).max(MAX_LIMIT).default(100),

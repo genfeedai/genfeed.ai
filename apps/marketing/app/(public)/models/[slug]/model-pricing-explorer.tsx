@@ -9,7 +9,23 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { Label } from '@ui/primitives/label';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@ui/primitives/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@ui/primitives/table';
 import { Heading } from '@ui/typography/heading';
 import { useMemo, useState } from 'react';
 
@@ -31,6 +47,12 @@ const SERIES_COLORS = [
   'var(--chart-3, #fbbf24)',
   'var(--chart-4, #a78bfa)',
 ];
+
+const RANGE_OPTIONS = [
+  { label: 'Last 14 days', value: '14' },
+  { label: 'Last 30 days', value: '30' },
+  { label: 'Last 90 days', value: '90' },
+] as const;
 
 function formatUsd(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
@@ -124,8 +146,6 @@ export default function ModelPricingExplorer({
   );
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
 
-  const margin = model.marginMultiplier || 1.5;
-
   const providerRows = useMemo(() => {
     return model.providers.map((offer) => {
       const matched = matchRateForVariant(offer.rates, selectedVariant);
@@ -146,23 +166,34 @@ export default function ModelPricingExplorer({
   }, [model.providers, selectedVariant]);
 
   const activeRows = providerRows.filter((row) => row.offer.isActive);
-  const lowestList = activeRows.reduce<number | null>((min, row) => {
-    if (row.listUsd === null) return min;
-    return min === null ? row.listUsd : Math.min(min, row.listUsd);
-  }, null);
   const lowestEffective = activeRows.reduce<number | null>((min, row) => {
     if (row.effectiveUsd === null) return min;
     return min === null ? row.effectiveUsd : Math.min(min, row.effectiveUsd);
   }, null);
+  const highestEffective = activeRows.reduce<number | null>((max, row) => {
+    if (row.effectiveUsd === null) return max;
+    return max === null ? row.effectiveUsd : Math.max(max, row.effectiveUsd);
+  }, null);
+  const cheapestRow = activeRows.reduce<(typeof activeRows)[number] | null>(
+    (best, row) => {
+      if (row.effectiveUsd === null) return best;
+      if (!best || best.effectiveUsd === null) return row;
+      return row.effectiveUsd < best.effectiveUsd ? row : best;
+    },
+    null,
+  );
+  const spreadSavingsPct =
+    lowestEffective !== null &&
+    highestEffective !== null &&
+    highestEffective > lowestEffective
+      ? Math.round(
+          ((highestEffective - lowestEffective) / highestEffective) * 100,
+        )
+      : 0;
   const primaryUnitShort =
     activeRows[0]?.unitShort ??
     providerRows[0]?.unitShort ??
     (model.pricingType === 'per-second' ? 's' : 'output');
-  const sellUsd = lowestList !== null ? lowestList * margin : null;
-  const sellCredits =
-    sellUsd !== null
-      ? Math.ceil(Number((sellUsd / 0.01).toFixed(6)))
-      : (model.costPerUnit ?? model.cost);
   const promoOffer = model.providers.find((offer) => offer.isPromotionActive);
 
   // Build daily/event series across providers within rangeDays
@@ -212,33 +243,23 @@ export default function ModelPricingExplorer({
     providerRows[0] ??
     null;
 
-  const recentEvents: ModelPriceObservationPoint[] = useMemo(
-    () =>
-      [...model.priceHistory]
-        .sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt))
-        .slice(0, 10),
-    [model.priceHistory],
+  const allValues = chartData.dates.flatMap((day) =>
+    Object.values(day.providers),
   );
+  const maxVal = Math.max(...allValues, highestEffective ?? 0.05) * 1.15;
 
-  // SVG chart coordinates (fixed 220px height)
-  const W = 680;
-  const H = 220;
-  const pad = { b: 28, l: 54, r: 16, t: 16 };
-  const plotW = W - pad.l - pad.r;
-  const plotH = H - pad.t - pad.b;
-
-  const allValues = chartData.dates.flatMap((day) => {
-    const providerVals = Object.values(day.providers);
-    const maxProv = providerVals.length ? Math.max(...providerVals) : 0;
-    return [...providerVals, maxProv * margin];
-  });
-  const maxVal = Math.max(...allValues, sellUsd ?? 0.05) * 1.15;
-
-  const xPos = (index: number) =>
+  const xPct = (index: number) =>
     chartData.dates.length <= 1
-      ? pad.l + plotW / 2
-      : pad.l + (index / (chartData.dates.length - 1)) * plotW;
-  const yPos = (value: number) => pad.t + plotH - (value / maxVal) * plotH;
+      ? 50
+      : (index / (chartData.dates.length - 1)) * 100;
+  const yPct = (value: number) =>
+    Math.max(0, Math.min(100, (1 - value / maxVal) * 100));
+
+  const yTicks = [4, 3, 2, 1, 0].map((step) => ({
+    pct: ((4 - step) / 4) * 100,
+    step,
+    value: (maxVal / 4) * step,
+  }));
 
   const hoveredBucket = hoveredDate
     ? (chartData.dates.find((bucket) => bucket.date === hoveredDate) ?? null)
@@ -246,25 +267,37 @@ export default function ModelPricingExplorer({
 
   return (
     <div className="space-y-8">
-      {/* Controls row (dropdowns only, no pill filters) */}
+      {/* Controls row */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex flex-wrap items-center gap-4">
           {variantOptions.length > 0 ? (
-            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Tier</span>
-              <select
-                aria-label="Select pricing tier"
-                className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground"
-                onChange={(event) => setSelectedVariant(event.target.value)}
+            <div className="inline-flex items-center gap-2.5">
+              <Label
+                className="text-xs font-normal text-muted-foreground"
+                htmlFor="model-pricing-tier"
+              >
+                Tier
+              </Label>
+              <Select
+                onValueChange={setSelectedVariant}
                 value={selectedVariant}
               >
-                {variantOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger
+                  aria-label="Select pricing tier"
+                  className="h-8 w-auto min-w-[96px] gap-2 text-xs"
+                  id="model-pricing-tier"
+                >
+                  <SelectValue placeholder="Tier" />
+                </SelectTrigger>
+                <SelectContent>
+                  {variantOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           ) : null}
           <span className="text-xs text-muted-foreground">
             {activeRows.length} active{' '}
@@ -273,37 +306,37 @@ export default function ModelPricingExplorer({
           </span>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-          <span>Range</span>
-          <select
-            aria-label="Select history range"
-            className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground"
-            onChange={(event) => setRangeDays(Number(event.target.value))}
-            value={rangeDays}
+        <div className="inline-flex items-center gap-2.5">
+          <Label
+            className="text-xs font-normal text-muted-foreground"
+            htmlFor="model-pricing-range"
           >
-            <option value={14}>Last 14 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-          </select>
-        </label>
+            Range
+          </Label>
+          <Select
+            onValueChange={(value) => setRangeDays(Number(value))}
+            value={String(rangeDays)}
+          >
+            <SelectTrigger
+              aria-label="Select history range"
+              className="h-8 w-auto min-w-[132px] gap-2 text-xs"
+              id="model-pricing-range"
+            >
+              <SelectValue placeholder="Range" />
+            </SelectTrigger>
+            <SelectContent>
+              {RANGE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
-      {/* 4 flat summary stat cards (no card headers, no nested cards) */}
+      {/* 4 flat summary stat cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-lg border border-border bg-gray-100 p-4">
-          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
-            Genfeed price
-          </div>
-          <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
-            {sellCredits} cr/{primaryUnitShort}
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            {sellUsd !== null
-              ? `${formatUsd(sellUsd)}/${primaryUnitShort} (${margin}x list)`
-              : `${model.cost} credits base`}
-          </div>
-        </div>
-
         <div className="rounded-lg border border-border bg-gray-100 p-4">
           <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
             Best provider rate
@@ -314,9 +347,29 @@ export default function ModelPricingExplorer({
               : '-'}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
-            {promoOffer
-              ? `${providerLabel(promoOffer.provider)} promo active`
-              : 'Auto-routed to cheapest offer'}
+            {cheapestRow
+              ? `${providerLabel(cheapestRow.offer.provider)}${promoOffer?.id === cheapestRow.offer.id ? ' promo active' : ' · lowest verified'}`
+              : 'Verified provider rate'}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border bg-gray-100 p-4">
+          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+            Provider spread
+          </div>
+          <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
+            {lowestEffective !== null && highestEffective !== null
+              ? spreadSavingsPct > 0
+                ? `${formatUsd(lowestEffective)}–${formatUsd(highestEffective)}`
+                : `${formatUsd(lowestEffective)}/${primaryUnitShort}`
+              : '-'}
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            {spreadSavingsPct > 0 && cheapestRow
+              ? `Save ${spreadSavingsPct}% via ${providerLabel(cheapestRow.offer.provider)}`
+              : new Set(activeRows.map((row) => row.offer.provider)).size > 1
+                ? 'Matched across live providers'
+                : 'Single active provider'}
           </div>
         </div>
 
@@ -360,27 +413,20 @@ export default function ModelPricingExplorer({
             Price variation
           </Heading>
           <span className="text-xs text-muted-foreground">
-            USD per {primaryUnitShort} · Genfeed customer sell price vs provider
-            rates
+            USD per {primaryUnitShort} · Verified provider rates
           </span>
         </div>
 
         <div className="rounded-lg border border-border bg-gray-100 p-4">
-          <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-2">
-              <span
-                className="inline-block h-0.5 w-3 rounded"
-                style={{ backgroundColor: SERIES_COLORS[0] }}
-              />
-              Genfeed customer price ({margin}x)
-            </span>
+          <div className="mb-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
             {chartData.providerKeys.map((provider, index) => (
               <span className="inline-flex items-center gap-2" key={provider}>
                 <span
-                  className="inline-block h-0.5 w-3 rounded"
+                  aria-hidden="true"
+                  className="inline-block size-2 shrink-0 rounded-full"
                   style={{
                     backgroundColor:
-                      SERIES_COLORS[(index + 1) % SERIES_COLORS.length],
+                      SERIES_COLORS[index % SERIES_COLORS.length],
                   }}
                 />
                 {providerLabel(provider)}
@@ -388,192 +434,180 @@ export default function ModelPricingExplorer({
             ))}
           </div>
 
-          <div className="relative h-[220px] w-full">
-            <svg
-              aria-label="Model price variation chart"
-              className="h-[220px] w-full overflow-visible"
-              preserveAspectRatio="none"
-              role="img"
-              viewBox={`0 0 ${W} ${H}`}
-            >
-              {[0, 1, 2, 3, 4].map((step) => {
-                const value = (maxVal / 4) * step;
-                const y = yPos(value);
-                return (
-                  <g key={step}>
-                    <line
-                      stroke="currentColor"
-                      strokeOpacity={0.12}
-                      strokeWidth={1}
-                      x1={pad.l}
-                      x2={W - pad.r}
-                      y1={y}
-                      y2={y}
-                    />
-                    <text
-                      fill="currentColor"
-                      fillOpacity={0.55}
-                      fontSize={10.5}
-                      textAnchor="end"
-                      x={pad.l - 8}
-                      y={y + 3.5}
-                    >
-                      {formatUsd(value)}
-                    </text>
-                  </g>
-                );
-              })}
+          <div
+            aria-label="Model price variation chart"
+            className="relative"
+            role="img"
+          >
+            <div className="flex items-stretch gap-3">
+              {/* Crisp non-scaled Y-axis labels */}
+              <div className="relative h-[184px] w-14 shrink-0">
+                {yTicks.map((tick) => (
+                  <span
+                    className="absolute right-0 -translate-y-1/2 text-2xs tabular-nums text-muted-foreground"
+                    key={tick.step}
+                    style={{ top: `${tick.pct}%` }}
+                  >
+                    {formatUsd(tick.value)}
+                  </span>
+                ))}
+              </div>
 
-              {chartData.dates.map((bucket, index) => (
-                <text
-                  fill="currentColor"
-                  fillOpacity={0.6}
-                  fontSize={10.5}
-                  key={bucket.date}
-                  textAnchor="middle"
-                  x={xPos(index)}
-                  y={H - 8}
+              {/* Plot canvas */}
+              <div className="relative h-[184px] flex-1">
+                {yTicks.map((tick) => (
+                  <div
+                    className="pointer-events-none absolute inset-x-0 border-t border-border"
+                    key={tick.step}
+                    style={{ top: `${tick.pct}%` }}
+                  />
+                ))}
+
+                {/* Connecting lines only when 2+ snapshots exist */}
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                  preserveAspectRatio="none"
+                  viewBox="0 0 100 100"
                 >
-                  {bucket.label}
-                </text>
-              ))}
+                  {chartData.providerKeys.map((provider, providerIndex) => {
+                    const color =
+                      SERIES_COLORS[providerIndex % SERIES_COLORS.length];
+                    const points = chartData.dates
+                      .map((bucket, index) => ({
+                        date: bucket.date,
+                        index,
+                        value: bucket.providers[provider],
+                      }))
+                      .filter(
+                        (
+                          point,
+                        ): point is {
+                          date: string;
+                          index: number;
+                          value: number;
+                        } => point.value !== undefined,
+                      );
 
-              {/* Genfeed customer sell line */}
-              {chartData.dates.length > 0 ? (
-                <>
-                  {chartData.dates.length > 1 ? (
-                    <path
-                      d={chartData.dates
-                        .map((bucket, index) => {
-                          const vals = Object.values(bucket.providers);
-                          const base = vals.length
-                            ? Math.min(...vals)
-                            : (lowestList ?? 0);
-                          return `${index === 0 ? 'M' : 'L'}${xPos(index).toFixed(1)},${yPos(base * margin).toFixed(1)}`;
-                        })
-                        .join(' ')}
-                      fill="none"
-                      stroke={SERIES_COLORS[0]}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2.2}
-                    />
-                  ) : null}
-                  {chartData.dates.map((bucket, index) => {
-                    const vals = Object.values(bucket.providers);
-                    const base = vals.length
-                      ? Math.min(...vals)
-                      : (lowestList ?? 0);
+                    if (points.length <= 1) return null;
+
                     return (
-                      <circle
-                        cx={xPos(index)}
-                        cy={yPos(base * margin)}
-                        fill="var(--background, #0b0c0d)"
-                        key={`sell-${bucket.date}`}
-                        r={3.5}
-                        stroke={SERIES_COLORS[0]}
-                        strokeWidth={2}
-                      />
-                    );
-                  })}
-                </>
-              ) : null}
-
-              {/* Provider lines */}
-              {chartData.providerKeys.map((provider, providerIndex) => {
-                const color =
-                  SERIES_COLORS[(providerIndex + 1) % SERIES_COLORS.length];
-                const points = chartData.dates
-                  .map((bucket, index) => ({
-                    date: bucket.date,
-                    index,
-                    value: bucket.providers[provider],
-                  }))
-                  .filter(
-                    (
-                      point,
-                    ): point is {
-                      date: string;
-                      index: number;
-                      value: number;
-                    } => point.value !== undefined,
-                  );
-
-                return (
-                  <g key={provider}>
-                    {points.length > 1 ? (
                       <path
                         d={points
                           .map(
                             (point, i) =>
-                              `${i === 0 ? 'M' : 'L'}${xPos(point.index).toFixed(1)},${yPos(point.value).toFixed(1)}`,
+                              `${i === 0 ? 'M' : 'L'}${xPct(point.index).toFixed(2)},${yPct(point.value).toFixed(2)}`,
                           )
                           .join(' ')}
                         fill="none"
+                        key={provider}
                         stroke={color}
-                        strokeDasharray={providerIndex > 0 ? '5 3' : undefined}
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         strokeWidth={2}
+                        vectorEffect="non-scaling-stroke"
                       />
-                    ) : null}
-                    {points.map((point) => (
-                      <circle
-                        cx={xPos(point.index)}
-                        cy={yPos(point.value)}
-                        fill="var(--background, #0b0c0d)"
-                        key={`${provider}-${point.date}`}
-                        r={3.5}
-                        stroke={color}
-                        strokeWidth={2}
+                    );
+                  })}
+                </svg>
+
+                {/* Hover vertical hairline */}
+                {hoveredBucket ? (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 border-l border-border-strong"
+                    style={{
+                      left: `${xPct(chartData.dates.indexOf(hoveredBucket))}%`,
+                    }}
+                  />
+                ) : null}
+
+                {/* True circular dots (never aspect-ratio stretched) */}
+                {chartData.providerKeys.map((provider, providerIndex) => {
+                  const color =
+                    SERIES_COLORS[providerIndex % SERIES_COLORS.length];
+                  return chartData.dates.map((bucket, index) => {
+                    const value = bucket.providers[provider];
+                    if (value === undefined) return null;
+                    const isHovered = hoveredDate === bucket.date;
+                    return (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background transition-transform ${
+                          isHovered ? 'scale-125' : ''
+                        }`}
+                        data-chart-dot={provider}
+                        key={`${provider}-${bucket.date}`}
+                        style={{
+                          backgroundColor: color,
+                          left: `${xPct(index)}%`,
+                          top: `${yPct(value)}%`,
+                        }}
+                      />
+                    );
+                  });
+                })}
+
+                {/* Accessible hover/focus columns */}
+                {chartData.dates.length > 0 ? (
+                  <div className="absolute inset-0 flex">
+                    {chartData.dates.map((bucket) => (
+                      <Button
+                        aria-label={`${bucket.label} pricing snapshot`}
+                        className="h-full flex-1 cursor-crosshair"
+                        key={`hit-${bucket.date}`}
+                        onBlur={() => setHoveredDate(null)}
+                        onFocus={() => setHoveredDate(bucket.date)}
+                        onMouseEnter={() => setHoveredDate(bucket.date)}
+                        onMouseLeave={() => setHoveredDate(null)}
+                        type="button"
+                        variant={ButtonVariant.UNSTYLED}
                       />
                     ))}
-                  </g>
-                );
-              })}
-            </svg>
+                  </div>
+                ) : null}
 
-            {chartData.dates.length > 0 ? (
-              <div className="absolute inset-0 flex pl-[8%] pr-[2.5%]">
-                {chartData.dates.map((bucket) => (
-                  <Button
-                    ariaLabel={`${bucket.label} pricing snapshot`}
-                    className="h-full flex-1 cursor-crosshair bg-transparent focus:outline-none"
-                    key={`hit-${bucket.date}`}
-                    onBlur={() => setHoveredDate(null)}
-                    onFocus={() => setHoveredDate(bucket.date)}
-                    onMouseEnter={() => setHoveredDate(bucket.date)}
-                    onMouseLeave={() => setHoveredDate(null)}
-                    type="button"
-                    variant={ButtonVariant.UNSTYLED}
-                    withWrapper={false}
-                  />
-                ))}
-              </div>
-            ) : null}
-
-            {hoveredBucket ? (
-              <output className="pointer-events-none absolute right-3 top-2 block rounded-md border border-border bg-background/90 px-3 py-2 text-xs shadow-sm">
-                <div className="font-semibold text-foreground">
-                  {hoveredBucket.label}
-                  {hoveredBucket.isPromo ? ' · Promo' : ''}
-                </div>
-                {Object.entries(hoveredBucket.providers).map(
-                  ([provider, value]) => (
-                    <div
-                      className="mt-0.5 flex justify-between gap-4 tabular-nums"
-                      key={provider}
-                    >
-                      <span className="text-muted-foreground">
-                        {providerLabel(provider)}
-                      </span>
-                      <span className="font-medium text-foreground">
-                        {formatUsd(value)}/{primaryUnitShort}
-                      </span>
+                {hoveredBucket ? (
+                  <output className="pointer-events-none absolute right-2 top-2 block rounded-md border border-border bg-background/90 px-3 py-2 text-xs shadow-sm">
+                    <div className="font-semibold text-foreground">
+                      {hoveredBucket.label}
+                      {hoveredBucket.isPromo ? ' · Promo' : ''}
                     </div>
-                  ),
-                )}
-              </output>
+                    {Object.entries(hoveredBucket.providers).map(
+                      ([provider, value]) => (
+                        <div
+                          className="mt-0.5 flex justify-between gap-4 tabular-nums"
+                          key={provider}
+                        >
+                          <span className="text-muted-foreground">
+                            {providerLabel(provider)}
+                          </span>
+                          <span className="font-medium text-foreground">
+                            {formatUsd(value)}/{primaryUnitShort}
+                          </span>
+                        </div>
+                      ),
+                    )}
+                  </output>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Crisp non-scaled X-axis labels */}
+            {chartData.dates.length > 0 ? (
+              <div className="relative mt-3 h-4 pl-[68px]">
+                <div className="relative h-full w-full">
+                  {chartData.dates.map((bucket, index) => (
+                    <span
+                      className="absolute -translate-x-1/2 whitespace-nowrap text-2xs tabular-nums text-muted-foreground"
+                      key={bucket.date}
+                      style={{ left: `${xPct(index)}%` }}
+                    >
+                      {bucket.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
             ) : null}
           </div>
         </div>
@@ -590,50 +624,52 @@ export default function ModelPricingExplorer({
           </span>
         </div>
 
-        <SegmentedControl
-          ariaLabel="Provider"
-          onValueChange={setSelectedProviderId}
-          options={providerRows.map(({ offer }) => ({
-            label: providerLabel(offer.provider),
-            value: offer.id,
-          }))}
-          value={selectedRow?.offer.id}
-        />
+        {providerRows.length > 1 ? (
+          <SegmentedControl
+            ariaLabel="Provider"
+            onValueChange={setSelectedProviderId}
+            options={providerRows.map(({ offer }) => ({
+              label: providerLabel(offer.provider),
+              value: offer.id,
+            }))}
+            value={selectedRow?.offer.id}
+          />
+        ) : null}
 
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-                <th className="px-4 py-3">Provider</th>
-                <th className="px-4 py-3">Endpoint</th>
-                <th className="px-4 py-3">List price</th>
-                <th className="px-4 py-3">Effective</th>
-                <th className="px-4 py-3">Routing</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div className="overflow-hidden rounded-lg border border-border">
+          <Table size="md">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Provider</TableHead>
+                <TableHead>Endpoint</TableHead>
+                <TableHead>List price</TableHead>
+                <TableHead>Effective</TableHead>
+                <TableHead>Routing</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {providerRows.map(
                 ({ effectiveUsd, listUsd, offer, unitShort }) => {
                   const isSelected = selectedRow?.offer.id === offer.id;
                   return (
-                    <tr
-                      className={`border-b border-border last:border-b-0 ${
-                        isSelected ? 'bg-gray-100' : ''
-                      }`}
+                    <TableRow
+                      data-state={isSelected ? 'selected' : undefined}
                       key={offer.id}
                     >
-                      <td className="px-4 py-3 font-medium text-foreground">
-                        {providerLabel(offer.provider)}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {offer.endpoint}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums text-foreground">
+                      <TableCell>
+                        <span className="font-medium">
+                          {providerLabel(offer.provider)}
+                        </span>
+                      </TableCell>
+                      <TableCell tone="muted">
+                        <span className="font-mono">{offer.endpoint}</span>
+                      </TableCell>
+                      <TableCell className="tabular-nums" tone="muted">
                         {listUsd !== null
                           ? `${formatUsd(listUsd)}/${unitShort}`
                           : '-'}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums text-foreground">
+                      </TableCell>
+                      <TableCell className="tabular-nums">
                         {effectiveUsd !== null
                           ? `${formatUsd(effectiveUsd)}/${unitShort}`
                           : '-'}
@@ -642,8 +678,8 @@ export default function ModelPricingExplorer({
                             -{Math.round(offer.promoDiscountPct)}% promo
                           </Badge>
                         ) : null}
-                      </td>
-                      <td className="px-4 py-3">
+                      </TableCell>
+                      <TableCell>
                         {offer.isActive ? (
                           <Badge
                             variant={offer.isCheapest ? 'default' : 'secondary'}
@@ -655,13 +691,13 @@ export default function ModelPricingExplorer({
                         ) : (
                           <Badge variant="outline">Inactive</Badge>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 },
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
 
         {selectedRow ? (
@@ -671,84 +707,96 @@ export default function ModelPricingExplorer({
           />
         ) : null}
       </section>
-
-      {/* Price & Promotion Change Log */}
-      {recentEvents.length > 0 ? (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <Heading as="h2" size="md">
-              Detected price &amp; promotion history
-            </Heading>
-            <span className="text-xs text-muted-foreground">
-              Recorded from scheduled provider contract syncs
-            </span>
-          </div>
-
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-2xs font-semibold uppercase tracking-label text-muted-foreground">
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Provider</th>
-                  <th className="px-4 py-3">Event</th>
-                  <th className="px-4 py-3">Observed range</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentEvents.map((event) => {
-                  const unitShort =
-                    UNIT_SHORT[event.billingUnit ?? ''] ??
-                    event.billingUnit ??
-                    primaryUnitShort;
-                  const rangeStr =
-                    event.minUnitPriceUsd !== null &&
-                    event.maxUnitPriceUsd !== null
-                      ? Math.abs(
-                          event.maxUnitPriceUsd - event.minUnitPriceUsd,
-                        ) < 1e-6
-                        ? `${formatUsd(event.minUnitPriceUsd)}/${unitShort}`
-                        : `${formatUsd(event.minUnitPriceUsd)}–${formatUsd(event.maxUnitPriceUsd)}/${unitShort}`
-                      : '-';
-                  return (
-                    <tr
-                      className="border-b border-border last:border-b-0"
-                      key={event.id}
-                    >
-                      <td className="px-4 py-3 tabular-nums text-muted-foreground">
-                        {formatDateShort(event.observedAt)}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-foreground">
-                        {providerLabel(event.provider)}
-                      </td>
-                      <td className="px-4 py-3 text-foreground">
-                        {event.eventType === 'PROMO_DETECTED'
-                          ? `Promotion detected${event.promoDiscountPct ? ` (-${Math.round(event.promoDiscountPct)}%)` : ''}`
-                          : event.eventType === 'PRICE_CHANGED'
-                            ? 'Provider rate updated'
-                            : event.eventType === 'SEEDED'
-                              ? 'Added to Genfeed catalog'
-                              : 'Contract & rate verified'}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums text-foreground">
-                        {rangeStr}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          variant={event.isPromotion ? 'default' : 'secondary'}
-                        >
-                          {event.isPromotion ? 'Promo' : 'Verified'}
-                        </Badge>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
     </div>
+  );
+}
+
+export function ModelPriceHistorySection({ model }: ModelPricingExplorerProps) {
+  const primaryUnitShort =
+    UNIT_SHORT[model.providers[0]?.billingUnit ?? ''] ??
+    (model.pricingType === 'per-second' ? 's' : 'output');
+
+  const recentEvents: ModelPriceObservationPoint[] = useMemo(
+    () =>
+      [...model.priceHistory]
+        .sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt))
+        .slice(0, 20),
+    [model.priceHistory],
+  );
+
+  if (recentEvents.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <Heading as="h2" size="md">
+          Detected price &amp; promotion history
+        </Heading>
+        <span className="text-xs text-muted-foreground">
+          Recorded from scheduled provider contract syncs
+        </span>
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-border">
+        <Table size="md">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Provider</TableHead>
+              <TableHead>Event</TableHead>
+              <TableHead>Observed range</TableHead>
+              <TableHead>Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {recentEvents.map((event) => {
+              const unitShort =
+                UNIT_SHORT[event.billingUnit ?? ''] ??
+                event.billingUnit ??
+                primaryUnitShort;
+              const rangeStr =
+                event.minUnitPriceUsd !== null && event.maxUnitPriceUsd !== null
+                  ? Math.abs(event.maxUnitPriceUsd - event.minUnitPriceUsd) <
+                    1e-6
+                    ? `${formatUsd(event.minUnitPriceUsd)}/${unitShort}`
+                    : `${formatUsd(event.minUnitPriceUsd)}–${formatUsd(event.maxUnitPriceUsd)}/${unitShort}`
+                  : '-';
+              return (
+                <TableRow key={event.id}>
+                  <TableCell className="tabular-nums" tone="muted">
+                    {formatDateShort(event.observedAt)}
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-medium">
+                      {providerLabel(event.provider)}
+                    </span>
+                  </TableCell>
+                  <TableCell tone="muted">
+                    {event.eventType === 'PROMO_DETECTED'
+                      ? `Promotion detected${event.promoDiscountPct ? ` (-${Math.round(event.promoDiscountPct)}%)` : ''}`
+                      : event.eventType === 'PRICE_CHANGED'
+                        ? 'Provider rate updated'
+                        : event.eventType === 'SEEDED'
+                          ? 'Added to Genfeed catalog'
+                          : 'Contract & rate verified'}
+                  </TableCell>
+                  <TableCell className="tabular-nums">{rangeStr}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={event.isPromotion ? 'default' : 'secondary'}
+                    >
+                      {event.isPromotion ? 'Promo' : 'Verified'}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </section>
   );
 }
 

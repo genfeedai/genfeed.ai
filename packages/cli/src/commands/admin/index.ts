@@ -7,6 +7,7 @@ import { createOperatorKeyCommand, createPartnerKeyCommand } from '@/commands/ad
 import { createBrandOsApproveCommand } from '@/commands/admin/brand-os';
 import { createBrandScanCommand } from '@/commands/admin/brand-scan';
 import { createMarketplaceCommand } from '@/commands/admin/marketplace';
+import { createModelsCommand, createProvidersCommand } from '@/commands/admin/models';
 import {
   createOnboardingDraftsCommand,
   createOnboardingFunnelCommand,
@@ -24,7 +25,6 @@ import {
   filterPricingRows,
   findMissingDiscordChannels,
   findMissingExternalPacks,
-  findModelRow,
   findPendingVersion,
   findPricingFixTargets,
   fixModelPricing,
@@ -43,7 +43,6 @@ import {
   readPublishPipeline,
   readSystemBrand,
   readTrainingsReport,
-  retireModel,
   seedArticles,
   seedTemplates,
   seedWorkflows,
@@ -264,33 +263,6 @@ async function runPricingApprove(
   const target = row?.id ?? modelId;
   await approvePricingRates(target, pendingVersion);
   print(formatSuccess(`Approved pending rates for ${row?.key ?? modelId}`));
-}
-
-async function runModelRetire(modelId: string, options: { yes?: boolean }): Promise<void> {
-  const report = await readPricingReport();
-  const row = findModelRow(report, modelId);
-  if (!row) {
-    throw new GenfeedError(
-      `No model ${modelId}`,
-      'Pass the model id or key listed by `genfeed admin pricing report`'
-    );
-  }
-  if (row.lifecycle === 'RETIRED') {
-    print(formatSuccess(`${row.key} is already retired`));
-    return;
-  }
-
-  print(formatHeader(`Retire ${row.key}\n`));
-  print(`  ${chalk.dim(`${row.provider}, ${row.lifecycle} -> RETIRED`)}`);
-  print(chalk.dim('  The row stays, has no successor and is never deleted.'));
-
-  if (!options.yes) {
-    print(chalk.dim('\nDry run. Re-run with --yes to retire this model.'));
-    return;
-  }
-
-  await retireModel(row.id);
-  print(formatSuccess(`Retired ${row.key}`));
 }
 
 async function runPricingFix(models: string[], options: { yes?: boolean }): Promise<void> {
@@ -718,22 +690,6 @@ function createPricingCommand(): Command {
           }
         })
     );
-}
-
-function createModelsCommand(): Command {
-  return new Command('models').description('Change a model’s lifecycle').addCommand(
-    new Command('retire')
-      .description('Retire a model its provider removed (dry run unless --yes)')
-      .argument('<model>', 'Model id or key')
-      .option('--yes', 'Retire instead of previewing')
-      .action(async (modelId: string, options: { yes?: boolean }) => {
-        try {
-          await runModelRetire(modelId, options);
-        } catch (error) {
-          handleError(error);
-        }
-      })
-  );
 }
 
 function createSeedCommand(): Command {
@@ -1251,6 +1207,7 @@ export const adminCommand = new Command('admin')
   )
   .addCommand(createPricingCommand())
   .addCommand(createModelsCommand())
+  .addCommand(createProvidersCommand())
   .addCommand(createSeedCommand())
   .addCommand(createBrandCommand())
   .addCommand(createCreditsCommand())

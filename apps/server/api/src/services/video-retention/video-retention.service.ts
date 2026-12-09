@@ -3,6 +3,7 @@ import { FilesClientService } from '@api/services/files-microservice/client/file
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { hasOrganizationBilling } from '@genfeedai/config';
 import {
+  categoryToPlural,
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
@@ -25,7 +26,6 @@ const MAX_DELETES_PER_RUN = 5_000;
 const MAX_ATTEMPTS_PER_RUN = MAX_DELETES_PER_RUN * 2;
 /** In a row within one organization: the files service is most likely down. */
 const MAX_CONSECUTIVE_FAILURES = 25;
-const VIDEO_KEY_PREFIX = 'ingredients/videos/';
 
 export const VIDEO_CATEGORIES = [
   IngredientCategory.VIDEO,
@@ -61,7 +61,11 @@ export type VideoRetentionTotals = {
 
 type ExpireOutcome = 'deleted' | 'failed' | 'skipped';
 
-type VideoRow = { id: string; s3Key: string | null };
+export type VideoRow = {
+  category: string;
+  id: string;
+  s3Key: string | null;
+};
 
 /**
  * Deletes the stored file of generated videos that were never posted once they
@@ -234,7 +238,7 @@ export class VideoRetentionService {
     while (!this.isRunFull(totals)) {
       const rows: VideoRow[] = await this.prisma.ingredient.findMany({
         orderBy: { id: 'asc' },
-        select: { id: true, s3Key: true },
+        select: { category: true, id: true, s3Key: true },
         take: BATCH_SIZE,
         where: scopedWhere(organizationId, {
           ...this.expiredWhere(cutoff),
@@ -339,13 +343,14 @@ export class VideoRetentionService {
   }
 
   /**
-   * The object this video owns: its saved key when that is a video key, else
-   * the canonical key derived from its id (legacy rows lost the key).
+   * The object this video owns: its saved key when that sits under its own
+   * category folder (`ingredients/videos/` for a video, `ingredients/video_edits/`
+   * for an uploaded edit), else the canonical key derived from its id (legacy
+   * rows lost the key).
    */
   static storageKey(row: VideoRow): string {
+    const prefix = `ingredients/${categoryToPlural(row.category)}/`;
     const saved = row.s3Key?.trim();
-    return saved?.startsWith(VIDEO_KEY_PREFIX)
-      ? saved
-      : `${VIDEO_KEY_PREFIX}${row.id}`;
+    return saved?.startsWith(prefix) ? saved : `${prefix}${row.id}`;
   }
 }

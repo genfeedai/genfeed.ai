@@ -1,4 +1,5 @@
 import { ProviderPriceSyncService } from '@api/endpoints/admin/model-pricing/provider-price-sync.service';
+import { ModelCategory } from '@genfeedai/contracts';
 import type { JobsOptions, Queue } from 'bullmq';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -48,5 +49,24 @@ describe('ProviderPriceSyncService', () => {
         provider: 'replicate',
       },
     ]);
+  });
+
+  it('queues Fetch now for one endpoint with a job id the endpoint cannot break', async () => {
+    const { add, queue } = echoingQueue();
+    const service = new ProviderPriceSyncService(queue);
+    const data = {
+      category: ModelCategory.VIDEO,
+      endpoint: 'acme/brand-new-video',
+      provider: 'replicate' as const,
+    };
+
+    const queued = await service.enqueueModelFetch(data);
+
+    expect(queued.jobId).toMatch(
+      /^manual-provider-model-fetch-replicate-acme_brand-new-video-\d+$/,
+    );
+    const [name, jobData] = add.mock.calls[0] ?? [];
+    expect(name).toBe('provider-model-fetch');
+    expect(jobData).toEqual(data);
   });
 });

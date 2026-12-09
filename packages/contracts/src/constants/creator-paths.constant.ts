@@ -49,6 +49,11 @@ export function creatorPostsPath(handle: string): string {
   return `${creatorProfilePath(handle)}/posts`;
 }
 
+/** The public analytics page: the creator's reach, by platform. */
+export function creatorAnalyticsPath(handle: string): string {
+  return `${creatorProfilePath(handle)}/analytics`;
+}
+
 export function creatorPostPath(handle: string, postId: string): string {
   return `${creatorProfilePath(handle)}/posts/${encodeURIComponent(postId)}`;
 }

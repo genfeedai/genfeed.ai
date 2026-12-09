@@ -703,6 +703,18 @@ describe('IngredientsController — Library axes', () => {
       expect(findBranchWith(aggregate, 'status')).toBeUndefined();
     });
 
+    it('hides items whose files the 30-day trash purge deleted', async () => {
+      await controller.findAll(
+        mockRequest,
+        { isDeleted: true } as IngredientsQueryDto,
+        mockUser,
+      );
+
+      const [aggregate] = ingredientsService.findAll.mock.calls[0];
+      const where = (aggregate as { where: Record<string, unknown> }).where;
+      expect(where.storagePurgedAt).toBeNull();
+    });
+
     it('keeps an explicit status filter on the Trash place', async () => {
       await controller.findAll(
         mockRequest,

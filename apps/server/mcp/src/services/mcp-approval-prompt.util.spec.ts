@@ -324,7 +324,7 @@ describe('batch approval prompt', () => {
   function batchOf(count: number, total = count) {
     return {
       invalid: [],
-      isApprovableHere: total <= 3,
+      isApprovableHere: total <= 50,
       posts: Array.from({ length: count }, (_, index) => ({
         accountHandle: 'brand',
         accountLabel: 'Brand account',
@@ -374,7 +374,20 @@ describe('batch approval prompt', () => {
     );
   });
 
-  it('offers no approval in the chat for a batch past three posts', () => {
+  it('reads a larger batch one line per post, so every post is named before one Accept', () => {
+    const message = approvalPromptMessage(
+      { batch: batchOf(30), toolName: 'create_scheduled_release' },
+      {},
+    );
+
+    expect(message).toContain('Schedule 30 posts?');
+    expect(message).toContain('the approval card shows each post in full');
+    for (let n = 1; n <= 30; n += 1) {
+      expect(message).toContain(`\n${n}. instagram on Brand account, `);
+    }
+  });
+
+  it('offers no approval when only some of the posts were previewed', () => {
     expect(
       approvalPromptMessage(
         { batch: batchOf(3, 42), toolName: 'create_scheduled_release' },

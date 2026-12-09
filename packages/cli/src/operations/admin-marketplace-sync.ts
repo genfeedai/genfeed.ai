@@ -238,6 +238,8 @@ export function buildWorkflowListing(workflow: WorkflowCatalogWorkflow): Listing
       category: workflow.category,
       edges: workflow.edges ?? [],
       inputVariables: inputs,
+      // The app installs the pinned catalog definition by this key.
+      key: workflow.key,
       name: workflow.label,
       nodes: workflow.nodes,
     }),

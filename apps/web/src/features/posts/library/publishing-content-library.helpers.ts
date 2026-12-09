@@ -17,21 +17,16 @@ import type { Article } from '@models/content/article.model';
 import type { Newsletter } from '@models/content/newsletter.model';
 import type {
   PublishingContentAccount,
-  PublishingContentBoardColumn,
   PublishingContentFormat,
   PublishingContentMedia,
 } from '@/features/posts/props/publishing-content-entry.props';
 
 const SEPARATORS_PATTERN = /[_-]/g;
 
-export const PUBLISHING_CONTENT_TYPES = [
-  'post',
-  'article',
-  'newsletter',
-] as const;
+const PUBLISHING_CONTENT_TYPES = ['post', 'article', 'newsletter'] as const;
 
 type PublishingContentType = (typeof PUBLISHING_CONTENT_TYPES)[number];
-export type PublishingContentTypeFilter = PublishingContentType | 'all';
+type PublishingContentTypeFilter = PublishingContentType | 'all';
 
 export interface PublishingContentLibraryItem {
   accounts?: PublishingContentAccount[];
@@ -57,7 +52,8 @@ export interface PublishingContentLibraryFilters {
   channel: string;
   search: string;
   status: string | string[];
-  type: PublishingContentTypeFilter;
+  /** The calendar narrows by it from the URL; the Posts list has no Type filter. */
+  type?: PublishingContentTypeFilter;
 }
 
 export function publishingContentTitle(value?: string): string {
@@ -465,7 +461,7 @@ export function filterPublishingContentLibraryItems(
   const normalizedSearch = filters.search.trim().toLowerCase();
 
   return items.filter((item) => {
-    if (filters.type !== 'all' && item.type !== filters.type) {
+    if (filters.type && filters.type !== 'all' && item.type !== filters.type) {
       return false;
     }
 
@@ -557,51 +553,4 @@ export function sortPublishingContentLibraryItems(
     }
     return (leftTime - rightTime) * direction;
   });
-}
-
-/** Board columns that always show, so an empty one still reads as a lane. */
-const BOARD_LANES = ['draft', 'scheduled', 'publishing', 'published', 'failed'];
-/** Where every known status sits, left to right, from first draft to outcome. */
-const BOARD_ORDER = [
-  'draft',
-  'pending',
-  'review',
-  'paused',
-  'scheduled',
-  'processing',
-  'publishing',
-  'published',
-  'partially-published',
-  'private',
-  'unlisted',
-  'failed',
-  'cancelled',
-];
-
-function boardRank(status: string): number {
-  const index = BOARD_ORDER.indexOf(status.replace(SEPARATORS_PATTERN, '-'));
-  return index === -1 ? BOARD_ORDER.length : index;
-}
-
-/**
- * The Posts board's columns, in lifecycle order. The five main lanes always
- * show; any other status gets a column only when a post has it. With a status
- * filter on, only the statuses that still have posts show.
- */
-export function createPublishingBoardColumns(
-  items: PublishingContentLibraryItem[],
-  isStatusFiltered: boolean,
-): PublishingContentBoardColumn[] {
-  const present = new Set(items.map((item) => item.status));
-  const statuses = isStatusFiltered
-    ? [...present]
-    : [...new Set([...BOARD_LANES, ...present])];
-
-  return statuses
-    .sort((left, right) => boardRank(left) - boardRank(right))
-    .map((status) => ({
-      items: items.filter((item) => item.status === status),
-      label: formatPublishingContentStatus(status),
-      status,
-    }));
 }

@@ -190,6 +190,11 @@
   color: hsl(var(--primary-foreground));
 }
 
+.gen-calendar-event-badge--cancelled {
+  background-color: var(--accent-orange);
+  color: hsl(var(--background));
+}
+
 .gen-calendar-event-badge--muted {
   background-color: hsl(var(--muted));
   color: hsl(var(--muted-foreground));

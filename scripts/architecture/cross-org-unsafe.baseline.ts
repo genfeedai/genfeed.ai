@@ -24,7 +24,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // Superadmin failure resolution; the write itself is scoped to the execution row's own tenant.
     {
       file: 'apps/server/api/src/collections/workflow-executions/controllers/workflow-executions.controller.ts',
-      line: 313,
+      line: 324,
     },
     // Platform-owned system workflow ids are read under the system principal.
     {
@@ -142,13 +142,13 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin-only cross-organization workflow failure feed.
     {
       file: 'apps/server/api/src/collections/workflow-executions/controllers/workflow-executions.controller.ts',
-      line: 223,
+      line: 234,
     },
     // #6120: marketplace lists public workflow templates published by every
     // organization.
     {
       file: 'apps/server/api/src/collections/workflows/controllers/workflow-marketplace.controller.ts',
-      line: 133,
+      line: 176,
     },
     // #6120: runAsSuperAdmin, the single generic-CRUD seam where a verified
     // superadmin reads, edits or removes another organization's row or a
@@ -176,20 +176,21 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     },
     // #6120: superadmin model lifecycle transition on the platform registry.
     // #6593: pricing projection extraction moves the existing three hatches;
-    // authorization and cross-tenant behavior are unchanged.
+    // authorization and cross-tenant behavior are unchanged. #12645 moves them
+    // again (operator-override recording and schema inlining above them).
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 595,
+      line: 605,
     },
     // #6120: superadmin registry approve.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 721,
+      line: 731,
     },
     // #6120: superadmin registry reject.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 819,
+      line: 841,
     },
     // #6120: skill rows addressed by an already-authorized id or owner;
     // personal and system skills have no organization and grants cross

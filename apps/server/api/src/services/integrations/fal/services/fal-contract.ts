@@ -26,9 +26,12 @@ export interface FalEndpointSchemas {
 }
 
 export interface FalImageAdapterInput {
+  aspectRatio?: string;
   height: number;
   prompt: string;
+  quality?: string;
   referenceImageUrls: string[];
+  resolution?: string;
   seed?: number;
   width: number;
 }
@@ -319,6 +322,21 @@ function coerceReviewedValue(
   return value;
 }
 
+/** The requested value, or its case-insensitive match, if the schema takes it. */
+function matchSchemaChoice(
+  requested: string,
+  schema: FalJsonSchema,
+): string | undefined {
+  const choices = (schema.enum ?? []).filter(
+    (value): value is string => typeof value === 'string',
+  );
+  if (choices.length === 0)
+    return matchesSchema(requested, schema) ? requested : undefined;
+  return choices.find(
+    (choice) => choice.toLowerCase() === requested.toLowerCase(),
+  );
+}
+
 export function adaptFalImageRequest(
   family: FalSchemaFamily,
   schema: FalJsonSchema,
@@ -337,6 +355,19 @@ export function adaptFalImageRequest(
   const input: Record<string, unknown> = { prompt: request.prompt };
   if (acceptsObject(schema.properties?.image_size)) {
     input.image_size = { height: request.height, width: request.width };
+  }
+  // Choice fields go only where the reviewed schema declares them and offers
+  // the requested value; otherwise fal's own default applies. The output count
+  // stays fal's default of one: outputs are generated one request at a time.
+  for (const [field, requested] of [
+    ['aspect_ratio', request.aspectRatio],
+    ['resolution', request.resolution],
+    ['quality', request.quality],
+  ] as const) {
+    const property = schema.properties?.[field];
+    if (requested === undefined || !property) continue;
+    const choice = matchSchemaChoice(requested, property);
+    if (choice !== undefined) input[field] = choice;
   }
   if (request.seed !== undefined && schema.properties?.seed) {
     input.seed = request.seed;

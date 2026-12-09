@@ -641,6 +641,10 @@ export class ClientService {
     return this.workflows.inspectWorkflow(workflowId);
   }
 
+  inspectWorkflowTemplate(templateKey: string): Promise<WorkflowTemplate> {
+    return this.workflows.inspectWorkflowTemplate(templateKey);
+  }
+
   duplicateWorkflow(workflowId: string): Promise<WorkflowResponse> {
     return this.workflows.duplicateWorkflow(workflowId);
   }
@@ -666,8 +670,8 @@ export class ClientService {
     return this.workflows.getWorkflowRun(runId);
   }
 
-  listWorkflowTemplates(): Promise<WorkflowTemplate[]> {
-    return this.workflows.listWorkflowTemplates();
+  listWorkflowTemplates(query?: string): Promise<WorkflowTemplate[]> {
+    return this.workflows.listWorkflowTemplates(query);
   }
 
   listSystemWorkflowCatalog(

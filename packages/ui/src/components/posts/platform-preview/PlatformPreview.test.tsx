@@ -898,3 +898,62 @@ describe('PlatformPreview author', () => {
     expect(screen.getByText('Acme')).toBeInTheDocument();
   });
 });
+
+describe('a published post preview', () => {
+  const ENGAGEMENT_ICONS =
+    'svg.lucide-heart, svg.lucide-thumbs-up, svg.lucide-message-circle, svg.lucide-bookmark, svg.lucide-refresh-cw, svg.lucide-send';
+
+  it.each([
+    CredentialPlatform.TWITTER,
+    CredentialPlatform.THREADS,
+    CredentialPlatform.INSTAGRAM,
+    CredentialPlatform.LINKEDIN,
+    CredentialPlatform.FACEBOOK,
+    CredentialPlatform.REDDIT,
+  ])(
+    'draws the %s engagement icons on a draft and not once published',
+    (platform) => {
+      const target = {
+        author: { name: 'Genfeed' },
+        caption: 'Launch day',
+        platform,
+      };
+      const draft = render(<PlatformPreview target={target} />);
+      expect(draft.container.querySelector(ENGAGEMENT_ICONS)).not.toBeNull();
+      draft.unmount();
+
+      const published = render(<PlatformPreview isPublished target={target} />);
+      expect(published.container.querySelector(ENGAGEMENT_ICONS)).toBeNull();
+    },
+  );
+
+  it('shows the X character counter on a draft and not once published', () => {
+    const target = {
+      author: { name: 'Genfeed' },
+      caption: 'Launch day',
+      platform: CredentialPlatform.TWITTER,
+    };
+    const draft = render(<PlatformPreview target={target} />);
+    expect(screen.getByText('10/280')).toBeInTheDocument();
+    draft.unmount();
+
+    render(<PlatformPreview isPublished target={target} />);
+    expect(screen.queryByText('10/280')).not.toBeInTheDocument();
+    expect(screen.getByText('Launch day')).toBeInTheDocument();
+  });
+
+  it('keeps the caption, media and account in a published TikTok preview but not its count', () => {
+    const target = {
+      author: { handle: 'genfeed', name: 'Genfeed' },
+      caption: 'Launch day',
+      platform: CredentialPlatform.TIKTOK,
+    };
+    const draft = render(<PlatformPreview target={target} />);
+    expect(draft.container).toHaveTextContent(/\d+\/\d+/);
+    draft.unmount();
+
+    const published = render(<PlatformPreview isPublished target={target} />);
+    expect(published.container).not.toHaveTextContent(/\d+\/\d+/);
+    expect(published.container).toHaveTextContent('Launch day');
+  });
+});

@@ -2,21 +2,18 @@ import { formatCompactNumberIntl } from '@genfeedai/helpers/formatting/format/fo
 import type { CreatorReachProps } from '@props/content/creator.props';
 
 /**
- * What the creator's posts have reached across every connected platform:
- * views, impressions and engagements, one line in the header. A metric with no
- * data is left out, and a creator with none shows nothing at all, never a row
- * of zeros.
- *
- * It matches the look of `MetricSummary` but renders on the server: that
- * component is a client component, and importing it added 35 kB of first-load
- * JavaScript to every profile route.
+ * What the creator's posts have reached across every connected platform, one
+ * line in the header: followers, views and engagements. Views is the larger of
+ * a post's views and impressions, summed, so a network that reports only one
+ * of the two still counts and none is counted twice. A metric with no data is
+ * left out, and a creator with none shows nothing, never a row of zeros.
  */
 export default function CreatorReach({
   reach,
 }: CreatorReachProps): React.ReactElement | null {
   const items = [
+    { label: 'followers', value: reach?.followers },
     { label: 'views', value: reach?.views },
-    { label: 'impressions', value: reach?.impressions },
     { label: 'engagements', value: reach?.engagements },
   ].flatMap(({ label, value }) =>
     value && value > 0

@@ -10,7 +10,6 @@
     "apps/server/api/src/collections/videos/controllers/captions/videos-captions.controller.ts": 1,
     "apps/server/api/src/collections/videos/controllers/videos.controller.ts": 1,
     "apps/server/api/src/endpoints/webhooks/services/activity-update.service.ts": 1,
-    "apps/server/api/src/marketplace-integration/marketplace-install.service.ts": 3,
     "apps/server/api/src/services/files-microservice/queue/file-queue.service.ts": 1,
     "apps/server/api/src/services/integrations/threads/controllers/threads.controller.ts": 1,
     "apps/server/api/src/services/integrations/twitter/services/twitter.service.ts": 1

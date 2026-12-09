@@ -69,6 +69,7 @@ import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapte
 import { YoutubeSocialAdapter } from '@api/collections/workflows/services/adapters/youtube-social.adapter';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
+import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import { ContentLearningWorkflowService } from '@api/collections/workflows/services/content-learning-workflow.service';
 import { ContentProductionWorkflowService } from '@api/collections/workflows/services/content-production-workflow.service';
 import { LivestreamBotWorkflowService } from '@api/collections/workflows/services/livestream-bot-workflow.service';
@@ -93,6 +94,7 @@ import { WorkflowExecutionPurgeService } from '@api/collections/workflows/servic
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowFormatConverterService } from '@api/collections/workflows/services/workflow-format-converter.service';
 import { WorkflowGenerationService } from '@api/collections/workflows/services/workflow-generation.service';
+import { WorkflowInputAssetResolverService } from '@api/collections/workflows/services/workflow-input-asset-resolver.service';
 import { WorkflowKnowledgeGroundingService } from '@api/collections/workflows/services/workflow-knowledge-grounding.service';
 import { WorkflowLipSyncExecutorRegistrarService } from '@api/collections/workflows/services/workflow-lip-sync-executor-registrar.service';
 import { WorkflowLipSyncFundingService } from '@api/collections/workflows/services/workflow-lip-sync-funding.service';
@@ -104,9 +106,11 @@ import { WorkflowNodeContinuationCoordinatorService } from '@api/collections/wor
 import { WorkflowPostGenerationService } from '@api/collections/workflows/services/workflow-post-generation.service';
 import { WorkflowReviewGateFeedbackService } from '@api/collections/workflows/services/workflow-review-gate-feedback.service';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
+import { WorkflowRunVariationsService } from '@api/collections/workflows/services/workflow-run-variations.service';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
 import { WorkflowTemplateSeederService } from '@api/collections/workflows/services/workflow-template-seeder.service';
+import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
 import { WorkflowUpscaleFundingService } from '@api/collections/workflows/services/workflow-upscale-funding.service';
 import { WorkflowWebhookService } from '@api/collections/workflows/services/workflow-webhook.service';
@@ -166,6 +170,7 @@ import { Module } from '@nestjs/common';
   exports: [
     AgentEventRunService,
     BatchWorkflowExecutionService,
+    WorkflowRunVariationsService,
     SYSTEM_WORKFLOW_CATALOG,
     SYSTEM_WORKFLOW_RUNNER,
     WORKFLOW_ENGINE_ADAPTER,
@@ -179,6 +184,7 @@ import { Module } from '@nestjs/common';
     WorkflowRunControlService,
     WorkflowSchedulerService,
     WorkflowTemplateSeederService,
+    WorkflowTemplateSummaryService,
     WorkflowWebhookService,
     WorkflowEngineAdapterService,
     WorkflowExecutionAuthorizationService,
@@ -270,6 +276,10 @@ import { Module } from '@nestjs/common';
     YoutubeSocialAdapter,
     SocialAdapterFactory,
     BatchWorkflowExecutionService,
+    BatchWorkflowResultsService,
+    WorkflowRunVariationsService,
+    WorkflowInputAssetResolverService,
+    WorkflowTemplateSummaryService,
     WorkflowEngineExecutorHelperService,
     WorkflowCoreExecutorRegistrarService,
     WorkflowSocialExecutorRegistrarService,

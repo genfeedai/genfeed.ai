@@ -1,3 +1,8 @@
+import type {
+  WorkflowTemplateEstimate,
+  WorkflowTemplateInputSummary,
+} from '@genfeedai/contracts/constants/workflow-template-summary.constant';
+
 type WorkflowStatus = 'draft' | 'active' | 'paused' | 'completed' | 'failed';
 
 export interface WorkflowCreateParams {
@@ -63,7 +68,50 @@ export interface WorkflowRunListParams {
   offset?: number;
 }
 
+/** One item of a run over a list. */
+interface WorkflowBatchItem {
+  error?: string;
+  executionId?: string;
+  index: number;
+  outputAssetId?: string;
+  outputCategory?: string;
+  status: 'completed' | 'failed' | 'pending' | 'running';
+}
+
+/** Where a run over a list stands, item by item, in the order the list was given. */
+interface WorkflowBatchResults {
+  runId: string;
+  doneCount: number;
+  failedCount: number;
+  itemCount: number;
+  items: WorkflowBatchItem[];
+  status: string;
+}
+
+/** One variation branch of a run. */
+interface WorkflowRunVariation {
+  assetCategory?: string;
+  /** Library asset the variation produced. */
+  assetId?: string;
+  error?: string;
+  status: 'completed' | 'failed' | 'pending' | 'skipped';
+  /** One-based, as the workflow declares it. */
+  variationIndex: number;
+}
+
+/** Every variation a run declares, the skipped ones included. */
+interface WorkflowRunVariations {
+  available: number;
+  runId: string;
+  status: string;
+  variations: WorkflowRunVariation[];
+}
+
 export interface WorkflowRunResponse {
+  /** Set when the run is a run over a list. */
+  batch?: WorkflowBatchResults;
+  /** Set when the workflow declares variation branches. */
+  variations?: WorkflowRunVariations;
   id: string;
   workflowId?: string;
   status?: string;
@@ -79,14 +127,19 @@ export interface WorkflowRunResponse {
   updatedAt?: string;
 }
 
+/**
+ * A catalog workflow as an agent reads it before a run: what to fill, what it
+ * returns and what one run costs. `id` is the catalog key.
+ */
 export interface WorkflowTemplate {
   id: string;
   name: string;
   description: string;
   category: string;
-  nodeCount?: number;
-  estimatedDuration?: string;
-  creditsRequired?: number;
+  estimate: WorkflowTemplateEstimate;
+  inputs: WorkflowTemplateInputSummary[];
+  outputs: string[];
+  variations: number;
 }
 
 /**

@@ -1,7 +1,16 @@
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { normalizeSignupReferralCode } from '@genfeedai/helpers';
 import type { CreatorFooterProps } from '@props/content/creator.props';
+import { buttonVariants } from '@ui/primitives/button.variants';
+import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
+import { Text } from '@ui/typography/text';
+import { getProfileSignupHref } from '@web-components/profile/profile-signup-href';
 import Link from 'next/link';
+import PrivacyChoicesButton from '../footers/PrivacyChoicesButton';
 
+// Every link the footer had before, plus Privacy choices (only on the hosted
+// cloud, where there is a consent banner), in the site footer's type and
+// colours.
 const FOOTER_LINKS = [
   { href: '/pricing', label: 'Pricing' },
   { href: 'https://docs.genfeed.ai', label: 'Docs' },
@@ -9,16 +18,14 @@ const FOOTER_LINKS = [
   { href: '/privacy', label: 'Privacy' },
 ] as const;
 
+const LINK_CLASS =
+  'inline-flex min-h-11 items-center transition-colors hover:text-foreground sm:min-h-0';
+
 /**
- * One line under a creator's page. It keeps the page from being a crawl dead
- * end without carrying the whole site's footer: "Made with Genfeed" is the way
- * to the landing page, carrying the creator's referral code so a visitor who
- * signs up from there is still credited to them. The creator's own page comes
- * first, so there is no sign-up button here.
- *
- * On a phone it stacks: the label, then the four links spread across one row
- * with thumb-sized targets, clear of the home indicator. From `sm` up it is
- * the single line.
+ * Centred under a creator's page: the small Genfeed logo to the website in
+ * line with the footer links, a "Create your account" link to sign-up, and the
+ * copyright line. The logo and the sign-up carry the creator's referral code,
+ * so a visitor who signs up from here is credited to them.
  */
 export default function CreatorFooter({
   referralCode = null,
@@ -26,28 +33,35 @@ export default function CreatorFooter({
   const code = normalizeSignupReferralCode(referralCode);
 
   return (
-    <footer className="relative z-20 mt-auto border-t border-border">
+    <footer className="relative z-20 mt-auto border-t border-border bg-background text-muted-foreground">
       <nav
         aria-label="Genfeed"
-        className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-xs text-gray-800 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2 sm:py-5 lg:px-6"
+        className="mx-auto flex w-full max-w-7xl flex-col items-center gap-5 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-8 text-center text-xs lg:px-6"
       >
-        <Link
-          className="transition-colors hover:text-foreground"
-          href={code ? `/?ref=${encodeURIComponent(code)}` : '/'}
-        >
-          Made with Genfeed
-        </Link>
-        <div className="flex items-center justify-between sm:contents">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1">
+          <TopbarLogo
+            logoHref={code ? `/?ref=${encodeURIComponent(code)}` : '/'}
+            size="compact"
+          />
           {FOOTER_LINKS.map((link) => (
-            <Link
-              className="-mx-1 inline-flex min-h-11 items-center px-1 transition-colors hover:text-foreground sm:mx-0 sm:min-h-0 sm:px-0"
-              href={link.href}
-              key={link.href}
-            >
+            <Link className={LINK_CLASS} href={link.href} key={link.href}>
               {link.label}
             </Link>
           ))}
+          <PrivacyChoicesButton className={LINK_CLASS} />
         </div>
+        <a
+          className={buttonVariants({
+            size: ButtonSize.SM,
+            variant: ButtonVariant.SECONDARY,
+          })}
+          href={getProfileSignupHref(referralCode)}
+        >
+          Create your account
+        </a>
+        <Text as="p" color="muted" size="xs">
+          &copy; {new Date().getFullYear()} GENFEED.AI. ALL RIGHTS RESERVED.
+        </Text>
       </nav>
     </footer>
   );

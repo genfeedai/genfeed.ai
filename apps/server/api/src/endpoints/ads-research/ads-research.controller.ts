@@ -1,9 +1,14 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { AdsDiscoveryService } from '@api/endpoints/ads-research/ads-discovery.service';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
+import {
+  AdsResearchActionDto,
+  AdsResearchLaunchPrepDto,
+} from '@api/endpoints/ads-research/dto/ads-research-action.dto';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -60,6 +65,7 @@ export class AdsResearchController {
     private readonly paidCreativeProviderRegistry: PaidCreativeProviderRegistry,
     private readonly adsDiscoveryService: AdsDiscoveryService,
     private readonly paidCreativeResearchIngestionService: PaidCreativeResearchIngestionService,
+    private readonly brandAccess: BrandAccessService,
   ) {}
 
   /**
@@ -216,22 +222,9 @@ export class AdsResearchController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async generateAdPack(
     @CurrentUser() user: User,
-    @Body()
-    body: {
-      adId: string;
-      source: Exclude<AdsResearchSource, 'all'>;
-      brandId?: string;
-      brandName?: string;
-      industry?: string;
-      objective?: string;
-      platform?: AdsResearchPlatform;
-      channel?: AdsChannel;
-      credentialId?: string;
-      adAccountId?: string;
-      loginCustomerId?: string;
-    },
+    @Body() body: AdsResearchActionDto,
   ) {
-    const brandId = this.resolveAuthorizedBrandId(user, body.brandId);
+    const brandId = await this.authorizeBodyBrand(user, body.brandId);
     return this.adsResearchService.generateAdPack(user.organizationId, {
       ...body,
       userId: user.userId ?? user.id,
@@ -244,22 +237,9 @@ export class AdsResearchController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async createRemixWorkflow(
     @CurrentUser() user: User,
-    @Body()
-    body: {
-      adId: string;
-      source: Exclude<AdsResearchSource, 'all'>;
-      brandId?: string;
-      brandName?: string;
-      industry?: string;
-      objective?: string;
-      platform?: AdsResearchPlatform;
-      channel?: AdsChannel;
-      credentialId?: string;
-      adAccountId?: string;
-      loginCustomerId?: string;
-    },
+    @Body() body: AdsResearchActionDto,
   ) {
-    const brandId = this.resolveAuthorizedBrandId(user, body.brandId);
+    const brandId = await this.authorizeBodyBrand(user, body.brandId);
     return this.adsResearchService.createRemixWorkflow({
       ...body,
       brandId,
@@ -272,31 +252,30 @@ export class AdsResearchController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async prepareCampaignForReview(
     @CurrentUser() user: User,
-    @Body()
-    body: {
-      adId: string;
-      source: Exclude<AdsResearchSource, 'all'>;
-      brandId?: string;
-      brandName?: string;
-      industry?: string;
-      objective?: string;
-      platform?: AdsResearchPlatform;
-      channel?: AdsChannel;
-      credentialId?: string;
-      adAccountId?: string;
-      loginCustomerId?: string;
-      dailyBudget?: number;
-      campaignName?: string;
-      createWorkflow?: boolean;
-    },
+    @Body() body: AdsResearchLaunchPrepDto,
   ) {
-    const brandId = this.resolveAuthorizedBrandId(user, body.brandId);
+    const brandId = await this.authorizeBodyBrand(user, body.brandId);
     return this.adsResearchService.prepareCampaignForReview({
       ...body,
       brandId,
       organizationId: user.organizationId,
       userId: user.userId ?? user.id,
     });
+  }
+
+  /**
+   * A brand named in a request body must be a brand of the caller's
+   * organization that they can reach, not only one of their key's brands.
+   */
+  private async authorizeBodyBrand(
+    user: User,
+    requestedBrandId?: string,
+  ): Promise<string | undefined> {
+    const brandId = this.resolveAuthorizedBrandId(user, requestedBrandId);
+    if (brandId) {
+      await this.brandAccess.assert(toWorkflowSchedulePrincipal(user), brandId);
+    }
+    return brandId;
   }
 
   private resolveAuthorizedBrandId(

@@ -58,7 +58,8 @@ export function readStoredAttachments(
  * Work out the comment and thread posts one target publishes.
  *
  * A release-level attachment applies to every target of its platform (or of
- * all platforms when it names none). A channel with no comment surface skips
+ * all platforms when it names none). A target attachment with the same kind and
+ * text as a release-level one is the same comment and is planned once. A channel with no comment surface skips
  * the release-wide ones, which were never aimed at it, and refuses one that
  * was: storing a comment that can never publish would only show a comment
  * that is not queued.
@@ -77,11 +78,22 @@ export function planAttachmentPosts(params: {
       isFollowUp(attachment) &&
       (!attachment.platform || attachment.platform === params.platform),
   );
-  const targetScoped = params.targetAttachments.filter(isFollowUp);
+  // A channel's own comment that repeats a release-wide one adds nothing. The
+  // same first comment saved at both levels would otherwise become two child
+  // posts, and the publish worker would send both.
+  const followUpKey = (attachment: ReleaseAttachmentInput): string =>
+    `${attachment.kind}\u0000${attachment.body.trim()}`;
+  const releaseKeys = new Set(releaseScoped.map(followUpKey));
+  const targetFollowUps = params.targetAttachments.filter(isFollowUp);
+  const targetScoped = targetFollowUps.filter(
+    (attachment) => !releaseKeys.has(followUpKey(attachment)),
+  );
 
   if (getChannelThreadChildCapability(params.platform).kind === 'unsupported') {
+    // Judge the target's own comments as written: a repeat of a release-wide
+    // comment is still one the owner aimed at this channel.
     const isAimedAtChannel =
-      targetScoped.length > 0 ||
+      targetFollowUps.length > 0 ||
       releaseScoped.some((attachment) => attachment.platform);
     if (isAimedAtChannel) {
       throw new BadRequestException(

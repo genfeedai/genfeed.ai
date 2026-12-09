@@ -2715,6 +2715,13 @@ model Ingredient {
   /// row stays so the Library, posts and receipts still resolve; the media
   /// itself is gone. Never cleared: a regenerated video is a new ingredient.
   storageExpiredAt      DateTime?
+  /// When the row moved to the Trash (`isDeleted` became true); cleared when it
+  /// leaves. Written by the `ingredients_trashed_at` trigger, so every write
+  /// path stamps it. The trash purge counts its 30 days from here.
+  trashedAt             DateTime?
+  /// Set when the trash purge deleted this row's stored files. The row stays so
+  /// posts and receipts still resolve; it is hidden from the Trash. Never cleared.
+  storagePurgedAt       DateTime?
   postedTo              String[]                 @default([])
   qualityScore          Float?
   qualityFeedback       String[]                 @default([])
@@ -5052,6 +5059,11 @@ model Model {
   capabilities          String[] @default([])
   durations             Int[]    @default([])
   draftModelKeys        String[] @default([])
+  /// Seed-owned fields an operator changed; the deploy sync leaves them alone.
+  operatorOverriddenFields String[] @default([])
+  /// Resolution choices offered for the model, from its provider schema or the catalog.
+  resolutions           String[] @default([])
+  defaultResolution     String?
   recommendedFor        String[] @default([])
   supportsFeatures      String[] @default([])
   defaultAspectRatio    String?
@@ -11005,6 +11017,9 @@ model ModelProviderOffer {
 model ProviderRoutingSetting {
   provider String @id
   isActive Boolean @default(true)
+  /// Set when an operator retires the provider: its platform models are
+  /// retired, and Fetch now, approval and its watcher refuse it.
+  retiredAt DateTime?
   updatedAt DateTime @updatedAt
   @@map("provider_routing_settings")
 }

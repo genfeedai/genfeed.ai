@@ -8,10 +8,15 @@ import type {
   WorkflowDocument,
 } from '@api/collections/workflows/schemas/workflow.schema';
 import { FeaturedWorkflowsService } from '@api/collections/workflows/services/featured-workflows.service';
+import {
+  WorkflowTemplateSummaryService,
+  type WorkflowTemplateWithEstimate,
+} from '@api/collections/workflows/services/workflow-template-summary.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { toMarketplaceWorkflow } from '@api/collections/workflows/utils/workflow-marketplace-projection.util';
 import { withNextRunAt } from '@api/collections/workflows/utils/workflow-next-run.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -31,7 +36,7 @@ import {
 } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 
 type WorkflowTemplates = Awaited<
@@ -55,6 +60,7 @@ export class WorkflowMarketplaceController {
   constructor(
     private readonly workflowsService: WorkflowsService,
     private readonly featuredWorkflowsService: FeaturedWorkflowsService,
+    private readonly templateSummaryService: WorkflowTemplateSummaryService,
     readonly _loggerService: LoggerService,
   ) {}
 
@@ -64,6 +70,43 @@ export class WorkflowMarketplaceController {
     const templates = await this.workflowsService.getWorkflowTemplates();
 
     return { data: templates };
+  }
+
+  /**
+   * What an agent reads before a run: each catalog workflow's inputs, outputs
+   * and the price of one run, without the graph.
+   */
+  @TenantReadPolicy('selected')
+  @Get('template-summaries')
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async getTemplateSummaries(
+    @CurrentUser() user: User,
+    @Query('query') query?: string,
+  ): Promise<{ data: WorkflowTemplateWithEstimate[] }> {
+    return {
+      data: await this.templateSummaryService.list(
+        resolveTenantReadScope(user).organizationId,
+        query,
+      ),
+    };
+  }
+
+  /** One catalog workflow by its key, without creating a copy. */
+  @TenantReadPolicy('selected')
+  @Get('template-summaries/:templateKey')
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async getTemplateSummary(
+    @Param('templateKey') templateKey: string,
+    @CurrentUser() user: User,
+  ): Promise<{ data: WorkflowTemplateWithEstimate }> {
+    const summary = await this.templateSummaryService.get(
+      templateKey,
+      resolveTenantReadScope(user).organizationId,
+    );
+    if (!summary) {
+      throw new NotFoundException('Workflow template', templateKey);
+    }
+    return { data: summary };
   }
 
   /**

@@ -1,3 +1,4 @@
+import happyWanOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/alibaba-happywan.schema.json';
 import type { PromptBuilderParams } from '@api/services/prompt-builder/interfaces/prompt-builder-params.interface';
 import { ErrorCode, ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -42,6 +43,11 @@ function createConfigService(isDev = false): ConfigService {
     isDevelopment: isDev,
   } as unknown as ConfigService;
 }
+
+const happyWanInputSchema = happyWanOpenapi.components.schemas.Input as Record<
+  string,
+  unknown
+>;
 
 describe('ReplicateVideoBuilder', () => {
   let builder: ReplicateVideoBuilder;
@@ -1411,15 +1417,70 @@ describe('ReplicateVideoBuilder', () => {
     });
   });
 
-  describe('buildPrompt - unsupported model', () => {
-    it('should throw for unsupported model', () => {
-      expect(() =>
+  describe('buildPrompt - model approved from the provider list', () => {
+    it('maps standard inputs onto the reviewed schema instead of throwing', () => {
+      const input = builder.buildPrompt(
+        'acme/new-video-model',
+        {
+          aspectRatio: '9:16',
+          duration: 50,
+          endFrame: 'https://cdn.example.com/end.png',
+          isAudioEnabled: false,
+          modelCategory: ModelCategory.VIDEO,
+          modelInputSchema: happyWanInputSchema,
+          prompt: '',
+          references: ['https://cdn.example.com/start.png'],
+          resolution: '720P',
+          video: 'https://cdn.example.com/clip.mp4',
+        },
+        'a fox in the snow',
+      );
+      expect(input).toEqual({
+        aspect_ratio: '9:16',
+        duration: 45,
+        first_frame_image: 'https://cdn.example.com/start.png',
+        generate_audio: false,
+        last_frame_image: 'https://cdn.example.com/end.png',
+        prompt: 'a fox in the snow',
+        resolution: '720p',
+      });
+    });
+
+    it('sends several images to the reference array, never with frames', () => {
+      const input = builder.buildPrompt(
+        'acme/new-video-model',
+        {
+          modelCategory: ModelCategory.VIDEO,
+          modelInputSchema: happyWanInputSchema,
+          prompt: '',
+          references: ['https://a.example/1.png', 'https://a.example/2.png'],
+        },
+        'two shots',
+      );
+      expect(input).toMatchObject({
+        duration: 5,
+        reference_images: [
+          'https://a.example/1.png',
+          'https://a.example/2.png',
+        ],
+      });
+      expect(input).not.toHaveProperty('first_frame_image');
+      expect(input).not.toHaveProperty('reference_videos');
+    });
+
+    it('sends only prompt, duration and ratio without a reviewed schema', () => {
+      expect(
         builder.buildPrompt(
-          MODEL_KEYS.REPLICATE_META_MUSICGEN,
-          { modelCategory: ModelCategory.VIDEO, prompt: '' },
-          'test',
+          'acme/new-video-model',
+          {
+            aspectRatio: '16:9',
+            duration: 6,
+            modelCategory: ModelCategory.VIDEO,
+            prompt: '',
+          },
+          'city at night',
         ),
-      ).toThrow('Unsupported video model');
+      ).toEqual({ aspect_ratio: '16:9', duration: 6, prompt: 'city at night' });
     });
   });
 });

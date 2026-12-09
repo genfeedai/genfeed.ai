@@ -23,6 +23,7 @@ import {
   createPublishingApprovalsRoute,
   getPostEditCapability,
 } from '@genfeedai/contracts/constants';
+import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
 import {
   getPostsPlatformLabel,
   getPublishingPostHref,
@@ -44,6 +45,9 @@ import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import TargetPreview from '@/components/previews/TargetPreview';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
 import PostDetailSidebar from '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar';
+import PostDetailComments, {
+  type PostDetailComment,
+} from '@/features/posts/detail/components/PostDetailComments';
 import PostDetailContent from '@/features/posts/detail/components/PostDetailContent';
 import PostDetailHeader from '@/features/posts/detail/components/PostDetailHeader';
 import PostDetailNeedsYou from '@/features/posts/detail/components/PostDetailNeedsYou';
@@ -59,7 +63,10 @@ import { needsTikTokDeliveryChoice } from '@/features/posts/detail/tiktok-delive
 import { usePostAgent } from '@/features/posts/hooks/use-post-agent/use-post-agent';
 import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-detail';
 import { usePostDetailFailedTargets } from '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets';
-import type { PostReviewSummary } from '@/props/components/post-detail-sidebar.props';
+import type {
+  PostReviewSummary,
+  PostSidebarPublishedPage,
+} from '@/props/components/post-detail-sidebar.props';
 
 const PUBLISHING_ROUTE_SEGMENT = 'publishing';
 
@@ -450,10 +457,16 @@ export default function PostDetail({
     // The standalone inspector shows every post of the thread as plain text,
     // the way each platform will render it. A first comment is not a post of
     // the thread: it appears under the post as the comment it is.
-    const threadPosts = [
-      post,
-      ...sortedChildren.filter((child) => child.id !== firstCommentPost?.id),
-    ];
+    // A published post's comments nest under it (`publishedComments`), so the
+    // preview is the post alone.
+    const threadPosts = isPublished
+      ? [post]
+      : [
+          post,
+          ...sortedChildren.filter(
+            (child) => child.id !== firstCommentPost?.id,
+          ),
+        ];
     const firstCommentText = firstCommentPost
       ? stripHtmlToPlainText(
           childDescriptions.get(firstCommentPost.id) ??
@@ -484,7 +497,7 @@ export default function PostDetail({
             <TargetPreview hasAccountLinks key={item.id} {...preview} />
           ) : null;
         })}
-        {firstCommentText ? (
+        {firstCommentText && !isPublished ? (
           <Card
             gap={CardGap.SM}
             isHeaderInside
@@ -510,6 +523,7 @@ export default function PostDetail({
     credential,
     descriptionDraft,
     firstCommentPost,
+    isPublished,
     isStandalonePage,
     labelDraft,
     post,
@@ -517,6 +531,25 @@ export default function PostDetail({
     sortedChildren,
     translate,
   ]);
+
+  // What a published post's thread replies and first comment look like under it.
+  const publishedComments = useMemo<PostDetailComment[]>(
+    () =>
+      sortedChildren
+        .map((child) => ({
+          date: child.publicationDate ?? child.createdAt,
+          id: child.id,
+          kind:
+            child.id === firstCommentPost?.id
+              ? ('first-comment' as const)
+              : ('reply' as const),
+          text: stripHtmlToPlainText(
+            childDescriptions.get(child.id) ?? child.description ?? '',
+          ),
+        }))
+        .filter((comment) => comment.text.trim().length > 0),
+    [childDescriptions, firstCommentPost, sortedChildren],
+  );
 
   const editorHref = href(getPublishingPostHref(postId));
   const connectChannelHref = href(APP_ROUTES.SETTINGS.PROFILE);
@@ -537,6 +570,40 @@ export default function PostDetail({
       await refreshPost();
     },
     [refreshPost, translateInspector, updateActivePost],
+  );
+
+  // On a published post's own page the inspector holds the post's details.
+  const publishedPage = useMemo<PostSidebarPublishedPage | undefined>(
+    () =>
+      isStandalonePage && isPublished && post
+        ? {
+            isHiddenFromProfile: Boolean(post.isHiddenFromProfile),
+            isUpdatingProfileVisibility,
+            onHiddenFromProfileChange: (isHidden) =>
+              void handleHiddenFromProfileChange(isHidden),
+            platformEdit:
+              platformEditCapability && post.externalId
+                ? {
+                    description: post.description ?? '',
+                    hasTitle: platformEditCapability.title,
+                    label: post.label ?? '',
+                    onSave: handleEditOnPlatform,
+                    platformLabel: getPostsPlatformLabel(
+                      post.platform ?? 'all',
+                    ),
+                  }
+                : undefined,
+          }
+        : undefined,
+    [
+      handleEditOnPlatform,
+      handleHiddenFromProfileChange,
+      isPublished,
+      isStandalonePage,
+      isUpdatingProfileVisibility,
+      platformEditCapability,
+      post,
+    ],
   );
 
   // Stable node for workspace Context adapter registration — rebuilding this
@@ -564,7 +631,7 @@ export default function PostDetail({
     ) : undefined;
     return (
       <PostDetailSidebar
-        isPerformanceShown={!isStandalonePage}
+        publishedPage={publishedPage}
         preview={preview}
         {...(presentation === 'sidebar'
           ? {
@@ -629,6 +696,7 @@ export default function PostDetail({
     isStandalonePage,
     post,
     presentation,
+    publishedPage,
     refreshPost,
     reviewSummary,
     scheduleDraft,
@@ -813,27 +881,25 @@ export default function PostDetail({
               <div className="flex min-w-0 flex-1 flex-col">
                 {isStandalonePage && isPublished ? (
                   <PostDetailPublished
-                    isHiddenFromProfile={post.isHiddenFromProfile}
-                    isTikTokInboxDelivered={isTikTokInboxDelivered(post)}
-                    isUpdatingProfileVisibility={isUpdatingProfileVisibility}
-                    platformEdit={
-                      platformEditCapability && post.externalId
-                        ? {
-                            description: post.description ?? '',
-                            hasTitle: platformEditCapability.title,
-                            label: post.label ?? '',
-                            onSave: handleEditOnPlatform,
-                            platformLabel: getPostsPlatformLabel(
-                              post.platform ?? 'all',
-                            ),
+                    comments={
+                      publishedComments.length > 0 ? (
+                        <PostDetailComments
+                          author={
+                            credential
+                              ? {
+                                  ...toConnectedAccount(credential),
+                                  platform:
+                                    post.platform ?? credential.platform,
+                                }
+                              : { platform: post.platform ?? '' }
                           }
-                        : undefined
+                          comments={publishedComments}
+                        />
+                      ) : null
                     }
-                    onHiddenFromProfileChange={(isHidden) =>
-                      void handleHiddenFromProfileChange(isHidden)
-                    }
+                    isTikTokInboxDelivered={isTikTokInboxDelivered(post)}
+                    post={threadPreview}
                     stats={analyticsStats}
-                    thread={threadPreview}
                   />
                 ) : (
                   <PostDetailContent

@@ -1,3 +1,4 @@
+import { isCatalogKey } from '@mcp/services/client/workflow.client';
 import type { ClientService } from '@mcp/services/client.service';
 import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
 import { executionFailureResult } from '@mcp/tools/execution-failure-result';
@@ -86,9 +87,15 @@ export function handleWorkflowControlTool(
       return textDataResult('System workflow installed', workflow);
     },
     inspect_workflow: async (a) => {
-      const workflow = await client.inspectWorkflow(
-        requiredStringArg(a, 'workflowId'),
-      );
+      const workflowId = requiredStringArg(a, 'workflowId');
+      // A catalog key is read from the catalog: no copy is made to see its inputs.
+      if (isCatalogKey(workflowId)) {
+        const template = await client
+          .inspectWorkflowTemplate(workflowId)
+          .catch(() => undefined);
+        if (template) return textDataResult('Workflow template', template);
+      }
+      const workflow = await client.inspectWorkflow(workflowId);
       return textDataResult('Workflow', workflow);
     },
     get_system_workflow_catalog: async (a) => {

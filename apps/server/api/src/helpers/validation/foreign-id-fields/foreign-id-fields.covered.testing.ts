@@ -12,6 +12,24 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // A brand of another organization in an ad pack, remix or launch-prep
+      // body is refused before anything is generated, stored or prepared.
+      fields: [
+        'AdsResearchActionDto.brandId',
+        'AdsResearchLaunchPrepDto.brandId',
+      ],
+      spec: 'endpoints/ads-research/ads-research.controller.spec.ts',
+    },
+    {
+      // The credential lookup is scoped to the caller's organization, so a
+      // credential of another one is not found and no ad network is called.
+      fields: [
+        'AdsResearchActionDto.credentialId',
+        'AdsResearchLaunchPrepDto.credentialId',
+      ],
+      spec: 'endpoints/ads-research/ads-research.service.spec.ts',
+    },
+    {
       // Real database, PostsService.create and PostsService.patch with a record
       // of another organization.
       fields: [

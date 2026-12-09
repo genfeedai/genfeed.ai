@@ -1049,6 +1049,14 @@
       "rejected": "Abgelehnt",
       "requestChanges": "Änderungen angefordert",
       "unset": "Nicht geprüft"
+    },
+    "platform": "Plattform",
+    "type": "Typ",
+    "source": "Quelle",
+    "publicProfile": "Öffentliches Profil",
+    "profileVisibility": {
+      "label": "Auf meinem öffentlichen Genfeed-Profil anzeigen",
+      "hint": "Der Beitrag bleibt im sozialen Netzwerk online. Nur die Genfeed-Profilseite listet ihn nicht mehr auf."
     }
   },
   "generationFeedback": {

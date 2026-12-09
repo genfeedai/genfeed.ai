@@ -1,14 +1,20 @@
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
+import {
+  WORKFLOW_CATALOG_DATA,
+  WORKFLOW_CATALOG_SOURCE,
+} from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowCatalogPinService } from './workflow-catalog-pin.service';
 
 const [FIRST, SECOND] = WORKFLOW_CATALOG_DATA;
 if (!FIRST || !SECOND) throw new Error('The pinned catalog is empty');
-const NEWER = new Date('2026-12-05T09:00:00Z');
-const OLDER = new Date('2026-11-01T09:00:00Z');
+// A stored refresh is newer or older than the pin built into the release.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PINNED_AT = new Date(WORKFLOW_CATALOG_SOURCE.committedAt).getTime();
+const NEWER = new Date(PINNED_AT + DAY_MS);
+const OLDER = new Date(PINNED_AT - 30 * DAY_MS);
 
 const edited = (description: string) => ({ ...FIRST, description });
 

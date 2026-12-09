@@ -96,6 +96,7 @@ export function useStudioComposerPricing({
   const [draftChoice, setIsDraftMode] = useState<boolean | null>(null);
   const costPromptData = buildStudioPromptData({
     brandId: '',
+    models,
     promptText: '',
     settings,
     type,
@@ -143,6 +144,7 @@ export function useStudioComposerPricing({
     const quoteData = isOverridden
       ? buildStudioPromptData({
           brandId: '',
+          models,
           promptText: '',
           settings: quoteSettings,
           type,

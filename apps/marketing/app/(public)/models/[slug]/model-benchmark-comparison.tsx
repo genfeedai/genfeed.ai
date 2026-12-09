@@ -11,6 +11,14 @@ import type {
 import { ClipboardService } from '@services/core/clipboard.service';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { Label } from '@ui/primitives/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@ui/primitives/select';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { ArrowRight, Check, Copy, ExternalLink, Share2 } from 'lucide-react';
@@ -177,23 +185,33 @@ export default function ModelBenchmarkComparisonSection({
       {activeComparison ? (
         <div className="space-y-4 rounded-lg border border-border p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="text-2xs font-medium uppercase tracking-label">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Label
+                className="text-2xs font-medium uppercase tracking-label text-muted-foreground"
+                htmlFor="model-benchmark-comparison-select"
+              >
                 Comparison
-              </span>
-              <select
-                aria-label="Select same-prompt comparison"
-                className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground"
-                onChange={(event) => setSelectedMatchId(event.target.value)}
+              </Label>
+              <Select
+                onValueChange={setSelectedMatchId}
                 value={activeComparison.id}
               >
-                {benchmark.comparisons.map((comparison) => (
-                  <option key={comparison.id} value={comparison.id}>
-                    {comparison.taskTitle} · vs {comparison.opponent.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger
+                  aria-label="Select same-prompt comparison"
+                  className="h-8 w-auto min-w-[220px] gap-2 text-xs"
+                  id="model-benchmark-comparison-select"
+                >
+                  <SelectValue placeholder="Choose comparison" />
+                </SelectTrigger>
+                <SelectContent>
+                  {benchmark.comparisons.map((comparison) => (
+                    <SelectItem key={comparison.id} value={comparison.id}>
+                      {comparison.taskTitle} · vs {comparison.opponent.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -271,23 +289,33 @@ export default function ModelBenchmarkComparisonSection({
       ) : activePrompt ? (
         <div className="space-y-4 rounded-lg border border-border bg-gray-100 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="text-2xs font-medium uppercase tracking-label">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Label
+                className="text-2xs font-medium uppercase tracking-label text-muted-foreground"
+                htmlFor="model-benchmark-prompt-select"
+              >
                 Benchmark task
-              </span>
-              <select
-                aria-label="Select benchmark prompt"
-                className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground"
-                onChange={(event) => setSelectedPromptId(event.target.value)}
+              </Label>
+              <Select
+                onValueChange={setSelectedPromptId}
                 value={activePrompt.id}
               >
-                {benchmark.prompts.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger
+                  aria-label="Select benchmark prompt"
+                  className="h-8 w-auto min-w-[200px] gap-2 text-xs"
+                  id="model-benchmark-prompt-select"
+                >
+                  <SelectValue placeholder="Choose prompt" />
+                </SelectTrigger>
+                <SelectContent>
+                  {benchmark.prompts.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {activePrompt.isDraft ? (

@@ -22,7 +22,8 @@ const STATIC_OVERFLOW_CLASS =
 
 /**
  * Connected accounts as overlapping avatars: the first `max` accounts with
- * their platform badge, then a "+N" chip. Hover or keyboard focus lists every
+ * their platform badge, then a "+N" chip. The first avatar sits on top, so the
+ * badge of each one stays visible. Hover or keyboard focus lists every
  * account with its handle. The trigger is a button so a surrounding clickable
  * row ignores the click.
  */
@@ -52,14 +53,19 @@ export default function ConnectedAccountStack({
         aria-hidden="true"
         className={cn('flex shrink-0 items-center -space-x-1.5', className)}
       >
-        {visible.map((item) => (
-          <ConnectedAccountAvatar
-            account={item}
-            className="ring-2 ring-card"
-            hasBadge={hasBadge}
+        {visible.map((item, index) => (
+          <span
+            className="relative inline-flex"
             key={item.id}
-            size={size}
-          />
+            style={{ zIndex: visible.length - index }}
+          >
+            <ConnectedAccountAvatar
+              account={item}
+              className="ring-2 ring-card"
+              hasBadge={hasBadge}
+              size={size}
+            />
+          </span>
         ))}
         {overflow > 0 ? (
           <span className={STATIC_OVERFLOW_CLASS}>+{overflow}</span>
@@ -78,21 +84,26 @@ export default function ConnectedAccountStack({
         <Button
           ariaLabel={`${items.length} connected: ${summary}`}
           className={cn(
-            'flex w-fit items-center -space-x-2 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+            'flex w-fit items-center -space-x-1.5 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
             className,
           )}
           data-testid="connected-account-stack"
           variant={ButtonVariant.UNSTYLED}
           withWrapper={false}
         >
-          {visible.map((item) => (
-            <ConnectedAccountAvatar
-              account={item}
-              className="ring-2 ring-background"
-              hasBadge={hasBadge}
+          {visible.map((item, index) => (
+            <span
+              className="relative inline-flex"
               key={item.id}
-              size={size}
-            />
+              style={{ zIndex: visible.length - index }}
+            >
+              <ConnectedAccountAvatar
+                account={item}
+                className="ring-2 ring-background"
+                hasBadge={hasBadge}
+                size={size}
+              />
+            </span>
           ))}
           {overflow > 0 ? (
             <span className={OVERFLOW_CLASS}>+{overflow}</span>

@@ -1,0 +1,273 @@
+/**
+ * What a client needs to know about a catalog workflow before it runs one:
+ * the inputs to fill, the outputs it returns and the media steps that cost
+ * credits. Pure and dependency-free, so the API, the MCP server and the
+ * marketing site build the same summary from the same template.
+ */
+
+import { isRecord, readNonBlankString } from './type-guards.constant';
+
+export interface WorkflowTemplateInputSummary {
+  /** Set for media inputs: the values the input accepts. */
+  accepts?: 'library-asset-id-or-url';
+  defaultValue?: unknown;
+  key: string;
+  label: string;
+  required: boolean;
+  type: string;
+}
+
+export interface WorkflowTemplateMediaNodeSummary {
+  actionId: string;
+  aspectRatio?: string;
+  duration?: number;
+  height?: number;
+  /** One-based branch of a variations workflow. */
+  variationIndex?: number;
+  model?: string;
+  nodeId: string;
+  resolution?: string;
+  width?: number;
+}
+
+export interface WorkflowTemplateSummary {
+  category: string;
+  description: string;
+  inputs: WorkflowTemplateInputSummary[];
+  key: string;
+  mediaNodes: WorkflowTemplateMediaNodeSummary[];
+  name: string;
+  outputs: string[];
+  /** Number of variation branches, or 1 when the workflow has none. */
+  variations: number;
+}
+
+export type WorkflowTemplateEstimateStatus =
+  | 'free'
+  | 'partial'
+  | 'quoted'
+  | 'unavailable';
+
+export interface WorkflowTemplateEstimate {
+  /** Credits for one run with default inputs and all variations. Null when no step could be priced. */
+  credits: number | null;
+  /** Credits for a run with one variation, when the workflow has variations. */
+  oneVariationCredits?: number | null;
+  /** Media steps that carry no model or whose price is unavailable. */
+  unpricedNodeIds: string[];
+  status: WorkflowTemplateEstimateStatus;
+}
+
+/** The fields of a template or a saved workflow the summary reads. */
+export interface WorkflowTemplateSummarySource {
+  category?: string;
+  description?: string;
+  id?: string;
+  inputVariables?: ReadonlyArray<{
+    defaultValue?: unknown;
+    key: string;
+    label?: string;
+    required?: boolean;
+    type?: string;
+  }>;
+  key?: string;
+  label?: string;
+  name?: string;
+  nodes?: ReadonlyArray<{
+    data?: { config?: Record<string, unknown> };
+    id: string;
+    type?: string;
+  }>;
+}
+
+const MEDIA_ACTION_IDS: ReadonlySet<string> = new Set([
+  'imageGen',
+  'motionControl',
+  'videoGen',
+]);
+
+const ASSET_INPUT_TYPES: ReadonlySet<string> = new Set([
+  'audio',
+  'image',
+  'video',
+]);
+
+const text = readNonBlankString;
+
+const positive = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : undefined;
+
+export function isWorkflowAssetInputType(type: string | undefined): boolean {
+  return type !== undefined && ASSET_INPUT_TYPES.has(type);
+}
+
+/** The compact summary of one catalog workflow. */
+export function summarizeWorkflowTemplate(
+  template: WorkflowTemplateSummarySource,
+): WorkflowTemplateSummary {
+  const inputs: WorkflowTemplateInputSummary[] = (
+    template.inputVariables ?? []
+  ).map((variable) => {
+    const type = variable.type ?? 'text';
+    return {
+      ...(isWorkflowAssetInputType(type)
+        ? { accepts: 'library-asset-id-or-url' as const }
+        : {}),
+      ...(variable.defaultValue !== undefined
+        ? { defaultValue: variable.defaultValue }
+        : {}),
+      key: variable.key,
+      label: variable.label ?? variable.key,
+      required: variable.required === true,
+      type,
+    };
+  });
+
+  const outputs: string[] = [];
+  const mediaNodes: WorkflowTemplateMediaNodeSummary[] = [];
+  const variationRanks = new Set<number>();
+
+  for (const node of template.nodes ?? []) {
+    const config = isRecord(node.data?.config) ? node.data.config : {};
+    const actionId = text(config.actionId);
+    const parameters = isRecord(config.parameters) ? config.parameters : {};
+
+    if (actionId === 'workflow.collect-output') {
+      const name = text(parameters.outputName) ?? node.id;
+      if (!outputs.includes(name)) outputs.push(name);
+      continue;
+    }
+    if (!actionId || !MEDIA_ACTION_IDS.has(actionId)) continue;
+
+    const variationIndex = positive(config.variationIndex);
+    if (variationIndex !== undefined) variationRanks.add(variationIndex);
+    const model = text(parameters.model);
+    const aspectRatio = text(parameters.aspectRatio);
+    const resolution = text(parameters.resolution);
+    const duration = positive(parameters.duration);
+    const width = positive(parameters.width);
+    const height = positive(parameters.height);
+    mediaNodes.push({
+      actionId,
+      ...(aspectRatio ? { aspectRatio } : {}),
+      ...(duration !== undefined ? { duration } : {}),
+      ...(height !== undefined ? { height } : {}),
+      ...(model ? { model } : {}),
+      nodeId: node.id,
+      ...(resolution ? { resolution } : {}),
+      ...(variationIndex !== undefined ? { variationIndex } : {}),
+      ...(width !== undefined ? { width } : {}),
+    });
+  }
+
+  return {
+    category: template.category ?? 'general',
+    description: template.description ?? '',
+    inputs,
+    key: template.key ?? template.id ?? '',
+    mediaNodes,
+    name: template.name ?? template.label ?? template.key ?? template.id ?? '',
+    outputs,
+    variations: Math.max(variationRanks.size, 1),
+  };
+}
+
+/**
+ * Adds up the price of a template's media steps. `creditsFor` is the caller's
+ * price lookup (the API quotes the model tariff; the marketing site reads its
+ * own model data) and returns null for a step it cannot price. A step with no
+ * model is never priced here: the router picks the model when the run starts.
+ */
+export function estimateWorkflowTemplateCredits(
+  summary: Pick<WorkflowTemplateSummary, 'mediaNodes' | 'variations'>,
+  creditsFor: (node: WorkflowTemplateMediaNodeSummary) => number | null,
+): WorkflowTemplateEstimate {
+  if (summary.mediaNodes.length === 0) {
+    return { credits: 0, status: 'free', unpricedNodeIds: [] };
+  }
+
+  const priced = new Map<string, number>();
+  const unpricedNodeIds: string[] = [];
+  for (const node of summary.mediaNodes) {
+    const credits = node.model ? creditsFor(node) : null;
+    if (credits === null || !Number.isFinite(credits)) {
+      unpricedNodeIds.push(node.nodeId);
+    } else {
+      priced.set(node.nodeId, credits);
+    }
+  }
+
+  const sum = (nodes: readonly WorkflowTemplateMediaNodeSummary[]) =>
+    nodes.reduce((total, node) => total + (priced.get(node.nodeId) ?? 0), 0);
+  const status: WorkflowTemplateEstimateStatus =
+    priced.size === 0
+      ? 'unavailable'
+      : unpricedNodeIds.length > 0
+        ? 'partial'
+        : 'quoted';
+
+  return {
+    credits: priced.size === 0 ? null : sum(summary.mediaNodes),
+    ...(summary.variations > 1 && priced.size > 0
+      ? {
+          oneVariationCredits: sum(
+            summary.mediaNodes.filter(
+              (node) => (node.variationIndex ?? 1) <= 1,
+            ),
+          ),
+        }
+      : {}),
+    status,
+    unpricedNodeIds,
+  };
+}
+
+const NON_ALPHANUMERIC = /[^a-z0-9]+/;
+
+function searchTokens(text: string): string[] {
+  return text.toLowerCase().split(NON_ALPHANUMERIC).filter(Boolean);
+}
+
+/**
+ * Catalog workflows that match a deliverable ("youtube thumbnail", "padel
+ * reel"), best first. Every word of the query must appear in the key, name,
+ * category or description; a word in the key or name counts three times, and
+ * the whole query written in a row in the key or name adds a bonus, so
+ * `youtube-thumbnail-script` leads "youtube thumbnail". An empty query keeps
+ * the catalog as it is.
+ */
+export function searchWorkflowTemplates<T>(
+  items: readonly T[],
+  query: string | undefined,
+  read: (item: T) => {
+    category: string;
+    description: string;
+    key: string;
+    name: string;
+  },
+): T[] {
+  const words = searchTokens(query ?? '');
+  if (words.length === 0) return [...items];
+
+  const scored: Array<{ item: T; order: number; score: number }> = [];
+  for (const [order, item] of items.entries()) {
+    const fields = read(item);
+    const title = searchTokens(`${fields.key} ${fields.name}`);
+    const rest = searchTokens(`${fields.category} ${fields.description}`);
+    let score = 0;
+    let matchesEveryWord = true;
+    for (const word of words) {
+      if (title.some((token) => token.startsWith(word))) score += 3;
+      else if (rest.some((token) => token.startsWith(word))) score += 1;
+      else matchesEveryWord = false;
+    }
+    if (!matchesEveryWord) continue;
+    if (` ${title.join(' ')} `.includes(` ${words.join(' ')} `)) score += 5;
+    scored.push({ item, order, score });
+  }
+  return scored
+    .sort((left, right) => right.score - left.score || left.order - right.order)
+    .map(({ item }) => item);
+}

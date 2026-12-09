@@ -1,3 +1,5 @@
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { ModelProvider } from '@genfeedai/contracts';
 import { Injectable } from '@nestjs/common';
 import { CronExternalVoiceCatalogService } from '@workers/crons/external-voice-catalog/cron.external-voice-catalog.service';
 import { CronFalModelWatcherService } from '@workers/crons/fal-model-watcher/cron.fal-model-watcher.service';
@@ -34,7 +36,20 @@ export class PlatformMediaTaskHandlers {
     private readonly workflowArtifacts: CronWorkflowArtifactsService,
     private readonly externalVoiceCatalog: CronExternalVoiceCatalogService,
     private readonly mediaSchedules: PlatformMediaSchedulesService,
+    private readonly prisma: PrismaService,
   ) {}
+
+  /** A retired provider's watcher does not run, so it lists nothing new. */
+  private async unlessProviderRetired(
+    provider: ModelProvider,
+    run: () => Promise<unknown>,
+  ): Promise<unknown> {
+    const setting = await this.prisma.providerRoutingSetting.findUnique({
+      select: { retiredAt: true },
+      where: { provider },
+    });
+    return setting?.retiredAt ? undefined : run();
+  }
 
   createHandlers() {
     return {
@@ -51,9 +66,13 @@ export class PlatformMediaTaskHandlers {
       [PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_RECONCILE]: () =>
         this.mediaSchedules.reconcileEditorRenders(),
       [PLATFORM_SCHEDULED_TASKS.FAL_MODEL_DISCOVERY]: () =>
-        this.falModelWatcher.refreshRegistryModels(),
+        this.unlessProviderRetired(ModelProvider.FAL, () =>
+          this.falModelWatcher.refreshRegistryModels(),
+        ),
       [PLATFORM_SCHEDULED_TASKS.HIGGSFIELD_MODEL_DISCOVERY]: () =>
-        this.higgsfieldModelWatcher.discoverModels(),
+        this.unlessProviderRetired(ModelProvider.HIGGSFIELD, () =>
+          this.higgsfieldModelWatcher.discoverModels(),
+        ),
       [PLATFORM_SCHEDULED_TASKS.INGREDIENT_METADATA_REFRESH]: () =>
         this.ingredients.refreshMissingMetadataDimensions(),
       [PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE]: () =>
@@ -65,7 +84,9 @@ export class PlatformMediaTaskHandlers {
       [PLATFORM_SCHEDULED_TASKS.RAW_CUT_CLIP_RECONCILE]: () =>
         this.mediaSchedules.reconcileRawCutClips(),
       [PLATFORM_SCHEDULED_TASKS.REPLICATE_MODEL_DISCOVERY]: () =>
-        this.modelWatcher.discoverNewModels(),
+        this.unlessProviderRetired(ModelProvider.REPLICATE, () =>
+          this.modelWatcher.discoverNewModels(),
+        ),
       [PLATFORM_SCHEDULED_TASKS.OUTLIER_LIBRARY_READ]: () =>
         this.outlierLibraryRead.readTrackedCreators(),
       [PLATFORM_SCHEDULED_TASKS.TRANSCRIPT_PURGE]: () =>

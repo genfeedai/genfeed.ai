@@ -15,6 +15,8 @@ import { getImageQualityOptionsByModel } from '@genfeedai/helpers/media/image-qu
 import {
   getDefaultVideoResolution,
   getVideoResolutionsByModel,
+  resolveModelDefaultResolution,
+  resolveModelResolutionOptions,
 } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
 import type { StudioPlaygroundSettings, StudioPlaygroundType } from '../types';
@@ -88,6 +90,7 @@ export function getStudioAspectRatios(
 export function getStudioResolutions(
   type: StudioPlaygroundType,
   modelKey?: string,
+  model?: Pick<IModel, 'defaultResolution' | 'key' | 'resolutions'>,
 ): ReadonlyArray<{ isDraft?: boolean; label: string; value: string }> {
   if (modelKey && isFlux3ImageModel(modelKey))
     return FLUX_3_RESOLUTIONS.map((value) => ({
@@ -95,6 +98,11 @@ export function getStudioResolutions(
       value,
     }));
   if (type === 'video') {
+    // A model approved from the provider list has no curated table: its row
+    // carries the resolutions its provider schema offers.
+    if (model && model.key === modelKey) {
+      return resolveModelResolutionOptions(model);
+    }
     return modelKey ? getVideoResolutionsByModel(modelKey) : [];
   }
 
@@ -186,14 +194,18 @@ export function buildStudioPromptData({
   references = [],
   settings,
   type,
+  models = [],
 }: {
   brandId: string;
   promptText: string;
   references?: string[];
   settings: StudioPlaygroundSettings;
   type: StudioPlaygroundType;
+  /** Model rows, for choices a row carries and no code table does. */
+  models?: readonly Pick<IModel, 'defaultResolution' | 'key' | 'resolutions'>[];
 }): PromptTextareaSchema & { isValid: boolean } {
   const config = getStudioPlaygroundTypeConfig(type);
+  const model = models.find((row) => row.key === settings.modelKey);
   const { capabilities } = config;
 
   const text = promptText.trim();
@@ -210,13 +222,15 @@ export function buildStudioPromptData({
 
   const videoResolutionOptions =
     type === 'video' && !isAutoSelectModel
-      ? getStudioResolutions(type, settings.modelKey)
+      ? getStudioResolutions(type, settings.modelKey, model)
       : [];
   const requestedVideoResolution = videoResolutionOptions.some(
     (option) => option.value === settings.resolution,
   )
     ? settings.resolution
-    : getDefaultVideoResolution(settings.modelKey);
+    : model
+      ? resolveModelDefaultResolution(model)
+      : getDefaultVideoResolution(settings.modelKey);
 
   // Avatar and voice are driven by the spoken script, so speech alone is a
   // valid submission there.

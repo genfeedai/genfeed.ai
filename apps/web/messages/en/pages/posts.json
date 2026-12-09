@@ -85,11 +85,6 @@
     "performance": "Performance",
     "publishedThread": "Published thread",
     "tiktokInboxDraftThread": "TikTok Inbox draft",
-    "profileVisibility": {
-      "ariaLabel": "Public profile",
-      "label": "Hide from my public Genfeed profile",
-      "hint": "The post stays live on the social network. Only the Genfeed profile page stops listing it."
-    },
     "contentLabel": "Content",
     "choosePlatform": "Choose a platform to preview this post.",
     "threadFooter": {
@@ -157,6 +152,11 @@
       "textLabel": "Post text",
       "save": "Update on {platform}",
       "cancel": "Cancel"
+    },
+    "comments": {
+      "label": "Comments",
+      "reply": "Reply",
+      "firstComment": "First comment"
     }
   },
   "list": {
@@ -244,11 +244,7 @@
       "sortScheduledLatest": "Scheduled, latest first",
       "sourceAria": "Source",
       "sourceExtension": "Imported",
-      "statusAria": "Status",
-      "typeAria": "Type",
-      "typeArticle": "Articles",
-      "typeNewsletter": "Newsletters",
-      "typePost": "Social posts"
+      "statusAria": "Status"
     },
     "unscheduled": "Unscheduled",
     "untitled": "Untitled post",
@@ -298,16 +294,18 @@
       "statusFailed": "Could not update the post status.",
       "textOnlyMark": "Aa",
       "notScheduled": "Not scheduled",
-      "board": {
-        "label": "Posts board",
-        "empty": "No {status} posts",
-        "scrollLeft": "Scroll the board left",
-        "scrollRight": "Scroll the board right"
-      },
       "statusTime": {
         "published": "Published {date}",
         "scheduled": "Goes out {date}"
-      }
+      },
+      "cancelFailed": "Could not cancel this post. Please try again.",
+      "cancelPost": "Cancel post",
+      "delete": "Delete",
+      "deletePost": "Delete post",
+      "publishNow": "Publish now",
+      "publishNowFailed": "Could not publish this post. Please try again.",
+      "publishNowMessage": "Publish \"{title}\" now to every channel it is set for?",
+      "publishNowTitle": "Publish now"
     },
     "admin": {
       "columnPost": "Post",

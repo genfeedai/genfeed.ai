@@ -1,11 +1,9 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PublicModelDetail } from '@genfeedai/contracts/interfaces';
-import ModelBenchmarkComparisonSection from '@public/models/[slug]/model-benchmark-comparison';
 import type { ModelBenchmarkSummary } from '@public/models/[slug]/model-benchmark-loader';
-import ModelPricingExplorer from '@public/models/[slug]/model-pricing-explorer';
+import ModelDetailTabs from '@public/models/[slug]/model-detail-tabs';
 import { Badge } from '@ui/primitives/badge';
-import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import MarketingEntrance from '@web-components/MarketingEntrance';
@@ -43,15 +41,6 @@ export default function ModelDetailContent({
   benchmark,
   model,
 }: ModelDetailContentProps) {
-  const durationLabel =
-    model.durations.length >= 2
-      ? `${Math.min(...model.durations)}–${Math.max(...model.durations)} seconds${model.defaultDuration ? ` (default ${model.defaultDuration}s)` : ''}`
-      : model.defaultDuration
-        ? `${model.defaultDuration} seconds`
-        : '-';
-  const ratiosLabel =
-    model.aspectRatios.length > 0 ? model.aspectRatios.join(' · ') : '-';
-
   return (
     <MarketingEntrance>
       <PageLayout
@@ -98,7 +87,7 @@ export default function ModelDetailContent({
           </>
         }
         heroVisual={
-          <div className="w-full max-w-md border-l border-border pl-7 sm:pl-10">
+          <div className="flex w-full max-w-md flex-col items-start gap-4 border-l border-border pl-7 sm:pl-10 lg:ml-auto">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{titleCase(model.category)}</Badge>
               {model.qualityTier ? (
@@ -108,11 +97,11 @@ export default function ModelDetailContent({
               ) : null}
               {model.isDefault ? <Badge>Default</Badge> : null}
             </div>
-            <Text className="mt-4 font-mono text-xs text-muted-foreground">
+            <Text className="block break-all font-mono text-xs text-muted-foreground">
               {model.key}
             </Text>
             <Link
-              className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-foreground underline-offset-4 hover:text-foreground hover:underline"
+              className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               href="/models"
             >
               <ArrowLeft className="size-4" />
@@ -122,67 +111,8 @@ export default function ModelDetailContent({
         }
         title={model.label}
       >
-        <div className="container mx-auto space-y-12 px-6 pb-20 md:pb-32">
-          <ModelPricingExplorer model={model} />
-          {benchmark ? (
-            <ModelBenchmarkComparisonSection
-              benchmark={benchmark}
-              model={model}
-            />
-          ) : null}
-
-          {/* Capabilities & billing specs */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <Heading as="h2" size="md">
-                Capabilities &amp; specifications
-              </Heading>
-              <span className="text-xs text-muted-foreground">
-                Unified logical contract across routed providers
-              </span>
-            </div>
-
-            <div className="grid gap-x-10 gap-y-2 rounded-lg border border-border bg-gray-100 p-5 sm:grid-cols-2">
-              <div className="flex justify-between gap-4 border-b border-border py-2 text-sm">
-                <span className="text-muted-foreground">Canonical ID</span>
-                <span className="font-mono text-xs font-medium text-foreground">
-                  {model.key}
-                </span>
-              </div>
-              <div className="flex justify-between gap-4 border-b border-border py-2 text-sm">
-                <span className="text-muted-foreground">Duration</span>
-                <span className="font-medium text-foreground">
-                  {durationLabel}
-                </span>
-              </div>
-              <div className="flex justify-between gap-4 border-b border-border py-2 text-sm">
-                <span className="text-muted-foreground">Aspect ratios</span>
-                <span className="text-right font-medium text-foreground">
-                  {ratiosLabel}
-                </span>
-              </div>
-              <div className="flex justify-between gap-4 border-b border-border py-2 text-sm">
-                <span className="text-muted-foreground">Native audio</span>
-                <span className="font-medium text-foreground">
-                  {model.hasAudioToggle ? 'Supported' : '-'}
-                </span>
-              </div>
-              <div className="flex justify-between gap-4 border-b border-border py-2 text-sm sm:border-b-0">
-                <span className="text-muted-foreground">Reference inputs</span>
-                <span className="font-medium text-foreground">
-                  {model.maxReferences && model.maxReferences > 0
-                    ? `Up to ${model.maxReferences}${model.hasEndFrame ? ' + end frame' : ''}`
-                    : '-'}
-                </span>
-              </div>
-              <div className="flex justify-between gap-4 py-2 text-sm">
-                <span className="text-muted-foreground">Max outputs</span>
-                <span className="font-medium text-foreground">
-                  {model.maxOutputs ?? '-'}
-                </span>
-              </div>
-            </div>
-          </section>
+        <div className="container mx-auto px-6 pb-20 md:pb-32">
+          <ModelDetailTabs benchmark={benchmark} model={model} />
         </div>
       </PageLayout>
     </MarketingEntrance>

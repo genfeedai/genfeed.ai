@@ -38,6 +38,7 @@ describe('Badge', () => {
     ['success', 'text-success', 'bg-success/10'],
     ['warning', 'text-warning', 'bg-warning/10'],
     ['info', 'text-info', 'bg-info/10'],
+    ['orange', 'text-accent-orange', 'bg-accent-orange/10'],
     ['secondary', 'text-muted-foreground', 'bg-tertiary'],
     ['default', 'text-primary', 'bg-primary/10'],
   ] as const)(
@@ -67,6 +68,7 @@ describe('Badge', () => {
     'default',
     'destructive',
     'info',
+    'orange',
     'secondary',
     'success',
     'warning',
@@ -235,7 +237,7 @@ describe('Badge', () => {
     ['scheduled', 'bg-warning/10', 'text-warning'],
     ['processing', 'bg-info/10', 'text-info'],
     ['warning', 'bg-warning/10', 'text-warning'],
-    ['canceled', 'bg-muted', 'text-muted-foreground'],
+    ['canceled', 'bg-accent-orange/10', 'text-accent-orange'],
   ])(
     'keeps the %s alias fill and text on one semantic tone',
     (status, bgClass, textClass) => {

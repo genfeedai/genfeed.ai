@@ -250,6 +250,8 @@ function dispatchWorkflowFamily(
       return handlers.workflowHandler.installSystemWorkflow(params, ctx);
     case 'get_workflows':
       return handlers.workflowHandler.listWorkflows(params, ctx);
+    case 'get_workflow_templates':
+      return handlers.workflowHandler.listWorkflowTemplates(params, ctx);
     case 'inspect_workflow':
       return handlers.workflowHandler.inspectWorkflow(params, ctx);
     case 'duplicate_workflow':

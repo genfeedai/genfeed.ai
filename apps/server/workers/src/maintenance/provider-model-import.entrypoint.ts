@@ -1,11 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { ModelProvider } from '@genfeedai/contracts';
+import { type ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import type { IFalModel } from '@workers/interfaces/model-discovery.interface';
 import {
   collectFalImportMetadata,
   collectProviderModel,
   type ProviderModelImportObservation,
+  type ProviderModelImportTarget,
   providerModelImportTargets,
 } from '@workers/maintenance/provider-model-import';
 import { parseProviderModelImportArgs } from '@workers/maintenance/provider-model-import.args';
@@ -18,11 +19,20 @@ const PROVIDER_KEY_PATTERN = /^[a-z0-9_]+$/;
 
 async function main(): Promise<void> {
   const args = parseProviderModelImportArgs(process.argv.slice(2));
-  const targets = providerModelImportTargets().filter(
-    (target) =>
-      (!args.provider || target.provider === args.provider) &&
-      (!args.endpoints.length || args.endpoints.includes(target.endpoint)),
-  );
+  // `--category` names an endpoint the catalog does not list yet.
+  const targets =
+    args.category && args.provider
+      ? args.endpoints.map((endpoint) => ({
+          category: args.category as ModelCategory,
+          endpoint,
+          provider: args.provider as ProviderModelImportTarget['provider'],
+        }))
+      : providerModelImportTargets().filter(
+          (target) =>
+            (!args.provider || target.provider === args.provider) &&
+            (!args.endpoints.length ||
+              args.endpoints.includes(target.endpoint)),
+        );
   if (
     !targets.length ||
     args.endpoints.some(

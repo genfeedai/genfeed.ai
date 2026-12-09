@@ -85,11 +85,6 @@
     "performance": "Rendimiento",
     "publishedThread": "Hilo publicado",
     "tiktokInboxDraftThread": "Borrador en la bandeja de TikTok",
-    "profileVisibility": {
-      "ariaLabel": "Perfil público",
-      "label": "Ocultar de mi perfil público de Genfeed",
-      "hint": "La publicación sigue en vivo en la red social. Solo la página de perfil de Genfeed deja de mostrarla."
-    },
     "contentLabel": "Contenido",
     "choosePlatform": "Elige una plataforma para previsualizar esta publicación.",
     "threadFooter": {
@@ -157,6 +152,11 @@
       "textLabel": "Texto de la publicación",
       "save": "Actualizar en {platform}",
       "cancel": "Cancelar"
+    },
+    "comments": {
+      "label": "Comentarios",
+      "reply": "Respuesta",
+      "firstComment": "Primer comentario"
     }
   },
   "list": {
@@ -244,11 +244,7 @@
       "sortScheduledLatest": "Programadas, las más lejanas primero",
       "sourceAria": "Fuente",
       "sourceExtension": "Importadas",
-      "statusAria": "Estado",
-      "typeAria": "Tipo",
-      "typeArticle": "Artículos",
-      "typeNewsletter": "Newsletters",
-      "typePost": "Publicaciones sociales"
+      "statusAria": "Estado"
     },
     "unscheduled": "Sin programar",
     "untitled": "Publicación sin título",
@@ -298,16 +294,18 @@
       "statusFailed": "No se pudo actualizar el estado de la publicación.",
       "textOnlyMark": "Aa",
       "notScheduled": "Sin programar",
-      "board": {
-        "label": "Tablero de publicaciones",
-        "empty": "Sin publicaciones {status}",
-        "scrollLeft": "Desplazar el tablero a la izquierda",
-        "scrollRight": "Desplazar el tablero a la derecha"
-      },
       "statusTime": {
         "published": "Publicada el {date}",
         "scheduled": "Sale el {date}"
-      }
+      },
+      "cancelFailed": "No se pudo cancelar esta publicación. Inténtalo de nuevo.",
+      "cancelPost": "Cancelar publicación",
+      "delete": "Eliminar",
+      "deletePost": "Eliminar publicación",
+      "publishNow": "Publicar ahora",
+      "publishNowFailed": "No se pudo publicar esta publicación. Inténtalo de nuevo.",
+      "publishNowMessage": "¿Publicar «{title}» ahora en todos los canales previstos?",
+      "publishNowTitle": "Publicar ahora"
     },
     "admin": {
       "columnPost": "Publicación",

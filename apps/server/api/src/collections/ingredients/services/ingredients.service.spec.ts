@@ -1103,6 +1103,23 @@ describe('IngredientsService', () => {
     });
   });
 
+  describe('getLibrarySummary trash count', () => {
+    it('does not count items whose files the trash purge deleted', async () => {
+      ingredientDelegate.groupBy.mockResolvedValue([]);
+
+      await service.getLibrarySummary(organizationId, { brandId });
+
+      expect(ingredientDelegate.count).toHaveBeenCalledWith({
+        where: {
+          brandId,
+          isDeleted: true,
+          organizationId,
+          storagePurgedAt: null,
+        },
+      });
+    });
+  });
+
   describe('listLibraryAssets', () => {
     it('always scopes by organizationId and isDeleted:false, newest first', async () => {
       await service.listLibraryAssets({

@@ -1049,6 +1049,14 @@
       "rejected": "Rejected",
       "requestChanges": "Changes requested",
       "unset": "Not reviewed"
+    },
+    "platform": "Platform",
+    "type": "Type",
+    "source": "Source",
+    "publicProfile": "Public profile",
+    "profileVisibility": {
+      "label": "Show on my public Genfeed profile",
+      "hint": "The post stays live on the social network. Only the Genfeed profile page stops listing it."
     }
   },
   "generationFeedback": {

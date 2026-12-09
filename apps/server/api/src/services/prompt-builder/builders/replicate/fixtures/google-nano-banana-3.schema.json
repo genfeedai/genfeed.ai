@@ -1,0 +1,133 @@
+{
+  "openapi": "3.0.2",
+  "info": {
+    "title": "Cog",
+    "version": "0.23.1"
+  },
+  "x-provider-evidence": {
+    "url": "https://replicate.com/google/nano-banana-3",
+    "fetchedAt": "2026-12-09T10:40:00Z",
+    "observedVersion": "9be054c3b59a677a80da008bce32ad30bf053fea992bee2627083c755ec8879d",
+    "note": "Published component snapshot from Replicate google/nano-banana-3 (public API schema page)."
+  },
+  "components": {
+    "schemas": {
+      "Input": {
+        "type": "object",
+        "title": "Input",
+        "required": ["prompt"],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt",
+            "x-order": 0,
+            "description": "A text description of the image you want to generate or the edit you want to make"
+          },
+          "resolution": {
+            "enum": ["1K", "2K", "4K", "8K"],
+            "type": "string",
+            "title": "resolution",
+            "description": "Resolution of the generated image. Higher resolutions take longer to generate.",
+            "default": "1K",
+            "x-order": 3
+          },
+          "image_input": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "title": "Image Input",
+            "default": [],
+            "x-order": 1,
+            "description": "Input images to edit or use as reference"
+          },
+          "aspect_ratio": {
+            "enum": [
+              "match_input_image",
+              "1:1",
+              "2:3",
+              "3:2",
+              "3:4",
+              "4:3",
+              "4:5",
+              "5:4",
+              "9:16",
+              "16:9",
+              "21:9"
+            ],
+            "type": "string",
+            "title": "aspect_ratio",
+            "description": "Aspect ratio of the generated image",
+            "default": "match_input_image",
+            "x-order": 2
+          },
+          "output_format": {
+            "enum": ["jpg", "png"],
+            "type": "string",
+            "title": "output_format",
+            "description": "Format of the output image. Transparent backgrounds are always returned as png.",
+            "default": "jpg",
+            "x-order": 6
+          },
+          "thinking_level": {
+            "enum": ["high", "minimal"],
+            "type": "string",
+            "title": "thinking_level",
+            "description": "How much the model reasons before generating. Lower levels are faster.",
+            "default": "high",
+            "x-order": 5
+          },
+          "transparent_background": {
+            "type": "boolean",
+            "title": "Transparent Background",
+            "default": false,
+            "x-order": 4,
+            "description": "Generate a PNG with a transparent background. Also works for removing the background from an input image."
+          }
+        }
+      },
+      "Output": {
+        "type": "string",
+        "title": "Output",
+        "format": "uri"
+      },
+      "resolution": {
+        "enum": ["1K", "2K", "4K", "8K"],
+        "type": "string",
+        "title": "resolution",
+        "description": "An enumeration."
+      },
+      "aspect_ratio": {
+        "enum": [
+          "match_input_image",
+          "1:1",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:3",
+          "4:5",
+          "5:4",
+          "9:16",
+          "16:9",
+          "21:9"
+        ],
+        "type": "string",
+        "title": "aspect_ratio",
+        "description": "An enumeration."
+      },
+      "output_format": {
+        "enum": ["jpg", "png"],
+        "type": "string",
+        "title": "output_format",
+        "description": "An enumeration."
+      },
+      "thinking_level": {
+        "enum": ["high", "minimal"],
+        "type": "string",
+        "title": "thinking_level",
+        "description": "An enumeration."
+      }
+    }
+  }
+}

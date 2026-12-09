@@ -177,6 +177,71 @@ describe.skipIf(!connectionString)(
       expect(await isDeleted('here')).toBe(false);
     });
 
+    it('checks the saved key of an uploaded video edit, not a video key', async () => {
+      await video('edit', orgId, IngredientStatus.UPLOADED, 48, {
+        category: IngredientCategory.VIDEO_EDIT,
+        origin: IngredientOrigin.UPLOADED,
+        s3Key: `ingredients/video_edits/bv-edit-${suffix}`,
+      });
+      presentKeys.add(`ingredients/video_edits/bv-edit-${suffix}`);
+
+      const result = await service.purge(orgId, options, NOW);
+
+      expect(result.purged).toBe(0);
+      expect(files.storedObjectExists).toHaveBeenCalledWith(
+        `ingredients/video_edits/bv-edit-${suffix}`,
+      );
+      expect(await isDeleted('edit')).toBe(false);
+    });
+
+    it('leaves a FAILED video alone when it was retried after selection', async () => {
+      await video('retried', orgId, IngredientStatus.FAILED, 30);
+      await video('gone', orgId, IngredientStatus.GENERATED, 48);
+      // The storage check runs after the FAILED candidates were selected.
+      files.storedObjectExists.mockImplementationOnce(async () => {
+        await database().ingredient.update({
+          data: { status: IngredientStatus.PROCESSING },
+          where: { id: `bv-retried-${suffix}` },
+        });
+        return false;
+      });
+
+      const result = await service.purge(orgId, options, NOW);
+
+      expect(result.purged).toBe(1);
+      expect(await isDeleted('retried')).toBe(false);
+      expect(await isDeleted('gone')).toBe(true);
+    });
+
+    it('hands back a cursor when the scan stops early and resumes from it', async () => {
+      await video('a', orgId, IngredientStatus.GENERATED, 48);
+      await video('b', orgId, IngredientStatus.GENERATED, 48);
+      const first = await service.purge(orgId, { ...options, limit: 1 }, NOW);
+
+      expect(first.videos).toHaveLength(1);
+      expect(first.nextAfterId).not.toBeNull();
+
+      const second = await service.purge(
+        orgId,
+        { ...options, afterId: first.nextAfterId ?? undefined, limit: 1 },
+        NOW,
+      );
+
+      expect(second.videos).toHaveLength(1);
+      expect(second.videos[0]?.id).not.toBe(first.videos[0]?.id);
+      expect(await isDeleted('a')).toBe(true);
+      expect(await isDeleted('b')).toBe(true);
+    });
+
+    it('reports no cursor once the scan reached the end', async () => {
+      await video('a', orgId, IngredientStatus.GENERATED, 48);
+      presentKeys.add(`ingredients/videos/bv-a-${suffix}`);
+
+      const result = await service.purge(orgId, options, NOW);
+
+      expect(result.nextAfterId).toBeNull();
+    });
+
     it('never checks storage for a video younger than a day', async () => {
       await video('young', orgId, IngredientStatus.GENERATED, 3);
 

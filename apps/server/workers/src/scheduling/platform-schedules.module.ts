@@ -69,6 +69,7 @@ import { PlatformRecoverySchedulesService } from '@workers/scheduling/platform-r
 import { PlatformScheduleRegistryService } from '@workers/scheduling/platform-schedule-registry.service';
 import { PlatformSchedulesProcessor } from '@workers/scheduling/platform-schedules.processor';
 import { PlatformWorkflowSchedulesService } from '@workers/scheduling/platform-workflow-schedules.service';
+import { ProviderModelFetchService } from '@workers/scheduling/provider-model-fetch.service';
 import { PublishSweepsProcessor } from '@workers/scheduling/publish-sweeps.processor';
 import { WorkflowContinuationReconcileService } from '@workers/scheduling/workflow-continuation-reconcile.service';
 import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
@@ -160,6 +161,7 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     PlatformPublishingTaskHandlers,
     PlatformAccountTaskHandlers,
     PlatformSchedulesProcessor,
+    ProviderModelFetchService,
     PublishSweepsProcessor,
     PlatformWorkflowSchedulesService,
     PendingWorkflowExecutionReconcileService,

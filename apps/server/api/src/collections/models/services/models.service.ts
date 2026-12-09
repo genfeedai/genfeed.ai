@@ -12,6 +12,7 @@ import {
   type PublicModelCatalogFilters,
 } from '@api/collections/models/services/public-model-catalog.types';
 import { findModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { mergeOperatorOverriddenFields } from '@api/collections/models/utils/model-operator-overrides.util';
 import { withoutUnpriceableModels } from '@api/collections/models/utils/model-pricing-attention.util';
 import {
   findModelProviderOfferQuote,
@@ -26,6 +27,7 @@ import { toPublicModelCatalogDocument } from '@api/collections/models/utils/publ
 import type { TrainingDocument } from '@api/collections/trainings/schemas/training.schema';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import { inlineOpenapiInputSchema } from '@api/services/integrations/provider-schema/openapi-property.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -41,6 +43,7 @@ import type {
   PublicModelDetail,
 } from '@genfeedai/contracts/interfaces';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -460,6 +463,13 @@ export class ModelsService extends BaseService<
       updateDto as Record<string, unknown>,
       getModelProviderConfig(existing),
     );
+    // An operator edit to a platform model outlives the next catalog sync.
+    if (existing && existing.organizationId === null) {
+      data.operatorOverriddenFields = mergeOperatorOverriddenFields(
+        existing.operatorOverriddenFields,
+        data,
+      );
+    }
     // tenant-scope-ignore: patch is bound to the id plus the platform-or-active-tenant arm from withPlatformTenantArm
     const updated = await this.prisma.model.update({
       data: data as Prisma.ModelUpdateInput,
@@ -774,7 +784,15 @@ export class ModelsService extends BaseService<
         Object.assign(patch, crunModelCatalogPatch(crunContract));
       patch.providerInputSchema = crunContract
         ? toPrismaJson(crunContract)
-        : (pendingContract.inputSchema as Prisma.InputJsonValue);
+        : // Enums behind `allOf` refs are inlined: the OpenAPI document they
+          // point into stays on the contract, not on the model row.
+          ((isRecord(pendingContract.inputSchema) &&
+          isRecord(pendingContract.openapi)
+            ? inlineOpenapiInputSchema(
+                pendingContract.inputSchema,
+                pendingContract.openapi,
+              )
+            : pendingContract.inputSchema) as Prisma.InputJsonValue);
       patch.providerSchemaFamily = pendingContract.schemaFamily as string;
       patch.providerSyncStatus = 'fresh';
       patch.pricingType = pendingContract.pricingType as string;
@@ -792,6 +810,10 @@ export class ModelsService extends BaseService<
     const data = this.splitModelData(
       patch as Record<string, unknown>,
       getModelProviderConfig(existing),
+    );
+    data.operatorOverriddenFields = mergeOperatorOverriddenFields(
+      existing.operatorOverriddenFields,
+      updateDto as Record<string, unknown>,
     );
     const updated = await this.prisma.$transaction(async (transaction) => {
       const nextModel = await transaction.model.update({
@@ -933,5 +955,18 @@ export class ModelsService extends BaseService<
     });
 
     return models.map((model) => projectRegistryModelDocument(model));
+  }
+
+  /**
+   * True when an operator retired the provider (`retiredAt` on its routing
+   * setting): its models stay retired and none is approved until it is
+   * restored.
+   */
+  async isProviderRetired(provider: string): Promise<boolean> {
+    const setting = await this.prisma.providerRoutingSetting.findUnique({
+      select: { retiredAt: true },
+      where: { provider },
+    });
+    return Boolean(setting?.retiredAt);
   }
 }

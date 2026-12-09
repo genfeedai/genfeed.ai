@@ -1,7 +1,7 @@
 import type { CreatorWallTileProps } from '@props/content/creator.props';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import CreatorWallTile from './CreatorWallTile';
+import CreatorWallTile, { postNetworks } from './CreatorWallTile';
 
 const brand = {
   id: 'b1',
@@ -72,7 +72,9 @@ describe('CreatorWallTile', () => {
       container.querySelector('img[src^="https://cdn.example.com/a"]'),
     ).toBeNull();
     expect(screen.getByText('Hot take: walk to brief.')).toBeTruthy();
-    expect(screen.getByText('@shayla_updates')).toBeTruthy();
+    // The handle sits at the bottom of a text tile, with the network stack on top.
+    expect(screen.getByText('@shayla')).toBeTruthy();
+    expect(screen.getByText('@shayla on X')).toBeTruthy();
   });
 
   it('counts a mixed image and video carousel', () => {
@@ -91,5 +93,73 @@ describe('CreatorWallTile', () => {
     });
 
     expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  it('shows one picture per network at the top left of a grouped post', () => {
+    renderTile({
+      crossPosts: [
+        { platform: 'linkedin', url: 'https://www.linkedin.com/posts/x' },
+      ],
+      description: 'Shipped today',
+      platform: 'twitter',
+      postUrl: 'https://x.com/shayla/status/1',
+    });
+
+    expect(screen.getByText('@shayla on X, LinkedIn')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'X, LinkedIn: Shipped today' }),
+    ).toBeTruthy();
+  });
+
+  it('collapses past three networks into two pictures and a +N', () => {
+    renderTile({
+      crossPosts: [
+        { platform: 'linkedin', url: 'https://www.linkedin.com/posts/x' },
+        { platform: 'instagram', url: 'https://www.instagram.com/p/x' },
+        { platform: 'threads', url: 'https://www.threads.net/@a/post/x' },
+      ],
+      description: 'Everywhere',
+      platform: 'twitter',
+      postUrl: 'https://x.com/shayla/status/1',
+    });
+
+    expect(screen.getByText('+2')).toBeTruthy();
+  });
+});
+
+describe('postNetworks', () => {
+  const post = (extra: Record<string, unknown>) =>
+    ({ id: 'p', ...extra }) as unknown as CreatorWallTileProps['post'];
+
+  it('lists the lead network first, then the others, once each', () => {
+    expect(
+      postNetworks(
+        post({
+          crossPosts: [
+            { platform: 'LinkedIn', url: 'https://l/1' },
+            { platform: 'twitter', url: 'https://x/dup' },
+          ],
+          platform: 'twitter',
+          postUrl: 'https://x/1',
+        }),
+      ),
+    ).toEqual([
+      { platform: 'twitter', url: 'https://x/1' },
+      { platform: 'linkedin', url: 'https://l/1' },
+    ]);
+  });
+
+  it('names Genfeed only when it is the sole copy', () => {
+    expect(
+      postNetworks(
+        post({
+          crossPosts: [{ platform: 'instagram', url: 'https://i/1' }],
+          platform: 'genfeed',
+        }),
+      ).map((n) => n.platform),
+    ).toEqual(['instagram']);
+    expect(
+      postNetworks(post({ platform: 'genfeed' })).map((n) => n.platform),
+    ).toEqual(['genfeed']);
   });
 });

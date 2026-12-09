@@ -320,3 +320,47 @@ describe('reviewed Fal execution contracts', () => {
     ).toBeNull();
   });
 });
+
+describe('adaptFalImageRequest choice fields', () => {
+  const schema = {
+    properties: {
+      aspect_ratio: { enum: ['1:1', '16:9', '9:16'], type: 'string' },
+      prompt: { type: 'string' },
+      quality: { enum: ['low', 'high'], type: 'string' },
+      resolution: { enum: ['1K', '2K', '4K'], type: 'string' },
+    },
+    required: ['prompt'],
+    type: 'object',
+  };
+
+  it('sends the ratio, resolution and quality the schema offers', () => {
+    expect(
+      adaptFalImageRequest(FalSchemaFamily.IMAGE_TEXT, schema, {
+        aspectRatio: '9:16',
+        height: 1920,
+        prompt: 'a lighthouse',
+        quality: 'high',
+        referenceImageUrls: [],
+        resolution: '2k',
+        width: 1080,
+      }),
+    ).toEqual({
+      aspect_ratio: '9:16',
+      prompt: 'a lighthouse',
+      quality: 'high',
+      resolution: '2K',
+    });
+  });
+
+  it('leaves out a value the schema does not offer', () => {
+    expect(
+      adaptFalImageRequest(FalSchemaFamily.IMAGE_TEXT, schema, {
+        aspectRatio: '4:5',
+        height: 1350,
+        prompt: 'a lighthouse',
+        referenceImageUrls: [],
+        width: 1080,
+      }),
+    ).toEqual({ prompt: 'a lighthouse' });
+  });
+});
