@@ -75,6 +75,23 @@ export class EventFulfilmentService {
       .finally(() => this.inFlight.delete(orderId));
   }
 
+  /**
+   * Sends the ready email again when the first try failed. The page read
+   * calls this for a ready order whose email never went out; the idempotency
+   * key keeps a duplicate send from reaching the buyer twice.
+   */
+  retryReadyEmailInBackground(orderId: string): void {
+    if (this.inFlight.has(orderId)) {
+      return;
+    }
+    this.inFlight.add(orderId);
+    void this.sendReadyEmail(orderId)
+      .catch((error: unknown) => {
+        this.loggerService.error('Event ready email retry failed', error);
+      })
+      .finally(() => this.inFlight.delete(orderId));
+  }
+
   async advance(orderId: string): Promise<void> {
     // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
     const order = await this.prisma.eventOrder.findFirst({
@@ -146,6 +163,8 @@ export class EventFulfilmentService {
       await tx.eventOrder.update({
         data: {
           amountCents: { increment: paidCents },
+          // A new payment owes the buyer a new ready email.
+          deliveryEmailSentAt: null,
           expiresAt: new Date(now.getTime() + config.linkTtlDays * DAY_MS),
           lookKeys: [...order.lookKeys, ...added],
           paidAt: order.paidAt ?? now,

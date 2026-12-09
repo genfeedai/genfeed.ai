@@ -42,6 +42,9 @@ export interface EventOrderView {
 }
 
 /** Reads of an order by its private token, by checkout session, and by email. */
+/** The photo page can stay open while the buyer chooses, so photo links last an hour. */
+const PHOTO_URL_SECONDS = 3600;
+
 @Traced()
 @Injectable()
 export class EventOrdersService {
@@ -89,6 +92,11 @@ export class EventOrdersService {
       this.fulfilment.advanceInBackground(order.id);
     }
 
+    // A ready email that failed to send goes out again when the page is read.
+    if (order.status === 'ready' && order.deliveryEmailSentAt === null) {
+      this.fulfilment.retryReadyEmailInBackground(order.id);
+    }
+
     const looks: EventOrderViewLook[] = [];
     for (const key of order.lookKeys) {
       const look = config.looks.find((candidate) => candidate.key === key);
@@ -99,6 +107,7 @@ export class EventOrdersService {
           height: row.height,
           url: await this.filesClient.getPresignedDownloadUrlForObjectKey(
             row.storageKey ?? '',
+            PHOTO_URL_SECONDS,
           ),
           width: row.width,
         })),

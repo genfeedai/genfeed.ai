@@ -817,13 +817,16 @@ export class FilesClientService {
   /** Sign the exact persisted object key without URL path reinterpretation. */
   async getPresignedDownloadUrlForObjectKey(
     storageKey: string,
+    expiresInSeconds?: number,
   ): Promise<string> {
     const response = await this.send(
       'getPresignedDownloadUrlForObjectKey',
       () =>
         this.httpService.post(
           `${this.filesServiceUrl}/v1/files/presigned-download`,
-          { storageKey },
+          expiresInSeconds === undefined
+            ? { storageKey }
+            : { expiresInSeconds, storageKey },
           this.requestConfig(FILES_REQUEST_TIMEOUT_MS.QUICK),
         ),
       { retryPolicy: FilesRetryPolicy.IDEMPOTENT },

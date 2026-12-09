@@ -352,6 +352,29 @@ describe.skipIf(!connectionString)(
       expect(order.tokenHash).not.toContain(token);
     });
 
+    it('sends the ready email again when the page is read after a failed send', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      // The first send failed: the order is ready but no email is recorded.
+      await prisma.eventOrder.update({
+        data: { deliveryEmailSentAt: null },
+        where: { id: orderId },
+      });
+      sentEmails.length = 0;
+
+      await orders.view(links.tokenFor(orderId));
+      await vi.waitFor(
+        async () => {
+          const current = await prisma.eventOrder.findUniqueOrThrow({
+            where: { id: orderId },
+          });
+          expect(current.deliveryEmailSentAt).not.toBeNull();
+        },
+        { interval: 25, timeout: 10_000 },
+      );
+      expect(sentEmails).toHaveLength(1);
+    });
+
     it('opens the order only on its private token', async () => {
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);

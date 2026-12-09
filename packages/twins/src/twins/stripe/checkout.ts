@@ -42,7 +42,22 @@ export function createSession(
   }
   const lines = asList(form.line_items).map((raw) => {
     const item = toFormRecord(raw);
-    const priceId = asString(item.price) ?? '';
+    const inline = toFormRecord(item.price_data);
+    let priceId = asString(item.price) ?? '';
+    if (!priceId && asString(inline.unit_amount)) {
+      // Inline price_data: Stripe makes a one-off price for the session.
+      priceId = nextId(state, 'price');
+      state.prices[priceId] = {
+        active: false,
+        currency: asString(inline.currency) ?? 'usd',
+        id: priceId,
+        object: 'price',
+        product: null,
+        recurring: null,
+        type: 'one_time',
+        unit_amount: Number(asString(inline.unit_amount)),
+      };
+    }
     if (!state.prices[priceId]) {
       throw missingResource('price', priceId);
     }
