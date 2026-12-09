@@ -280,7 +280,6 @@ function summarizeModelPricing(model: PublicModelDetail): {
   secondaryLine: string;
   unitLabel: string;
 } {
-  const margin = model.marginMultiplier || 1.5;
   const activeWithRates = model.providers.filter(
     (offer) => offer.isActive && offer.minUnitPriceUsd !== null,
   );
@@ -297,35 +296,27 @@ function summarizeModelPricing(model: PublicModelDetail): {
         : base;
     });
     const minEffective = Math.min(...effectivePrices);
-    const minProvider = Math.min(
-      ...activeWithRates.map((offer) => offer.minUnitPriceUsd ?? Infinity),
-    );
-    const maxProvider = Math.max(
-      ...activeWithRates.map(
-        (offer) => offer.maxUnitPriceUsd ?? offer.minUnitPriceUsd ?? 0,
-      ),
-    );
-    const minSell = minProvider * margin;
-    const maxSell = maxProvider * margin;
-    const minCredits = Math.ceil(Number((minSell / 0.01).toFixed(6)));
-    const maxCredits = Math.ceil(Number((maxSell / 0.01).toFixed(6)));
-    const creditRange =
-      minCredits === maxCredits
-        ? `${minCredits} cr/${unitLabel}`
-        : `${minCredits}-${maxCredits} cr/${unitLabel}`;
+    const maxEffective = Math.max(...effectivePrices);
+    const providerCount = new Set(
+      activeWithRates.map((offer) => offer.provider),
+    ).size;
+    const secondaryLine =
+      maxEffective > minEffective
+        ? `${formatUsd(minEffective)}–${formatUsd(maxEffective)}/${unitLabel} across ${providerCount} providers`
+        : providerCount > 1
+          ? `Verified across ${providerCount} providers · Auto-routed`
+          : 'Verified provider rate · Auto-routed';
 
     return {
       heroValue: `${formatUsd(minEffective)}/${unitLabel}`,
-      secondaryLine: `${creditRange} · Auto-routed`,
+      secondaryLine,
       unitLabel,
     };
   }
 
   return {
-    heroValue: `${model.cost} cr`,
-    secondaryLine: model.costPerUnit
-      ? `${model.costPerUnit} cr/${unitLabel} base · Genfeed`
-      : 'Live registry pricing',
+    heroValue: 'Live routing',
+    secondaryLine: 'Verified provider pricing',
     unitLabel,
   };
 }

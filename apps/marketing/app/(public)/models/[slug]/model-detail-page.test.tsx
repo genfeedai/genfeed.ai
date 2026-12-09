@@ -1,5 +1,5 @@
 import type { PublicModelDetail } from '@genfeedai/contracts/interfaces';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -231,14 +231,45 @@ describe('/models/[slug] page', () => {
     const element = await ModelDetailPage({
       params: Promise.resolve({ slug: 'alibaba-happywan' }),
     });
-    render(element);
+    const { container } = render(element);
 
     expect(screen.getByRole('heading', { name: 'HappyWan' })).toBeTruthy();
-    expect(screen.getByText('30 cr/s')).toBeTruthy();
+    expect(screen.getByText('Best provider rate')).toBeTruthy();
+    expect(screen.getByText('Provider spread')).toBeTruthy();
+    expect(screen.getByText('Save 50% via fal.ai')).toBeTruthy();
     expect(screen.getByText('-50% promo')).toBeTruthy();
+    expect(screen.queryByText(/Genfeed price/i)).toBeNull();
+    expect(screen.queryByText(/Genfeed customer/i)).toBeNull();
+    expect(screen.queryByText(/1\.5x/i)).toBeNull();
+    expect(container.querySelector('select')).toBeNull();
+    expect(
+      screen.getByRole('combobox', { name: 'Select pricing tier' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('combobox', { name: 'Select history range' }),
+    ).toBeTruthy();
     expect(
       screen.getByRole('img', { name: 'Model price variation chart' }),
     ).toBeTruthy();
+    const chartDots = container.querySelectorAll('[data-chart-dot]');
+    expect(chartDots.length).toBeGreaterThan(0);
+    for (const dot of chartDots) {
+      expect(dot.className).toContain('rounded-full');
+    }
+
+    // Section tabs keep the page focused instead of one long scroll
+    expect(screen.queryByText('Capabilities & specifications')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Price history/i }));
+    expect(
+      screen.getByRole('heading', {
+        name: 'Detected price & promotion history',
+      }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Specs' }));
+    expect(
+      screen.getByRole('heading', { name: 'Capabilities & specifications' }),
+    ).toBeTruthy();
+
     const shareLink = screen.getByRole('link', { name: /Share on X/i });
     expect(shareLink.getAttribute('href')).toContain(
       'https://x.com/intent/tweet',
