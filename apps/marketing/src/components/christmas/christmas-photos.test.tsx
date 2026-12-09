@@ -1,0 +1,136 @@
+import { EVENT_PAGES } from '@genfeedai/contracts/constants';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { getChristmasCopy } from '@website-src/i18n/copy/christmas';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EventApiError, type EventOrderView } from './christmas-api';
+import ChristmasPhotos from './christmas-photos';
+
+const getEventOrder = vi.fn();
+const addEventLooks = vi.fn();
+const claimEventOrder = vi.fn();
+
+vi.mock('./christmas-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./christmas-api')>()),
+  addEventLooks: (...args: unknown[]) => addEventLooks(...args),
+  claimEventOrder: (...args: unknown[]) => claimEventOrder(...args),
+  getEventOrder: (...args: unknown[]) => getEventOrder(...args),
+}));
+
+const image = (n: number) => ({
+  height: 1500,
+  url: `https://img.example/${n}.jpg`,
+  width: 1200,
+});
+
+const ready: EventOrderView = {
+  emailMasked: 'b***@example.com',
+  expiresAt: '2027-01-08T00:00:00.000Z',
+  looks: [
+    {
+      images: [image(1), image(2), image(3)],
+      key: 'christmas-card',
+      label: 'Christmas card',
+    },
+    {
+      images: [image(4), image(5), image(6)],
+      key: 'christmas-snow-globe',
+      label: 'Snow globe',
+    },
+  ],
+  photoCount: 6,
+  slug: 'christmas',
+  status: 'ready',
+};
+
+function renderPage(locale: 'en' | 'de' = 'en') {
+  const copy = getChristmasCopy(locale);
+  render(
+    <ChristmasPhotos
+      config={EVENT_PAGES.christmas}
+      copy={copy}
+      locale={locale}
+      token="tok_123"
+    />,
+  );
+  return copy;
+}
+
+describe('Christmas photos page', () => {
+  beforeEach(() => {
+    getEventOrder.mockReset().mockResolvedValue(ready);
+    addEventLooks
+      .mockReset()
+      .mockResolvedValue({ url: 'https://checkout.example/more' });
+    claimEventOrder.mockReset().mockResolvedValue(null);
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        assign: vi.fn(),
+        href: 'https://genfeed.ai/christmas/photos/tok_123',
+        search: '',
+      },
+    });
+  });
+
+  it('shows the photos grouped by look under the private link', async () => {
+    const copy = renderPage();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Christmas card' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Snow globe' })).toBeVisible();
+    expect(screen.getAllByRole('img')).toHaveLength(6);
+    expect(screen.getByText(copy.photos.badge)).toBeVisible();
+    expect(getEventOrder).toHaveBeenCalledWith('tok_123');
+  });
+
+  it('offers only the looks the order does not have, and sends the language to checkout', async () => {
+    const copy = renderPage('de');
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.photos.addMore }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Am Kamin');
+    expect(dialog).not.toHaveTextContent('Weihnachtskarte');
+    expect(dialog).not.toHaveTextContent('Schneekugel');
+
+    fireEvent.click(screen.getByRole('button', { name: /Am Kamin/ }));
+    const buttons = screen.getAllByRole('button', {
+      name: copy.photos.addMore,
+    });
+    fireEvent.click(buttons[buttons.length - 1] as HTMLElement);
+
+    await waitFor(() =>
+      expect(addEventLooks).toHaveBeenCalledWith(
+        'tok_123',
+        ['christmas-fireside'],
+        'de',
+      ),
+    );
+  });
+
+  it('says the link has ended when the order is gone', async () => {
+    getEventOrder.mockRejectedValue(new EventApiError(404, 'gone'));
+    const copy = renderPage();
+
+    expect(
+      await screen.findByRole('heading', { name: copy.photos.expiredTitle }),
+    ).toBeInTheDocument();
+  });
+
+  it('sends "Open in Genfeed" to sign-up with the Christmas tags while claim is not live', async () => {
+    const copy = renderPage();
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.photos.claim }),
+    );
+
+    await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
+    const target = new URL(
+      (window.location.assign as ReturnType<typeof vi.fn>).mock
+        .calls[0]?.[0] as string,
+    );
+    expect(target.pathname).toContain('sign-up');
+    expect(target.searchParams.get('utm_source')).toBe('event-christmas');
+  });
+});

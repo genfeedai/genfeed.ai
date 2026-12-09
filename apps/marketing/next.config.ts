@@ -9,6 +9,7 @@ import {
   X_PLAYER_CARD_PATH,
   X_PLAYER_FRAME_ANCESTORS,
 } from './src/data/x-player-card';
+import { LOCALIZED_MARKETING_LOCALE_PATTERN } from './src/i18n/locale-codes';
 import { LOCALE_REDIRECTS, LOCALE_REWRITES } from './src/i18n/locale-routes';
 
 const websiteDir = path.dirname(fileURLToPath(import.meta.url));
@@ -42,6 +43,16 @@ const config = createAppNextConfig({
         },
       ],
       source: '/(.*)',
+    },
+    {
+      // A buyer's private Christmas link: the page itself also says noindex,
+      // but the catch-all above says `index`, so say it here too, and never
+      // let a shared cache keep a copy of the photos.
+      headers: [
+        { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+        { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+      ],
+      source: `/:locale(${LOCALIZED_MARKETING_LOCALE_PATTERN})?/christmas/:page(photos|thanks)/:path*`,
     },
     {
       headers: [
