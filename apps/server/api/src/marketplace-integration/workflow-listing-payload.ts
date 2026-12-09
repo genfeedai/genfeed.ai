@@ -40,7 +40,7 @@ const inputVariableSchema = z
  * `key` is set on catalog workflows: the install then reads the pinned catalog
  * definition by that key instead of trusting the listing's copy.
  */
-export const workflowListingPayloadSchema = z.object({
+const workflowListingPayloadSchema = z.object({
   category: z.string().optional(),
   description: z.string().optional(),
   edges: z.array(edgeSchema).default([]),
