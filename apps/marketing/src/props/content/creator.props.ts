@@ -59,6 +59,8 @@ export interface CreatorReachProps {
 export interface CreatorHeaderProps {
   brand: Brand;
   handle: string;
+  /** The Analytics button shows only when the analytics page can be served. */
+  hasAnalytics?: boolean;
   profileUrl: string;
   reach?: CreatorReach | null;
 }
@@ -86,6 +88,7 @@ export interface CreatorProfileLayoutProps {
   children: ReactNode;
   counts: CreatorTabCounts;
   handle: string;
+  hasAnalytics?: boolean;
   reach?: CreatorReach | null;
 }
 

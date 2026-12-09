@@ -275,7 +275,7 @@ export async function CreatorProfile({
     notFound();
   }
 
-  const { brand, counts, reach } = data;
+  const { brand, counts, hasAnalytics, reach } = data;
   const canonicalHandle = brand.slug || handle;
   const active: CreatorProfileTab | null = resolveCreatorType(type, counts);
   const isEmpty = Object.values(counts).every((count) => count === 0);
@@ -303,6 +303,7 @@ export async function CreatorProfile({
         brand={brand}
         counts={counts}
         handle={canonicalHandle}
+        hasAnalytics={hasAnalytics}
         reach={reach}
       >
         {isEmpty ? (
