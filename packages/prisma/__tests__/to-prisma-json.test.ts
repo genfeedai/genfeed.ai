@@ -40,4 +40,20 @@ describe('toPrismaJson', () => {
       lastClickAt: '2026-08-19T12:00:00.000Z',
     });
   });
+
+  it('strips PostgreSQL-illegal NUL bytes and unpaired surrogates while preserving valid emoji pairs', () => {
+    const loneHigh = String.fromCharCode(0xd83d);
+    const loneLow = String.fromCharCode(0xdd25);
+    const input = {
+      [`bad${'\u0000'}key${loneHigh}`]: `val${'\u0000'}ue`,
+      caption: `Hot take ${'🔥'} ${loneHigh} end ${loneLow} trail${loneHigh}`,
+      tags: [`ok${'\u0000'}`, `fire 🔥`],
+    };
+
+    expect(toPrismaJson(input)).toEqual({
+      badkey: 'value',
+      caption: 'Hot take 🔥  end  trail',
+      tags: ['ok', 'fire 🔥'],
+    });
+  });
 });

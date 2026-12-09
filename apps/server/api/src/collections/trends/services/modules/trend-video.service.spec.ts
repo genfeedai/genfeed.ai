@@ -540,6 +540,80 @@ describe('TrendVideoService', () => {
       expect(mockPrisma.trendingVideo.findMany).not.toHaveBeenCalled();
       expect(mockPrisma.trendingVideo.create).not.toHaveBeenCalled();
     });
+
+    it('sanitizes NUL bytes and unpaired surrogates for videos with and without externalId', async () => {
+      const loneHigh = String.fromCharCode(0xd83d);
+      mockApifyService.getTikTokVideos.mockResolvedValue([
+        {
+          description: `clip\u0000desc ${loneHigh}🔥`,
+          externalId: 'vid-dirty',
+          title: `title\u0000${loneHigh}`,
+        },
+        {
+          description: `no-id\u0000desc ${loneHigh}`,
+          title: `no-id\u0000title`,
+        },
+      ]);
+      mockPrisma.trendingVideo.findMany.mockResolvedValue([]);
+
+      await expect(service.fetchAndCacheViralVideos('tiktok', 2)).resolves.toBe(
+        2,
+      );
+
+      const firstPayload = mockPrisma.trendingVideo.create.mock.calls[0]?.[0]
+        .data.data as Record<string, unknown>;
+      const secondPayload = mockPrisma.trendingVideo.create.mock.calls[1]?.[0]
+        .data.data as Record<string, unknown>;
+
+      expect(firstPayload).toMatchObject({
+        description: 'clipdesc 🔥',
+        externalId: 'vid-dirty',
+        title: 'title',
+      });
+      expect(secondPayload).toMatchObject({
+        description: 'no-iddesc ',
+        title: 'no-idtitle',
+      });
+      expect(typeof secondPayload.expiresAt).toBe('string');
+    });
+
+    it('continues caching remaining videos when a single video write fails', async () => {
+      mockApifyService.getTikTokVideos.mockResolvedValue([
+        { externalId: 'bad-video', title: 'Bad' },
+        { externalId: 'good-video', title: 'Good' },
+      ]);
+      mockPrisma.trendingVideo.findMany.mockResolvedValue([]);
+      mockPrisma.trendingVideo.create
+        .mockRejectedValueOnce(new Error('P2007: invalid input syntax'))
+        .mockResolvedValueOnce({ id: 'created-good' });
+
+      await expect(service.fetchAndCacheViralVideos('tiktok', 2)).resolves.toBe(
+        1,
+      );
+
+      const secondPayload = mockPrisma.trendingVideo.create.mock.calls[1]?.[0]
+        .data.data as Record<string, unknown>;
+      expect(secondPayload).toMatchObject({
+        externalId: 'good-video',
+        title: 'Good',
+      });
+      expect(mockLoggerService.warn).toHaveBeenCalled();
+    });
+
+    it('fails the batch when every video write fails', async () => {
+      mockApifyService.getTikTokVideos.mockResolvedValue([
+        { externalId: 'bad-video', title: 'Bad' },
+      ]);
+      mockPrisma.trendingVideo.findMany.mockResolvedValue([]);
+      mockPrisma.trendingVideo.create.mockRejectedValueOnce(
+        new Error('database unavailable'),
+      );
+
+      await expect(service.fetchAndCacheViralVideos('tiktok', 1)).resolves.toBe(
+        0,
+      );
+      expect(mockLoggerService.error).toHaveBeenCalled();
+    });
   });
 
   describe('fetchAndCacheHashtags', () => {
