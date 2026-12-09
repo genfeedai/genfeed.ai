@@ -975,13 +975,8 @@ describe('ModelsService', () => {
       isActive: true,
       maxReferences: 14,
     });
-    expect(modelDelegate.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          operatorOverriddenFields: ['label', 'maxReferences'],
-        }),
-      }),
-    );
+    const data = modelDelegate.update.mock.calls.at(-1)?.[0]?.data;
+    expect(data.operatorOverriddenFields).toEqual(['label', 'maxReferences']);
   });
 
   it('stores a Replicate schema with enums inlined from its OpenAPI document on approval', async () => {
@@ -1018,22 +1013,13 @@ describe('ModelsService', () => {
     });
     modelDelegate.update.mockResolvedValue(makeModel());
     await service.approveRegistryModel('model-1', {}, 'operator-1');
-    expect(modelDelegate.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          providerInputSchema: {
-            properties: {
-              resolution: {
-                default: '720p',
-                enum: ['480p', '720p'],
-                type: 'string',
-              },
-            },
-            type: 'object',
-          },
-        }),
-      }),
-    );
+    const data = modelDelegate.update.mock.calls.at(-1)?.[0]?.data;
+    expect(data.providerInputSchema).toEqual({
+      properties: {
+        resolution: { default: '720p', enum: ['480p', '720p'], type: 'string' },
+      },
+      type: 'object',
+    });
   });
   it.each([
     'valid',

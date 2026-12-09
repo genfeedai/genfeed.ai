@@ -31,7 +31,7 @@ const END_FRAME_KEYS = [
  * never switched on from the schema: input-video seconds are billed apart
  * from the output and are not priced yet.
  */
-export const PROVIDER_VIDEO_INPUT_KEYS = [
+const PROVIDER_VIDEO_INPUT_KEYS = [
   'video',
   'video_url',
   'input_video',

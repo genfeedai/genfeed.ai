@@ -3,7 +3,7 @@
  * operator writes one, it is recorded in `operatorOverriddenFields` and the
  * deploy-time catalog sync stops writing it, so the edit survives the deploy.
  */
-export const OPERATOR_OVERRIDABLE_MODEL_FIELDS: ReadonlySet<string> = new Set([
+const OPERATOR_OVERRIDABLE_MODEL_FIELDS: ReadonlySet<string> = new Set([
   'aspectRatios',
   'capabilities',
   'category',

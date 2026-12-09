@@ -194,17 +194,18 @@ export function buildStudioPromptData({
   references = [],
   settings,
   type,
-  model,
+  models = [],
 }: {
   brandId: string;
   promptText: string;
   references?: string[];
   settings: StudioPlaygroundSettings;
   type: StudioPlaygroundType;
-  /** The selected model's row, for choices it carries and no code table does. */
-  model?: Pick<IModel, 'defaultResolution' | 'key' | 'resolutions'>;
+  /** Model rows, for choices a row carries and no code table does. */
+  models?: readonly Pick<IModel, 'defaultResolution' | 'key' | 'resolutions'>[];
 }): PromptTextareaSchema & { isValid: boolean } {
   const config = getStudioPlaygroundTypeConfig(type);
+  const model = models.find((row) => row.key === settings.modelKey);
   const { capabilities } = config;
 
   const text = promptText.trim();
@@ -227,7 +228,7 @@ export function buildStudioPromptData({
     (option) => option.value === settings.resolution,
   )
     ? settings.resolution
-    : model && model.key === settings.modelKey
+    : model
       ? resolveModelDefaultResolution(model)
       : getDefaultVideoResolution(settings.modelKey);
 
