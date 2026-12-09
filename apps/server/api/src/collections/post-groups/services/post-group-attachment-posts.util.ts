@@ -84,13 +84,16 @@ export function planAttachmentPosts(params: {
   const followUpKey = (attachment: ReleaseAttachmentInput): string =>
     `${attachment.kind}\u0000${attachment.body.trim()}`;
   const releaseKeys = new Set(releaseScoped.map(followUpKey));
-  const targetScoped = params.targetAttachments
-    .filter(isFollowUp)
-    .filter((attachment) => !releaseKeys.has(followUpKey(attachment)));
+  const targetFollowUps = params.targetAttachments.filter(isFollowUp);
+  const targetScoped = targetFollowUps.filter(
+    (attachment) => !releaseKeys.has(followUpKey(attachment)),
+  );
 
   if (getChannelThreadChildCapability(params.platform).kind === 'unsupported') {
+    // Judge the target's own comments as written: a repeat of a release-wide
+    // comment is still one the owner aimed at this channel.
     const isAimedAtChannel =
-      targetScoped.length > 0 ||
+      targetFollowUps.length > 0 ||
       releaseScoped.some((attachment) => attachment.platform);
     if (isAimedAtChannel) {
       throw new BadRequestException(

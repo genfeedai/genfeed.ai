@@ -411,6 +411,18 @@ describe('planAttachmentPosts', () => {
     ).toEqual(['a', 'b']);
   });
 
+  it('still refuses a target comment on a channel with no comment surface when it repeats a release one', () => {
+    expect(() =>
+      planAttachmentPosts({
+        platform: CredentialPlatform.TIKTOK,
+        releaseAttachments: [
+          { body: 'a', kind: ReleaseAttachmentKind.COMMENT },
+        ],
+        targetAttachments: [{ body: 'a', kind: ReleaseAttachmentKind.COMMENT }],
+      }),
+    ).toThrow(BadRequestException);
+  });
+
   it('refuses a plan larger than one target can carry', () => {
     const attachments = Array.from({ length: 51 }, (_, index) => ({
       body: `comment ${index}`,
