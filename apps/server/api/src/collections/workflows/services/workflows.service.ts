@@ -835,7 +835,15 @@ export class WorkflowsService extends BaseService<
               workflow.label ||
               'A workflow published from the builder',
             downloadData: {
+              ...(typeof workflow.metadata?.category === 'string'
+                ? { category: workflow.metadata.category }
+                : {}),
+              description: workflow.description,
               edges,
+              ...(typeof workflow.metadata?.icon === 'string'
+                ? { icon: workflow.metadata.icon }
+                : {}),
+              inputVariables: workflow.inputVariables ?? [],
               name: workflow.label,
               nodes,
               version: 1,

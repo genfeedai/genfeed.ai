@@ -418,6 +418,7 @@ describe('operations/admin-marketplace-sync', () => {
         category: 'generation',
         edges: WORKFLOW.edges,
         inputVariables: WORKFLOW.inputVariables,
+        key: 'one-image',
         name: 'One Image',
         nodes: WORKFLOW.nodes,
       });

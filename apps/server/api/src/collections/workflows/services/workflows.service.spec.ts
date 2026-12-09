@@ -7,6 +7,7 @@ import { buildSystemWorkflowMetadata } from '@api/collections/workflows/system-w
 import { EXCLUDE_SYSTEM_WORKFLOW } from '@api/collections/workflows/utils/workflow-list-where.util';
 import { SYSTEM_WORKFLOW_CATALOG } from '@api/collections/workflows/workflows.tokens';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { MarketplaceApiClient } from '@api/marketplace-integration/marketplace-api-client';
 import { WorkflowExecutionTrigger, WorkflowStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -1001,6 +1002,68 @@ describe('WorkflowsService.publishToMarketplace', () => {
     });
     expect(result).toBeInstanceOf(WorkflowEntity);
     expect(result.id).toBe('workflow-1');
+  });
+});
+
+describe('WorkflowsService.publishToMarketplace listing payload', () => {
+  const logger = {
+    debug: vi.fn(),
+    error: vi.fn(),
+    log: vi.fn(),
+    warn: vi.fn(),
+  };
+
+  it('publishes the input variables, description, icon and category with the graph', async () => {
+    const createListing = vi.fn().mockResolvedValue({ id: 'listing-1' });
+    const marketplace = {
+      createListing,
+      getSellerProfile: vi.fn().mockResolvedValue({ id: 'seller-1' }),
+      submitForReview: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new WorkflowsService(
+      {} as never,
+      logger as never,
+      {
+        get: vi.fn((token: unknown) =>
+          token === MarketplaceApiClient ? marketplace : undefined,
+        ),
+      } as never,
+    );
+    const inputVariables = [
+      {
+        key: 'startImage',
+        label: 'Start image',
+        required: true,
+        type: 'image',
+      },
+    ];
+    vi.spyOn(service, 'findMutableOwnedOrThrow').mockResolvedValue({
+      description: 'Animate a still',
+      edges: [],
+      inputVariables,
+      label: 'Image to video',
+      metadata: { category: 'video', icon: 'film' },
+      nodes: [{ id: 'n1', type: 'ai-generate-video' }],
+    } as never);
+    vi.spyOn(service, 'patch').mockResolvedValue({ id: 'workflow-1' } as never);
+
+    await service.publishToMarketplace(
+      'workflow-1',
+      'user-1',
+      'org-1',
+      'Bearer seller',
+    );
+
+    expect(createListing.mock.calls[0][1].downloadData).toEqual({
+      category: 'video',
+      description: 'Animate a still',
+      edges: [],
+      icon: 'film',
+      inputVariables,
+      name: 'Image to video',
+      nodes: [{ id: 'n1', type: 'ai-generate-video' }],
+      version: 1,
+    });
   });
 });
 

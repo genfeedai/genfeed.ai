@@ -177,12 +177,20 @@ describe('MarketplaceInstallService', () => {
   });
 
   describe('workflow install', () => {
+    const node = {
+      data: { label: 'Generate' },
+      id: 'n1',
+      position: { x: 0, y: 0 },
+      type: 'ai-generate-image',
+    };
+    const edge = { id: 'e1', source: 'n1', target: 'n2' };
+
     it('creates a workflow from the marketplace download data', async () => {
       publish({
         downloadData: {
-          edges: [{ id: 'e1' }],
+          edges: [edge],
           name: 'Imported Flow',
-          nodes: [{ id: 'n1' }],
+          nodes: [node],
         },
         title: 'Flow Listing',
         type: ListingType.WORKFLOW,
@@ -203,20 +211,107 @@ describe('MarketplaceInstallService', () => {
       expect(workspace.workflows).toEqual([
         {
           input: {
-            edges: [{ id: 'e1' }],
+            description: undefined,
+            edges: [edge],
+            inputVariables: [],
             label: 'Imported Flow',
             metadata: {
               createdFrom: 'marketplace',
               sourceListingId: listingId,
               sourceType: 'marketplace-listing',
             },
-            nodes: [{ id: 'n1' }],
+            nodes: [node],
             trigger: 'manual',
           },
           organizationId: orgId,
           userId,
         },
       ]);
+    });
+
+    it('keeps the input variables, description, icon and category of the listing', async () => {
+      const inputVariables = [
+        {
+          key: 'startImage',
+          label: 'Start image',
+          required: true,
+          type: 'image',
+        },
+      ];
+      publish({
+        downloadData: {
+          category: 'video',
+          description: 'Animate a still',
+          edges: [edge],
+          icon: 'film',
+          inputVariables,
+          name: 'Still to video',
+          nodes: [node],
+        },
+        title: 'Flow Listing',
+        type: ListingType.WORKFLOW,
+      });
+
+      await service.installToWorkspace(listingId, userId, orgId, buyerToken);
+
+      expect(workspace.workflows[0]?.input).toMatchObject({
+        description: 'Animate a still',
+        inputVariables,
+        metadata: { category: 'video', icon: 'film' },
+      });
+    });
+
+    it('installs the pinned catalog definition when the listing names a catalog key', async () => {
+      publish({
+        downloadData: {
+          // A stale copy in the listing must not win over the pinned workflow.
+          edges: [edge],
+          inputVariables: [],
+          key: 'image-to-video',
+          name: 'Image to video',
+          nodes: [node],
+        },
+        title: 'Image to video',
+        type: ListingType.WORKFLOW,
+      });
+
+      await service.installToWorkspace(listingId, userId, orgId, buyerToken);
+
+      const input = workspace.workflows[0]?.input;
+      expect(input).toMatchObject({ templateId: 'image-to-video' });
+      expect(input).not.toHaveProperty('nodes');
+      expect(input).not.toHaveProperty('edges');
+      expect(input).not.toHaveProperty('inputVariables');
+    });
+
+    it('installs the listing graph when its key is not in the catalog', async () => {
+      publish({
+        downloadData: {
+          edges: [edge],
+          key: 'not-a-catalog-workflow',
+          nodes: [node],
+        },
+        title: 'Seller flow',
+        type: ListingType.WORKFLOW,
+      });
+
+      await service.installToWorkspace(listingId, userId, orgId, buyerToken);
+
+      expect(workspace.workflows[0]?.input).toMatchObject({ nodes: [node] });
+      expect(workspace.workflows[0]?.input).not.toHaveProperty('templateId');
+    });
+
+    it('refuses a listing whose graph is malformed', async () => {
+      publish({
+        downloadData: { nodes: [{ id: 'n1' }] },
+        title: 'Broken',
+        type: ListingType.WORKFLOW,
+      });
+
+      await expect(
+        service.installToWorkspace(listingId, userId, orgId, buyerToken),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(workspace.workflows).toEqual([]);
     });
 
     it('defaults missing nodes/edges/name and falls back to the listing title', async () => {

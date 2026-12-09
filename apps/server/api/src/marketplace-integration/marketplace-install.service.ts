@@ -1,10 +1,16 @@
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
+import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import { MarketplaceApiClient } from '@api/marketplace-integration/marketplace-api-client';
-import { ListingType, PromptCategory } from '@genfeedai/contracts';
+import { readWorkflowListingPayload } from '@api/marketplace-integration/workflow-listing-payload';
+import {
+  ListingType,
+  PromptCategory,
+  WorkflowTrigger,
+} from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -129,24 +135,38 @@ export class MarketplaceInstallService {
       'MarketplaceInstallService',
     );
 
+    const listing = readWorkflowListingPayload(downloadData);
+    // A catalog workflow installs the pinned definition by its key, so the shop
+    // and the app cannot differ; any other listing installs its own graph.
+    const pinned =
+      listing.key !== undefined &&
+      Object.hasOwn(WORKFLOW_TEMPLATES, listing.key)
+        ? WORKFLOW_TEMPLATES[listing.key]
+        : undefined;
+    const category = pinned?.category ?? listing.category;
+    const icon = pinned?.icon ?? listing.icon;
+
     const workflow = await this.workflowsService.createWorkflow(
       userId,
       organizationId,
       {
-        // @ts-expect-error type cast
-        edges:
-          (downloadData.edges as unknown as Record<string, unknown>[]) || [],
-        label: (downloadData.name as string) || title,
+        description: pinned?.description ?? listing.description,
+        label: listing.name || title,
         metadata: {
+          ...(category ? { category } : {}),
           createdFrom: 'marketplace',
+          ...(icon ? { icon } : {}),
           sourceListingId: listingId,
           sourceType: 'marketplace-listing',
         },
-        // @ts-expect-error type cast
-        nodes:
-          (downloadData.nodes as unknown as Record<string, unknown>[]) || [],
-        // @ts-expect-error type cast
-        trigger: 'manual',
+        trigger: WorkflowTrigger.MANUAL,
+        ...(pinned
+          ? { templateId: listing.key }
+          : {
+              edges: listing.edges,
+              inputVariables: listing.inputVariables,
+              nodes: listing.nodes,
+            }),
       },
     );
 
