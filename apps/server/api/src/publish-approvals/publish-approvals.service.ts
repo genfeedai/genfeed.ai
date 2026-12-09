@@ -37,6 +37,11 @@ import {
   describeLostTransition,
   describeRejectedTransition,
 } from '@api/publish-approvals/publish-claim-held.util';
+import {
+  assertYoutubeMemberApproval,
+  assertYoutubeUploadStillApproved,
+  isYoutubePlatform,
+} from '@api/publish-approvals/youtube-member-approval';
 import type { ServerLogger, ServerPrisma } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -387,6 +392,8 @@ export class PublishApprovalsService {
     transaction?: Prisma.TransactionClient,
   ): Promise<void> {
     this.contractCodec.assertTargetStatus(post);
+    // YouTube: only a member's own request in the app may approve an upload.
+    if (isYoutubePlatform(post.platform)) assertYoutubeMemberApproval('upload');
     const origin = readApprovalOrigin();
     await this.publishHold?.assertPostPublishable({
       isConfirmedInConversation: isConfirmedInConversation(),
@@ -495,6 +502,7 @@ export class PublishApprovalsService {
         throw error;
       }
       await this.assertClaimNotHeld(approval);
+      assertYoutubeUploadStillApproved(post.platform, approval.provenance);
       await assertApprovalEnhancementReady({
         gate: this.mediaReadinessGate,
         post,

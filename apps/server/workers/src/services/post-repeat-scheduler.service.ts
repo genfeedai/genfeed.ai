@@ -5,6 +5,7 @@ import {
 } from '@api/collections/posts/services/posts.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { PublishApprovalsService } from '@api/index';
+import { isYoutubePlatform } from '@api/publish-approvals/youtube-member-approval';
 import {
   PostCategory,
   type PostFrequency,
@@ -83,13 +84,21 @@ export class PostRepeatSchedulerService implements OnModuleInit {
     );
   }
 
+  /** YouTube needs a member to approve each upload, so it never repeats. */
+  private canRepeat(post: PostEntity): boolean {
+    return (
+      Boolean(post.isRepeat && post.repeatFrequency) &&
+      !isYoutubePlatform(post.platform)
+    );
+  }
+
   async scheduleNextRepeat(
     post: PostEntity,
     url: string,
     options: ScheduleNextRepeatOptions = {},
   ): Promise<void> {
     await this.materializeRecurrence(post);
-    if (!post.isRepeat || !post.repeatFrequency) {
+    if (!this.canRepeat(post)) {
       return;
     }
 

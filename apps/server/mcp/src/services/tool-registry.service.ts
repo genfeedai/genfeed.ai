@@ -1,11 +1,8 @@
 import {
   getToolByName,
   getToolsForSurface,
-  isMcpBrandRequiredTool,
-  isMcpBrandRequiredWhenMultipleTool,
   isToolAllowedInMcpAccessMode,
   type McpToolOutput,
-  readMcpBrandId,
   toMcpTools,
 } from '@genfeedai/actions';
 import { formatAgentError } from '@genfeedai/agent/server';
@@ -42,6 +39,8 @@ import { agentToolTimeoutMs } from '@mcp/services/agent-tool-timeouts';
 import { ClientService } from '@mcp/services/client.service';
 import { withAccountOrganizations } from '@mcp/services/mcp-account-organizations.util';
 import {
+  attachApprovalResultSafely,
+  claimRedeemableApproval,
   pendingApprovalResult,
   readCardApprovalAnswer,
   settleApprovalAnswer,
@@ -55,11 +54,11 @@ import {
   isBrandContextUri,
   readBrandContextResource,
 } from '@mcp/services/mcp-brand-context-resource.util';
-import { nameBrands } from '@mcp/services/mcp-brand-named-result.util';
 import {
-  brandChoiceToolResult,
-  brandRequiredToolResult,
-} from '@mcp/services/mcp-brand-required-result.util';
+  resolveMcpBrandGate,
+  routeBrandCreationCall,
+} from '@mcp/services/mcp-brand-gate.util';
+import { nameBrands } from '@mcp/services/mcp-brand-named-result.util';
 import { listCallerBrands } from '@mcp/services/mcp-caller-brands.util';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import {
@@ -84,6 +83,7 @@ import {
   withOmittedReleases,
 } from '@mcp/services/mcp-scheduled-batch.util';
 import { finalizeMcpToolResult } from '@mcp/services/mcp-tool-result.util';
+import { namesYoutubeTarget } from '@mcp/services/mcp-youtube-approval.util';
 import {
   ACCOUNT_MANAGEMENT_TOOL_NAMES,
   AGENT_CHAT_TOOL_NAMES,
@@ -117,6 +117,7 @@ import { CONTENT_TOOL_NAMES, handleContentTool } from '@mcp/tools/content.tool';
 import { handleGoogleAdsTool } from '@mcp/tools/google-ads.tool';
 import {
   isMcpToolRefusal,
+  isYoutubeApprovalRequired,
   McpUpstreamError,
   mcpToolErrorResult,
   toMcpToolErrorResult,
@@ -311,22 +312,9 @@ export class ToolRegistryService implements OnModuleInit {
   }
 
   private async runToolCall(params: ToolCallParams) {
-    const requestedArgs = params.arguments ?? {};
     // Creating a brand from a URL is admin work that runs an agent tool, so it
     // is routed before the merged tool is resolved.
-    const onboardInput =
-      params.name === 'setup_brand' && requestedArgs.action === 'onboard'
-        ? requestedArgs.input
-        : undefined;
-    const brandCreation =
-      typeof onboardInput === 'object' &&
-      onboardInput !== null &&
-      !Array.isArray(onboardInput) &&
-      (onboardInput as Record<string, unknown>).action === 'create_from_url'
-        ? resolveOnboardBrandCall(onboardInput as Record<string, unknown>)
-        : null;
-    let name = brandCreation?.agentToolName ?? params.name;
-    let args = brandCreation?.parameters ?? requestedArgs;
+    let { args, name } = routeBrandCreationCall(params);
 
     this.logger.debug(
       `Handling tool call: ${name}`,
@@ -371,25 +359,14 @@ export class ToolRegistryService implements OnModuleInit {
         return await this.handleAnswerApproval(args ?? {});
       }
 
-      // Rejected before any approval or charge: a generation always names its brand.
-      if (isMcpBrandRequiredTool(name) && !readMcpBrandId(args)) {
-        return brandRequiredToolResult(
-          await listCallerBrands(this.clientService),
-        );
-      }
-
-      // A draft names its brand when the organization has several. A single
-      // brand is bound into the arguments here, so a queued approval and its
-      // later redemption carry the same arguments (#10071).
-      if (isMcpBrandRequiredWhenMultipleTool(name) && !readMcpBrandId(args)) {
-        const brands = await listCallerBrands(this.clientService);
-        if (brands && brands.length > 1) {
-          return brandChoiceToolResult(brands);
-        }
-        if (brands?.length === 1) {
-          args = { ...args, brandId: brands[0].id };
-        }
-      }
+      // A generation or draft names its brand before any approval or charge.
+      const brandGate = await resolveMcpBrandGate(
+        this.clientService,
+        name,
+        args,
+      );
+      if (brandGate.result) return brandGate.result;
+      args = brandGate.args;
 
       // The requester answered this call's approval prompt (#9647). Settle it
       // against that approval before the current policy, so a decline holds.
@@ -405,9 +382,18 @@ export class ToolRegistryService implements OnModuleInit {
       args = prepared.args;
 
       let isConversationConfirmed = false;
+      // YouTube: the agent's own `confirmed` flag never counts. The call waits
+      // for the member's Approve on the card or prompt of their own client, and
+      // runs with the proof of that answer (`runApprovedApproval`).
+      const isYoutubeCall =
+        requiresMcpAgentConfirmation(name, args) && namesYoutubeTarget(args);
+      if (isYoutubeCall) {
+        const { confirmed: _confirmed, ...unconfirmedArgs } = args ?? {};
+        args = unconfirmedArgs;
+      }
       // Publishing is confirmed with the person in the conversation, never queued on
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
-      if (requiresMcpAgentConfirmation(name, args)) {
+      if (!isYoutubeCall && requiresMcpAgentConfirmation(name, args)) {
         if (args?.confirmed !== true) {
           return unconfirmedResult(this.preview, name, args, prepared.invalid);
         }
@@ -416,7 +402,10 @@ export class ToolRegistryService implements OnModuleInit {
         isConversationConfirmed = true;
       }
 
-      if (await requiresMcpToolApproval(this.clientService, name, args)) {
+      if (
+        isYoutubeCall ||
+        (await requiresMcpToolApproval(this.clientService, name, args))
+      ) {
         const approval = await this.clientService.createApproval(
           name,
           args ?? {},
@@ -434,12 +423,21 @@ export class ToolRegistryService implements OnModuleInit {
       // The API only learns of the person's yes through this proof: it clears
       // the Policy holds that ask for a review, never a hard rule.
       const toolArgs = args ?? {};
-      const done = isConversationConfirmed
-        ? await this.clientService.runConfirmed(() =>
-            this.executeTool(name, toolArgs),
-          )
-        : await this.executeTool(name, toolArgs);
-      return withOmittedReleases(done, prepared.invalid);
+      try {
+        const done = isConversationConfirmed
+          ? await this.clientService.runConfirmed(() =>
+              this.executeTool(name, toolArgs),
+            )
+          : await this.executeTool(name, toolArgs);
+        return withOmittedReleases(done, prepared.invalid);
+      } catch (error: unknown) {
+        return await this.queueYoutubeRefusal(
+          error,
+          name,
+          toolArgs,
+          prepared.invalid,
+        );
+      }
     } catch (error: unknown) {
       // A failure the classifier names (publishing held, rate limited, bad
       // input) or the API refused with a 4xx is a handled refusal the caller
@@ -729,11 +727,17 @@ export class ToolRegistryService implements OnModuleInit {
 
     let result: Awaited<ReturnType<typeof this.executeTool>>;
     try {
-      result = await this.executeTool(
-        approval.toolName,
-        approval.arguments ?? {},
-        approval.id,
-      );
+      // The member answered Approve on this approval, so the API may run a
+      // YouTube action in it. The proof names this approval only.
+      const approvedArgs = approval.arguments ?? {};
+      const execute = () =>
+        this.clientService.runYoutubeApproved(approval.id, () =>
+          this.executeTool(approval.toolName, approvedArgs, approval.id),
+        );
+      // A publish the member approved is as good as one they confirmed in the conversation.
+      result = requiresMcpAgentConfirmation(approval.toolName, approvedArgs)
+        ? await this.clientService.runConfirmed(execute)
+        : await execute();
     } catch (error: unknown) {
       if (!apiOwnsOutcome) {
         // Direct-dispatch tools have no API-side fence, so the failure is
@@ -766,40 +770,40 @@ export class ToolRegistryService implements OnModuleInit {
    * fences that run to at most once (the API fences agent-executor tools,
    * direct-dispatch tools take the execution claim first).
    */
-  private async claimApprovalOrRecoverRetry(
+  private claimApprovalOrRecoverRetry(
     approvalId: string,
   ): Promise<McpApprovalResource> {
-    const existing = await this.clientService.getApproval(approvalId);
-    if (!existing) {
-      throw new Error(`Approval ${approvalId} not found.`);
-    }
-    if (existing.status === 'APPROVED' && !existing.result) {
-      return existing;
-    }
-    if (existing.status === 'PENDING') {
-      throw new Error(
-        `Approval ${approvalId} is waiting for a person to approve it in the Genfeed review inbox. Approve it there, then call resolve_approval again to run it.`,
-      );
-    }
-    throw new Error(`Approval ${approvalId} already resolved; not executed.`);
+    return claimRedeemableApproval(this.clientService, approvalId);
   }
 
-  /**
-   * Persist a result/error on an approved approval without letting an audit-write
-   * failure mask the actual tool outcome.
-   */
-  private async attachApprovalResultSafe(
+  private attachApprovalResultSafe(
     approvalId: string,
     result: Record<string, unknown>,
   ): Promise<void> {
-    try {
-      await this.clientService.attachApprovalResult(approvalId, result);
-    } catch (error: unknown) {
-      this.logger.error(
-        `Failed to attach result to approval ${approvalId}:`,
-        error,
-      );
+    return attachApprovalResultSafely(
+      this.clientService,
+      this.logger,
+      approvalId,
+      result,
+    );
+  }
+
+  /**
+   * The API refused because the call acts on YouTube and no member approved
+   * it: queue it for the member's Approve and show the card. Any other
+   * failure is rethrown.
+   */
+  private async queueYoutubeRefusal(
+    error: unknown,
+    name: string,
+    args: Record<string, unknown>,
+    invalidReleases: IScheduledReleaseBatchItemError[],
+  ) {
+    if (!isYoutubeApprovalRequired(error) || !isMcpApprovalRedeemable(name)) {
+      throw error;
     }
+    const approval = await this.clientService.createApproval(name, args);
+    return this.pendingResult(approval, args, invalidReleases);
   }
 
   private async pendingResult(

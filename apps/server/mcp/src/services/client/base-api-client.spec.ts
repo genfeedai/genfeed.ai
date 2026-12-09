@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   MCP_ACTION_ORIGIN_PROOF_HEADER,
   MCP_CONFIRMATION_PROOF_HEADER,
+  MCP_YOUTUBE_APPROVAL_PROOF_HEADER,
 } from '@genfeedai/contracts';
 import {
   UNATTRIBUTED_FORWARDED_HEADER,
@@ -127,6 +128,21 @@ describe('BaseApiClient confirmation proof', () => {
       );
     });
     expect(headersFor().has(MCP_CONFIRMATION_PROOF_HEADER)).toBe(false);
+  });
+
+  it('adds the YouTube approval proof only inside the scope of an approved approval', async () => {
+    const { client, headersFor } = createClientWithInterceptor();
+
+    expect(headersFor().has(MCP_YOUTUBE_APPROVAL_PROOF_HEADER)).toBe(false);
+    await client.runYoutubeApproved('apr-1', async () => {
+      expect(headersFor().get(MCP_YOUTUBE_APPROVAL_PROOF_HEADER)).toBe(
+        `apr-1.${createHash('sha256')
+          .update('internal-service-key:youtube-approved:apr-1')
+          .digest('base64url')}`,
+      );
+      expect(headersFor().has(MCP_CONFIRMATION_PROOF_HEADER)).toBe(false);
+    });
+    expect(headersFor().has(MCP_YOUTUBE_APPROVAL_PROOF_HEADER)).toBe(false);
   });
 });
 

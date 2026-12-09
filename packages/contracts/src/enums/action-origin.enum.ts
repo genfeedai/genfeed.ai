@@ -34,6 +34,18 @@ export interface ActionOriginContext {
    * Policy holds that only ask for a person's review, never the hard rules.
    */
   isConfirmedInConversation?: boolean;
+  /**
+   * The id of the MCP approval a member answered Approve on, in the approval
+   * card or prompt of their own client, for this YouTube call. The adapter
+   * sends its proof only then; a model never sees it. Without a member in the
+   * app it is the one thing that lets a YouTube upload, edit or reply run.
+   */
+  youtubeApprovalId?: string;
+  /**
+   * The in-app agent ran this call after the member pressed Approve on its card
+   * in the Genfeed thread (`confirmationOrigin: 'thread-ui-action'`).
+   */
+  isMemberConfirmedInThread?: boolean;
   origin: ActionOrigin;
 }
 
@@ -45,6 +57,14 @@ export const MCP_ACTION_ORIGIN_PROOF_HEADER = 'x-genfeed-mcp-origin-proof';
  * schedule call the person confirmed in the conversation.
  */
 export const MCP_CONFIRMATION_PROOF_HEADER = 'x-genfeed-mcp-confirmation-proof';
+
+/**
+ * Server-to-server proof header the MCP adapter adds only to a YouTube call
+ * whose approval the member answered Approve on. Its value is the approval id
+ * and a digest of it keyed by the service key: `<approvalId>.<digest>`.
+ */
+export const MCP_YOUTUBE_APPROVAL_PROOF_HEADER =
+  'x-genfeed-mcp-youtube-approval-proof';
 
 /** Reserved API-key metadata field populated by trusted issuance paths. */
 export const API_KEY_ACTION_ORIGIN_METADATA_KEY = 'actionOrigin';

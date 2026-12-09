@@ -557,6 +557,9 @@ export class AgentToolExecutorService implements OnModuleInit {
       return await runWithActionOrigin(
         {
           ...resolveNestedActionOrigin(ActionOrigin.AGENT),
+          ...(context.confirmationOrigin === 'thread-ui-action'
+            ? { isMemberConfirmedInThread: true }
+            : {}),
           ...(parseGenerationEntry(context.generationEntry)
             ? { generationEntry: parseGenerationEntry(context.generationEntry) }
             : {}),
