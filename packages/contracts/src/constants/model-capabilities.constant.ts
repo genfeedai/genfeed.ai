@@ -868,6 +868,8 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       durations: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
       hasAudioToggle: true,
       hasDurationEditing: true,
+      // The provider schema lists `end_image` (requires `start_image`).
+      hasEndFrame: true,
       hasResolutionOptions: true,
       hasSpeech: true,
       isBatchSupported: false,

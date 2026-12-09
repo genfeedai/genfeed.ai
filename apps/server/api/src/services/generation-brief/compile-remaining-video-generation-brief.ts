@@ -5,6 +5,7 @@ import {
 import { buildVideoGenerationBriefIntentParts } from '@api/services/generation-brief/compile-video-generation-brief.util';
 import { GenerationBriefCompileError } from '@api/services/generation-brief/generation-brief-compile.error';
 import type { RemainingVideoGenerationBriefFamily } from '@api/services/generation-brief/remaining-video-generation-brief-families';
+import { buildEndFrameUnsupportedMessage } from '@api/services/generation-brief/video-end-frame-support';
 import { normalizeProviderVideoDuration } from '@api/services/prompt-builder/builders/replicate/provider-video-duration.util';
 import type { VideoGenerationBrief } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
 import { generationFidelityPolicies } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
@@ -140,6 +141,25 @@ export function compileRemainingVideoGenerationBrief(
       );
       continue;
     }
+    // An end frame is honoured through the model's own end-frame field or the
+    // request is rejected: it never degrades to a plain reference image and is
+    // never dropped without a word.
+    if (reference.role === 'last_frame') {
+      if (
+        lastFrameAssetId === undefined &&
+        spec.lastFrameField &&
+        profile.references.nativeFields.includes(spec.lastFrameField)
+      ) {
+        lastFrameAssetId = reference.assetId;
+        continue;
+      }
+      throw new GenerationBriefCompileError(
+        lastFrameAssetId === undefined
+          ? buildEndFrameUnsupportedMessage(spec.modelLabel, modelKey)
+          : `${spec.modelLabel} accepts one end frame.`,
+        'invalid_brief',
+      );
+    }
     // `identity` references (agent path) are never a start frame by choice. A
     // model that only has a first-frame input still gets its one image there.
     if (
@@ -169,15 +189,6 @@ export function compileRemainingVideoGenerationBrief(
     ) {
       firstFrameAssetId = reference.assetId;
       firstFrameFromSubject = reference.role === 'subject';
-      continue;
-    }
-    if (
-      reference.role === 'last_frame' &&
-      lastFrameAssetId === undefined &&
-      spec.lastFrameField &&
-      profile.references.nativeFields.includes(spec.lastFrameField)
-    ) {
-      lastFrameAssetId = reference.assetId;
       continue;
     }
     if (

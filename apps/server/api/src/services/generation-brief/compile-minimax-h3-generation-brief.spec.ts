@@ -50,7 +50,6 @@ describe('compileMinimaxH3GenerationBrief', () => {
         audioReferences: ['voice'],
         references: [
           { assetId: 'start-image', role: 'first_frame' },
-          { assetId: 'end-image', role: 'last_frame' },
           { assetId: 'extra-image', role: 'subject' },
         ],
       },
@@ -59,7 +58,6 @@ describe('compileMinimaxH3GenerationBrief', () => {
     expect(dispatch.reference_audio_urls).toEqual(['voice']);
     expect(dispatch.reference_image_urls).toEqual([
       'start-image',
-      'end-image',
       'extra-image',
     ]);
     expect(dispatch).not.toHaveProperty('first_frame_image');
