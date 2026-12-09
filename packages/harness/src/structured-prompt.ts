@@ -26,7 +26,26 @@ export const STRUCTURED_PROMPT_TEXT_SLOTS = [
   'style',
   'mood',
   'speech',
+  'layout',
+  'scale',
+  'constraints',
+  'continuity',
 ] as const;
+
+/**
+ * The scene-fact slots: what is where, how big it is, what must hold and what
+ * must match the clip before. They state physical facts about the scene, so
+ * brand palette and look cues never go in them (those stay in the brand
+ * suffix the harness appends after rendering).
+ */
+export const SCENE_FACT_SLOTS = [
+  'layout',
+  'scale',
+  'constraints',
+  'continuity',
+] as const;
+
+export type SceneFactSlot = (typeof SCENE_FACT_SLOTS)[number];
 
 export const STRUCTURED_PROMPT_LIST_SLOTS = ['sounds', 'avoid'] as const;
 
@@ -53,6 +72,14 @@ export interface StructuredPrompt {
   mood?: string;
   /** Spoken line; only rendered for models that generate audio. */
   speech?: string;
+  /** Who and what is where: sides, positions, screen direction. */
+  layout?: string;
+  /** Real sizes of the named subjects and props, relative to each other. */
+  scale?: string;
+  /** Invariants: object counts, contact rules, what may not pass through what. */
+  constraints?: string;
+  /** What must match the previous clip or the start frame. */
+  continuity?: string;
   /** Ambient sound and music cues; only rendered for models that generate audio. */
   sounds?: string[];
   /** What must not appear. Sent as a negative prompt, never folded into the prose. */
@@ -73,6 +100,12 @@ export interface PromptRenderOptions {
   hasAudio?: boolean;
   /** Slots the caller already renders elsewhere, e.g. through an organization template. */
   skip?: readonly StructuredPromptSlot[];
+  /**
+   * Put the layout, camera and camera-movement lines before the rest. For
+   * models that weight the start of a prompt (video models), so the lines that
+   * fix who stands where and how the camera sits are read first.
+   */
+  leadWithLayout?: boolean;
 }
 
 export interface RenderedPrompt {
@@ -172,6 +205,31 @@ interface Clause {
   text: string;
 }
 
+const SCENE_FACT_LABELS: ReadonlyArray<readonly [SceneFactSlot, string]> = [
+  ['layout', 'Layout'],
+  ['scale', 'Scale'],
+  ['constraints', 'Constraints'],
+  ['continuity', 'Continuity'],
+];
+
+/** Layout, then camera lines, then everything else in the order it was built. */
+function leadWithLayoutClauses(clauses: Clause[]): Clause[] {
+  const rank = (clause: Clause): number => {
+    if (clause.slots.includes('layout')) return 0;
+    if (
+      clause.slots.includes('camera') ||
+      clause.slots.includes('cameraMovement')
+    ) {
+      return 1;
+    }
+    return 2;
+  };
+  return clauses
+    .map((clause, index) => ({ clause, index }))
+    .sort((a, b) => rank(a.clause) - rank(b.clause) || a.index - b.index)
+    .map(({ clause }) => clause);
+}
+
 function renderProse(
   fields: StructuredPrompt,
   lead: string,
@@ -196,6 +254,13 @@ function renderProse(
   const scene = fresh(fields.scene);
   if (scene) {
     clauses.push({ slots: ['scene'], text: sentence(`Scene: ${scene}`) });
+  }
+
+  for (const [slot, label] of SCENE_FACT_LABELS) {
+    const value = fresh(fields[slot]);
+    if (value) {
+      clauses.push({ slots: [slot], text: sentence(`${label}: ${value}`) });
+    }
   }
 
   const camera = fresh(fields.camera);
@@ -317,7 +382,11 @@ export function renderStructuredPrompt(
       ? renderTagged(fields, lead)
       : renderProse(fields, lead, options.hasAudio ?? false);
 
-  const body = clauses.map((clause) => clause.text);
+  const ordered =
+    target === 'prose' && options.leadWithLayout
+      ? leadWithLayoutClauses(clauses)
+      : clauses;
+  const body = ordered.map((clause) => clause.text);
   const prompt =
     target === 'tagged'
       ? body.join('\n')
@@ -325,7 +394,7 @@ export function renderStructuredPrompt(
           .filter(Boolean)
           .join(' ');
 
-  const usedSlots = clauses.flatMap((clause) => clause.slots);
+  const usedSlots = ordered.flatMap((clause) => clause.slots);
   return {
     prompt,
     target,

@@ -140,6 +140,10 @@ export function normalizeCanonicalStructuredPrompt(
         'mood',
         'theme',
         'visibleText',
+        'layout',
+        'scale',
+        'constraints',
+        'continuity',
       ] as const;
       for (const field of textFields) {
         const value = cleanSlotText(raw[field]);
@@ -165,6 +169,10 @@ export function normalizeCanonicalStructuredPrompt(
         'theme',
         'pacing',
         'speech',
+        'layout',
+        'scale',
+        'constraints',
+        'continuity',
       ] as const;
       for (const field of textFields) {
         const value = cleanSlotText(raw[field]);
@@ -419,6 +427,10 @@ export function renderHumanStructuredPrompt(
       push('subject', 'SUBJECT', canonical.subject);
       push('action', 'ACTION', canonical.action);
       push('scene', 'SCENE', canonical.scene);
+      push('layout', 'LAYOUT', canonical.layout);
+      push('scale', 'SCALE', canonical.scale);
+      push('constraints', 'CONSTRAINTS', canonical.constraints);
+      push('continuity', 'CONTINUITY', canonical.continuity);
       push('camera', 'CAMERA', joinPair(canonical.camera, canonical.lens), [
         'camera',
         'lens',
@@ -439,6 +451,10 @@ export function renderHumanStructuredPrompt(
       push('subject', 'SUBJECT', canonical.subject);
       push('action', 'ACTION', canonical.action);
       push('scene', 'SCENE', canonical.scene);
+      push('layout', 'LAYOUT', canonical.layout);
+      push('scale', 'SCALE', canonical.scale);
+      push('constraints', 'CONSTRAINTS', canonical.constraints);
+      push('continuity', 'CONTINUITY', canonical.continuity);
       push('camera', 'CAMERA', joinPair(canonical.camera, canonical.lens), [
         'camera',
         'lens',
@@ -644,19 +660,37 @@ function compileVisualPrompt(
     sentences.push(toSentence(scene));
   }
 
+  // Scene facts state who is where, how big things are and what must hold.
+  // On a video model the layout leads the prompt, followed by the camera lines.
+  const layout = fresh(canonical.layout);
+  const layoutLeads = canonical.assetType === 'video' && Boolean(layout);
+  const leadingSentences: string[] = [];
+  if (layout) {
+    usedSlots.push('layout');
+    (layoutLeads ? leadingSentences : sentences).push(toSentence(layout));
+  }
+  for (const slot of ['scale', 'constraints', 'continuity'] as const) {
+    const fact = fresh(canonical[slot]);
+    if (fact) {
+      usedSlots.push(slot);
+      sentences.push(toSentence(fact));
+    }
+  }
+
+  const cameraLines = layoutLeads ? leadingSentences : sentences;
   const camera = fresh(canonical.camera);
   const lens = fresh(canonical.lens);
   if (camera || lens) {
     if (camera) usedSlots.push('camera');
     if (lens) usedSlots.push('lens');
-    sentences.push(toSentence([camera, lens].filter(Boolean).join(', ')));
+    cameraLines.push(toSentence([camera, lens].filter(Boolean).join(', ')));
   }
 
   if (canonical.assetType === 'video') {
     const movement = fresh(canonical.cameraMovement);
     if (movement) {
       usedSlots.push('cameraMovement');
-      sentences.push(toSentence(movement));
+      cameraLines.push(toSentence(movement));
     }
     const pacing = fresh(canonical.pacing);
     if (pacing) {
@@ -745,9 +779,10 @@ function compileVisualPrompt(
     }
   }
 
+  const ordered = [...leadingSentences, ...sentences];
   const prompt = [
-    sentences.length > 0 && lead ? closeSentence(lead) : lead,
-    ...sentences,
+    ordered.length > 0 && lead ? closeSentence(lead) : lead,
+    ...ordered,
   ]
     .filter(Boolean)
     .join(' ');

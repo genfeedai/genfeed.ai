@@ -85,4 +85,23 @@ describe('pickStructuredPromptDtoFields', () => {
       pacing: 'measured',
     });
   });
+
+  it('passes the scene fact slots through for image and video, not for music', () => {
+    const structuredPrompt = {
+      constraints: 'One ball.',
+      continuity: 'Same court as the start frame.',
+      layout: 'Vincent far side, opponent near side.',
+      scale: 'Racket 68 cm.',
+    };
+    const facts = structuredPrompt;
+    expect(
+      pickStructuredPromptDtoFields('image', { structuredPrompt }),
+    ).toEqual(facts);
+    expect(
+      pickStructuredPromptDtoFields('video', { structuredPrompt }),
+    ).toEqual(facts);
+    expect(
+      pickStructuredPromptDtoFields('music', { structuredPrompt }),
+    ).toEqual({});
+  });
 });

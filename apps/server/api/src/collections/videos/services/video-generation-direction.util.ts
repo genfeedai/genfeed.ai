@@ -11,12 +11,16 @@ export interface VideoDirectionInput {
   blacklist?: string[];
   camera?: string;
   cameraMovement?: string;
+  constraints?: string;
+  continuity?: string;
   duration?: number;
   intent?: string;
+  layout?: string;
   lens?: string;
   lighting?: string;
   mood?: string;
   pacing?: string;
+  scale?: string;
   scene?: string;
   sounds?: string[];
   speech?: string;
@@ -75,11 +79,15 @@ export function buildVideoDirection(input: VideoDirectionInput): {
     avoid: input.blacklist,
     camera: input.camera,
     cameraMovement: input.cameraMovement,
+    constraints: input.constraints,
+    continuity: input.continuity,
     intent: input.intent,
+    layout: input.layout,
     lens: input.lens,
     lighting: input.lighting,
     mood: input.mood,
     pacing: input.pacing,
+    scale: input.scale,
     scene: input.scene,
     sounds: input.sounds,
     speech: input.speech,
@@ -103,6 +111,10 @@ export function buildVideoDirection(input: VideoDirectionInput): {
   const mood = labeled('Mood', input.mood);
   const theme = labeled('Theme', input.theme);
   const pacing = labeled('Pacing', input.pacing);
+  const layout = labeled('Layout', input.layout);
+  const scale = labeled('Scale', input.scale);
+  const constraints = labeled('Constraints', input.constraints);
+  const continuity = labeled('Continuity', input.continuity);
   const visualDirection = [style, mood].filter(Boolean).join('. ') || undefined;
 
   return {
@@ -119,6 +131,10 @@ export function buildVideoDirection(input: VideoDirectionInput): {
         subjectLine,
         actionLine,
         scene,
+        layout,
+        scale,
+        constraints,
+        continuity,
         composition,
         cameraMovement,
         pacing,

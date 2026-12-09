@@ -191,6 +191,44 @@ export class CreateImageDto extends CreateMediaGenerationDto {
   @IsOptional()
   @MaxLength(400)
   @ApiProperty({
+    description: 'Who and what is where: sides, positions, screen direction',
+    required: false,
+  })
+  readonly layout?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
+    description:
+      'Real sizes of the named subjects and props, relative to each other',
+    required: false,
+  })
+  readonly scale?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
+    description:
+      'Invariants that must hold: object counts, contact rules, what may not pass through what',
+    required: false,
+  })
+  readonly constraints?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
+    description: 'What must match the previous clip or the start frame',
+    required: false,
+  })
+  readonly continuity?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
     description: 'Who or what the image is about',
     required: false,
   })

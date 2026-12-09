@@ -78,4 +78,25 @@ describe('buildVideoDirection', () => {
       style: '3D animated',
     });
   });
+
+  it('locks the scene facts and gives the enhancer one binding line for each', () => {
+    const { enhancer, lockedSlots } = buildVideoDirection({
+      constraints: 'One ball.',
+      continuity: 'Same court as the start frame.',
+      layout: 'Vincent far side, opponent near side.',
+      scale: 'Racket 68 cm.',
+    });
+    expect(lockedSlots).toEqual({
+      constraints: 'One ball.',
+      continuity: 'Same court as the start frame.',
+      layout: 'Vincent far side, opponent near side.',
+      scale: 'Racket 68 cm.',
+    });
+    expect(enhancer.lines).toEqual([
+      'Layout: Vincent far side, opponent near side.',
+      'Scale: Racket 68 cm.',
+      'Constraints: One ball.',
+      'Continuity: Same court as the start frame.',
+    ]);
+  });
 });

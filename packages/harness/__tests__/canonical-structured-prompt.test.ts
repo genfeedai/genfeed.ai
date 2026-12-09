@@ -220,6 +220,63 @@ describe('renderModelWirePrompt', () => {
     ]);
   });
 
+  it('leads a video wire prompt with layout and camera, then states scale, constraints and continuity', () => {
+    const compiled = renderModelWirePrompt({
+      assetType: 'video',
+      camera: 'wide shot from behind the near player',
+      cameraMovement: 'slow push in',
+      constraints: 'Exactly one ball and it stays on its side until struck.',
+      continuity: 'Same court and players as the start frame.',
+      layout:
+        'Vincent is on the far side of the net, the opponent on the near side.',
+      lighting: 'floodlights',
+      scale: 'The racket is 68 cm long, about hip height on the player.',
+      subject: 'Two padel players',
+    });
+    expect(compiled.prompt.startsWith('Vincent is on the far side')).toBe(true);
+    expect(compiled.prompt.indexOf('wide shot')).toBeLessThan(
+      compiled.prompt.indexOf('Two padel players'),
+    );
+    expect(compiled.prompt.indexOf('slow push in')).toBeLessThan(
+      compiled.prompt.indexOf('Two padel players'),
+    );
+    expect(compiled.usedSlots).toEqual(
+      expect.arrayContaining([
+        'layout',
+        'camera',
+        'cameraMovement',
+        'scale',
+        'constraints',
+        'continuity',
+      ]),
+    );
+    expect(compiled.prompt).toContain('The racket is 68 cm long');
+    expect(compiled.prompt).toContain('Exactly one ball');
+    // No headers or tags leak into the wire text.
+    expect(compiled.prompt).not.toMatch(/LAYOUT|SCALE|CONSTRAINTS|<|\{/);
+  });
+
+  it('keeps scene facts in order after the scene for an image and renders them in the human view', () => {
+    const image = {
+      assetType: 'image' as const,
+      layout: 'The dog sits on the left of the sofa.',
+      scale: 'The dog is 34 cm tall seated, about knee height on an adult.',
+      scene: 'A living room',
+      subject: 'A small dog',
+    };
+    const compiled = renderModelWirePrompt(image);
+    expect(compiled.prompt).toBe(
+      'A small dog. A living room. The dog sits on the left of the sofa. The dog is 34 cm tall seated, about knee height on an adult.',
+    );
+    const human = renderHumanStructuredPrompt(image);
+    expect(human.sections.map((section) => section.heading)).toEqual([
+      'SUBJECT',
+      'SCENE',
+      'LAYOUT',
+      'SCALE',
+    ]);
+  });
+
   it('drops audio and negative prompt cleanly when the video model does not support them', () => {
     const silent = renderModelWirePrompt(
       {

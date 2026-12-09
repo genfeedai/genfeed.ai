@@ -1,4 +1,5 @@
 import type { StructuredPromptAssetType } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
+import { SCENE_FACT_SLOTS } from '@genfeedai/harness';
 import { isRecord, readString } from '@genfeedai/utils/data/extract.util';
 
 function readStringArray(
@@ -57,6 +58,7 @@ export function pickStructuredPromptDtoFields(
           'style',
           'mood',
           'theme',
+          ...SCENE_FACT_SLOTS,
         ]),
         ...(avoid ? { blacklists: avoid } : {}),
       };
@@ -78,6 +80,7 @@ export function pickStructuredPromptDtoFields(
           'mood',
           'theme',
           'speech',
+          ...SCENE_FACT_SLOTS,
         ]),
         ...(sounds ? { sounds } : {}),
         ...(avoid ? { blacklists: avoid } : {}),

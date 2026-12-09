@@ -32,6 +32,12 @@ export interface PromptSlotColumns {
   subject?: string;
 }
 
+function pickFilled(facts: Record<string, string | undefined>) {
+  return Object.fromEntries(
+    Object.entries(facts).filter(([, value]) => Boolean(value)),
+  );
+}
+
 /** A prompt row's record of the text that was sent for its slots. */
 export type PromptRenderRecord = {
   renderTarget: PromptRenderTarget;
@@ -45,8 +51,21 @@ export type PromptRenderRecord = {
 export function promptSlotColumns(
   source: StructuredPromptSource,
 ): PromptSlotColumns {
-  const { avoid, ...slots } = structuredPromptFromSource(source);
-  return { ...slots, ...(avoid ? { blacklists: avoid } : {}) };
+  const { avoid, constraints, continuity, layout, scale, ...slots } =
+    structuredPromptFromSource(source);
+  // The scene facts have no column of their own: they are kept in
+  // `structuredSlots`.
+  const sceneFacts = { constraints, continuity, layout, scale };
+  const hasSceneFacts = Object.values(sceneFacts).some(Boolean);
+  return {
+    ...slots,
+    ...(avoid ? { blacklists: avoid } : {}),
+    ...(hasSceneFacts
+      ? {
+          structuredSlots: toPrismaJson({ sceneFacts: pickFilled(sceneFacts) }),
+        }
+      : {}),
+  };
 }
 
 /**
