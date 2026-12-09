@@ -10,12 +10,19 @@ import {
   assertRequiredSchemaInput,
   replicateModelIdToSlug,
 } from '@api/services/prompt-builder/utils/replicate-schema.util';
+import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { ModelProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+
+/** Statuses after which a Replicate prediction will never produce output. */
+const FAILED_PREDICTION_STATUSES = ['failed', 'canceled', 'aborted'];
+
+/** How long we wait for Replicate to confirm a cancel before giving up. */
+const CANCEL_CONFIRMATION_TIMEOUT_MS = 10_000;
 
 @Traced()
 @Injectable()
@@ -67,7 +74,7 @@ export class ReplicateVideoGenerationProviderAdapter
                   params.apiKeyOverride,
                 ),
               );
-            if (['failed', 'canceled'].includes(prediction.status))
+            if (FAILED_PREDICTION_STATUSES.includes(prediction.status))
               throw new ReplicatePredictionFailedError(
                 externalId,
                 prediction.status,
@@ -99,6 +106,23 @@ export class ReplicateVideoGenerationProviderAdapter
         } catch {
           /* A completed or terminal prediction cannot always be cancelled. */
         }
+        if (error instanceof PollTimeoutException) {
+          // We stopped waiting and cancelled the prediction ourselves, so once
+          // Replicate confirms it is dead the outcome is known and final.
+          // Throwing the bare timeout would read as "outcome unknown" and keep
+          // the video processing, with its credit hold, until the stuck-job cron.
+          const status = await this.confirmPredictionEnded(
+            externalId,
+            params.apiKeyOverride,
+          );
+          if (status) {
+            throw new ReplicatePredictionFailedError(
+              externalId,
+              status,
+              'no result within 10 minutes',
+            );
+          }
+        }
         throw error;
       }
     }
@@ -107,6 +131,35 @@ export class ReplicateVideoGenerationProviderAdapter
       externalId,
       provider: this.provider,
     };
+  }
+
+  /** The failed status Replicate reports for a cancelled prediction, if any. */
+  private async confirmPredictionEnded(
+    externalId: string,
+    apiKeyOverride?: string,
+  ): Promise<string | undefined> {
+    try {
+      const { value } = await this.polling.poll(
+        async () =>
+          z
+            .object({ status: z.string() })
+            .parse(
+              await this.replicateService.getPrediction(
+                externalId,
+                apiKeyOverride,
+              ),
+            ),
+        (prediction) =>
+          FAILED_PREDICTION_STATUSES.includes(prediction.status) ||
+          prediction.status === 'succeeded',
+        { intervalMs: 1000, timeoutMs: CANCEL_CONFIRMATION_TIMEOUT_MS },
+      );
+      return FAILED_PREDICTION_STATUSES.includes(value.status)
+        ? value.status
+        : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   private assertHailuoFirstFrame(params: DispatchVideoGenerationParams): void {
