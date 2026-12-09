@@ -230,13 +230,18 @@ function searchTokens(text: string): string[] {
   return text.toLowerCase().split(NON_ALPHANUMERIC).filter(Boolean);
 }
 
+/** A plural query word ("thumbnails", "reels") matches the singular in the catalog. */
+function singular(word: string): string {
+  return word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word;
+}
+
 /**
  * Catalog workflows that match a deliverable ("youtube thumbnail", "padel
  * reel"), best first. Every word of the query must appear in the key, name,
  * category or description; a word in the key or name counts three times, and
  * the whole query written in a row in the key or name adds a bonus, so
  * `youtube-thumbnail-script` leads "youtube thumbnail". An empty query keeps
- * the catalog as it is.
+ * the catalog as it is. A plural query word matches the singular.
  */
 export function searchWorkflowTemplates<T>(
   items: readonly T[],
@@ -248,7 +253,7 @@ export function searchWorkflowTemplates<T>(
     name: string;
   },
 ): T[] {
-  const words = searchTokens(query ?? '');
+  const words = searchTokens(query ?? '').map(singular);
   if (words.length === 0) return [...items];
 
   const scored: Array<{ item: T; order: number; score: number }> = [];
