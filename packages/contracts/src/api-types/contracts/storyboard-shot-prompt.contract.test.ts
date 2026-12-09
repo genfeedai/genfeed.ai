@@ -237,3 +237,112 @@ describe('storyboardPlanSchema asset bible', () => {
     expect(issueMessages({ ...plan(), assetBible })).toContain(message);
   });
 });
+
+describe('scale lock (#12699)', () => {
+  const sizedPlan = (
+    action: string,
+  ): { plan: StoryboardPlan; shot: StoryboardShot } => {
+    const value = shot({ action, speakerId: undefined });
+    return {
+      shot: value,
+      plan: {
+        ...plan([value]),
+        cast: [
+          { id: 'mia', name: 'Mia', referenceAssetIds: ['mia-1'] },
+          { id: 'koro', name: 'Koro', referenceAssetIds: [] },
+        ],
+        assetBible: [
+          {
+            id: 'mia-body',
+            kind: 'character_body',
+            label: 'Mia',
+            castMemberId: 'mia',
+            sourceAssetIds: [],
+            variantAssetIds: [],
+            realSize: { valueCm: 170, measure: 'standing height' },
+          },
+          {
+            id: 'koro-body',
+            kind: 'character_body',
+            label: 'Koro',
+            castMemberId: 'koro',
+            sourceAssetIds: [],
+            variantAssetIds: [],
+            realSize: { valueCm: 34, measure: 'standing height' },
+            scaleAssetId: 'koro-scale',
+          },
+          {
+            id: 'chair',
+            kind: 'prop',
+            label: 'Chair',
+            sourceAssetIds: [],
+            variantAssetIds: [],
+            realSize: { valueCm: 90, measure: 'standing height' },
+          },
+        ],
+      },
+    };
+  };
+  const options = { isAudioEnabled: false, maxReferences: 9 };
+
+  it('states each included subject’s real size and how the smaller compares with the larger', () => {
+    const { plan: value, shot: current } = sizedPlan(
+      'Mia and Koro cross the kitchen. Koro stops at the Chair.',
+    );
+    const { prompt } = compileStoryboardShotPrompt(value, current, options);
+    expect(prompt).toContain(
+      'Real sizes, keep them in proportion: Mia is about 170 cm (standing height); Koro is about 34 cm (standing height); Chair is about 90 cm (standing height);',
+    );
+    expect(prompt).toContain("Koro is about 20% of Mia's standing height");
+    expect(prompt).toContain("Chair is about 53% of Mia's standing height");
+    expect(prompt).toContain("Koro is about 38% of Chair's standing height");
+  });
+
+  it('sends the scale photo as a named reference with its role phrase', () => {
+    const { plan: value, shot: current } = sizedPlan(
+      'Mia and Koro cross the kitchen.',
+    );
+    const compiled = compileStoryboardShotPrompt(value, current, options);
+    expect(compiled.referenceAssetIds).toContain('koro-scale');
+    expect(compiled.prompt).toContain(
+      'is a true-size scale reference for Koro (about 34 cm, standing height)',
+    );
+  });
+
+  it('leaves out a subject the shot does not include', () => {
+    const { plan: value, shot: current } = sizedPlan(
+      'Mia crosses the kitchen.',
+    );
+    const { prompt, referenceAssetIds } = compileStoryboardShotPrompt(
+      value,
+      current,
+      options,
+    );
+    expect(prompt).not.toContain('Koro');
+    expect(prompt).not.toContain('Chair is about');
+    expect(referenceAssetIds).not.toContain('koro-scale');
+  });
+
+  it('changes nothing for a plan with no sizes', () => {
+    const base = plan();
+    const current = base.shots[0];
+    expect(
+      compileStoryboardShotPrompt(base, current, options).prompt,
+    ).not.toContain('Real sizes');
+  });
+
+  it('refuses a scale reference without a real size', () => {
+    const { plan: value } = sizedPlan('Mia crosses the kitchen.');
+    const entry = value.assetBible?.[1];
+    expect(entry).toBeDefined();
+    const invalid: StoryboardPlan = {
+      ...value,
+      assetBible: [
+        { ...(entry as NonNullable<typeof entry>), realSize: undefined },
+      ],
+    };
+    expect(issueMessages(invalid)).toContain(
+      'A scale reference needs the subject’s real size.',
+    );
+  });
+});
