@@ -8,20 +8,7 @@ import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-
-export interface PostDetailPlatformEditProps {
-  /** Stored body of the post, as HTML. */
-  description: string;
-  /** Whether the network keeps a title next to the body. */
-  hasTitle: boolean;
-  label: string;
-  platformLabel: string;
-  /** Resolves true once the network confirmed the edit. */
-  onSave: (changes: {
-    description?: string;
-    label?: string;
-  }) => Promise<boolean>;
-}
+import type { PostDetailPlatformEditProps } from '@/props/components/post-detail-sidebar.props';
 
 /**
  * Edits a published post on the network it went out on. The network copy

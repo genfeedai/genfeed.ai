@@ -106,6 +106,7 @@ export default function PlatformPreview({
   showValidation,
   mediaMaxHeight,
   presentation = 'full',
+  isPublished = false,
 }: PlatformPreviewProps) {
   const translate = useTranslations('ui.platformPreview');
   const resolvedTargets = useMemo(() => {
@@ -205,6 +206,7 @@ export default function PlatformPreview({
           showValidation,
           mediaMaxHeight,
           presentation,
+          isPublished,
         }}
       >
         {presentation === 'compact' ? (

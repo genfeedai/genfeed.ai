@@ -85,11 +85,6 @@
     "performance": "Performances",
     "publishedThread": "Fil publié",
     "tiktokInboxDraftThread": "Brouillon dans la boîte TikTok",
-    "profileVisibility": {
-      "ariaLabel": "Profil public",
-      "label": "Masquer de mon profil public Genfeed",
-      "hint": "La publication reste en ligne sur le réseau social. Seule la page de profil Genfeed cesse de la répertorier."
-    },
     "contentLabel": "Contenu",
     "choosePlatform": "Choisissez une plateforme pour prévisualiser cette publication.",
     "threadFooter": {
@@ -157,6 +152,11 @@
       "textLabel": "Texte de la publication",
       "save": "Mettre à jour sur {platform}",
       "cancel": "Annuler"
+    },
+    "comments": {
+      "label": "Commentaires",
+      "reply": "Réponse",
+      "firstComment": "Premier commentaire"
     }
   },
   "list": {

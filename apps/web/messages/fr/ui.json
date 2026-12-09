@@ -1049,6 +1049,14 @@
       "rejected": "Rejeté",
       "requestChanges": "Modifications demandées",
       "unset": "Non relu"
+    },
+    "platform": "Plateforme",
+    "type": "Type",
+    "source": "Source",
+    "publicProfile": "Profil public",
+    "profileVisibility": {
+      "label": "Afficher sur mon profil public Genfeed",
+      "hint": "La publication reste en ligne sur le réseau social. Seule la page de profil Genfeed cesse de la répertorier."
     }
   },
   "generationFeedback": {

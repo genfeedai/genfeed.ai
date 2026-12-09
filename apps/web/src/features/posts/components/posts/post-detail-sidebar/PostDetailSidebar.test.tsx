@@ -650,6 +650,148 @@ describe('PostDetailSidebar', () => {
     ).not.toBeInTheDocument();
   });
 
+  describe('on the published post page', () => {
+    const publishedPost = {
+      category: PostCategory.IMAGE,
+      id: 'post-1',
+      ingredients: [],
+      platform: CredentialPlatform.TWITTER,
+      publicationDate: '2026-12-07T16:12:00.000Z',
+      status: PostStatus.PUBLIC,
+      url: 'https://x.com/genfeed/status/1',
+    } as never;
+    const publishedPage = {
+      isHiddenFromProfile: false,
+      isUpdatingProfileVisibility: false,
+      onHiddenFromProfileChange: vi.fn(),
+    };
+
+    it('shows the post details instead of the section tabs and keeps the view link', () => {
+      render(
+        <PostDetailSidebar
+          {...baseProps}
+          analyticsStats={[
+            { accent: '', icon: () => null, label: 'Views', value: '12' },
+          ]}
+          post={publishedPost}
+          publishedPage={publishedPage}
+          reviewSummary={{ sourceWorkflowName: 'Provider card' }}
+        />,
+      );
+
+      const details = within(screen.getByTestId('post-published-details'));
+      expect(details.getByText('Platform')).toBeVisible();
+      expect(details.getByText('Type')).toBeVisible();
+      expect(details.getByText(PostCategory.IMAGE)).toBeVisible();
+      expect(details.getAllByText('Provider card').length).toBeGreaterThan(0);
+      expect(
+        screen.queryByTestId('post-inspector-tabs'),
+      ).not.toBeInTheDocument();
+      // The page body already shows the numbers, so the inspector does not.
+      expect(screen.queryByText('Views')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^View on/ })).toHaveAttribute(
+        'href',
+        'https://x.com/genfeed/status/1',
+      );
+    });
+
+    it('shows a listed post as on and hides it from the profile when turned off', async () => {
+      const onHiddenFromProfileChange = vi.fn();
+      render(
+        <PostDetailSidebar
+          {...baseProps}
+          post={publishedPost}
+          publishedPage={{ ...publishedPage, onHiddenFromProfileChange }}
+        />,
+      );
+
+      const toggle = screen.getByRole('switch', {
+        name: 'Show on my public Genfeed profile',
+      });
+      expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+      await userEvent.click(toggle);
+
+      expect(onHiddenFromProfileChange).toHaveBeenCalledWith(true);
+    });
+
+    it('shows a hidden post as off and lists it again when turned on', async () => {
+      const onHiddenFromProfileChange = vi.fn();
+      render(
+        <PostDetailSidebar
+          {...baseProps}
+          post={publishedPost}
+          publishedPage={{
+            ...publishedPage,
+            isHiddenFromProfile: true,
+            onHiddenFromProfileChange,
+          }}
+        />,
+      );
+
+      const toggle = screen.getByRole('switch', {
+        name: 'Show on my public Genfeed profile',
+      });
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+      await userEvent.click(toggle);
+
+      expect(onHiddenFromProfileChange).toHaveBeenCalledWith(false);
+    });
+
+    it('offers the edit on the network only when one is available', () => {
+      const { rerender } = render(
+        <PostDetailSidebar
+          {...baseProps}
+          post={publishedPost}
+          publishedPage={publishedPage}
+        />,
+      );
+      expect(
+        screen.queryByTestId('inspector-platform-edit'),
+      ).not.toBeInTheDocument();
+
+      rerender(
+        <PostDetailSidebar
+          {...baseProps}
+          post={publishedPost}
+          publishedPage={{
+            ...publishedPage,
+            platformEdit: {
+              description: '<p>copy</p>',
+              hasTitle: false,
+              label: '',
+              onSave: vi.fn().mockResolvedValue(true),
+              platformLabel: 'X',
+            },
+          }}
+        />,
+      );
+      expect(screen.getByTestId('inspector-platform-edit')).toBeVisible();
+    });
+
+    it('keeps the section tabs for a post that is not published yet', () => {
+      render(
+        <PostDetailSidebar
+          {...baseProps}
+          post={
+            {
+              id: 'post-2',
+              platform: CredentialPlatform.TWITTER,
+              status: PostStatus.DRAFT,
+            } as never
+          }
+          publishedPage={publishedPage}
+        />,
+      );
+
+      expect(screen.getByTestId('post-inspector-tabs')).toBeVisible();
+      expect(
+        screen.queryByTestId('post-published-details'),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   it('only offers the TikTok app publishing handoff for TikTok videos', () => {
     const onPublishViaTikTokApp = vi.fn();
     const { rerender } = render(

@@ -40,9 +40,34 @@ export function renderCaptionEntities(text: string): ReactNode[] {
   });
 }
 
+/**
+ * The engagement icons a platform draws under a post (reply, repost, like,
+ * save). They are a mock of the network's own controls and carry no numbers,
+ * so a published post, whose real numbers sit in its Performance cards, does
+ * not show them.
+ */
+export function PreviewEngagementRow({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const { isPublished } = useContext(PreviewPresentation);
+  if (isPublished) {
+    return null;
+  }
+  return <div className={className}>{children}</div>;
+}
+
 export function CharacterCounter({
   state,
 }: PlatformPreviewCharacterCounterProps) {
+  const { isPublished } = useContext(PreviewPresentation);
+  // A published post cannot be edited, so its length is no longer a limit.
+  if (isPublished) {
+    return null;
+  }
   return (
     <span
       className={cn(

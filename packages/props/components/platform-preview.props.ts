@@ -61,6 +61,11 @@ export type PlatformPreviewTarget = {
 
 export type PlatformPreviewProps = {
   presentation?: 'full' | 'compact';
+  /**
+   * The post is live on its network: no character counter and no engagement
+   * icon row, since the real numbers live in the post's Performance cards.
+   */
+  isPublished?: boolean;
   post?: IPost;
   target?: PlatformPreviewTarget;
   targets?: PlatformPreviewTarget[];
@@ -135,6 +140,7 @@ export type PlatformPreviewPresentation = Pick<
   | 'showValidation'
   | 'mediaMaxHeight'
   | 'presentation'
+  | 'isPublished'
 >;
 export type PlatformPreviewStatus = { messageKey: string; className: string };
 export type PlatformPreviewCharacterCounterProps = {

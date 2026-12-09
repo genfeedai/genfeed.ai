@@ -22,6 +22,28 @@ export interface PostReviewSummary {
   sourceWorkflowName?: string;
 }
 
+export interface PostDetailPlatformEditProps {
+  /** Stored body of the post, as HTML. */
+  description: string;
+  /** Whether the network keeps a title next to the body. */
+  hasTitle: boolean;
+  label: string;
+  platformLabel: string;
+  /** Resolves true once the network confirmed the edit. */
+  onSave: (changes: {
+    description?: string;
+    label?: string;
+  }) => Promise<boolean>;
+}
+
+export interface PostSidebarPublishedPage {
+  isHiddenFromProfile: boolean;
+  isUpdatingProfileVisibility: boolean;
+  onHiddenFromProfileChange: (isHidden: boolean) => void;
+  /** Set when the network offers an edit call for this post. */
+  platformEdit?: PostDetailPlatformEditProps;
+}
+
 export interface PostDetailSidebarProps {
   post: IPost | null;
   credential: ICredential | undefined;
@@ -54,10 +76,11 @@ export interface PostDetailSidebarProps {
   /** A control beside the post's account, such as the Open editor icon. */
   headerAction?: ReactNode;
   /**
-   * Whether a published post's performance numbers show in the inspector.
-   * Turn off when the page body already shows them.
+   * Set on the published post's own page. The page body already shows the
+   * Performance cards, so the inspector becomes the post's details: facts,
+   * profile visibility and the edit on the network, without the section tabs.
    */
-  isPerformanceShown?: boolean;
+  publishedPage?: PostSidebarPublishedPage;
   className?: string;
 }
 

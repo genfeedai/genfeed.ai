@@ -85,11 +85,6 @@
     "performance": "Performance",
     "publishedThread": "Veröffentlichter Thread",
     "tiktokInboxDraftThread": "TikTok-Posteingangsentwurf",
-    "profileVisibility": {
-      "ariaLabel": "Öffentliches Profil",
-      "label": "Auf meinem öffentlichen Genfeed-Profil ausblenden",
-      "hint": "Der Beitrag bleibt im sozialen Netzwerk online. Nur die Genfeed-Profilseite listet ihn nicht mehr auf."
-    },
     "contentLabel": "Inhalt",
     "choosePlatform": "Wählen Sie eine Plattform, um diesen Beitrag in der Vorschau zu sehen.",
     "threadFooter": {
@@ -157,6 +152,11 @@
       "textLabel": "Beitragstext",
       "save": "Auf {platform} aktualisieren",
       "cancel": "Abbrechen"
+    },
+    "comments": {
+      "label": "Kommentare",
+      "reply": "Antwort",
+      "firstComment": "Erster Kommentar"
     }
   },
   "list": {

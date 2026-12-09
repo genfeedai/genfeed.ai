@@ -33,6 +33,7 @@ import { useEvaluation } from '@/hooks/ui/evaluation/use-evaluation/use-evaluati
 import type { PostDetailSidebarProps } from '@/props/components/post-detail-sidebar.props';
 import PostSidebarDestination from './PostSidebarDestination';
 import PostSidebarLineage, { getReviewDecisionKey } from './PostSidebarLineage';
+import PostSidebarPublishedDetails from './PostSidebarPublishedDetails';
 import PostSidebarWhenDock from './PostSidebarWhenDock';
 
 type InspectorTab = 'publish' | 'checks' | 'engagement' | 'details';
@@ -53,7 +54,7 @@ export default function PostDetailSidebar({
   reviewSummary,
   preview,
   headerAction,
-  isPerformanceShown = true,
+  publishedPage,
   onScheduleChange,
   onScheduleSave,
   onPublishNow,
@@ -133,9 +134,28 @@ export default function PostDetailSidebar({
   const firstStat = analyticsStats[0];
   const hasDetails =
     hasReviewLineage || (isPublished && post.ingredients?.length > 0);
-  const hasPerformance =
-    isPublished && isPerformanceShown && Boolean(firstStat);
+  const hasPerformance = isPublished && !publishedPage && Boolean(firstStat);
   const hasEstimate = !isPublished && hasEngagementEstimate(post.platform);
+
+  const whenDock = (
+    <PostSidebarWhenDock
+      post={post}
+      scheduleDraft={scheduleDraft}
+      isPublishBlocked={isPublishBlocked}
+      isSavingSchedule={isSavingSchedule}
+      isScheduleDirty={isScheduleDirty}
+      isPublished={isPublished}
+      browserTimezone={scheduleTimezone}
+      isTikTokReady={isTikTokReady}
+      isChannelConnected={isChannelConnected}
+      isChannelReconnectNeeded={isChannelReconnectNeeded}
+      {...(connectChannelHref ? { connectChannelHref } : {})}
+      onScheduleChange={onScheduleChange}
+      onScheduleSave={onScheduleSave}
+      onPublishNow={onPublishNow}
+      {...(canPublishViaTikTokApp ? { onPublishViaTikTokApp } : {})}
+    />
+  );
 
   const publishContent = (
     <div className="flex flex-col">
@@ -176,23 +196,7 @@ export default function PostDetailSidebar({
         </InspectorSection>
       ) : null}
 
-      <PostSidebarWhenDock
-        post={post}
-        scheduleDraft={scheduleDraft}
-        isPublishBlocked={isPublishBlocked}
-        isSavingSchedule={isSavingSchedule}
-        isScheduleDirty={isScheduleDirty}
-        isPublished={isPublished}
-        browserTimezone={scheduleTimezone}
-        isTikTokReady={isTikTokReady}
-        isChannelConnected={isChannelConnected}
-        isChannelReconnectNeeded={isChannelReconnectNeeded}
-        {...(connectChannelHref ? { connectChannelHref } : {})}
-        onScheduleChange={onScheduleChange}
-        onScheduleSave={onScheduleSave}
-        onPublishNow={onPublishNow}
-        {...(canPublishViaTikTokApp ? { onPublishViaTikTokApp } : {})}
-      />
+      {whenDock}
     </div>
   );
 
@@ -297,6 +301,36 @@ export default function PostDetailSidebar({
     </div>
   );
 
+  const destination = (
+    <PostSidebarDestination
+      action={headerAction}
+      post={post}
+      credential={credential}
+      isPublished={isPublished}
+      {...(channelOptions ? { channelOptions } : {})}
+      {...(onSelectChannel ? { onSelectChannel } : {})}
+    />
+  );
+
+  // The published post's own page: its numbers are the page body, so the
+  // inspector holds the post's details instead of the section tabs.
+  if (isPublished && publishedPage) {
+    return (
+      <div className={cn('flex flex-col', className)}>
+        {destination}
+        <PostSidebarPublishedDetails
+          category={post.category}
+          platform={post.platform}
+          published={publishedPage}
+          sourceName={reviewSummary?.sourceWorkflowName}
+        >
+          {detailsContent}
+        </PostSidebarPublishedDetails>
+        {whenDock}
+      </div>
+    );
+  }
+
   const tabItems = [
     {
       content: publishContent,
@@ -340,14 +374,7 @@ export default function PostDetailSidebar({
 
   return (
     <div className={cn('flex flex-col', className)}>
-      <PostSidebarDestination
-        action={headerAction}
-        post={post}
-        credential={credential}
-        isPublished={isPublished}
-        {...(channelOptions ? { channelOptions } : {})}
-        {...(onSelectChannel ? { onSelectChannel } : {})}
-      />
+      {destination}
 
       {preview ? (
         <div className="py-4" data-testid="post-inspector-preview">

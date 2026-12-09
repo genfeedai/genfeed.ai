@@ -3,38 +3,28 @@
 import type { AnalyticsStat } from '@genfeedai/contracts/interfaces/analytics/analytics-ui.interface';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import SettingSwitch from '@/components/ui/setting-switch';
 import PostDetailAnalytics from '@/features/posts/detail/components/PostDetailAnalytics';
-import PostDetailPlatformEdit, {
-  type PostDetailPlatformEditProps,
-} from '@/features/posts/detail/components/PostDetailPlatformEdit';
 
 export interface PostDetailPublishedProps {
   stats: AnalyticsStat[];
-  thread: ReactNode;
+  /** The post as it went out. */
+  post: ReactNode;
+  /** The post's comments, nested under it. */
+  comments?: ReactNode;
   isTikTokInboxDelivered?: boolean;
-  isHiddenFromProfile?: boolean;
-  isUpdatingProfileVisibility?: boolean;
-  /** Set when the network offers an edit call for this post. */
-  platformEdit?: PostDetailPlatformEditProps;
-  onHiddenFromProfileChange: (isHidden: boolean) => void;
 }
 
 /**
  * What a published post shows in the page body: how it performed, then the
- * thread as it went out. There is nothing left to edit, so the composer and
- * the sidebar's Preview tab are not rendered. The one thing left to decide is
- * whether the public Genfeed profile lists the post; the post itself stays up
- * on the social network either way.
+ * post as it went out with its comments nested under it. Engagement shows once,
+ * in the Performance cards. There is nothing left to edit, and the post's
+ * details, profile visibility and network edit live in the sidebar.
  */
 export default function PostDetailPublished({
   stats,
-  thread,
+  post,
+  comments,
   isTikTokInboxDelivered = false,
-  isHiddenFromProfile = false,
-  isUpdatingProfileVisibility = false,
-  platformEdit,
-  onHiddenFromProfileChange,
 }: PostDetailPublishedProps) {
   const translate = useTranslations('pages.posts.detail');
 
@@ -54,17 +44,8 @@ export default function PostDetailPublished({
         )}
         className="space-y-3"
       >
-        {thread}
-      </section>
-      {platformEdit ? <PostDetailPlatformEdit {...platformEdit} /> : null}
-      <section aria-label={translate('profileVisibility.ariaLabel')}>
-        <SettingSwitch
-          description={translate('profileVisibility.hint')}
-          isChecked={isHiddenFromProfile}
-          isDisabled={isUpdatingProfileVisibility}
-          label={translate('profileVisibility.label')}
-          onCheckedChange={onHiddenFromProfileChange}
-        />
+        {post}
+        {comments}
       </section>
     </div>
   );

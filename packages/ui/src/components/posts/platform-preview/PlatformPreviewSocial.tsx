@@ -4,6 +4,7 @@ import type { PlatformPreviewRendererProps } from '@genfeedai/props/components/p
 import CaptionText, {
   CharacterCounter,
   LinkPreviewCard,
+  PreviewEngagementRow,
   ThreadSegments,
   ValidationIssues,
 } from '@ui/posts/platform-preview/PlatformPreviewCaption';
@@ -24,7 +25,7 @@ export default function XPreviewRenderer({
 }: PlatformPreviewRendererProps) {
   return (
     <PreviewShell target={target}>
-      <div className="mb-2 flex justify-end">
+      <div className="mb-2 flex justify-end empty:hidden">
         <CharacterCounter state={target.captionState} />
       </div>
       <ThreadSegments target={target} />
@@ -32,12 +33,12 @@ export default function XPreviewRenderer({
         <MediaGrid target={target} />
       </div>
       <LinkPreviewCard target={target} />
-      <div className="mt-4 flex justify-between text-muted-foreground">
+      <PreviewEngagementRow className="mt-4 flex justify-between text-muted-foreground">
         <MessageCircle className="size-4" />
         <RefreshCw className="size-4" />
         <Heart className="size-4" />
         <Bookmark className="size-4" />
-      </div>
+      </PreviewEngagementRow>
       <ValidationIssues target={target} />
     </PreviewShell>
   );
@@ -53,7 +54,7 @@ export function ThreadsPreviewRenderer({
       </div>
       <MediaGrid target={target} />
       <LinkPreviewCard target={target} />
-      <div
+      <PreviewEngagementRow
         className="mt-4 flex items-center gap-4 text-muted-foreground"
         aria-hidden="true"
       >
@@ -61,8 +62,8 @@ export function ThreadsPreviewRenderer({
         <MessageCircle className="size-4" />
         <RefreshCw className="size-4" />
         <Send className="size-4" />
-      </div>
-      <div className="mt-2 flex justify-end">
+      </PreviewEngagementRow>
+      <div className="mt-2 flex justify-end empty:hidden">
         <CharacterCounter state={target.captionState} />
       </div>
       <ValidationIssues target={target} />
@@ -87,7 +88,7 @@ export function LinkedInPreviewRenderer({
       </div>
       <MediaGrid target={target} />
       <LinkPreviewCard target={target} />
-      <div className="mt-4 flex items-center gap-5 border-t border-border pt-3 text-xs text-muted-foreground">
+      <PreviewEngagementRow className="mt-4 flex items-center gap-5 border-t border-border pt-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <ThumbsUp className="size-4" />
           {translate('like')}
@@ -100,7 +101,7 @@ export function LinkedInPreviewRenderer({
           <Send className="size-4" />
           {translate('send')}
         </span>
-      </div>
+      </PreviewEngagementRow>
       <ValidationIssues target={target} />
     </PreviewShell>
   );
@@ -115,7 +116,7 @@ export function FacebookPreviewRenderer({
       <CaptionText target={target} />
       <MediaGrid target={target} />
       <LinkPreviewCard target={target} />
-      <div
+      <PreviewEngagementRow
         className="mt-3 flex gap-5 border-t border-border pt-3 text-xs text-muted-foreground"
         aria-hidden="true"
       >
@@ -131,7 +132,7 @@ export function FacebookPreviewRenderer({
           <Send className="size-4" />
           {translate('share')}
         </span>
-      </div>
+      </PreviewEngagementRow>
       <ValidationIssues target={target} />
     </PreviewShell>
   );
@@ -149,7 +150,7 @@ export function RedditPreviewRenderer({
       <CaptionText target={target} />
       <MediaGrid target={target} />
       <LinkPreviewCard target={target} />
-      <div
+      <PreviewEngagementRow
         className="mt-3 flex gap-4 text-xs text-muted-foreground"
         aria-hidden="true"
       >
@@ -161,7 +162,7 @@ export function RedditPreviewRenderer({
           <Send className="size-4" />
           {translate('share')}
         </span>
-      </div>
+      </PreviewEngagementRow>
       <ValidationIssues target={target} />
     </PreviewShell>
   );

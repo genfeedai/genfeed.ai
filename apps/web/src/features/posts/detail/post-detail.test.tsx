@@ -14,6 +14,7 @@ import type { IPost } from '@genfeedai/contracts/interfaces';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PostDetail from '@/features/posts/detail/post-detail';
+import type { PostSidebarPublishedPage } from '@/props/components/post-detail-sidebar.props';
 import type { TargetPreviewProps } from '@/props/ui/previews.props';
 import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
@@ -90,14 +91,32 @@ vi.mock(
       headerAction,
       onTikTokReadinessChange,
       preview,
+      publishedPage,
     }: {
       headerAction?: ReactNode;
       onTikTokReadinessChange?: (isReady: boolean) => void;
       preview?: ReactNode;
+      publishedPage?: PostSidebarPublishedPage;
     }) => (
       <div data-testid="post-sidebar">
         {headerAction}
         {preview}
+        {publishedPage ? (
+          <>
+            <span data-testid="published-page-hidden">
+              {String(publishedPage.isHiddenFromProfile)}
+            </span>
+            <span data-testid="published-page-edit">
+              {publishedPage.platformEdit?.platformLabel ?? 'no edit'}
+            </span>
+            <button
+              onClick={() => publishedPage.onHiddenFromProfileChange(true)}
+              type="button"
+            >
+              Hide from profile
+            </button>
+          </>
+        ) : null}
         <button onClick={() => onTikTokReadinessChange?.(true)} type="button">
           Report TikTok ready
         </button>
@@ -762,6 +781,123 @@ describe('PostDetail standalone composer', () => {
     expect(hookData.setViewMode).not.toHaveBeenCalled();
     expect(hookData.handleContentSave).not.toHaveBeenCalled();
     expect(hookData.performAutoSaveForPost).not.toHaveBeenCalled();
+  });
+
+  it('nests the replies of a published post under it as comments, not as more post cards', () => {
+    const reply = buildPost({
+      description: '<p>Try it now: genfeed.ai</p>',
+      id: 'reply-1',
+    });
+    mockUsePostDetail.mockReturnValue(
+      buildHookData({
+        isPublished: true,
+        post: buildPost({
+          platform: Platform.TWITTER,
+          status: PostStatus.PUBLIC,
+        }),
+        sortedChildren: [reply],
+        viewMode: 'preview',
+      }),
+    );
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+
+    const published = within(screen.getByTestId('post-detail-published'));
+    expect(published.getAllByTestId('target-preview')).toHaveLength(1);
+    const comments = published.getByTestId('post-detail-comments');
+    expect(within(comments).getAllByTestId('post-detail-comment')).toHaveLength(
+      1,
+    );
+    expect(comments).toHaveTextContent('Try it now: genfeed.ai');
+  });
+
+  it('labels the first comment of a published post and leaves out empty replies', () => {
+    const firstComment = buildPost({
+      description: '<p>#closeup #glam</p>',
+      id: 'comment-1',
+    });
+    const empty = buildPost({ description: '<p></p>', id: 'reply-1' });
+    mockUsePostDetail.mockReturnValue(
+      buildHookData({
+        canAddFirstComment: true,
+        firstCommentPost: firstComment,
+        isPublished: true,
+        post: buildPost({
+          platform: Platform.INSTAGRAM,
+          status: PostStatus.PUBLIC,
+        }),
+        sortedChildren: [firstComment, empty],
+        viewMode: 'preview',
+      }),
+    );
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+
+    const rows = screen.getAllByTestId('post-detail-comment');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('First comment');
+    expect(rows[0]).toHaveTextContent('#closeup #glam');
+  });
+
+  it('shows a published post without comments as the post alone', () => {
+    mockUsePostDetail.mockReturnValue(
+      buildHookData({
+        isPublished: true,
+        post: buildPost({
+          platform: Platform.TWITTER,
+          status: PostStatus.PUBLIC,
+        }),
+        viewMode: 'preview',
+      }),
+    );
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+
+    expect(
+      screen.queryByTestId('post-detail-comments'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the profile switch and network edit out of a published post body and hands them to the sidebar', async () => {
+    const patch = vi.fn().mockResolvedValue(undefined);
+    mockUsePostDetail.mockReturnValue(
+      buildHookData({
+        getPostsService: vi.fn().mockResolvedValue({ patch }),
+        isPublished: true,
+        post: buildPost({
+          externalId: 'x-1',
+          isHiddenFromProfile: false,
+          platform: Platform.LINKEDIN,
+          status: PostStatus.PUBLIC,
+        }),
+        viewMode: 'preview',
+      }),
+    );
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+
+    const body = within(screen.getByTestId('post-detail-published'));
+    expect(body.queryByRole('switch')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('post-detail-platform-edit'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('published-page-edit')).toHaveTextContent(
+      'LinkedIn',
+    );
+    expect(screen.getByTestId('published-page-hidden')).toHaveTextContent(
+      'false',
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Hide from profile' }),
+    );
+
+    expect(patch).toHaveBeenCalledWith('post-1', { isHiddenFromProfile: true });
+  });
+
+  it('does not hand the sidebar a published page for a draft', () => {
+    mockUsePostDetail.mockReturnValue(buildHookData());
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+
+    expect(
+      screen.queryByTestId('published-page-hidden'),
+    ).not.toBeInTheDocument();
   });
 
   it('previews the current parent and child drafts, including intentionally cleared text', () => {
