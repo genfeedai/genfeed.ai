@@ -1,4 +1,4 @@
-import type { WorkflowEntity } from '@api/collections/workflows/entities/workflow.entity';
+import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 
 /**
  * What a workflow listing carries for the install: the graph and the input
@@ -7,7 +7,7 @@ import type { WorkflowEntity } from '@api/collections/workflows/entities/workflo
  */
 export function buildWorkflowListingDownloadData(
   workflow: Pick<
-    WorkflowEntity,
+    WorkflowDocument,
     'description' | 'edges' | 'inputVariables' | 'label' | 'metadata' | 'nodes'
   >,
 ) {
