@@ -195,6 +195,9 @@ describe.skipIf(!connectionString)(
       await database().subscription.deleteMany({
         where: { organizationId: orgs },
       });
+      await database().organizationSetting.deleteMany({
+        where: { organizationId: orgs },
+      });
       await database().brand.deleteMany({ where: { organizationId: orgs } });
       await database().organization.deleteMany({ where: { id: orgs } });
       await database().user.deleteMany({ where: { id: userId } });
@@ -215,6 +218,33 @@ describe.skipIf(!connectionString)(
       expect(await expiredAt('old')).toEqual(NOW);
       expect(await expiredAt('fresh')).toBeNull();
       expect(totals).toMatchObject({ deleted: 1, failed: 0 });
+    });
+
+    it('keeps every video of an organization exempt from retention, and expires others', async () => {
+      await database().organizationSetting.create({
+        data: { isStorageRetentionExempt: true, organizationId: paygOrgId },
+      });
+      await video('exempt-old', paygOrgId, 400);
+      await video('other-old', subscriberOrgId, 400);
+
+      const totals = await service.sweep(NOW);
+
+      expect(deletedKeys).toEqual([
+        `ingredients/videos/vr-other-old-${suffix}`,
+      ]);
+      expect(await expiredAt('exempt-old')).toBeNull();
+      expect(totals).toMatchObject({ deleted: 1, failed: 0 });
+    });
+
+    it('expires a video of an organization whose settings are not exempt', async () => {
+      await database().organizationSetting.create({
+        data: { isStorageRetentionExempt: false, organizationId: paygOrgId },
+      });
+      await video('plain', paygOrgId, 8);
+
+      await service.sweep(NOW);
+
+      expect(deletedKeys).toEqual([`ingredients/videos/vr-plain-${suffix}`]);
     });
 
     it('keeps a subscriber video for 30 days', async () => {

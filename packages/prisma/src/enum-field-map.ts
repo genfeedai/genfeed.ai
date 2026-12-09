@@ -59,7 +59,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       user: 'userId',
@@ -83,7 +85,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'subscribers',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       platform: { enumType: 'CredentialPlatform', isRequired: true },
     },
@@ -109,7 +113,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'userId',
     ],
-    listFields: ['notificationEvents', 'notificationInboxItems'],
+    listFields: [
+      'notificationEvents',
+      'notificationInboxItems',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -130,7 +137,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -150,7 +159,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -167,7 +178,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -183,7 +196,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -199,7 +214,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -245,7 +262,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'spendBucket',
       'updatedAt',
     ],
-    listFields: ['ctaPatternCategories', 'headlinePatternCategories'],
+    listFields: [
+      'ctaPatternCategories',
+      'headlinePatternCategories',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -277,7 +297,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'platform',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -302,7 +324,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userCodeHash',
       'userId',
     ],
-    listFields: ['requestedScopes'],
+    listFields: [
+      'requestedScopes',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -334,7 +358,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['agents', 'memories'],
+    listFields: [
+      'agents',
+      'memories',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -361,7 +388,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowExecutionId',
       'workflowId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'AgentEventRunStatus', isRequired: true },
     },
@@ -386,7 +415,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['strategies'],
+    listFields: [
+      'strategies',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -474,7 +505,12 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'revision',
       'summary',
     ],
-    listFields: ['contextEntries', 'currentOf', 'promotedFrom', 'tags'],
+    listFields: [
+      'contextEntries',
+      'currentOf',
+      'promotedFrom',
+      'tags',
+    ],
     enumFields: {},
     relationIdFields: {
       memory: 'memoryId',
@@ -507,7 +543,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['artifactVersionPinIds', 'mentionedUserIds'],
+    listFields: [
+      'artifactVersionPinIds',
+      'mentionedUserIds',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -540,7 +579,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowExecution',
       'workflowExecutionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       decision: { enumType: 'AgentPublishDecision', isRequired: true },
     },
@@ -617,7 +658,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'topic',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -639,7 +682,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'strategyId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -721,7 +766,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'type',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -747,7 +794,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'threadId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -769,7 +818,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'threadId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -820,7 +871,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['artifactVersionPinIds', 'outputArtifactVersionPinIds'],
+    listFields: [
+      'artifactVersionPinIds',
+      'outputArtifactVersionPinIds',
+    ],
     enumFields: {
       deliveryMode: { enumType: 'AgentTransferDeliveryMode', isRequired: true },
       status: { enumType: 'AgentTransferStatus', isRequired: true },
@@ -860,7 +914,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowExecution',
       'workflowExecutionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -883,7 +939,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -891,8 +949,15 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     },
   },
   Analytic: {
-    allFields: ['createdAt', 'data', 'id', 'updatedAt'],
-    listFields: [],
+    allFields: [
+      'createdAt',
+      'data',
+      'id',
+      'updatedAt',
+    ],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -908,7 +973,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'title',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -940,7 +1007,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['allowedIps', 'botAccountLinks', 'scopes'],
+    listFields: [
+      'allowedIps',
+      'botAccountLinks',
+      'scopes',
+    ],
     enumFields: {
       category: { enumType: 'ApiKeyCategory', isRequired: true },
     },
@@ -1017,7 +1088,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       article: 'articleId',
@@ -1043,7 +1116,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'transferId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       article: 'articleId',
@@ -1085,15 +1160,14 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'vectorObjectKey',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       category: { enumType: 'AssetCategory', isRequired: true },
       kitSlot: { enumType: 'BrandKitSlot', isRequired: false },
       parentType: { enumType: 'AssetParent', isRequired: true },
-      referenceCategory: {
-        enumType: 'ReferenceImageCategory',
-        isRequired: false,
-      },
+      referenceCategory: { enumType: 'ReferenceImageCategory', isRequired: false },
     },
     relationIdFields: {
       user: 'userId',
@@ -1126,7 +1200,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'voiceId',
     ],
-    listFields: ['providerAssetIds', 'supportedEngines'],
+    listFields: [
+      'providerAssetIds',
+      'supportedEngines',
+    ],
     enumFields: {
       status: { enumType: 'AvatarTwinStatus', isRequired: true },
     },
@@ -1147,7 +1224,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'taskId',
       'voterKey',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -1192,7 +1271,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       role: { enumType: 'BillingAccountMemberRole', isRequired: true },
     },
@@ -1217,12 +1298,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
-      status: {
-        enumType: 'BillingAccountOrganizationStatus',
-        isRequired: true,
-      },
+      status: { enumType: 'BillingAccountOrganizationStatus', isRequired: true },
     },
     relationIdFields: {
       billingAccount: 'billingAccountId',
@@ -1244,7 +1324,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -1316,7 +1398,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['livestreamSessions', 'platforms'],
+    listFields: [
+      'livestreamSessions',
+      'platforms',
+    ],
     enumFields: {
       status: { enumType: 'BotStatus', isRequired: true },
     },
@@ -1347,7 +1432,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'verifiedAt',
     ],
-    listFields: ['capturedScopes'],
+    listFields: [
+      'capturedScopes',
+    ],
     enumFields: {
       platform: { enumType: 'IntegrationPlatform', isRequired: true },
     },
@@ -1383,7 +1470,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -1615,7 +1704,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['askedFieldKeys'],
+    listFields: [
+      'askedFieldKeys',
+    ],
     enumFields: {
       status: { enumType: 'BrandInterviewStatus', isRequired: true },
     },
@@ -1640,7 +1731,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'type',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -1666,7 +1759,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'revokedById',
       'updatedAt',
     ],
-    listFields: ['publishedRevisionIds'],
+    listFields: [
+      'publishedRevisionIds',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -1696,7 +1791,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'version',
     ],
-    listFields: ['publications'],
+    listFields: [
+      'publications',
+    ],
     enumFields: {
       status: { enumType: 'BrandOsRevisionStatus', isRequired: true },
     },
@@ -1725,7 +1822,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -1761,7 +1860,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'userId',
     ],
-    listFields: ['recipients', 'tags'],
+    listFields: [
+      'recipients',
+      'tags',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -1783,7 +1885,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'totalRows',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -1801,7 +1905,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'receiptId',
       'updatedAt',
     ],
-    listFields: ['reasons'],
+    listFields: [
+      'reasons',
+    ],
     enumFields: {},
     relationIdFields: {
       actor: 'actorId',
@@ -1830,7 +1936,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'surface',
       'updatedAt',
     ],
-    listFields: ['events', 'feedback', 'promptSnapshots'],
+    listFields: [
+      'events',
+      'feedback',
+      'promptSnapshots',
+    ],
     enumFields: {},
     relationIdFields: {
       actor: 'actorId',
@@ -1855,7 +1965,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'revision',
       'type',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       actor: 'actorId',
@@ -1882,7 +1994,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'targetObservationId',
       'updatedAt',
     ],
-    listFields: ['responses'],
+    listFields: [
+      'responses',
+    ],
     enumFields: {},
     relationIdFields: {
       targetObservation: 'targetObservationId',
@@ -1914,7 +2028,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'triggerReceiptId',
       'updatedAt',
     ],
-    listFields: ['outputs'],
+    listFields: [
+      'outputs',
+    ],
     enumFields: {},
     relationIdFields: {
       nativeSourcePost: 'nativeSourcePostId',
@@ -1943,7 +2059,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'workflowExecutionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       response: 'responseId',
@@ -1972,7 +2090,12 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['assetIds', 'paidActivations', 'postGroups', 'posts'],
+    listFields: [
+      'assetIds',
+      'paidActivations',
+      'postGroups',
+      'posts',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2008,7 +2131,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['postIds'],
+    listFields: [
+      'postIds',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2041,7 +2166,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       campaign: 'campaignId',
@@ -2066,7 +2193,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowExecution',
       'workflowExecutionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       ingredient: 'ingredientId',
@@ -2102,7 +2231,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowExecution',
       'workflowExecutionId',
     ],
-    listFields: ['results'],
+    listFields: [
+      'results',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2136,7 +2267,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'viralityScore',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       ingredient: 'ingredientId',
@@ -2172,7 +2305,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sharingConsentVersion',
       'updatedAt',
     ],
-    listFields: ['approvedArmIds', 'consents'],
+    listFields: [
+      'approvedArmIds',
+      'consents',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2233,7 +2369,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'revision',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2271,7 +2409,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'validity',
       'windowId',
     ],
-    listFields: ['rewards'],
+    listFields: [
+      'rewards',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2303,7 +2443,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'version',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       account: 'accountId',
@@ -2334,7 +2476,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'synthetic',
       'updatedAt',
     ],
-    listFields: ['entries', 'runs', 'sharedPolicies'],
+    listFields: [
+      'entries',
+      'runs',
+      'sharedPolicies',
+    ],
     enumFields: {},
     relationIdFields: {
       ownerActor: 'ownerActorId',
@@ -2360,7 +2506,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'synthetic',
       'updatedAt',
     ],
-    listFields: ['features'],
+    listFields: [
+      'features',
+    ],
     enumFields: {},
     relationIdFields: {
       dataset: 'datasetId',
@@ -2420,7 +2568,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'workflowExecutionId',
     ],
-    listFields: ['contextVector', 'eligibleArmIds', 'rewards'],
+    listFields: [
+      'contextVector',
+      'eligibleArmIds',
+      'rewards',
+    ],
     enumFields: {},
     relationIdFields: {
       baseline: 'baselineId',
@@ -2446,7 +2598,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'valid',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -2478,7 +2632,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'withdrawnAt',
     ],
-    listFields: ['events', 'opportunities'],
+    listFields: [
+      'events',
+      'opportunities',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2522,7 +2679,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'synthetic',
       'updatedAt',
     ],
-    listFields: ['enrollments', 'events', 'opportunities'],
+    listFields: [
+      'enrollments',
+      'events',
+      'opportunities',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2560,7 +2721,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'supersedesId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2593,7 +2756,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'type',
       'updatedAt',
     ],
-    listFields: ['enrollments'],
+    listFields: [
+      'enrollments',
+    ],
     enumFields: {},
     relationIdFields: {
       actor: 'actorId',
@@ -2641,7 +2806,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'workflowExecutionId',
     ],
-    listFields: ['events'],
+    listFields: [
+      'events',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2678,7 +2845,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'version',
     ],
-    listFields: ['activeScopes', 'evidenceIds', 'pinnedScopes'],
+    listFields: [
+      'activeScopes',
+      'evidenceIds',
+      'pinnedScopes',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2703,7 +2874,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'synthetic',
       'updatedAt',
     ],
-    listFields: ['activeCells'],
+    listFields: [
+      'activeCells',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -2734,7 +2907,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'version',
     ],
-    listFields: ['reasons'],
+    listFields: [
+      'reasons',
+    ],
     enumFields: {},
     relationIdFields: {
       baseline: 'baselineId',
@@ -2769,7 +2944,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'workflowExecutionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       dataset: 'datasetId',
@@ -2798,7 +2975,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'scopeKey',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       activePolicy: 'activePolicyId',
@@ -2825,7 +3004,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'validity',
       'version',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       dataset: 'datasetId',
@@ -2843,7 +3024,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sourceCreatorId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -2884,7 +3067,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'views',
       'workflowExecutionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2909,7 +3094,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: ['items'],
+    listFields: [
+      'items',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2933,7 +3120,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2965,7 +3154,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'warmupAccount',
       'warmupAccountId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -2992,7 +3183,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: ['contentPerformances', 'posts'],
+    listFields: [
+      'contentPerformances',
+      'posts',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -3009,7 +3203,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: ['optimizations'],
+    listFields: [
+      'optimizations',
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -3032,7 +3228,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'recordKind',
       'recordVersion',
     ],
-    listFields: ['publishApprovals', 'reviewedNewsletters', 'reviewedPosts'],
+    listFields: [
+      'publishApprovals',
+      'reviewedNewsletters',
+      'reviewedPosts',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -3054,7 +3254,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sourceBrandId',
       'updatedAt',
     ],
-    listFields: ['entries'],
+    listFields: [
+      'entries',
+    ],
     enumFields: {},
     relationIdFields: {
       createdBy: 'createdById',
@@ -3095,12 +3297,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'workflowProvenance',
     ],
-    listFields: ['actorScopes'],
+    listFields: [
+      'actorScopes',
+    ],
     enumFields: {
-      admissionOperation: {
-        enumType: 'ContextEmbeddingAdmissionOperation',
-        isRequired: true,
-      },
+      admissionOperation: { enumType: 'ContextEmbeddingAdmissionOperation', isRequired: true },
       origin: { enumType: 'ContextEmbeddingOrigin', isRequired: true },
       status: { enumType: 'ContextEmbeddingJobStatus', isRequired: true },
     },
@@ -3138,7 +3339,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sourceSnapshotHash',
       'updatedAt',
     ],
-    listFields: ['embeddingJobs'],
+    listFields: [
+      'embeddingJobs',
+    ],
     enumFields: {},
     relationIdFields: {
       contextBase: 'contextBaseId',
@@ -3161,7 +3364,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -3180,7 +3385,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: ['contentPatterns', 'patternPlaybooks'],
+    listFields: [
+      'contentPatterns',
+      'patternPlaybooks',
+    ],
     enumFields: {},
     relationIdFields: {
       createdBy: 'createdById',
@@ -3211,7 +3419,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'CreatorSubscriptionStatus', isRequired: true },
     },
@@ -3235,7 +3445,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -3352,7 +3564,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'version',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       billingAccount: 'billingAccountId',
@@ -3387,7 +3601,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workloadId',
       'workloadType',
     ],
-    listFields: ['settlements'],
+    listFields: [
+      'settlements',
+    ],
     enumFields: {
       status: { enumType: 'CreditReservationStatus', isRequired: true },
     },
@@ -3423,7 +3639,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowNodeId',
       'workflowOperationId',
     ],
-    listFields: ['referralRewardGrants'],
+    listFields: [
+      'referralRewardGrants',
+    ],
     enumFields: {},
     relationIdFields: {
       billingAccount: 'billingAccountId',
@@ -3473,7 +3691,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'vendorCostRecordedAt',
       'version',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3489,7 +3709,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'stripeCustomerId',
       'updatedAt',
     ],
-    listFields: ['subscriptions'],
+    listFields: [
+      'subscriptions',
+    ],
     enumFields: {},
     relationIdFields: {
       billingAccount: 'billingAccountId',
@@ -3506,7 +3728,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3524,7 +3748,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'version',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -3532,8 +3758,14 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     },
   },
   DataBackfill: {
-    allFields: ['completedAt', 'id', 'report'],
-    listFields: [],
+    allFields: [
+      'completedAt',
+      'id',
+      'report',
+    ],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3552,7 +3784,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'userName',
     ],
-    listFields: ['scopes'],
+    listFields: [
+      'scopes',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3567,7 +3801,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'thread',
       'threadId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       thread: 'threadId',
@@ -3585,7 +3821,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'workspaceId',
     ],
-    listFields: ['messages'],
+    listFields: [
+      'messages',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3606,7 +3844,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -3631,7 +3871,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -3655,7 +3897,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sortOrder',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3672,7 +3916,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sortOrder',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3689,7 +3935,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sortOrder',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3706,7 +3954,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sortOrder',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3723,7 +3973,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sortOrder',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3740,7 +3992,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sortOrder',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3758,7 +4012,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sortOrder',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3776,7 +4032,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sortOrder',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3793,7 +4051,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sortOrder',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3807,7 +4067,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       message: 'messageId',
@@ -3827,7 +4089,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'value',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       message: 'messageId',
@@ -3856,7 +4120,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'userId',
     ],
-    listFields: ['clicks', 'conversions'],
+    listFields: [
+      'clicks',
+      'conversions',
+    ],
     enumFields: {},
     relationIdFields: {
       delivery: 'deliveryId',
@@ -3872,7 +4139,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'processedAt',
       'providerMessageId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3886,13 +4155,21 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'stream',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
   EmailSuppression: {
-    allFields: ['createdAt', 'reason', 'recipientHash'],
-    listFields: [],
+    allFields: [
+      'createdAt',
+      'reason',
+      'recipientHash',
+    ],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -3924,7 +4201,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'windowEndsAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       actionType: { enumType: 'EngagementRuleAction', isRequired: true },
       metric: { enumType: 'EngagementMetric', isRequired: true },
@@ -3952,7 +4231,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -3974,7 +4255,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sampleAudioUrl',
       'updatedAt',
     ],
-    listFields: ['ingredients'],
+    listFields: [
+      'ingredients',
+    ],
     enumFields: {
       externalProvider: { enumType: 'VoiceProvider', isRequired: true },
     },
@@ -3998,7 +4281,12 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['bookmarks', 'children', 'ingredients', 'tags'],
+    listFields: [
+      'bookmarks',
+      'children',
+      'ingredients',
+      'tags',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -4018,7 +4306,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -4034,7 +4324,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -4064,7 +4356,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'workflowExecutionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -4093,7 +4387,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: ['revisions'],
+    listFields: [
+      'revisions',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -4120,7 +4416,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'source',
       'version',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       source: { enumType: 'HarnessProfileRevisionSource', isRequired: true },
     },
@@ -4305,7 +4603,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -4336,7 +4636,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'tokenHash',
       'updatedAt',
     ],
-    listFields: ['warmupAccounts'],
+    listFields: [
+      'warmupAccounts',
+    ],
     enumFields: {},
     relationIdFields: {
       acceptedByUser: 'acceptedByUserId',
@@ -4355,7 +4657,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'privateKey',
       'publicKey',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -4377,7 +4681,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       kind: { enumType: 'KnowledgeSourceKind', isRequired: true },
     },
@@ -4403,7 +4709,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'version',
       'versionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -4433,7 +4741,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'version',
       'versionId',
     ],
-    listFields: ['chunks'],
+    listFields: [
+      'chunks',
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -4474,7 +4784,12 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['captureRequests', 'memberships', 'refreshRuns', 'versions'],
+    listFields: [
+      'captureRequests',
+      'memberships',
+      'refreshRuns',
+      'versions',
+    ],
     enumFields: {
       kind: { enumType: 'KnowledgeSourceKind', isRequired: true },
       purpose: { enumType: 'KnowledgeSourcePurpose', isRequired: true },
@@ -4511,7 +4826,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'versionB',
       'versionBId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'KnowledgeConflictStatus', isRequired: true },
     },
@@ -4546,7 +4863,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'tickKey',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       outcome: { enumType: 'KnowledgeRefreshRunOutcome', isRequired: false },
       status: { enumType: 'KnowledgeRefreshRunStatus', isRequired: true },
@@ -4597,14 +4916,8 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'supersedesVersions',
     ],
     enumFields: {
-      processingState: {
-        enumType: 'KnowledgeProcessingState',
-        isRequired: true,
-      },
-      retentionPolicy: {
-        enumType: 'KnowledgeRetentionPolicy',
-        isRequired: true,
-      },
+      processingState: { enumType: 'KnowledgeProcessingState', isRequired: true },
+      retentionPolicy: { enumType: 'KnowledgeRetentionPolicy', isRequired: true },
       retentionState: { enumType: 'KnowledgeRetentionState', isRequired: true },
       retrievalState: { enumType: 'KnowledgeRetrievalState', isRequired: true },
     },
@@ -4629,7 +4942,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['memberships'],
+    listFields: [
+      'memberships',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -4649,7 +4964,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'spaceId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       source: 'sourceId',
@@ -4673,7 +4990,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'LeadStatus', isRequired: true },
     },
@@ -4702,12 +5021,12 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['availableBrandIds', 'references'],
+    listFields: [
+      'availableBrandIds',
+      'references',
+    ],
     enumFields: {
-      availabilityMode: {
-        enumType: 'PersonaAvailabilityMode',
-        isRequired: true,
-      },
+      availabilityMode: { enumType: 'PersonaAvailabilityMode', isRequired: true },
       type: { enumType: 'LibraryElementType', isRequired: true },
     },
     relationIdFields: {
@@ -4728,7 +5047,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'position',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       element: 'elementId',
@@ -4755,7 +5076,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       user: 'userId',
@@ -4771,7 +5094,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       user: 'userId',
@@ -4789,7 +5114,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sourceReference',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -4807,7 +5134,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'url',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       category: { enumType: 'LinkCategory', isRequired: true },
     },
@@ -4831,7 +5160,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'userAgent',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       link: 'linkId',
@@ -4867,7 +5198,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'topicSourceId',
       'updatedAt',
     ],
-    listFields: ['themeEvidence'],
+    listFields: [
+      'themeEvidence',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -4904,7 +5237,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'value',
     ],
-    listFields: ['evidenceIds', 'excludedSourceIds', 'includedSourceIds'],
+    listFields: [
+      'evidenceIds',
+      'excludedSourceIds',
+      'includedSourceIds',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -4939,7 +5276,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'topicId',
       'updatedAt',
     ],
-    listFields: ['evidence', 'posts', 'signals'],
+    listFields: [
+      'evidence',
+      'posts',
+      'signals',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -4958,7 +5299,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'themeId',
       'topicId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       evidence: 'evidenceId',
@@ -5023,7 +5366,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'topicId',
       'updatedAt',
     ],
-    listFields: ['evidence'],
+    listFields: [
+      'evidence',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -5056,7 +5401,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'LiveSessionStatus', isRequired: true },
     },
@@ -5080,7 +5427,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       bot: 'botId',
@@ -5116,7 +5465,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowNodeId',
       'workflowOperationId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -5145,7 +5496,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'McpApprovalStatus', isRequired: true },
     },
@@ -5155,8 +5508,16 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     },
   },
   McpEnterpriseAuthAssertion: {
-    allFields: ['createdAt', 'expiresAt', 'id', 'issuer', 'jtiHash'],
-    listFields: [],
+    allFields: [
+      'createdAt',
+      'expiresAt',
+      'id',
+      'issuer',
+      'jtiHash',
+    ],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -5170,7 +5531,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'updatedByUserId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -5196,7 +5559,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'userName',
     ],
-    listFields: ['scopes'],
+    listFields: [
+      'scopes',
+    ],
     enumFields: {},
     relationIdFields: {
       client: 'clientId',
@@ -5220,7 +5585,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'userId',
     ],
-    listFields: ['scopes'],
+    listFields: [
+      'scopes',
+    ],
     enumFields: {},
     relationIdFields: {
       client: 'clientId',
@@ -5244,7 +5611,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'storageKey',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -5269,7 +5638,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'verdict',
     ],
-    listFields: ['flaggedCategories'],
+    listFields: [
+      'flaggedCategories',
+    ],
     enumFields: {},
     relationIdFields: {
       ingredient: 'ingredientId',
@@ -5307,7 +5678,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'visionAttempts',
       'visionEvaluationId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       ingredient: 'ingredientId',
@@ -5329,7 +5702,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'subjectKey',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       ingredient: 'ingredientId',
@@ -5362,7 +5737,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowNodeId',
       'workflowOperationId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -5387,7 +5764,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['brands', 'installedAppIds'],
+    listFields: [
+      'brands',
+      'installedAppIds',
+    ],
     enumFields: {},
     relationIdFields: {
       currentBrand: 'currentBrandId',
@@ -5425,7 +5805,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'width',
     ],
-    listFields: ['ingredients', 'tags'],
+    listFields: [
+      'ingredients',
+      'tags',
+    ],
     enumFields: {
       extension: { enumType: 'MetadataExtension', isRequired: true },
     },
@@ -5556,7 +5939,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'rates',
       'sourceUrl',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       model: 'modelId',
@@ -5592,7 +5977,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'version',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       model: 'modelId',
@@ -5610,7 +5997,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'priority',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       executionModel: 'executionModelId',
@@ -5636,7 +6025,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['botActivities', 'processedTweets'],
+    listFields: [
+      'botActivities',
+      'processedTweets',
+    ],
     enumFields: {},
     relationIdFields: {
       botConfig: 'botConfigId',
@@ -5659,7 +6051,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -5730,7 +6124,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'recipientId',
       'sendId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -5765,7 +6161,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'userId',
     ],
-    listFields: ['recipients'],
+    listFields: [
+      'recipients',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -5799,7 +6197,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'unsubscribedAt',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       send: 'sendId',
@@ -5825,7 +6225,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'welcomeBody',
       'welcomeSubject',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -5859,7 +6261,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       event: 'eventId',
@@ -5885,7 +6289,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sourceType',
       'updatedAt',
     ],
-    listFields: ['deliveries', 'inboxItems'],
+    listFields: [
+      'deliveries',
+      'inboxItems',
+    ],
     enumFields: {},
     relationIdFields: {
       activity: 'activityId',
@@ -5910,7 +6317,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       activity: 'activityId',
@@ -5931,7 +6340,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       user: 'userId',
@@ -5970,7 +6381,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -5993,7 +6406,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: ['botAccountLinks'],
+    listFields: [
+      'botAccountLinks',
+    ],
     enumFields: {
       platform: { enumType: 'IntegrationPlatform', isRequired: true },
       status: { enumType: 'IntegrationStatus', isRequired: true },
@@ -6293,6 +6708,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'isNotificationsTelegramEnabled',
       'isPromptEnhancementEnabled',
       'isReleasePreviewEnabled',
+      'isStorageRetentionExempt',
       'isVerifyIngredientEnabled',
       'isVerifyScriptEnabled',
       'isVerifyVideoEnabled',
@@ -6356,7 +6772,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'windowSize',
     ],
-    listFields: ['contributorIds', 'performances'],
+    listFields: [
+      'contributorIds',
+      'performances',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -6373,7 +6792,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'windowSize',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -6399,7 +6820,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: ['nicheTags', 'posts'],
+    listFields: [
+      'nicheTags',
+      'posts',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -6429,7 +6853,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'url',
       'views',
     ],
-    listFields: ['hashtags'],
+    listFields: [
+      'hashtags',
+    ],
     enumFields: {},
     relationIdFields: {
       creator: 'creatorId',
@@ -6463,7 +6889,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'views',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       baselineSnapshot: 'baselineSnapshotId',
@@ -6478,7 +6906,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'weekStart',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -6502,7 +6932,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['targets'],
+    listFields: [
+      'targets',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -6522,7 +6954,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sourceId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -6537,7 +6971,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: ['sourceCreators'],
+    listFields: [
+      'sourceCreators',
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -6588,10 +7024,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'trainings',
     ],
     enumFields: {
-      availabilityMode: {
-        enumType: 'PersonaAvailabilityMode',
-        isRequired: true,
-      },
+      availabilityMode: { enumType: 'PersonaAvailabilityMode', isRequired: true },
       status: { enumType: 'PersonaStatus', isRequired: true },
     },
     relationIdFields: {
@@ -6615,7 +7048,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'previousMode',
       'previousOwningBrand',
     ],
-    listFields: ['newBrandIds', 'previousBrandIds'],
+    listFields: [
+      'newBrandIds',
+      'previousBrandIds',
+    ],
     enumFields: {
       newMode: { enumType: 'PersonaAvailabilityMode', isRequired: true },
       previousMode: { enumType: 'PersonaAvailabilityMode', isRequired: true },
@@ -6641,12 +7077,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'revokedByUserId',
       'updatedAt',
     ],
-    listFields: ['availableBrandIds'],
+    listFields: [
+      'availableBrandIds',
+    ],
     enumFields: {
-      availabilityMode: {
-        enumType: 'PersonaAvailabilityMode',
-        isRequired: true,
-      },
+      availabilityMode: { enumType: 'PersonaAvailabilityMode', isRequired: true },
     },
     relationIdFields: {
       ownerOrganization: 'ownerOrganizationId',
@@ -6667,7 +7102,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'previousMode',
       'recipientOrganizationId',
     ],
-    listFields: ['newBrandIds', 'previousBrandIds'],
+    listFields: [
+      'newBrandIds',
+      'previousBrandIds',
+    ],
     enumFields: {
       newMode: { enumType: 'PersonaAvailabilityMode', isRequired: false },
       previousMode: { enumType: 'PersonaAvailabilityMode', isRequired: false },
@@ -6686,7 +7124,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'personaId',
       'position',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       ingredient: 'ingredientId',
@@ -6768,7 +7208,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'untrustedContentMinConfidence',
       'updatedAt',
     ],
-    listFields: ['featuredWorkflowIds'],
+    listFields: [
+      'featuredWorkflowIds',
+    ],
     enumFields: {
       marginInputMode: { enumType: 'MarginInputMode', isRequired: true },
     },
@@ -6783,7 +7225,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'provider',
       'publicJwk',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -6996,7 +7440,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'videoViews',
       'watchTimeSeconds',
     ],
-    listFields: ['ingredients'],
+    listFields: [
+      'ingredients',
+    ],
     enumFields: {
       platform: { enumType: 'CredentialPlatform', isRequired: true },
     },
@@ -7041,7 +7487,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sourceFingerprint',
       'updatedAt',
     ],
-    listFields: ['breakoutBaselineReceipts'],
+    listFields: [
+      'breakoutBaselineReceipts',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7082,7 +7530,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'title',
       'updatedAt',
     ],
-    listFields: ['agentPublishAudits', 'engagementRules'],
+    listFields: [
+      'agentPublishAudits',
+      'engagementRules',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7105,7 +7556,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'post',
       'postId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       ingredient: 'ingredientId',
@@ -7132,7 +7585,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -7159,7 +7614,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'workflowExecutionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -7183,7 +7640,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'source',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -7217,7 +7676,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'windowEndMinute',
       'windowStartMinute',
     ],
-    listFields: ['reservations'],
+    listFields: [
+      'reservations',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7243,7 +7704,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['postGroups'],
+    listFields: [
+      'postGroups',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7268,7 +7731,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['platforms'],
+    listFields: [
+      'platforms',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7291,7 +7756,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7314,7 +7781,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'tweetId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       monitoredAccount: 'monitoredAccountId',
@@ -7334,7 +7803,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       createdBy: 'createdById',
@@ -7353,7 +7824,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -7404,7 +7877,13 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['blacklists', 'ingredients', 'metadata', 'sounds', 'tags'],
+    listFields: [
+      'blacklists',
+      'ingredients',
+      'metadata',
+      'sounds',
+      'tags',
+    ],
     enumFields: {
       category: { enumType: 'PromptCategory', isRequired: false },
       scope: { enumType: 'AssetScope', isRequired: true },
@@ -7418,8 +7897,14 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     },
   },
   ProviderRoutingSetting: {
-    allFields: ['isActive', 'provider', 'updatedAt'],
-    listFields: [],
+    allFields: [
+      'isActive',
+      'provider',
+      'updatedAt',
+    ],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -7453,7 +7938,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'statusTransitions',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       actorUser: 'actorUserId',
@@ -7475,7 +7962,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'scenes',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       ingredient: 'ingredientId',
@@ -7502,7 +7991,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: ['rewards'],
+    listFields: [
+      'rewards',
+    ],
     enumFields: {
       status: { enumType: 'ReferralStatus', isRequired: true },
     },
@@ -7532,7 +8023,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'rewardOrganizationId',
       'updatedAt',
     ],
-    listFields: ['referrals', 'rewards'],
+    listFields: [
+      'referrals',
+      'rewards',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7571,7 +8065,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'stripePaymentIntentId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'ReferralRewardStatus', isRequired: true },
     },
@@ -7597,7 +8093,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['botActivities', 'monitoredAccounts', 'processedTweets'],
+    listFields: [
+      'botActivities',
+      'monitoredAccounts',
+      'processedTweets',
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -7629,7 +8129,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'upstreamRunId',
       'usageKey',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -7646,7 +8148,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'subjectKey',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -7662,7 +8166,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'primaryColor',
       'updatedAt',
     ],
-    listFields: ['invitations', 'members'],
+    listFields: [
+      'invitations',
+      'members',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -7690,7 +8197,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'RssFeedItemStatus', isRequired: true },
     },
@@ -7726,7 +8235,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['items', 'postGroups'],
+    listFields: [
+      'items',
+      'postGroups',
+    ],
     enumFields: {
       approvalMode: { enumType: 'RssApprovalMode', isRequired: true },
       importPolicy: { enumType: 'RssImportPolicy', isRequired: true },
@@ -7775,7 +8287,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['imageUrls', 'videoUrls'],
+    listFields: [
+      'imageUrls',
+      'videoUrls',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7809,7 +8324,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7832,7 +8349,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userAgent',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       user: 'userId',
@@ -7879,10 +8398,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     ],
     enumFields: {
       generationPriority: { enumType: 'GenerationPriority', isRequired: true },
-      trendNotificationsFrequency: {
-        enumType: 'TrendNotificationFrequency',
-        isRequired: true,
-      },
+      trendNotificationsFrequency: { enumType: 'TrendNotificationFrequency', isRequired: true },
     },
     relationIdFields: {
       user: 'userId',
@@ -7951,7 +8467,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -7981,7 +8499,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'skillVersion',
       'skillVersionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       grantedBy: 'grantedById',
@@ -8005,7 +8525,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'skillVersion',
       'skillVersionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       skill: 'skillId',
@@ -8028,7 +8550,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: ['skillSlugs'],
+    listFields: [
+      'skillSlugs',
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -8046,7 +8570,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['items'],
+    listFields: [
+      'items',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -8070,7 +8596,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'skillVersion',
       'skillVersionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       resolution: 'resolutionId',
@@ -8133,7 +8661,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'timezone',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -8188,7 +8718,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['messages', 'tags'],
+    listFields: [
+      'messages',
+      'tags',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -8240,7 +8773,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowTriggerQueuedAt',
       'workflowTriggerStatus',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -8284,7 +8819,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowExecutionId',
       'workflowId',
     ],
-    listFields: ['recipients'],
+    listFields: [
+      'recipients',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -8310,7 +8847,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       campaign: 'campaignId',
@@ -8346,7 +8885,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['listeningTopicSources', 'posts'],
+    listFields: [
+      'listeningTopicSources',
+      'posts',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -8375,7 +8917,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'state',
       'updatedAt',
     ],
-    listFields: ['events', 'signals'],
+    listFields: [
+      'events',
+      'signals',
+    ],
     enumFields: {
       state: { enumType: 'SocialWarmupEnrollmentState', isRequired: true },
     },
@@ -8405,7 +8950,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'provenance',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       action: { enumType: 'SocialWarmupEventAction', isRequired: true },
     },
@@ -8435,7 +8982,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       source: { enumType: 'SocialWarmupSignalSource', isRequired: true },
       status: { enumType: 'SocialWarmupSignalStatus', isRequired: true },
@@ -8513,7 +9062,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       credential: 'credentialId',
@@ -8533,7 +9084,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -8559,7 +9112,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -8597,7 +9152,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -8627,7 +9184,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'SubscriptionStatus', isRequired: true },
     },
@@ -8656,7 +9215,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -8683,7 +9244,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'skippedAt',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       destination: 'destinationId',
@@ -8709,7 +9272,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'type',
       'updatedAt',
     ],
-    listFields: ['deliveries'],
+    listFields: [
+      'deliveries',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -8725,13 +9290,22 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'webhookEncrypted',
     ],
-    listFields: ['deliveries', 'eventTypes'],
+    listFields: [
+      'deliveries',
+      'eventTypes',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
   SystemNotificationSettings: {
-    allFields: ['enabled', 'id', 'updatedAt'],
-    listFields: ['eventTypes'],
+    allFields: [
+      'enabled',
+      'id',
+      'updatedAt',
+    ],
+    listFields: [
+      'eventTypes',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -8846,7 +9420,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'taskId',
       'updatedAt',
     ],
-    listFields: ['mentionedUserIds'],
+    listFields: [
+      'mentionedUserIds',
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -8863,7 +9439,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -8891,7 +9469,12 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'variables',
       'version',
     ],
-    listFields: ['categories', 'industries', 'platforms', 'usages'],
+    listFields: [
+      'categories',
+      'industries',
+      'platforms',
+      'usages',
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -8914,7 +9497,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'usageCount',
       'version',
     ],
-    listFields: ['compatiblePlatforms'],
+    listFields: [
+      'compatiblePlatforms',
+    ],
     enumFields: {},
     relationIdFields: {
       template: 'templateId',
@@ -8931,7 +9516,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -8950,7 +9537,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'threadId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -8984,7 +9573,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'utm',
     ],
-    listFields: ['linkClicks', 'subscriptionAttributions'],
+    listFields: [
+      'linkClicks',
+      'subscriptionAttributions',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -9013,7 +9605,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['ingredients', 'models', 'sources'],
+    listFields: [
+      'ingredients',
+      'models',
+      'sources',
+    ],
     enumFields: {
       stage: { enumType: 'TrainingStage', isRequired: true },
     },
@@ -9042,7 +9638,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'viralityScore',
     ],
-    listFields: ['remixLineages', 'sourceReferenceLinks'],
+    listFields: [
+      'remixLineages',
+      'sourceReferenceLinks',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -9061,7 +9660,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -9082,7 +9683,10 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'postId',
       'updatedAt',
     ],
-    listFields: ['sourceReferences', 'trends'],
+    listFields: [
+      'sourceReferences',
+      'trends',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -9104,7 +9708,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'platform',
       'updatedAt',
     ],
-    listFields: ['links', 'remixLineages', 'snapshots'],
+    listFields: [
+      'links',
+      'remixLineages',
+      'snapshots',
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -9119,7 +9727,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'trendId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       sourceReference: 'sourceReferenceId',
@@ -9137,7 +9747,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'sourceReferenceId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       sourceReference: 'sourceReferenceId',
@@ -9155,7 +9767,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'platform',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -9171,7 +9785,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'platform',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -9187,7 +9803,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'platform',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -9211,7 +9829,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'workflowId',
     ],
-    listFields: ['items'],
+    listFields: [
+      'items',
+    ],
     enumFields: {
       kind: { enumType: 'TurboProjectKind', isRequired: true },
       status: { enumType: 'TurboProjectStatus', isRequired: true },
@@ -9250,7 +9870,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowExecutionId',
       'workflowItemIndex',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'TurboProjectItemStatus', isRequired: true },
     },
@@ -9279,7 +9901,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['turboRunItems'],
+    listFields: [
+      'turboRunItems',
+    ],
     enumFields: {
       status: { enumType: 'TurboRunStatus', isRequired: true },
     },
@@ -9308,7 +9932,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'turboRunId',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       reviewDecision: { enumType: 'ReviewDecision', isRequired: false },
       status: { enumType: 'TurboRunItemStatus', isRequired: true },
@@ -9513,7 +10139,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'utmMedium',
       'utmSource',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       user: 'userId',
@@ -9535,7 +10163,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'SubscriptionStatus', isRequired: true },
     },
@@ -9552,7 +10182,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'value',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -9573,7 +10205,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['revisions'],
+    listFields: [
+      'revisions',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -9619,7 +10253,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'userId',
       'workflowExecutionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -9641,7 +10277,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -9664,7 +10302,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'useCase',
       'website',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -9695,7 +10335,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'websiteUrl',
     ],
-    listFields: ['contentPreviews'],
+    listFields: [
+      'contentPreviews',
+    ],
     enumFields: {
       status: { enumType: 'WarmupAccountStatus', isRequired: true },
     },
@@ -9749,7 +10391,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['executions', 'tags', 'versions'],
+    listFields: [
+      'executions',
+      'tags',
+      'versions',
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -9785,7 +10431,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'storageProvider',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       state: { enumType: 'WorkflowArtifactState', isRequired: true },
     },
@@ -9806,7 +10454,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'updatedAt',
       'workflows',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {},
   },
@@ -9913,7 +10563,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       execution: 'executionId',
@@ -9928,7 +10580,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'scope',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       brand: 'brandId',
@@ -9954,7 +10608,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'rootContentHash',
       'scopeClass',
     ],
-    listFields: ['dependencies'],
+    listFields: [
+      'dependencies',
+    ],
     enumFields: {},
     relationIdFields: {
       batchChildVersion: 'batchChildVersionId',
@@ -9978,7 +10634,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'status',
       'updatedAt',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       execution: 'executionId',
@@ -10013,7 +10671,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflowVersion',
       'workflowVersionId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {
       status: { enumType: 'WorkflowNodeContinuationStatus', isRequired: true },
     },
@@ -10040,7 +10700,11 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'workflow',
       'workflowId',
     ],
-    listFields: ['batchReadScopes', 'executions', 'nodeContinuations'],
+    listFields: [
+      'batchReadScopes',
+      'executions',
+      'nodeContinuations',
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',
@@ -10062,7 +10726,9 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: [
+
+    ],
     enumFields: {},
     relationIdFields: {
       organization: 'organizationId',

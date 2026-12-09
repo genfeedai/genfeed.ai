@@ -206,6 +206,15 @@ export class CreateOrganizationSettingDto {
   })
   readonly isReleasePreviewEnabled?: boolean;
 
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    required: false,
+    description:
+      "Storage retention exemption. Only platform admins may change it; the video retention sweep never deletes this organization's files.",
+  })
+  readonly isStorageRetentionExempt?: boolean;
+
   @IsArray()
   @ArrayUnique()
   @IsIn(RELEASE_ITEM_IDS, { each: true })
