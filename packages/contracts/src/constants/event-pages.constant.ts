@@ -85,7 +85,8 @@ export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
 export const EVENT_SLUGS = Object.keys(EVENT_PAGES) as EventSlug[];
 
 export function isEventSlug(value: string): value is EventSlug {
-  return Object.hasOwn(EVENT_PAGES, value);
+  const slugs: readonly string[] = EVENT_SLUGS;
+  return slugs.includes(value);
 }
 
 /** Total in cents for a set of looks: the first at full price, the rest at the extra price. */

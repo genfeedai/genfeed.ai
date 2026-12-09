@@ -4,6 +4,7 @@ import type { StripeInvoiceWebhookHandler } from '@api/endpoints/webhooks/stripe
 import type { StripePaymentWebhookHandler } from '@api/endpoints/webhooks/stripe/handlers/stripe-payment-webhook.handler';
 import type { StripeSubscriptionWebhookHandler } from '@api/endpoints/webhooks/stripe/handlers/stripe-subscription-webhook.handler';
 import { StripeWebhookService } from '@api/endpoints/webhooks/stripe/webhooks.stripe.service';
+import type { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 

@@ -62,7 +62,7 @@ describe.skipIf(!connectionString)(
     } as unknown as LoggerService;
 
     let sessionCounter = 0;
-    const sessionsCreate = vi.fn(async () => {
+    const sessionsCreate = vi.fn(async (_params: unknown) => {
       sessionCounter += 1;
       return {
         id: `cs_test_${randomUUID()}_${sessionCounter}`,
