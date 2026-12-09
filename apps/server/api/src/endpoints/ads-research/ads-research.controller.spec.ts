@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
@@ -35,6 +36,7 @@ describe('AdsResearchController', () => {
   const userId = testId('user');
   const brandId = testId('brand');
   const foreignBrandId = testId('foreignbrand');
+  const otherOrganizationBrandId = testId('otherorgbrand');
 
   const mockUser = {
     brandId,
@@ -102,6 +104,19 @@ describe('AdsResearchController', () => {
           provide: AdPerformanceService,
           useValue: {
             listIndustries: vi.fn().mockResolvedValue(['Fitness', 'Legal']),
+          },
+        },
+        {
+          // A brand of another organization is refused, as the real service does.
+          provide: BrandAccessService,
+          useValue: {
+            assert: vi
+              .fn()
+              .mockImplementation(async (_actor: unknown, id: string) => {
+                if (id === otherOrganizationBrandId) {
+                  throw new ForbiddenException('Brand access denied');
+                }
+              }),
           },
         },
         {
@@ -423,6 +438,35 @@ describe('AdsResearchController', () => {
           userId,
         }),
       );
+    });
+  });
+
+  describe('a brand of another organization in the request body', () => {
+    const adBody = {
+      adId: 'ad-1',
+      brandId: otherOrganizationBrandId,
+      source: 'public' as const,
+    };
+
+    it('refuses an ad pack and generates nothing', async () => {
+      await expect(
+        controller.generateAdPack(mockUser, adBody),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(service.generateAdPack).not.toHaveBeenCalled();
+    });
+
+    it('refuses a remix workflow and stores no workflow', async () => {
+      await expect(
+        controller.createRemixWorkflow(mockUser, adBody),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(service.createRemixWorkflow).not.toHaveBeenCalled();
+    });
+
+    it('refuses launch prep and prepares nothing', async () => {
+      await expect(
+        controller.prepareCampaignForReview(mockUser, adBody),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(service.prepareCampaignForReview).not.toHaveBeenCalled();
     });
   });
 

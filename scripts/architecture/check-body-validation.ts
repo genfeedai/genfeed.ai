@@ -112,10 +112,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/collections/workflows/controllers/webhooks.controller.ts',
   },
   {
-    count: 3,
-    file: 'apps/server/api/src/endpoints/ads-research/ads-research.controller.ts',
-  },
-  {
     count: 1,
     file: 'apps/server/api/src/endpoints/dev/dev.controller.ts',
   },
