@@ -142,6 +142,8 @@ describe('AgentWorkflowToolExecuteService schedule binding', () => {
       workflowSchedulerService as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
     );
   });
 

@@ -1,7 +1,9 @@
+import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { MembersService } from '@api/collections/members/services/members.service';
 import { WorkflowMarketplaceController } from '@api/collections/workflows/controllers/workflow-marketplace.controller';
 import { MostUsedWorkflowsQueryDto } from '@api/collections/workflows/dto/most-used-workflows-query.dto';
 import { FeaturedWorkflowsService } from '@api/collections/workflows/services/featured-workflows.service';
+import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@api/collections/workflows/templates/showcase-workflow-template-ids';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
@@ -40,6 +42,11 @@ describe('WorkflowMarketplaceController', () => {
     listFeatured: vi.fn(),
   };
 
+  const mockTemplateSummaryService = {
+    get: vi.fn(),
+    list: vi.fn(),
+  };
+
   const mockLoggerService = {
     debug: vi.fn(),
     error: vi.fn(),
@@ -55,6 +62,10 @@ describe('WorkflowMarketplaceController', () => {
         {
           provide: FeaturedWorkflowsService,
           useValue: mockFeaturedWorkflowsService,
+        },
+        {
+          provide: WorkflowTemplateSummaryService,
+          useValue: mockTemplateSummaryService,
         },
         { provide: LoggerService, useValue: mockLoggerService },
       ],
@@ -100,6 +111,46 @@ describe('WorkflowMarketplaceController', () => {
           trackingTasks: [{ key: 'review-trend-brief' }],
         },
       });
+    });
+  });
+
+  describe('template summaries', () => {
+    const user = { organizationId: 'org-1' } as User;
+    const summary = {
+      estimate: { credits: 12, status: 'quoted', unpricedNodeIds: [] },
+      key: 'image-to-video',
+    };
+
+    it('lists the summaries for the caller organization', async () => {
+      mockTemplateSummaryService.list.mockResolvedValue([summary]);
+
+      const result = await controller.getTemplateSummaries(user);
+
+      expect(mockTemplateSummaryService.list).toHaveBeenCalledWith('org-1');
+      expect(result.data).toEqual([summary]);
+    });
+
+    it('returns one summary by catalog key', async () => {
+      mockTemplateSummaryService.get.mockResolvedValue(summary);
+
+      const result = await controller.getTemplateSummary(
+        'image-to-video',
+        user,
+      );
+
+      expect(mockTemplateSummaryService.get).toHaveBeenCalledWith(
+        'image-to-video',
+        'org-1',
+      );
+      expect(result.data).toEqual(summary);
+    });
+
+    it('answers 404 for an unknown key', async () => {
+      mockTemplateSummaryService.get.mockResolvedValue(undefined);
+
+      await expect(
+        controller.getTemplateSummary('nope', user),
+      ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
     });
   });
 

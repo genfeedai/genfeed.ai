@@ -1,0 +1,65 @@
+import type { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
+import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
+
+describe('WorkflowTemplateSummaryService', () => {
+  const quoteByKey = vi.fn();
+  const service = new WorkflowTemplateSummaryService({
+    quoteByKey,
+  } as unknown as ModelCreditQuoteService);
+
+  beforeEach(() => {
+    quoteByKey.mockReset();
+  });
+
+  it('prices image-to-video with the model tariff of its default model', async () => {
+    quoteByKey.mockResolvedValue(48);
+
+    const summary = await service.get('image-to-video', 'org-1');
+
+    expect(quoteByKey).toHaveBeenCalledWith('veo-3.1-fast', {
+      duration: 8,
+      organizationId: 'org-1',
+      outputs: 1,
+      requests: 1,
+    });
+    expect(summary?.inputs.map((input) => input.key)).toEqual([
+      'startImage',
+      'endImage',
+      'motionPrompt',
+    ]);
+    expect(summary?.estimate).toEqual({
+      credits: 48,
+      status: 'quoted',
+      unpricedNodeIds: [],
+    });
+  });
+
+  it('says the price is unavailable when the tariff cannot be quoted', async () => {
+    quoteByKey.mockRejectedValue(new Error('Pricing is unavailable'));
+
+    const summary = await service.get('image-to-video', 'org-1');
+
+    expect(summary?.estimate).toEqual({
+      credits: null,
+      status: 'unavailable',
+      unpricedNodeIds: ['video-gen'],
+    });
+  });
+
+  it('returns nothing for a key that is not in the catalog', async () => {
+    expect(await service.get('not-a-workflow', 'org-1')).toBeUndefined();
+    expect(await service.get('constructor', 'org-1')).toBeUndefined();
+  });
+
+  it('lists every template once with its summary', async () => {
+    quoteByKey.mockResolvedValue(3);
+
+    const summaries = await service.list('org-1');
+
+    expect(summaries.length).toBeGreaterThan(30);
+    expect(
+      summaries.find((entry) => entry.key === 'single-video'),
+    ).toBeTruthy();
+    expect(JSON.stringify(summaries).length).toBeLessThan(120_000);
+  });
+});

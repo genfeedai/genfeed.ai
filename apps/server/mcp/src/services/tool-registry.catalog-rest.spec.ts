@@ -162,10 +162,15 @@ function build() {
     listWorkflowTemplates: vi.fn().mockResolvedValue([
       {
         category: 'content',
-        creditsRequired: 5,
         description: 'Daily digest generator',
+        estimate: { credits: 5, status: 'quoted', unpricedNodeIds: [] },
         id: 'template-1',
+        inputs: [
+          { key: 'topic', label: 'Topic', required: true, type: 'text' },
+        ],
         name: 'Digest',
+        outputs: ['post'],
+        variations: 1,
       },
     ]),
     getApproval: vi.fn(),
@@ -543,22 +548,34 @@ describe('catalog REST handlers — workflows', () => {
     expect(result.content[0].text).toContain('Available Workflow Templates');
     expect(result.content[0].text).toContain('Digest');
     expect(result.content[0].text).toContain('Credits: 5');
+    expect(result.content[0].text).toContain('Inputs: topic (text, required)');
+    expect(result.content[0].text).toContain('Outputs: post');
   });
 
-  it('omits the credit line for a free template', async () => {
+  it('says the price depends on the run when no step could be priced', async () => {
     const { client, registry } = build();
     client.listWorkflowTemplates.mockResolvedValue([
       {
         category: 'content',
-        description: 'Free template',
+        description: 'Router picks the model',
+        estimate: {
+          credits: null,
+          status: 'unavailable',
+          unpricedNodeIds: ['image'],
+        },
         id: 'template-2',
-        name: 'Free',
+        inputs: [],
+        name: 'Routed',
+        outputs: [],
+        variations: 1,
       },
     ]);
 
     const result = await callTool(registry, 'get_workflow_templates', {});
 
-    expect(result.content[0].text).not.toContain('Credits:');
+    expect(result.content[0].text).toContain(
+      'Credits: price depends on the run',
+    );
   });
 
   it('reports an empty template catalog', async () => {

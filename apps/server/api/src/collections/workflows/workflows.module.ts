@@ -93,6 +93,7 @@ import { WorkflowExecutionPurgeService } from '@api/collections/workflows/servic
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowFormatConverterService } from '@api/collections/workflows/services/workflow-format-converter.service';
 import { WorkflowGenerationService } from '@api/collections/workflows/services/workflow-generation.service';
+import { WorkflowInputAssetResolverService } from '@api/collections/workflows/services/workflow-input-asset-resolver.service';
 import { WorkflowKnowledgeGroundingService } from '@api/collections/workflows/services/workflow-knowledge-grounding.service';
 import { WorkflowLipSyncExecutorRegistrarService } from '@api/collections/workflows/services/workflow-lip-sync-executor-registrar.service';
 import { WorkflowLipSyncFundingService } from '@api/collections/workflows/services/workflow-lip-sync-funding.service';
@@ -107,6 +108,7 @@ import { WorkflowRunControlService } from '@api/collections/workflows/services/w
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
 import { WorkflowTemplateSeederService } from '@api/collections/workflows/services/workflow-template-seeder.service';
+import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
 import { WorkflowUpscaleFundingService } from '@api/collections/workflows/services/workflow-upscale-funding.service';
 import { WorkflowWebhookService } from '@api/collections/workflows/services/workflow-webhook.service';
@@ -179,6 +181,7 @@ import { Module } from '@nestjs/common';
     WorkflowRunControlService,
     WorkflowSchedulerService,
     WorkflowTemplateSeederService,
+    WorkflowTemplateSummaryService,
     WorkflowWebhookService,
     WorkflowEngineAdapterService,
     WorkflowExecutionAuthorizationService,
@@ -270,6 +273,8 @@ import { Module } from '@nestjs/common';
     YoutubeSocialAdapter,
     SocialAdapterFactory,
     BatchWorkflowExecutionService,
+    WorkflowInputAssetResolverService,
+    WorkflowTemplateSummaryService,
     WorkflowEngineExecutorHelperService,
     WorkflowCoreExecutorRegistrarService,
     WorkflowSocialExecutorRegistrarService,

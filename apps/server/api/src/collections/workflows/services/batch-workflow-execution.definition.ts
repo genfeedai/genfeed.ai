@@ -24,8 +24,20 @@ export function buildBatchWorkflowExecutionDefinition(): SystemWorkflowGraphDefi
         },
         {
           key: 'items',
-          label: 'Ingredient IDs',
+          label: 'Items',
           required: true,
+          type: 'json',
+        },
+        {
+          key: 'itemInputKey',
+          label: 'Input each item feeds',
+          required: true,
+          type: 'text',
+        },
+        {
+          key: 'baseInput',
+          label: 'Inputs shared by every item',
+          required: false,
           type: 'json',
         },
       ],
@@ -37,10 +49,11 @@ export function buildBatchWorkflowExecutionDefinition(): SystemWorkflowGraphDefi
             'childWorkflowId',
             'childWorkflowVersionId',
             'items',
+            'itemInputKey',
+            'baseInput',
           ],
           parameters: {
             failureMode: 'collect',
-            itemInputKey: 'ingredientId',
             maxConcurrency: 2,
             mode: 'await',
           },
@@ -49,7 +62,7 @@ export function buildBatchWorkflowExecutionDefinition(): SystemWorkflowGraphDefi
       ],
     },
     description:
-      'Runs one immutable tenant workflow version for each selected ingredient.',
+      'Runs one immutable tenant workflow version once per item, feeding each item to one input.',
     label: 'Execute Workflow Batch',
     resultNodeId: 'execute-items',
     retention: SystemWorkflowRetention.KEPT,

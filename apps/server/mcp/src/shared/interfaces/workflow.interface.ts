@@ -1,3 +1,8 @@
+import type {
+  WorkflowTemplateEstimate,
+  WorkflowTemplateInputSummary,
+} from '@genfeedai/contracts/constants/workflow-template-summary.constant';
+
 type WorkflowStatus = 'draft' | 'active' | 'paused' | 'completed' | 'failed';
 
 export interface WorkflowCreateParams {
@@ -79,14 +84,19 @@ export interface WorkflowRunResponse {
   updatedAt?: string;
 }
 
+/**
+ * A catalog workflow as an agent reads it before a run: what to fill, what it
+ * returns and what one run costs. `id` is the catalog key.
+ */
 export interface WorkflowTemplate {
   id: string;
   name: string;
   description: string;
   category: string;
-  nodeCount?: number;
-  estimatedDuration?: string;
-  creditsRequired?: number;
+  estimate: WorkflowTemplateEstimate;
+  inputs: WorkflowTemplateInputSummary[];
+  outputs: string[];
+  variations: number;
 }
 
 /**

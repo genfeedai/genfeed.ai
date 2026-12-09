@@ -988,62 +988,86 @@ describe('ClientService (MCP)', () => {
   });
 
   describe('listWorkflowTemplates', () => {
-    it('should return list of workflow templates', async () => {
-      const mockResponse = {
-        data: {
-          data: [
-            {
-              attributes: {
-                category: 'content',
-                description: 'Generate daily images',
-                name: 'Daily Image Generation',
-              },
-              id: 'daily-image-generation',
-            },
-            {
-              attributes: {
-                category: 'social',
-                description: 'Publish to social media',
-                name: 'Social Media Publish',
-              },
-              id: 'social-media-publish',
-            },
-          ],
+    const summary = {
+      category: 'generation',
+      description: 'Create a video between a starting and an ending image',
+      estimate: { credits: 48, status: 'quoted', unpricedNodeIds: [] },
+      inputs: [
+        {
+          accepts: 'library-asset-id-or-url',
+          key: 'startImage',
+          label: 'Starting Frame',
+          required: true,
+          type: 'image',
         },
-      };
+      ],
+      key: 'image-to-video',
+      mediaNodes: [{ actionId: 'videoGen', nodeId: 'video-gen' }],
+      name: 'Image to Video',
+      outputs: ['video'],
+      variations: 1,
+    };
 
-      (mockAxiosInstance.get as Mock).mockResolvedValue(mockResponse);
+    it('lists the catalog with the inputs, outputs and price of one run', async () => {
+      (mockAxiosInstance.get as Mock).mockResolvedValue({
+        data: { data: [summary] },
+      });
 
       const result = await service.listWorkflowTemplates();
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
-        '/workflows/templates',
+        '/workflows/template-summaries',
       );
-      expect(result).toHaveLength(2);
-      expect(result[0].id).toBe('daily-image-generation');
-      expect(result[0].name).toBe('Daily Image Generation');
+      expect(result).toEqual([
+        {
+          category: 'generation',
+          description: 'Create a video between a starting and an ending image',
+          estimate: { credits: 48, status: 'quoted', unpricedNodeIds: [] },
+          id: 'image-to-video',
+          inputs: summary.inputs,
+          name: 'Image to Video',
+          outputs: ['video'],
+          variations: 1,
+        },
+      ]);
     });
 
-    it('reads plain catalog objects that are not JSON:API resources', async () => {
+    it('reads one template by its catalog key', async () => {
+      (mockAxiosInstance.get as Mock).mockResolvedValue({
+        data: { data: summary },
+      });
+
+      const result = await service.inspectWorkflowTemplate('image-to-video');
+
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+        '/workflows/template-summaries/image-to-video',
+      );
+      expect(result.id).toBe('image-to-video');
+      expect(result.inputs[0]?.key).toBe('startImage');
+    });
+
+    it('keeps a missing price as null', async () => {
       (mockAxiosInstance.get as Mock).mockResolvedValue({
         data: {
           data: [
             {
-              category: 'content',
-              description: 'Send the morning digest',
-              id: 'daily-trends',
-              name: 'Daily Trends Digest',
+              ...summary,
+              estimate: {
+                credits: null,
+                status: 'unavailable',
+                unpricedNodeIds: ['video-gen'],
+              },
             },
           ],
         },
       });
 
-      const result = await service.listWorkflowTemplates();
+      const [template] = await service.listWorkflowTemplates();
 
-      expect(result[0]).toMatchObject({
-        description: 'Send the morning digest',
-        id: 'daily-trends',
-        name: 'Daily Trends Digest',
+      expect(template?.estimate).toEqual({
+        credits: null,
+        status: 'unavailable',
+        unpricedNodeIds: ['video-gen'],
       });
     });
   });

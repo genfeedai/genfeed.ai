@@ -39,6 +39,13 @@ function mediaActionId(
   }
 }
 
+function sumCredits(nodes: WorkflowGenerationNodeAllocation[]): number {
+  return nodes.reduce(
+    (credits, node) => credits + (node.quote?.credits ?? 0),
+    0,
+  );
+}
+
 /** Compiles static Replicate image/video allocations from frozen admission source. */
 @Traced()
 @Injectable()
@@ -54,23 +61,8 @@ export class WorkflowGenerationAdmissionPlanService {
 
   /** Read-only preview; preparation has the same pricing path as funding. */
   async quoteVariations(input: WorkflowGenerationAdmissionCaptureInput) {
-    const quote = async (request: WorkflowGenerationAdmissionCaptureInput) => {
-      const source = await captureWorkflowGenerationAdmissionSource(
-        this.prisma,
-        request,
-      );
-      if (
-        source?.state !== 'available' ||
-        !source.workflow.nodes.some((node) => node.variationIndex !== undefined)
-      )
-        unavailable('Workflow variation quote is unavailable');
-      await assertWorkflowGenerationActorAdmission(
-        this.brandAccess,
-        source,
-        this.prisma,
-      );
-      return this.compileAllocations('variation-quote', source);
-    };
+    const quote = (request: WorkflowGenerationAdmissionCaptureInput) =>
+      this.quoteAllocations('variation-quote', request, true);
     const [allocations, single] = await Promise.all([
       quote(input),
       quote({
@@ -81,16 +73,55 @@ export class WorkflowGenerationAdmissionPlanService {
         },
       }),
     ]);
-    const sum = (nodes: WorkflowGenerationNodeAllocation[]) =>
-      nodes.reduce((credits, node) => credits + (node.quote?.credits ?? 0), 0);
     return {
-      totalCredits: sum(allocations),
-      oneVariationCredits: sum(single),
+      totalCredits: sumCredits(allocations),
+      oneVariationCredits: sumCredits(single),
       breakdown: allocations.map(({ nodeId, quote }) => ({
         nodeId,
         credits: quote?.credits ?? 0,
       })),
     };
+  }
+
+  /** Read-only price of one run of any saved workflow version, with the funding pricing path. */
+  async quoteRun(input: WorkflowGenerationAdmissionCaptureInput) {
+    const allocations = await this.quoteAllocations('run-quote', input, false);
+    return {
+      totalCredits: sumCredits(allocations),
+      breakdown: allocations.map(({ nodeId, quote }) => ({
+        nodeId,
+        credits: quote?.credits ?? 0,
+      })),
+    };
+  }
+
+  private async quoteAllocations(
+    quoteId: string,
+    request: WorkflowGenerationAdmissionCaptureInput,
+    requireVariations: boolean,
+  ): Promise<WorkflowGenerationNodeAllocation[]> {
+    const source = await captureWorkflowGenerationAdmissionSource(
+      this.prisma,
+      request,
+    );
+    if (
+      source?.state !== 'available' ||
+      (requireVariations &&
+        !source.workflow.nodes.some(
+          (node) => node.variationIndex !== undefined,
+        ))
+    )
+      unavailable(
+        requireVariations
+          ? 'Workflow variation quote is unavailable'
+          : 'Workflow quote is unavailable',
+      );
+    await assertWorkflowGenerationActorAdmission(
+      this.brandAccess,
+      source,
+      this.prisma,
+    );
+    return this.compileAllocations(quoteId, source);
   }
 
   async fundExecution(

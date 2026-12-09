@@ -1,9 +1,32 @@
 import type { ClientService } from '@mcp/services/client.service';
+import type { WorkflowTemplate } from '@mcp/shared/interfaces/workflow.interface';
 
 export const WORKFLOW_STATUS_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'get_workflow_status',
   'get_workflow_templates',
 ]);
+
+function describeTemplate(template: WorkflowTemplate): string {
+  const inputs = template.inputs
+    .map(
+      (input) =>
+        `${input.key} (${input.type}${input.required ? ', required' : ''})`,
+    )
+    .join(', ');
+  const { credits, status } = template.estimate;
+  const price =
+    credits === null
+      ? 'Credits: price depends on the run'
+      : `Credits: ${credits}${status === 'partial' ? ' or more' : ''}`;
+  return [
+    `- ${template.name} (${template.id})`,
+    `  ${template.description}`,
+    `  Category: ${template.category}`,
+    `  Inputs: ${inputs || 'none'}`,
+    `  Outputs: ${template.outputs.join(', ') || 'none'}`,
+    `  ${price}`,
+  ].join('\n');
+}
 
 export async function handleWorkflowStatusTool(
   client: ClientService,
@@ -38,7 +61,7 @@ export async function handleWorkflowStatusTool(
           {
             text:
               templates.length > 0
-                ? `Available Workflow Templates:\n\n${templates.map((t) => `- ${t.name}\n  ${t.description}\n  Category: ${t.category}${t.creditsRequired ? `\n  Credits: ${t.creditsRequired}` : ''}`).join('\n\n')}`
+                ? `Available Workflow Templates:\n\n${templates.map(describeTemplate).join('\n\n')}`
                 : 'No workflow templates available.',
             type: 'text' as const,
           },
