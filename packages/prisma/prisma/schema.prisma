@@ -2716,9 +2716,9 @@ model Ingredient {
   /// itself is gone. Never cleared: a regenerated video is a new ingredient.
   storageExpiredAt      DateTime?
   /// When the row moved to the Trash (`isDeleted` became true); cleared when it
-  /// leaves. Written by the `ingredients_deleted_at` trigger, so every write
+  /// leaves. Written by the `ingredients_trashed_at` trigger, so every write
   /// path stamps it. The trash purge counts its 30 days from here.
-  deletedAt             DateTime?
+  trashedAt             DateTime?
   /// Set when the trash purge deleted this row's stored files. The row stays so
   /// posts and receipts still resolve; it is hidden from the Trash. Never cleared.
   storagePurgedAt       DateTime?

@@ -51,7 +51,7 @@ type PurgeOutcome = 'failed' | 'purged' | 'skipped';
 
 /**
  * Deletes the stored files of Library items that have sat in the Trash for
- * 30 days (`deletedAt`, stamped by the `ingredients_deleted_at` trigger when
+ * 30 days (`trashedAt`, stamped by the `ingredients_trashed_at` trigger when
  * `isDeleted` becomes true). The row stays, stamped with `storagePurgedAt`, so
  * posts, receipts and personas that point at it still resolve; the Library
  * hides it from the Trash. Nothing is recoverable afterwards.
@@ -142,7 +142,7 @@ export class TrashPurgeService {
    */
   static purgeableWhere(cutoff: Date) {
     return {
-      deletedAt: { lt: cutoff },
+      trashedAt: { lt: cutoff },
       isDeleted: true,
       organizationId: { not: null },
       postEntities: {

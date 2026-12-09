@@ -31,7 +31,7 @@ const NOW = new Date('2026-12-09T12:00:00.000Z');
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
 
 /**
- * Real Postgres: proves the `deletedAt` trigger stamps every way a row reaches
+ * Real Postgres: proves the `trashedAt` trigger stamps every way a row reaches
  * the Trash, and that the purge deletes the files of items trashed 30+ days ago
  * (every category, exempt organizations too), keeps newer and live items and
  * items a pending post needs, and retries after a failed delete.
@@ -89,7 +89,7 @@ describe.skipIf(!connectionString)(
       database().ingredient.create({
         data: {
           category: IngredientCategory.IMAGE,
-          deletedAt: trashedDaysAgo === null ? null : daysAgo(trashedDaysAgo),
+          trashedAt: trashedDaysAgo === null ? null : daysAgo(trashedDaysAgo),
           id: id(name),
           isDeleted: trashedDaysAgo !== null,
           organizationId: orgId,
@@ -103,7 +103,7 @@ describe.skipIf(!connectionString)(
 
     const row = (name: string) =>
       database().ingredient.findUniqueOrThrow({
-        select: { deletedAt: true, isDeleted: true, storagePurgedAt: true },
+        select: { trashedAt: true, isDeleted: true, storagePurgedAt: true },
         where: { id: id(name) },
       });
 
@@ -170,26 +170,26 @@ describe.skipIf(!connectionString)(
       await sweepPrisma?.$disconnect();
     });
 
-    describe('deletedAt trigger', () => {
+    describe('trashedAt trigger', () => {
       it('stamps the row when it moves to the Trash and clears it on leaving', async () => {
         await item('live', null);
-        expect((await row('live')).deletedAt).toBeNull();
+        expect((await row('live')).trashedAt).toBeNull();
 
         await database().ingredient.update({
           data: { isDeleted: true },
           where: { id: id('live') },
         });
         const trashed = await row('live');
-        expect(trashed.deletedAt).toBeInstanceOf(Date);
+        expect(trashed.trashedAt).toBeInstanceOf(Date);
         expect(
-          Math.abs(Date.now() - (trashed.deletedAt?.getTime() ?? 0)),
+          Math.abs(Date.now() - (trashed.trashedAt?.getTime() ?? 0)),
         ).toBeLessThan(60_000);
 
         await database().ingredient.update({
           data: { isDeleted: false },
           where: { id: id('live') },
         });
-        expect((await row('live')).deletedAt).toBeNull();
+        expect((await row('live')).trashedAt).toBeNull();
       });
 
       it('stamps a bulk soft delete and keeps the date across other edits', async () => {
@@ -199,19 +199,19 @@ describe.skipIf(!connectionString)(
           data: { isDeleted: true },
           where: { id: { in: [id('a'), id('b')] } },
         });
-        const first = (await row('a')).deletedAt;
+        const first = (await row('a')).trashedAt;
         expect(first).toBeInstanceOf(Date);
 
         await database().ingredient.update({
           data: { label: undefined, isFavorite: true },
           where: { id: id('a') },
         });
-        expect((await row('a')).deletedAt).toEqual(first);
+        expect((await row('a')).trashedAt).toEqual(first);
       });
 
       it('stamps a row inserted already deleted', async () => {
-        await item('born', 0, { deletedAt: null });
-        expect((await row('born')).deletedAt).toBeInstanceOf(Date);
+        await item('born', 0, { trashedAt: null });
+        expect((await row('born')).trashedAt).toBeInstanceOf(Date);
       });
     });
 
