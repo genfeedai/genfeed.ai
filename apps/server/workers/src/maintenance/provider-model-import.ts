@@ -1,10 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants';
-import {
-  observeReplicateBilling,
-  REVIEWED_RATE_SHEET_ENTRIES,
-} from '@genfeedai/pricing';
+import { observeReplicateBilling } from '@genfeedai/pricing';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type {
   IFalModel,
@@ -171,15 +168,11 @@ export function providerModelImportTargets(): ProviderModelImportTarget[] {
       ].includes(model.category)
     )
       continue;
+    // Reviewed models stay importable: an explicit import refreshes their
+    // contract without changing approval, and a new catalog model is reviewed
+    // in the same change that adds it, so skipping reviewed ones left it with
+    // no way to be imported.
     const endpoint = (model.endpoint ?? model.key).split(':')[0] ?? model.key;
-    if (
-      REVIEWED_RATE_SHEET_ENTRIES.some(
-        (entry) =>
-          entry.provider === model.provider &&
-          [endpoint, model.key].includes(entry.endpoint),
-      )
-    )
-      continue;
     targets.push({
       category: model.category,
       endpoint,

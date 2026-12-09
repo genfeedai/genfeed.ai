@@ -14,6 +14,7 @@ import {
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
 import alibabaHappyWanOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/alibaba-happywan.schema.json';
 import flux3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/flux-3-image.schema.json';
+import googleNanoBanana3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/google-nano-banana-3.schema.json';
 import ideogramOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/ideogram-4-5.schema.json';
 import minimaxH3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/minimax-h3.schema.json';
 import minimaxH3HighspeedOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/minimax-h3-highspeed.schema.json';
@@ -75,6 +76,10 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
   'alibaba/happywan': {
     openapi: alibabaHappyWanOpenapi,
     schemaFamily: 'replicate-video-v1',
+  },
+  'google/nano-banana-3': {
+    openapi: googleNanoBanana3Openapi,
+    schemaFamily: 'replicate-image-v1',
   },
   'alibaba/happy-wan/text-to-video': falVideoFixture(
     'video-text-v1',
