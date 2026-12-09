@@ -1,5 +1,12 @@
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
+import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
 import PublicShell from '@ui/shell/PublicShell';
 import LandingTopbar from '@web-components/shell/topbars/LandingTopbar';
 import { countLabel, fillCopy } from '@website-src/i18n/copy/christmas';
@@ -57,7 +64,7 @@ export default function ChristmasLanding({
           <p className="text-xs font-semibold uppercase tracking-label text-foreground/60">
             {copy.hero.kicker}
           </p>
-          <h1 className="mt-3 text-5xl font-semibold leading-none tracking-[-0.035em] sm:text-6xl md:text-7xl">
+          <h1 className="mt-3 text-5xl font-semibold leading-none tracking-tight sm:text-6xl md:text-7xl">
             {copy.hero.title}
           </h1>
           <p className="mt-5 max-w-md text-lg text-foreground/70">
@@ -81,9 +88,15 @@ export default function ChristmasLanding({
         <div className="grid min-w-0 grid-cols-2 gap-2.5 md:flex-1">
           <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-card">
             <ChristmasTile className="opacity-60 grayscale" />
-            <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">
+            <Badge
+              casing="normal"
+              className="absolute bottom-2.5 left-2.5"
+              shape="pill"
+              size="lg"
+              variant="overlay"
+            >
               {copy.hero.yourPhoto}
-            </span>
+            </Badge>
           </div>
           {heroLooks.map((look) => (
             <ChristmasTile
@@ -123,9 +136,11 @@ export default function ChristmasLanding({
         </h2>
         <ol className="mt-6 grid gap-3 md:grid-cols-3">
           {copy.how.steps.map((step, index) => (
-            <li
-              className="rounded-xl border border-border bg-card p-6"
+            <Card
+              as="li"
               key={step.title}
+              padding={CardPadding.XL}
+              variant={CardVariant.BORDERED}
             >
               <span className="flex size-9 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background">
                 {index + 1}
@@ -134,7 +149,7 @@ export default function ChristmasLanding({
               <p className="mt-1.5 text-foreground/70">
                 {fillCopy(step.body, { n: config.photosPerLook })}
               </p>
-            </li>
+            </Card>
           ))}
         </ol>
       </section>
@@ -149,13 +164,12 @@ export default function ChristmasLanding({
             { count: Math.min(3, lookCount), text: copy.pricing.someLooks },
             { count: lookCount, text: copy.pricing.allLooks },
           ].map((plan, index) => (
-            <li
-              className={
-                index === 1
-                  ? 'rounded-xl border border-foreground bg-card p-6'
-                  : 'rounded-xl border border-border bg-card p-6'
-              }
+            <Card
+              as="li"
+              isSelected={index === 1}
               key={plan.text}
+              padding={CardPadding.XL}
+              variant={CardVariant.BORDERED}
             >
               <p className="text-4xl font-semibold tracking-[-0.02em]">
                 {orderPrice(config, plan.count)}
@@ -166,14 +180,14 @@ export default function ChristmasLanding({
                   photos: photos(plan.count),
                 })}
               </p>
-            </li>
+            </Card>
           ))}
         </ul>
         <p className="mt-4 text-sm text-foreground/70">{copy.pricing.note}</p>
       </section>
 
       <section className={SECTION}>
-        <div className="rounded-2xl border border-border bg-card p-8 md:p-12">
+        <Card padding={CardPadding.XL} variant={CardVariant.BORDERED}>
           <p className="text-xs font-semibold uppercase tracking-label text-foreground/60">
             {copy.genfeed.kicker}
           </p>
@@ -190,14 +204,14 @@ export default function ChristmasLanding({
           >
             {copy.genfeed.cta}
           </ChristmasDiscoverLink>
-        </div>
+        </Card>
       </section>
 
       <section className="container mx-auto px-6 pb-16">
         <div
           className="rounded-3xl bg-gradient-to-br from-[#6e0b1a] via-[#c8102e] to-[#e9b949] px-6 py-12 text-center text-white md:py-16" /* design-system-allow-content-color -- Christmas campaign band */
         >
-          <p className="text-3xl font-semibold leading-tight tracking-[-0.03em] sm:text-5xl">
+          <p className="text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
             {copy.band.titleLines[0]}
             <br />
             {copy.band.titleLines[1]}

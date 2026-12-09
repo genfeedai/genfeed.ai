@@ -1,4 +1,5 @@
 import { cn } from '@genfeedai/helpers';
+import { Badge } from '@ui/primitives/badge';
 import Image from 'next/image';
 
 /**
@@ -82,9 +83,15 @@ export default function ChristmasTile({
         </svg>
       )}
       {caption ? (
-        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">
+        <Badge
+          casing="normal"
+          className="absolute bottom-2.5 left-2.5"
+          shape="pill"
+          size="lg"
+          variant="overlay"
+        >
           {caption}
-        </span>
+        </Badge>
       ) : null}
     </div>
   );

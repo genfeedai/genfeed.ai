@@ -1,12 +1,18 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { Check } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   EventApiError,
   type EventCheckoutSession,
@@ -14,6 +20,7 @@ import {
 } from './christmas-api';
 import ChristmasDiscoverLink from './christmas-discover-link';
 import ChristmasPageViewed from './christmas-page-viewed';
+import { createPollStore, usePollSnapshot } from './christmas-poll-store';
 import ChristmasResendDialog from './christmas-resend-dialog';
 
 const POLL_MS = 3000;
@@ -43,42 +50,24 @@ export default function ChristmasThanks({
   locale,
   sessionId,
 }: ChristmasThanksProps): React.ReactElement {
-  const [session, setSession] = useState<EventCheckoutSession | null>(null);
-  const [isUnknown, setIsUnknown] = useState(!sessionId);
+  const sessionStore = useMemo(
+    () =>
+      sessionId
+        ? createPollStore<EventCheckoutSession>({
+            fetch: () => getEventCheckoutSession(sessionId),
+            intervalMs: POLL_MS,
+            isDone: (next) =>
+              next.status === 'ready' || next.status === 'failed',
+            isGone: (error) =>
+              error instanceof EventApiError && error.status === 404,
+            maxPolls: MAX_POLLS,
+          })
+        : null,
+    [sessionId],
+  );
+  const { data: session, status } = usePollSnapshot(sessionStore);
+  const isUnknown = !sessionId || status === 'gone';
   const [isResendOpen, setIsResendOpen] = useState(false);
-
-  // use-effect-audit: ignore polls the checkout session until the photos are ready and clears the timer on unmount
-  useEffect(() => {
-    if (!sessionId) {
-      return;
-    }
-    let isCancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    async function poll(attempt: number) {
-      try {
-        const next = await getEventCheckoutSession(sessionId as string);
-        if (isCancelled) return;
-        setSession(next);
-        if (next.status === 'ready' || next.status === 'failed') return;
-      } catch (error) {
-        if (isCancelled) return;
-        if (error instanceof EventApiError && error.status === 404) {
-          setIsUnknown(true);
-          return;
-        }
-      }
-      if (attempt < MAX_POLLS) {
-        timer = setTimeout(() => void poll(attempt + 1), POLL_MS);
-      }
-    }
-
-    void poll(0);
-    return () => {
-      isCancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [sessionId]);
 
   const progress = progressOf(session);
   const isReady = session?.status === 'ready';
@@ -150,7 +139,11 @@ export default function ChristmasThanks({
         </>
       )}
 
-      <div className="mt-10 rounded-2xl border border-border bg-card p-6">
+      <Card
+        className="mt-10"
+        padding={CardPadding.XL}
+        variant={CardVariant.BORDERED}
+      >
         <h2 className="text-xl font-semibold">{copy.photos.discoverTitle}</h2>
         <p className="mt-1.5 text-foreground/70">{copy.photos.discoverBody}</p>
         <ChristmasDiscoverLink
@@ -160,11 +153,12 @@ export default function ChristmasThanks({
         >
           {copy.photos.discoverCta}
         </ChristmasDiscoverLink>
-      </div>
+      </Card>
       <Button
-        className="mt-4 normal-case"
+        className="mt-4"
         onClick={() => setIsResendOpen(true)}
         size={ButtonSize.SM}
+        textTransform="none"
         variant={ButtonVariant.LINK}
       >
         {copy.footer.resend}

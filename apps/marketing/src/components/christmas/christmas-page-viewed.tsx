@@ -1,8 +1,9 @@
 'use client';
 
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
-import { useEffect } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import type { ChristmasSurface } from './christmas-attribution';
+import { createOnceStore } from './christmas-poll-store';
 import { trackChristmas } from './christmas-track';
 
 const VIEW_EVENTS = {
@@ -12,15 +13,19 @@ const VIEW_EVENTS = {
   thanks: WEBSITE_ANALYTICS_EVENTS.EVENT_PAGE_VIEWED,
 } as const;
 
+const getNothing = (): null => null;
+
 /** Fires the view event of a Christmas page once, when it first renders in the browser. */
 export default function ChristmasPageViewed({
   surface,
 }: {
   surface: ChristmasSurface;
 }): null {
-  // use-effect-audit: ignore reports the page view to analytics once on mount
-  useEffect(() => {
-    trackChristmas(VIEW_EVENTS[surface], { surface });
-  }, [surface]);
+  const store = useMemo(
+    () =>
+      createOnceStore(() => trackChristmas(VIEW_EVENTS[surface], { surface })),
+    [surface],
+  );
+  useSyncExternalStore(store.subscribe, store.getSnapshot, getNothing);
   return null;
 }

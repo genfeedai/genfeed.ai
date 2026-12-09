@@ -36,10 +36,10 @@ export default function ChristmasLookPicker({
         const isSelected = selected.includes(look.key);
         return (
           <OptionTile
-            className="gap-2 p-2"
             description={text.description}
             key={look.key}
             layout="stack"
+            size="sm"
             title={text.label}
             value={look.key}
           >

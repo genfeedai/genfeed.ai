@@ -4,6 +4,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -47,7 +48,7 @@ export default function ChristmasShareDialog({
           </DialogTitle>
           <DialogDescription>{copy.photos.onlyLink}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-2">
+        <DialogBody className="flex flex-col gap-2">
           <Button
             className="justify-start"
             onClick={onCopy}
@@ -84,7 +85,7 @@ export default function ChristmasShareDialog({
             <Download aria-hidden="true" className="size-4" />
             {copy.photos.saveAll}
           </Button>
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

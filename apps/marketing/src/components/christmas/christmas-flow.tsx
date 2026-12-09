@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -235,12 +236,12 @@ export function ChristmasFlowProvider({
                 <DialogDescription className="mt-1.5 text-base">
                   {copy.upload.sub}
                 </DialogDescription>
-                <input
+                <Input
                   accept={PHOTO_TYPES.join(',')}
                   className="sr-only"
                   data-testid="christmas-photo-input"
+                  inputRef={fileInput}
                   onChange={(event) => void handleFile(event)}
-                  ref={fileInput}
                   tabIndex={-1}
                   type="file"
                 />
@@ -262,26 +263,35 @@ export function ChristmasFlowProvider({
                       {copy.upload.change}
                     </Button>
                     {isUploading ? (
-                      <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-black/60 px-3 py-2 text-sm text-white">
-                        <Spinner className="size-4" />
+                      <Badge
+                        casing="normal"
+                        className="absolute bottom-2.5 left-2.5"
+                        shape="pill"
+                        size="lg"
+                        variant="overlay"
+                      >
+                        <Spinner className="size-3" />
                         {copy.upload.uploading}
-                      </div>
+                      </Badge>
                     ) : null}
                   </div>
                 ) : (
-                  <Button
-                    className="mt-5 aspect-[4/5] h-auto max-h-80 w-full flex-col gap-3 rounded-xl border-dashed"
-                    onClick={() => fileInput.current?.click()}
-                    variant={ButtonVariant.SECONDARY}
-                  >
-                    <ImagePlus aria-hidden="true" className="size-9" />
-                    <span className="text-base font-semibold">
-                      {copy.upload.choose}
-                    </span>
-                    <span className="text-sm font-normal text-muted-foreground">
-                      {copy.upload.chooseHint}
-                    </span>
-                  </Button>
+                  <div className="mt-5 aspect-[4/5] max-h-80 w-full rounded-xl border border-dashed border-border [&>div]:size-full">
+                    <Button
+                      className="size-full flex-col justify-center"
+                      onClick={() => fileInput.current?.click()}
+                      textTransform="none"
+                      variant={ButtonVariant.GHOST}
+                    >
+                      <ImagePlus aria-hidden="true" className="size-9" />
+                      <span className="mt-1 text-base font-semibold">
+                        {copy.upload.choose}
+                      </span>
+                      <span className="text-sm font-normal text-muted-foreground">
+                        {copy.upload.chooseHint}
+                      </span>
+                    </Button>
+                  </div>
                 )}
                 {uploadError ? (
                   <p className="mt-3 text-sm text-destructive" role="alert">

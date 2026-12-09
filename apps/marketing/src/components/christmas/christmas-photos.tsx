@@ -1,8 +1,14 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardPadding,
+  CardVariant,
+} from '@genfeedai/contracts';
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
 import { ClipboardService } from '@services/core/clipboard.service';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
@@ -10,7 +16,7 @@ import { countLabel, fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { Download, Share2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import ChristmasAddLooksDialog from './christmas-add-looks-dialog';
 import {
   claimEventOrder,
@@ -22,6 +28,7 @@ import { genfeedSignUpUrl } from './christmas-attribution';
 import ChristmasDiscoverLink from './christmas-discover-link';
 import { formatUsd, lookText } from './christmas-format';
 import ChristmasPageViewed from './christmas-page-viewed';
+import { createPollStore, usePollSnapshot } from './christmas-poll-store';
 import ChristmasResendDialog from './christmas-resend-dialog';
 import { savePhotos } from './christmas-save-photos';
 import ChristmasShareDialog from './christmas-share-dialog';
@@ -29,8 +36,6 @@ import { trackChristmas } from './christmas-track';
 
 const POLL_MS = 4000;
 const MAX_POLLS = 150;
-
-type LoadState = 'error' | 'gone' | 'loading' | 'ok';
 
 export interface ChristmasPhotosProps {
   config: EventPageConfig;
@@ -54,48 +59,25 @@ export default function ChristmasPhotos({
   locale,
   token,
 }: ChristmasPhotosProps): React.ReactElement {
-  const [order, setOrder] = useState<EventOrderView | null>(null);
-  const [loadState, setLoadState] = useState<LoadState>('loading');
+  const orderStore = useMemo(
+    () =>
+      createPollStore<EventOrderView>({
+        fetch: () => getEventOrder(token),
+        intervalMs: POLL_MS,
+        isDone: isFinished,
+        isGone: (error) =>
+          error instanceof EventApiError &&
+          (error.status === 404 || error.status === 410),
+        maxPolls: MAX_POLLS,
+      }),
+    [token],
+  );
+  const { data: order, status: loadState } = usePollSnapshot(orderStore);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isResendOpen, setIsResendOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [isClaiming, setIsClaiming] = useState(false);
-
-  // use-effect-audit: ignore loads the order and polls it until the photos are ready, clearing the timer on unmount
-  useEffect(() => {
-    let isCancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    async function load(attempt: number) {
-      try {
-        const next = await getEventOrder(token);
-        if (isCancelled) return;
-        setOrder(next);
-        setLoadState('ok');
-        if (isFinished(next)) return;
-      } catch (error) {
-        if (isCancelled) return;
-        if (
-          error instanceof EventApiError &&
-          (error.status === 404 || error.status === 410)
-        ) {
-          setLoadState('gone');
-          return;
-        }
-        setLoadState((state) => (state === 'ok' ? state : 'error'));
-      }
-      if (attempt < MAX_POLLS) {
-        timer = setTimeout(() => void load(attempt + 1), POLL_MS);
-      }
-    }
-
-    void load(0);
-    return () => {
-      isCancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [token]);
 
   const shareUrl =
     typeof window === 'undefined' ? '' : window.location.href.split('#')[0];
@@ -182,9 +164,10 @@ export default function ChristmasPhotos({
             : copy.photos.loadFailed}
         </p>
         <Button
-          className="mt-4 normal-case"
+          className="mt-4"
           onClick={() => setIsResendOpen(true)}
           size={ButtonSize.SM}
+          textTransform="none"
           variant={ButtonVariant.LINK}
         >
           {copy.footer.resend}
@@ -282,7 +265,12 @@ export default function ChristmasPhotos({
 
       {order ? (
         <>
-          <div className="mt-10 rounded-xl border border-foreground bg-card p-5">
+          <Card
+            className="mt-10"
+            isSelected
+            padding={CardPadding.LG}
+            variant={CardVariant.BORDERED}
+          >
             <p className="font-semibold">{copy.photos.addMoreTitle}</p>
             <p className="mt-1.5 text-sm text-foreground/70">
               {fillCopy(copy.photos.addMoreBody, {
@@ -296,9 +284,13 @@ export default function ChristmasPhotos({
             >
               {copy.photos.addMore}
             </Button>
-          </div>
+          </Card>
 
-          <div className="mt-3 rounded-xl border border-border bg-card p-5">
+          <Card
+            className="mt-3"
+            padding={CardPadding.LG}
+            variant={CardVariant.BORDERED}
+          >
             <p className="font-semibold">{copy.photos.claimTitle}</p>
             <p className="mt-1.5 text-sm text-foreground/70">
               {copy.photos.claimBody}
@@ -312,14 +304,14 @@ export default function ChristmasPhotos({
             >
               {isClaiming ? <Spinner className="size-4" /> : copy.photos.claim}
             </Button>
-          </div>
+          </Card>
 
           <div className="mt-6 text-xs text-foreground/60">
             <p>{copy.photos.onlyLink}</p>
             <Button
-              className="h-auto p-0 text-xs normal-case"
               onClick={() => setIsResendOpen(true)}
               size={ButtonSize.INLINE}
+              textTransform="none"
               variant={ButtonVariant.LINK}
             >
               {copy.photos.lostLink}
