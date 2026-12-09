@@ -88,6 +88,17 @@ describe('agent thread runtime bodies', () => {
       ).resolves.toMatchObject({ answer: 'Yes', optionIds: ['opt-1'] });
     });
 
+    it('accepts a long option key the producer allowed, such as a URL', async () => {
+      const optionId = `https://example.com/${'a'.repeat(400)}`;
+
+      await expect(
+        run(AgentInputRequestResponseDto, {
+          answer: 'Pick',
+          optionIds: [optionId],
+        }),
+      ).resolves.toMatchObject({ optionIds: [optionId] });
+    });
+
     it.each([
       ['no answer', {}],
       ['an answer over 20,000 characters', { answer: 'a'.repeat(20_001) }],

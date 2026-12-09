@@ -25,7 +25,6 @@ const WORK_OBJECT_ROWS_MAX = 500;
 const SESSION_KEY_MAX = 200;
 const INPUT_ANSWER_MAX = 20_000;
 const INPUT_OPTIONS_MAX = 50;
-const OPTION_KEY_MAX = 200;
 const UI_ACTION_NAME_MAX = 120;
 
 /**
@@ -87,14 +86,14 @@ export class AgentInputRequestResponseDto extends AgentThreadScopeBodyDto {
   answer!: string;
 
   @ApiPropertyOptional({
-    description: 'Keys of the options the request offered, not rows',
+    description:
+      'Keys of the options the request offered, not rows. request_input sets no length limit on a key, so none is set here; the answer is matched against the pending request.',
     type: [String],
   })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(INPUT_OPTIONS_MAX)
   @IsString({ each: true })
-  @MaxLength(OPTION_KEY_MAX, { each: true })
   optionIds?: string[];
 }
 
