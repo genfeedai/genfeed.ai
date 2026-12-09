@@ -6,6 +6,7 @@ import {
   ReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { AgentFailureReason, ErrorCode } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -171,7 +172,7 @@ describe('ReplicateVideoGenerationProviderAdapter Hailuo first-frame', () => {
 });
 
 describe('ReplicateVideoGenerationProviderAdapter routed offer prediction outcome', () => {
-  it.each(['failed', 'canceled'])(
+  it.each(['failed', 'canceled', 'aborted'])(
     'throws a known-failure error when the prediction ends %s, after cancelling it',
     async (status) => {
       const replicateService = {
@@ -211,4 +212,74 @@ describe('ReplicateVideoGenerationProviderAdapter routed offer prediction outcom
       );
     },
   );
+});
+
+describe('ReplicateVideoGenerationProviderAdapter routed offer wait timeout', () => {
+  function buildAdapter(statuses: string[]) {
+    const replicateService = {
+      cancelPrediction: vi.fn().mockResolvedValue(undefined),
+      generateTextToVideo: vi.fn().mockResolvedValue('pred-1'),
+      getPrediction: vi.fn(async () => ({ status: statuses.shift() })),
+    };
+    const poll = vi
+      .fn()
+      .mockRejectedValueOnce(new PollTimeoutException('timed out', 600000))
+      .mockImplementation(async (check: () => Promise<unknown>) => ({
+        value: await check(),
+      }));
+    const adapter = new ReplicateVideoGenerationProviderAdapter(
+      replicateService as unknown as ReplicateService,
+      { poll } as unknown as PollUntilService,
+    );
+    return { adapter, replicateService };
+  }
+
+  it('turns a cancelled-after-timeout prediction into a known failure so the hold is released', async () => {
+    const { adapter, replicateService } = buildAdapter(['canceled']);
+
+    const thrown: unknown = await adapter
+      .generate(
+        buildParams({
+          isRoutedOffer: true,
+          model: MODEL_KEYS.REPLICATE_MINIMAX_H3,
+        }),
+      )
+      .catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(ReplicatePredictionFailedError);
+    expect((thrown as ReplicatePredictionFailedError).status).toBe('canceled');
+    expect(isReplicateSubmissionRejected(thrown)).toBe(true);
+    expect(replicateService.cancelPrediction).toHaveBeenCalledWith(
+      'pred-1',
+      undefined,
+    );
+  });
+
+  it('keeps the timeout when Replicate never confirms the prediction ended', async () => {
+    const poll = vi
+      .fn()
+      .mockRejectedValueOnce(new PollTimeoutException('timed out', 600000))
+      .mockRejectedValueOnce(new PollTimeoutException('timed out', 10000));
+    const replicateService = {
+      cancelPrediction: vi.fn().mockResolvedValue(undefined),
+      generateTextToVideo: vi.fn().mockResolvedValue('pred-1'),
+      getPrediction: vi.fn(),
+    };
+    const unconfirmed = new ReplicateVideoGenerationProviderAdapter(
+      replicateService as unknown as ReplicateService,
+      { poll } as unknown as PollUntilService,
+    );
+
+    const thrown: unknown = await unconfirmed
+      .generate(
+        buildParams({
+          isRoutedOffer: true,
+          model: MODEL_KEYS.REPLICATE_MINIMAX_H3,
+        }),
+      )
+      .catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(PollTimeoutException);
+    expect(isReplicateSubmissionRejected(thrown)).toBe(false);
+  });
 });
