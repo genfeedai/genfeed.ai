@@ -9,7 +9,7 @@ export interface LoudnormTargetOptions {
   isVoiceChainEnabled?: boolean;
 }
 
-export interface LoudnormMeasuredStats {
+interface LoudnormMeasuredStats {
   inputI: string;
   inputTp: string;
   inputLra: string;
@@ -17,7 +17,7 @@ export interface LoudnormMeasuredStats {
   targetOffset: string;
 }
 
-export const DEFAULT_LOUDNORM_TARGET: Required<LoudnormTargetOptions> = {
+const DEFAULT_LOUDNORM_TARGET: Required<LoudnormTargetOptions> = {
   isVoiceChainEnabled: false,
   lra: 11,
   targetLufs: -14,
@@ -36,7 +36,7 @@ function clampFinite(
   return Math.min(max, Math.max(min, value));
 }
 
-export function resolveLoudnormTarget(
+function resolveLoudnormTarget(
   options: LoudnormTargetOptions = {},
 ): Required<LoudnormTargetOptions> {
   return {
@@ -62,7 +62,7 @@ export function resolveLoudnormTarget(
  * voice processing is enabled: 80 Hz rumble roll-off, gentle 3:1 compression,
  * and mild sibilance control.
  */
-export function buildVoiceChainFilter(): string {
+function buildVoiceChainFilter(): string {
   return 'highpass=f=80:poles=2,acompressor=threshold=-18dB:ratio=3:attack=10:release=150:knee=4,deesser=i=0.5';
 }
 
@@ -123,7 +123,7 @@ export function parseLoudnormPass1Stats(
   }
 }
 
-export function buildTwoPassLoudnormFilter(
+function buildTwoPassLoudnormFilter(
   stats: LoudnormMeasuredStats | null,
   options: LoudnormTargetOptions = {},
 ): string {
@@ -169,4 +169,42 @@ export function buildLoudnormPass2Args(
     '+faststart',
     outputPath,
   ];
+}
+
+export async function normalizeVideoAudioIfRequested(input: {
+  ffmpegService: {
+    hasAudioStream(filePath: string): Promise<boolean>;
+    normalizeAudioLoudness(
+      inputPath: string,
+      outputPath: string,
+      options?: LoudnormTargetOptions,
+    ): Promise<void>;
+  };
+  outputPath: string;
+  params: {
+    isLoudnormEnabled?: boolean;
+    isVoiceChainEnabled?: boolean;
+    loudnessLra?: number;
+    loudnessTargetLufs?: number;
+    loudnessTruePeakDbtp?: number;
+  };
+  normalizedPath: string;
+}): Promise<string> {
+  if (
+    input.params.isLoudnormEnabled !== true ||
+    !(await input.ffmpegService.hasAudioStream(input.outputPath))
+  ) {
+    return input.outputPath;
+  }
+  await input.ffmpegService.normalizeAudioLoudness(
+    input.outputPath,
+    input.normalizedPath,
+    {
+      isVoiceChainEnabled: input.params.isVoiceChainEnabled === true,
+      lra: input.params.loudnessLra,
+      targetLufs: input.params.loudnessTargetLufs,
+      truePeakDbtp: input.params.loudnessTruePeakDbtp,
+    },
+  );
+  return input.normalizedPath;
 }

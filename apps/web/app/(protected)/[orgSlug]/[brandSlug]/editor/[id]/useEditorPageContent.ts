@@ -38,11 +38,9 @@ import type {
 } from '@/props/studio/editor-save.props';
 import type { EditorPreviewRef } from './EditorPreview';
 import {
-  canSplitClipAtFrame,
-  computeTotalDurationFrames,
-  deleteClipFromTracks,
-  splitClipAtFrame,
-} from './editor-clip-ops.util';
+  useEditorClipOperations,
+  useEditorKeyboardShortcuts,
+} from './useEditorClipOperations';
 
 const DEFAULT_FPS = 30;
 /** Quiet period after the last edit before it is saved. */
@@ -751,94 +749,21 @@ export function useEditorPageContent(projectId: string) {
     }));
   }, []);
 
-  const canSplitClip =
-    !isReadOnly &&
-    Boolean(
-      state.project &&
-        canSplitClipAtFrame(
-          state.project.tracks,
-          state.selectedTrackId,
-          state.selectedClipId,
-          state.currentFrame,
-        ),
-    );
+  const handleSelectClipOnly = useCallback((clipId: string | null) => {
+    setState((prev) => ({ ...prev, selectedClipId: clipId }));
+  }, []);
 
-  const canDeleteClip =
-    !isReadOnly &&
-    Boolean(
-      state.project &&
-        state.selectedTrackId &&
-        state.selectedClipId &&
-        !state.project.tracks.find((t) => t.id === state.selectedTrackId)
-          ?.isLocked,
-    );
-
-  const handleSplitClip = useCallback(() => {
-    if (
-      isReadOnly ||
-      !state.project ||
-      !state.selectedTrackId ||
-      !state.selectedClipId
-    ) {
-      return;
-    }
-    const split = splitClipAtFrame(
-      state.project.tracks,
-      state.selectedTrackId,
-      state.selectedClipId,
-      state.currentFrame,
-      () => `clip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    );
-    if (!split) {
-      return;
-    }
-    updateProject({ tracks: split.tracks });
-    setState((prev) => ({
-      ...prev,
-      selectedClipId: split.rightClipId,
-    }));
-  }, [
-    isReadOnly,
-    state.project,
-    state.selectedTrackId,
-    state.selectedClipId,
-    state.currentFrame,
-    updateProject,
-  ]);
-
-  const handleDeleteClip = useCallback(() => {
-    if (
-      isReadOnly ||
-      !state.project ||
-      !state.selectedTrackId ||
-      !state.selectedClipId
-    ) {
-      return;
-    }
-    const updatedTracks = deleteClipFromTracks(
-      state.project.tracks,
-      state.selectedTrackId,
-      state.selectedClipId,
-    );
-    if (!updatedTracks) {
-      return;
-    }
-    const fps = state.project.settings.fps || DEFAULT_FPS;
-    updateProject({
-      totalDurationFrames: computeTotalDurationFrames(updatedTracks, fps * 5),
-      tracks: updatedTracks,
+  const { canDeleteClip, canSplitClip, handleDeleteClip, handleSplitClip } =
+    useEditorClipOperations({
+      currentFrame: state.currentFrame,
+      defaultFps: DEFAULT_FPS,
+      isReadOnly,
+      onSelectClip: handleSelectClipOnly,
+      project: state.project,
+      selectedClipId: state.selectedClipId,
+      selectedTrackId: state.selectedTrackId,
+      updateProject,
     });
-    setState((prev) => ({
-      ...prev,
-      selectedClipId: null,
-    }));
-  }, [
-    isReadOnly,
-    state.project,
-    state.selectedTrackId,
-    state.selectedClipId,
-    updateProject,
-  ]);
 
   // An explicit save (button or Cmd/Ctrl+S) writes now instead of after the
   // quiet period and reports the outcome.
@@ -953,113 +878,22 @@ export function useEditorPageContent(projectId: string) {
     setState((prev) => ({ ...prev, isPlaying }));
   }, []);
 
-  // Keyboard shortcuts
-  // use-effect-audit: ignore subscribes to browser events
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore when typing in inputs
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.tagName === 'SELECT' ||
-        target.isContentEditable
-      ) {
-        return;
-      }
-
-      switch (e.key) {
-        case ' ':
-          e.preventDefault();
-          handlePlayPause();
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          if (e.shiftKey) {
-            handleSeek(Math.max(0, state.currentFrame - 10));
-          } else {
-            handleStepBack();
-          }
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          if (e.shiftKey) {
-            handleSeek(
-              Math.min(
-                (state.project?.totalDurationFrames ?? 1) - 1,
-                state.currentFrame + 10,
-              ),
-            );
-          } else {
-            handleStepForward();
-          }
-          break;
-        case 'Home':
-          e.preventDefault();
-          handleSeekStart();
-          break;
-        case 'End':
-          e.preventDefault();
-          handleSeekEnd();
-          break;
-        case 's':
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            handleSave();
-          }
-          break;
-        case 'z':
-        case 'Z':
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            if (e.shiftKey) {
-              handleRedo();
-            } else {
-              handleUndo();
-            }
-          }
-          break;
-        case 'y':
-          if (e.ctrlKey && !e.metaKey) {
-            e.preventDefault();
-            handleRedo();
-          }
-          break;
-        case 'b':
-        case 'B':
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            handleSplitClip();
-          }
-          break;
-        case 'Delete':
-        case 'Backspace':
-          if (canDeleteClip) {
-            e.preventDefault();
-            handleDeleteClip();
-          }
-          break;
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    handlePlayPause,
-    handleStepBack,
-    handleStepForward,
-    handleSeekStart,
-    handleSeekEnd,
-    handleSeek,
-    handleSave,
-    handleUndo,
-    handleRedo,
-    handleSplitClip,
-    handleDeleteClip,
+  useEditorKeyboardShortcuts({
     canDeleteClip,
-    state.currentFrame,
-    state.project?.totalDurationFrames,
-  ]);
+    currentFrame: state.currentFrame,
+    onDeleteClip: handleDeleteClip,
+    onPlayPause: handlePlayPause,
+    onRedo: handleRedo,
+    onSave: handleSave,
+    onSeek: handleSeek,
+    onSeekEnd: handleSeekEnd,
+    onSeekStart: handleSeekStart,
+    onSplitClip: handleSplitClip,
+    onStepBack: handleStepBack,
+    onStepForward: handleStepForward,
+    onUndo: handleUndo,
+    totalDurationFrames: state.project?.totalDurationFrames ?? 1,
+  });
 
   return {
     state,

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { normalizeVideoAudioIfRequested } from '@files/services/ffmpeg/helpers/loudnorm.helper';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { buildCaptionBurnFilterScript } from '@files/services/files/captions/caption-burn.util';
 import type { FFmpegProgress } from '@files/shared/interfaces/ffmpeg.interfaces';
@@ -72,6 +73,7 @@ export async function renderCaptions(
         options.onProgress,
         muteOptions,
       );
+      await applyOptionalLoudnorm(ffmpeg, options);
       return;
     }
   }
@@ -83,4 +85,24 @@ export async function renderCaptions(
     options.onProgress,
     muteOptions,
   );
+  await applyOptionalLoudnorm(ffmpeg, options);
+}
+
+async function applyOptionalLoudnorm(
+  ffmpeg: FFmpegService,
+  options: RenderCaptionsOptions,
+): Promise<void> {
+  if (options.params.isMuteVideoAudio === true) {
+    return;
+  }
+  const normalizedPath = path.join(options.tempPath, 'output-loudnorm.mp4');
+  const finalPath = await normalizeVideoAudioIfRequested({
+    ffmpegService: ffmpeg,
+    normalizedPath,
+    outputPath: options.outputPath,
+    params: options.params,
+  });
+  if (finalPath !== options.outputPath) {
+    fs.renameSync(finalPath, options.outputPath);
+  }
 }

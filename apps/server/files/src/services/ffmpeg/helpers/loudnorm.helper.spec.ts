@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildLoudnormPass1Args,
   buildLoudnormPass2Args,
-  buildTwoPassLoudnormFilter,
   parseLoudnormPass1Stats,
 } from './loudnorm.helper';
 
@@ -51,8 +50,7 @@ describe('loudnorm.helper', () => {
   });
 
   it('falls back to single-pass loudnorm when pass-1 stats are absent', () => {
-    expect(buildTwoPassLoudnormFilter(null)).toBe(
-      'loudnorm=I=-14:TP=-1.5:LRA=11',
-    );
+    const args = buildLoudnormPass2Args('/tmp/in.mp4', '/tmp/out.mp4', null);
+    expect(args[args.indexOf('-af') + 1]).toBe('loudnorm=I=-14:TP=-1.5:LRA=11');
   });
 });

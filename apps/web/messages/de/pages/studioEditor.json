@@ -42,11 +42,15 @@
     }
   },
   "toolbar": {
+    "deleteClip": "Ausgewählten Clip löschen",
+    "deleteClipTooltip": "Ausgewählten Clip löschen (Entf)",
     "redo": "Wiederholen",
     "redoTooltip": "Wiederholen (Umschalt+Cmd/Strg+Z)",
     "saveFailed": "Noch nicht gespeichert. Neuer Versuch",
     "saved": "Alle Änderungen gespeichert",
     "saving": "Wird gespeichert…",
+    "splitClip": "Clip am Abspielkopf teilen",
+    "splitClipTooltip": "Clip am Abspielkopf teilen (Cmd/Strg+B)",
     "undo": "Rückgängig",
     "undoTooltip": "Rückgängig (Cmd/Strg+Z)",
     "unsaved": "Nicht gespeicherte Änderungen"

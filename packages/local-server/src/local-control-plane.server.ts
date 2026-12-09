@@ -774,27 +774,21 @@ export class LocalControlPlaneServer {
           writeJson(response, 400, { error: 'Invalid delegation payload.' });
           return;
         }
+        const optStr = (value: unknown) =>
+          typeof value === 'string' ? value : undefined;
         const delegation = this.delegateTask({
-          ...(typeof body.brandId === 'string'
-            ? { brandId: body.brandId }
-            : {}),
+          brandId: optStr(body.brandId),
           brief: body.brief,
-          ...(typeof body.childThreadId === 'string'
-            ? { childThreadId: body.childThreadId }
-            : {}),
-          ...(typeof body.model === 'string' ? { model: body.model } : {}),
+          childThreadId: optStr(body.childThreadId),
+          model: optStr(body.model),
           parentThreadId: body.parentThreadId,
           role: body.role,
-          ...(isAgentExternalRuntimeKey(body.runtimeKey)
-            ? { runtimeKey: body.runtimeKey }
-            : {}),
+          runtimeKey: isAgentExternalRuntimeKey(body.runtimeKey)
+            ? body.runtimeKey
+            : undefined,
           title: body.title,
-          ...(typeof body.workflowSlug === 'string'
-            ? { workflowSlug: body.workflowSlug }
-            : {}),
-          ...(typeof body.workspaceFolder === 'string'
-            ? { workspaceFolder: body.workspaceFolder }
-            : {}),
+          workflowSlug: optStr(body.workflowSlug),
+          workspaceFolder: optStr(body.workspaceFolder),
         });
         writeJson(response, 201, { delegation });
         return;

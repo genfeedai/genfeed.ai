@@ -213,8 +213,8 @@ function EditorToolbar({
               size={ButtonSize.ICON}
               onClick={onSplitClip}
               isDisabled={!canSplitClip || isReadOnly}
-              ariaLabel="Split clip at playhead"
-              tooltip="Split clip at playhead (Cmd/Ctrl+B)"
+              ariaLabel={translate('splitClip')}
+              tooltip={translate('splitClipTooltip')}
               icon={<Scissors className="size-4" />}
             />
           )}
@@ -225,8 +225,8 @@ function EditorToolbar({
               size={ButtonSize.ICON}
               onClick={onDeleteClip}
               isDisabled={!canDeleteClip || isReadOnly}
-              ariaLabel="Delete selected clip"
-              tooltip="Delete selected clip (Delete)"
+              ariaLabel={translate('deleteClip')}
+              tooltip={translate('deleteClipTooltip')}
               icon={<Trash2 className="size-4" />}
             />
           )}
