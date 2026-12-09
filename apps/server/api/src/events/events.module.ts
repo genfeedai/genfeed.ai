@@ -1,5 +1,9 @@
+import { BetterAuthModule } from '@api/auth/better-auth/better-auth.module';
+import { UserSetupModule } from '@api/collections/users/user-setup.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { EventCheckoutService } from '@api/events/event-checkout.service';
+import { EventClaimListener } from '@api/events/event-claim.listener';
+import { EventClaimService } from '@api/events/event-claim.service';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventImageGeneratorService } from '@api/events/event-image-generator.service';
@@ -24,15 +28,19 @@ import { Module } from '@nestjs/common';
   controllers: [PublicEventsController],
   exports: [EventFulfilmentService],
   imports: [
+    BetterAuthModule,
     FilesClientModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     NotificationsModule,
     ReplicateModule,
     ServerFunnelCaptureModule,
     StripeModule,
+    UserSetupModule,
   ],
   providers: [
     EventCheckoutService,
+    EventClaimListener,
+    EventClaimService,
     EventDeliveryEmailService,
     EventFulfilmentService,
     EventImageGeneratorService,

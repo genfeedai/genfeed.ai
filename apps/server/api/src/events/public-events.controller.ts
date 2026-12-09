@@ -6,6 +6,7 @@ import {
   EventCheckoutService,
   resolveEventConfig,
 } from '@api/events/event-checkout.service';
+import { EventClaimService } from '@api/events/event-claim.service';
 import { EventOrdersService } from '@api/events/event-orders.service';
 import { EventTurnstileService } from '@api/events/event-turnstile.service';
 import { EVENT_UPLOAD_MAX_BYTES } from '@api/events/event-upload-image.util';
@@ -45,6 +46,7 @@ export class PublicEventsController {
     private readonly uploads: EventUploadsService,
     private readonly checkout: EventCheckoutService,
     private readonly orders: EventOrdersService,
+    private readonly claims: EventClaimService,
     private readonly turnstile: EventTurnstileService,
   ) {}
 
@@ -106,6 +108,19 @@ export class PublicEventsController {
   @RateLimit({ limit: 20, scope: 'ip', windowMs: 10 * 60_000 })
   addLooks(@Param('token') token: string, @Body() dto: AddEventLooksDto) {
     return this.checkout.addLooks(token, dto);
+  }
+
+  /**
+   * "Open in Genfeed": emails a sign-in link to the address the order was paid
+   * with. Nothing in the answer can sign anyone in; the photos move into the
+   * account's Library when the buyer follows the link.
+   */
+  @Post('orders/:token/claim')
+  @SkipRoles()
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  @RateLimit({ limit: 5, scope: 'ip', windowMs: 10 * 60_000 })
+  claim(@Param('token') token: string) {
+    return this.claims.requestClaim(token);
   }
 
   @Post(':slug/checkout')
