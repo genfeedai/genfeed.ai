@@ -4,11 +4,16 @@ import {
   EventImageGeneratorService,
 } from '@api/events/event-image-generator.service';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
+import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { StripeCheckoutSession } from '@api/services/integrations/stripe/services/stripe.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { FileInputType } from '@genfeedai/contracts';
-import { EVENT_PAGES, isEventSlug } from '@genfeedai/contracts/constants';
+import {
+  EVENT_PAGES,
+  EVENT_PAID_EVENT,
+  isEventSlug,
+} from '@genfeedai/contracts/constants';
 import type { EventOrderImage } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -35,6 +40,7 @@ export class EventFulfilmentService {
     private readonly filesClient: FilesClientService,
     private readonly generator: EventImageGeneratorService,
     private readonly deliveryEmail: EventDeliveryEmailService,
+    private readonly funnel: ServerFunnelCaptureService,
     private readonly loggerService: LoggerService,
   ) {}
 
@@ -58,7 +64,40 @@ export class EventFulfilmentService {
 
     const isFirstPayment = await this.markPaid(session, orderId, checkoutId);
     if (isFirstPayment) {
+      void this.captureFirstPayment(orderId);
       this.advanceInBackground(orderId);
+    }
+  }
+
+  /**
+   * `event_paid` once per order, for the funnel from the ad to Genfeed. The
+   * buyer has no account, so the order id is the distinct id; the email is
+   * never sent.
+   */
+  private async captureFirstPayment(orderId: string): Promise<void> {
+    try {
+      // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
+      const order = await this.prisma.eventOrder.findUniqueOrThrow({
+        where: { id: orderId },
+      });
+      const attribution =
+        typeof order.attribution === 'object' && order.attribution !== null
+          ? order.attribution
+          : {};
+      await this.funnel.capture({
+        distinctId: `event-order:${orderId}`,
+        event: EVENT_PAID_EVENT,
+        properties: {
+          ...attribution,
+          amountCents: order.amountCents,
+          currency: order.currency,
+          event: order.slug,
+          locale: order.locale,
+          looks: order.lookKeys.length,
+        },
+      });
+    } catch (error: unknown) {
+      this.loggerService.error('Event paid capture failed', error);
     }
   }
 

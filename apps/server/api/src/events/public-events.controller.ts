@@ -68,6 +68,7 @@ export class PublicEventsController {
     @Ip() ip: string,
   ): Promise<{ uploadId: string }> {
     await this.turnstile.assertHuman(body.turnstileToken, ip);
+    this.uploads.sweepStaleInBackground();
     return this.uploads.create(photo);
   }
 

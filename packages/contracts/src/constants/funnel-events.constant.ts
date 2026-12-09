@@ -36,3 +36,10 @@ export const ONBOARDING_DRAFTS_GENERATED_EVENT = 'onboarding_drafts_generated';
  * output text. Onboarding's "I'd post this" and "Not for me" taps arrive here.
  */
 export const GENERATION_FEEDBACK_RATED_EVENT = 'generation_feedback_rated';
+
+/**
+ * Server-side: an event page buyer paid (genfeed.ai/christmas). Sent once per
+ * order, on its first payment. Properties carry the event, the number of looks,
+ * the amount and the campaign attribution, never the buyer's email.
+ */
+export const EVENT_PAID_EVENT = 'event_paid';

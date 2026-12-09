@@ -150,6 +150,10 @@ export class EventOrdersService {
     if (order.status === 'paid' || order.status === 'generating') {
       this.fulfilment.advanceInBackground(order.id);
     }
+    // The thanks page polls this; a ready email that failed goes out again.
+    if (order.status === 'ready' && order.deliveryEmailSentAt === null) {
+      this.fulfilment.retryReadyEmailInBackground(order.id);
+    }
     return {
       emailMasked: maskEventEmail(order.email),
       status: checkout.status === 'open' ? 'pending' : order.status,
