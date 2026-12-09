@@ -84,6 +84,9 @@ export interface IModel extends IBaseEntity {
   /** Lengths the provider runs per resolution (lowercase keys), from its reviewed rates. */
   durationsByResolution?: Record<string, number[]>;
   defaultDuration?: number;
+  /** Resolution choices from the provider schema or an operator; a code table wins for curated models. */
+  resolutions?: string[];
+  defaultResolution?: string | null;
   hasEndFrame?: boolean;
   hasInterpolation?: boolean;
   hasNativeExtend?: boolean;

@@ -799,6 +799,9 @@ export function useStudioGeneration({
       const config = getStudioPlaygroundTypeConfig(type);
       const promptData = buildStudioPromptData({
         brandId,
+        model: modelsRef.current.find(
+          (model) => model.key === activeSettings.modelKey,
+        ),
         promptText,
         references: references.imageReferenceIds ?? [],
         settings: activeSettings,
