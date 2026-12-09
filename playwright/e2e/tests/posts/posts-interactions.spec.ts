@@ -211,8 +211,8 @@ test.describe('Posts — deep interactions', () => {
     authenticatedPage,
   }) => {
     // A dedicated `/publishing/newsletters` desk no longer exists (404s) --
-    // newsletters are a `type=newsletter` filter on the unified Posts
-    // content library toolbar now. See #5381.
+    // newsletters are the Email channel on the unified Posts content
+    // library toolbar now. See #5381 and #12628.
     //
     // Seeds a matching and a non-matching newsletter, plus a post (a
     // different content type) whose label also matches the search term --
@@ -243,10 +243,11 @@ test.describe('Posts — deep interactions', () => {
     });
     await settle(authenticatedPage);
 
-    await chooseFilterOption(authenticatedPage, 'Type', /^Newsletters/);
+    // The Type facet is gone (#12628): newsletters are the Email channel.
+    await chooseFilterOption(authenticatedPage, 'Channel', /^Email/);
     await authenticatedPage.keyboard.press('Escape');
     await settle(authenticatedPage);
-    await expect(authenticatedPage).toHaveURL(/type=newsletter/);
+    await expect(authenticatedPage).toHaveURL(/platform=email/);
 
     await expect(authenticatedPage.getByText('Weekly Roundup')).toBeVisible();
     await expect(
