@@ -55,7 +55,9 @@ function Thumbnail({
         />
       )}
       {isVideo ? (
-        <span className="absolute inset-0 flex items-center justify-center bg-black/20">
+        <span
+          className="absolute inset-0 flex items-center justify-center bg-black/20" /* design-system-allow-content-color -- media overlay */
+        >
           <Play
             aria-hidden="true"
             className="size-4 text-white" /* design-system-allow-content-color -- media overlay */
