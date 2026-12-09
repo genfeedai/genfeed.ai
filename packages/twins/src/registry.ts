@@ -9,6 +9,7 @@ import {
 } from './twins/storage/index.js';
 import { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 import { createStripeTwin } from './twins/stripe/index.js';
+import { createTurnstileTwin } from './twins/turnstile/index.js';
 import { createVoyagerTwin } from './twins/voyager/index.js';
 
 export interface ProviderTwinConfig {
@@ -48,6 +49,7 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
         ? { outputBase: `${config.cdnOrigin}/${MEDIA_PREFIX}` }
         : {},
     ),
+    createTurnstileTwin(),
     createVoyagerTwin(
       config.cdnOrigin
         ? { outputBase: `${config.cdnOrigin}/${MEDIA_PREFIX}` }

@@ -4,6 +4,7 @@ import { StripeInvoiceWebhookHandler } from '@api/endpoints/webhooks/stripe/hand
 import { StripePaymentWebhookHandler } from '@api/endpoints/webhooks/stripe/handlers/stripe-payment-webhook.handler';
 import { StripeSubscriptionWebhookHandler } from '@api/endpoints/webhooks/stripe/handlers/stripe-subscription-webhook.handler';
 import type { StripeWebhookEvent } from '@api/endpoints/webhooks/stripe/stripe-webhook.util';
+import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import type {
   StripeCharge,
   StripeCheckoutSession,
@@ -35,6 +36,7 @@ export class StripeWebhookService {
     private readonly invoiceHandler: StripeInvoiceWebhookHandler,
     private readonly customerHandler: StripeCustomerWebhookHandler,
     private readonly paymentHandler: StripePaymentWebhookHandler,
+    private readonly eventFulfilment: EventFulfilmentService,
   ) {}
 
   async handleWebhookEvent(event: StripeWebhookEvent, url: string) {
@@ -64,10 +66,14 @@ export class StripeWebhookService {
       }
 
       case 'checkout.session.completed': {
-        await this.checkoutHandler.handleCheckoutCompleted(
-          event.data.object as StripeCheckoutSession,
-          url,
-        );
+        const session = event.data.object as StripeCheckoutSession;
+        // Event page orders belong to no organization and no account, so they
+        // are fulfilled outside the billing handler.
+        if (session.metadata?.type === 'event-pack') {
+          await this.eventFulfilment.handleCheckoutCompleted(session);
+          break;
+        }
+        await this.checkoutHandler.handleCheckoutCompleted(session, url);
         break;
       }
 

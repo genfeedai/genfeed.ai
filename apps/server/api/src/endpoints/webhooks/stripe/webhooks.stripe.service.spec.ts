@@ -65,6 +65,7 @@ describe('StripeWebhookService', () => {
         'handleChargeRefunded',
         'handleDisputeCreated',
       ]),
+      handler<EventFulfilmentService>('events', ['handleCheckoutCompleted']),
     );
   });
 
@@ -90,6 +91,22 @@ describe('StripeWebhookService', () => {
     await service.handleWebhookEvent(eventOf(type, { id: 'obj_1' }), 'test');
 
     expect(routed).toEqual([{ args: [{ id: 'obj_1' }], route }]);
+  });
+
+  it('fulfils an event page checkout outside the billing handler', async () => {
+    const session = {
+      id: 'cs_event',
+      metadata: { orderId: 'order_1', type: 'event-pack' },
+    };
+
+    await service.handleWebhookEvent(
+      eventOf('checkout.session.completed', session),
+      'test',
+    );
+
+    expect(routed).toEqual([
+      { args: [session], route: 'events.handleCheckoutCompleted' },
+    ]);
   });
 
   it('logs unhandled event types without touching any handler', async () => {
