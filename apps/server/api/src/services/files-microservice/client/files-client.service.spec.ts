@@ -142,6 +142,18 @@ describe('FilesClientService', () => {
           }),
       ],
       [
+        'split-screen',
+        (s) =>
+          s.splitScreen({
+            urls: ['https://cdn.test/a.mp4', 'https://cdn.test/b.mp4'],
+          }),
+      ],
+      [
+        'text-overlay',
+        (s) =>
+          s.textOverlay({ text: 'Kling', videoUrl: 'https://cdn.test/a.mp4' }),
+      ],
+      [
         'video-qa',
         (s) =>
           s.inspectVideoQa({
@@ -680,6 +692,47 @@ describe('FilesClientService', () => {
       ).rejects.toThrowError('502');
       expect(loggerService.error).toHaveBeenCalledWith(
         'Failed to overlay audio',
+        expect.any(Error),
+      );
+    });
+  });
+
+  describe('splitScreen and textOverlay', () => {
+    it('posts the two urls and the layout to the split-screen endpoint', async () => {
+      const { post, service } = createHarness();
+      post.mockReturnValue(
+        of({ data: { publicUrl: 'https://cdn/s.mp4', s3Key: 'k' } }),
+      );
+      const params = {
+        layout: 'vertical' as const,
+        urls: ['https://cdn/a.mp4', 'https://cdn/b.mp4'] as [string, string],
+      };
+
+      await expect(service.splitScreen(params)).resolves.toEqual({
+        publicUrl: 'https://cdn/s.mp4',
+        s3Key: 'k',
+      });
+      expect(post).toHaveBeenCalledWith(
+        `${BASE}/v1/files/processing/split-screen`,
+        params,
+        expect.objectContaining({ timeout: expect.any(Number) }),
+      );
+    });
+
+    it('posts the label to the text-overlay endpoint and logs a failure', async () => {
+      const { loggerService, post, service } = createHarness();
+      post.mockReturnValue(throwError(() => new Error('502')));
+
+      await expect(
+        service.textOverlay({ text: 'Kling', videoUrl: 'https://cdn/a.mp4' }),
+      ).rejects.toThrowError('502');
+      expect(post).toHaveBeenCalledWith(
+        `${BASE}/v1/files/processing/text-overlay`,
+        { text: 'Kling', videoUrl: 'https://cdn/a.mp4' },
+        expect.objectContaining({ timeout: expect.any(Number) }),
+      );
+      expect(loggerService.error).toHaveBeenCalledWith(
+        'Failed to run text-overlay',
         expect.any(Error),
       );
     });

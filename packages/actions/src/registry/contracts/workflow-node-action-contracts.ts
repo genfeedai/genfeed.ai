@@ -730,25 +730,6 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
       inputSchema: inputSchema(['media', 'video']),
       outputSchema: objectOutput({ media: MEDIA_VALUE_SCHEMA }),
     },
-    'effect-split-screen': {
-      inputSchema: inputSchema(['media', 'videos']),
-      outputSchema: objectOutput({ video: MEDIA_VALUE_SCHEMA }),
-    },
-    'effect-text-overlay': {
-      inputSchema: inputSchema([
-        'fontSize',
-        'fontWeight',
-        'media',
-        'position',
-        'slideIndex',
-        'strokeColor',
-        'strokeWidth',
-        'text',
-        'textColor',
-        'video',
-      ]),
-      outputSchema: objectOutput({ media: MEDIA_VALUE_SCHEMA }),
-    },
     'effect-watermark': {
       inputSchema: inputSchema(['image', 'media', 'video']),
       outputSchema: objectOutput({ media: MEDIA_VALUE_SCHEMA }),

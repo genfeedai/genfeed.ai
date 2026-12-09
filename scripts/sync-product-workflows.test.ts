@@ -3,7 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { renderGenerated, syncWorkflows } from './sync-product-workflows';
+import {
+  approvedModels,
+  renderGenerated,
+  syncWorkflows,
+} from './sync-product-workflows';
 
 const WORKFLOW = {
   category: 'generation',
@@ -69,6 +73,56 @@ describe('renderGenerated', () => {
     };
 
     expect(() => render(broken)).toThrow(/unknown action "not-an-action"/);
+  });
+
+  describe('model keys', () => {
+    const withModel = (model: string): unknown => ({
+      ...WORKFLOW,
+      nodes: [
+        WORKFLOW.nodes[0],
+        {
+          ...WORKFLOW.nodes[1],
+          data: {
+            config: { actionId: 'imageGen', parameters: { model } },
+            label: 'Image',
+          },
+        },
+      ],
+    });
+
+    it('accepts a live model by its full key', () => {
+      expect(() => render(withModel('google/nano-banana-3'))).not.toThrow();
+    });
+
+    it('refuses a short key, which skips the retired-model check', () => {
+      expect(() => render(withModel('nano-banana-pro'))).toThrow(
+        /full key \(owner\/name\)/,
+      );
+    });
+
+    it('refuses a retired model', () => {
+      expect(() => render(withModel('kwaivgi/kling-v1.6-pro'))).toThrow(
+        /retired model "kwaivgi\/kling-v1.6-pro"/,
+      );
+    });
+
+    it('refuses a model that is not in the approved catalog', () => {
+      expect(() => render(withModel('acme/made-up-model'))).toThrow(
+        /not in the approved model catalog/,
+      );
+    });
+
+    it('accepts a model approved through the provider catalog', () => {
+      expect(() =>
+        renderGenerated(
+          ['one-image'],
+          'a'.repeat(40),
+          '2026-11-29T10:05:44.000Z',
+          () => JSON.stringify(withModel('acme/made-up-model')),
+          approvedModels('acme/made-up-model'),
+        ),
+      ).not.toThrow();
+    });
   });
 
   it('refuses an input variable type the app does not know', () => {

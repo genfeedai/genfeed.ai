@@ -18,7 +18,7 @@
           "actionId": "imageGen",
           "parameters": {
             "height": 1024,
-            "model": "imagen4",
+            "model": "google/nano-banana-3",
             "prompt": "${prompt}",
             "quality": "high",
             "style": "photorealistic",

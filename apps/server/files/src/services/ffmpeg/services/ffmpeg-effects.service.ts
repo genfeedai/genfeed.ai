@@ -326,6 +326,83 @@ export class FFmpegEffectsService {
   }
 
   /**
+   * Stack two videos into one frame, the first on top (or left) and the second
+   * below (or right). Each is scaled to fill its half and centre-cropped, so
+   * the halves never show bars. The result ends with the shorter video. Audio
+   * comes from one input or is dropped.
+   */
+  async stackVideos(
+    firstInputPath: string,
+    secondInputPath: string,
+    outputPath: string,
+    options: {
+      layout?: 'horizontal' | 'vertical';
+      width?: number;
+      height?: number;
+      audioFrom?: 'first' | 'none' | 'second';
+    } = {},
+  ): Promise<void> {
+    const first = SecurityUtil.validateFilePath(firstInputPath);
+    const second = SecurityUtil.validateFilePath(secondInputPath);
+    const output = SecurityUtil.validateFilePath(outputPath);
+    for (const input of [first, second]) {
+      SecurityUtil.validateFileExtension(input);
+      await SecurityUtil.validateFileExists(input);
+      await SecurityUtil.validateFileSize(input);
+    }
+    const { layout = 'vertical', audioFrom = 'none' } = options;
+    const width = SecurityUtil.validateNumericParam(
+      options.width ?? 1080,
+      'width',
+      100,
+      7680,
+    );
+    const height = SecurityUtil.validateNumericParam(
+      options.height ?? 1920,
+      'height',
+      100,
+      7680,
+    );
+    // Even sizes only: libx264 with yuv420p refuses odd dimensions.
+    const halfWidth =
+      layout === 'horizontal' ? Math.floor(width / 2 / 2) * 2 : width;
+    const halfHeight =
+      layout === 'vertical' ? Math.floor(height / 2 / 2) * 2 : height;
+    const fit = (index: number, label: string) =>
+      `[${index}:v]scale=${halfWidth}:${halfHeight}:force_original_aspect_ratio=increase,crop=${halfWidth}:${halfHeight},setsar=1,fps=30[${label}]`;
+    const stack = layout === 'horizontal' ? 'hstack' : 'vstack';
+    const args = [
+      '-i',
+      first,
+      '-i',
+      second,
+      '-filter_complex',
+      `${fit(0, 'first')};${fit(1, 'second')};[first][second]${stack}=inputs=2:shortest=1[v]`,
+      '-map',
+      '[v]',
+    ];
+    if (audioFrom === 'first') args.push('-map', '0:a?');
+    else if (audioFrom === 'second') args.push('-map', '1:a?');
+    else args.push('-an');
+    args.push(
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-shortest',
+      '-movflags',
+      '+faststart',
+      '-y',
+      output,
+    );
+
+    await this.core.ensureOutputDir(output);
+    await this.core.executeFFmpeg(args);
+  }
+
+  /**
    * Create vertical split screen (top/bottom) video
    */
   async createVerticalSplitScreen(

@@ -106,6 +106,12 @@ function filenameForUpload(contentType: string, filename = 'upload'): string {
   }
 }
 
+type VideoEffectResult = {
+  publicUrl: string;
+  s3Key: string;
+  duration?: number;
+};
+
 @Traced()
 @Injectable()
 export class FilesClientService {
@@ -424,6 +430,49 @@ export class FilesClientService {
       return response.data;
     } catch (error: unknown) {
       this.loggerService.error('Failed to overlay audio', error);
+      throw error;
+    }
+  }
+
+  /** Stack two videos into one frame; `textOverlay` labels one (POST processing/*). */
+  splitScreen(params: {
+    urls: [string, string];
+    layout?: 'horizontal' | 'vertical';
+    width?: number;
+    height?: number;
+    audioFrom?: 'first' | 'none' | 'second';
+    outputKey?: string;
+  }): Promise<VideoEffectResult> {
+    return this.postVideoEffect('splitScreen', 'split-screen', params);
+  }
+
+  textOverlay(params: {
+    videoUrl: string;
+    text: string;
+    position?: 'bottom' | 'center' | 'top';
+    fontSize?: number;
+    fontColor?: string;
+    outputKey?: string;
+  }): Promise<VideoEffectResult> {
+    return this.postVideoEffect('textOverlay', 'text-overlay', params);
+  }
+
+  private async postVideoEffect(
+    label: string,
+    route: string,
+    params: object,
+  ): Promise<VideoEffectResult> {
+    try {
+      const response = await this.send(label, () =>
+        this.httpService.post(
+          `${this.filesServiceUrl}/v1/files/processing/${route}`,
+          params,
+          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
+        ),
+      );
+      return response.data;
+    } catch (error: unknown) {
+      this.loggerService.error(`Failed to run ${route}`, error);
       throw error;
     }
   }

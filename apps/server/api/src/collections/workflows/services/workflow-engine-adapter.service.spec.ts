@@ -17,6 +17,7 @@ import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collection
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
+import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { isPersistableWorkflowNodeType } from '@api/collections/workflows/workflow-version-definition';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
@@ -162,6 +163,11 @@ function createWorkflowEngineAdapterForTest(
     trendPublish,
     lipSync,
     new WorkflowAgentEventExecutorRegistrarService(dependency(1)),
+    new WorkflowVideoEffectExecutorRegistrarService(
+      dependency(1),
+      dependency(1),
+      dependency(1),
+    ),
   );
   return new WorkflowEngineAdapterService(
     dependency(1),
@@ -1393,7 +1399,7 @@ describe('WorkflowEngineAdapterService', () => {
       // The staging prompt template interpolates the runtime inputs, and the
       // source photo rides the reference-image handle into the same call.
       expect(replicateService.runModel).toHaveBeenCalledWith(
-        'qwen/qwen-image',
+        'google/nano-banana-3',
         expect.objectContaining({
           image: 'https://example.com/source-room.jpg',
           prompt: expect.stringContaining('bedroom'),
@@ -1443,7 +1449,7 @@ describe('WorkflowEngineAdapterService', () => {
           {
             data: {
               config: {
-                model: 'qwen/qwen-image',
+                model: 'google/nano-banana-3',
                 prompt: 'make an image',
               },
               label: 'Image',

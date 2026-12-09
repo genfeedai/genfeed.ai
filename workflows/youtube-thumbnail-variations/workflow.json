@@ -118,7 +118,7 @@
           "actionId": "imageGen",
           "parameters": {
             "height": 720,
-            "model": "qwen/qwen-image",
+            "model": "google/nano-banana-3",
             "negativePrompt": "clutter, muddy colors, distorted face, low contrast, watermark, logo, random text, misspelled letters",
             "style": "editorial high-contrast YouTube thumbnail composition, wide focal staging",
             "width": 1280
@@ -137,7 +137,7 @@
           "actionId": "imageGen",
           "parameters": {
             "height": 720,
-            "model": "qwen/qwen-image",
+            "model": "google/nano-banana-3",
             "negativePrompt": "clutter, muddy colors, distorted face, low contrast, watermark, logo, random text, misspelled letters",
             "seed": 1107,
             "style": "alternate tight dramatic angle, sharp subject separation, crisp lighting",
@@ -157,7 +157,7 @@
           "actionId": "imageGen",
           "parameters": {
             "height": 720,
-            "model": "qwen/qwen-image",
+            "model": "google/nano-banana-3",
             "negativePrompt": "clutter, muddy colors, distorted face, low contrast, watermark, logo, random text, misspelled letters",
             "seed": 2209,
             "style": "alternate conceptual tension composition, strong silhouette and color contrast",

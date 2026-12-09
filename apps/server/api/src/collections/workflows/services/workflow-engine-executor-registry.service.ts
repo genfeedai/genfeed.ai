@@ -7,6 +7,7 @@ import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collection
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
+import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import type { WorkflowEngine } from '@genfeedai/workflows/engine';
 import { Injectable } from '@nestjs/common';
 
@@ -22,6 +23,7 @@ export class WorkflowEngineExecutorRegistryService {
     private readonly trendPublish: WorkflowTrendPublishExecutorRegistrarService,
     private readonly lipSync: WorkflowLipSyncExecutorRegistrarService,
     private readonly agentEvent: WorkflowAgentEventExecutorRegistrarService,
+    private readonly videoEffect: WorkflowVideoEffectExecutorRegistrarService,
   ) {}
 
   register(engine: WorkflowEngine): void {
@@ -34,5 +36,6 @@ export class WorkflowEngineExecutorRegistryService {
     this.automation.register(engine);
     this.trendPublish.register(engine);
     this.agentEvent.register(engine);
+    this.videoEffect.register(engine);
   }
 }

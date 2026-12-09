@@ -13,6 +13,10 @@
       "sha256": "4cd983f8ace5ce35fba6d7e8aaa194c54deaa6bf0c3d0fba1180e2fdc84c0b23"
     },
     {
+      "path": "carousel-brand-titles/workflow.json",
+      "sha256": "669a4dae2a14918a14b021b8844a95be710696cef3f6ac2258ed76b6d8c6b8a5"
+    },
+    {
       "path": "compose-video-scenes/workflow.json",
       "sha256": "2ad1733867184ae84d208ca5fba400b042fbeb7fb712e60a26dcd0f9db6ef7d8"
     },
@@ -22,7 +26,7 @@
     },
     {
       "path": "daily-image-generation/workflow.json",
-      "sha256": "f1c8e81f50a5dcf328c45d41962e93f378affaa1ebedb5cbd27c26c9af1117ca"
+      "sha256": "6c412e9c1ca302c49f7025ad9b422b68e8b7de0777c1179f60436527d902f86e"
     },
     {
       "path": "daily-trend-loop/workflow.json",
@@ -30,11 +34,11 @@
     },
     {
       "path": "floor-plan-interior-preview/workflow.json",
-      "sha256": "41d1a07324b7338dd640190e9238d1a4a7450336ef46a3009820715299142ae9"
+      "sha256": "6b59eb0acd12bb66a4575d5ad2e0916b49ef988de279eba16e9ecfb2b922d832"
     },
     {
       "path": "founder-editorial-illustration/workflow.json",
-      "sha256": "ff31a2ff5591bef523e502113eecd1f4754c46415c5239c35e0d1854d42d0603"
+      "sha256": "966a5b087dd160a783b3e9ec08e04a394fe9f901da1afcbbaa1d90da831817c6"
     },
     {
       "path": "founder-newsletter/workflow.json",
@@ -50,7 +54,7 @@
     },
     {
       "path": "full-pipeline/workflow.json",
-      "sha256": "5c0f812b15f7d515d16750fbb54c8074fcb4aa25c5af90345921e918ba4f5d65"
+      "sha256": "5dc91c5030944b053cc121708875fda017edcf6c649cb0c36ce90e9e39e2a27d"
     },
     {
       "path": "generate-speaking-scenes/workflow.json",
@@ -58,23 +62,19 @@
     },
     {
       "path": "image-series/workflow.json",
-      "sha256": "24282fb620c42fa66bcd6431e1e73485c6e036599fb9408d73f91975176aae5d"
+      "sha256": "7dbd4cfaf4e86f3317bb9089f882ab240095b420a55119437a12183fb4f3253e"
     },
     {
       "path": "image-to-video/workflow.json",
-      "sha256": "72598053771c098c8d48b68d3f993fcbe360d44252e2a24ab74250e6694c486c"
+      "sha256": "3b070a98e69e1fc2c01362754bfbf6290cb35b209d78e1a055370464b493957a"
     },
     {
       "path": "instagram-remix-review/workflow.json",
-      "sha256": "68251b2280e89063de244930dd2efbcfc7266167053ad02c7cad6c4b1405a23a"
-    },
-    {
-      "path": "keyframe-camera-reel/workflow.json",
-      "sha256": "91e3bb17d1ccc39c01070dfe0985e8701a356c63602d5929e7c1ca68def4dd91"
+      "sha256": "ed5947b11201316c5f1c5bf9cecbd16ecfdb79181b7186bdbfe245cdb281bfac"
     },
     {
       "path": "keyframe-contact-sheet/workflow.json",
-      "sha256": "52d512fc961db6cbf81b4a4682d04b90bad6b267d07cc87d5af867af30870b2b"
+      "sha256": "dd455ec5b57de58e049c13c56e66055fd37f0516507513ffc28b1f0f4858ad23"
     },
     {
       "path": "launch-kit/workflow.json",
@@ -89,8 +89,12 @@
       "sha256": "64ecf6f1ebba7e088b91206129fbb221657521f24fed71416bb3316fa5db9acf"
     },
     {
+      "path": "model-comparison/workflow.json",
+      "sha256": "9fecd3b213f4b4aa4971fbf3976c9cedf190c4d928c26e5340fc6cfe582da190"
+    },
+    {
       "path": "motivational-quote-image/workflow.json",
-      "sha256": "37907ddd5bfaf2166903d19a81120fba76695560d028b3e5fc75207b0971532b"
+      "sha256": "341aa579a8308e2f2f7966a5b0c7f74fd0c3f90f32c3b0906882c3e1ddb0f50b"
     },
     {
       "path": "multi-platform-resize/workflow.json",
@@ -110,19 +114,23 @@
     },
     {
       "path": "scheduled-video-creation/workflow.json",
-      "sha256": "f63276feba1565853f06caf7bc9346b53fd2141dbc9397c16a4077a29ee2e260"
+      "sha256": "0c27a815f15c1e5fa6aa9577a451fb93f21ae523f69e68fba14d9287dcfc7862"
+    },
+    {
+      "path": "scripted-comedy-ad/workflow.json",
+      "sha256": "17925a5c3d4ba349b6073e0dbdbc51c124f07b10890299898f88b0f94019524a"
     },
     {
       "path": "single-image/workflow.json",
-      "sha256": "e3630a2342424550bf453351f2cdd1cbde6bf6f07d2a99d88b743699f0bd976d"
+      "sha256": "bf43c37f14a85501233478696fe6091424310bf08f67cd0995d7d1b38ff7a88d"
     },
     {
       "path": "single-video/workflow.json",
-      "sha256": "7139b1bea800e0b434a97ab96f548f36764c16f47484d45459a9d20b705edda4"
+      "sha256": "ed5b684d9d080cd5678a2c67bd7a7ad9b6d2c6c178686073fc3bdc9d1cf5c105"
     },
     {
       "path": "social-media-video-series/workflow.json",
-      "sha256": "181769c4773768b9aad571386f88f4185c3de70024469426e214e955007a9d80"
+      "sha256": "7580fb8e33ad9f308bb2133a1650160dddef806cbeeca533283b6960f9aa4236"
     },
     {
       "path": "talking-influencer-reel/workflow.json",
@@ -130,7 +138,7 @@
     },
     {
       "path": "virtual-staging-rescue/workflow.json",
-      "sha256": "ecb620cc6ec20ac0acaed4de8fddf43550d3c45ba18162f61055fc9d248a0f9d"
+      "sha256": "f442c89974cd66ea0e21f561629caa8b139454c3f132b8db949e9eb5f3101aca"
     },
     {
       "path": "weekly-article-batch/workflow.json",
@@ -138,7 +146,7 @@
     },
     {
       "path": "weekly-brand-ai-content-loop/workflow.json",
-      "sha256": "7112772acbb3636393f66a493a31ce9d41fff84afffabb1c220eba757804154d"
+      "sha256": "e67e44b9293ffda292717a41c28640dc8aa41bae521fb61e7082c949f59197a9"
     },
     {
       "path": "youtube-livestream-thumbnail/workflow.json",
@@ -154,15 +162,15 @@
     },
     {
       "path": "youtube-thumbnail-script/workflow.json",
-      "sha256": "71c78e25b5e3282bb49c3b187695d3a161d477c952fc6244324f887976e60cde"
+      "sha256": "9fe3f277237776213680dd8768141510b457f9afc9292dcbf5451b1d3a96ba05"
     },
     {
       "path": "youtube-thumbnail-variations/workflow.json",
-      "sha256": "ad32c93edece2bf5edf16416d05a399757d6ec7649cf47d46f180be9a9e5f2bf"
+      "sha256": "1ee670923f241cb7b48e089001eec1ca5514d6a2b3e64eda14b8f3e5250519fe"
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "0f590ca15cb040577910279d9d389b6dc029355e",
-  "sourceCommittedAt": "2026-12-09T17:14:56.000Z",
+  "sourceCommit": "0d4a724ca39ba310730f9422b034c7f292ae8f3e",
+  "sourceCommittedAt": "2026-12-09T22:15:49.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

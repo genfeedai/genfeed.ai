@@ -163,7 +163,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "black-forest-labs/flux-2-pro",
+            "model": "black-forest-labs/flux-3-image",
             "negativePrompt": "generic stock art, cluttered composition, irrelevant symbols, cheesy marketing visual, low detail, low contrast",
             "style": "editorial illustration with clear visual hierarchy"
           }

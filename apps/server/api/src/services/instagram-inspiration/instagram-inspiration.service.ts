@@ -15,6 +15,7 @@ import {
 import { ApifyService } from '@api/services/integrations/apify/services/apify.service';
 import { runWithDefaultApifyCaller } from '@api/services/integrations/apify/utils/apify-caller.context';
 import { WorkflowStatus, WorkflowTrigger } from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   InstagramInspirationBrandContext,
   InstagramInspirationDetailResult,
@@ -294,7 +295,7 @@ export class InstagramInspirationService {
               config: {
                 aspectRatio: '9:16',
                 duration: 8,
-                model: 'kling-v2',
+                model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
                 prompt,
               },
               label: 'Generate Original Reel',

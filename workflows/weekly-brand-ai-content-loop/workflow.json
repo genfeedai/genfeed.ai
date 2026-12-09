@@ -218,7 +218,7 @@
           "parameters": {
             "brandId": "",
             "height": 1024,
-            "model": "black-forest-labs/flux-2-pro",
+            "model": "black-forest-labs/flux-3-image",
             "style": "editorial, clean, high contrast",
             "width": 1024
           }

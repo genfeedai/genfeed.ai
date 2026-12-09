@@ -144,6 +144,24 @@ describe('AgentWorkflowToolCreateService', () => {
     });
   });
 
+  it('starts a video workflow on a live model when none is named', async () => {
+    await service.createWorkflow(
+      {
+        contentType: 'video',
+        prompt: 'a slow pan over a harbour at dawn',
+        schedule: '0 9 * * 1-5',
+      },
+      ctx,
+    );
+
+    const payload = workflowsService.createWorkflow.mock.calls[0]?.[2] as {
+      nodes: Array<{ data: { config: { parameters: { model?: string } } } }>;
+    };
+    expect(payload.nodes[0]?.data.config.parameters.model).toBe(
+      'kwaivgi/kling-v4-flash',
+    );
+  });
+
   it('generates a graph from a natural-language description', async () => {
     workflowGenerationService.generateWorkflowFromDescription.mockResolvedValue(
       {

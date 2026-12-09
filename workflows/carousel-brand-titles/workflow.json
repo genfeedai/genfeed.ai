@@ -1,0 +1,1161 @@
+{
+  "key": "carousel-brand-titles",
+  "label": "Carousel With Brand Titles",
+  "category": "generation",
+  "description": "Turn a topic or an article into a six slide 4:5 carousel: one short title per slide, a text-free background per slide, every title set in the brand cover style so all slides share one title design, then a review gate that shows the slides in order",
+  "icon": "image",
+  "version": 1,
+  "changeSummary": "Six slide carousel with titles set by the brand cover step, not drawn by the image model.",
+  "inputVariables": [
+    {
+      "key": "topic",
+      "label": "Topic",
+      "description": "What the carousel is about, in one sentence.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "sourceText",
+      "label": "Source Text",
+      "description": "Optional article or notes the slides are built from.",
+      "type": "text",
+      "required": false
+    },
+    {
+      "key": "audience",
+      "label": "Audience",
+      "description": "Who the slides speak to.",
+      "type": "text",
+      "required": false,
+      "defaultValue": "people who decide in a few seconds whether to keep swiping"
+    },
+    {
+      "key": "visualStyle",
+      "label": "Visual Style",
+      "description": "The look of every background. The same text goes to all six slides.",
+      "type": "text",
+      "required": false,
+      "defaultValue": "colourful designed background in the brand colours, bold simple shapes, one clear focal area, flat graphic style"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-topic",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "data": {
+        "label": "Topic",
+        "config": {
+          "inputName": "topic",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-sourceText",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "data": {
+        "label": "Source Text",
+        "config": {
+          "inputName": "sourceText",
+          "inputType": "text",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "input-audience",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "data": {
+        "label": "Audience",
+        "config": {
+          "inputName": "audience",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "people who decide in a few seconds whether to keep swiping"
+        }
+      }
+    },
+    {
+      "id": "input-visualStyle",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "data": {
+        "label": "Visual Style",
+        "config": {
+          "inputName": "visualStyle",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "colourful designed background in the brand colours, bold simple shapes, one clear focal area, flat graphic style"
+        }
+      }
+    },
+    {
+      "id": "prompt-brief",
+      "type": "genfeedAction",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "data": {
+        "label": "Carousel Brief Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write the plan for a six slide social carousel.\n\nTopic: {{topic}}\nSource text: {{sourceText}}\nAudience: {{audience}}\n\nReply with exactly six lines, one per slide, in this order and with these labels:\nHOOK: the promise in one short sentence\nPROBLEM: the one problem the reader has\nWHY IT MATTERS: why it matters now\nVALUE: what the reader gets\nTIP: one tip they can use today\nCTA: the one thing to do next\n\nRules: positive voice, one sentence per line, plain words, no hashtags, no promises about views, followers or reach, nothing the source text does not support.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "llm-brief",
+      "type": "genfeedAction",
+      "position": {
+        "x": 700,
+        "y": 200
+      },
+      "data": {
+        "label": "Carousel Brief",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 600,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.6
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-prompt-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 200
+      },
+      "data": {
+        "label": "Slide 1 Title Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write the title for slide 1 of 6 of a social carousel. This slide is the hook slide: it stops the scroll; the promise in a few words.\n\nCarousel plan:\n{{brief}}\n\nRules: 2 to 5 words, no full stop, no quotes, no emoji, positive voice, plain words. Reply with the title only.",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-llm-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 200
+      },
+      "data": {
+        "label": "Slide 1 Title",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 24,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.5
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-prompt-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 340
+      },
+      "data": {
+        "label": "Slide 1 Background Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Background artwork for slide 1 of 6 of a social carousel about: {{topic}}. This is the hook slide.\nVisual style, the same on every slide: {{visualStyle}}.\nVertical 4:5 composition. No text, no letters, no numbers, no logos, no watermarks anywhere in the image. Keep the lower third calm and low in detail so a title can sit there.",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 340
+      },
+      "data": {
+        "label": "Slide 1 Background",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "height": 1350,
+            "model": "google/nano-banana-3",
+            "negativePrompt": "text, letters, numbers, words, captions, logo, watermark, signature, clutter in the lower third",
+            "seed": 4242,
+            "width": 1080
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "cover-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 270
+      },
+      "data": {
+        "label": "Slide 1 With Title",
+        "config": {
+          "actionId": "brandCover",
+          "parameters": {
+            "placement": "bottom",
+            "variant": "default",
+            "width": 1080
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-prompt-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 520
+      },
+      "data": {
+        "label": "Slide 2 Title Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write the title for slide 2 of 6 of a social carousel. This slide is the problem slide: it names the one problem the reader has.\n\nCarousel plan:\n{{brief}}\n\nRules: 2 to 5 words, no full stop, no quotes, no emoji, positive voice, plain words. Reply with the title only.",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-llm-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 520
+      },
+      "data": {
+        "label": "Slide 2 Title",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 24,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.5
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-prompt-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 660
+      },
+      "data": {
+        "label": "Slide 2 Background Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Background artwork for slide 2 of 6 of a social carousel about: {{topic}}. This is the problem slide.\nVisual style, the same on every slide: {{visualStyle}}.\nVertical 4:5 composition. No text, no letters, no numbers, no logos, no watermarks anywhere in the image. Keep the lower third calm and low in detail so a title can sit there.",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 660
+      },
+      "data": {
+        "label": "Slide 2 Background",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "height": 1350,
+            "model": "google/nano-banana-3",
+            "negativePrompt": "text, letters, numbers, words, captions, logo, watermark, signature, clutter in the lower third",
+            "seed": 4242,
+            "width": 1080
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "cover-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 590
+      },
+      "data": {
+        "label": "Slide 2 With Title",
+        "config": {
+          "actionId": "brandCover",
+          "parameters": {
+            "placement": "bottom",
+            "variant": "default",
+            "width": 1080
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-prompt-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 840
+      },
+      "data": {
+        "label": "Slide 3 Title Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write the title for slide 3 of 6 of a social carousel. This slide is the why it matters slide: it says why it matters now.\n\nCarousel plan:\n{{brief}}\n\nRules: 2 to 5 words, no full stop, no quotes, no emoji, positive voice, plain words. Reply with the title only.",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-llm-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 840
+      },
+      "data": {
+        "label": "Slide 3 Title",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 24,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.5
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-prompt-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 980
+      },
+      "data": {
+        "label": "Slide 3 Background Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Background artwork for slide 3 of 6 of a social carousel about: {{topic}}. This is the why it matters slide.\nVisual style, the same on every slide: {{visualStyle}}.\nVertical 4:5 composition. No text, no letters, no numbers, no logos, no watermarks anywhere in the image. Keep the lower third calm and low in detail so a title can sit there.",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 980
+      },
+      "data": {
+        "label": "Slide 3 Background",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "height": 1350,
+            "model": "google/nano-banana-3",
+            "negativePrompt": "text, letters, numbers, words, captions, logo, watermark, signature, clutter in the lower third",
+            "seed": 4242,
+            "width": 1080
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "cover-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 910
+      },
+      "data": {
+        "label": "Slide 3 With Title",
+        "config": {
+          "actionId": "brandCover",
+          "parameters": {
+            "placement": "bottom",
+            "variant": "default",
+            "width": 1080
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-prompt-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 1160
+      },
+      "data": {
+        "label": "Slide 4 Title Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write the title for slide 4 of 6 of a social carousel. This slide is the value slide: it says what the reader gets.\n\nCarousel plan:\n{{brief}}\n\nRules: 2 to 5 words, no full stop, no quotes, no emoji, positive voice, plain words. Reply with the title only.",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-llm-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 1160
+      },
+      "data": {
+        "label": "Slide 4 Title",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 24,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.5
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-prompt-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 1300
+      },
+      "data": {
+        "label": "Slide 4 Background Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Background artwork for slide 4 of 6 of a social carousel about: {{topic}}. This is the value slide.\nVisual style, the same on every slide: {{visualStyle}}.\nVertical 4:5 composition. No text, no letters, no numbers, no logos, no watermarks anywhere in the image. Keep the lower third calm and low in detail so a title can sit there.",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 1300
+      },
+      "data": {
+        "label": "Slide 4 Background",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "height": 1350,
+            "model": "google/nano-banana-3",
+            "negativePrompt": "text, letters, numbers, words, captions, logo, watermark, signature, clutter in the lower third",
+            "seed": 4242,
+            "width": 1080
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "cover-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 1230
+      },
+      "data": {
+        "label": "Slide 4 With Title",
+        "config": {
+          "actionId": "brandCover",
+          "parameters": {
+            "placement": "bottom",
+            "variant": "default",
+            "width": 1080
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-prompt-5",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 1480
+      },
+      "data": {
+        "label": "Slide 5 Title Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write the title for slide 5 of 6 of a social carousel. This slide is the tip slide: it gives one tip the reader can use today.\n\nCarousel plan:\n{{brief}}\n\nRules: 2 to 5 words, no full stop, no quotes, no emoji, positive voice, plain words. Reply with the title only.",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-llm-5",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 1480
+      },
+      "data": {
+        "label": "Slide 5 Title",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 24,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.5
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-prompt-5",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 1620
+      },
+      "data": {
+        "label": "Slide 5 Background Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Background artwork for slide 5 of 6 of a social carousel about: {{topic}}. This is the tip slide.\nVisual style, the same on every slide: {{visualStyle}}.\nVertical 4:5 composition. No text, no letters, no numbers, no logos, no watermarks anywhere in the image. Keep the lower third calm and low in detail so a title can sit there.",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-5",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 1620
+      },
+      "data": {
+        "label": "Slide 5 Background",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "height": 1350,
+            "model": "google/nano-banana-3",
+            "negativePrompt": "text, letters, numbers, words, captions, logo, watermark, signature, clutter in the lower third",
+            "seed": 4242,
+            "width": 1080
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "cover-5",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 1550
+      },
+      "data": {
+        "label": "Slide 5 With Title",
+        "config": {
+          "actionId": "brandCover",
+          "parameters": {
+            "placement": "bottom",
+            "variant": "default",
+            "width": 1080
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-prompt-6",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 1800
+      },
+      "data": {
+        "label": "Slide 6 Title Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write the title for slide 6 of 6 of a social carousel. This slide is the call to action slide: it tells the reader the one thing to do next, starting with a verb.\n\nCarousel plan:\n{{brief}}\n\nRules: 2 to 5 words, no full stop, no quotes, no emoji, positive voice, plain words. Reply with the title only.",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "title-llm-6",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 1800
+      },
+      "data": {
+        "label": "Slide 6 Title",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 24,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.5
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-prompt-6",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1060,
+        "y": 1940
+      },
+      "data": {
+        "label": "Slide 6 Background Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Background artwork for slide 6 of 6 of a social carousel about: {{topic}}. This is the call to action slide.\nVisual style, the same on every slide: {{visualStyle}}.\nVertical 4:5 composition. No text, no letters, no numbers, no logos, no watermarks anywhere in the image. Keep the lower third calm and low in detail so a title can sit there.",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "background-6",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 1940
+      },
+      "data": {
+        "label": "Slide 6 Background",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "height": 1350,
+            "model": "google/nano-banana-3",
+            "negativePrompt": "text, letters, numbers, words, captions, logo, watermark, signature, clutter in the lower third",
+            "seed": 4242,
+            "width": 1080
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "cover-6",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 1870
+      },
+      "data": {
+        "label": "Slide 6 With Title",
+        "config": {
+          "actionId": "brandCover",
+          "parameters": {
+            "placement": "bottom",
+            "variant": "default",
+            "width": 1080
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "review-slides",
+      "type": "reviewGate",
+      "position": {
+        "x": 2140,
+        "y": 820
+      },
+      "data": {
+        "label": "Review Slides In Order",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "output-slides",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2500,
+        "y": 820
+      },
+      "data": {
+        "label": "Carousel Slides",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "slides"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-topic-brief",
+      "source": "input-topic",
+      "target": "prompt-brief",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "e-source-brief",
+      "source": "input-sourceText",
+      "target": "prompt-brief",
+      "targetHandle": "sourceText"
+    },
+    {
+      "id": "e-audience-brief",
+      "source": "input-audience",
+      "target": "prompt-brief",
+      "targetHandle": "audience"
+    },
+    {
+      "id": "e-brief-llm",
+      "source": "prompt-brief",
+      "target": "llm-brief",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-brief-title-1",
+      "source": "llm-brief",
+      "target": "title-prompt-1",
+      "sourceHandle": "text",
+      "targetHandle": "brief"
+    },
+    {
+      "id": "e-title-prompt-1",
+      "source": "title-prompt-1",
+      "target": "title-llm-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-topic-bg-1",
+      "source": "input-topic",
+      "target": "background-prompt-1",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "e-style-bg-1",
+      "source": "input-visualStyle",
+      "target": "background-prompt-1",
+      "targetHandle": "visualStyle"
+    },
+    {
+      "id": "e-bg-prompt-1",
+      "source": "background-prompt-1",
+      "target": "background-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-bg-cover-1",
+      "source": "background-1",
+      "target": "cover-1",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-title-cover-1",
+      "source": "title-llm-1",
+      "target": "cover-1",
+      "sourceHandle": "text",
+      "targetHandle": "title"
+    },
+    {
+      "id": "e-cover-review-1",
+      "source": "cover-1",
+      "target": "review-slides",
+      "sourceHandle": "image",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-brief-title-2",
+      "source": "llm-brief",
+      "target": "title-prompt-2",
+      "sourceHandle": "text",
+      "targetHandle": "brief"
+    },
+    {
+      "id": "e-title-prompt-2",
+      "source": "title-prompt-2",
+      "target": "title-llm-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-topic-bg-2",
+      "source": "input-topic",
+      "target": "background-prompt-2",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "e-style-bg-2",
+      "source": "input-visualStyle",
+      "target": "background-prompt-2",
+      "targetHandle": "visualStyle"
+    },
+    {
+      "id": "e-bg-prompt-2",
+      "source": "background-prompt-2",
+      "target": "background-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-bg-cover-2",
+      "source": "background-2",
+      "target": "cover-2",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-title-cover-2",
+      "source": "title-llm-2",
+      "target": "cover-2",
+      "sourceHandle": "text",
+      "targetHandle": "title"
+    },
+    {
+      "id": "e-cover-review-2",
+      "source": "cover-2",
+      "target": "review-slides",
+      "sourceHandle": "image",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-brief-title-3",
+      "source": "llm-brief",
+      "target": "title-prompt-3",
+      "sourceHandle": "text",
+      "targetHandle": "brief"
+    },
+    {
+      "id": "e-title-prompt-3",
+      "source": "title-prompt-3",
+      "target": "title-llm-3",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-topic-bg-3",
+      "source": "input-topic",
+      "target": "background-prompt-3",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "e-style-bg-3",
+      "source": "input-visualStyle",
+      "target": "background-prompt-3",
+      "targetHandle": "visualStyle"
+    },
+    {
+      "id": "e-bg-prompt-3",
+      "source": "background-prompt-3",
+      "target": "background-3",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-bg-cover-3",
+      "source": "background-3",
+      "target": "cover-3",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-title-cover-3",
+      "source": "title-llm-3",
+      "target": "cover-3",
+      "sourceHandle": "text",
+      "targetHandle": "title"
+    },
+    {
+      "id": "e-cover-review-3",
+      "source": "cover-3",
+      "target": "review-slides",
+      "sourceHandle": "image",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-brief-title-4",
+      "source": "llm-brief",
+      "target": "title-prompt-4",
+      "sourceHandle": "text",
+      "targetHandle": "brief"
+    },
+    {
+      "id": "e-title-prompt-4",
+      "source": "title-prompt-4",
+      "target": "title-llm-4",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-topic-bg-4",
+      "source": "input-topic",
+      "target": "background-prompt-4",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "e-style-bg-4",
+      "source": "input-visualStyle",
+      "target": "background-prompt-4",
+      "targetHandle": "visualStyle"
+    },
+    {
+      "id": "e-bg-prompt-4",
+      "source": "background-prompt-4",
+      "target": "background-4",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-bg-cover-4",
+      "source": "background-4",
+      "target": "cover-4",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-title-cover-4",
+      "source": "title-llm-4",
+      "target": "cover-4",
+      "sourceHandle": "text",
+      "targetHandle": "title"
+    },
+    {
+      "id": "e-cover-review-4",
+      "source": "cover-4",
+      "target": "review-slides",
+      "sourceHandle": "image",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-brief-title-5",
+      "source": "llm-brief",
+      "target": "title-prompt-5",
+      "sourceHandle": "text",
+      "targetHandle": "brief"
+    },
+    {
+      "id": "e-title-prompt-5",
+      "source": "title-prompt-5",
+      "target": "title-llm-5",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-topic-bg-5",
+      "source": "input-topic",
+      "target": "background-prompt-5",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "e-style-bg-5",
+      "source": "input-visualStyle",
+      "target": "background-prompt-5",
+      "targetHandle": "visualStyle"
+    },
+    {
+      "id": "e-bg-prompt-5",
+      "source": "background-prompt-5",
+      "target": "background-5",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-bg-cover-5",
+      "source": "background-5",
+      "target": "cover-5",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-title-cover-5",
+      "source": "title-llm-5",
+      "target": "cover-5",
+      "sourceHandle": "text",
+      "targetHandle": "title"
+    },
+    {
+      "id": "e-cover-review-5",
+      "source": "cover-5",
+      "target": "review-slides",
+      "sourceHandle": "image",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-brief-title-6",
+      "source": "llm-brief",
+      "target": "title-prompt-6",
+      "sourceHandle": "text",
+      "targetHandle": "brief"
+    },
+    {
+      "id": "e-title-prompt-6",
+      "source": "title-prompt-6",
+      "target": "title-llm-6",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-topic-bg-6",
+      "source": "input-topic",
+      "target": "background-prompt-6",
+      "targetHandle": "topic"
+    },
+    {
+      "id": "e-style-bg-6",
+      "source": "input-visualStyle",
+      "target": "background-prompt-6",
+      "targetHandle": "visualStyle"
+    },
+    {
+      "id": "e-bg-prompt-6",
+      "source": "background-prompt-6",
+      "target": "background-6",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-bg-cover-6",
+      "source": "background-6",
+      "target": "cover-6",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-title-cover-6",
+      "source": "title-llm-6",
+      "target": "cover-6",
+      "sourceHandle": "text",
+      "targetHandle": "title"
+    },
+    {
+      "id": "e-cover-review-6",
+      "source": "cover-6",
+      "target": "review-slides",
+      "sourceHandle": "image",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-review-output",
+      "source": "review-slides",
+      "target": "output-slides",
+      "sourceHandle": "media",
+      "targetHandle": "value"
+    }
+  ]
+}

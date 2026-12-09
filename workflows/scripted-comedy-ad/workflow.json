@@ -1,0 +1,997 @@
+{
+  "key": "scripted-comedy-ad",
+  "label": "Scripted Comedy Ad",
+  "category": "generation",
+  "description": "Write a four shot comedy ad from a premise, then spend in three steps that each wait for your approval: the shot list, a draft clip per shot on a fast model, then a final clip per shot on the top model, joined with hard cuts. Every shot prompt restates the setting, the character, the light and the spoken line, because a video model forgets the previous shot. Each shot is generated at most twice per run, once as a draft and once as a final, so the cost has a ceiling of eight clips.",
+  "icon": "film",
+  "version": 1,
+  "changeSummary": "Four shot comedy ad with approval before any clip and a draft pass before the final pass.",
+  "inputVariables": [
+    {
+      "key": "premise",
+      "label": "Premise",
+      "description": "The joke and the product in two sentences: who wants what, what goes wrong, how the product saves it.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "character",
+      "label": "Character",
+      "description": "One paragraph on the main character: age, look, clothes, voice. It is repeated in every shot.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "setting",
+      "label": "Setting",
+      "description": "One paragraph on the place. It is repeated in every shot.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "look",
+      "label": "Look",
+      "description": "The light and camera look, repeated in every shot.",
+      "type": "text",
+      "required": false,
+      "defaultValue": "natural daylight, handheld camera, 16:9 film look, dry matte skin, real scale, no text on screen"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-premise",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "data": {
+        "label": "Premise",
+        "config": {
+          "inputName": "premise",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-character",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "data": {
+        "label": "Character",
+        "config": {
+          "inputName": "character",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-setting",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "data": {
+        "label": "Setting",
+        "config": {
+          "inputName": "setting",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-look",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "data": {
+        "label": "Look",
+        "config": {
+          "inputName": "look",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "natural daylight, handheld camera, 16:9 film look, dry matte skin, real scale, no text on screen"
+        }
+      }
+    },
+    {
+      "id": "prompt-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "data": {
+        "label": "Shot List Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write the shot list for a four shot comedy ad of about 20 seconds.\n\nPremise: {{premise}}\nCharacter: {{character}}\nSetting: {{setting}}\nLook: {{look}}\n\nReply with exactly four lines, one per shot, each starting with SHOT 1:, SHOT 2:, SHOT 3:, SHOT 4:.\nEach shot is a video model prompt of 3 to 5 sentences that stands alone: it restates the setting, describes the character in full, states the light and the camera, says what happens in 5 seconds, and gives the spoken line in quotes, with who says it.\nNever refer to another shot ('same as before', 'the same man', 'he' without a name). The video model sees one shot at a time and forgets the rest.\nShot 1 sets up the want, shot 2 the problem, shot 3 the escalation, shot 4 the product and the punchline. No on-screen text, no logos, no promises about views or reach.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "llm-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 700,
+        "y": 200
+      },
+      "data": {
+        "label": "Shot List",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 1500,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.7
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "review-script",
+      "type": "reviewGate",
+      "position": {
+        "x": 1060,
+        "y": 200
+      },
+      "data": {
+        "label": "Approve Shot List Before Any Clip",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "extract-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 130
+      },
+      "data": {
+        "label": "Shot 1 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 1 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "shot-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 130
+      },
+      "data": {
+        "label": "Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "draft-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2140,
+        "y": 130
+      },
+      "data": {
+        "label": "Shot 1 Draft Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": true
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "extract-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 460
+      },
+      "data": {
+        "label": "Shot 2 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 2 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "shot-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 460
+      },
+      "data": {
+        "label": "Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "draft-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2140,
+        "y": 460
+      },
+      "data": {
+        "label": "Shot 2 Draft Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": true
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "extract-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 790
+      },
+      "data": {
+        "label": "Shot 3 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 3 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "shot-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 790
+      },
+      "data": {
+        "label": "Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "draft-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2140,
+        "y": 790
+      },
+      "data": {
+        "label": "Shot 3 Draft Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": true
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "extract-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1420,
+        "y": 1120
+      },
+      "data": {
+        "label": "Shot 4 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 4 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "shot-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1780,
+        "y": 1120
+      },
+      "data": {
+        "label": "Shot 4 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "draft-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2140,
+        "y": 1120
+      },
+      "data": {
+        "label": "Shot 4 Draft Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": true
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "review-drafts",
+      "type": "reviewGate",
+      "position": {
+        "x": 2500,
+        "y": 700
+      },
+      "data": {
+        "label": "Approve Drafts Before Final Clips",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "final-extract-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2860,
+        "y": 130
+      },
+      "data": {
+        "label": "Final Shot 1 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 1 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-shot-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3220,
+        "y": 130
+      },
+      "data": {
+        "label": "Final Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3580,
+        "y": 130
+      },
+      "data": {
+        "label": "Shot 1 Final Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": true
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-extract-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2860,
+        "y": 460
+      },
+      "data": {
+        "label": "Final Shot 2 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 2 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-shot-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3220,
+        "y": 460
+      },
+      "data": {
+        "label": "Final Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3580,
+        "y": 460
+      },
+      "data": {
+        "label": "Shot 2 Final Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": true
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-extract-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2860,
+        "y": 790
+      },
+      "data": {
+        "label": "Final Shot 3 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 3 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-shot-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3220,
+        "y": 790
+      },
+      "data": {
+        "label": "Final Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3580,
+        "y": 790
+      },
+      "data": {
+        "label": "Shot 3 Final Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": true
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-extract-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2860,
+        "y": 1120
+      },
+      "data": {
+        "label": "Final Shot 4 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 4 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-shot-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3220,
+        "y": 1120
+      },
+      "data": {
+        "label": "Final Shot 4 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 400,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3580,
+        "y": 1120
+      },
+      "data": {
+        "label": "Shot 4 Final Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": true
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3940,
+        "y": 700
+      },
+      "data": {
+        "label": "Join Shots",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4300,
+        "y": 700
+      },
+      "data": {
+        "label": "Comedy Ad",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-premise-script",
+      "source": "input-premise",
+      "target": "prompt-script",
+      "targetHandle": "premise"
+    },
+    {
+      "id": "e-character-script",
+      "source": "input-character",
+      "target": "prompt-script",
+      "targetHandle": "character"
+    },
+    {
+      "id": "e-setting-script",
+      "source": "input-setting",
+      "target": "prompt-script",
+      "targetHandle": "setting"
+    },
+    {
+      "id": "e-look-script",
+      "source": "input-look",
+      "target": "prompt-script",
+      "targetHandle": "look"
+    },
+    {
+      "id": "e-script-llm",
+      "source": "prompt-script",
+      "target": "llm-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-llm-review",
+      "source": "llm-script",
+      "target": "review-script",
+      "sourceHandle": "text",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "e-script-extract-1",
+      "source": "review-script",
+      "target": "extract-1",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-extract-shot-1",
+      "source": "extract-1",
+      "target": "shot-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-shot-draft-1",
+      "source": "shot-1",
+      "target": "draft-1",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-draft-review-1",
+      "source": "draft-1",
+      "target": "review-drafts",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-script-extract-2",
+      "source": "review-script",
+      "target": "extract-2",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-extract-shot-2",
+      "source": "extract-2",
+      "target": "shot-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-shot-draft-2",
+      "source": "shot-2",
+      "target": "draft-2",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-draft-review-2",
+      "source": "draft-2",
+      "target": "review-drafts",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-script-extract-3",
+      "source": "review-script",
+      "target": "extract-3",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-extract-shot-3",
+      "source": "extract-3",
+      "target": "shot-3",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-shot-draft-3",
+      "source": "shot-3",
+      "target": "draft-3",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-draft-review-3",
+      "source": "draft-3",
+      "target": "review-drafts",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-script-extract-4",
+      "source": "review-script",
+      "target": "extract-4",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-extract-shot-4",
+      "source": "extract-4",
+      "target": "shot-4",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-shot-draft-4",
+      "source": "shot-4",
+      "target": "draft-4",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-draft-review-4",
+      "source": "draft-4",
+      "target": "review-drafts",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-script-drafts",
+      "source": "review-script",
+      "target": "review-drafts",
+      "sourceHandle": "caption",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "e-drafts-extract-1",
+      "source": "review-drafts",
+      "target": "final-extract-1",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-final-extract-shot-1",
+      "source": "final-extract-1",
+      "target": "final-shot-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-shot-clip-1",
+      "source": "final-shot-1",
+      "target": "final-1",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-stitch-1",
+      "source": "final-1",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-1"
+    },
+    {
+      "id": "e-drafts-extract-2",
+      "source": "review-drafts",
+      "target": "final-extract-2",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-final-extract-shot-2",
+      "source": "final-extract-2",
+      "target": "final-shot-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-shot-clip-2",
+      "source": "final-shot-2",
+      "target": "final-2",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-stitch-2",
+      "source": "final-2",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-2"
+    },
+    {
+      "id": "e-drafts-extract-3",
+      "source": "review-drafts",
+      "target": "final-extract-3",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-final-extract-shot-3",
+      "source": "final-extract-3",
+      "target": "final-shot-3",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-shot-clip-3",
+      "source": "final-shot-3",
+      "target": "final-3",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-stitch-3",
+      "source": "final-3",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-3"
+    },
+    {
+      "id": "e-drafts-extract-4",
+      "source": "review-drafts",
+      "target": "final-extract-4",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-final-extract-shot-4",
+      "source": "final-extract-4",
+      "target": "final-shot-4",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-shot-clip-4",
+      "source": "final-shot-4",
+      "target": "final-4",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-stitch-4",
+      "source": "final-4",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-4"
+    },
+    {
+      "id": "e-stitch-output",
+      "source": "stitch",
+      "target": "output-video",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    }
+  ]
+}

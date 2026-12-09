@@ -47,34 +47,14 @@ export { getImageDimensions, getVideoMetadata } from './media';
 export type { MediaInfo } from './mediaExtraction';
 // Media utilities
 export { getMediaFromNode } from './mediaExtraction';
-export type {
-  ImageModelConfig,
-  LipSyncModelConfig,
-  TextModelConfig,
-  VideoModelConfig,
-} from './models/registry';
+export type { LipSyncModelConfig } from './models/registry';
 // Model registry
 export {
-  DEFAULT_IMAGE_MODEL,
   DEFAULT_LIPSYNC_MODEL,
-  DEFAULT_LLM_MODEL,
-  DEFAULT_VIDEO_MODEL,
-  getImageModelLabel,
   getLipSyncModelLabel,
-  getLLMModelLabel,
-  getVideoModelLabel,
-  IMAGE_MODEL_ID_MAP,
-  IMAGE_MODEL_MAP,
-  IMAGE_MODELS,
   LIPSYNC_MODELS,
   LIPSYNC_SYNC_MODES,
-  LLM_MODEL_ID_MAP,
-  LLM_MODEL_MAP,
-  LLM_MODELS,
   lipSyncModelSupportsImage,
-  VIDEO_MODEL_ID_MAP,
-  VIDEO_MODEL_MAP,
-  VIDEO_MODELS,
 } from './models/registry';
 // Node dimensions utilities
 export {

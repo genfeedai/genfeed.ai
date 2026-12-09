@@ -19,7 +19,7 @@ import type {
 import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import { createGenfeedActionNode } from '@genfeedai/actions';
 import { WorkflowTrigger } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { APP_ROUTES, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 
 import { formatRecurringSchedule } from '@helpers/formatting/recurring-schedule/recurring-schedule.helper';
@@ -526,7 +526,9 @@ export class AgentWorkflowToolCreateService {
                 duration:
                   typeof params.duration === 'number' ? params.duration : 8,
                 model:
-                  typeof params.model === 'string' ? params.model : 'kling-v2',
+                  typeof params.model === 'string'
+                    ? params.model
+                    : MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
                 prompt: parsed.prompt,
               }
             : parsed.contentType === 'post'

@@ -520,6 +520,25 @@ export class FFmpegService {
     );
   }
 
+  async stackVideos(
+    firstInputPath: string,
+    secondInputPath: string,
+    outputPath: string,
+    options?: {
+      layout?: 'horizontal' | 'vertical';
+      width?: number;
+      height?: number;
+      audioFrom?: 'first' | 'none' | 'second';
+    },
+  ): Promise<void> {
+    return this.effects.stackVideos(
+      firstInputPath,
+      secondInputPath,
+      outputPath,
+      options,
+    );
+  }
+
   async createVerticalSplitScreen(
     topInputPath: string,
     bottomInputPath: string,

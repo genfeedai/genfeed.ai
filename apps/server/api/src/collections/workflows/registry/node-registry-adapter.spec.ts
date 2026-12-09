@@ -39,11 +39,13 @@ describe('node-registry-adapter', () => {
     });
   });
 
-  it('does not offer ComfyUI LoRA models in the Replicate workflow executor', () => {
-    const options =
-      getNodeDefinition('ai-generate-image')?.configSchema?.model?.options;
-    expect(options).not.toContain('genfeed-ai/flux2-dev-pulid-lora');
-    expect(options).not.toContain('genfeed-ai/z-image-turbo-lora');
+  it('takes the model of image and video nodes as a full key, not from a list in code', () => {
+    for (const type of ['ai-generate-image', 'ai-generate-video']) {
+      const model = getNodeDefinition(type)?.configSchema?.model;
+      expect(model).toMatchObject({ required: true, type: 'string' });
+      expect(model?.options).toBeUndefined();
+      expect(model?.default).toBeUndefined();
+    }
   });
 
   it('resolves canonical workflow input aliases', () => {

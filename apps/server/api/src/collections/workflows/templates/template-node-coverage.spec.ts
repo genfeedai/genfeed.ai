@@ -14,6 +14,7 @@ import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collection
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
+import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { ENGINE_VERIFIED_TEMPLATE_IDS } from '@api/collections/workflows/templates/__fixtures__/engine-verified-template-ids';
 import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@api/collections/workflows/templates/showcase-workflow-template-ids';
@@ -216,6 +217,11 @@ function createProductionEngine(): WorkflowEngine {
       presentDependency(),
     ),
     new WorkflowAgentEventExecutorRegistrarService(presentDependency()),
+    new WorkflowVideoEffectExecutorRegistrarService(
+      helper,
+      presentDependency(),
+      presentDependency(),
+    ),
   ).register(engine);
 
   const engineAdapter: Pick<
@@ -311,6 +317,8 @@ describe('workflow template wiring guard (#5533)', () => {
       expect.arrayContaining([
         'daily-publishing.resolve',
         'effect-captions',
+        'effect-split-screen',
+        'effect-text-overlay',
         'imageGen',
         'publish',
         'reframe',
@@ -321,7 +329,6 @@ describe('workflow template wiring guard (#5533)', () => {
       ]),
     );
     for (const unregistered of [
-      'effect-text-overlay',
       'generate_turbo_content',
       'output-webhook',
       'process-resize',

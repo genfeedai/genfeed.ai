@@ -9,6 +9,7 @@ import { FilesPerceptionController } from '@files/controllers/files-perception.c
 import { FilesProcessingController } from '@files/controllers/files-processing.controller';
 import { FilesStorageController } from '@files/controllers/files-storage.controller';
 import { FilesTrendPlaybackController } from '@files/controllers/files-trend-playback.controller';
+import { FilesVideoComposeController } from '@files/controllers/files-video-compose.controller';
 import { FilesWatermarkExportController } from '@files/controllers/files-watermark-export.controller';
 import { RequestMethod } from '@nestjs/common';
 import {
@@ -27,6 +28,7 @@ const controllers = [
   [FilesProcessingController, 'files'],
   [FilesStorageController, 'files'],
   [FilesTrendPlaybackController, 'files'],
+  [FilesVideoComposeController, 'files'],
   [FilesWatermarkExportController, 'files'],
 ] as const;
 
@@ -55,6 +57,16 @@ const routes = [
     FilesAudioOverlayController.prototype.audioOverlay,
     RequestMethod.POST,
     'processing/audio-overlay',
+  ],
+  [
+    FilesVideoComposeController.prototype.splitScreen,
+    RequestMethod.POST,
+    'processing/split-screen',
+  ],
+  [
+    FilesVideoComposeController.prototype.textOverlay,
+    RequestMethod.POST,
+    'processing/text-overlay',
   ],
   [
     FilesProcessingController.prototype.generateThumbnail,
@@ -188,6 +200,7 @@ describe('files controller boundaries', () => {
       FilesPerceptionController,
       FilesAudioOverlayController,
       FilesProcessingController,
+      FilesVideoComposeController,
       FilesStorageController,
       FilesTrendPlaybackController,
       // FilesWatermarkExportController registers last: its only route

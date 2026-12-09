@@ -403,31 +403,53 @@ export const FLOW_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
   'effect-split-screen': {
     category: 'effects',
     configSchema: {
-      layout: {
-        default: 'horizontal',
-        label: 'Layout',
-        options: ['horizontal', 'vertical'],
+      audioFrom: {
+        default: 'none',
+        label: 'Audio From',
+        options: ['none', 'first', 'second'],
         type: 'select',
       },
+      height: {
+        default: 1920,
+        label: 'Frame Height',
+        max: 7680,
+        min: 100,
+        type: 'number',
+      },
+      layout: {
+        default: 'vertical',
+        description:
+          'Vertical puts the first video on top, horizontal on the left',
+        label: 'Layout',
+        options: ['vertical', 'horizontal'],
+        type: 'select',
+      },
+      width: {
+        default: 1080,
+        label: 'Frame Width',
+        max: 7680,
+        min: 100,
+        type: 'number',
+      },
     },
-    description: 'Create split screen layout with two videos',
+    description:
+      'Stack two videos in one frame, the first on top or left, each cropped to fill its half',
     icon: 'Columns2',
     inputs: {
-      left: { label: 'Left Video', type: 'video' },
-      right: { label: 'Right Video', type: 'video' },
+      videos: { label: 'Two Videos', multiple: true, type: 'video' },
     },
     label: 'Split Screen',
     outputs: {
-      video: { label: 'Split Screen Video', type: 'video' },
+      videoUrl: { label: 'Split Screen Video', type: 'video' },
     },
   },
 
   'effect-text-overlay': {
     category: 'effects',
     configSchema: {
-      fontColor: {
+      textColor: {
         default: '#FFFFFF',
-        label: 'Font Color',
+        label: 'Text Color',
         type: 'string',
       },
       fontSize: {
@@ -443,18 +465,19 @@ export const FLOW_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
       },
       text: {
         label: 'Text',
-        required: true,
+        required: false,
         type: 'string',
       },
     },
     description: 'Add text overlay to video',
     icon: 'Pencil',
     inputs: {
+      text: { label: 'Text', required: false, type: 'text' },
       video: { label: 'Video', type: 'video' },
     },
     label: 'Text Overlay',
     outputs: {
-      video: { label: 'Video with Text', type: 'video' },
+      videoUrl: { label: 'Video with Text', type: 'video' },
     },
   },
 

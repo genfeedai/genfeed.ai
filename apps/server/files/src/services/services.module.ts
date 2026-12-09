@@ -15,6 +15,7 @@ import { ThumbnailsModule } from '@files/services/thumbnails/thumbnails.module';
 import { TrendPlaybackModule } from '@files/services/trend-playback/trend-playback.module';
 import { UploadModule } from '@files/services/upload/upload.module';
 import { VideoCompletionPublisherService } from '@files/services/video-completion/video-completion-publisher.service';
+import { VideoComposeService } from '@files/services/video-compose/video-compose.service';
 import { VideoMergeJobService } from '@files/services/video-merge/video-merge-job.service';
 import { WebSocketService } from '@files/services/websocket/websocket.service';
 import { YtDlpModule } from '@files/services/ytdlp/ytdlp.module';
@@ -28,6 +29,7 @@ import { Module } from '@nestjs/common';
 @Module({
   exports: [
     AudioOverlayService,
+    VideoComposeService,
     SpeechAssemblyService,
     ClipperReferenceFramesModule,
     FFmpegModule,
@@ -68,6 +70,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     AudioOverlayService,
+    VideoComposeService,
     SpeechAssemblyService,
     S3Service,
     VideoCompletionPublisherService,

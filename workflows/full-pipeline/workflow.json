@@ -79,7 +79,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "nano-banana-pro"
+            "model": "google/nano-banana-pro"
           }
         }
       }
@@ -132,7 +132,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "nano-banana-pro"
+            "model": "google/nano-banana-pro"
           }
         }
       }
@@ -185,7 +185,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "nano-banana-pro"
+            "model": "google/nano-banana-pro"
           }
         }
       }
@@ -202,7 +202,7 @@
         "config": {
           "actionId": "videoGen",
           "parameters": {
-            "model": "veo-3.1",
+            "model": "bytedance/seedance-2.5",
             "aspectRatio": "16:9",
             "duration": 6,
             "resolution": "1080p",
@@ -224,7 +224,7 @@
         "config": {
           "actionId": "videoGen",
           "parameters": {
-            "model": "veo-3.1",
+            "model": "bytedance/seedance-2.5",
             "aspectRatio": "16:9",
             "duration": 6,
             "resolution": "1080p",

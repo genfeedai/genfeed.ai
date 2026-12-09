@@ -14,6 +14,10 @@
  * names a node type, an input type or an action the app does not know refuses the whole
  * sync, so the previous pin, lock and generated file stay as they were. Change a
  * workflow in genfeedai/catalog, then run this again with the new commit.
+ *
+ * Every model a workflow node names must be a full key (`owner/name`) that is in
+ * the model catalog and not retired. A model approved through the provider catalog has no
+ * code entry: pass its key in `GENFEED_APPROVED_MODEL_KEYS` (comma separated).
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -30,7 +34,9 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KNOWN_ACTION_IDS } from '../packages/actions/src/registry/action-registry';
+import { UNIFIED_MODEL_CATALOG } from '../packages/contracts/src/constants/model-catalog.constant';
 import { workflowCatalogProblems } from '../packages/contracts/src/constants/workflow-catalog.constant';
+import { ModelLifecycle } from '../packages/contracts/src/enums/model.enum';
 
 export const SOURCE_REPOSITORY = 'https://github.com/genfeedai/catalog';
 /** The folder of the catalog repository that holds the workflows. */
@@ -88,18 +94,37 @@ function workflowPath(key: string): string {
   return `${key}/${WORKFLOW_FILE}`;
 }
 
+/**
+ * The models a pinned workflow may name: every key of the model catalog with
+ * its lifecycle, plus models approved through the provider catalog, which have
+ * no code entry. Pass those in `GENFEED_APPROVED_MODEL_KEYS`, comma separated.
+ */
+export function approvedModels(
+  extraKeys: string = process.env.GENFEED_APPROVED_MODEL_KEYS ?? '',
+): ReadonlyMap<string, ModelLifecycle> {
+  const models = new Map<string, ModelLifecycle>(
+    UNIFIED_MODEL_CATALOG.map((entry) => [entry.key, entry.lifecycle]),
+  );
+  for (const key of extraKeys.split(',')) {
+    if (key.trim()) models.set(key.trim(), ModelLifecycle.AVAILABLE);
+  }
+  return models;
+}
+
 /** The generated module for a pinned catalog: one array, in key order. */
 export function renderGenerated(
   keys: readonly string[],
   commit: string,
   committedAt: string,
   readWorkflow: (path: string) => string,
+  models: ReadonlyMap<string, ModelLifecycle> = approvedModels(),
 ): string {
   const items = keys.map((key) => {
     const path = workflowPath(key);
     const workflow = JSON.parse(readWorkflow(path)) as unknown;
     const problems = workflowCatalogProblems(workflow, {
       knownActionIds: KNOWN_ACTION_IDS,
+      models,
     });
     if (problems.length > 0) throw new Error(`${path}: ${problems.join('; ')}`);
     if ((workflow as { key: string }).key !== key)
