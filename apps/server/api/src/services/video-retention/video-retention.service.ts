@@ -27,13 +27,13 @@ const MAX_ATTEMPTS_PER_RUN = MAX_DELETES_PER_RUN * 2;
 const MAX_CONSECUTIVE_FAILURES = 25;
 const VIDEO_KEY_PREFIX = 'ingredients/videos/';
 
-const VIDEO_CATEGORIES = [
+export const VIDEO_CATEGORIES = [
   IngredientCategory.VIDEO,
   IngredientCategory.VIDEO_EDIT,
 ];
 
 /** Statuses whose file exists. Failed and draft videos never had one. */
-const STORED_STATUSES = [
+export const STORED_STATUSES = [
   IngredientStatus.GENERATED,
   IngredientStatus.UPLOADED,
   IngredientStatus.VALIDATED,
@@ -157,12 +157,9 @@ export class VideoRetentionService {
     );
   }
 
-  /** Never-posted generated videos older than `cutoff`; organization added by the caller. */
-  private expiredWhere(cutoff: Date) {
+  /** Videos no scheduled, publishing, published or failed post and no platform holds. */
+  static neverPostedWhere() {
     return {
-      category: { in: VIDEO_CATEGORIES },
-      createdAt: { lt: cutoff },
-      origin: IngredientOrigin.GENERATED,
       postEntities: {
         none: {
           isDeleted: false,
@@ -177,13 +174,23 @@ export class VideoRetentionService {
           },
         },
       },
+      postedTo: { isEmpty: true },
+    };
+  }
+
+  /** Never-posted generated videos older than `cutoff`; organization added by the caller. */
+  private expiredWhere(cutoff: Date) {
+    return {
+      category: { in: VIDEO_CATEGORIES },
+      createdAt: { lt: cutoff },
+      origin: IngredientOrigin.GENERATED,
+      ...VideoRetentionService.neverPostedWhere(),
       // An exempt organization keeps every file; an organization without a
       // settings row is not exempt. Part of the claim too, so an exemption set
       // while a run is under way stops its deletes.
       NOT: {
         organization: { settings: { isStorageRetentionExempt: true } },
       },
-      postedTo: { isEmpty: true },
       status: { in: STORED_STATUSES },
       storageExpiredAt: null,
     };
