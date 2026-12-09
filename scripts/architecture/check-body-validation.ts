@@ -101,10 +101,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   },
   {
     count: 3,
-    file: 'apps/server/api/src/services/agent-threading/controllers/agent-thread-runtime.controller.ts',
-  },
-  {
-    count: 3,
     file: 'apps/server/api/src/services/bot-gateway/bot-gateway.controller.ts',
   },
   {
