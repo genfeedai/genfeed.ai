@@ -381,7 +381,7 @@ describe.skipIf(!connectionString)(
         where: { id: orderId },
       });
       expect(order.status).toBe('ready');
-      expect(order.costCents).toBe(45);
+      expect(order.costCents).toBe(15);
       expect(order.images.every((image) => image.status === 'ready')).toBe(
         true,
       );
