@@ -1,4 +1,7 @@
-import { isAgentExternalRuntimeKey } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import {
+  AGENT_EXTERNAL_RUNTIME_KEYS,
+  isAgentExternalRuntimeKey,
+} from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCreativeDecisionKind,
@@ -8,6 +11,7 @@ import type {
   IDesktopLocalDelegationRecord,
 } from '@genfeedai/contracts/desktop';
 import {
+  getContentSpecialist,
   isContentSpecialistRole,
   listContentSpecialists,
 } from './content-specialist-roster';
@@ -230,10 +234,17 @@ function executeToolCall(
       typeof args.brandId === 'string' && args.brandId.trim()
         ? args.brandId.trim()
         : (caller.brandId ?? undefined);
+    const specialist = getContentSpecialist(args.role);
+    const effectiveRuntimeKey = runtimeKey ?? specialist.defaultRuntimeKey;
+    const canInheritWorkspace =
+      specialist.requiresWorkspaceFolder ||
+      effectiveRuntimeKey === AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI;
     const workspaceFolder =
       typeof args.workspaceFolder === 'string' && args.workspaceFolder.trim()
         ? args.workspaceFolder.trim()
-        : (caller.workspaceFolder ?? undefined);
+        : canInheritWorkspace
+          ? (caller.workspaceFolder ?? undefined)
+          : undefined;
     const record = host.delegateTask({
       ...(brandId ? { brandId } : {}),
       brief,

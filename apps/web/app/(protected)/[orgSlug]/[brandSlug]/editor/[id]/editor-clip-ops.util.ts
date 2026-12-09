@@ -78,6 +78,12 @@ export function splitClipAtFrame(
         ...clip,
         durationFrames: leftDuration,
         sourceEndFrame: splitSourceFrame,
+        transitionIn: clip.transitionIn
+          ? {
+              ...clip.transitionIn,
+              duration: Math.min(clip.transitionIn.duration, leftDuration),
+            }
+          : undefined,
         transitionOut: undefined,
       };
       const rightClip: IEditorClip = {
@@ -87,6 +93,12 @@ export function splitClipAtFrame(
         sourceStartFrame: splitSourceFrame,
         startFrame: splitFrame,
         transitionIn: undefined,
+        transitionOut: clip.transitionOut
+          ? {
+              ...clip.transitionOut,
+              duration: Math.min(clip.transitionOut.duration, rightDuration),
+            }
+          : undefined,
       };
       nextClips.push(leftClip, rightClip);
     }

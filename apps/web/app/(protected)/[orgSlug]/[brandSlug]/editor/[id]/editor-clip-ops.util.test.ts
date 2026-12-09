@@ -1,4 +1,4 @@
-import { EditorTrackType } from '@genfeedai/contracts';
+import { EditorTrackType, EditorTransitionType } from '@genfeedai/contracts';
 import type { IEditorTrack } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
 import {
@@ -76,6 +76,30 @@ describe('editor-clip-ops.util', () => {
         transitionIn: undefined,
       },
     ]);
+  });
+
+  it('clamps retained transitionIn and transitionOut durations to the split clip halves', () => {
+    const withTransitions: IEditorTrack[] = [
+      {
+        ...sampleTracks[0],
+        clips: [
+          {
+            ...sampleTracks[0].clips[0],
+            transitionIn: { duration: 12, type: EditorTransitionType.FADE },
+            transitionOut: { duration: 15, type: EditorTransitionType.FADE },
+          },
+        ],
+      },
+    ];
+    const result = splitClipAtFrame(
+      withTransitions,
+      'track-1',
+      'clip-1',
+      35,
+      () => 'clip-2',
+    );
+    expect(result?.tracks[0].clips[0].transitionIn?.duration).toBe(5);
+    expect(result?.tracks[0].clips[1].transitionOut?.duration).toBe(15);
   });
 
   it('refuses split or delete on a locked track', () => {

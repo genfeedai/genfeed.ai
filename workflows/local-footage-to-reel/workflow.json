@@ -185,13 +185,13 @@
     }
   ],
   "edges": [
-    { "id": "e-title-prompt", "source": "input-episode-title", "sourceHandle": "value", "target": "build-edit-plan-prompt", "targetHandle": "episodeTitle" },
-    { "id": "e-transcript-prompt", "source": "input-transcript", "sourceHandle": "value", "target": "build-edit-plan-prompt", "targetHandle": "transcriptText" },
-    { "id": "e-profile-prompt", "source": "input-brand-profile", "sourceHandle": "value", "target": "build-edit-plan-prompt", "targetHandle": "channelBrandProfile" },
-    { "id": "e-count-prompt", "source": "input-shorts-count", "sourceHandle": "value", "target": "build-edit-plan-prompt", "targetHandle": "targetShortsCount" },
-    { "id": "e-prompt-llm", "source": "build-edit-plan-prompt", "sourceHandle": "prompt", "target": "generate-edit-plan", "targetHandle": "prompt" },
-    { "id": "e-llm-plan-gate", "source": "generate-edit-plan", "sourceHandle": "text", "target": "approve-edit-plan", "targetHandle": "input" },
-    { "id": "e-plan-sample-gate", "source": "approve-edit-plan", "sourceHandle": "output", "target": "approve-sample-render", "targetHandle": "input" },
-    { "id": "e-sample-output", "source": "approve-sample-render", "sourceHandle": "output", "target": "output-edit-plan", "targetHandle": "value" }
+    { "id": "e-title-prompt", "source": "input-episode-title", "target": "build-edit-plan-prompt", "targetHandle": "episodeTitle" },
+    { "id": "e-transcript-prompt", "source": "input-transcript", "target": "build-edit-plan-prompt", "targetHandle": "transcriptText" },
+    { "id": "e-profile-prompt", "source": "input-brand-profile", "target": "build-edit-plan-prompt", "targetHandle": "channelBrandProfile" },
+    { "id": "e-count-prompt", "source": "input-shorts-count", "target": "build-edit-plan-prompt", "targetHandle": "targetShortsCount" },
+    { "id": "e-prompt-llm", "source": "build-edit-plan-prompt", "target": "generate-edit-plan", "targetHandle": "prompt" },
+    { "id": "e-llm-plan-gate", "source": "generate-edit-plan", "sourceHandle": "text", "target": "approve-edit-plan", "targetHandle": "caption" },
+    { "id": "e-plan-sample-gate", "source": "approve-edit-plan", "sourceHandle": "caption", "target": "approve-sample-render", "targetHandle": "caption" },
+    { "id": "e-sample-output", "source": "approve-sample-render", "sourceHandle": "caption", "target": "output-edit-plan", "targetHandle": "value" }
   ]
 }

@@ -125,7 +125,9 @@ export function createEditorKeyDownHandler({
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA' ||
       target.tagName === 'SELECT' ||
-      target.isContentEditable
+      target.isContentEditable ||
+      (typeof document !== 'undefined' &&
+        Boolean(document.querySelector('[role="dialog"]')))
     ) {
       return;
     }

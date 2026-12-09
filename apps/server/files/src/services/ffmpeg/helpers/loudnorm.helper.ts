@@ -114,7 +114,16 @@ export function parseLoudnormPass1Stats(
       typeof parsed.input_thresh === 'string' ? parsed.input_thresh : null;
     const targetOffset =
       typeof parsed.target_offset === 'string' ? parsed.target_offset : null;
-    if (!inputI || !inputTp || !inputLra || !inputThresh || !targetOffset) {
+    if (
+      !inputI ||
+      !inputTp ||
+      !inputLra ||
+      !inputThresh ||
+      !targetOffset ||
+      ![inputI, inputTp, inputLra, inputThresh, targetOffset].every((value) =>
+        Number.isFinite(Number(value)),
+      )
+    ) {
       return null;
     }
     return { inputI, inputLra, inputThresh, inputTp, targetOffset };
@@ -155,7 +164,15 @@ export function buildLoudnormPass2Args(
     '-y',
     '-i',
     inputPath,
+    '-map',
+    '0:v?',
+    '-map',
+    '0:a?',
+    '-map',
+    '0:s?',
     '-c:v',
+    'copy',
+    '-c:s',
     'copy',
     '-af',
     buildTwoPassLoudnormFilter(stats, options),

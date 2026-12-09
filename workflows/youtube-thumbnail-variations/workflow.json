@@ -182,60 +182,32 @@
       }
     },
     {
-      "id": "output-v1",
-      "type": "genfeedAction",
-      "position": { "x": 1400, "y": 40 },
-      "data": {
-        "label": "Thumbnail V1 Output",
-        "inputVariableKeys": [],
-        "config": {
-          "actionId": "workflow.collect-output",
-          "parameters": { "outputName": "thumbnailV1" }
-        }
-      }
-    },
-    {
-      "id": "output-v2",
+      "id": "output-approved-thumbnails",
       "type": "genfeedAction",
       "position": { "x": 1400, "y": 220 },
       "data": {
-        "label": "Thumbnail V2 Output",
+        "label": "Approved Thumbnails",
         "inputVariableKeys": [],
         "config": {
           "actionId": "workflow.collect-output",
-          "parameters": { "outputName": "thumbnailV2" }
-        }
-      }
-    },
-    {
-      "id": "output-v3",
-      "type": "genfeedAction",
-      "position": { "x": 1400, "y": 400 },
-      "data": {
-        "label": "Thumbnail V3 Output",
-        "inputVariableKeys": [],
-        "config": {
-          "actionId": "workflow.collect-output",
-          "parameters": { "outputName": "thumbnailV3" }
+          "parameters": { "outputName": "approvedThumbnails" }
         }
       }
     }
   ],
   "edges": [
-    { "id": "e-concept-prompt", "source": "input-concept", "sourceHandle": "value", "target": "build-thumbnail-prompt", "targetHandle": "thumbnailConcept" },
-    { "id": "e-audience-prompt", "source": "input-audience", "sourceHandle": "value", "target": "build-thumbnail-prompt", "targetHandle": "targetAudience" },
-    { "id": "e-style-prompt", "source": "input-style", "sourceHandle": "value", "target": "build-thumbnail-prompt", "targetHandle": "visualStyle" },
-    { "id": "e-prompt-v1", "source": "build-thumbnail-prompt", "sourceHandle": "prompt", "target": "generate-v1", "targetHandle": "prompt" },
-    { "id": "e-prompt-v2", "source": "build-thumbnail-prompt", "sourceHandle": "prompt", "target": "generate-v2", "targetHandle": "prompt" },
-    { "id": "e-prompt-v3", "source": "build-thumbnail-prompt", "sourceHandle": "prompt", "target": "generate-v3", "targetHandle": "prompt" },
-    { "id": "e-ref-v1", "source": "input-reference", "sourceHandle": "value", "target": "generate-v1", "targetHandle": "image" },
-    { "id": "e-ref-v2", "source": "input-reference", "sourceHandle": "value", "target": "generate-v2", "targetHandle": "image" },
-    { "id": "e-ref-v3", "source": "input-reference", "sourceHandle": "value", "target": "generate-v3", "targetHandle": "image" },
-    { "id": "e-v1-review", "source": "generate-v1", "sourceHandle": "imageUrl", "target": "review-thumbnail-pick", "targetHandle": "input" },
-    { "id": "e-v2-review", "source": "generate-v2", "sourceHandle": "imageUrl", "target": "review-thumbnail-pick", "targetHandle": "input" },
-    { "id": "e-v3-review", "source": "generate-v3", "sourceHandle": "imageUrl", "target": "review-thumbnail-pick", "targetHandle": "input" },
-    { "id": "e-review-out1", "source": "generate-v1", "sourceHandle": "imageUrl", "target": "output-v1", "targetHandle": "value" },
-    { "id": "e-review-out2", "source": "generate-v2", "sourceHandle": "imageUrl", "target": "output-v2", "targetHandle": "value" },
-    { "id": "e-review-out3", "source": "generate-v3", "sourceHandle": "imageUrl", "target": "output-v3", "targetHandle": "value" }
+    { "id": "e-concept-prompt", "source": "input-concept", "target": "build-thumbnail-prompt", "targetHandle": "thumbnailConcept" },
+    { "id": "e-audience-prompt", "source": "input-audience", "target": "build-thumbnail-prompt", "targetHandle": "targetAudience" },
+    { "id": "e-style-prompt", "source": "input-style", "target": "build-thumbnail-prompt", "targetHandle": "visualStyle" },
+    { "id": "e-prompt-v1", "source": "build-thumbnail-prompt", "target": "generate-v1", "targetHandle": "prompt" },
+    { "id": "e-prompt-v2", "source": "build-thumbnail-prompt", "target": "generate-v2", "targetHandle": "prompt" },
+    { "id": "e-prompt-v3", "source": "build-thumbnail-prompt", "target": "generate-v3", "targetHandle": "prompt" },
+    { "id": "e-ref-v1", "source": "input-reference", "target": "generate-v1", "targetHandle": "image" },
+    { "id": "e-ref-v2", "source": "input-reference", "target": "generate-v2", "targetHandle": "image" },
+    { "id": "e-ref-v3", "source": "input-reference", "target": "generate-v3", "targetHandle": "image" },
+    { "id": "e-v1-review", "source": "generate-v1", "sourceHandle": "imageUrl", "target": "review-thumbnail-pick", "targetHandle": "media" },
+    { "id": "e-v2-review", "source": "generate-v2", "sourceHandle": "imageUrl", "target": "review-thumbnail-pick", "targetHandle": "media" },
+    { "id": "e-v3-review", "source": "generate-v3", "sourceHandle": "imageUrl", "target": "review-thumbnail-pick", "targetHandle": "media" },
+    { "id": "e-review-output", "source": "review-thumbnail-pick", "sourceHandle": "media", "target": "output-approved-thumbnails", "targetHandle": "value" }
   ]
 }

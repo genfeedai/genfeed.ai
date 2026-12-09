@@ -30,7 +30,12 @@ describe('loudnorm.helper', () => {
     });
   });
 
-  it('builds pass-2 args that copy video stream and encode 192k 48kHz AAC with linear two-pass loudnorm', () => {
+  it('rejects non-finite loudness measurements such as -inf on silent streams', () => {
+    const silentStderr = `[Parsed_loudnorm_0 @ 0x1] {\n\t"input_i" : "-inf",\n\t"input_tp" : "-inf",\n\t"input_lra" : "0.00",\n\t"input_thresh" : "-inf",\n\t"target_offset" : "inf"\n}`;
+    expect(parseLoudnormPass1Stats(silentStderr)).toBeNull();
+  });
+
+  it('builds pass-2 args that copy video and optional subtitles while encoding 192k 48kHz AAC with linear two-pass loudnorm', () => {
     const stats = {
       inputI: '-18.42',
       inputLra: '6.80',
@@ -39,6 +44,9 @@ describe('loudnorm.helper', () => {
       targetOffset: '0.35',
     };
     const args = buildLoudnormPass2Args('/tmp/in.mp4', '/tmp/out.mp4', stats);
+    expect(args).toContain('0:s?');
+    expect(args).toContain('-c:s');
+    expect(args[args.indexOf('-c:s') + 1]).toBe('copy');
     expect(args).toContain('-c:v');
     expect(args[args.indexOf('-c:v') + 1]).toBe('copy');
     expect(args[args.indexOf('-c:a') + 1]).toBe('aac');
