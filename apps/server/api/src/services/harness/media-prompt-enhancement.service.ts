@@ -284,47 +284,11 @@ export class MediaPromptEnhancementService {
       const enhancerBrief = isVisual
         ? buildMediaEnhancerBrief(brief, snapshot.generationRules.video)
         : undefined;
-      const enhancement: Pick<
-        PromptEnhancementResult,
-        'negativePrompt' | 'result' | 'slotProvenance' | 'structuredPrompt'
-      > = input.keepWording
-        ? {
-            result: [
-              input.prompt.trim(),
-              formatKeptWordingLines(input.generationContext),
-            ]
-              .filter(Boolean)
-              .join(' '),
-          }
-        : await this.promptEnhancement.enhance({
-            actorUserId: input.actorUserId,
-            organizationId: input.organizationId,
-            brandId: input.brandId,
-            userPrompt:
-              input.contentType === 'voice'
-                ? input.prompt
-                : input.prompt.trim(),
-            ...(subjectLock ? { subjectRule: subjectLock } : {}),
-            ...(enhancerBrief ? { brandBrief: enhancerBrief } : {}),
-            ...(input.creativeDirection
-              ? { creativeDirection: input.creativeDirection }
-              : {}),
-            ...(input.generationContext
-              ? { generationContext: input.generationContext }
-              : {}),
-            ...(input.lockedSlots ? { lockedSlots: input.lockedSlots } : {}),
-            ...(input.hasAudio !== undefined
-              ? { hasAudio: input.hasAudio }
-              : {}),
-            ...(input.supportsExpressionTags !== undefined
-              ? { supportsExpressionTags: input.supportsExpressionTags }
-              : {}),
-            structuredOutput: true,
-            promptId: input.promptId,
-            ...(requestedSkillSlugs ? { requestedSkillSlugs } : {}),
-            model: input.model,
-            contentType: input.contentType,
-          });
+      const enhancement = await this.rewritePrompt(input, {
+        enhancerBrief,
+        requestedSkillSlugs,
+        subjectLock,
+      });
       const { result, negativePrompt, structuredPrompt, slotProvenance } =
         enhancement;
       stage = 'response';
@@ -369,6 +333,61 @@ export class MediaPromptEnhancementService {
       await this.logEnhancementFailure(input, stage, error);
       return { ...receipt, isEnhancementFailed: true };
     }
+  }
+
+  /**
+   * The prompt text and slots for one request: the enhancer's rewrite, or with
+   * `keepWording` the caller's text with the reference-role lines appended.
+   */
+  private async rewritePrompt(
+    input: MediaPromptEnhancementInput,
+    guidance: {
+      enhancerBrief?: string;
+      requestedSkillSlugs?: string[];
+      subjectLock?: string;
+    },
+  ): Promise<
+    Pick<
+      PromptEnhancementResult,
+      'negativePrompt' | 'result' | 'slotProvenance' | 'structuredPrompt'
+    >
+  > {
+    const { enhancerBrief, requestedSkillSlugs, subjectLock } = guidance;
+    if (input.keepWording) {
+      return {
+        result: [
+          input.prompt.trim(),
+          formatKeptWordingLines(input.generationContext),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      };
+    }
+    return this.promptEnhancement.enhance({
+      actorUserId: input.actorUserId,
+      organizationId: input.organizationId,
+      brandId: input.brandId,
+      userPrompt:
+        input.contentType === 'voice' ? input.prompt : input.prompt.trim(),
+      ...(subjectLock ? { subjectRule: subjectLock } : {}),
+      ...(enhancerBrief ? { brandBrief: enhancerBrief } : {}),
+      ...(input.creativeDirection
+        ? { creativeDirection: input.creativeDirection }
+        : {}),
+      ...(input.generationContext
+        ? { generationContext: input.generationContext }
+        : {}),
+      ...(input.lockedSlots ? { lockedSlots: input.lockedSlots } : {}),
+      ...(input.hasAudio !== undefined ? { hasAudio: input.hasAudio } : {}),
+      ...(input.supportsExpressionTags !== undefined
+        ? { supportsExpressionTags: input.supportsExpressionTags }
+        : {}),
+      structuredOutput: true,
+      promptId: input.promptId,
+      ...(requestedSkillSlugs ? { requestedSkillSlugs } : {}),
+      model: input.model,
+      contentType: input.contentType,
+    });
   }
 
   private async logEnhancementFailure(
