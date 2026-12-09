@@ -19,7 +19,7 @@
           "parameters": {
             "duration": 5,
             "fps": 30,
-            "model": "klingai",
+            "model": "kwaivgi/kling-v4-flash",
             "prompt": "${prompt}",
             "resolution": "1080p",
             "style": "cinematic"

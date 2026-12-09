@@ -44,7 +44,7 @@
           "actionId": "imageGen",
           "parameters": {
             "height": 1080,
-            "model": "leonardo",
+            "model": "google/nano-banana-3",
             "prompt": "Beautiful inspirational background with text overlay: ${quote}",
             "style": "artistic",
             "width": 1080

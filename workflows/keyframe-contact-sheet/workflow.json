@@ -66,7 +66,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "nano-banana-pro",
+            "model": "google/nano-banana-pro",
             "width": 1920,
             "height": 1080
           }

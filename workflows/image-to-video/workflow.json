@@ -87,7 +87,7 @@
         "config": {
           "actionId": "videoGen",
           "parameters": {
-            "model": "veo-3.1-fast",
+            "model": "kwaivgi/kling-v4-flash",
             "aspectRatio": "16:9",
             "duration": 8,
             "resolution": "1080p",

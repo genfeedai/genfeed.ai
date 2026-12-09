@@ -60,7 +60,7 @@
           "parameters": {
             "duration": 15,
             "height": 1920,
-            "model": "kwaivgi/kling-v3-video",
+            "model": "kwaivgi/kling-v4.0",
             "width": 1080
           }
         },

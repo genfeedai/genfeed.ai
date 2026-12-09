@@ -41,19 +41,23 @@ describe('WorkflowExecutionRunnerService retired model at run start', () => {
       // wrong answer rather than as a call-count mismatch.
       findMany: async (args: {
         where: {
+          AND: Array<{ OR: Array<{ organizationId: string | null }> }>;
           isDeleted: boolean;
-          key: { in: string[] };
-          lifecycle: ModelLifecycle;
-          OR: Array<{ organizationId: string | null }>;
+          OR: Array<{ key: { endsWith: string } | { in: string[] } }>;
         };
       }) =>
         models.filter(
           (row) =>
             row.isDeleted === args.where.isDeleted &&
-            args.where.key.in.includes(row.key) &&
-            row.lifecycle === args.where.lifecycle &&
-            args.where.OR.some(
-              (scope) => scope.organizationId === row.organizationId,
+            args.where.OR.some((match) =>
+              'in' in match.key
+                ? match.key.in.includes(row.key)
+                : row.key.endsWith(match.key.endsWith),
+            ) &&
+            args.where.AND.every((clause) =>
+              clause.OR.some(
+                (scope) => scope.organizationId === row.organizationId,
+              ),
             ),
         ),
     },

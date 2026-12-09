@@ -79,7 +79,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "nano-banana-pro"
+            "model": "google/nano-banana-pro"
           }
         }
       }
@@ -132,7 +132,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "nano-banana-pro"
+            "model": "google/nano-banana-pro"
           }
         }
       }
@@ -185,7 +185,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "nano-banana-pro"
+            "model": "google/nano-banana-pro"
           }
         }
       }

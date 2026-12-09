@@ -6,6 +6,8 @@
  * actions the running app can execute.
  */
 
+import { ModelLifecycle } from '../enums/model.enum';
+
 export const WORKFLOW_CATALOG_NODE_TYPES = [
   'genfeedAction',
   'reviewGate',
@@ -75,6 +77,37 @@ export interface WorkflowCatalogWorkflow {
 export interface WorkflowCatalogValidationOptions {
   /** Every action id the running app can execute. Left out, action ids are not checked. */
   knownActionIds?: ReadonlySet<string>;
+  /**
+   * The approved model catalog: each full model key with its lifecycle. Left
+   * out, model keys are not checked. A node whose model is missing here,
+   * retired here or written as a short key (no `owner/`) is refused, so a
+   * workflow never pins a model the live list lacks.
+   */
+  models?: ReadonlyMap<string, ModelLifecycle>;
+}
+
+/** The model a node names, in `config.parameters.model` or `config.model`. */
+function nodeModelKey(config: Record<string, unknown>): unknown {
+  const parameters = config.parameters;
+  return isObject(parameters) && 'model' in parameters
+    ? parameters.model
+    : config.model;
+}
+
+function modelProblem(
+  nodeId: string,
+  model: unknown,
+  models: ReadonlyMap<string, ModelLifecycle>,
+): string | undefined {
+  if (model === undefined) return undefined;
+  if (!isText(model) || !model.includes('/'))
+    return `node "${nodeId}" must name its model by the full key (owner/name), not "${String(model)}": a short key matches no model row and skips the retired-model check`;
+  const lifecycle = models.get(model);
+  if (lifecycle === undefined)
+    return `node "${nodeId}" names the model "${model}", which is not in the approved model catalog`;
+  if (lifecycle === ModelLifecycle.RETIRED)
+    return `node "${nodeId}" names the retired model "${model}"`;
+  return undefined;
 }
 
 const FIELDS = new Set([
@@ -215,6 +248,10 @@ export function workflowCatalogProblems(
           `node "${node.id}" names the unknown action "${actionId}"`,
         );
       }
+      const problem = options.models
+        ? modelProblem(node.id, nodeModelKey(data.config), options.models)
+        : undefined;
+      if (problem) problems.push(problem);
     }
   }
 

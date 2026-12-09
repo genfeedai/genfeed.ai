@@ -20,10 +20,31 @@ function readNodeModelKey(node: ExecutableNode): string | null {
 }
 
 /**
+ * A key without an owner (`veo-3.1`) names the model row whose key ends in
+ * `/veo-3.1` (`google/veo-3.1`). It counts as that row only when every row it
+ * could mean is retired, so a short key shared with a live model never stops
+ * a run.
+ */
+function isRetiredKey(
+  key: string,
+  rows: readonly { key: string; lifecycle: ModelLifecycle }[],
+): boolean {
+  const matches = key.includes('/')
+    ? rows.filter((row) => row.key === key)
+    : rows.filter((row) => row.key === key || row.key.endsWith(`/${key}`));
+  return (
+    matches.length > 0 &&
+    matches.every((row) => row.lifecycle === ModelLifecycle.RETIRED)
+  );
+}
+
+/**
  * Stops a workflow run before any node runs when a node names a retired
  * model. A retired model has no successor and is never swapped, so the run
  * fails naming that model until the user picks another one. A legacy model
- * still runs. A key that resolves to no model row is left to the node.
+ * still runs. A key that resolves to no model row is left to the node. A
+ * short key is resolved to its model row first, so it cannot slip past the
+ * check.
  */
 export const assertNoRetiredWorkflowModels = traced(
   'assertNoRetiredWorkflowModels',
@@ -39,25 +60,34 @@ export const assertNoRetiredWorkflowModels = traced(
           return key ? [key] : [];
         }),
       ),
-    ];
+    ].sort();
     if (keys.length === 0) {
       return;
     }
 
-    const retired = await prisma.model.findMany({
+    const rows = await prisma.model.findMany({
       orderBy: { key: 'asc' },
-      select: { key: true, label: true },
-      take: 1,
+      select: { key: true, label: true, lifecycle: true },
       where: {
         isDeleted: false,
-        key: { in: keys },
-        lifecycle: ModelLifecycle.RETIRED,
-        OR: [{ organizationId }, { organizationId: null }],
+        OR: [
+          { key: { in: keys } },
+          ...keys
+            .filter((key) => !key.includes('/'))
+            .map((key) => ({ key: { endsWith: `/${key}` } })),
+        ],
+        AND: [{ OR: [{ organizationId }, { organizationId: null }] }],
       },
     });
-    const [first] = retired;
-    if (first) {
-      throw new RetiredModelException(first.key, first.label);
+    for (const key of keys) {
+      if (!isRetiredKey(key, rows)) {
+        continue;
+      }
+      const row = rows.find(
+        (candidate) =>
+          candidate.key === key || candidate.key.endsWith(`/${key}`),
+      );
+      throw new RetiredModelException(row?.key ?? key, row?.label ?? key);
     }
   },
 );

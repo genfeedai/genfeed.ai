@@ -208,7 +208,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "qwen/qwen-image",
+            "model": "google/nano-banana-3",
             "negativePrompt": "cartoon, fantasy architecture, warped lines, altered windows, altered doors, changed floor plan, extreme fisheye, oversaturated, unrealistic materials",
             "strength": 0.32,
             "style": "sale-ready cleanup with subtle realistic furnishing"
@@ -229,7 +229,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "qwen/qwen-image",
+            "model": "google/nano-banana-3",
             "negativePrompt": "cartoon, fantasy architecture, warped lines, altered windows, altered doors, changed floor plan, overdesigned luxury set, surreal decor, unrealistic materials",
             "strength": 0.42,
             "style": "premium staged editorial polish while staying realistic"

@@ -9,6 +9,20 @@ export const SOURCE_CORPUS_CONFIG_LIMITS = {
   limit: { default: 50, max: 100, min: 1 },
 } as const;
 
+/**
+ * Image and video nodes name a model by its full key from the approved model
+ * list (`owner/name`). No list lives here: a model approved through the
+ * provider catalog is usable without a code change, and a retired one stops
+ * the run before any node spends credits.
+ */
+const MODEL_KEY_FIELD: NodeDefinition['configSchema'][string] = {
+  description:
+    'Full model key from the model list, such as owner/name. A key that is retired or unknown stops the run.',
+  label: 'Model',
+  required: true,
+  type: 'string',
+};
+
 export const GENERATION_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
   'ai-avatar-video': {
     category: 'ai',
@@ -182,19 +196,7 @@ export const GENERATION_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
         options: ['1:1', '16:9', '9:16', '4:3', '3:4'],
         type: 'select',
       },
-      model: {
-        default: 'flux-pro',
-        label: 'Model',
-        options: [
-          'flux-pro',
-          'flux-dev',
-          'black-forest-labs/flux-2-pro',
-          'dall-e-3',
-          'stable-diffusion',
-          'qwen/qwen-image',
-        ],
-        type: 'select',
-      },
+      model: MODEL_KEY_FIELD,
       negativePrompt: {
         description: 'Elements to avoid in the generated image',
         label: 'Negative Prompt',
@@ -479,12 +481,7 @@ export const GENERATION_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
         label: 'Duration',
         type: 'number',
       },
-      model: {
-        default: 'kling-v2',
-        label: 'Model',
-        options: ['kling-v2', 'runway-gen3', 'veo-3', 'minimax'],
-        type: 'select',
-      },
+      model: MODEL_KEY_FIELD,
     },
     description: 'Generate video from prompt or image using AI',
     icon: 'Video',

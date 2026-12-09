@@ -1393,7 +1393,7 @@ describe('WorkflowEngineAdapterService', () => {
       // The staging prompt template interpolates the runtime inputs, and the
       // source photo rides the reference-image handle into the same call.
       expect(replicateService.runModel).toHaveBeenCalledWith(
-        'qwen/qwen-image',
+        'google/nano-banana-3',
         expect.objectContaining({
           image: 'https://example.com/source-room.jpg',
           prompt: expect.stringContaining('bedroom'),
@@ -1443,7 +1443,7 @@ describe('WorkflowEngineAdapterService', () => {
           {
             data: {
               config: {
-                model: 'qwen/qwen-image',
+                model: 'google/nano-banana-3',
                 prompt: 'make an image',
               },
               label: 'Image',

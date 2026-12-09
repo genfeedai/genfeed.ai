@@ -230,7 +230,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "black-forest-labs/flux-2-pro",
+            "model": "black-forest-labs/flux-3-image",
             "negativePrompt": "impossible geometry, extra rooms, moved windows, moved doors, fantasy architecture, surreal structure, isometric blueprint overlay, warped perspective",
             "style": "hero wide shot, bright and marketable interior reveal"
           }
@@ -250,7 +250,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "black-forest-labs/flux-2-pro",
+            "model": "black-forest-labs/flux-3-image",
             "negativePrompt": "impossible geometry, extra rooms, moved windows, moved doors, fantasy architecture, surreal structure, warped perspective",
             "style": "alternate angle that still respects the inferred plan layout"
           }
@@ -270,7 +270,7 @@
         "config": {
           "actionId": "imageGen",
           "parameters": {
-            "model": "black-forest-labs/flux-2-pro",
+            "model": "black-forest-labs/flux-3-image",
             "negativePrompt": "impossible geometry, extra rooms, moved windows, moved doors, fantasy architecture, surreal structure, warped perspective",
             "style": "finish and detail angle focused on materials and real-estate polish"
           }

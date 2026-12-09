@@ -22,7 +22,7 @@
           "parameters": {
             "aspectRatio": "9:16",
             "duration": 8,
-            "model": "kling-v2"
+            "model": "kwaivgi/kling-v4-flash"
           }
         },
         "inputVariableKeys": [],
