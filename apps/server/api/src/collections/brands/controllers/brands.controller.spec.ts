@@ -12,6 +12,7 @@ import type {
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { BrandsAgentConfigController } from '@api/collections/brands/controllers/brands-agent-config.controller';
+import { BrandsQueryDto } from '@api/collections/brands/dto/brands-query.dto';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import { BrandSetupService } from '@api/collections/brands/services/brand-setup.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -82,6 +83,7 @@ describe('BrandsController', () => {
   let brandSetupService: vi.Mocked<BrandSetupService>;
   let brandsService: vi.Mocked<BrandsService>;
   let credentialsService: vi.Mocked<CredentialsService>;
+  let linksService: vi.Mocked<LinksService>;
   let _loggerService: vi.Mocked<LoggerService>;
 
   const mockUser = {
@@ -205,7 +207,11 @@ describe('BrandsController', () => {
         },
         {
           provide: LinksService,
-          useValue: { findAll: vi.fn(), findOne: vi.fn() },
+          useValue: {
+            find: vi.fn().mockResolvedValue([]),
+            findAll: vi.fn(),
+            findOne: vi.fn(),
+          },
         },
         {
           provide: OrganizationSettingsService,
@@ -251,6 +257,7 @@ describe('BrandsController', () => {
     brandSetupService = module.get(BrandSetupService);
     brandsService = module.get(BrandsService);
     credentialsService = module.get(CredentialsService);
+    linksService = module.get(LinksService);
     _loggerService = module.get(LoggerService);
 
     vi.spyOn(BrandSerializer, 'serialize').mockImplementation(echoSerialize);
@@ -298,7 +305,7 @@ describe('BrandsController', () => {
       },
     );
     expect(result).toEqual({
-      data: { ...mockBrand, credentials: [], label: 'Moonrise' },
+      data: { ...mockBrand, credentials: [], label: 'Moonrise', links: [] },
     });
   });
 
@@ -326,9 +333,14 @@ describe('BrandsController', () => {
     );
     // `decorateForResponse` resolves the declared `credentials` relation on every
     // single-brand response, patches included — empty here because this brand has
-    // no connected accounts.
+    // no connected accounts. `links` is resolved the same way.
     expect(result).toEqual({
-      data: { ...mockBrand, credentials: [], label: 'Renamed Brand' },
+      data: {
+        ...mockBrand,
+        credentials: [],
+        label: 'Renamed Brand',
+        links: [],
+      },
     });
   });
 
@@ -746,6 +758,59 @@ describe('BrandsController', () => {
       expect(result.orderBy).toEqual(orderBy);
     });
 
+    it('matches a member search on the brand name or slug inside the session org', () => {
+      const result = controller.buildFindAllQuery(mockUser, {
+        isDeleted: false,
+        search: '  acme ',
+      } as BrandsQueryDto);
+
+      expect(result.where).toEqual({
+        AND: [
+          {
+            OR: [
+              { label: { contains: 'acme', mode: 'insensitive' } },
+              { slug: { contains: 'acme', mode: 'insensitive' } },
+            ],
+          },
+        ],
+        isDeleted: false,
+        organizationId: (mockUser as AuthenticatedUser).organizationId,
+      });
+    });
+
+    it('keeps the organization filter when a superadmin searches', () => {
+      const organizationId = 'borg00000000000000000001';
+      const superAdmin = { ...mockUser, isSuperAdmin: true } as unknown as User;
+
+      const result = controller.buildFindAllQuery(superAdmin, {
+        isDeleted: false,
+        organizationId,
+        search: '50%_off',
+      } as BrandsQueryDto);
+
+      expect(result.where).toEqual({
+        AND: [
+          {
+            OR: [
+              { label: { contains: '50\\%\\_off', mode: 'insensitive' } },
+              { slug: { contains: '50\\%\\_off', mode: 'insensitive' } },
+            ],
+          },
+        ],
+        isDeleted: false,
+        organizationId,
+      });
+    });
+
+    it('adds no search constraint for a blank term', () => {
+      const result = controller.buildFindAllQuery(mockUser, {
+        isDeleted: false,
+        search: '   ',
+      } as BrandsQueryDto);
+
+      expect(result.where).not.toHaveProperty('AND');
+    });
+
     it('falls back to the session organization when no filter is passed', () => {
       const result = controller.buildFindAllQuery(mockUser, {
         isDeleted: false,
@@ -830,6 +895,33 @@ describe('BrandsController', () => {
       ]);
     });
 
+    it('attaches the brand links the serializer declares', async () => {
+      linksService.find.mockResolvedValue([
+        {
+          brandId: mockBrand.id,
+          category: 'WEBSITE',
+          id: 'cmlink0000000000000000001',
+          label: 'Site',
+          url: 'https://example.com',
+        },
+      ] as never);
+
+      const decorated = await controller.decorateForResponse(
+        { ...mockBrand } as never,
+        mockUser,
+      );
+
+      // The Links page reads `brand.links`; without this a created link
+      // returned 201 but the page kept showing its empty state.
+      expect(linksService.find).toHaveBeenCalledWith({
+        brandId: mockBrand.id,
+        isDeleted: false,
+      });
+      expect(decorated.links).toEqual([
+        expect.objectContaining({ id: 'cmlink0000000000000000001' }),
+      ]);
+    });
+
     it('normalizes the Prisma credential platform to the domain vocabulary', async () => {
       credentialsService.find.mockResolvedValue([
         { id: 'credential-1', platform: 'GOOGLE_ADS' },
@@ -878,6 +970,7 @@ describe('BrandsController', () => {
 
       expect(brandsService.attachBrandKitAssetRelations).not.toHaveBeenCalled();
       expect(credentialsService.find).not.toHaveBeenCalled();
+      expect(linksService.find).not.toHaveBeenCalled();
       expect(decorated).toBe(row);
       expect(decorated.credentials).toBeUndefined();
     });
@@ -956,6 +1049,11 @@ describe('BrandsController', () => {
           order.push('credentials');
           return [];
         });
+        linksService.find.mockImplementation(async () => {
+          expect(getTenantContext()).toEqual({ organizationId });
+          order.push('links');
+          return [];
+        });
         const outerOrg = testId('org', 3);
         const decorated = await runWithTenantContext(
           { organizationId: outerOrg },
@@ -965,12 +1063,18 @@ describe('BrandsController', () => {
             return result;
           },
         );
-        expect(order).toEqual(['assets-start', 'assets-end', 'credentials']);
+        expect(order).toEqual([
+          'assets-start',
+          'assets-end',
+          'credentials',
+          'links',
+        ]);
         expect(decorated).toMatchObject({
           id: row.id,
           organizationId,
           label: 'hydrated',
           credentials: [],
+          links: [],
         });
         expect(row).not.toHaveProperty('credentials');
         expect(mockUser).toEqual(identityBefore);

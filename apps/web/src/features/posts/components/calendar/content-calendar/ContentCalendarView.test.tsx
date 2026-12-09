@@ -306,7 +306,11 @@ describe('ContentCalendarView', () => {
   it('marks only eligible events as draggable', async () => {
     render(
       <ContentCalendarView
-        items={[makeItem(), makeItem({ id: 'item-2', isDisabled: true })]}
+        items={[
+          makeItem(),
+          makeItem({ id: 'item-2', isDisabled: true }),
+          makeItem({ id: 'item-3', isLocked: true }),
+        ]}
         onEventClick={vi.fn()}
         onDatesChange={vi.fn()}
         getEventColor={() => '#8b5cf6'}
@@ -325,6 +329,11 @@ describe('ContentCalendarView', () => {
     expect(options.editable).toBe(true);
     expect(events[0]?.editable).toBe(true);
     expect(events[1]?.editable).toBe(false);
+    // A locked event cannot be dragged, but it is not disabled: it still
+    // previews, opens and takes a click.
+    expect(events[2]?.editable).toBe(false);
+    expect(events[2]?.extendedProps?.isDisabled).toBeUndefined();
+    expect(events[2]?.className).not.toContain('event-disabled');
   });
 
   describe('past moments', () => {

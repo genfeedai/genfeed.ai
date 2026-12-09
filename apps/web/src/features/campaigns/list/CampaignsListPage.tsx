@@ -14,6 +14,7 @@ import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-c
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableColumn, TableRowLink } from '@props/ui/display/table.props';
 import type { Campaign } from '@services/content/campaigns.service';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
 import TableRowSummary from '@ui/display/table/TableRowSummary';
@@ -60,13 +61,20 @@ export default function CampaignsListPage({
   const { sort, sortKey, sortDirection, onSortChange } = useTableSort({
     allowedKeys: CAMPAIGN_SORT_KEYS,
   });
-  const { campaigns, isLoading, isError, refetch, total, totalPages } =
-    useCampaigns({
-      page,
-      search,
-      sort,
-      status,
-    });
+  const {
+    campaigns,
+    isFetching,
+    isLoading,
+    isError,
+    refetch,
+    total,
+    totalPages,
+  } = useCampaigns({
+    page,
+    search,
+    sort,
+    status,
+  });
   const brandLabels = useMemo(() => {
     return new Map(brands.map((brand) => [brand.id, brand.label]));
   }, [brands]);
@@ -197,6 +205,12 @@ export default function CampaignsListPage({
     <Container
       icon={Flag}
       label={translate('title')}
+      refresh={
+        <ButtonRefresh
+          isRefreshing={isFetching}
+          onClick={() => void refetch()}
+        />
+      }
       leading={
         <SearchField
           ariaLabel={translate('search')}

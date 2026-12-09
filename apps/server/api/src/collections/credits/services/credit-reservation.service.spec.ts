@@ -1,6 +1,7 @@
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
+import { GenerationPausedAfterFailuresException } from '@api/collections/credits/services/generation-failure-cap.util';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import { runWithStrategyBudgetAttribution } from '@api/collections/credits/services/strategy-budget-attribution.context';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
@@ -27,6 +28,7 @@ describe('CreditReservationService', () => {
     contentRun: { findFirst: vi.fn() },
     organization: { findMany: vi.fn() },
     creditReservation: {
+      count: vi.fn().mockResolvedValue(0),
       create: vi.fn(),
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -80,6 +82,7 @@ describe('CreditReservationService', () => {
       .mockReset()
       .mockResolvedValue([{ id: 'org_1' }, { id: 'org_2' }]);
     prisma.contentRun.findFirst.mockReset().mockResolvedValue(null);
+    prisma.creditReservation.count.mockReset().mockResolvedValue(0);
     prisma.creditReservation.create.mockReset();
     prisma.creditReservation.findFirst.mockReset();
     prisma.creditReservation.findMany.mockReset();
@@ -112,6 +115,59 @@ describe('CreditReservationService', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  describe('refunded failure cap', () => {
+    const hold = (workloadType: string) => ({
+      actorUserId: 'user_1',
+      amount: 20,
+      billingAccountId: 'ba_1',
+      idempotencyKey: `cap-${workloadType}`,
+      organizationId: 'org_1',
+      workloadType,
+    });
+
+    it('refuses a new generation hold while the organization is at the cap and moves no wallet', async () => {
+      prisma.creditReservation.findFirst.mockResolvedValue(null);
+      prisma.creditReservation.count.mockResolvedValue(200);
+
+      await expect(service.reserve(hold('media-generation'))).rejects.toThrow(
+        GenerationPausedAfterFailuresException,
+      );
+      expect(prisma.creditReservation.count).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ organizationId: 'org_1' }),
+        }),
+      );
+      expect(creditBalanceService.applyDelta).not.toHaveBeenCalled();
+      expect(prisma.creditReservation.create).not.toHaveBeenCalled();
+    });
+
+    it('lets a generation hold through below the cap', async () => {
+      prisma.creditReservation.findFirst.mockResolvedValue(null);
+      prisma.creditReservation.count.mockResolvedValue(199);
+      prisma.creditReservation.create.mockRejectedValue(
+        new Error('past-the-cap'),
+      );
+
+      await expect(service.reserve(hold('media-generation'))).rejects.toThrow(
+        'past-the-cap',
+      );
+    });
+
+    it('does not count failures for a workload that is not a paid generation', async () => {
+      prisma.creditReservation.findFirst.mockResolvedValue(null);
+      prisma.creditReservation.count.mockResolvedValue(500);
+      prisma.creditReservation.create.mockRejectedValue(
+        new Error('past-the-cap'),
+      );
+
+      await expect(service.reserve(hold('text-generation'))).rejects.toThrow(
+        'past-the-cap',
+      );
+
+      expect(prisma.creditReservation.count).not.toHaveBeenCalled();
+    });
   });
 
   it('runs internal budget admission in the hold transaction and leaves no wallet hold after rejection', async () => {

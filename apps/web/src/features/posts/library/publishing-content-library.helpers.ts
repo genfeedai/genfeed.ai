@@ -17,21 +17,16 @@ import type { Article } from '@models/content/article.model';
 import type { Newsletter } from '@models/content/newsletter.model';
 import type {
   PublishingContentAccount,
-  PublishingContentBoardColumn,
   PublishingContentFormat,
   PublishingContentMedia,
 } from '@/features/posts/props/publishing-content-entry.props';
 
 const SEPARATORS_PATTERN = /[_-]/g;
 
-export const PUBLISHING_CONTENT_TYPES = [
-  'post',
-  'article',
-  'newsletter',
-] as const;
+const PUBLISHING_CONTENT_TYPES = ['post', 'article', 'newsletter'] as const;
 
 type PublishingContentType = (typeof PUBLISHING_CONTENT_TYPES)[number];
-export type PublishingContentTypeFilter = PublishingContentType | 'all';
+type PublishingContentTypeFilter = PublishingContentType | 'all';
 
 export interface PublishingContentLibraryItem {
   accounts?: PublishingContentAccount[];
@@ -57,7 +52,8 @@ export interface PublishingContentLibraryFilters {
   channel: string;
   search: string;
   status: string | string[];
-  type: PublishingContentTypeFilter;
+  /** The calendar narrows by it from the URL; the Posts list has no Type filter. */
+  type?: PublishingContentTypeFilter;
 }
 
 export function publishingContentTitle(value?: string): string {
@@ -465,7 +461,7 @@ export function filterPublishingContentLibraryItems(
   const normalizedSearch = filters.search.trim().toLowerCase();
 
   return items.filter((item) => {
-    if (filters.type !== 'all' && item.type !== filters.type) {
+    if (filters.type && filters.type !== 'all' && item.type !== filters.type) {
       return false;
     }
 
@@ -509,49 +505,52 @@ export function parsePublishingContentType(
     : 'all';
 }
 
-/** Board columns that always show, so an empty one still reads as a lane. */
-const BOARD_LANES = ['draft', 'scheduled', 'publishing', 'published', 'failed'];
-/** Where every known status sits, left to right, from first draft to outcome. */
-const BOARD_ORDER = [
-  'draft',
-  'pending',
-  'review',
-  'paused',
-  'scheduled',
-  'processing',
-  'publishing',
-  'published',
-  'partially-published',
-  'private',
-  'unlisted',
-  'failed',
-  'cancelled',
-];
+/**
+ * How the Posts list is ordered. Without a column header to sort by, order is
+ * a choice in the Filters menu; it covers the whole list, not one page.
+ */
+export const PUBLISHING_CONTENT_SORTS = [
+  'newest',
+  'oldest',
+  'scheduled-latest',
+  'scheduled-earliest',
+] as const;
+export type PublishingContentSort = (typeof PUBLISHING_CONTENT_SORTS)[number];
+export const DEFAULT_PUBLISHING_CONTENT_SORT: PublishingContentSort = 'newest';
 
-function boardRank(status: string): number {
-  const index = BOARD_ORDER.indexOf(status.replace(SEPARATORS_PATTERN, '-'));
-  return index === -1 ? BOARD_ORDER.length : index;
+export function parsePublishingContentSort(
+  value: string | null,
+): PublishingContentSort {
+  return (
+    PUBLISHING_CONTENT_SORTS.find((sort) => sort === value) ??
+    DEFAULT_PUBLISHING_CONTENT_SORT
+  );
 }
 
-/**
- * The Posts board's columns, in lifecycle order. The five main lanes always
- * show; any other status gets a column only when a post has it. With a status
- * filter on, only the statuses that still have posts show.
- */
-export function createPublishingBoardColumns(
-  items: PublishingContentLibraryItem[],
-  isStatusFiltered: boolean,
-): PublishingContentBoardColumn[] {
-  const present = new Set(items.map((item) => item.status));
-  const statuses = isStatusFiltered
-    ? [...present]
-    : [...new Set([...BOARD_LANES, ...present])];
+/** When a post goes out or went out; a post with no date sorts last. */
+function postTime(item: PublishingContentLibraryItem): number | null {
+  const time = Date.parse(item.scheduledAt ?? item.publishedAt ?? '');
+  return Number.isNaN(time) ? null : time;
+}
 
-  return statuses
-    .sort((left, right) => boardRank(left) - boardRank(right))
-    .map((status) => ({
-      items: items.filter((item) => item.status === status),
-      label: formatPublishingContentStatus(status),
-      status,
-    }));
+export function sortPublishingContentLibraryItems(
+  items: PublishingContentLibraryItem[],
+  sort: PublishingContentSort,
+): PublishingContentLibraryItem[] {
+  if (sort === 'newest') {
+    return [...items].sort(newestFirst);
+  }
+  if (sort === 'oldest') {
+    return [...items].sort((left, right) => -newestFirst(left, right));
+  }
+
+  const direction = sort === 'scheduled-latest' ? -1 : 1;
+  return [...items].sort((left, right) => {
+    const leftTime = postTime(left);
+    const rightTime = postTime(right);
+    if (leftTime === null || rightTime === null) {
+      return leftTime === rightTime ? 0 : leftTime === null ? 1 : -1;
+    }
+    return (leftTime - rightTime) * direction;
+  });
 }

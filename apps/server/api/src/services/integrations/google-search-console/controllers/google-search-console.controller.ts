@@ -103,7 +103,7 @@ export class GoogleSearchConsoleController {
   async verify(
     @Req() request: Request,
     @CurrentUser() user: User,
-    @Body() body: Partial<CreateCredentialVerifyDto>,
+    @Body() body: CreateCredentialVerifyDto,
   ) {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${caller} started`);

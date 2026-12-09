@@ -8,155 +8,6 @@ import type { ReviewedRateSheetEntry } from './reviewed-rate-sheet.types';
  */
 export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
   {
-    provider: 'kie',
-    endpoint: 'kling-3.0/video',
-    sourceUrl: 'https://kie.ai/kling-3-0',
-    verifiedAt: '2026-10-23',
-    rates: [
-      {
-        component: 'video',
-        unit: 'second',
-        unitPriceUsd: 0.07,
-        when: { mode: 'std', sound: false },
-        isPerOutput: true,
-      },
-      {
-        component: 'video',
-        unit: 'second',
-        unitPriceUsd: 0.1,
-        when: { mode: 'std', sound: true },
-        isPerOutput: true,
-      },
-      {
-        component: 'video',
-        unit: 'second',
-        unitPriceUsd: 0.09,
-        when: { mode: 'pro', sound: false },
-        isPerOutput: true,
-      },
-      {
-        component: 'video',
-        unit: 'second',
-        unitPriceUsd: 0.135,
-        when: { mode: 'pro', sound: true },
-        isPerOutput: true,
-      },
-    ],
-  },
-  {
-    // kie model page (read 2026-11-23): "MiniMax H3 API is billed per second:
-    // 8 credits ($0.04) per second at 768P and 13 credits ($0.065) per second
-    // at 2K", 50% of the official price. Reference videos and images past the
-    // fifth are billed extra, so the offer adapter refuses reference input.
-    provider: 'kie',
-    endpoint: 'minimax-h3/text-to-video',
-    sourceUrl: 'https://kie.ai/minimax-h3',
-    verifiedAt: '2026-11-23',
-    rates: [
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.04,
-        when: { resolution: '768P' },
-        isPerOutput: true,
-      },
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.065,
-        when: { resolution: '2K' },
-        isPerOutput: true,
-      },
-    ],
-  },
-  {
-    // kie model page (read 2026-11-23): "MiniMax H3 API is billed per second:
-    // 8 credits ($0.04) per second at 768P and 13 credits ($0.065) per second
-    // at 2K", 50% of the official price. Reference videos and images past the
-    // fifth are billed extra, so the offer adapter refuses reference input.
-    provider: 'kie',
-    endpoint: 'minimax-h3/image-to-video',
-    sourceUrl: 'https://kie.ai/minimax-h3',
-    verifiedAt: '2026-11-23',
-    rates: [
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.04,
-        when: { resolution: '768P' },
-        isPerOutput: true,
-      },
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.065,
-        when: { resolution: '2K' },
-        isPerOutput: true,
-      },
-    ],
-  },
-  {
-    // kie model page (read 2026-11-23): "Wan3.0 Video is billed per second: 8
-    // credits per second at 480P ($0.04), 16 at 720P ($0.08) and 32 at 1080P
-    // ($0.16)", 20% under Alibaba Cloud's $0.05 / $0.10 / $0.20; read again
-    // 2026-11-24, unchanged. That is now 14% over Replicate's $0.035 / $0.07 /
-    // $0.14, so this offer never wins a quote. Reference videos are billed
-    // extra, so the offer adapter never sends reference media.
-    provider: 'kie',
-    endpoint: 'wan/3-0-video',
-    sourceUrl: 'https://kie.ai/wan3.0-video',
-    verifiedAt: '2026-11-24',
-    rates: [
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.04,
-        when: { resolution: '480P' },
-        isPerOutput: true,
-      },
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.08,
-        when: { resolution: '720P' },
-        isPerOutput: true,
-      },
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.16,
-        when: { resolution: '1080P' },
-        isPerOutput: true,
-      },
-    ],
-  },
-  {
-    // kie model page (read 2026-11-23): "Seedance 2.0 Fast costs 11.7 credits
-    // ($0.059) per second at 480p and 24.8 credits ($0.124) at 720p" without
-    // video input; kie marks Seedance 2.0 prices as beta. Reference video is
-    // billed on input plus output seconds, so the offer adapter refuses it.
-    provider: 'kie',
-    endpoint: 'bytedance/seedance-2-fast',
-    sourceUrl: 'https://kie.ai/seedance-2-0',
-    verifiedAt: '2026-11-23',
-    rates: [
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.059,
-        when: { resolution: '480p' },
-        isPerOutput: true,
-      },
-      {
-        component: 'output',
-        unit: 'second',
-        unitPriceUsd: 0.124,
-        when: { resolution: '720p' },
-        isPerOutput: true,
-      },
-    ],
-  },
-  {
     // fliq model page (read 2026-12-07), per second without video input, at
     // the pay-as-you-go list price (plans are 10% and 20% off). fliq says its
     // per-second prices are estimates because billing follows the tokens the
@@ -1239,6 +1090,46 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
     sourceUrl: 'https://replicate.com/google/nano-banana-2.1',
     verifiedAt: '2026-10-06T18:40:00.000Z',
+  },
+  {
+    endpoint: 'google/nano-banana-3',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.0336,
+        when: {
+          resolution: '1K',
+        },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.0504,
+        when: {
+          resolution: '2K',
+        },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.1134,
+        when: {
+          resolution: '4K',
+        },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.3402,
+        when: {
+          resolution: '8K',
+        },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/google/nano-banana-3',
+    verifiedAt: '2026-12-08T22:40:00.000Z',
   },
   {
     endpoint: 'google/nano-banana-2-lite',

@@ -193,7 +193,11 @@ const config = createAppNextConfig({
             process.env.NEXT_PUBLIC_API_ENDPOINT,
             process.env.NEXT_PUBLIC_MCP_ENDPOINT,
             process.env.NEXT_PUBLIC_POSTHOG_HOST,
+            // A self-hosted install talks to its own socket and files hosts.
+            process.env.NEXT_PUBLIC_WS_ENDPOINT,
+            process.env.NEXT_PUBLIC_CDN_URL,
           ],
+          mediaOrigins: [process.env.NEXT_PUBLIC_CDN_URL],
           isProduction: process.env.NODE_ENV === 'production',
         }),
       ],

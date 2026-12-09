@@ -629,10 +629,24 @@ test.describe('Settings Connections & Sub-Pages', () => {
           .getByRole('table', { name: 'Posting sets' })
           .or(settingsPage.canvas.getByText('No posting sets yet')),
       ).toBeVisible();
+      // Search and refresh sit in the page header bar, like the other list
+      // pages, so they are looked up on the whole page.
+      await expect(
+        authenticatedPage.getByRole('textbox', { name: 'Search sets' }),
+      ).toBeVisible();
+      await expect(
+        authenticatedPage.getByRole('button', { name: 'Refresh' }),
+      ).toBeVisible();
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.RSS_SOURCES));
       await expect(
-        settingsPage.canvas.getByRole('button', { name: 'Add Source' }).first(),
+        authenticatedPage.getByRole('button', { name: 'Add Source' }).first(),
+      ).toBeVisible();
+      await expect(
+        authenticatedPage.getByRole('textbox', { name: 'Search sources' }),
+      ).toBeVisible();
+      await expect(
+        authenticatedPage.getByRole('button', { name: 'Refresh' }),
       ).toBeVisible();
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.READINESS));

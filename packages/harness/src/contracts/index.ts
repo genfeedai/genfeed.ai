@@ -1,3 +1,22 @@
+export type {
+  CompiledModelWirePrompt,
+  CompiledVoiceSettings,
+  HumanPromptSection,
+  HumanPromptSectionDiff,
+  HumanStructuredPromptView,
+  MergedCanonicalPrompt,
+  ModelWirePromptOptions,
+  OmittedWireSlot,
+} from '../canonical-structured-prompt';
+export {
+  diffHumanStructuredPrompts,
+  humanizePromptToken,
+  mergeCanonicalStructuredPrompts,
+  normalizeCanonicalStructuredPrompt,
+  renderHumanStructuredPrompt,
+  renderModelWirePrompt,
+  toLegacyStructuredPromptSlots,
+} from '../canonical-structured-prompt';
 export {
   buildMediaPromptFromHarness,
   isVisualContentKind,

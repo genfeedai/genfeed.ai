@@ -7,7 +7,13 @@ import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import { ElementScene } from '@models/elements/scene.model';
 import type { QueryClient } from '@tanstack/react-query';
 
-import { act, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ScenesList from './scenes-list';
 import '@testing-library/jest-dom/vitest';
@@ -83,6 +89,16 @@ describe('ScenesList', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText('No scenes found')).toBeInTheDocument();
   });
+  it('reloads the scenes from the Refresh button', async () => {
+    renderScenes();
+    expect(await screen.findByText('No scenes found')).toBeInTheDocument();
+    findAllPageMock.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => expect(findAllPageMock).toHaveBeenCalledTimes(1));
+  });
+
   it('renders the totals from the same response as its scenes', async () => {
     findAllPageMock.mockResolvedValue(
       paginatedResponse([], { totalDocs: 61, totalPages: 5 }),

@@ -61,5 +61,15 @@
   "noUsage": "No recorded usage in this period.",
   "recordedGenerations": "Recorded generations",
   "vendorCost": "Vendor cost",
-  "pricingReview": "Pricing review"
+  "pricingReview": "Pricing review",
+  "viewPublicPage": "View public page",
+  "priceHistoryTitle": "Price variation & promotions",
+  "priceHistoryHint": "Observed provider rates and detected promotions from scheduled contract syncs.",
+  "priceHistoryDate": "Date",
+  "priceHistoryEvent": "Event",
+  "priceHistoryRange": "Observed rate",
+  "priceHistoryStatus": "Status",
+  "priceHistoryPromo": "Promo",
+  "priceHistoryVerified": "Verified",
+  "priceHistoryEmpty": "No price observations recorded in this period."
 }

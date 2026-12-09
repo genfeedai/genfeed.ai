@@ -1,4 +1,3 @@
-import { selectView, viewMenuTrigger } from '@app-tests/view-menu.helpers';
 import '@testing-library/jest-dom/vitest';
 import {
   ArticleCategory,
@@ -25,6 +24,10 @@ const mocks = vi.hoisted(() => ({
   updateTarget: vi.fn(),
   retry: vi.fn(),
   reopen: vi.fn(),
+  cancel: vi.fn(),
+  publishNow: vi.fn(),
+  confirmPostRemoval: vi.fn(),
+  openConfirm: vi.fn(),
   refetch: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -34,7 +37,6 @@ const mocks = vi.hoisted(() => ({
   setOverflowNode: vi.fn(),
   setIsRefreshing: vi.fn(),
   setRefresh: vi.fn(),
-  setViewToggleNode: vi.fn(),
 }));
 
 const collections = {
@@ -92,7 +94,6 @@ vi.mock('@contexts/posts/posts-layout-context', () => ({
     setOverflowNode: mocks.setOverflowNode,
     setIsRefreshing: mocks.setIsRefreshing,
     setRefresh: mocks.setRefresh,
-    setViewToggleNode: mocks.setViewToggleNode,
   }),
 }));
 
@@ -101,8 +102,25 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
     updateTarget: mocks.updateTarget,
     retry: mocks.retry,
     reopen: mocks.reopen,
+    cancel: mocks.cancel,
+    publishNow: mocks.publishNow,
   }),
 }));
+
+vi.mock(
+  '@/features/posts/hooks/use-confirm-post-removal/use-confirm-post-removal',
+  () => ({ useConfirmPostRemoval: () => mocks.confirmPostRemoval }),
+);
+
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({
+    useConfirmModal: () => ({
+      closeConfirm: vi.fn(),
+      openConfirm: mocks.openConfirm,
+    }),
+  }),
+);
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -281,13 +299,17 @@ describe('PublishingContentLibrary', () => {
     );
   });
 
-  it('ends the table on Status and leaves Content unsortable', () => {
+  it('hides the column header, keeps it for screen readers, and offers no header sort', () => {
     render(<PublishingContentLibrary />);
 
+    // Content and status read for themselves; order is a Filters choice.
     const headers = screen
       .getAllByRole('columnheader')
       .map((header) => header.textContent);
     expect(headers.slice(0, 2)).toEqual(['Content', 'Status']);
+    expect(screen.getAllByRole('columnheader')[0].closest('thead')).toHaveClass(
+      'sr-only',
+    );
     expect(
       screen.queryByRole('columnheader', { name: 'Date' }),
     ).not.toBeInTheDocument();
@@ -296,6 +318,9 @@ describe('PublishingContentLibrary', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Content' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Status' }),
     ).not.toBeInTheDocument();
   });
 
@@ -395,8 +420,8 @@ describe('PublishingContentLibrary', () => {
     expect(url.searchParams.has('page')).toBe(false);
   });
 
-  it('combines multiple statuses with the content type', () => {
-    mocks.search = 'status=published&status=draft&type=article';
+  it('combines multiple statuses with the channel', () => {
+    mocks.search = 'status=published&status=draft&platform=web';
     render(<PublishingContentLibrary />);
     expect(
       screen.getByRole('link', { name: 'Open Launch guide' }),
@@ -573,64 +598,8 @@ describe('PublishingContentLibrary', () => {
     );
   });
 
-  it('shows every board lane, with the post as a card under its status', () => {
-    mocks.search = 'view=board';
-    render(<PublishingContentLibrary />);
-
-    const board = screen.getByRole('region', { name: 'label' });
-    expect(
-      within(board)
-        .getAllByRole('heading', { level: 2 })
-        .map((heading) => heading.textContent),
-    ).toEqual([
-      'Draft0',
-      'Scheduled1',
-      'Publishing0',
-      'Published1',
-      'Failed0',
-      'Ready For Review1',
-    ]);
-    expect(
-      within(screen.getByRole('region', { name: 'Scheduled' })).getByRole(
-        'link',
-        { name: 'Social launch copy' },
-      ),
-    ).toHaveAttribute('href', '/acme/main/publishing/posts/post-1');
-    expect(
-      within(screen.getByRole('region', { name: 'Publishing' })).getByText(
-        'empty',
-      ),
-    ).toBeVisible();
-  });
-
-  it('offers only the Posts display modes, never the sidebar pages', async () => {
-    render(<PublishingContentLibrary />);
-
-    const [toggle] = mocks.setViewToggleNode.mock.calls.at(-1) ?? [];
-    render(toggle);
-    await userEvent.setup().click(viewMenuTrigger('list'));
-
-    expect(
-      (await screen.findAllByRole('menuitemradio')).map(
-        (item) => item.textContent,
-      ),
-    ).toEqual(['list', 'board', 'grid']);
-  });
-
-  it('keeps board and grid as display modes of the Posts route', async () => {
-    render(<PublishingContentLibrary />);
-
-    const [toggle] = mocks.setViewToggleNode.mock.calls.at(-1) ?? [];
-    render(toggle);
-    await selectView(userEvent.setup(), 'board');
-
-    expect(mocks.replace.mock.calls.at(-1)?.[0]).toBe(
-      '/acme/main/publishing/posts?view=board',
-    );
-  });
-
   it('shows the combination empty state when URL filters match no rows', () => {
-    mocks.search = 'type=newsletter&platform=email&status=published';
+    mocks.search = 'platform=email&status=published';
 
     render(<PublishingContentLibrary />);
 
@@ -652,5 +621,176 @@ describe('PublishingContentLibrary', () => {
     expect(
       screen.getByText('Posts you create, schedule and publish appear here.'),
     ).toBeVisible();
+  });
+
+  it('offers no Type filter and no view switch: the list is the one layout', async () => {
+    render(<PublishingContentLibrary />);
+
+    const search = mocks.setLeadingNode.mock.calls
+      .map(([node]) => node)
+      .findLast(Boolean);
+    render(search);
+    await userEvent.click(screen.getByRole('button', { name: 'menu' }));
+
+    expect(
+      await screen.findByRole('menuitem', { name: /channelAria/ }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('menuitem', { name: /typeAria/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /list|board|grid/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  describe('row actions', () => {
+    const draftPost = {
+      ...collections.posts[0],
+      description: 'Draft post',
+      id: 'draft-post',
+      status: PostStatus.DRAFT,
+    };
+    const livePost = {
+      ...collections.posts[0],
+      description: 'Live post',
+      id: 'live-post',
+      publishedAt: '2026-08-09T12:00:00.000Z',
+      status: PostStatus.PUBLIC,
+    };
+
+    it('deletes a draft straight from its row, through the one delete flow', async () => {
+      mocks.queryData = {
+        articles: [],
+        newsletters: [],
+        posts: [draftPost],
+      };
+      render(<PublishingContentLibrary />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'delete' }));
+
+      expect(mocks.confirmPostRemoval).toHaveBeenCalledTimes(1);
+      const [posts, onRemoved] = mocks.confirmPostRemoval.mock.calls[0];
+      expect(posts.map((post: { id: string }) => post.id)).toEqual([
+        'draft-post',
+      ]);
+      await onRemoved(['draft-post']);
+      expect(mocks.refetch).toHaveBeenCalled();
+    });
+
+    it('keeps delete in the overflow menu for a live post, last and not one tap away', async () => {
+      mocks.queryData = {
+        articles: [],
+        newsletters: [],
+        posts: [livePost],
+      };
+      render(<PublishingContentLibrary />);
+
+      expect(
+        screen.queryByRole('button', { name: 'delete' }),
+      ).not.toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'moreActions' }),
+      );
+      const items = await screen.findAllByRole('menuitem');
+      expect(items.at(-1)).toHaveTextContent('deletePost');
+      await userEvent.click(items.at(-1) as HTMLElement);
+
+      expect(mocks.confirmPostRemoval).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers no delete for an article, which is not a post', () => {
+      mocks.queryData = {
+        ...collections,
+        newsletters: [],
+        posts: [],
+      };
+      render(<PublishingContentLibrary />);
+
+      expect(
+        screen.queryByRole('button', { name: 'delete' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'moreActions' }),
+      ).not.toBeInTheDocument();
+    });
+
+    const scheduledRelease = (platform: Platform) =>
+      ({
+        baseContent: 'Goes out soon',
+        createdAt: '2026-09-28T12:00:00Z',
+        id: 'release-scheduled',
+        scheduledAt: new Date(Date.now() + 86400000).toISOString(),
+        status: 'scheduled',
+        targets: [
+          {
+            executionState: TargetExecutionState.SCHEDULED,
+            id: 'target-scheduled',
+            platform,
+          },
+        ],
+        title: 'Scheduled release',
+      }) as unknown as IReleaseGroup;
+
+    it('cancels a scheduled release from the menu', async () => {
+      mocks.queryData = {
+        articles: [],
+        newsletters: [],
+        posts: [],
+        releases: [scheduledRelease(Platform.TWITTER)],
+      };
+      render(<PublishingContentLibrary />);
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'moreActions' }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'cancelPost' }),
+      );
+
+      await waitFor(() =>
+        expect(mocks.cancel).toHaveBeenCalledWith('release-scheduled'),
+      );
+      expect(mocks.refetch).toHaveBeenCalled();
+    });
+
+    it('asks before publishing a scheduled release now', async () => {
+      mocks.queryData = {
+        articles: [],
+        newsletters: [],
+        posts: [],
+        releases: [scheduledRelease(Platform.TWITTER)],
+      };
+      render(<PublishingContentLibrary />);
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'moreActions' }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'publishNow' }),
+      );
+
+      expect(mocks.publishNow).not.toHaveBeenCalled();
+      expect(mocks.openConfirm).toHaveBeenCalledTimes(1);
+      await mocks.openConfirm.mock.calls[0][0].onConfirm();
+      expect(mocks.publishNow).toHaveBeenCalledWith('release-scheduled');
+    });
+
+    it('leaves Publish Now to the post page for a TikTok release', async () => {
+      mocks.queryData = {
+        articles: [],
+        newsletters: [],
+        posts: [],
+        releases: [scheduledRelease(Platform.TIKTOK)],
+      };
+      render(<PublishingContentLibrary />);
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'moreActions' }),
+      );
+      await screen.findByRole('menuitem', { name: 'cancelPost' });
+      expect(
+        screen.queryByRole('menuitem', { name: 'publishNow' }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

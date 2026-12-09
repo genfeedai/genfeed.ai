@@ -1,19 +1,28 @@
 import type { MediaCreativeDirection } from '@api/services/prompt-enhancement/media-prompt-output.util';
-
-const THREE_D_WORD_PATTERN = /\b3d\b/gi;
+import type { VideoStructuredPrompt } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
+import {
+  humanizePromptToken,
+  normalizeCanonicalStructuredPrompt,
+} from '@genfeedai/harness';
 
 /** The Studio picks that steer a clip, as the request carries them. */
 export interface VideoDirectionInput {
   action?: string;
+  blacklist?: string[];
   camera?: string;
   cameraMovement?: string;
   duration?: number;
+  intent?: string;
   lens?: string;
   lighting?: string;
   mood?: string;
+  pacing?: string;
   scene?: string;
+  sounds?: string[];
+  speech?: string;
   style?: string;
   subject?: string;
+  theme?: string;
 }
 
 /** Brief fields a compiler appends after the objective, already labeled. */
@@ -26,7 +35,9 @@ export interface VideoBriefDirection {
   visualDirection?: string;
 }
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)+$/i;
+export type VideoLockedSlots = Partial<
+  Omit<VideoStructuredPrompt, 'assetType'>
+>;
 
 function clean(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -38,8 +49,7 @@ function clean(value: string | undefined): string | undefined {
  * as stray fragments in a prompt, so a slug becomes plain words.
  */
 export function humanizeStudioToken(value: string): string {
-  const text = SLUG.test(value) ? value.replaceAll('-', ' ') : value;
-  return text.replace(THREE_D_WORD_PATTERN, '3D');
+  return humanizePromptToken(value);
 }
 
 function labeled(label: string, ...values: Array<string | undefined>) {
@@ -57,7 +67,28 @@ function labeled(label: string, ...values: Array<string | undefined>) {
 export function buildVideoDirection(input: VideoDirectionInput): {
   brief: VideoBriefDirection;
   enhancer: MediaCreativeDirection;
+  lockedSlots: VideoLockedSlots;
 } {
+  const normalized = normalizeCanonicalStructuredPrompt({
+    action: input.action,
+    assetType: 'video',
+    avoid: input.blacklist,
+    camera: input.camera,
+    cameraMovement: input.cameraMovement,
+    intent: input.intent,
+    lens: input.lens,
+    lighting: input.lighting,
+    mood: input.mood,
+    pacing: input.pacing,
+    scene: input.scene,
+    sounds: input.sounds,
+    speech: input.speech,
+    style: input.style,
+    subject: input.subject,
+    theme: input.theme,
+  });
+  const { assetType: _assetType, ...lockedSlots } = normalized;
+
   const subject = clean(input.subject);
   const subjectLine = labeled('Subject', input.subject);
   const actionLine = labeled('Action', input.action);
@@ -70,6 +101,8 @@ export function buildVideoDirection(input: VideoDirectionInput): {
   const lighting = labeled('Lighting', input.lighting);
   const style = labeled('Style', input.style);
   const mood = labeled('Mood', input.mood);
+  const theme = labeled('Theme', input.theme);
+  const pacing = labeled('Pacing', input.pacing);
   const visualDirection = [style, mood].filter(Boolean).join('. ') || undefined;
 
   return {
@@ -88,11 +121,14 @@ export function buildVideoDirection(input: VideoDirectionInput): {
         scene,
         composition,
         cameraMovement,
+        pacing,
         lighting,
         style,
         mood,
+        theme,
       ].filter((line): line is string => !!line),
       ...(input.duration ? { durationSeconds: input.duration } : {}),
     },
+    lockedSlots,
   };
 }

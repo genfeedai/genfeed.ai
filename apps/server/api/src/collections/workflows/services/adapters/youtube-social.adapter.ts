@@ -1,3 +1,4 @@
+import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import type {
   CommentChecker,
@@ -23,6 +24,9 @@ export class YoutubeSocialAdapter {
       if (!brandId) {
         throw new Error('brandId is required for YouTube comment replies');
       }
+
+      // A workflow run has no member behind the reply: it waits for approval in the app.
+      assertYoutubeMemberApproval('reply');
 
       this.loggerService.debug(`${this.logContext} replying to comment`, {
         brandId,

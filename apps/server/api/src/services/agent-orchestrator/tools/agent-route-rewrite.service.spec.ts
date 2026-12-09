@@ -382,7 +382,7 @@ describe('AgentRouteRewriteService', () => {
     expect(scoped.data).toEqual({
       href: '/settings/personal',
       ctaHref:
-        '/genfeed-ai/launch-brand/publishing/posts?type=article&search=launch#top',
+        '/genfeed-ai/launch-brand/publishing/posts?platform=web&search=launch#top',
       editorUrl: '/genfeed-ai/launch-brand/publishing/posts',
     });
   });

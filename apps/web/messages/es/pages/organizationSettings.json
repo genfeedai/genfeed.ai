@@ -100,7 +100,8 @@
     "delete": "Eliminar",
     "brands": "Marcas",
     "addBrand": "Añadir marca",
-    "noBrandsYet": "Aún no hay marcas"
+    "noBrandsYet": "Aún no hay marcas",
+    "noMatchingBrands": "Ninguna marca coincide con tu búsqueda."
   },
   "scenes": {
     "label": "Etiqueta",

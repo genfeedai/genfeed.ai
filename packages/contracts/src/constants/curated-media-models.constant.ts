@@ -150,6 +150,22 @@ export const CURATED_MEDIA_MODELS = [
   },
   {
     category: ModelCategory.IMAGE,
+    cost: 12,
+    costTier: CostTier.MEDIUM,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.FAST,
+    description:
+      'Google Nano Banana 3 — precise image editing with transparent backgrounds, hex colour and font control, and up to 14 references at 1K, 2K, 4K, and 8K. The seeded USD is the 1K output price; 2K, 4K, and 8K bill from the reviewed rate sheet.',
+    isDefault: false,
+    isHighlighted: true,
+    key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+    label: 'Nano Banana 3',
+    provider: ModelProvider.REPLICATE,
+    providerConfig: { name: 'nano-banana-3', owner: 'google' },
+    providerCostUsd: 0.0336,
+  },
+  {
+    category: ModelCategory.IMAGE,
     cost: 2,
     costTier: CostTier.LOW,
     qualityTier: QualityTier.BASIC,

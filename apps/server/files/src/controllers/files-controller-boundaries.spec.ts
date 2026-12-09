@@ -3,6 +3,7 @@ import { ControllersModule } from '@files/controllers/controllers.module';
 import { EditorRenderJobsController } from '@files/controllers/editor-render-jobs.controller';
 import { FilesController } from '@files/controllers/files.controller';
 import { FilesAudioOverlayController } from '@files/controllers/files-audio-overlay.controller';
+import { FilesImageProcessController } from '@files/controllers/files-image-process.controller';
 import { FilesMetadataController } from '@files/controllers/files-metadata.controller';
 import { FilesPerceptionController } from '@files/controllers/files-perception.controller';
 import { FilesProcessingController } from '@files/controllers/files-processing.controller';
@@ -20,6 +21,7 @@ const controllers = [
   [EditorRenderJobsController, 'files/job'],
   [FilesAudioOverlayController, 'files'],
   [FilesController, 'files'],
+  [FilesImageProcessController, 'files'],
   [FilesMetadataController, 'files'],
   [FilesPerceptionController, 'files'],
   [FilesProcessingController, 'files'],
@@ -78,6 +80,11 @@ const routes = [
     FilesMetadataController.prototype.getFileMetadata,
     RequestMethod.POST,
     'metadata',
+  ],
+  [
+    FilesImageProcessController.prototype.process,
+    RequestMethod.POST,
+    'images/process',
   ],
   [
     FilesPerceptionController.prototype.fingerprint,
@@ -176,6 +183,7 @@ describe('files controller boundaries', () => {
     ).toEqual([
       EditorRenderJobsController,
       FilesController,
+      FilesImageProcessController,
       FilesMetadataController,
       FilesPerceptionController,
       FilesAudioOverlayController,

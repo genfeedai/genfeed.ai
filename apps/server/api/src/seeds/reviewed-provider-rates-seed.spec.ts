@@ -311,6 +311,32 @@ describe('reviewed provider rates seed', () => {
     ).toHaveProperty('properties.resolution');
   });
 
+  it('promotes Nano Banana 3 from its shipped schema before any provider contract was observed', async () => {
+    const nanoBanana3 = REVIEWED_RATE_SHEET_ENTRIES.find(
+      (entry) => entry.endpoint === 'google/nano-banana-3',
+    );
+    if (!nanoBanana3) throw new Error('missing Nano Banana 3 entry');
+    const prisma = harness(
+      modelRow({
+        endpoint: 'google/nano-banana-3',
+        key: 'google/nano-banana-3',
+        providerInputSchema: null,
+      }),
+      undefined,
+      [],
+    );
+
+    await seedReviewedProviderRates(prisma as never, [nanoBanana3]);
+
+    expect(prisma.modelProviderContract.upsert).toHaveBeenCalledTimes(1);
+    expect(prisma.model.updateMany.mock.calls[0]?.[0].data).toMatchObject({
+      providerSchemaFamily: 'replicate-image-v1',
+    });
+    expect(
+      prisma.model.updateMany.mock.calls[0]?.[0].data.providerInputSchema,
+    ).toHaveProperty('properties.resolution');
+  });
+
   it('promotes MiniMax H3 from its shipped schema although Replicate publishes no OpenAPI', async () => {
     const h3 = REVIEWED_RATE_SHEET_ENTRIES.find(
       (entry) => entry.endpoint === 'minimax/h3',

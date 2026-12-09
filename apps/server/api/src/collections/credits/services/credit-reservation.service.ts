@@ -3,6 +3,7 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import { withEarnedAmount } from '@api/collections/credits/services/credit-earned-amount.util';
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
+import { assertGenerationFailureCapNotReached } from '@api/collections/credits/services/generation-failure-cap.util';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import {
   admitStrategyBudgetReservation,
@@ -97,6 +98,7 @@ export class CreditReservationService {
 
         // Same serializable transaction as the wallet hold. A failed admission commits neither.
         if (admission) await admission(tx);
+        await assertGenerationFailureCapNotReached(tx, input);
         await admitStrategyBudgetReservation(tx, input);
         const metadata = strategyBudgetMetadata(
           input.organizationId,

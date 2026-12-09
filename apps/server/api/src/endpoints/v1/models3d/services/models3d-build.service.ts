@@ -69,7 +69,7 @@ export class Models3dBuildService {
       const tier =
         MODELS3D_BUILD_TIERS[source?.quality ?? MODELS3D_DEFAULT_QUALITY];
       const views = tier.viewIndexes;
-      const allTiles = await cropAngleSheet(sheetBuffer);
+      const allTiles = await cropAngleSheet(sheetBuffer, this.filesClient);
       const tiles = views
         ? views.flatMap((index) =>
             allTiles.filter((tile) => tile.index === index),

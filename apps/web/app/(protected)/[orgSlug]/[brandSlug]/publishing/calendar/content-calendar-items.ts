@@ -89,7 +89,7 @@ export function buildContentCalendarItems({
     )
     .map((release) => ({
       id: release.id,
-      isDisabled: isReleasePublishedLocked(release),
+      isLocked: isReleasePublishedLocked(release),
       itemType: 'release',
       release,
       scheduledDate: releaseScheduledInstant(release),

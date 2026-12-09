@@ -74,7 +74,7 @@ export class PostGroupsController {
   async create(
     @Req() req: Request,
     @CurrentUser() user: User,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - create: PostGroupContractService.parseCreateInput (zod)
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     const metadata = user;
@@ -99,7 +99,7 @@ export class PostGroupsController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async validateBatch(
     @CurrentUser() user: User,
-    @Body() body: { releases?: unknown },
+    @Body() body: { releases?: unknown }, // body-validation-audit: ignore - each release goes through parseCreateInput (zod) in the batch service
   ) {
     this.postGroupBatchService.assertBatchShape(body?.releases);
     await this.postGroupBatchService.assertBrandAccess(
@@ -122,7 +122,7 @@ export class PostGroupsController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async previewBatch(
     @CurrentUser() user: User,
-    @Body() body: { releases?: unknown },
+    @Body() body: { releases?: unknown }, // body-validation-audit: ignore - each release goes through parseCreateInput (zod) in the batch service
   ) {
     this.postGroupBatchService.assertBatchShape(body?.releases);
     await this.postGroupBatchService.assertBrandAccess(
@@ -188,7 +188,7 @@ export class PostGroupsController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async createBatch(
     @CurrentUser() user: User,
-    @Body() body: { idempotencyKey?: unknown; releases?: unknown },
+    @Body() body: { idempotencyKey?: unknown; releases?: unknown }, // body-validation-audit: ignore - each release goes through parseCreateInput (zod) in the batch service
   ) {
     this.postGroupBatchService.assertBatchShape(body?.releases);
     const keyBase =
@@ -238,6 +238,7 @@ export class PostGroupsController {
   @Post('recurrence/preview')
   @RequiredScopes(ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
+  // body-validation-audit: ignore - previewRecurrenceOccurrences parses it with a zod schema
   previewRecurrence(@Body() body: unknown) {
     return this.postGroupRecurrenceService.preview(body);
   }
@@ -267,7 +268,7 @@ export class PostGroupsController {
     @Req() req: Request,
     @CurrentUser() user: User,
     @Param('id') id: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - action is matched against a closed list, and the body goes to parseUpdateInput (zod) or the reopen date check
   ) {
     const metadata = user;
     const organization = metadata.organizationId;
@@ -374,7 +375,7 @@ export class PostGroupsController {
     @CurrentUser() user: User,
     @Param('id') id: string,
     @Param('targetId') targetId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - action is matched against a closed list, and the body goes to parseTargetInput (zod)
   ) {
     const metadata = user;
     const action =
@@ -437,7 +438,7 @@ export class PostGroupsController {
     @Req() req: Request,
     @CurrentUser() user: User,
     @Param('id') id: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parseSeriesUpdate (zod) in the recurrence service
   ) {
     const organization = user.organizationId;
     const data = await this.postGroupRecurrenceService.editFuture(

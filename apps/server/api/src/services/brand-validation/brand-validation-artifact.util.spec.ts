@@ -6,6 +6,7 @@ import {
   decodeBrandTextBytes,
   hashBrandArtifactBytes,
 } from '@api/services/brand-validation/brand-validation-artifact.util';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
@@ -52,7 +53,7 @@ async function expectPngFailure(
 ): Promise<void> {
   let failure: unknown;
   try {
-    await decodeBrandPngBytes(bytes);
+    await decodeBrandPngBytes(bytes, fakeFilesClient);
   } catch (error) {
     failure = error;
   }
@@ -237,7 +238,7 @@ describe('original PNG pixels from the immutable corpus', () => {
   ])('decodes exact fixture-defined bytes for %s', async (file) => {
     const bytes = await fixture(file);
     const before = Buffer.from(bytes);
-    const result = await decodeBrandPngBytes(bytes);
+    const result = await decodeBrandPngBytes(bytes, fakeFilesClient);
     const size = file === 'logo.png' || file === 'product.png' ? 32 : 256;
     expect(result.info.width).toBe(size);
     expect(result.info.height).toBe(size);
@@ -253,9 +254,14 @@ describe('original PNG pixels from the immutable corpus', () => {
     'finds only the specified red-byte mutation in %s',
     async (file, x, y, original, changed) => {
       const approved = (
-        await decodeBrandPngBytes(await fixture('approved.png'))
+        await decodeBrandPngBytes(
+          await fixture('approved.png'),
+          fakeFilesClient,
+        )
       ).data;
-      const negative = (await decodeBrandPngBytes(await fixture(file))).data;
+      const negative = (
+        await decodeBrandPngBytes(await fixture(file), fakeFilesClient)
+      ).data;
       const differences = [];
       for (let index = 0; index < approved.length; index++)
         if (approved[index] !== negative[index]) differences.push(index);
@@ -284,7 +290,7 @@ describe('real library decoding and snapshot purity', () => {
     })
       .png()
       .toBuffer();
-    const result = await decodeBrandPngBytes(bytes);
+    const result = await decodeBrandPngBytes(bytes, fakeFilesClient);
     expect(result.data).toEqual(
       Buffer.from([11, 22, 33, 255, 44, 55, 66, 255]),
     );
@@ -298,7 +304,9 @@ describe('real library decoding and snapshot purity', () => {
     })
       .png()
       .toBuffer();
-    expect((await decodeBrandPngBytes(bytes)).data).toEqual(original);
+    expect((await decodeBrandPngBytes(bytes, fakeFilesClient)).data).toEqual(
+      original,
+    );
   });
   it('captures visible Buffer subview before awaiting without aliasing caller bytes', async () => {
     const original = tinyPng();
@@ -309,7 +317,7 @@ describe('real library decoding and snapshot purity', () => {
     ]);
     const view = backing.subarray(1, backing.length - 1);
     const preserved = Buffer.from(view);
-    const resultPromise = decodeBrandPngBytes(view);
+    const resultPromise = decodeBrandPngBytes(view, fakeFilesClient);
     view.fill(0);
     const result = await resultPromise;
     expect(result.data).toEqual(Buffer.from([11, 22, 33, 255]));
@@ -332,7 +340,7 @@ describe('real library decoding and snapshot purity', () => {
     })
       .png()
       .toBuffer();
-    const result = await decodeBrandPngBytes(bytes);
+    const result = await decodeBrandPngBytes(bytes, fakeFilesClient);
     expect(result.info.width).toBe(1920);
     expect(result.info.height).toBe(1080);
     expect(result.data.length).toBe(1920 * 1080 * 4);
@@ -556,7 +564,7 @@ describe('checked PNG framing and encoding boundaries', () => {
       chunk('IDAT'),
       endChunk(),
     );
-    expect((await decodeBrandPngBytes(bytes)).data).toEqual(
+    expect((await decodeBrandPngBytes(bytes, fakeFilesClient)).data).toEqual(
       Buffer.from([11, 22, 33, 255]),
     );
   });

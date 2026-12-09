@@ -110,6 +110,15 @@ describe('IssuesList view controls', () => {
     );
   });
 
+  it('reloads the list from the Refresh button', async () => {
+    renderIssuesList();
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
+  });
+
   it('shows a table skeleton while loading before the empty card', async () => {
     let resolveList: (value: unknown) => void = () => undefined;
     mocks.list.mockReturnValueOnce(

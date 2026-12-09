@@ -1,6 +1,5 @@
 'use client';
 
-import { ComponentSize } from '@genfeedai/contracts';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import SearchField from '@ui/content/search-field/SearchField';
@@ -11,11 +10,12 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type {
   PublishingContentLibraryItem,
-  PublishingContentTypeFilter,
+  PublishingContentSort,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import {
+  DEFAULT_PUBLISHING_CONTENT_SORT,
   formatPublishingContentStatus,
-  PUBLISHING_CONTENT_TYPES,
+  PUBLISHING_CONTENT_SORTS,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import {
   POSTS_SOURCE_EXTENSION,
@@ -40,15 +40,15 @@ export interface PublishingContentLibraryToolbarProps {
   isAttached?: boolean;
   /** Unfiltered rows; the facets show how many results sit behind each option. */
   items: readonly PublishingContentLibraryItem[];
+  sortValue: PublishingContentSort;
   sourceValue?: PostsSourceFilter;
   statusOptions: FilterOption[];
   statusValue: string[];
-  typeValue: PublishingContentTypeFilter;
   onChannelChange: (value: string) => void;
   onClear: () => void;
+  onSortChange: (value: PublishingContentSort) => void;
   onSourceChange: (value: PostsSourceFilter | undefined) => void;
   onStatusChange: (value: string[]) => void;
-  onTypeChange: (value: PublishingContentTypeFilter) => void;
 }
 
 export interface PublishingContentLibrarySearchProps {
@@ -100,44 +100,28 @@ export default function PublishingContentLibraryToolbar({
   channelValue,
   isAttached,
   items,
+  sortValue,
   sourceValue,
   statusOptions,
   statusValue,
-  typeValue,
   onChannelChange,
   onClear,
+  onSortChange,
   onSourceChange,
   onStatusChange,
-  onTypeChange,
 }: PublishingContentLibraryToolbarProps) {
   const translate = useTranslations('pages.posts.list.toolbar');
   const translateMenu = useTranslations('ui.filtersButton');
   const allLabel = translateMenu('all');
 
-  const typeLabels: Record<(typeof PUBLISHING_CONTENT_TYPES)[number], string> =
-    {
-      article: translate('typeArticle'),
-      newsletter: translate('typeNewsletter'),
-      post: translate('typePost'),
-    };
+  const sortLabels: Record<PublishingContentSort, string> = {
+    newest: translate('sortNewest'),
+    oldest: translate('sortOldest'),
+    'scheduled-earliest': translate('sortScheduledEarliest'),
+    'scheduled-latest': translate('sortScheduledLatest'),
+  };
 
   const facets: FilterMenuFacet[] = [
-    {
-      defaultValue: FACET_ALL,
-      key: 'type',
-      label: translate('typeAria'),
-      onChange: (value) => onTypeChange(value as PublishingContentTypeFilter),
-      options: [
-        { count: items.length, label: allLabel, value: FACET_ALL },
-        ...PUBLISHING_CONTENT_TYPES.map((type) => ({
-          count: items.filter((item) => item.type === type).length,
-          label: typeLabels[type],
-          value: type,
-        })),
-      ],
-      selection: 'single',
-      value: typeValue,
-    },
     {
       defaultValue: FACET_ALL,
       key: 'channel',
@@ -191,6 +175,21 @@ export default function PublishingContentLibraryToolbar({
       })),
       selection: 'multiple',
       values: statusValue,
+    },
+    {
+      // The list has no column header to sort by, so order lives here. It
+      // picks a view rather than narrowing: it never lights the filter badge.
+      defaultValue: DEFAULT_PUBLISHING_CONTENT_SORT,
+      isCounted: false,
+      key: 'sort',
+      label: translate('sortAria'),
+      onChange: (value) => onSortChange(value as PublishingContentSort),
+      options: PUBLISHING_CONTENT_SORTS.map((sort) => ({
+        label: sortLabels[sort],
+        value: sort,
+      })),
+      selection: 'single',
+      value: sortValue,
     },
   ];
 

@@ -1,0 +1,110 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { LocalRunStore } from '../src/local-run-store';
+
+describe('LocalRunStore', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it('persists runs, dedupes outputs, records events, and filters queries', () => {
+    const store = new LocalRunStore(':memory:');
+    try {
+      const started = store.recordRunStart({
+        model: 'claude-sonnet',
+        runtimeKey: 'local/claude-cli',
+        startedAt: '2026-12-08T10:00:00.000Z',
+        threadId: 'thread-1',
+        turnId: 'turn-00000001',
+        workspaceFolder: '/projects/launch',
+      });
+
+      expect(started.status).toBe('running');
+      expect(started.runtimeKey).toBe('local/claude-cli');
+
+      const insertedFirst = store.recordRunOutputs(
+        'turn-00000001',
+        'thread-1',
+        [
+          {
+            assetId: 'asset-1',
+            kind: 'image',
+            title: 'Thumb v1',
+            toolName: 'generate_image',
+            url: 'https://cdn.example.com/thumb-1.png',
+          },
+        ],
+      );
+      expect(insertedFirst).toHaveLength(1);
+
+      const insertedDuplicate = store.recordRunOutputs(
+        'turn-00000001',
+        'thread-1',
+        [
+          {
+            assetId: 'asset-1',
+            kind: 'image',
+            title: 'Thumb v1',
+            toolName: 'generate_image',
+            url: 'https://cdn.example.com/thumb-1.png',
+          },
+        ],
+      );
+      expect(insertedDuplicate).toHaveLength(0);
+
+      const finished = store.recordRunFinish({
+        completedAt: '2026-12-08T10:01:00.000Z',
+        sessionId: 'sess-123',
+        status: 'completed',
+        turnId: 'turn-00000001',
+      });
+      expect(finished?.status).toBe('completed');
+      expect(finished?.sessionId).toBe('sess-123');
+
+      expect(store.listRuns({ threadId: 'thread-1' })).toHaveLength(1);
+      expect(store.listRuns({ status: 'completed' })).toHaveLength(1);
+      expect(store.listRuns({ status: 'running' })).toHaveLength(0);
+      expect(store.listRunOutputs('turn-00000001')).toEqual(insertedFirst);
+
+      const events = store.listRunEvents('turn-00000001');
+      expect(events.map((event) => event.kind)).toEqual([
+        'run.started',
+        'mcp.outputs_intercepted',
+        'run.completed',
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('retires orphaned running turns when reopening a file-backed WAL database', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'genfeed-local-store-'));
+    tempDirs.push(dir);
+    const dbPath = path.join(dir, 'studio.sqlite');
+
+    const firstStore = new LocalRunStore(dbPath);
+    firstStore.recordRunStart({
+      runtimeKey: 'local/codex-cli',
+      threadId: 'thread-crash',
+      turnId: 'turn-orphaned',
+    });
+    firstStore.close();
+
+    const reopened = new LocalRunStore(dbPath);
+    try {
+      expect(reopened.retireOrphanedRuns()).toBe(1);
+      const run = reopened.getRun('turn-orphaned');
+      expect(run?.status).toBe('failed');
+      expect(run?.errorCode).toBe('process-interrupted');
+      expect(run?.completedAt).not.toBeNull();
+    } finally {
+      reopened.close();
+    }
+  });
+});

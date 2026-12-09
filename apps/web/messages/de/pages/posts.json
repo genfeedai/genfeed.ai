@@ -238,13 +238,13 @@
       "searchChannels": "Kanäle suchen",
       "searchPlaceholder": "Beiträge suchen",
       "sortAria": "Sortieren",
+      "sortNewest": "Neueste zuerst",
+      "sortOldest": "Älteste zuerst",
+      "sortScheduledEarliest": "Geplant, früheste zuerst",
+      "sortScheduledLatest": "Geplant, späteste zuerst",
       "sourceAria": "Quelle",
       "sourceExtension": "Importiert",
-      "statusAria": "Status",
-      "typeAria": "Typ",
-      "typeArticle": "Artikel",
-      "typeNewsletter": "Newsletter",
-      "typePost": "Social-Beiträge"
+      "statusAria": "Status"
     },
     "unscheduled": "Nicht geplant",
     "untitled": "Beitrag ohne Titel",
@@ -294,16 +294,18 @@
       "statusFailed": "Der Beitragsstatus konnte nicht aktualisiert werden.",
       "textOnlyMark": "Aa",
       "notScheduled": "Nicht geplant",
-      "board": {
-        "label": "Beitrags-Board",
-        "empty": "Keine {status}-Beiträge",
-        "scrollLeft": "Board nach links scrollen",
-        "scrollRight": "Board nach rechts scrollen"
-      },
       "statusTime": {
         "published": "Veröffentlicht am {date}",
         "scheduled": "Erscheint am {date}"
-      }
+      },
+      "cancelFailed": "Dieser Beitrag konnte nicht storniert werden. Bitte versuche es erneut.",
+      "cancelPost": "Beitrag stornieren",
+      "delete": "Löschen",
+      "deletePost": "Beitrag löschen",
+      "publishNow": "Jetzt veröffentlichen",
+      "publishNowFailed": "Dieser Beitrag konnte nicht veröffentlicht werden. Bitte versuche es erneut.",
+      "publishNowMessage": "„{title}“ jetzt auf allen vorgesehenen Kanälen veröffentlichen?",
+      "publishNowTitle": "Jetzt veröffentlichen"
     },
     "admin": {
       "columnPost": "Beitrag",

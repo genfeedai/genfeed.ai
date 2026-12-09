@@ -7,6 +7,7 @@ import { BrandReadScopes } from '@api/collections/brands/decorators/brand-read-s
 import { BrandRelocationJobsService } from '@api/collections/brands/services/brand-relocation-jobs.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { LinksService } from '@api/collections/links/services/links.service';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
@@ -29,6 +30,7 @@ export class BrandRelocationsController {
     private readonly relocationJobs: BrandRelocationJobsService,
     private readonly brandsService: BrandsService,
     private readonly credentialsService: CredentialsService,
+    private readonly linksService: LinksService,
     private readonly loggerService: LoggerService,
   ) {}
 
@@ -65,6 +67,7 @@ export class BrandRelocationsController {
               brand,
               this.brandsService,
               this.credentialsService,
+              this.linksService,
             ),
           ),
         },

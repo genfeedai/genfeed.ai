@@ -100,7 +100,8 @@
     "delete": "Supprimer",
     "brands": "Marques",
     "addBrand": "Ajouter une marque",
-    "noBrandsYet": "Aucune marque pour l’instant"
+    "noBrandsYet": "Aucune marque pour l’instant",
+    "noMatchingBrands": "Aucune marque ne correspond à votre recherche."
   },
   "scenes": {
     "label": "Nom",

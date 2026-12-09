@@ -89,6 +89,21 @@ describe('syncReleaseAttachmentPosts', () => {
     ]);
   });
 
+  it('queues one comment when the same text is saved on the release and on the target', async () => {
+    const table = createPostTable();
+    const tx = table as unknown as SchedulerTx;
+
+    await syncReleaseAttachmentPosts(tx, {
+      editableStates: EDITABLE_STATES,
+      group: makeGroup({ attachments: [FIRST_COMMENT] }),
+      organizationId: 'org-1',
+      targets: [makeTarget({ targetAttachments: [FIRST_COMMENT] })],
+      userId: 'user-1',
+    });
+
+    expect(childrenOf(table)).toHaveLength(1);
+  });
+
   it('rewrites the comment text and removes a comment that was dropped', async () => {
     const table = createPostTable();
     const tx = table as unknown as SchedulerTx;
@@ -361,6 +376,51 @@ describe('planAttachmentPosts', () => {
         targetAttachments: target,
       }),
     ).toEqual(expected);
+  });
+
+  it('plans the same comment once when it is saved on the release and on the target', () => {
+    expect(
+      planAttachmentPosts({
+        platform: CredentialPlatform.TWITTER,
+        releaseAttachments: [
+          {
+            body: 'Try it now: genfeed.ai',
+            kind: ReleaseAttachmentKind.COMMENT,
+            platform: CredentialPlatform.TWITTER,
+          },
+        ],
+        targetAttachments: [
+          {
+            body: 'Try it now: genfeed.ai ',
+            kind: ReleaseAttachmentKind.COMMENT,
+          },
+        ],
+      }),
+    ).toEqual([{ body: 'Try it now: genfeed.ai', kind: 'comment', order: 0 }]);
+  });
+
+  it('keeps a target comment whose text differs from the release one', () => {
+    expect(
+      planAttachmentPosts({
+        platform: CredentialPlatform.TWITTER,
+        releaseAttachments: [
+          { body: 'a', kind: ReleaseAttachmentKind.COMMENT },
+        ],
+        targetAttachments: [{ body: 'b', kind: ReleaseAttachmentKind.COMMENT }],
+      }).map((plan) => plan.body),
+    ).toEqual(['a', 'b']);
+  });
+
+  it('still refuses a target comment on a channel with no comment surface when it repeats a release one', () => {
+    expect(() =>
+      planAttachmentPosts({
+        platform: CredentialPlatform.TIKTOK,
+        releaseAttachments: [
+          { body: 'a', kind: ReleaseAttachmentKind.COMMENT },
+        ],
+        targetAttachments: [{ body: 'a', kind: ReleaseAttachmentKind.COMMENT }],
+      }),
+    ).toThrow(BadRequestException);
   });
 
   it('refuses a plan larger than one target can carry', () => {

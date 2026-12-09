@@ -1,5 +1,7 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { isUnreadableImageError } from '@api/services/files-microservice/client/image-process-error.util';
 import type {
   BlueskyEmbed,
   BlueskyPostRecord,
@@ -31,6 +33,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts/platform-text-length.contract';
+import { PublishError } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -45,6 +48,13 @@ const MP4_TYPE = 'video/mp4';
 interface BlueskyMediaItem {
   isVideo: boolean;
   url: string;
+}
+
+/** An HTTP or network failure reaching the files service, as opposed to a 422 for the file itself. */
+function isFilesServiceOutage(error: unknown): boolean {
+  if (isUnreadableImageError(error)) return false;
+  const failure = error as { isAxiosError?: boolean; response?: unknown };
+  return failure.isAxiosError === true || failure.response !== undefined;
 }
 
 @Traced()
@@ -62,6 +72,7 @@ export class BlueskyPublisherService extends BasePublisherService {
     protected readonly logger: LoggerService,
     private readonly blueskyService: BlueskyService,
     private readonly postsService: PostsService,
+    private readonly filesClient: FilesClientService,
   ) {
     super(configService, logger);
   }
@@ -263,8 +274,19 @@ export class BlueskyPublisherService extends BasePublisherService {
         prepared = await prepareBlueskyImage(
           download.buffer,
           download.contentType,
+          this.filesClient,
         );
       } catch (error: unknown) {
+        // A file the files service cannot read, or cannot fit, never changes on
+        // retry. A files service that is down or slow does, and nothing has
+        // been posted yet, so the worker should try again later.
+        if (isFilesServiceOutage(error)) {
+          throw new PublishError(
+            PublishErrorKind.RETRY_LATER,
+            'The image service is unavailable',
+            { cause: error },
+          );
+        }
         throw new BlueskyMediaError(
           `Bluesky could not use this image: ${(error as Error).message}`,
         );

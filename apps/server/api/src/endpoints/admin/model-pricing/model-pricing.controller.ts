@@ -69,6 +69,7 @@ export class AdminModelPricingController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(202)
   @RateLimit({ limit: 5, scope: 'user', windowMs: 60_000 })
+  // body-validation-audit: ignore - parsed with a zod schema in this handler
   async sync(@Body() body: unknown) {
     const parsed = syncBodySchema.safeParse(body ?? {});
     if (!parsed.success)
@@ -89,6 +90,7 @@ export class AdminModelPricingController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)
   @RateLimit({ limit: 5, scope: 'user', windowMs: 60_000 })
+  // body-validation-audit: ignore - parsed with a zod schema in this handler
   async fix(@Req() request: Request, @Body() body: unknown) {
     const parsed = fixBodySchema.safeParse(body ?? {});
     if (!parsed.success)
@@ -116,7 +118,7 @@ export class AdminModelPricingController {
   async approveRates(
     @Req() request: Request,
     @Param('modelId') modelId: string,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
   ) {
     if (!modelIdSchema.safeParse(modelId).success)
       throw new BadRequestException('Invalid identifier');

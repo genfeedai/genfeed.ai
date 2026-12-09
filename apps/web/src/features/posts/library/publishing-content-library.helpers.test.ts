@@ -15,7 +15,6 @@ import type { Newsletter } from '@models/content/newsletter.model';
 import { describe, expect, it } from 'vitest';
 import {
   collectPublishingReleasePages,
-  createPublishingBoardColumns,
   createPublishingContentLibraryItems,
   filterPublishingContentLibraryItems,
   formatPublishingContentFormat,
@@ -23,6 +22,8 @@ import {
   hasPublishingInFlight,
   MAX_COLLECTED_RELEASE_PAGES,
   type PublishingContentLibraryItem,
+  parsePublishingContentSort,
+  sortPublishingContentLibraryItems,
 } from '@/features/posts/library/publishing-content-library.helpers';
 
 const collections = {
@@ -162,7 +163,6 @@ describe('publishing content library federation', () => {
       filterPublishingContentLibraryItems(items, {
         channel: 'all',
         search: '',
-        type: 'all',
         status: ['published'],
       }),
     ).toHaveLength(2);
@@ -275,7 +275,6 @@ describe('publishing content library federation', () => {
         channel: 'account:cred-1',
         search: '',
         status: [],
-        type: 'all',
       }).map((item) => item.id),
     ).toEqual([items[0]?.id]);
   });
@@ -541,63 +540,6 @@ describe('publishing content library federation', () => {
   });
 });
 
-describe('createPublishingBoardColumns', () => {
-  const item = (id: string, status: string): PublishingContentLibraryItem => ({
-    channel: 'twitter',
-    createdAt: '2026-11-05T10:00:00.000Z',
-    id,
-    status,
-    summary: '',
-    title: id,
-    type: 'post',
-  });
-
-  it.each([
-    {
-      expected: [
-        'draft:1',
-        'scheduled:0',
-        'publishing:0',
-        'published:2',
-        'failed:0',
-      ],
-      isStatusFiltered: false,
-      items: [
-        item('a', 'published'),
-        item('b', 'draft'),
-        item('c', 'published'),
-      ],
-      name: 'keeps the five lanes in lifecycle order, empty ones too',
-    },
-    {
-      expected: [
-        'draft:0',
-        'pending:1',
-        'scheduled:0',
-        'publishing:0',
-        'published:0',
-        'private:1',
-        'failed:0',
-      ],
-      isStatusFiltered: false,
-      items: [item('a', 'private'), item('b', 'pending')],
-      name: 'slots any other status in where it belongs',
-    },
-    {
-      expected: ['published:1'],
-      isStatusFiltered: true,
-      items: [item('a', 'published')],
-      name: 'shows only the statuses left under a status filter',
-    },
-  ])('$name', ({ expected, isStatusFiltered, items }) => {
-    expect(
-      createPublishingBoardColumns(items, isStatusFiltered).map(
-        (column) => `${column.status}:${column.items.length}`,
-      ),
-    ).toEqual(expected);
-  });
-});
-
 describe('release targets and their connected account', () => {
   const release = {
     baseContent: 'Sofa day',
@@ -703,5 +645,60 @@ describe('hasPublishingInFlight', () => {
 
     expect(requestedPages).toHaveLength(MAX_COLLECTED_RELEASE_PAGES);
     expect(collected).toHaveLength(MAX_COLLECTED_RELEASE_PAGES);
+  });
+});
+
+describe('sortPublishingContentLibraryItems', () => {
+  const item = (
+    id: string,
+    createdAt: string,
+    scheduledAt?: string | null,
+  ): PublishingContentLibraryItem => ({
+    channel: 'x',
+    createdAt,
+    id,
+    scheduledAt,
+    status: 'draft',
+    summary: '',
+    title: id,
+    type: 'post',
+  });
+  const rows = [
+    item('b', '2026-12-02T00:00:00Z', '2026-12-20T00:00:00Z'),
+    item('a', '2026-12-01T00:00:00Z', '2026-12-10T00:00:00Z'),
+    item('c', '2026-12-03T00:00:00Z', null),
+  ];
+  const ids = (sorted: PublishingContentLibraryItem[]) =>
+    sorted.map((row) => row.id);
+
+  it('orders by creation, newest or oldest first', () => {
+    expect(ids(sortPublishingContentLibraryItems(rows, 'newest'))).toEqual([
+      'c',
+      'b',
+      'a',
+    ]);
+    expect(ids(sortPublishingContentLibraryItems(rows, 'oldest'))).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+  });
+
+  it('orders by schedule and sends a post with no date last either way', () => {
+    expect(
+      ids(sortPublishingContentLibraryItems(rows, 'scheduled-earliest')),
+    ).toEqual(['a', 'b', 'c']);
+    expect(
+      ids(sortPublishingContentLibraryItems(rows, 'scheduled-latest')),
+    ).toEqual(['b', 'a', 'c']);
+  });
+
+  it('leaves the input untouched and falls back to newest for an unknown value', () => {
+    const before = ids(rows);
+    sortPublishingContentLibraryItems(rows, 'oldest');
+    expect(ids(rows)).toEqual(before);
+    expect(parsePublishingContentSort('nonsense')).toBe('newest');
+    expect(parsePublishingContentSort(null)).toBe('newest');
+    expect(parsePublishingContentSort('oldest')).toBe('oldest');
   });
 });

@@ -1573,7 +1573,9 @@
   },
   "listSearch": {
     "captions": "Rechercher des légendes",
-    "scenes": "Rechercher des scènes"
+    "scenes": "Rechercher des scènes",
+    "brands": "Rechercher des marques",
+    "programs": "Rechercher des programmes"
   },
   "adminDashboard": {
     "activityChart": {

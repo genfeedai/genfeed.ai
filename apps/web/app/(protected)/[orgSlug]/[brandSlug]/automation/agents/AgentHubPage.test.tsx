@@ -134,14 +134,17 @@ vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
     label,
+    refresh,
     right,
   }: {
     children?: ReactNode;
     label?: string;
+    refresh?: ReactNode;
     right?: ReactNode;
   }) => (
     <main>
       <h1>{label}</h1>
+      {refresh}
       {right}
       {children}
     </main>
@@ -652,6 +655,16 @@ describe('AgentHubPage', () => {
     });
     expect(mocks.error).toHaveBeenCalledWith('Failed to update agent status');
   });
+  it('reloads the paged list and the attention sections from the header Refresh button', async () => {
+    render(<AgentHubPage />);
+    mocks.refresh.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    // Both agent reads (the paged All list and the full set) share the mock.
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(2));
+  });
+
   it('renders totals from the paged collection rather than the full overview', () => {
     mocks.strategies = [HEALTHY_AGENT, PAUSED_AGENT];
     mocks.pagedStrategies = [HEALTHY_AGENT];

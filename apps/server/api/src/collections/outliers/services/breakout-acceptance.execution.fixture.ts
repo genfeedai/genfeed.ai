@@ -68,6 +68,7 @@ import { BrandedGenerationReceiptAccessService } from '@api/services/branded-gen
 import { BrandedGenerationReceiptsService } from '@api/services/branded-generation-receipts/branded-generation-receipts.service';
 import { BrandedTextGenerationService } from '@api/services/branded-text-generation/branded-text-generation.service';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import { TurboRunCreationService } from '@api/services/turbo-run/turbo-run-creation.service';
@@ -386,7 +387,7 @@ export function buildExecutionHarness(
     receiptAccess,
     receipts,
   );
-  const validator = new BrandValidationService();
+  const validator = new BrandValidationService(fakeFilesClient);
   const validation = new BrandValidationReceiptService(
     material,
     receipts,

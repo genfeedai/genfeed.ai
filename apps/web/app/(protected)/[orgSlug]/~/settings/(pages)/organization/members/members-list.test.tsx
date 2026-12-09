@@ -296,6 +296,25 @@ describe('MembersList seat limit', () => {
     expect(mocks.findAll).toHaveBeenCalled();
   });
 
+  it('reloads members and invitations from the Refresh button', async () => {
+    renderMembers({ pageCount: 0, tier: 'scale' });
+    await screen.findByText('No members found');
+    await waitFor(() => expect(mocks.listInvitations).toHaveBeenCalled());
+    mocks.findAll.mockClear();
+    mocks.listInvitations.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() => expect(mocks.findAll).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.listInvitations).toHaveBeenCalledTimes(1));
+  });
+
+  it('hides Refresh behind the upgrade state on solo plans', () => {
+    renderMembers({ pageCount: 0, tier: 'free' });
+
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
   it('asks the server for the searched member and searches by the q param', async () => {
     renderMembers({ pageCount: 0, search: 'dana', tier: 'scale' });
 

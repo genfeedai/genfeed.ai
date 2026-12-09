@@ -33,7 +33,7 @@ describe('getBadgeStatus', () => {
     ['trial', 'Trial', 'info'],
     ['subscribed', 'Subscribed', 'success'],
     ['pastdue', 'Past Due', 'warning'],
-    ['cancelled', 'Cancelled', 'secondary'],
+    ['cancelled', 'Cancelled', 'orange'],
     ['provisioning', 'Provisioning', 'info'],
     ['provisioned', 'Provisioned', 'success'],
     ['invited', 'Invited', 'warning'],

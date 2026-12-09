@@ -9,7 +9,6 @@ import {
   hedraSchema,
   heygenSchema,
   higgsfieldSchema,
-  kieSchema,
   klingaiSchema,
   leonardoSchema,
   murekaSchema,
@@ -445,7 +444,6 @@ describe('Config Schemas', () => {
 
   describe.each([
     ['higgsfieldSchema', higgsfieldSchema, 'HIGGSFIELD_API_KEY'],
-    ['kieSchema', kieSchema, 'KIE_API_KEY'],
     ['fliqSchema', fliqSchema, 'FLIQ_API_KEY'],
     ['apifySchema', apifySchema, 'APIFY_API_TOKEN'],
   ])('%s', (_name, schema, key) => {

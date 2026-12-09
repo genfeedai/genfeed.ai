@@ -1,11 +1,14 @@
 import { mediaModelKey, type PublicMediaFacts } from '@data/public-media';
+import { modelSlugFromKey } from '@genfeedai/contracts/constants';
 
 /** The anchor of a model's entry on the /models catalog page. */
 export function modelAnchorId(key: string): string {
-  return `model-${key
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')}`;
+  return `model-${modelSlugFromKey(key)}`;
+}
+
+/** Dedicated public detail page for a model (`/models/<slug>`). */
+export function modelDetailHref(key: string): string {
+  return `/models/${modelSlugFromKey(key)}`;
 }
 
 /** Where a "Made with <model>" credit links: the model's catalog entry. */

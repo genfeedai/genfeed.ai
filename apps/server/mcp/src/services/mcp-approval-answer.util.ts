@@ -183,3 +183,44 @@ export function pendingApprovalResult(
     canApproveInCard,
   );
 }
+
+/**
+ * Redeem an approval a reviewer already approved in the Genfeed review inbox.
+ * The MCP caller never approves, so a PENDING approval is refused with the
+ * inbox link and only an APPROVED one with no recorded outcome is returned.
+ */
+export async function claimRedeemableApproval(
+  clientService: Pick<ClientService, 'getApproval'>,
+  approvalId: string,
+): Promise<McpApprovalResource> {
+  const existing = await clientService.getApproval(approvalId);
+  if (!existing) {
+    throw new Error(`Approval ${approvalId} not found.`);
+  }
+  if (existing.status === 'APPROVED' && !existing.result) {
+    return existing;
+  }
+  if (existing.status === 'PENDING') {
+    throw new Error(
+      `Approval ${approvalId} is waiting for a person to approve it in the Genfeed review inbox. Approve it there, then call resolve_approval again to run it.`,
+    );
+  }
+  throw new Error(`Approval ${approvalId} already resolved; not executed.`);
+}
+
+/**
+ * Persist a result/error on an approved approval without letting an audit-write
+ * failure mask the actual tool outcome.
+ */
+export async function attachApprovalResultSafely(
+  clientService: Pick<ClientService, 'attachApprovalResult'>,
+  logger: Pick<LoggerService, 'error'>,
+  approvalId: string,
+  result: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await clientService.attachApprovalResult(approvalId, result);
+  } catch (error: unknown) {
+    logger.error(`Failed to attach result to approval ${approvalId}:`, error);
+  }
+}

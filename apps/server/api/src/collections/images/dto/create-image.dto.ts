@@ -172,6 +172,25 @@ export class CreateImageDto extends CreateMediaGenerationDto {
   @IsOptional()
   @MaxLength(400)
   @ApiProperty({
+    description:
+      'Human/eval goal for the image (stored on the structured prompt, never sent to the image model)',
+    required: false,
+  })
+  readonly intent?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
+    description: 'Color palette or visual motif in plain words',
+    required: false,
+  })
+  readonly theme?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  @ApiProperty({
     description: 'Who or what the image is about',
     required: false,
   })

@@ -50,6 +50,7 @@ import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { ByokModule } from '@api/services/byok/byok.module';
+import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { MasterPromptGeneratorService } from '@api/services/knowledge-base/master-prompt-generator.service';
 import { Module } from '@nestjs/common';
@@ -83,6 +84,7 @@ import { Module } from '@nestjs/common';
     MasterPromptGeneratorService,
   ],
   imports: [
+    FilesClientModule,
     HarnessProfilesModule,
     BrandRelocationJobsModule,
     BrandAccessModule,

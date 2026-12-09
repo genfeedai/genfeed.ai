@@ -407,6 +407,17 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     expect(elevenMusic?.lifecycle).not.toBe(ModelLifecycle.RECOMMENDED);
   });
 
+  it('lists Nano Banana 3 on Replicate at the 1K price without making it the default', () => {
+    const nanoBanana3 = UNIFIED_MODEL_CATALOG.find(
+      (entry) => entry.key === 'google/nano-banana-3',
+    );
+
+    expect(nanoBanana3?.category).toBe(ModelCategory.IMAGE);
+    expect(nanoBanana3?.provider).toBe(ModelProvider.REPLICATE);
+    expect(nanoBanana3?.providerCostUsd).toBe(0.0336);
+    expect(nanoBanana3?.isDefault).toBe(false);
+  });
+
   it('seeds Nano Banana 2.1 as the cloud image default', () => {
     const imageDefaults = UNIFIED_MODEL_CATALOG.filter(
       (entry) => entry.category === ModelCategory.IMAGE && entry.isDefault,

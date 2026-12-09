@@ -255,6 +255,7 @@ describe('MediaPromptEnhancementService', () => {
       brandId: input.brandId,
       userPrompt: input.prompt.trim(),
       subjectRule: brandOfferingSubjectLock('unknown'),
+      structuredOutput: true,
       promptId: undefined,
       model: input.model,
       contentType: input.contentType,
@@ -657,6 +658,8 @@ describe('MediaPromptEnhancementService', () => {
       userPrompt: input.prompt.trim(),
       subjectRule: brandOfferingSubjectLock('unknown'),
       brandBrief: expect.stringContaining(`- ${privateGuidance}.`),
+      structuredOutput: true,
+      promptId: undefined,
       contentType: 'video',
       model: input.model,
     });
@@ -664,6 +667,99 @@ describe('MediaPromptEnhancementService', () => {
       promptEnhancement.enhance.mock.calls[0]?.[0].brandBrief,
     );
     expect(harness.formatBrief).not.toHaveBeenCalled();
+  });
+
+  it('forwards lockedSlots and attaches structuredPrompt and slotProvenance on enhanced and raw receipts', async () => {
+    const { service, promptEnhancement } = setup(true);
+    promptEnhancement.enhance.mockResolvedValue({
+      isByok: false,
+      result: 'Startup founder holding an espresso cup. Close up. Golden hour.',
+      slotProvenance: { camera: 'user', lighting: 'user', subject: 'enhanced' },
+      structuredPrompt: {
+        assetType: 'image',
+        camera: 'close up',
+        intent: 'Candid founder lifestyle shot',
+        lighting: 'golden hour',
+        subject: 'startup founder holding an espresso cup',
+      },
+      tokensUsed: 42,
+    });
+
+    const enhanced = await service.enhance({
+      ...input,
+      lockedSlots: { camera: 'close-up', lighting: 'golden-hour' },
+    });
+    expect(promptEnhancement.enhance).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lockedSlots: { camera: 'close-up', lighting: 'golden-hour' },
+        structuredOutput: true,
+      }),
+    );
+    expect(enhanced.structuredPrompt).toEqual({
+      assetType: 'image',
+      camera: 'close up',
+      intent: 'Candid founder lifestyle shot',
+      lighting: 'golden hour',
+      subject: 'startup founder holding an espresso cup',
+    });
+    expect(enhanced.slotProvenance).toEqual({
+      camera: 'user',
+      lighting: 'user',
+      subject: 'enhanced',
+    });
+
+    const raw = await service.enhance({
+      ...input,
+      harness: false,
+      lockedSlots: { camera: 'close-up', lighting: 'golden-hour' },
+    });
+    expect(raw.status).toBe('skipped');
+    expect(raw.structuredPrompt).toEqual({
+      assetType: 'image',
+      camera: 'close up',
+      lighting: 'golden hour',
+    });
+    expect(raw.slotProvenance).toEqual({
+      camera: 'user',
+      lighting: 'user',
+    });
+  });
+
+  it('supports music and voice structured enhancement without appending brand text onto spoken TTS scripts', async () => {
+    const { service, harness, promptEnhancement } = setup(true);
+    harness.resolveBrief.mockResolvedValue({
+      appliedPacks: ['public-pack'],
+      guardrails: ['Avoid shouting'],
+      metadata: { contentType: 'script' },
+      sources: [],
+      styleDirectives: ['Sound warm and concise'],
+      systemDirectives: ['Brand: Genfeed'],
+    });
+    const exactScript = 'Exact spoken words.\n\nNever append brand notes here.';
+    promptEnhancement.enhance.mockResolvedValue({
+      isByok: false,
+      result: exactScript,
+      slotProvenance: { delivery: 'enhanced', script: 'user' },
+      structuredPrompt: {
+        assetType: 'voice',
+        delivery: 'warm, concise',
+        isVerbatim: true,
+        script: exactScript,
+      },
+      tokensUsed: 18,
+    });
+
+    const voiceReceipt = await service.enhance({
+      ...input,
+      contentType: 'voice',
+      lockedSlots: { isVerbatim: true, script: exactScript },
+      prompt: exactScript,
+    });
+
+    expect(voiceReceipt.status).toBe('applied');
+    expect(voiceReceipt.enhancedPrompt).toBe(exactScript);
+    expect(voiceReceipt.enhancedPrompt).not.toContain('Brand');
+    expect(voiceReceipt.structuredPrompt?.assetType).toBe('voice');
   });
 
   it('keeps voice and copy rules out of the brief sent to the enhancer', async () => {

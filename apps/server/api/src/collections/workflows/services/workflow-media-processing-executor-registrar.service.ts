@@ -164,6 +164,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       const rendered = await renderAnnotatedImage(
         await readStreamCapped(stream, ANNOTATION_SOURCE_MAX_BYTES),
         shapes,
+        files,
       );
 
       const pending = await this.helper.createWorkflowOutputIngredient({

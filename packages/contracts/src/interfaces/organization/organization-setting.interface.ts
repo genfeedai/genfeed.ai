@@ -137,6 +137,8 @@ export interface IOrganizationSetting extends IBaseEntity {
   moduleOverrides?: OrganizationModuleOverrides;
   /** Founder release preview; only platform admins change it (#5502). */
   isReleasePreviewEnabled?: boolean;
+  /** Generated files are never expired by the video retention sweep; only platform admins change it. */
+  isStorageRetentionExempt?: boolean;
   /** Release items opened for this organization alone; only platform admins change it. */
   releasedItemIds?: ReleaseItemId[];
   /**

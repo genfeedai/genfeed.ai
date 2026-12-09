@@ -18,7 +18,7 @@ const MAX_REMEMBERED_VIOLATIONS = 500;
 const reportedViolations = new Set<string>();
 
 /**
- * Receives Content-Security-Policy-Report-Only violations from the browser.
+ * Receives Content-Security-Policy violations from the browser.
  * Reports carry no cookies or credentials, so the route is open to anyone; it
  * only ever writes a deduplicated warning.
  */
@@ -48,7 +48,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     reportedViolations.add(key);
     Sentry.captureMessage(describeCspViolation(violation), {
       fingerprint: [
-        'csp-report-only',
+        'csp-violation',
         violation.effectiveDirective,
         violation.blockedOrigin,
       ],

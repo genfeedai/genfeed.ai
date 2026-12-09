@@ -8,12 +8,15 @@ import {
   CODEX_IGNORE_USER_CONFIG_FLAG,
   GENFEED_MCP_SERVER_NAME,
   GENFEED_MCP_TOKEN_ENV_VAR,
+  GENFEED_STUDIO_MCP_SERVER_NAME,
 } from './cli-agent-runtime.constants';
 
 /** The only built-in Claude Code tool a workspace session gets. */
 const CLAUDE_WORKSPACE_TOOL = 'Bash';
 
 export interface ClaudeCliArgsInput {
+  /** Include the loopback `genfeed_studio` MCP server in pre-approved tools. */
+  hasStudioMcp?: boolean;
   mcpConfigPath: string;
   /** A model the user's Claude Code can run; omitted, the CLI decides. */
   model?: string | null;
@@ -40,6 +43,11 @@ export interface ClaudeCliArgsInput {
  */
 export function buildClaudeCliArgs(input: ClaudeCliArgsInput): string[] {
   const workspace = input.workspaceSettings;
+  const allowedTools = [
+    `mcp__${GENFEED_MCP_SERVER_NAME}`,
+    ...(input.hasStudioMcp ? [`mcp__${GENFEED_STUDIO_MCP_SERVER_NAME}`] : []),
+    ...(workspace ? [CLAUDE_WORKSPACE_TOOL] : []),
+  ].join(',');
 
   return [
     '-p',
@@ -51,9 +59,7 @@ export function buildClaudeCliArgs(input: ClaudeCliArgsInput): string[] {
     input.mcpConfigPath,
     '--strict-mcp-config',
     '--allowedTools',
-    workspace
-      ? `mcp__${GENFEED_MCP_SERVER_NAME},${CLAUDE_WORKSPACE_TOOL}`
-      : `mcp__${GENFEED_MCP_SERVER_NAME}`,
+    allowedTools,
     '--tools',
     workspace ? CLAUDE_WORKSPACE_TOOL : '',
     ...(workspace
@@ -85,6 +91,8 @@ export interface CodexCliArgsInput {
   /** A model the user's Codex can run; omitted, the CLI decides. */
   model?: string | null;
   resumeSessionId: string | null;
+  /** Optional loopback `/mcp/studio` endpoint for specialist delegation tools. */
+  studioMcpEndpoint?: string | null;
 }
 
 /** TOML basic string; JSON string escaping is a valid subset for URLs. */
@@ -128,6 +136,10 @@ const CODEX_DISABLED_FEATURE_OVERRIDES = [
  */
 export function buildCodexCliArgs(input: CodexCliArgsInput): string[] {
   const server = `mcp_servers.${GENFEED_MCP_SERVER_NAME}`;
+  const headersToml = `{${Object.entries(localTurnHeaders(input.localTurn))
+    .map(([name, value]) => `${toTomlString(name)}=${toTomlString(value)}`)
+    .join(',')}}`;
+  const studioServer = `mcp_servers.${GENFEED_STUDIO_MCP_SERVER_NAME}`;
   const options = [
     'exec',
     '--json',
@@ -146,9 +158,17 @@ export function buildCodexCliArgs(input: CodexCliArgsInput): string[] {
     `${server}.bearer_token_env_var=${toTomlString(GENFEED_MCP_TOKEN_ENV_VAR)}`,
     // The server keeps the cards of each tool call for this thread and turn.
     '-c',
-    `${server}.http_headers={${Object.entries(localTurnHeaders(input.localTurn))
-      .map(([name, value]) => `${toTomlString(name)}=${toTomlString(value)}`)
-      .join(',')}}`,
+    `${server}.http_headers=${headersToml}`,
+    ...(input.studioMcpEndpoint
+      ? [
+          '-c',
+          `${studioServer}.url=${toTomlString(input.studioMcpEndpoint)}`,
+          '-c',
+          `${studioServer}.bearer_token_env_var=${toTomlString(GENFEED_MCP_TOKEN_ENV_VAR)}`,
+          '-c',
+          `${studioServer}.http_headers=${headersToml}`,
+        ]
+      : []),
     // Codex releases before native Streamable HTTP support need the rmcp client.
     '-c',
     'experimental_use_rmcp_client=true',
@@ -173,6 +193,7 @@ export async function writeClaudeMcpConfig(params: {
   directory: string;
   localTurn: LocalTurnIds;
   mcpEndpoint: string;
+  studioMcpEndpoint?: string | null;
   token: string;
   turnId: string;
 }): Promise<ClaudeMcpConfigFile> {
@@ -180,16 +201,26 @@ export async function writeClaudeMcpConfig(params: {
   await fs.promises.chmod(params.directory, 0o700);
 
   const filePath = path.join(params.directory, `mcp-${params.turnId}.json`);
+  const headers = {
+    Authorization: `Bearer ${params.token}`,
+    ...localTurnHeaders(params.localTurn),
+  };
   const config = {
     mcpServers: {
       [GENFEED_MCP_SERVER_NAME]: {
-        headers: {
-          Authorization: `Bearer ${params.token}`,
-          ...localTurnHeaders(params.localTurn),
-        },
+        headers,
         type: 'http',
         url: params.mcpEndpoint,
       },
+      ...(params.studioMcpEndpoint
+        ? {
+            [GENFEED_STUDIO_MCP_SERVER_NAME]: {
+              headers,
+              type: 'http',
+              url: params.studioMcpEndpoint,
+            },
+          }
+        : {}),
     },
   };
 

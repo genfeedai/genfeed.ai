@@ -196,6 +196,7 @@ describe('buildUnresolvedBriefMessage', () => {
     expect(message).toContain('platform and aspect ratio (9:16');
     expect(message).toContain('duration (a length in seconds');
     expect(message).toContain('request_input');
+    expect(message).toContain('questions');
     expect(message).toContain('call generate again');
   });
 

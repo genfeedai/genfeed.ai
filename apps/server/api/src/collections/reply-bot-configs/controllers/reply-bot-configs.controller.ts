@@ -8,6 +8,7 @@ import {
 } from '@api/collections/reply-bot-configs/dto/author-reply-loop.dto';
 import { CreateReplyBotConfigDto } from '@api/collections/reply-bot-configs/dto/create-reply-bot-config.dto';
 import { ReplyBotConfigsQueryDto } from '@api/collections/reply-bot-configs/dto/reply-bot-configs-query.dto';
+import { TestReplyGenerationDto } from '@api/collections/reply-bot-configs/dto/reply-bot-test-bodies.dto';
 import {
   AddReplyTargetDto,
   DiscoverReplyTargetsDto,
@@ -320,7 +321,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
   testReplyGeneration(
     @Param('id') id: string,
     @CurrentUser() user: User,
-    @Body() body: { content: string; author: string },
+    @Body() body: TestReplyGenerationDto,
   ): Promise<{ replyText: string; dmText?: string }> {
     return this.replyBotOrchestratorService.testReplyGeneration(
       id,

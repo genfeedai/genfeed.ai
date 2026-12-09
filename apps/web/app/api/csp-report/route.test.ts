@@ -56,6 +56,17 @@ describe('POST /api/csp-report', () => {
     );
   });
 
+  it('groups enforced violations apart from the earlier report-only ones', async () => {
+    await POST(post(report('https://grouped.test/x.png')));
+
+    const [, context] = vi.mocked(Sentry.captureMessage).mock.calls[0] ?? [];
+    expect((context as { fingerprint?: string[] }).fingerprint).toEqual([
+      'csp-violation',
+      'img-src',
+      'https://grouped.test',
+    ]);
+  });
+
   it('answers only after Sentry has sent the warning', async () => {
     let finishFlush: (isFlushed: boolean) => void = () => {};
     vi.mocked(Sentry.flush).mockReturnValueOnce(

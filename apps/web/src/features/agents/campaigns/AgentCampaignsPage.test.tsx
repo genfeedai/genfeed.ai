@@ -4,7 +4,13 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
 import type { AgentCampaign } from '@services/automation/agent-campaigns.service';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentCampaignsPage from '@/features/agents/campaigns/AgentCampaignsPage';
@@ -131,14 +137,20 @@ vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
     label,
+    leading,
+    refresh,
     right,
   }: {
     children: ReactNode;
     label: string;
+    leading?: ReactNode;
+    refresh?: ReactNode;
     right?: ReactNode;
   }) => (
     <section>
       <h1>{label}</h1>
+      {leading}
+      {refresh}
       {right}
       {children}
     </section>
@@ -192,6 +204,47 @@ describe('AgentCampaignsPage', () => {
       'href',
       '/acme/demo/automation/campaigns/new',
     );
+  });
+
+  it('reloads the paged and full program lists from the Refresh button', async () => {
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    mockUseAgentCampaigns.mockReturnValue({
+      pageTotals: EMPTY_PAGE_TOTALS,
+      campaigns: mockCampaigns,
+      error: null,
+      isLoading: false,
+      refresh,
+    });
+    render(<AgentCampaignsPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    // The paged "All" list and the full list behind the stats share this mock.
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+  });
+
+  it('narrows All and Needs you by name from the search field', async () => {
+    render(<AgentCampaignsPage />);
+    const search = screen.getByRole('textbox', { name: 'Search programs' });
+
+    fireEvent.change(search, { target: { value: 'autumn' } });
+
+    await waitFor(() =>
+      expect(getRowLabels(screen.getByTestId('campaign-all'))).toEqual([
+        'Autumn Pause',
+      ]),
+    );
+    expect(getRowLabels(screen.getByTestId('campaign-needs-you'))).toEqual([
+      'Autumn Pause',
+    ]);
+    expect(screen.queryByRole('navigation', { name: 'pagination' })).toBeNull();
+
+    fireEvent.change(search, { target: { value: 'nothing-here' } });
+
+    expect(
+      await screen.findByText('No programs match your search.'),
+    ).toBeVisible();
+    expect(screen.queryByTestId('campaign-needs-you')).toBeNull();
   });
 
   it('renders the KPI stats strip', () => {

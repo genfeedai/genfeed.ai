@@ -1,21 +1,14 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import BenchmarkStandingsAndArena from '@public/benchmark/benchmark-arena';
 import type {
-  BenchmarkContestant,
+  BenchmarkArenaData,
   BenchmarkData,
   BenchmarkTask,
 } from '@public/benchmark/benchmark-loader';
 import { BENCHMARK_REPO_URL } from '@public/benchmark/benchmark-loader';
 import { Badge } from '@ui/primitives/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@ui/primitives/table';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
@@ -26,6 +19,7 @@ import { ArrowRight, RefreshCw } from 'lucide-react';
 
 interface BenchmarkContentProps {
   data: BenchmarkData | null;
+  initialArena?: BenchmarkArenaData | null;
 }
 
 const STATE_COPY: Record<string, string> = {
@@ -75,75 +69,6 @@ function SeasonSignal({ data }: BenchmarkContentProps) {
   );
 }
 
-function Ladder({ data }: { data: BenchmarkData }) {
-  const { season } = data;
-  const labelFor = (id: string): BenchmarkContestant | undefined =>
-    data.contestants.find((one) => one.id === id);
-
-  if (season.ladder.length === 0) {
-    return (
-      <div className="max-w-3xl border-y border-foreground/10 py-16">
-        <Heading
-          as="h2"
-          className="text-4xl font-semibold tracking-[-0.02em] text-foreground"
-        >
-          The ladder is empty on purpose
-        </Heading>
-        <Text className="mt-5 max-w-xl text-base leading-7 text-foreground/70">
-          {season.title} is announced with {season.contestantIds.length}{' '}
-          contestants entered and no match recorded. Ranking models that have
-          never met would be inventing a result, so there is nothing here until
-          the first verdict lands in the journal.
-        </Text>
-      </div>
-    );
-  }
-
-  return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>#</TableHead>
-            <TableHead>Contestant</TableHead>
-            <TableHead>Elo</TableHead>
-            <TableHead>Matches</TableHead>
-            <TableHead>W–L</TableHead>
-            <TableHead>Void</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {season.ladder.map((entry) => {
-            const contestant = labelFor(entry.contestantId);
-
-            return (
-              <TableRow key={entry.contestantId}>
-                <TableCell>{entry.rank}</TableCell>
-                <TableCell>
-                  <span className="font-medium text-foreground">
-                    {contestant?.label ?? entry.contestantId}
-                  </span>
-                  {contestant?.isCompiled ? (
-                    <Badge className="ml-2" variant="secondary">
-                      Genfeed
-                    </Badge>
-                  ) : null}
-                </TableCell>
-                <TableCell>{entry.rating}</TableCell>
-                <TableCell>{entry.matches}</TableCell>
-                <TableCell>
-                  {entry.wins}–{entry.losses}
-                </TableCell>
-                <TableCell>{entry.voids}</TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
-  );
-}
-
 function TaskCard({ task }: { task: BenchmarkTask }) {
   return (
     <div className="border-t border-foreground/10 py-10">
@@ -183,7 +108,10 @@ function TaskCard({ task }: { task: BenchmarkTask }) {
   );
 }
 
-export default function BenchmarkContent({ data }: BenchmarkContentProps) {
+export default function BenchmarkContent({
+  data,
+  initialArena = null,
+}: BenchmarkContentProps) {
   const imageTasks = data?.tasks.filter((task) => !task.isDraft) ?? [];
   const draftTasks = data?.tasks.filter((task) => task.isDraft) ?? [];
   const hasImageDrafts = draftTasks.some((task) => task.medium !== 'video');
@@ -245,24 +173,10 @@ export default function BenchmarkContent({ data }: BenchmarkContentProps) {
           </section>
         ) : (
           <div className="container mx-auto px-6 pb-16 md:pb-32">
-            <section className="mb-20">
-              <div className="mb-10 flex flex-col justify-between gap-6 border-b border-foreground/10 pb-10 sm:flex-row sm:items-end">
-                <div>
-                  <Text className={LABEL_CLASS}>{data.season.title}</Text>
-                  <Heading
-                    as="h2"
-                    className="mt-4 text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl"
-                  >
-                    Standings
-                  </Heading>
-                </div>
-                <Text className="max-w-md text-sm leading-6 text-foreground/60">
-                  Elo from recorded pairwise matches only. A voided match is
-                  counted and shown but never moves a rating.
-                </Text>
-              </div>
-              <Ladder data={data} />
-            </section>
+            <BenchmarkStandingsAndArena
+              data={data}
+              initialArena={initialArena}
+            />
 
             <section className="mb-20">
               <div className="mb-4 flex flex-col justify-between gap-6 border-b border-foreground/10 pb-10 sm:flex-row sm:items-end">

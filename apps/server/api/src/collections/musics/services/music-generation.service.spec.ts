@@ -11,6 +11,7 @@ import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import { MusicGenerationNotificationsService } from '@api/collections/musics/services/music-generation-notifications.service';
 import { MusicGenerationProviderRegistryService } from '@api/collections/musics/services/music-generation-provider-registry.service';
+import { MusicPromptService } from '@api/collections/musics/services/music-prompt.service';
 import { FalMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/fal-music-generation-provider.adapter';
 import { MurekaMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/mureka-music-generation-provider.adapter';
 import { ReplicateMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/replicate-music-generation-provider.adapter';
@@ -92,15 +93,42 @@ describe('MusicGenerationService', () => {
       }),
       findOneSelect: delegateFindOneSelect(),
     };
+    const boundHolds = new Map<
+      string,
+      { amount: number; id: string; organizationId: string; status: string }
+    >();
     const creditsUtilsService = {
       bindReservationOutput: vi
         .fn()
-        .mockImplementation(async ({ amount, workloadId }) => ({
-          amount,
-          id: `hold-${workloadId}`,
-        })),
+        .mockImplementation(async ({ amount, organizationId, workloadId }) => {
+          const hold = {
+            amount,
+            id: `hold-${workloadId}`,
+            organizationId: organizationId ?? user.organizationId,
+            status: 'RESERVED',
+          };
+          boundHolds.set(workloadId, hold);
+          return hold;
+        }),
       deductCreditsFromOrganization: vi.fn().mockResolvedValue(undefined),
-      releaseReservation: vi.fn().mockResolvedValue(undefined),
+      findReservationForWorkload: vi
+        .fn()
+        .mockImplementation(async ({ organizationId, workloadId }) => {
+          const hold = boundHolds.get(workloadId);
+          if (!hold || hold.organizationId !== organizationId) {
+            return null;
+          }
+          return hold;
+        }),
+      releaseReservation: vi
+        .fn()
+        .mockImplementation(async ({ reservationId }) => {
+          for (const hold of boundHolds.values()) {
+            if (hold.id === reservationId) {
+              hold.status = 'RELEASED';
+            }
+          }
+        }),
     };
     const creditDeductionQueueService = {
       queueByokUsage: vi.fn().mockResolvedValue(undefined),
@@ -210,10 +238,24 @@ describe('MusicGenerationService', () => {
         musicsService as never,
         websocketService as never,
       );
+    const prisma = {
+      creditReservation: {
+        findFirst: vi.fn().mockImplementation(async ({ where }) => {
+          const hold = boundHolds.get(where?.workloadId);
+          if (!hold || hold.organizationId !== where?.organizationId) {
+            return null;
+          }
+          return hold;
+        }),
+      },
+      crunGenerationTask: {
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+    };
     const generationBilling = new GenerationBillingService(
       creditsUtilsService as never,
       creditDeductionQueueService as never,
-      {} as never,
+      prisma as never,
       loggerService as never,
       {
         reconcileOutput: vi.fn().mockResolvedValue(false),
@@ -221,6 +263,10 @@ describe('MusicGenerationService', () => {
         closeDispatch: vi.fn(),
         bindOutput: vi.fn(),
       } as never,
+    );
+    const musicPromptService = new MusicPromptService(
+      harnessGenerationService,
+      skillsAvailable ? skillRuntime : undefined,
     );
     const service = new MusicGenerationService(
       brandsService as never,
@@ -236,11 +282,11 @@ describe('MusicGenerationService', () => {
       routerService as never,
       sharedService as never,
       webhooksService as never,
-      harnessGenerationService,
-      skillsAvailable ? skillRuntime : undefined,
+      musicPromptService,
     );
 
     return {
+      boundHolds,
       harnessGenerationService,
       skillRuntime,
       activitiesService,
@@ -1334,6 +1380,34 @@ describe('MusicGenerationService', () => {
       expect.any(Number),
       expect.any(Number),
       expect.any(Object),
+    );
+  });
+
+  it('releases a bound credit hold when finalizing a returned music output fails', async () => {
+    const created = createService();
+    created.musicProviderRegistry.generate.mockResolvedValue({
+      externalId: 'fal-job-1',
+      outputUrl: 'https://fal.media/audio/output.mp3',
+    });
+    created.webhooksService.processMediaForIngredient.mockRejectedValue(
+      new Error('Failed to download provider audio'),
+    );
+
+    const billingRequest = buildBilledRequest(7);
+
+    await created.service.generateMusic(
+      user,
+      buildDto({ outputs: 1 }),
+      billingRequest,
+    );
+
+    expect(created.boundHolds.get('music-1')?.status).toBe('RELEASED');
+    expect(created.creditsUtilsService.releaseReservation).toHaveBeenCalledWith(
+      {
+        organizationId: user.organizationId,
+        reason: 'release',
+        reservationId: 'hold-music-1',
+      },
     );
   });
 });

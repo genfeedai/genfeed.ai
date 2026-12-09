@@ -1,6 +1,7 @@
 import { ChatMessageEditService } from '@api/collections/posts/services/chat-message-edit.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import { GhostService } from '@api/services/integrations/ghost/services/ghost.service';
@@ -214,6 +215,9 @@ export class PostPlatformEditService {
   ): Promise<void> {
     const platform = String(post.platform).toLowerCase();
     const label = PLATFORM_LABELS[platform] ?? platform;
+    // Outside the try below, which answers every failure as a provider refusal.
+    if (platform === CredentialPlatform.YOUTUBE)
+      assertYoutubeMemberApproval('edit');
     try {
       switch (platform) {
         case CredentialPlatform.BEEHIIV:

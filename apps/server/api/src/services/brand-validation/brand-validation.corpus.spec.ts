@@ -6,6 +6,7 @@ import {
   hashBrandedGenerationArtifactManifestV1,
   hashBrandIdentitySnapshotV1,
 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import type { BrandArtifactProofV1 } from '@genfeedai/contracts/api-types/contracts';
 import type {
   BrandArtifactValidationInputV1,
@@ -16,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 function paletteProof(check?: { proof?: BrandArtifactProofV1 }) {
   return check?.proof?.kind === 'palette' ? check.proof : undefined;
 }
-const service = new BrandValidationService();
+const service = new BrandValidationService(fakeFilesClient);
 // CI runners may have no ffmpeg; the video proof then stays unknown (covered separately).
 const hasVideoDecoder = await isBrandVideoDecoderAvailable();
 const fixture = (file: string) =>

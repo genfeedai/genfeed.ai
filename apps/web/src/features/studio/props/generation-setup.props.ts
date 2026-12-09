@@ -246,7 +246,6 @@ type GenerationSetupCustomizeSectionId = 'brand' | 'model';
 
 export interface GenerationSetupCustomizePanelProps {
   typeOptions: readonly GenerationSetupTypeOption[];
-  showEnhancementSettings?: boolean;
   capabilities: StudioPlaygroundCapabilities;
   creditsAvailable?: number | null;
   favoriteModelKeys: string[];
@@ -314,7 +313,6 @@ export interface GenerationSetupOutputMenuProps {
 
 export interface GenerationSetupBrandSectionProps {
   capabilities: StudioPlaygroundCapabilities;
-  showEnhancementSettings?: boolean;
   onResetField: (key: GenerationSetupFieldKey) => void;
   onSetField: GenerationSetupFieldSetter;
   reasons: Partial<Record<GenerationSetupFieldKey, string>>;

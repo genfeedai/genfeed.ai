@@ -138,6 +138,31 @@ describe('useStoryboardRuns', () => {
     expect(result.current.runs.some((run) => run.id === 'run-51')).toBe(true);
   });
 
+  it('reloads the list from page 1 on refresh, dropping older pages', async () => {
+    mocks.listBrandRemixRuns
+      .mockResolvedValueOnce(fullPage)
+      .mockResolvedValueOnce([summary('run-page-2')])
+      .mockResolvedValueOnce([summary('run-new')]);
+    const { result } = renderHook(() => useStoryboardRuns());
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    act(() => result.current.loadMore());
+    await waitFor(() =>
+      expect(result.current.runs).toHaveLength(STORYBOARD_RUNS_PAGE_SIZE + 1),
+    );
+
+    act(() => result.current.refresh());
+
+    await waitFor(() =>
+      expect(result.current.runs.map((run) => run.id)).toEqual(['run-new']),
+    );
+    expect(mocks.listBrandRemixRuns).toHaveBeenLastCalledWith(
+      'brand-1',
+      { limit: STORYBOARD_RUNS_PAGE_SIZE, page: 1 },
+      expect.any(AbortSignal),
+    );
+    expect(mocks.listBrandRemixRuns).toHaveBeenCalledTimes(3);
+  });
+
   it('starts over when the brand changes', async () => {
     mocks.listBrandRemixRuns
       .mockResolvedValueOnce([summary('run-1')])

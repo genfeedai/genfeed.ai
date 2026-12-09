@@ -362,4 +362,140 @@ describe('AgentInputRequestOverlay docked above the prompt bar', () => {
     );
     expect(screen.getByRole('textbox')).toBeInTheDocument();
   });
+
+  it('renders a layered bg-card drawer that collapses into a one-line preview and expands back', () => {
+    render(
+      <AgentInputRequestOverlay
+        onSubmit={vi.fn()}
+        request={makeRequest()}
+        variant="composer"
+      />,
+    );
+
+    const drawer = screen.getByTestId('agent-input-request-drawer');
+    expect(drawer.firstElementChild).toHaveClass('bg-card');
+    expect(screen.getByText('Hybrid')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('agent-input-request-toggle'));
+    expect(screen.queryByText('Hybrid')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Which interaction model should the prompt bar optimize for?',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('agent-input-request-toggle'));
+    expect(screen.getByText('Hybrid')).toBeInTheDocument();
+  });
+
+  it('selects an option via 1-9 keyboard shortcuts when docked and ignores them while collapsed', () => {
+    const onSubmit = vi.fn();
+    render(
+      <AgentInputRequestOverlay
+        onSubmit={onSubmit}
+        request={makeRequest()}
+        variant="composer"
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('agent-input-request-toggle'));
+    fireEvent.keyDown(document.body, { key: '1' });
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('agent-input-request-toggle'));
+    fireEvent.keyDown(document.body, { key: '2' });
+    expect(onSubmit).toHaveBeenCalledWith('Dropzone only', ['dropzone']);
+  });
+
+  it('hides the internal submit button when the composer footer owns submission', () => {
+    render(
+      <AgentInputRequestOverlay
+        hasExternalSubmit
+        onSubmit={vi.fn()}
+        request={makeRequest({ isMultiSelect: true })}
+        variant="composer"
+      />,
+    );
+
+    expect(screen.queryByText('Submit answers')).not.toBeInTheDocument();
+  });
+
+  it('steps through multi-question prompts with counter, auto-advance, back navigation, and combined submission', () => {
+    vi.useFakeTimers();
+    const onSubmit = vi.fn();
+    try {
+      render(
+        <AgentInputRequestOverlay
+          onSubmit={onSubmit}
+          request={makeRequest({
+            questions: [
+              {
+                header: 'Question 1',
+                id: 'q1',
+                options: [
+                  { id: 'workflow', label: 'Creator workflow' },
+                  { id: 'stack', label: 'Stack consolidation' },
+                ],
+                prompt: 'Which launch angle should lead?',
+              },
+              {
+                header: 'Question 2',
+                id: 'q2',
+                isMultiSelect: true,
+                options: [
+                  { id: 'x', label: 'X' },
+                  { id: 'li', label: 'LinkedIn' },
+                ],
+                prompt: 'Which channels should receive drafts?',
+              },
+            ],
+          })}
+          variant="composer"
+        />,
+      );
+
+      expect(
+        screen.getByTestId('agent-input-request-counter'),
+      ).toHaveTextContent('1/2');
+      fireEvent.click(screen.getByRole('button', { name: /Creator workflow/ }));
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(220);
+      });
+
+      expect(
+        screen.getByTestId('agent-input-request-counter'),
+      ).toHaveTextContent('2/2');
+      fireEvent.click(screen.getByRole('button', { name: /^X$/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^LinkedIn$/ }));
+      fireEvent.click(screen.getByText('Submit answers'));
+
+      expect(onSubmit).toHaveBeenCalledWith(
+        'Question 1: Creator workflow\nQuestion 2: X, LinkedIn',
+        ['workflow', 'x', 'li'],
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('calls onDismiss when a dismissible prompt is closed', () => {
+    const onDismiss = vi.fn();
+    render(
+      <AgentInputRequestOverlay
+        onDismiss={onDismiss}
+        onSubmit={vi.fn()}
+        request={makeRequest({ dismissible: true })}
+        variant="composer"
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Dismiss question without answering',
+      }),
+    );
+    expect(onDismiss).toHaveBeenCalledWith('input-request-1');
+  });
 });

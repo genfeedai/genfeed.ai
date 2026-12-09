@@ -309,8 +309,20 @@ export class FanvueService {
     }
 
     if (!credential.accessToken || !credential.refreshToken) {
-      await this.credentialsService.patch(credential.id, {
-        isConnected: false,
+      await disconnectUnlessRefreshedByPeer({
+        isRefreshedByPeer: (stored) =>
+          Boolean(stored.accessToken && stored.refreshToken),
+        loaded: credential,
+        organizationId,
+        readStored: () =>
+          this.credentialsService.resolveBrandAccount({
+            brandId,
+            credentialId: credential.id,
+            isDisconnectedIncluded: true,
+            organizationId,
+            platform: CredentialPlatform.FANVUE,
+          }),
+        writer: this.credentialsService,
       });
       throw new PublishError(
         PublishErrorKind.CHANNEL_DISCONNECTED,

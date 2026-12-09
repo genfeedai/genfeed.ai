@@ -1,4 +1,5 @@
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
+import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
@@ -391,6 +392,9 @@ export class BotActionExecutorService {
         throw new Error('organizationId and brandId required for YouTube');
       }
 
+      // A bot has no member behind the reply, and YouTube needs one to approve
+      // each reply in the app, so it fails here until the inbox draft path covers it.
+      assertYoutubeMemberApproval('reply');
       const youtubeService = this.resolveYoutubeService();
       if (!youtubeService) {
         throw new Error('YouTube integration is unavailable');

@@ -3,6 +3,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { settleSharedIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { ResizeVideoBodyDto } from '@api/collections/videos/dto/resize-video-body.dto';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import {
   discardVideoOutput,
@@ -37,7 +38,6 @@ import {
   WebSocketEventStatus,
   WebSocketEventType,
 } from '@genfeedai/contracts';
-import type { IResizeBodyParams } from '@genfeedai/contracts/interfaces';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -88,7 +88,7 @@ export class VideosResizeController {
     @Req() request: Request,
     @CurrentUser() user: User,
     @Param('videoId') videoId: string,
-    @Body() resizeVideoDto: IResizeBodyParams,
+    @Body() resizeVideoDto: ResizeVideoBodyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 

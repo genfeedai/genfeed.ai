@@ -1,5 +1,18 @@
+export interface AgentInputRequestQuestion {
+  allowFreeText?: boolean;
+  header?: string;
+  id: string;
+  isMultiSelect?: boolean;
+  maxSelections?: number;
+  options?: AgentInputRequestOption[];
+  prompt: string;
+  recommendedOptionId?: string;
+  title?: string;
+}
+
 export interface AgentInputRequestPublishParams {
   allowFreeText?: boolean;
+  dismissible?: boolean;
   isMultiSelect?: boolean;
   maxSelections?: number;
   threadId: string;
@@ -8,6 +21,7 @@ export interface AgentInputRequestPublishParams {
   metadata?: Record<string, unknown>;
   options?: AgentInputRequestOption[];
   prompt: string;
+  questions?: AgentInputRequestQuestion[];
   recommendedOptionId?: string;
   runId?: string;
   title: string;

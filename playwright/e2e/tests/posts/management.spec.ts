@@ -34,15 +34,20 @@ test.describe('Posts — Management', () => {
     await mockPostsList(authenticatedPage);
     await postsPage.gotoNotPosted();
 
-    // Lifecycle state is a deep link, not a tab; the Filters menu's type,
-    // channel, and status facets are the current UI for narrowing the list.
+    // Lifecycle state is a deep link, not a tab; the Filters menu's channel,
+    // status, and sort facets are the current UI for narrowing the list. The
+    // channel facet covers articles (web) and newsletters (email), so there is
+    // no separate Type facet.
     await postsPage.openFilters();
-    await expect(postsPage.contentTypeFilterTrigger).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('menuitem', { name: /^Type/ }),
+    ).toHaveCount(0);
     await expect(postsPage.channelFilterTrigger).toBeVisible();
     await expect(postsPage.statusFilterTrigger).toBeVisible();
+    await expect(postsPage.sortFilterTrigger).toBeVisible();
   });
 
-  test('should render the posts table with uppercase headers, no Created column and a tinted open row', async ({
+  test('should render the posts table without a visible column header, no Created column and a tinted open row', async ({
     authenticatedPage,
   }) => {
     const postsPage = new PostsPage(authenticatedPage);
@@ -57,14 +62,14 @@ test.describe('Posts — Management', () => {
     await postsPage.gotoNotPosted();
 
     const table = authenticatedPage.getByRole('table').first();
-    await expect(
-      table.getByRole('columnheader', { name: 'Content' }),
-    ).toHaveCSS('text-transform', 'uppercase');
+    // Content and status read for themselves, so the header row is for screen
+    // readers only and sorting lives in the Filters menu.
+    await expect(table.locator('thead')).toHaveClass(/sr-only/);
     await expect(
       table.getByRole('columnheader', { name: 'Created' }),
     ).toHaveCount(0);
     await expect(table.getByRole('button', { name: 'Content' })).toHaveCount(0);
-    await expect(table.getByRole('button', { name: 'Status' })).toBeVisible();
+    await expect(table.getByRole('button', { name: 'Status' })).toHaveCount(0);
 
     // Click the status cell: the title is a link to the editor, the rest of
     // the row opens the context sidebar.
@@ -326,24 +331,6 @@ test.describe('Posts — Management', () => {
 
     await postsPage.assertOnEngageTab();
     await expect(authenticatedPage).toHaveURL(/analytics\/posts/);
-  });
-
-  test('should toggle between grid and table view', async ({
-    authenticatedPage,
-  }) => {
-    const postsPage = new PostsPage(authenticatedPage);
-
-    await mockPostsList(authenticatedPage);
-    await postsPage.gotoNotPosted();
-
-    // Try switching to table view
-    await postsPage.switchToTableView().catch(() => {});
-
-    // Try switching back to grid view
-    await postsPage.switchToGridView().catch(() => {});
-
-    // Should still be on the not-posted filter
-    await postsPage.assertOnNotPostedTab();
   });
 
   test('should include scheduled posts in the not-posted filter', async ({

@@ -874,6 +874,26 @@ with the rest in overflow, known facts on one line with an "All details"
 disclosure for the remainder, a **Needs you** block above everything else, and one
 activity timeline with a single filter instead of a tab per record type.
 
+### Tables
+
+`AppTable` (`@ui/display/table/Table`) is the one table. Its column header earns
+its place only where it tells the viewer something.
+
+- **One or two columns that read for themselves** (a post and its status, an
+  account, a link and its host, a setting and its value): pass `hideHeader`. The
+  header row stays in the page for screen readers and a select-all checkbox
+  stays visible. Sorting then has no header to live on, so order is a **Sort**
+  facet in the Filters menu, over the whole list rather than the loaded page.
+  Status is a filter facet, never a sorted column.
+- **Records with several columns, and numeric reports**: keep the header. It
+  carries the meaning and the sort.
+- **Long tables pin their header.** Every page has a sticky page header, which
+  publishes its height as `--pinned-topbar-height`. A table with more than 10
+  rows sticks its column header right under it while the rows scroll
+  (`isHeaderPinned` forces the choice). Sticky needs a wrapper that does not
+  scroll, so a table whose columns do not fit its width keeps its horizontal
+  scroll and an unpinned header instead of clipping columns.
+
 ### Input
 
 `bg-tertiary` fill (one step above the card it sits on), `border-border`, 32px tall,

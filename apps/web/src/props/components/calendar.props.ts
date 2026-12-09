@@ -7,7 +7,10 @@ export interface CalendarItem {
   title: string;
   scheduledDate?: string | Date;
   status: string;
+  /** Dimmed and inert: no preview, click, open or drag. */
   isDisabled?: boolean;
+  /** Shown and openable like any event, but cannot be dragged to another time. */
+  isLocked?: boolean;
 }
 
 /**
@@ -33,6 +36,7 @@ export interface CalendarToolbar {
  * cannot see class names that only exist at runtime.
  */
 export type CalendarEventBadgeTone =
+  | 'cancelled'
   | 'danger'
   | 'info'
   | 'muted'

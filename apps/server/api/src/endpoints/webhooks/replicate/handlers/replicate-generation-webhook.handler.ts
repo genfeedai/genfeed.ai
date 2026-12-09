@@ -116,13 +116,19 @@ export class ReplicateGenerationWebhookHandler {
       }
 
       // Handle failed generation with error message for ingredients
+      const fallbackError =
+        payload.status === (ReplicateStatus.CANCELED as string)
+          ? 'Generation was canceled'
+          : 'Generation failed';
+      const errorMessage =
+        typeof payload.error === 'string' && payload.error.length > 0
+          ? payload.error
+          : payload.error != null
+            ? JSON.stringify(payload.error)
+            : fallbackError;
       await this.webhooksService.handleFailedGeneration(
         payload.id,
-        // @ts-expect-error TS2345
-        payload.error ||
-          (payload.status === (ReplicateStatus.CANCELED as string)
-            ? 'Generation was canceled'
-            : 'Generation failed'),
+        errorMessage,
       );
     }
   }

@@ -9,16 +9,19 @@ import {
   hashBrandedGenerationArtifactManifestV1,
   hashBrandIdentitySnapshotV1,
 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
+import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import { brandArtifactValidationReportV1Schema } from '@genfeedai/contracts/api-types/contracts';
 import type {
   BrandArtifactValidationInputV1,
   BrandIdentitySnapshotV1,
 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
 
-const service = new BrandValidationService();
+const service = new BrandValidationService(fakeFilesClient);
 const zeroHash = `sha256:${'0'.repeat(64)}`;
 function snapshot(): BrandIdentitySnapshotV1 {
   const value: BrandIdentitySnapshotV1 = {
@@ -805,13 +808,21 @@ describe('canonical conservative brand validation', () => {
       await rejected(value);
     },
   );
-  it('resolves the plain service through the actual dependency-free Nest module', async () => {
+  it('resolves the service through the actual Nest module with the files client', async () => {
+    @Module({
+      exports: [FilesClientService],
+      providers: [{ provide: FilesClientService, useValue: fakeFilesClient }],
+    })
+    class FilesClientStubModule {}
     const module = await Test.createTestingModule({
       imports: [BrandValidationModule],
-    }).compile();
-    expect(module.get(BrandValidationService)).toBeInstanceOf(
-      BrandValidationService,
-    );
+    })
+      .overrideModule(FilesClientModule)
+      .useModule(FilesClientStubModule)
+      .compile();
+    const resolved = module.get(BrandValidationService);
+    expect(resolved).toBeInstanceOf(BrandValidationService);
+    expect(Reflect.get(resolved, 'files')).toBe(fakeFilesClient);
     await module.close();
   });
 });

@@ -15,6 +15,7 @@ import { MusicsUploadController } from '@api/collections/musics/controllers/musi
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import { MusicGenerationNotificationsService } from '@api/collections/musics/services/music-generation-notifications.service';
 import { MusicGenerationProviderRegistryService } from '@api/collections/musics/services/music-generation-provider-registry.service';
+import { MusicPromptService } from '@api/collections/musics/services/music-prompt.service';
 import { MusicsService } from '@api/collections/musics/services/musics.service';
 import { FalMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/fal-music-generation-provider.adapter';
 import { MurekaMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/mureka-music-generation-provider.adapter';
@@ -29,6 +30,7 @@ import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.in
 import { ByokModule } from '@api/services/byok/byok.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
+import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt-enhancement.module';
 import { FalModule } from '@api/services/integrations/fal/fal.module';
 import { MurekaModule } from '@api/services/integrations/mureka/mureka.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
@@ -57,6 +59,7 @@ import { Module } from '@nestjs/common';
     ByokModule,
     CreditsModule,
     ContentHarnessModule,
+    MediaPromptEnhancementModule,
     FailedGenerationModule,
     FalModule,
     FilesClientModule,
@@ -80,6 +83,7 @@ import { Module } from '@nestjs/common';
     FalMusicGenerationProviderAdapter,
     MurekaMusicGenerationProviderAdapter,
     ReplicateMusicGenerationProviderAdapter,
+    MusicPromptService,
     MusicGenerationService,
     CreditsGuard,
     ModelsGuard,

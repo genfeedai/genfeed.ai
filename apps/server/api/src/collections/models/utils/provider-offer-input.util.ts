@@ -2,9 +2,6 @@ import { adaptFalHappyWanRequest } from '@api/collections/models/utils/fal-happy
 import { adaptFalKlingV3Request } from '@api/collections/models/utils/fal-kling-v3-offer.util';
 import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-seedance-offer.util';
 import { adaptFliqSeedreamRequest } from '@api/collections/models/utils/fliq-seedream-offer.util';
-import { adaptKieMinimaxH3Request } from '@api/collections/models/utils/kie-minimax-h3-offer.util';
-import { adaptKieSeedanceFastRequest } from '@api/collections/models/utils/kie-seedance-fast-offer.util';
-import { adaptKieWan3Request } from '@api/collections/models/utils/kie-wan-3-offer.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { z } from 'zod';
@@ -42,28 +39,6 @@ export function mapProviderOfferInput(
   const fliqSeedream = adaptFliqSeedreamRequest(offer?.endpoint, request);
   if (fliqSeedream === null) return null;
   if (fliqSeedream) request = fliqSeedream;
-  const kieH3 = adaptKieMinimaxH3Request(offer?.endpoint, request);
-  if (kieH3 === null) return null;
-  if (kieH3) request = kieH3;
-  const kieWan = adaptKieWan3Request(offer?.endpoint, request);
-  if (kieWan === null) return null;
-  if (kieWan) request = kieWan;
-  const kieSeedance = adaptKieSeedanceFastRequest(offer?.endpoint, request);
-  if (kieSeedance === null) return null;
-  if (kieSeedance) request = kieSeedance;
-  if (schema.$id === 'kie-kling-3.0' && request.providerInput) {
-    const native = { ...request.providerInput };
-    if (native.mode === 'standard') native.mode = 'std';
-    if (typeof native.duration === 'number')
-      native.duration = String(native.duration);
-    const frames = [native.start_image, native.end_image].filter(
-      (value): value is string => typeof value === 'string' && value.length > 0,
-    );
-    if (frames.length) native.image_urls = frames;
-    delete native.start_image;
-    delete native.end_image;
-    request = { ...request, providerInput: native };
-  }
   const properties = schema.properties;
   const input: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(request.providerInput ?? {})) {

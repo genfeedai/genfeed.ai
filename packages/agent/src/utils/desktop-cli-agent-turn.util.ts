@@ -383,6 +383,7 @@ export function runDesktopCliAgentTurn(params: {
 
       const state = store.getState();
       state.clearTurnAcpPermissions(turnId);
+      state.setDesktopStartupPhase(null);
       if (selectActiveRun(state).runId === runId) {
         state.setActiveRun(null, { startedAt: null, status });
       }
@@ -392,6 +393,11 @@ export function runDesktopCliAgentTurn(params: {
 
     const handleEvent = (event: DesktopCliAgentEvent) => {
       switch (event.type) {
+        case 'startup-phase':
+          if (isVisible()) {
+            store.getState().setDesktopStartupPhase(event.phase);
+          }
+          return;
         case 'session':
           model = event.model ?? model;
           return;
@@ -407,6 +413,9 @@ export function runDesktopCliAgentTurn(params: {
           });
           return;
         case 'text-delta':
+          if (store.getState().desktopStartupPhase !== null) {
+            store.getState().setDesktopStartupPhase(null);
+          }
           text += event.text;
           scheduleAssistantRender();
           return;
@@ -494,6 +503,7 @@ export function runDesktopCliAgentTurn(params: {
 
     const acpConfigValues = store.getState().acpConfigValues;
     const hasConfigValues = Object.keys(acpConfigValues).length > 0;
+    const selectedSpecialistRole = store.getState().selectedSpecialistRole;
 
     bridge.agentRuntime
       .startTurn({
@@ -504,6 +514,9 @@ export function runDesktopCliAgentTurn(params: {
         ...(pageContext ? { pageContext } : {}),
         prompt: content,
         runtimeKey,
+        ...(selectedSpecialistRole
+          ? { specialistRole: selectedSpecialistRole }
+          : {}),
         threadId,
         turnId,
         ...(workspaceFolder ? { workspaceFolder } : {}),
