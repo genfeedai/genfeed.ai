@@ -1,11 +1,15 @@
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
+import { CardPadding } from '@genfeedai/contracts';
 import { EnvironmentService } from '@services/core/environment.service';
+import Card from '@ui/card/Card';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@ui/primitives/accordion';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import ButtonRequestAccess from '@web-components/buttons/request-access/button-request-access/ButtonRequestAccess';
 import RelatedLinks from '@web-components/content/RelatedLinks';
 import MarketingEntrance from '@web-components/MarketingEntrance';
@@ -70,10 +74,12 @@ export default function FAQContent({
           <div className="gsap-grid grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-12">
             <div className="space-y-12">
               <div className="gsap-hero">
-                <h2 className="text-4xl font-semibold mb-4">{copy.heading}</h2>
-                <p className="text-lg text-muted-foreground">
+                <Heading as="h2" className="mb-4" size="section">
+                  {copy.heading}
+                </Heading>
+                <Text as="p" color="muted" size="lg">
                   {copy.subheading}
-                </p>
+                </Text>
               </div>
 
               {faqs.map((category) => (
@@ -89,7 +95,9 @@ export default function FAQContent({
                     <div className="p-2 bg-primary/10 text-primary">
                       {CATEGORY_ICONS[category.slug]}
                     </div>
-                    <h2 className="text-2xl font-semibold">{category.name}</h2>
+                    <Heading as="h2" size="2xl">
+                      {category.name}
+                    </Heading>
                   </div>
 
                   <Accordion type="single" collapsible className="space-y-3">
@@ -97,7 +105,7 @@ export default function FAQContent({
                       <AccordionItem
                         key={item.question}
                         value={item.question}
-                        className="bg-foreground/5 border border-foreground/10 px-2 data-[state=open]:bg-foreground/5"
+                        className="bg-gray-100 border border-border px-2 data-[state=open]:bg-gray-100"
                       >
                         <AccordionTrigger className="p-4 text-base font-medium hover:no-underline text-left">
                           {item.question}
@@ -117,10 +125,14 @@ export default function FAQContent({
 
             <div className="hidden lg:block">
               <div className="sticky top-24 space-y-6">
-                <div className="gen-card-spotlight p-6">
-                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-label mb-4">
+                <Card padding={CardPadding.XL}>
+                  <Heading
+                    as="h3"
+                    className="mb-4 uppercase tracking-label text-muted-foreground"
+                    size="sm"
+                  >
                     {copy.jumpTo}
-                  </h3>
+                  </Heading>
                   <nav className="space-y-1">
                     {faqs.map((category) => (
                       // Plain fragment links: the page stays server-rendered and
@@ -128,7 +140,7 @@ export default function FAQContent({
                       <a
                         key={category.slug}
                         href={`#${category.slug}`}
-                        className="flex items-center gap-3 w-full px-3 py-2.5 text-left text-sm text-muted-foreground hover:text-foreground hover:bg-foreground/10 transition-colors"
+                        className="flex items-center gap-3 w-full px-3 py-2.5 text-left text-sm text-muted-foreground hover:text-foreground hover:bg-gray-100 transition-colors"
                       >
                         {CATEGORY_ICONS[category.slug]}
                         <span>{category.name}</span>
@@ -138,27 +150,33 @@ export default function FAQContent({
                       </a>
                     ))}
                   </nav>
-                </div>
+                </Card>
 
                 {/* Contact card */}
-                <div className="bg-primary/10 border border-primary/20 p-6">
+                <Card padding={CardPadding.XL}>
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2 bg-primary/20 text-primary">
-                      <MessageSquare className="size-5" />
+                    <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                      <MessageSquare className="size-5 text-foreground" />
                     </div>
-                    <h3 className="font-semibold">{copy.stillHaveQuestions}</h3>
+                    <Heading as="h3" size="lg">
+                      {copy.stillHaveQuestions}
+                    </Heading>
                   </div>
-                  <p className="text-sm text-muted-foreground mb-5">
+                  <Text as="p" className="mb-5" color="muted" size="sm">
                     {copy.signUpDesktop}
-                  </p>
+                  </Text>
                   <ButtonRequestAccess label={accessLabel} />
-                </div>
+                </Card>
 
                 {/* Quick contact */}
-                <div className="gen-card-spotlight p-6">
-                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-label mb-4">
+                <Card padding={CardPadding.XL}>
+                  <Heading
+                    as="h3"
+                    className="mb-4 uppercase tracking-label text-muted-foreground"
+                    size="sm"
+                  >
                     {copy.contactUs}
-                  </h3>
+                  </Heading>
                   <a
                     href="mailto:hello@genfeed.ai"
                     className="flex items-center gap-3 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -166,7 +184,7 @@ export default function FAQContent({
                     <Mail className="size-5" />
                     hello@genfeed.ai
                   </a>
-                </div>
+                </Card>
               </div>
             </div>
           </div>
@@ -174,18 +192,20 @@ export default function FAQContent({
 
         {/* Mobile CTA - only visible on mobile */}
         <section className="lg:hidden w-full pb-20 px-8">
-          <div className="bg-primary/10 border border-primary/20 p-6 text-center">
+          <Card className="text-center" padding={CardPadding.XL}>
             <div className="flex items-center justify-center gap-3 mb-4">
-              <div className="p-2 bg-primary/20 text-primary">
-                <MessageSquare className="size-5" />
+              <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                <MessageSquare className="size-5 text-foreground" />
               </div>
-              <h3 className="font-semibold">{copy.stillHaveQuestions}</h3>
+              <Heading as="h3" size="lg">
+                {copy.stillHaveQuestions}
+              </Heading>
             </div>
-            <p className="text-sm text-muted-foreground mb-5">
+            <Text as="p" className="mb-5" color="muted" size="sm">
               {copy.signUpMobile}
-            </p>
+            </Text>
             <ButtonRequestAccess label={accessLabel} />
-          </div>
+          </Card>
         </section>
         <RelatedLinks links={relatedLinks} title={copy.keepExploring} />
       </PageLayout>

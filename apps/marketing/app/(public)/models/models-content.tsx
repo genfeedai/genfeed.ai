@@ -71,7 +71,7 @@ function CatalogSignal({ models }: ModelsContentProps) {
   const providerCount = new Set(models?.map((model) => model.provider)).size;
 
   return (
-    <div className="w-full max-w-xl border-l border-foreground/10 pl-7 sm:pl-10">
+    <div className="w-full max-w-xl border-l border-border pl-7 sm:pl-10">
       {models && models.length > 0 ? (
         <div className="mt-6 grid grid-cols-3 gap-3 sm:gap-5">
           {[
@@ -83,14 +83,14 @@ function CatalogSignal({ models }: ModelsContentProps) {
               <Text className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl">
                 {item.value}
               </Text>
-              <Text className="mt-3 text-sm text-foreground/70">
+              <Text className="mt-3 text-sm text-muted-foreground">
                 {item.label}
               </Text>
             </div>
           ))}
         </div>
       ) : (
-        <div className="mt-6 flex items-center gap-3 text-foreground/70">
+        <div className="mt-6 flex items-center gap-3 text-muted-foreground">
           <RefreshCw className="size-5" />
           <Text>
             {models
@@ -99,7 +99,7 @@ function CatalogSignal({ models }: ModelsContentProps) {
           </Text>
         </div>
       )}
-      <Text className="mt-7 max-w-md text-sm leading-6 text-foreground/60">
+      <Text className="mt-7 max-w-md text-sm leading-6 text-muted-foreground">
         Read from the same public registry as the app and refreshed hourly.
       </Text>
       {/*
@@ -163,14 +163,11 @@ export default function ModelsContent({ models }: ModelsContentProps) {
       >
         {models === null ? (
           <section className="container mx-auto px-6 pb-16 md:pb-32">
-            <div className="max-w-3xl border-y border-foreground/10 py-16">
-              <Heading
-                as="h2"
-                className="text-4xl font-semibold tracking-[-0.02em] text-foreground"
-              >
+            <div className="max-w-3xl border-y border-border py-16">
+              <Heading as="h2" size="section">
                 The registry could not be reached.
               </Heading>
-              <Text className="mt-5 max-w-xl text-base leading-7 text-foreground/70">
+              <Text className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
                 This page never substitutes a hardcoded list. Try again when the
                 public catalog connection is restored.
               </Text>
@@ -178,14 +175,11 @@ export default function ModelsContent({ models }: ModelsContentProps) {
           </section>
         ) : models.length === 0 ? (
           <section className="container mx-auto px-6 pb-16 md:pb-32">
-            <div className="max-w-3xl border-y border-foreground/10 py-16">
-              <Heading
-                as="h2"
-                className="text-4xl font-semibold tracking-[-0.02em] text-foreground"
-              >
+            <div className="max-w-3xl border-y border-border py-16">
+              <Heading as="h2" size="section">
                 No public models are listed yet.
               </Heading>
-              <Text className="mt-5 max-w-xl text-base leading-7 text-foreground/70">
+              <Text className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
                 The page is connected to the registry and will populate when a
                 model is published for public use.
               </Text>
@@ -193,16 +187,13 @@ export default function ModelsContent({ models }: ModelsContentProps) {
           </section>
         ) : (
           <div className="container mx-auto px-6 pb-16 md:pb-32">
-            <div className="mb-20 flex flex-col justify-between gap-6 border-b border-foreground/10 pb-10 sm:flex-row sm:items-end">
+            <div className="mb-20 flex flex-col justify-between gap-6 border-b border-border pb-10 sm:flex-row sm:items-end">
               <div>
-                <Heading
-                  as="h2"
-                  className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl"
-                >
+                <Heading as="h2" size="section">
                   Choose by output
                 </Heading>
               </div>
-              <Text className="max-w-md text-sm leading-6 text-foreground/60">
+              <Text className="max-w-md text-sm leading-6 text-muted-foreground">
                 Availability, defaults, and capabilities update from the
                 registry. Nothing on this page is maintained by hand.
               </Text>
@@ -215,22 +206,19 @@ export default function ModelsContent({ models }: ModelsContentProps) {
                   key={category}
                 >
                   <div>
-                    <Heading
-                      as="h2"
-                      className="text-3xl font-semibold tracking-[-0.02em] text-foreground"
-                    >
+                    <Heading as="h2" size="section">
                       {titleCase(category)}
                     </Heading>
-                    <Text className="mt-3 text-sm text-foreground/60">
+                    <Text className="mt-3 text-sm text-muted-foreground">
                       {categoryModels.length}{' '}
                       {categoryModels.length === 1 ? 'model' : 'models'}
                     </Text>
                   </div>
 
-                  <ol className="border-t border-foreground/10">
+                  <ol className="border-t border-border">
                     {categoryModels.map((model) => (
                       <li
-                        className="grid scroll-mt-24 gap-5 border-b border-foreground/10 py-7 sm:grid-cols-[minmax(0,1fr)_auto] sm:py-8"
+                        className="grid scroll-mt-24 gap-5 border-b border-border py-7 sm:grid-cols-[minmax(0,1fr)_auto] sm:py-8"
                         id={modelAnchorId(model.key)}
                         key={model.id}
                       >
@@ -238,7 +226,8 @@ export default function ModelsContent({ models }: ModelsContentProps) {
                           <div className="flex flex-wrap items-center gap-2">
                             <Heading
                               as="h3"
-                              className="text-xl font-semibold tracking-[-0.02em] text-foreground"
+                              className="tracking-[-0.02em]"
+                              size="xl"
                             >
                               <Link
                                 className="underline-offset-4 hover:underline"
@@ -252,7 +241,7 @@ export default function ModelsContent({ models }: ModelsContentProps) {
                             ) : null}
                           </div>
                           {model.description ? (
-                            <Text className="mt-3 max-w-2xl text-sm leading-6 text-foreground/70">
+                            <Text className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
                               {model.description}
                             </Text>
                           ) : null}
@@ -262,7 +251,7 @@ export default function ModelsContent({ models }: ModelsContentProps) {
                                 .slice(0, 4)
                                 .map((capability) => (
                                   <Text
-                                    className="text-xs text-foreground/60"
+                                    className="text-xs text-muted-foreground"
                                     key={capability}
                                   >
                                     {titleCase(capability)}
@@ -271,7 +260,7 @@ export default function ModelsContent({ models }: ModelsContentProps) {
                             </div>
                           ) : null}
                         </div>
-                        <Text className="text-sm text-foreground/60 sm:pt-1">
+                        <Text className="text-sm text-muted-foreground sm:pt-1">
                           {titleCase(model.provider)}
                         </Text>
                       </li>

@@ -9,6 +9,8 @@ import {
   TableHeader,
   TableRow,
 } from '@ui/primitives/table';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import ButtonRequestAccess from '@web-components/buttons/request-access/button-request-access/ButtonRequestAccess';
 import RelatedLinks from '@web-components/content/RelatedLinks';
 import PageLayout from '@web-components/PageLayout';
@@ -47,10 +49,12 @@ export default function ComparisonPage({
       description={`Why Genfeed tracks revenue and ${competitor.name} doesn't. Compare features and pricing.`}
     >
       <section className="max-w-4xl mx-auto py-20 text-center">
-        <h2 className="text-5xl font-semibold mb-4">
+        <Heading as="h2" className="mb-4" size="section">
           Genfeed vs {competitor.name}
-        </h2>
-        <p className="text-xl text-muted-foreground">{competitor.tagline}</p>
+        </Heading>
+        <Text as="p" color="muted" size="xl">
+          {competitor.tagline}
+        </Text>
       </section>
 
       <section className="max-w-5xl mx-auto pb-20">
@@ -85,25 +89,29 @@ export default function ComparisonPage({
       </section>
 
       <section className="max-w-4xl mx-auto pb-20">
-        <h2 className="text-3xl font-semibold mb-6 text-center">
+        <Heading as="h2" className="mb-6 text-center" size="3xl">
           Which one fits your work
-        </h2>
+        </Heading>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card isHeaderInside label={`Choose ${competitor.name} when`}>
-            <p className="text-sm">{competitor.whenToUseCompetitor}.</p>
-            <p className="text-sm gen-text-muted mt-3">
+            <Text as="p" size="sm">
+              {competitor.whenToUseCompetitor}.
+            </Text>
+            <Text as="p" className="mt-3" color="muted" size="sm">
               Built for: {competitor.targetAudience}
-            </p>
-            <p className="text-sm gen-text-muted mt-1">
+            </Text>
+            <Text as="p" className="mt-1" color="muted" size="sm">
               Pricing: {competitor.pricing}
-            </p>
+            </Text>
           </Card>
           <Card isHeaderInside label="Choose Genfeed when">
-            <p className="text-sm">{competitor.whenToUseGenFeed}.</p>
-            <p className="text-sm gen-text-muted mt-3">
+            <Text as="p" size="sm">
+              {competitor.whenToUseGenFeed}.
+            </Text>
+            <Text as="p" className="mt-3" color="muted" size="sm">
               Free to start, pay per output, or self-host the open-source
               Community build under AGPL-3.0.
-            </p>
+            </Text>
           </Card>
         </div>
       </section>

@@ -128,6 +128,16 @@ export {
 } from './field-control';
 export { focusRingClassName, focusRingInsetClassName } from './focus-ring';
 export { Form, type FormProps } from './form';
+export {
+  GridFrame,
+  GridFrameCell,
+  type GridFrameCellPadding,
+  type GridFrameCellProps,
+  type GridFrameColumns,
+  type GridFrameProps,
+  GridFrameRow,
+  type GridFrameRowProps,
+} from './grid-frame';
 export { Input, type InputProps } from './input';
 export {
   InputGroup,
@@ -168,6 +178,16 @@ export { Progress, type ProgressProps } from './progress';
 export type { ProgressTone } from './progress.variants';
 export { RadioGroup, RadioGroupItem } from './radio-group';
 export { default as RangeField, type RangeFieldProps } from './range-field';
+export {
+  Schematic,
+  SchematicConnector,
+  type SchematicConnectorOrientation,
+  type SchematicConnectorProps,
+  SchematicNode,
+  type SchematicNodeProps,
+  type SchematicPadding,
+  type SchematicProps,
+} from './schematic';
 export { ScrollArea, ScrollBar } from './scroll-area';
 export { default as Searchbar, type SearchbarProps } from './searchbar';
 export {
@@ -221,3 +241,4 @@ export {
   TooltipProvider,
   TooltipTrigger,
 } from './tooltip';
+export { WindowFrame, type WindowFrameProps } from './window-frame';

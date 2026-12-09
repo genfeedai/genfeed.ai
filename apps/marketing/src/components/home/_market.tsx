@@ -1,3 +1,10 @@
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { Button } from '@ui/primitives/button';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { getHomeCopy } from '@website-src/i18n/copy/home';
@@ -35,20 +42,17 @@ export default function HomeMarket({
   return (
     <section
       id="market"
-      className="gen-section-spacing-lg border-b border-foreground/5"
+      className="gen-section-spacing-lg border-b border-border"
     >
       <div className="container mx-auto px-6">
         <div className="flex max-w-3xl flex-col gap-5" data-reveal="up">
-          <Text className="text-xs font-semibold uppercase tracking-label text-foreground/80">
+          <Text as="p" variant="eyebrow">
             {copy.market.eyebrow}
           </Text>
-          <Heading
-            as="h2"
-            className="text-5xl font-semibold leading-[0.98] tracking-[-0.02em] text-foreground sm:text-6xl"
-          >
+          <Heading as="h2" size="section">
             {copy.market.title}
           </Heading>
-          <Text className="max-w-2xl text-base leading-7 text-foreground/80 md:text-lg">
+          <Text className="max-w-2xl" variant="lede">
             {copy.market.body}
           </Text>
         </div>
@@ -58,36 +62,41 @@ export default function HomeMarket({
           <HomeAppScreenFigure screen={screens.ads} />
         </div>
 
-        <div
-          className="mt-12 grid gap-px bg-foreground/10 sm:grid-cols-2"
-          data-reveal="up"
-        >
-          <div className="flex flex-col gap-1 bg-background p-6">
-            <Text className="text-sm font-semibold text-foreground">
-              {copy.market.everyAccountTitle}
-            </Text>
-            <Text className="text-sm leading-6 text-foreground/80">
-              {copy.market.everyAccountBody(writeScans(scans.free))}
-            </Text>
-          </div>
-          <div className="flex flex-col gap-1 bg-background p-6">
-            <Text className="text-sm font-semibold text-foreground">
-              {copy.market.planTitle}
-            </Text>
-            <Text className="text-sm leading-6 text-foreground/80">
-              {copy.market.planBody(
-                writeScans(scans.pro),
-                writeScans(scans.scale),
-              )}{' '}
-              <Link
-                className="font-semibold underline underline-offset-4"
-                href={localizeHref('/pricing', locale)}
-              >
-                {copy.market.seePlans}
-              </Link>
-            </Text>
-          </div>
-        </div>
+        <GridFrame className="mt-12" data-reveal="up">
+          <GridFrameRow columns={2}>
+            <GridFrameCell className="flex flex-col gap-1">
+              <Text as="p" size="sm" weight="semibold">
+                {copy.market.everyAccountTitle}
+              </Text>
+              <Text as="p" className="leading-6" color="muted" size="sm">
+                {copy.market.everyAccountBody(writeScans(scans.free))}
+              </Text>
+            </GridFrameCell>
+            <GridFrameCell className="flex flex-col gap-1">
+              <Text as="p" size="sm" weight="semibold">
+                {copy.market.planTitle}
+              </Text>
+              <Text as="p" className="leading-6" color="muted" size="sm">
+                {copy.market.planBody(
+                  writeScans(scans.pro),
+                  writeScans(scans.scale),
+                )}{' '}
+                <Button
+                  asChild
+                  className="text-sm font-semibold underline"
+                  size={ButtonSize.INLINE}
+                  textTransform="none"
+                  variant={ButtonVariant.LINK}
+                  withWrapper={false}
+                >
+                  <Link href={localizeHref('/pricing', locale)}>
+                    {copy.market.seePlans}
+                  </Link>
+                </Button>
+              </Text>
+            </GridFrameCell>
+          </GridFrameRow>
+        </GridFrame>
       </div>
     </section>
   );

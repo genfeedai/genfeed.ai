@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
+import { Text } from '@ui/typography/text';
 import { AGENT_CONNECT_EVENT } from '@web-components/buttons/connect-agent/connect-agent.event';
 import AgentClientLogo from '@web-components/content/AgentClientLogo';
 import { ExternalLink } from 'lucide-react';
@@ -138,7 +139,7 @@ export default function AgentConnectDialog({
                     : undefined
                 }
                 aria-pressed={client ? family?.name === option.name : undefined}
-                className="h-auto min-h-10 w-full justify-start gap-2 rounded-md px-2 py-2 text-left whitespace-normal aria-pressed:bg-foreground/10"
+                className="h-auto min-h-10 w-full justify-start gap-2 rounded-md px-2 py-2 text-left whitespace-normal aria-pressed:bg-gray-300"
                 key={option.name}
                 onClick={() => {
                   if (family?.name !== option.name)
@@ -161,7 +162,7 @@ export default function AgentConnectDialog({
                   </span>
                   {!client ? (
                     <span
-                      className="block text-xs leading-5 text-foreground/60"
+                      className="block text-xs leading-5 text-muted-foreground"
                       id={`agent-family-${option.slugs[0]}-description`}
                     >
                       {option.description}
@@ -173,7 +174,7 @@ export default function AgentConnectDialog({
           </nav>
           {client ? (
             <DialogBody
-              className="min-w-0 py-0 sm:border-l sm:border-foreground/10 sm:pl-5"
+              className="min-w-0 py-0 sm:border-l sm:border-border sm:pl-5"
               key={family?.name}
             >
               <div>
@@ -201,9 +202,9 @@ export default function AgentConnectDialog({
                         1. Add Genfeed
                       </AccordionTrigger>
                       <AccordionContent className="space-y-4">
-                        <p className="text-sm leading-6 text-foreground/80">
+                        <Text as="p" className="leading-6" size="sm">
                           {client.connectInstruction}
-                        </p>
+                        </Text>
                         {client.installation.command ? (
                           <CommandBlock
                             label={client.installation.method}
@@ -253,9 +254,9 @@ export default function AgentConnectDialog({
                           CLI setup
                         </AccordionTrigger>
                         <AccordionContent className="space-y-4">
-                          <p className="text-sm leading-6 text-foreground/80">
+                          <Text as="p" className="leading-6" size="sm">
                             {client.oauth.authorizationInstruction}
-                          </p>
+                          </Text>
                           {getAgentClientMcpBlocks(client).map((block) => (
                             <CommandBlock key={block.label} {...block} />
                           ))}
@@ -280,12 +281,12 @@ export default function AgentConnectDialog({
                         2. Approve and check the connection
                       </AccordionTrigger>
                       <AccordionContent>
-                        <p className="text-sm leading-6 text-foreground/80">
+                        <Text as="p" className="leading-6" size="sm">
                           Sign in or create your Genfeed account when prompted,
                           then approve access. Ask {client.name} to show your
                           brands. Generation in Genfeed uses your Genfeed
                           credits.
-                        </p>
+                        </Text>
                       </AccordionContent>
                     </AccordionItem>
                     {client.skillsCommand ? (
@@ -294,9 +295,9 @@ export default function AgentConnectDialog({
                           Skills-only alternative
                         </AccordionTrigger>
                         <AccordionContent className="space-y-4">
-                          <p className="text-sm leading-6 text-foreground/80">
+                          <Text as="p" className="leading-6" size="sm">
                             {AGENT_CLIENT_SKILLS_ONLY_COPY}
-                          </p>
+                          </Text>
                           <CommandBlock
                             label="Skills-only alternative"
                             value={client.skillsCommand}
@@ -310,10 +311,10 @@ export default function AgentConnectDialog({
                           Setup prompt
                         </AccordionTrigger>
                         <AccordionContent className="space-y-4">
-                          <p className="text-sm leading-6 text-foreground/80">
+                          <Text as="p" className="leading-6" size="sm">
                             To let {client.name} configure the connector with
                             local shell access, paste this setup prompt.
-                          </p>
+                          </Text>
                           <CommandBlock
                             label="Setup prompt"
                             value={client.setupPrompt}

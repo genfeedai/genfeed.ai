@@ -5,6 +5,14 @@ import {
   loadHomeProof,
   platformLabel,
 } from '@data/home-proof.data';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
+import { Button } from '@ui/primitives/button';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
@@ -26,45 +34,60 @@ function formatDate(value: string): string {
 function ProofPost({ post }: { post: HomeProofPost }): React.ReactElement {
   const platform = platformLabel(post.platform);
   return (
-    <li className="flex flex-col gap-3">
+    <Card
+      as="li"
+      className="overflow-hidden"
+      gap={CardGap.NONE}
+      isInteractive
+      padding={CardPadding.NONE}
+    >
       <a
-        className="group relative block aspect-[4/5] overflow-hidden bg-foreground/5"
+        className="group relative block aspect-[4/5] overflow-hidden bg-tertiary"
         href={post.url}
         rel="noopener noreferrer"
         target="_blank"
       >
         <Image
           alt={`${post.brandName}: ${post.label}, first picture of the ${platform} post`}
-          className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          className="object-cover outline-media transition-transform duration-300 group-hover:scale-[1.02]"
           fill
           sizes="(min-width: 1024px) 16vw, (min-width: 640px) 33vw, 50vw"
           src={`/home-proof/${post.id}`}
           unoptimized
         />
       </a>
-      <div className="flex flex-col gap-1">
-        <Text className="text-sm font-semibold text-foreground">
+      <div className="flex flex-col items-start gap-1 p-4">
+        <Text as="p" size="sm" weight="semibold">
           {post.brandName}
         </Text>
         {post.caption ? (
-          <Text className="line-clamp-3 text-sm leading-6 text-foreground/80">
+          <Text
+            as="p"
+            className="line-clamp-3 leading-6"
+            color="muted"
+            size="sm"
+          >
             {post.caption}
           </Text>
         ) : null}
-        <a
-          className="text-sm font-semibold text-foreground underline underline-offset-4"
-          href={post.url}
-          rel="noopener noreferrer"
-          target="_blank"
+        <Button
+          asChild
+          className="text-sm font-semibold underline"
+          size={ButtonSize.INLINE}
+          textTransform="none"
+          variant={ButtonVariant.LINK}
+          withWrapper={false}
         >
-          Open on {platform}
-          <span className="sr-only">: {post.label}</span>
-        </a>
-        <Text className="text-xs text-foreground/60">
+          <a href={post.url} rel="noopener noreferrer" target="_blank">
+            Open on {platform}
+            <span className="sr-only">: {post.label}</span>
+          </a>
+        </Button>
+        <Text as="p" variant="meta">
           {formatDate(post.publishedAt)}
         </Text>
       </div>
-    </li>
+    </Card>
   );
 }
 
@@ -74,17 +97,17 @@ function ProofArticle({
   article: HomeProofArticle;
 }): React.ReactElement {
   return (
-    <li>
+    <Card as="li" isInteractive padding={CardPadding.NONE}>
       <Link
-        className="group flex items-center gap-4"
+        className="group flex items-center gap-4 p-3"
         href={article.url}
         prefetch={false}
       >
         {article.coverImageUrl ? (
-          <span className="relative block aspect-[3/2] w-28 shrink-0 overflow-hidden bg-foreground/5">
+          <span className="relative block aspect-[3/2] w-28 shrink-0 overflow-hidden rounded-md bg-tertiary">
             <Image
               alt=""
-              className="object-cover"
+              className="object-cover outline-media"
               fill
               sizes="112px"
               src={article.coverImageUrl}
@@ -93,15 +116,17 @@ function ProofArticle({
           </span>
         ) : null}
         <span className="flex flex-col gap-1">
-          <span className="text-sm font-semibold text-foreground underline-offset-4 group-hover:underline">
+          <Text
+            className="underline-offset-4 group-hover:underline"
+            size="sm"
+            weight="semibold"
+          >
             {article.label}
-          </span>
-          <span className="text-xs text-foreground/60">
-            {formatDate(article.publishedAt)}
-          </span>
+          </Text>
+          <Text variant="meta">{formatDate(article.publishedAt)}</Text>
         </span>
       </Link>
-    </li>
+    </Card>
   );
 }
 
@@ -118,22 +143,18 @@ export function HomeProofView({
     <section
       id="proof"
       aria-labelledby="home-proof-heading"
-      className="gen-section-spacing-lg border-b border-foreground/5"
+      className="gen-section-spacing-lg border-b border-border"
       data-testid="home-proof"
     >
       <div className="container mx-auto px-6">
         <div className="flex max-w-3xl flex-col gap-5" data-reveal="up">
-          <Text className="text-xs font-semibold uppercase tracking-label text-foreground/80">
+          <Text as="p" variant="eyebrow">
             Published with Genfeed
           </Text>
-          <Heading
-            as="h2"
-            className="text-5xl font-semibold leading-[0.98] tracking-[-0.02em] text-foreground sm:text-6xl"
-            id="home-proof-heading"
-          >
+          <Heading as="h2" id="home-proof-heading" size="section">
             Our own brands run on it
           </Heading>
-          <Text className="max-w-2xl text-base leading-7 text-foreground/80 md:text-lg">
+          <Text className="max-w-2xl" variant="lede">
             These went out through Genfeed on accounts we run ourselves. Each
             one opens the live post.
           </Text>
@@ -142,7 +163,7 @@ export function HomeProofView({
         {posts.length ? (
           <ul
             aria-label="Posts published with Genfeed"
-            className="mt-12 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]"
+            className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]"
             data-reveal="up"
           >
             {posts.map((post) => (
@@ -153,10 +174,10 @@ export function HomeProofView({
 
         {articles.length ? (
           <div className="mt-14 flex flex-col gap-5" data-reveal="up">
-            <Text className="text-sm font-semibold text-foreground">
+            <Text as="p" size="sm" weight="semibold">
               Latest articles, written and published with Genfeed
             </Text>
-            <ul className="grid gap-6 md:grid-cols-3">
+            <ul className="grid gap-4 md:grid-cols-3">
               {articles.map((article) => (
                 <ProofArticle key={article.id} article={article} />
               ))}
@@ -176,7 +197,7 @@ export function HomeProofFallback(): React.ReactElement {
     <section
       aria-busy="true"
       aria-label="Published with Genfeed"
-      className="gen-section-spacing-lg border-b border-foreground/5"
+      className="gen-section-spacing-lg border-b border-border"
       data-testid="home-proof-fallback"
       id="proof"
     >

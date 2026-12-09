@@ -23,7 +23,7 @@ function CatalogSignal({
   const videoCount = pages.filter((page) => page.outputType === 'video').length;
 
   return (
-    <div className="w-full max-w-xl border-l border-foreground/10 pl-7 sm:pl-10">
+    <div className="w-full max-w-xl border-l border-border pl-7 sm:pl-10">
       <div className="mt-6 grid grid-cols-3 gap-3 sm:gap-5">
         {[
           { label: 'Presets', value: pages.length },
@@ -34,13 +34,13 @@ function CatalogSignal({
             <Text className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl">
               {item.value}
             </Text>
-            <Text className="mt-3 block text-sm text-foreground/70">
+            <Text className="mt-3 block text-sm text-muted-foreground">
               {item.label}
             </Text>
           </div>
         ))}
       </div>
-      <Text className="mt-7 block max-w-md text-sm leading-6 text-foreground/60">
+      <Text className="mt-7 block max-w-md text-sm leading-6 text-muted-foreground">
         Read from the open-source catalog the app and the store use. Each one
         shows a real run.
       </Text>
@@ -54,7 +54,7 @@ export function PresetCard({ page }: { page: PresetPage }): React.ReactElement {
   return (
     <li>
       <Link
-        className="group block overflow-hidden rounded-lg bg-card shadow-border-strong transition-colors hover:bg-foreground/5"
+        className="group block overflow-hidden rounded-lg bg-card shadow-border-strong transition-colors hover:bg-gray-100"
         href={`/presets/${page.slug}`}
       >
         <div className="relative">
@@ -70,10 +70,10 @@ export function PresetCard({ page }: { page: PresetPage }): React.ReactElement {
           ) : null}
         </div>
         <div className="p-5">
-          <Heading as="h3" className="text-lg font-semibold text-foreground">
+          <Heading as="h3" size="lg">
             {page.label}
           </Heading>
-          <Text className="mt-2 block text-sm leading-6 text-foreground/70">
+          <Text className="mt-2 block text-sm leading-6 text-muted-foreground">
             {page.description}
           </Text>
         </div>
@@ -135,16 +135,13 @@ export default function PresetsContent({
                   key={group.id}
                 >
                   <div>
-                    <Heading
-                      as="h2"
-                      className="text-3xl font-semibold tracking-[-0.02em] text-foreground"
-                    >
+                    <Heading as="h2" size="section">
                       {group.title}
                     </Heading>
-                    <Text className="mt-3 block text-sm text-foreground/60">
+                    <Text className="mt-3 block text-sm text-muted-foreground">
                       {group.blurb}
                     </Text>
-                    <Text className="mt-3 block text-sm text-foreground/60">
+                    <Text className="mt-3 block text-sm text-muted-foreground">
                       {groupPages.length}{' '}
                       {groupPages.length === 1 ? 'preset' : 'presets'}
                     </Text>

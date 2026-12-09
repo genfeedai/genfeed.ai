@@ -1,6 +1,8 @@
 import PostsIngredientsList from '@pages/posts/ingredients/posts-ingredients-list';
 import { getPublicIngredientsPageCached } from '@public/posts/posts-loader';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
 import { Suspense } from 'react';
 
@@ -41,23 +43,23 @@ export default async function PostsByIngredientsPage({
         the route on its own.
       */}
       <section className="mx-auto w-full max-w-3xl px-4 pt-10 pb-2">
-        <h2 className="text-2xl font-semibold tracking-[-0.01em] text-foreground">
+        <Heading as="h2" className="tracking-[-0.01em]" size="2xl">
           Every post, grouped by the ingredient behind it
-        </h2>
-        <p className="mt-4 text-foreground/70">
+        </Heading>
+        <Text as="p" className="mt-4" color="muted">
           An ingredient is a piece of generated media — an image, a video, an
           avatar, a voice, a music bed, or a block of copy — produced in Genfeed
           and kept as a reusable asset. Once it exists, the same ingredient can
           be reworked, restyled, and republished across as many posts and
           channels as a campaign needs.
-        </p>
-        <p className="mt-4 text-foreground/70">
+        </Text>
+        <Text as="p" className="mt-4" color="muted">
           This public gallery groups output by the ingredient that produced it,
           so you can follow a single asset through everything it became: how
           many posts it generated and how much attention those posts earned.
           Open any ingredient to browse its posts, see the models and prompts
           involved, and judge the results before you generate your own.
-        </p>
+        </Text>
       </section>
       <Suspense fallback={<LazyLoadingFallback variant="grid" />}>
         <IngredientsGallery page={page} />

@@ -179,7 +179,7 @@ export function BrandOsFunnel(): React.ReactElement {
 
         <div
           aria-hidden="true"
-          className="text-center text-xs text-foreground/60"
+          className="text-center text-xs text-muted-foreground"
         >
           or
         </div>
@@ -235,7 +235,7 @@ export function BrandOsFunnel(): React.ReactElement {
           className="flex flex-col gap-3 bg-background p-5 shadow-border sm:p-6"
           data-brand-os-state="conversion-prompted"
         >
-          <Text className="text-sm leading-6 text-foreground/70">
+          <Text className="text-sm leading-6 text-muted-foreground">
             Save this source-backed draft to a workspace. Only the short-lived
             opaque handoff token crosses authentication.
           </Text>

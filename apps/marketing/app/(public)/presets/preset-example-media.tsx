@@ -59,16 +59,16 @@ export default function PresetExampleMedia({
 
   if (example.sourceUrl) {
     return (
-      <div className="grid grid-cols-2 gap-px bg-foreground/10">
+      <div className="grid grid-cols-2 divide-x divide-border">
         <figure>
           {picture(example.sourceUrl, 'The photo before the preset')}
-          <figcaption className="bg-card px-3 py-2 text-xs text-foreground/60">
+          <figcaption className="bg-card px-3 py-2 text-xs text-muted-foreground">
             Before
           </figcaption>
         </figure>
         <figure>
           {picture(example.url, example.alt)}
-          <figcaption className="bg-card px-3 py-2 text-xs text-foreground/60">
+          <figcaption className="bg-card px-3 py-2 text-xs text-muted-foreground">
             After
           </figcaption>
         </figure>

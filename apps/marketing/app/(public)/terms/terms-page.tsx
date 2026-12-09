@@ -1,5 +1,12 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import MarketingEntrance from '@web-components/MarketingEntrance';
 import PageLayout from '@web-components/PageLayout';
 import { Check, FileText, Gavel, Mail, Scale, Shield } from 'lucide-react';
@@ -77,78 +84,91 @@ export default function TermsPage() {
         <section className="py-16 md:py-32 gsap-hero">
           <div className="container mx-auto px-6">
             <div className="max-w-4xl mx-auto">
-              <div className="grid gap-px bg-foreground/10">
-                {termsOfService.map((term) => (
-                  <div
-                    key={term.title}
-                    className="bg-background p-6 sm:p-12 group hover:bg-foreground/5 transition-colors"
-                  >
-                    <h2 className="text-2xl font-semibold mb-6">
-                      {term.title}
-                    </h2>
+              <GridFrame>
+                <GridFrameRow>
+                  {termsOfService.map((term) => (
+                    <GridFrameCell key={term.title} className="sm:p-12">
+                      <Heading as="h2" className="mb-6" size="2xl">
+                        {term.title}
+                      </Heading>
 
-                    {term.content ? (
-                      <div className="space-y-4">
-                        {term.content.map((paragraph) => (
-                          <p
-                            key={`${term.shortLabel}-${paragraph}`}
-                            className="text-foreground/60 text-sm leading-relaxed"
-                          >
-                            {paragraph}
-                          </p>
-                        ))}
-                      </div>
-                    ) : term.listItems ? (
-                      <ul className="space-y-3">
-                        {term.listItems.map((item) => (
-                          <li key={item} className="flex items-start gap-3">
-                            <Check className="size-4 text-foreground/70 mt-0.5 shrink-0" />
-                            <span className="text-foreground/60 text-sm">
-                              {item}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
+                      {term.content ? (
+                        <div className="space-y-4">
+                          {term.content.map((paragraph) => (
+                            <Text
+                              as="p"
+                              className="leading-relaxed"
+                              color="muted"
+                              key={`${term.shortLabel}-${paragraph}`}
+                              size="sm"
+                            >
+                              {paragraph}
+                            </Text>
+                          ))}
+                        </div>
+                      ) : term.listItems ? (
+                        <ul className="space-y-3">
+                          {term.listItems.map((item) => (
+                            <li key={item} className="flex items-start gap-3">
+                              <Check className="size-4 text-muted-foreground mt-0.5 shrink-0" />
+                              <Text color="muted" size="sm">
+                                {item}
+                              </Text>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </GridFrameCell>
+                  ))}
+                </GridFrameRow>
+              </GridFrame>
             </div>
           </div>
         </section>
 
         {/* Additional Legal Info */}
-        <section className="py-16 md:py-32 bg-foreground/5 gsap-section">
+        <section className="py-16 md:py-32 bg-gray-100 gsap-section">
           <div className="container mx-auto px-6">
             <div className="text-center mb-16">
-              <h2 className="text-5xl font-semibold mb-6">
+              <Heading as="h2" className="mb-6" size="section">
                 Additional legal info
-              </h2>
-              <p className="text-foreground/70 max-w-xl mx-auto">
+              </Heading>
+              <Text as="p" className="max-w-xl mx-auto" color="muted">
                 Important policies governing your use of Genfeed.
-              </p>
+              </Text>
             </div>
 
             <div className="max-w-5xl mx-auto">
-              <div className="grid grid-cols-1 gap-px bg-foreground/10 md:grid-cols-2 lg:grid-cols-4">
-                {legalInfo.map((info) => {
-                  const Icon = info.icon;
-                  return (
-                    <div
-                      key={info.title}
-                      className="bg-background p-6 sm:p-10 group hover:bg-foreground/5 transition-colors"
-                    >
-                      <Icon className="size-8 text-foreground/70 mb-4 group-hover:text-foreground transition-colors" />
-                      <h3 className="text-lg font-semibold mb-3">
-                        {info.title}
-                      </h3>
-                      <p className="text-foreground/70 text-sm leading-relaxed">
-                        {info.content}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
+              <GridFrame>
+                <GridFrameRow columns={4}>
+                  {legalInfo.map((info) => {
+                    const Icon = info.icon;
+                    return (
+                      <GridFrameCell
+                        as="article"
+                        className="group sm:p-10"
+                        isInteractive
+                        key={info.title}
+                      >
+                        <div className="mb-4 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                          <Icon className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
+                        </div>
+                        <Heading as="h3" className="mb-3" size="lg">
+                          {info.title}
+                        </Heading>
+                        <Text
+                          as="p"
+                          className="leading-relaxed"
+                          color="muted"
+                          size="sm"
+                        >
+                          {info.content}
+                        </Text>
+                      </GridFrameCell>
+                    );
+                  })}
+                </GridFrameRow>
+              </GridFrame>
             </div>
           </div>
         </section>
@@ -157,12 +177,22 @@ export default function TermsPage() {
         <section className="py-20 md:py-40 gsap-section">
           <div className="container mx-auto px-6">
             <div className="text-center max-w-3xl mx-auto">
-              <Mail className="size-12 mx-auto text-foreground/60 mb-8" />
-              <h2 className="text-5xl font-semibold mb-10">Questions?</h2>
-              <p className="text-foreground/70 text-xl mb-12 font-medium">
+              <div className="mx-auto mb-8 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                <Mail className="size-5 text-muted-foreground" />
+              </div>
+              <Heading as="h2" className="mb-10" size="section">
+                Questions?
+              </Heading>
+              <Text
+                as="p"
+                className="mb-12"
+                color="muted"
+                size="xl"
+                weight="medium"
+              >
                 If you have any questions about these terms, please contact our
                 support team.
-              </p>
+              </Text>
               <Button
                 asChild
                 variant={ButtonVariant.SECONDARY}

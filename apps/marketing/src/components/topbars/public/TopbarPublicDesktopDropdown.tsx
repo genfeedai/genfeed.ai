@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { Text } from '@ui/typography/text';
 import Link from 'next/link';
 import type { ComponentType, SVGProps } from 'react';
 import { useEffect, useState } from 'react';
@@ -125,21 +126,21 @@ export default function TopbarPublicDesktopDropdown({
           className={cn(
             'group flex items-start gap-3 rounded-md px-3 py-3 transition-colors',
             isActive
-              ? 'bg-foreground/10 text-foreground'
-              : 'text-foreground/90 hover:bg-foreground/5 hover:text-foreground',
+              ? 'bg-gray-300 text-foreground'
+              : 'text-foreground hover:bg-hover',
           )}
           href={item.href}
           onClick={onItemClick}
         >
           {Icon && (
-            <Icon className="mt-0.5 size-4 shrink-0 text-foreground/50 transition-colors group-hover:text-foreground" />
+            <Icon className="mt-0.5 size-4 shrink-0 text-gray-800 transition-colors group-hover:text-foreground" />
           )}
           <span className="flex flex-col">
             <span className="text-sm font-semibold leading-5">
               {item.label}
             </span>
             {item.description && (
-              <span className="mt-0.5 text-xs leading-5 text-foreground/60">
+              <span className="mt-0.5 text-xs leading-5 text-muted-foreground">
                 {item.description}
               </span>
             )}
@@ -165,10 +166,10 @@ export default function TopbarPublicDesktopDropdown({
         </div>
       ))}
       {panel.footer ? (
-        <div className="col-span-3 mt-7 flex items-center justify-between border-t border-foreground/10 px-3 pt-5">
-          <p className="text-xs text-foreground/60">
+        <div className="col-span-3 mt-7 flex items-center justify-between border-t border-border px-3 pt-5">
+          <Text as="p" color="muted" size="xs">
             {panel.footer.description}
-          </p>
+          </Text>
           <Link
             className="text-xs font-semibold text-foreground underline underline-offset-4"
             href={panel.footer.href}

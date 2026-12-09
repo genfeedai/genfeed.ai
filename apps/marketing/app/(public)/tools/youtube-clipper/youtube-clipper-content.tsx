@@ -71,25 +71,25 @@ function RecommendationCard({
     <article className="grid gap-4 bg-background p-5 shadow-border">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <Text className="text-xs font-semibold uppercase tracking-label text-foreground/60">
+          <Text className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
             Clip {index + 1} · {recommendation.clipType}
           </Text>
-          <Heading as="h3" className="mt-2 text-lg">
+          <Heading as="h3" className="mt-2" size="lg">
             {recommendation.title}
           </Heading>
         </div>
-        <span className="shrink-0 text-xs font-semibold text-foreground/70">
+        <span className="shrink-0 text-xs font-semibold text-muted-foreground">
           {formatTimestamp(recommendation.startTime)}–
           {formatTimestamp(recommendation.endTime)}
         </span>
       </div>
-      <Text className="text-sm leading-6 text-foreground/70">
+      <Text className="text-sm leading-6 text-muted-foreground">
         {recommendation.summary}
       </Text>
       <div className="flex flex-wrap gap-2">
         {recommendation.tags.slice(0, 4).map((tag) => (
           <span
-            className="bg-foreground/5 px-2 py-1 text-xs text-foreground/70"
+            className="bg-gray-100 px-2 py-1 text-xs text-muted-foreground"
             key={tag}
           >
             {tag}
@@ -339,7 +339,7 @@ export default function YoutubeClipperContent(): React.ReactElement {
                 <Heading as="h2" id="clipper-results">
                   Three moments worth clipping
                 </Heading>
-                <Text className="mt-2 text-sm text-foreground/70">
+                <Text className="mt-2 text-sm text-muted-foreground">
                   Choose once: this free session renders one preview clip.
                 </Text>
               </div>
@@ -382,15 +382,15 @@ export default function YoutubeClipperContent(): React.ReactElement {
       <aside className="grid content-start gap-5">
         <div className="grid gap-4 bg-background p-6 shadow-border">
           <Sparkles aria-hidden="true" className="size-5" />
-          <Heading as="h2" className="text-lg">
+          <Heading as="h2" size="lg">
             Free session includes
           </Heading>
-          <ul className="grid gap-3 text-sm leading-6 text-foreground/70">
+          <ul className="grid gap-3 text-sm leading-6 text-muted-foreground">
             <li>Full timestamped transcript</li>
             <li>Three ranked clip recommendations</li>
             <li>One rendered vertical preview</li>
           </ul>
-          <Text className="text-xs leading-5 text-foreground/60">
+          <Text className="text-xs leading-5 text-muted-foreground">
             <Clock3 aria-hidden="true" className="mr-1 inline size-3.5" />
             Temporary results expire automatically. The source URL and media are
             never sent to product analytics.
@@ -415,7 +415,7 @@ export default function YoutubeClipperContent(): React.ReactElement {
 
         {session?.preview.status === 'ready' && session.preview.url ? (
           <div className="grid gap-4 bg-background p-5 shadow-border">
-            <Heading as="h2" className="text-lg">
+            <Heading as="h2" size="lg">
               Your free preview
             </Heading>
             <video
@@ -433,15 +433,15 @@ export default function YoutubeClipperContent(): React.ReactElement {
 
         {session?.status === 'ready' ? (
           <div className="grid gap-3 bg-background p-6 shadow-border">
-            <Heading as="h2" className="text-lg">
+            <Heading as="h2" size="lg">
               Make the rest in Studio
             </Heading>
-            <Text className="text-sm leading-6 text-foreground/70">
+            <Text className="text-sm leading-6 text-muted-foreground">
               Create a workspace to keep this transcript, recommendations, and
               preview as a real Clipper project.
             </Text>
             {previewInFlight ? (
-              <Text className="text-sm leading-6 text-foreground/70">
+              <Text className="text-sm leading-6 text-muted-foreground">
                 Finish rendering this preview before continuing so it is saved
                 with the Studio project.
               </Text>

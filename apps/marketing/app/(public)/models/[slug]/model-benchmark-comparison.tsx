@@ -11,6 +11,8 @@ import type {
 import { ClipboardService } from '@services/core/clipboard.service';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import { ArrowRight, Check, Copy, ExternalLink, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -54,8 +56,8 @@ function MediaOutputFrame({
   const settingsLine = formatSettingsSummary(answer);
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border border-foreground/10 bg-foreground/5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-foreground/10 px-4 py-3">
+    <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-gray-100">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           {showModelLink && answer.modelSlug ? (
             <Link
@@ -76,7 +78,7 @@ function MediaOutputFrame({
         {isWinner ? <Badge>Judge pick</Badge> : null}
       </div>
 
-      <div className="relative aspect-video w-full overflow-hidden bg-foreground/10">
+      <div className="relative aspect-video w-full overflow-hidden bg-gray-100">
         {medium === 'video' ? (
           <video
             aria-label={`${answer.label} generated video output`}
@@ -99,7 +101,7 @@ function MediaOutputFrame({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-foreground/60">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-muted-foreground">
         <span>{answer.provider}</span>
         <span className="font-mono">{settingsLine || '-'}</span>
       </div>
@@ -137,11 +139,11 @@ export default function ModelBenchmarkComparisonSection({
     <section className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold text-foreground">
+          <Heading as="h2" size="md">
             {activeComparison
               ? 'Same-prompt benchmark comparisons'
               : 'Same-prompt benchmark prompts'}
-          </h2>
+          </Heading>
           {benchmark.standing ? (
             <Badge variant="secondary">
               #{benchmark.standing.rank} ·{' '}
@@ -152,7 +154,7 @@ export default function ModelBenchmarkComparisonSection({
             <Badge variant="outline">Entered in benchmark</Badge>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-xs text-foreground/60">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
           <Link
             className="inline-flex items-center gap-1 underline-offset-4 hover:text-foreground hover:underline"
             href="/benchmark"
@@ -173,15 +175,15 @@ export default function ModelBenchmarkComparisonSection({
       </div>
 
       {activeComparison ? (
-        <div className="space-y-4 rounded-lg border border-foreground/10 p-5">
+        <div className="space-y-4 rounded-lg border border-border p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex flex-wrap items-center gap-2 text-xs text-foreground/60">
+            <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="text-2xs font-medium uppercase tracking-label">
                 Comparison
               </span>
               <select
                 aria-label="Select same-prompt comparison"
-                className="rounded-md border border-foreground/10 bg-background px-3 py-1.5 text-sm font-medium text-foreground"
+                className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground"
                 onChange={(event) => setSelectedMatchId(event.target.value)}
                 value={activeComparison.id}
               >
@@ -231,13 +233,13 @@ export default function ModelBenchmarkComparisonSection({
             </div>
           </div>
 
-          <div className="rounded-md border border-foreground/10 bg-foreground/5 p-4">
-            <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
+          <div className="rounded-md border border-border bg-gray-100 p-4">
+            <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
               Shared prompt · {activeComparison.taskTitle}
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-foreground">
+            <Text as="p" className="mt-2 leading-relaxed" size="sm">
               {activeComparison.prompt}
-            </p>
+            </Text>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -255,7 +257,7 @@ export default function ModelBenchmarkComparisonSection({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-foreground/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
               Blind judge panel:{' '}
               {activeComparison.subjectVotes + activeComparison.opponentVotes >
@@ -267,15 +269,15 @@ export default function ModelBenchmarkComparisonSection({
           </div>
         </div>
       ) : activePrompt ? (
-        <div className="space-y-4 rounded-lg border border-foreground/10 bg-foreground/5 p-5">
+        <div className="space-y-4 rounded-lg border border-border bg-gray-100 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex flex-wrap items-center gap-2 text-xs text-foreground/60">
+            <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className="text-2xs font-medium uppercase tracking-label">
                 Benchmark task
               </span>
               <select
                 aria-label="Select benchmark prompt"
-                className="rounded-md border border-foreground/10 bg-background px-3 py-1.5 text-sm font-medium text-foreground"
+                className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground"
                 onChange={(event) => setSelectedPromptId(event.target.value)}
                 value={activePrompt.id}
               >
@@ -324,11 +326,11 @@ export default function ModelBenchmarkComparisonSection({
             </div>
           </div>
 
-          <p className="text-sm leading-relaxed text-foreground">
+          <Text as="p" className="leading-relaxed" size="sm">
             {activePrompt.prompt}
-          </p>
+          </Text>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/10 pt-3 text-xs text-foreground/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
             <span>
               {activePrompt.aspectRatio}
               {activePrompt.durationSeconds

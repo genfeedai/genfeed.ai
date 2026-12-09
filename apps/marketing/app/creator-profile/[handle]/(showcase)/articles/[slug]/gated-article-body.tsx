@@ -8,6 +8,7 @@ import type {
   GatedArticleBodyProps,
 } from '@props/content/public-article.props';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { LockKeyhole } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ArticleContent from './article-content';
@@ -89,15 +90,15 @@ export default function GatedArticleBody({
       {full ? null : (
         <aside
           aria-label="Paid article"
-          className="mt-8 flex flex-col gap-4 rounded-xl border border-foreground/10 bg-foreground/5 p-6"
+          className="mt-8 flex flex-col gap-4 rounded-xl border border-border bg-card p-6"
         >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <LockKeyhole className="size-4" aria-hidden="true" />
             The rest of this article is for paying readers
           </div>
-          <p className="text-sm text-foreground/70">
+          <Text as="p" color="muted" size="sm">
             {paywallMessage(handle, price, subscriptionPrice)}
-          </p>
+          </Text>
           <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
             <a href={getSupportCreatorHref(handle, articleId)}>Keep reading</a>
           </Button>

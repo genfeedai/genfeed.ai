@@ -10,6 +10,8 @@ import { getToolRelatedLinks } from '@data/related-links.data';
 import { getBenchmarkData } from '@public/benchmark/benchmark-loader';
 import { getPublicModels } from '@public/models/models-loader';
 import AiModelSelectorContent from '@public/tools/ai-model-selector/ai-model-selector-content';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import RelatedLinks from '@web-components/content/RelatedLinks';
 import { SiteFooter } from '@web-components/footers';
 import { WEBSITE_SECTIONS } from '@web-components/home/_footer';
@@ -49,15 +51,15 @@ export default async function AiModelSelectorPage(): Promise<React.ReactElement>
           <span aria-current="page">AI model selector</span>
         </nav>
         <header className="mb-6 max-w-3xl">
-          <p className="mb-3 text-sm text-muted-foreground">
+          <Text as="p" className="mb-3" color="muted" size="sm">
             Free tool · No signup · Instant matches
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">
+          </Text>
+          <Heading as="h1" className="tracking-tight sm:text-5xl" size="3xl">
             Free AI model selector
-          </h1>
-          <p className="mt-4 text-base leading-7 text-muted-foreground">
+          </Heading>
+          <Text as="p" className="mt-4 leading-7" color="muted" size="base">
             Choose what to create. Find your model.
-          </p>
+          </Text>
         </header>
         <AiModelSelectorContent benchmark={benchmark} models={models} />
         <nav
@@ -84,9 +86,9 @@ export default async function AiModelSelectorPage(): Promise<React.ReactElement>
           aria-labelledby="model-faq"
           className="mt-10 border-t border-border pt-6"
         >
-          <h2 className="text-2xl font-semibold" id="model-faq">
+          <Heading as="h2" id="model-faq" size="2xl">
             AI model selector FAQ
-          </h2>
+          </Heading>
           <dl className="mt-4 grid gap-4 sm:grid-cols-3">
             {MODEL_SELECTOR_FAQ.map(({ question, answer }) => (
               <div key={question}>

@@ -26,10 +26,10 @@ export default function CreatorFooter({
   const code = normalizeSignupReferralCode(referralCode);
 
   return (
-    <footer className="relative z-20 mt-auto border-t border-foreground/10">
+    <footer className="relative z-20 mt-auto border-t border-border">
       <nav
         aria-label="Genfeed"
-        className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-xs text-foreground/50 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2 sm:py-5 lg:px-6"
+        className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-xs text-gray-800 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2 sm:py-5 lg:px-6"
       >
         <Link
           className="transition-colors hover:text-foreground"

@@ -54,7 +54,7 @@ interface RevealedVoteState {
   crowdTally: BenchmarkArenaMatchTally | null;
 }
 
-const LABEL_CLASS = 'text-sm font-medium text-foreground/60';
+const LABEL_CLASS = 'text-sm font-medium text-muted-foreground';
 
 /** Deterministic per-match left/right swap avoids SSR hydration mismatch while preventing slot bias. */
 function isMatchSwapped(matchId: string): boolean {
@@ -92,14 +92,11 @@ function AutomatedLadder({
 
   if (season.ladder.length === 0) {
     return (
-      <div className="max-w-3xl border-y border-foreground/10 py-16">
-        <Heading
-          as="h2"
-          className="text-4xl font-semibold tracking-[-0.02em] text-foreground"
-        >
+      <div className="max-w-3xl border-y border-border py-16">
+        <Heading as="h2" size="section">
           The ladder is empty on purpose
         </Heading>
-        <Text className="mt-5 max-w-xl text-base leading-7 text-foreground/70">
+        <Text className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
           {season.title} is announced with {season.contestantIds.length}{' '}
           contestants entered and no match recorded. Ranking models that have
           never met would be inventing a result, so there is nothing here until
@@ -165,14 +162,11 @@ function HumanArenaLadder({
 }) {
   if (!arena || arena.ladder.length === 0) {
     return (
-      <div className="max-w-3xl border-y border-foreground/10 py-16">
-        <Heading
-          as="h2"
-          className="text-4xl font-semibold tracking-[-0.02em] text-foreground"
-        >
+      <div className="max-w-3xl border-y border-border py-16">
+        <Heading as="h2" size="section">
           No human votes yet
         </Heading>
-        <Text className="mt-5 max-w-xl text-base leading-7 text-foreground/70">
+        <Text className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
           {hasPlayableMatches
             ? 'Cast a blind vote in the Arena below to open the community Elo ladder. One vote per visitor per match; ties are counted and leave ratings unchanged.'
             : 'The Human Arena computes community Elo from blind A/B votes on recorded matches. Voting opens here as soon as the first Season One matches publish.'}
@@ -412,20 +406,21 @@ function BlindArenaDeck({
 
   if (!activeMatch || !leftAnswer || !rightAnswer) {
     return (
-      <div className="rounded-xl border border-foreground/10 p-8 sm:p-10">
+      <div className="rounded-xl border border-border p-8 sm:p-10">
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant="secondary">Blind A/B Arena</Badge>
-          <Text className="text-sm text-foreground/60">
+          <Text className="text-sm text-muted-foreground">
             Waiting for first recorded matches
           </Text>
         </div>
         <Heading
           as="h3"
-          className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-3xl"
+          className="mt-4 tracking-[-0.02em] sm:text-3xl"
+          size="2xl"
         >
           Vote blind against the LLM judge panel
         </Heading>
-        <Text className="mt-4 max-w-2xl text-base leading-7 text-foreground/70">
+        <Text className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
           As soon as the first Season One image matches publish to the public
           journal, two unlabelled outputs will appear here side by side. Pick A,
           B, or Tie to reveal both models, compare your call against the 3-judge
@@ -459,27 +454,24 @@ function BlindArenaDeck({
   return (
     <fieldset
       aria-label="Blind A/B Arena"
-      className="rounded-xl border border-foreground/10 p-6 sm:p-8"
+      className="rounded-xl border border-border p-6 sm:p-8"
       data-testid="benchmark-blind-arena"
       onKeyDown={handleArenaKeyDown}
     >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-foreground/10 pb-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">Blind A/B Arena</Badge>
-            <Text className="text-sm text-foreground/60 tabular-nums">
+            <Text className="text-sm text-muted-foreground tabular-nums">
               Match {(matchIndex % matches.length) + 1} of {matches.length}
             </Text>
           </div>
-          <Heading
-            as="h3"
-            className="mt-3 text-2xl font-semibold tracking-[-0.02em] text-foreground"
-          >
+          <Heading as="h3" className="mt-3 tracking-[-0.02em]" size="2xl">
             {activeTask?.title ?? activeMatch.taskId}
           </Heading>
         </div>
         {sessionStats.voted > 0 ? (
-          <div className="rounded-full border border-foreground/10 px-4 py-1.5 text-sm text-foreground/70 tabular-nums">
+          <div className="rounded-full border border-border px-4 py-1.5 text-sm text-muted-foreground tabular-nums">
             {sessionStats.voted} voted · {sessionStats.agreed}/
             {sessionStats.voted} matched judges
           </div>
@@ -488,10 +480,10 @@ function BlindArenaDeck({
 
       {activeTask ? (
         <div className="mt-6">
-          <Text className="text-xs font-medium uppercase tracking-label text-foreground/50">
+          <Text className="text-xs font-medium uppercase tracking-label text-muted-foreground">
             Prompt
           </Text>
-          <Text className="mt-2 border-l border-foreground/20 pl-4 font-mono text-sm leading-6 text-foreground/80">
+          <Text className="mt-2 border-l border-border-strong pl-4 font-mono text-sm leading-6 text-foreground">
             {activeTask.prompt}
           </Text>
         </div>
@@ -522,12 +514,12 @@ function BlindArenaDeck({
             <div
               className={`flex flex-col overflow-hidden rounded-lg border transition-colors ${
                 isUserPick
-                  ? 'border-foreground/50 bg-foreground/5'
-                  : 'border-foreground/10'
+                  ? 'border-border-strong bg-gray-100'
+                  : 'border-border'
               }`}
               key={side}
             >
-              <div className="flex items-center justify-between gap-2 border-b border-foreground/10 px-4 py-3">
+              <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium text-foreground">
                     {isRevealedForCurrent
@@ -547,7 +539,7 @@ function BlindArenaDeck({
                   ) : null}
                 </div>
               </div>
-              <div className="relative aspect-[4/5] w-full bg-foreground/5">
+              <div className="relative aspect-[4/5] w-full bg-gray-100">
                 {/* biome-ignore lint/performance/noImgElement: public benchmark artifacts come from external CDN URLs */}
                 <img
                   alt={
@@ -560,7 +552,7 @@ function BlindArenaDeck({
                 />
               </div>
               {!isRevealedForCurrent ? (
-                <div className="border-t border-foreground/10 p-3">
+                <div className="border-t border-border p-3">
                   <Button
                     className="w-full"
                     disabled={isSubmitting}
@@ -602,7 +594,7 @@ function BlindArenaDeck({
           </Button>
         </div>
       ) : (
-        <div className="mt-8 space-y-6 border-t border-foreground/10 pt-6">
+        <div className="mt-8 space-y-6 border-t border-border pt-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <Text className="text-base font-medium text-foreground">
@@ -610,7 +602,7 @@ function BlindArenaDeck({
                   ? 'You agreed with the 3-LLM judge panel.'
                   : 'You called this differently from the 3-LLM judge panel.'}
               </Text>
-              <Text className="mt-1 text-sm text-foreground/60">
+              <Text className="mt-1 text-sm text-muted-foreground">
                 {revealed?.offline
                   ? 'Reveal shown locally — live vote service was unreachable.'
                   : revealed?.duplicate
@@ -644,18 +636,18 @@ function BlindArenaDeck({
           </div>
 
           {crowdTotal > 0 ? (
-            <div className="rounded-lg border border-foreground/10 p-4">
+            <div className="rounded-lg border border-border p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className="font-medium text-foreground">
                   Human crowd split
                 </span>
-                <span className="text-foreground/60 tabular-nums">
+                <span className="text-muted-foreground tabular-nums">
                   {crowdTotal} {crowdTotal === 1 ? 'vote' : 'votes'}
                 </span>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-3 text-sm tabular-nums">
                 <div>
-                  <Text className="text-xs text-foreground/60">
+                  <Text className="text-xs text-muted-foreground">
                     {leftContestant?.label ?? leftAnswer.contestantId}
                   </Text>
                   <Text className="mt-1 font-semibold text-foreground">
@@ -663,13 +655,13 @@ function BlindArenaDeck({
                   </Text>
                 </div>
                 <div>
-                  <Text className="text-xs text-foreground/60">Tie</Text>
+                  <Text className="text-xs text-muted-foreground">Tie</Text>
                   <Text className="mt-1 font-semibold text-foreground">
                     {formatPercent(revealed?.crowdTally?.tie ?? 0, crowdTotal)}
                   </Text>
                 </div>
                 <div>
-                  <Text className="text-xs text-foreground/60">
+                  <Text className="text-xs text-muted-foreground">
                     {rightContestant?.label ?? rightAnswer.contestantId}
                   </Text>
                   <Text className="mt-1 font-semibold text-foreground">
@@ -682,19 +674,19 @@ function BlindArenaDeck({
 
           {activeMatch.votes.length > 0 ? (
             <div className="space-y-3">
-              <Text className="text-xs font-medium uppercase tracking-label text-foreground/50">
+              <Text className="text-xs font-medium uppercase tracking-label text-muted-foreground">
                 Automated judge rationales
               </Text>
               <div className="grid gap-3 md:grid-cols-3">
                 {activeMatch.votes.map((vote) => (
                   <div
-                    className="rounded-lg border border-foreground/10 p-4"
+                    className="rounded-lg border border-border p-4"
                     key={vote.judgeModelId}
                   >
-                    <Text className="font-mono text-xs text-foreground/60">
+                    <Text className="font-mono text-xs text-muted-foreground">
                       {vote.judgeModelId}
                     </Text>
-                    <Text className="mt-2 text-sm leading-6 text-foreground/80">
+                    <Text className="mt-2 text-sm leading-6 text-foreground">
                       {vote.rationale}
                     </Text>
                   </div>
@@ -738,13 +730,10 @@ export default function BenchmarkStandingsAndArena({
   return (
     <>
       <section className="mb-20">
-        <div className="mb-10 flex flex-col justify-between gap-6 border-b border-foreground/10 pb-10 sm:flex-row sm:items-end">
+        <div className="mb-10 flex flex-col justify-between gap-6 border-b border-border pb-10 sm:flex-row sm:items-end">
           <div>
             <Text className={LABEL_CLASS}>{data.season.title}</Text>
-            <Heading
-              as="h2"
-              className="mt-4 text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl"
-            >
+            <Heading as="h2" className="mt-4" size="section">
               Standings
             </Heading>
           </div>
@@ -777,7 +766,7 @@ export default function BenchmarkStandingsAndArena({
               ]}
               value={standingsView}
             />
-            <Text className="max-w-md text-sm leading-6 text-foreground/60 sm:text-right">
+            <Text className="max-w-md text-sm leading-6 text-muted-foreground sm:text-right">
               {standingsView === 'automated'
                 ? 'Elo from recorded pairwise matches only. A voided match is counted and shown but never moves a rating.'
                 : 'Community Elo from blind A/B votes cast on this page. One vote per visitor per match; ties never move ratings.'}
@@ -797,18 +786,21 @@ export default function BenchmarkStandingsAndArena({
       </section>
 
       <section className="mb-20" id="arena">
-        <div className="mb-10 flex flex-col justify-between gap-6 border-b border-foreground/10 pb-10 sm:flex-row sm:items-end">
+        <div className="mb-10 flex flex-col justify-between gap-6 border-b border-border pb-10 sm:flex-row sm:items-end">
           <div>
             <Text className={LABEL_CLASS}>Community Evaluation</Text>
             <Heading
               as="h2"
-              className="mt-4 flex items-center gap-3 text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl"
+              className="mt-4 flex items-center gap-3"
+              size="section"
             >
-              <Trophy className="size-8 text-foreground/70" />
+              <span className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                <Trophy className="size-5 text-muted-foreground" />
+              </span>
               Blind Arena
             </Heading>
           </div>
-          <Text className="max-w-md text-sm leading-6 text-foreground/60">
+          <Text className="max-w-md text-sm leading-6 text-muted-foreground">
             Two unlabelled outputs from the public match journal. Vote before
             seeing which model made which — then compare your call with the
             automated judge panel.

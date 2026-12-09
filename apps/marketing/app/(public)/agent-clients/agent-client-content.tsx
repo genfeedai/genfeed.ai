@@ -7,6 +7,12 @@ import AgentClientInstallAction from '@public/agent-clients/agent-client-install
 import AgentClientSetup from '@public/agent-clients/agent-client-setup';
 import AgentClientVisual from '@public/agent-clients/agent-client-visual';
 import { Button } from '@ui/primitives/button';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
+import { Text } from '@ui/typography/text';
 import FaqGrid from '@web-components/content/FaqGrid';
 import {
   CtaSection,
@@ -61,9 +67,9 @@ export default function AgentClientContent({
           </>
         }
         heroDetails={
-          <p className="text-sm leading-6 text-foreground/70">
+          <Text as="p" className="leading-6" color="muted" size="sm">
             {content.heroDetails(client.installation.method)}
-          </p>
+          </Text>
         }
         heroVisual={<AgentClientVisual client={client} locale={locale} />}
         locale={locale}
@@ -74,19 +80,18 @@ export default function AgentClientContent({
 
         <WebSection className="gsap-section" maxWidth="xl" py="md">
           <SectionHeader
-            className="[&_h2]:text-3xl sm:[&_h2]:text-4xl"
             description={client.about}
             title={content.workspaceTitle(client.name)}
           />
-          <p className="mb-6 text-center text-sm font-semibold text-foreground/80">
+          <Text as="p" className="mb-6 text-center" size="sm" weight="semibold">
             {content.lead(client.name)}
-          </p>
+          </Text>
           <NeuralGrid columns={2}>
             {client.capabilities.map((capability) => (
               <NeuralGridItem key={capability} padding="lg">
-                <p className="text-base leading-7 text-foreground/80">
+                <Text as="p" className="leading-7" size="base">
                   {capability}
-                </p>
+                </Text>
               </NeuralGridItem>
             ))}
           </NeuralGrid>
@@ -99,49 +104,58 @@ export default function AgentClientContent({
           py="md"
         >
           <SectionHeader
-            className="[&_h2]:text-3xl sm:[&_h2]:text-4xl"
             description={content.platformsDescription(client.name)}
             title={content.platformsTitle(client.name)}
           />
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {channels.map((channel) => (
-              <li key={channel.slug}>
-                <Link
-                  className="flex items-center justify-between rounded-lg border border-foreground/10 px-4 py-3 text-base text-foreground/90 transition-colors hover:bg-foreground/5 hover:text-primary"
-                  href={clientHref(`${client.slug}/${channel.slug}`, locale)}
+          <GridFrame>
+            <GridFrameRow as="ul" className="grid-cols-2" columns={4}>
+              {channels.map((channel) => (
+                <GridFrameCell
+                  as="li"
+                  isInteractive
+                  key={channel.slug}
+                  padding="none"
                 >
-                  {channel.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  <Link
+                    className="flex items-center justify-between px-4 py-3 text-base text-foreground"
+                    href={clientHref(`${client.slug}/${channel.slug}`, locale)}
+                  >
+                    {channel.name}
+                  </Link>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
         </WebSection>
 
         <WebSection className="gsap-section" maxWidth="xl" py="md">
           <SectionHeader
-            className="[&_h2]:text-3xl sm:[&_h2]:text-4xl"
             description={content.othersDescription}
             title={content.othersTitle}
           />
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {others.map((entry) => (
-              <li key={entry.slug}>
-                <Link
-                  className="flex items-center justify-between rounded-lg border border-foreground/10 px-4 py-3 text-base text-foreground/90 transition-colors hover:bg-foreground/5 hover:text-primary"
-                  href={clientHref(entry.slug, locale)}
+          <GridFrame>
+            <GridFrameRow as="ul" columns={2}>
+              {others.map((entry) => (
+                <GridFrameCell
+                  as="li"
+                  isInteractive
+                  key={entry.slug}
+                  padding="none"
                 >
-                  {entry.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  <Link
+                    className="flex items-center justify-between px-4 py-3 text-base text-foreground"
+                    href={clientHref(entry.slug, locale)}
+                  >
+                    {entry.name}
+                  </Link>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
         </WebSection>
 
         <WebSection className="gsap-section" maxWidth="md" py="md">
-          <SectionHeader
-            className="[&_h2]:text-3xl sm:[&_h2]:text-4xl"
-            title={content.faqTitle(client.name)}
-          />
+          <SectionHeader title={content.faqTitle(client.name)} />
           <FaqGrid items={[...client.faq]} />
         </WebSection>
 

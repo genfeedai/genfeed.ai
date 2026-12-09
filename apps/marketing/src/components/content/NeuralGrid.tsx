@@ -3,32 +3,48 @@ import type {
   CtaSectionProps,
   WebSectionProps,
 } from '@props/website/neural-grid.props';
+import {
+  GridFrame,
+  GridFrameCell,
+  type GridFrameColumns,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import type { VariantProps } from 'class-variance-authority';
 import type { HTMLAttributes, ReactNode, Ref } from 'react';
-import {
-  neuralGridItemVariants,
-  neuralGridVariants,
-} from './neural-grid.variants';
+import { neuralGridItemVariants } from './neural-grid.variants';
 
 /* NeuralGrid */
 
-export interface NeuralGridProps
-  extends HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof neuralGridVariants> {}
+export interface NeuralGridProps extends HTMLAttributes<HTMLDivElement> {
+  /** Columns at the widest breakpoint; the grid stacks on phones. */
+  columns?: GridFrameColumns;
+}
 
+/**
+ * A `GridFrame` with one row: cells are split by single 1px rules and the
+ * frame carries its corner crosshairs. `className` lands on the grid itself,
+ * so callers can still hang `gsap-grid` or a breakpoint override on it.
+ */
 function NeuralGrid({
+  children,
   className,
-  columns,
-  radius,
+  columns = 3,
   ref,
   ...props
 }: NeuralGridProps & { ref?: Ref<HTMLDivElement> }) {
   return (
-    <div
-      className={cn(neuralGridVariants({ columns, radius }), className)}
-      ref={ref}
-      {...props}
-    />
+    <GridFrame>
+      <GridFrameRow
+        className={className}
+        columns={columns}
+        ref={ref}
+        {...props}
+      >
+        {children}
+      </GridFrameRow>
+    </GridFrame>
   );
 }
 NeuralGrid.displayName = 'NeuralGrid';
@@ -36,7 +52,7 @@ NeuralGrid.displayName = 'NeuralGrid';
 /* NeuralGridItem */
 
 export interface NeuralGridItemProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'title'>,
+  extends Omit<HTMLAttributes<HTMLElement>, 'title'>,
     VariantProps<typeof neuralGridItemVariants> {
   /** Optional icon component */
   icon?: React.ComponentType<{ className?: string }>;
@@ -56,24 +72,30 @@ function NeuralGridItem({
   children,
   ref,
   ...props
-}: NeuralGridItemProps & { ref?: Ref<HTMLDivElement> }) {
+}: NeuralGridItemProps & { ref?: Ref<HTMLElement> }) {
   return (
-    <div
+    <GridFrameCell
       className={cn(neuralGridItemVariants({ align, padding }), className)}
+      isInteractive
+      padding="none"
       ref={ref}
       {...props}
     >
       {Icon && (
-        <Icon className="size-8 mb-4 text-foreground/60 group-hover:text-foreground transition-colors" />
+        <Icon className="mb-4 size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
       )}
       {title && (
-        <h3 className="text-lg font-semibold mb-2 text-foreground">{title}</h3>
+        <Heading as="h3" className="mb-2" size="lg">
+          {title}
+        </Heading>
       )}
       {description && (
-        <p className="text-sm text-foreground/70">{description}</p>
+        <Text as="p" color="muted" size="sm">
+          {description}
+        </Text>
       )}
       {children}
-    </div>
+    </GridFrameCell>
   );
 }
 NeuralGridItem.displayName = 'NeuralGridItem';
@@ -81,9 +103,9 @@ NeuralGridItem.displayName = 'NeuralGridItem';
 /* WebSection */
 
 const bgClasses = {
-  bordered: 'border-t border-foreground/5',
+  bordered: 'border-t border-border',
   default: '',
-  subtle: 'bg-foreground/5',
+  subtle: 'bg-gray-100',
 } as const;
 
 /**
@@ -140,6 +162,10 @@ WebSection.displayName = 'WebSection';
 
 /* CtaSection */
 
+/**
+ * The closing call to action: one framed cell, so the last thing on a page
+ * reads as a deliberate plate rather than loose type on the background.
+ */
 function CtaSection({
   className,
   title,
@@ -153,28 +179,37 @@ function CtaSection({
   return (
     <section
       className={cn(
-        'py-20 md:py-40',
-        bg === 'subtle' && 'bg-foreground/5',
+        'py-16 md:py-32',
+        bg === 'subtle' && 'bg-gray-100',
         className,
       )}
       ref={ref}
       {...props}
     >
       <div className="container mx-auto px-6">
-        <div className="text-center max-w-3xl mx-auto">
-          <h2 className="text-4xl font-semibold tracking-[-0.02em] mb-8 sm:text-5xl">
-            {title}
-          </h2>
-          {description && (
-            <p className="mb-8 text-lg font-medium text-foreground/70 sm:mb-12 sm:text-xl">
-              {description}
-            </p>
-          )}
-          {beforeButtons}
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            {children}
-          </div>
-        </div>
+        <GridFrame className="mx-auto max-w-5xl">
+          <GridFrameRow>
+            <GridFrameCell
+              className="px-6 py-12 text-center sm:px-12 md:py-20"
+              padding="none"
+            >
+              <div className="mx-auto max-w-3xl">
+                <Heading as="h2" className="mb-8" size="section">
+                  {title}
+                </Heading>
+                {description && (
+                  <Text as="p" className="mb-8 sm:mb-12" variant="lede">
+                    {description}
+                  </Text>
+                )}
+                {beforeButtons}
+                <div className="flex flex-col justify-center gap-4 sm:flex-row">
+                  {children}
+                </div>
+              </div>
+            </GridFrameCell>
+          </GridFrameRow>
+        </GridFrame>
       </div>
     </section>
   );

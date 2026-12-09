@@ -24,6 +24,7 @@ import { EnvironmentService } from '@services/core/environment.service';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
+import { Heading } from '@ui/typography/heading';
 import ContentPageLayout from '@web-components/creator/ContentPageLayout';
 import CopyLinkButton from '@web-components/creator/CopyLinkButton';
 import CreatorPostMedia from '@web-components/creator/CreatorPostMedia';
@@ -132,7 +133,7 @@ export default function PostDetail({
           <script type="application/ld+json">{stringifyJsonLd(jsonLd)}</script>
           <nav
             aria-label="Breadcrumb"
-            className="mb-8 flex min-w-0 items-center gap-1.5 text-sm text-foreground/60"
+            className="mb-8 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
           >
             <Link
               className="shrink-0 hover:text-foreground"
@@ -148,7 +149,7 @@ export default function PostDetail({
               posts
             </Link>
             <span aria-hidden="true">/</span>
-            <span aria-current="page" className="truncate text-foreground/80">
+            <span aria-current="page" className="truncate text-foreground">
               {title}
             </span>
           </nav>
@@ -157,10 +158,14 @@ export default function PostDetail({
             <Badge className="mb-4" size="lg" variant="secondary">
               {platformLabel ? `Post · ${platformLabel}` : 'Post'}
             </Badge>
-            <h1 className="mb-6 text-3xl font-semibold text-foreground md:text-5xl md:leading-tight">
+            <Heading
+              as="h1"
+              className="mb-6 md:text-5xl md:leading-tight"
+              size="3xl"
+            >
               {title}
-            </h1>
-            <div className="flex flex-wrap items-center justify-between gap-4 border-y border-foreground/10 py-4">
+            </Heading>
+            <div className="flex flex-wrap items-center justify-between gap-4 border-y border-border py-4">
               <Link
                 className="flex min-w-0 items-center gap-3"
                 href={creatorProfilePath(handle)}
@@ -175,7 +180,7 @@ export default function PostDetail({
                   <span className="block truncate text-sm font-semibold text-foreground">
                     {name}
                   </span>
-                  <span className="block text-xs text-foreground/60">
+                  <span className="block text-xs text-muted-foreground">
                     @{handle}
                     {publishedAt ? (
                       <>
@@ -239,7 +244,7 @@ export default function PostDetail({
             />
           </div>
         ) : null}
-        <div className="mt-6 text-sm text-foreground/60">
+        <div className="mt-6 text-sm text-muted-foreground">
           <CreatorPostMetrics post={post} />
         </div>
       </div>

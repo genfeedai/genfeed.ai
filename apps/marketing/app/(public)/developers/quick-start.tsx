@@ -1,7 +1,9 @@
 'use client';
 
 import { QUICK_START_TABS } from '@data/developers.data';
+import { CardGap, CardPadding } from '@genfeedai/contracts';
 import CommandBlock from '@public/agent-clients/agent-client-command-block';
+import Card from '@ui/card/Card';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Text } from '@ui/typography/text';
 import { useState } from 'react';
@@ -13,8 +15,12 @@ export default function QuickStart(): React.ReactElement {
     QUICK_START_TABS[0];
 
   return (
-    <div className="overflow-hidden rounded-lg bg-card shadow-border-strong">
-      <div className="border-b border-foreground/5 bg-background/90 p-2">
+    <Card
+      className="overflow-hidden"
+      gap={CardGap.NONE}
+      padding={CardPadding.NONE}
+    >
+      <div className="border-b border-border bg-gray-100 p-2">
         <SegmentedControl
           ariaLabel="Quick start"
           isFullWidth
@@ -37,11 +43,11 @@ export default function QuickStart(): React.ReactElement {
         {tab.response ? (
           <CommandBlock label={tab.response.label} value={tab.response.value} />
         ) : null}
-        <Text as="p" className="text-sm text-foreground/70">
+        <Text as="p" size="sm" color="muted">
           <span className="font-semibold text-foreground">Returns. </span>
           {tab.returns}
         </Text>
       </div>
-    </div>
+    </Card>
   );
 }

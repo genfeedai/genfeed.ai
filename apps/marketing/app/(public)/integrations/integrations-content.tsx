@@ -22,6 +22,11 @@ import {
   XTwitterIcon,
   YoutubeIcon,
 } from '@genfeedai/helpers/ui/icons/brands';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
@@ -111,59 +116,73 @@ export default function IntegrationsContent() {
       >
         {/* Platform Grid */}
         <section className="gsap-hero max-w-6xl mx-auto py-16 px-6">
-          <div className="gsap-grid grid grid-cols-1 gap-px bg-foreground/10 sm:grid-cols-2 lg:grid-cols-3">
-            {integrations.map((integration) => {
-              const Icon = ICON_MAP[integration.icon];
-              return (
-                <Link
-                  key={integration.slug}
-                  href={`/integrations/${integration.slug}`}
-                  className="gsap-card group relative flex flex-col bg-background p-8 transition-colors hover:bg-foreground/5"
-                >
-                  <div className="mb-5 flex size-14 items-center justify-center rounded-xl border border-foreground/10 bg-foreground/5 transition-colors group-hover:border-[var(--gen-accent-border)] group-hover:bg-[var(--gen-accent-bg)]">
-                    {Icon && (
-                      <Icon className="size-7 text-foreground/50 transition-colors group-hover:text-[color:hsl(var(--gen-accent))]" />
-                    )}
-                  </div>
-                  <Heading
-                    as="h3"
-                    className="mb-2 text-lg font-semibold text-foreground"
+          <GridFrame>
+            <GridFrameRow as="ul" className="gsap-grid" columns={3}>
+              {integrations.map((integration) => {
+                const Icon = ICON_MAP[integration.icon];
+                return (
+                  <GridFrameCell
+                    as="li"
+                    className="gsap-card"
+                    isInteractive
+                    key={integration.slug}
+                    padding="none"
                   >
-                    {integration.name}
-                  </Heading>
-                  <Text className="mb-6 flex-1 text-sm leading-relaxed text-foreground/60">
-                    {integration.tagline}
-                  </Text>
-                  <div className="flex flex-row items-center gap-1.5 text-xs font-medium text-foreground/60 transition-colors group-hover:text-[color:hsl(var(--gen-accent))]">
-                    <Text>Explore</Text>
-                    <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+                    <Link
+                      href={`/integrations/${integration.slug}`}
+                      className="group flex h-full flex-col p-8"
+                    >
+                      <div className="mb-5 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary transition-colors group-hover:border-border-strong">
+                        {Icon && (
+                          <Icon className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
+                        )}
+                      </div>
+                      <Heading as="h3" className="mb-2" size="lg">
+                        {integration.name}
+                      </Heading>
+                      <Text
+                        as="p"
+                        className="mb-6 flex-1 leading-relaxed"
+                        color="muted"
+                        size="sm"
+                      >
+                        {integration.tagline}
+                      </Text>
+                      <div className="flex flex-row items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+                        <Text>Explore</Text>
+                        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </div>
+                    </Link>
+                  </GridFrameCell>
+                );
+              })}
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
         {/* CTA */}
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <div className="gen-card-spotlight p-6 sm:p-12 text-center">
-            <div className="flex justify-center mb-4">
-              <Sparkles className="size-8 text-foreground" />
-            </div>
-            <Heading
-              as="h3"
-              className="text-2xl font-semibold mb-2 text-foreground"
-            >
-              Your agent, every channel
-            </Heading>
-            <Text as="p" className="text-foreground/70 mb-6 max-w-lg mx-auto">
-              Connect your agent, then connect your channels. Review drafts and
-              publish to your platforms from one dashboard.
-            </Text>
-            <div className="flex flex-row flex-wrap items-center justify-center gap-4">
-              <AgentFirstActions trackingName="integrations_cta_click" />
-            </div>
-          </div>
+          <GridFrame>
+            <GridFrameRow>
+              <GridFrameCell className="flex flex-col items-center gap-6 text-center sm:p-12">
+                <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                  <Sparkles className="size-5 text-foreground" />
+                </div>
+                <div>
+                  <Heading as="h3" className="mb-2" size="2xl">
+                    Your agent, every channel
+                  </Heading>
+                  <Text as="p" className="mx-auto max-w-lg" color="muted">
+                    Connect your agent, then connect your channels. Review
+                    drafts and publish to your platforms from one dashboard.
+                  </Text>
+                </div>
+                <div className="flex flex-row flex-wrap items-center justify-center gap-4">
+                  <AgentFirstActions trackingName="integrations_cta_click" />
+                </div>
+              </GridFrameCell>
+            </GridFrameRow>
+          </GridFrame>
         </section>
       </PageLayout>
     </MarketingEntrance>

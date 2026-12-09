@@ -2,6 +2,8 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import type { PublicListPageProps } from '@props/website/public-list-page.props';
 import CardIcon from '@ui/card/icon/CardIcon';
 import Pagination from '@ui/navigation/pagination/Pagination';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 
 /**
  * The frame for a server-rendered public list (articles, posts).
@@ -29,23 +31,30 @@ export default function PublicListPage({
         {icon ? (
           <CardIcon
             icon={icon}
-            className="text-foreground/60"
+            className="text-muted-foreground"
             iconClassName="size-3.5"
           />
         ) : null}
         <div className="min-w-0">
-          <h1 className="text-base font-semibold tracking-[-0.01em] text-foreground">
+          <Heading as="h1" size="md">
             {label}
-          </h1>
+          </Heading>
           {description ? (
-            <p className="mt-1 max-w-3xl text-xs leading-snug text-foreground/60">
+            <Text
+              as="p"
+              className="mt-1 max-w-3xl leading-snug"
+              color="muted"
+              size="xs"
+            >
               {description}
-            </p>
+            </Text>
           ) : null}
         </div>
       </div>
     ) : label ? (
-      <h1 className="sr-only">{label}</h1>
+      <Heading as="h1" className="sr-only">
+        {label}
+      </Heading>
     ) : null;
 
   return (

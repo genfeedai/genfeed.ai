@@ -626,6 +626,22 @@ before contrast does.
 | `heading-lg`       | 24px | 32px    | 600    | section headings                      |
 | `headline-display` | 30px | 40px    | 600    | page titles                           |
 | `editorial`        | 36px | 40px    | 400    | Zodiak serif, editorial covers and long-form article bodies |
+| `section`          | 30 / 36 / 48px | 1.08 | 600 | marketing section H2, `-0.02em` (`Heading size="section"`) |
+| `display`          | 36 / 60 / 72px | 1.02 | 600 | marketing hero H1, `-0.02em` (`Heading size="display"`) |
+
+`display` and `section` step up at `sm` and `lg`, carry `text-balance`, and render
+as `h1` and `h2` by default. They belong to marketing pages; product screens stop
+at `headline-display`.
+
+Marketing copy around those headlines uses `Text` roles instead of hand-picked
+classes. A role sets its own size, colour and weight; an explicit `color`, `size`
+or `weight` prop still overrides it.
+
+| role      | classes                                                    | use |
+|-----------|------------------------------------------------------------|-----|
+| `eyebrow` | 11px, 500, uppercase, `tracking-label`, `text-gray-800`     | kicker above a `display` or `section` headline |
+| `lede`    | 16px → 18px at `md`, 28px leading, `text-muted-foreground`, `text-pretty`; renders a `p` | the paragraph under a marketing headline |
+| `meta`    | 12px / 16px, `text-gray-800`                               | captions, dates and fine print in marketing cells |
 
 **11px is a hard floor.** Anything that wants to be smaller wants to be uppercase
 instead. Use `text-2xs` (11px/14px); `text-[10px]` is not a size, it is a bug.
@@ -810,6 +826,33 @@ action**. Every other action — including every destructive one — lives in th
 overflow menu. An overflow item that navigates is a real link (`href`), never a
 command that pushes a route, so open-in-new-tab and copy-link keep working. Nothing inside a card gets its own filled box; use type and spacing,
 not a nested `bg-tertiary`/`bg-muted` panel.
+
+### GridFrame
+
+`GridFrame` → `GridFrameRow` → `GridFrameCell` is the marketing grid: one
+`border-border` plane split by 1px rules, with a 9px `+` crosshair on each outer
+corner from `sm` up (decorative, `aria-hidden`). Rows take `columns` 1–4 and stack
+to one column on phones; dividers are real 1px borders, never a `gap-px` over a
+tinted background. Cells are flat `bg-background` planes with `padding`
+`none | sm | md | lg`; an `isInteractive` cell gets `hover:bg-card` and nothing
+else. Inside a GridFrame a cell is the surface: never nest a `Card` in one.
+
+### WindowFrame
+
+`WindowFrame` frames a product screenshot or live UI as a default card surface
+with a 32px chrome bar: three `bg-gray-500` dots, a mono `text-2xs` label and an
+optional `trailing` slot. `isMonument` rounds a hero-scale window to
+`rounded-2xl`; `caption` renders a `figcaption` under it. The chrome is neutral.
+Colour inside the window still enters only through the four doors (see Color Entry).
+
+### Schematic
+
+`Schematic` is a dot-grid canvas (`--border` dots on a 16px pitch) for drawing
+how the product works. `SchematicNode` is a default card surface with `p-3`;
+`isActive` lifts it to `shadow-border-strong`. `SchematicConnector` is a 1px wire
+with a 2.5px dot at each end, horizontal or vertical, solid or `isDashed`, drawn in
+`border-strong` and in `foreground` when `isActive`. The active path is shown with
+contrast, not hue; colour still enters only through the four doors.
 
 ### Collections
 

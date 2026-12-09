@@ -1,3 +1,4 @@
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   creditPackPrice,
   formatPrice,
@@ -5,6 +6,7 @@ import {
   getPlanByTier,
   WEBSITE_CREDIT_PACKS,
 } from '@genfeedai/pricing';
+import { Button } from '@ui/primitives/button';
 import { Text } from '@ui/typography/text';
 import { getHomeCopy } from '@website-src/i18n/copy/home';
 import {
@@ -33,19 +35,24 @@ export default function HomePriceLine({
   return (
     <Text
       as="p"
-      className={`${className} text-center text-sm text-foreground/80`}
+      className={`${className} text-center`}
       data-testid="home-price-line"
+      variant="meta"
     >
       {priceLine.text(
         formatPrice(planPrice),
         formatPrice(creditPackPrice(smallestPack)),
       )}{' '}
-      <Link
-        className="font-semibold underline underline-offset-4"
-        href={localizeHref('/pricing', locale)}
+      <Button
+        asChild
+        className="font-semibold underline"
+        size={ButtonSize.INLINE}
+        textTransform="none"
+        variant={ButtonVariant.LINK}
+        withWrapper={false}
       >
-        {priceLine.link}
-      </Link>
+        <Link href={localizeHref('/pricing', locale)}>{priceLine.link}</Link>
+      </Button>
     </Text>
   );
 }

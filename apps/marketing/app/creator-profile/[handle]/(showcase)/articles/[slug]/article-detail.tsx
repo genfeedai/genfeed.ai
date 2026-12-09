@@ -26,6 +26,8 @@ import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import ArticleCover from '@web-components/creator/article-cover';
 import ContentPageLayout from '@web-components/creator/ContentPageLayout';
 import CopyLinkButton from '@web-components/creator/CopyLinkButton';
@@ -78,7 +80,7 @@ function SocialLinkItem({
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex items-center gap-2 py-1 text-xs text-foreground transition-colors active:scale-95 hover:text-foreground/80 md:text-sm"
+      className="flex items-center gap-2 py-1 text-xs text-foreground transition-colors active:scale-95 hover:text-muted-foreground md:text-sm"
     >
       <Icon className="size-4 flex-shrink-0" />
       <span className="truncate">{label}</span>
@@ -164,19 +166,21 @@ export function ArticleAbout({
           src={logoUrl}
         />
         <div className="min-w-0 flex-1 space-y-3">
-          <h2 className="text-base font-semibold text-foreground md:text-lg">
+          <Heading as="h2" className="md:text-lg" size="md">
             About {label}
-          </h2>
-          <p className="text-sm leading-6 text-foreground/70">{description}</p>
+          </Heading>
+          <Text as="p" className="leading-6" color="muted" size="sm">
+            {description}
+          </Text>
           <Link
-            className="inline-flex items-center gap-2 text-sm text-foreground hover:text-foreground/80"
+            className="inline-flex items-center gap-2 text-sm text-foreground hover:text-muted-foreground"
             href={creatorProfilePath(handle)}
           >
             <span>More from {label}</span>
             <ArrowRight className="size-4 flex-shrink-0" aria-hidden="true" />
           </Link>
           {visibleSocialLinks.length > 0 && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-foreground/10 pt-3">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3">
               {visibleSocialLinks.map((socialLink) => (
                 <SocialLinkItem
                   icon={socialLink.icon}
@@ -251,7 +255,7 @@ export default function ArticleDetail({
         <>
           <nav
             aria-label="Breadcrumb"
-            className="mb-8 flex min-w-0 items-center gap-1.5 text-sm text-foreground/60"
+            className="mb-8 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
           >
             <Link
               className="shrink-0 hover:text-foreground"
@@ -267,7 +271,7 @@ export default function ArticleDetail({
               articles
             </Link>
             <span aria-hidden="true">/</span>
-            <span aria-current="page" className="truncate text-foreground/80">
+            <span aria-current="page" className="truncate text-foreground">
               {article.label}
             </span>
           </nav>
@@ -278,15 +282,19 @@ export default function ArticleDetail({
                 {article.category}
               </Badge>
             )}
-            <h1 className="mb-4 text-3xl font-semibold text-foreground md:text-5xl md:leading-tight">
+            <Heading
+              as="h1"
+              className="mb-4 md:text-5xl md:leading-tight"
+              size="3xl"
+            >
               {article.label}
-            </h1>
+            </Heading>
             {article.summary && (
-              <p className="mb-6 text-base text-foreground/70 md:text-lg">
+              <Text as="p" className="mb-6 md:text-lg" color="muted">
                 {article.summary}
-              </p>
+              </Text>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-y border-foreground/10 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-y border-border py-4">
               <Link
                 className="flex min-w-0 items-center gap-3"
                 href={creatorProfilePath(handle)}
@@ -308,7 +316,7 @@ export default function ArticleDetail({
                       ? `${authorLabel} · ${brandLabel}`
                       : brandLabel}
                   </span>
-                  <span className="block text-xs text-foreground/60">
+                  <span className="block text-xs text-muted-foreground">
                     @{handle}
                     {article.publishedAt ? (
                       <>

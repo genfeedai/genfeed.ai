@@ -1,9 +1,16 @@
 import { getAppSignUpUrl, SIGN_UP_LABEL, SIGN_UP_OFFER } from '@data/app-links';
 import { BOOKING_HREF, BOOKING_PAGE_SLUG } from '@data/booking.data';
 import { getLandingRelatedLinks } from '@data/related-links.data';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import type { ServiceLandingActionsProps } from '@props/website/service-landing.props';
+import Card from '@ui/card/Card';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import PublicShell from '@ui/shell/PublicShell';
+import { Text } from '@ui/typography/text';
 import ConnectAgentButton from '@web-components/buttons/connect-agent/ConnectAgentButton';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import FaqGrid from '@web-components/content/FaqGrid';
@@ -148,44 +155,51 @@ export default function ServiceLandingPage({
           heroDetails={
             isBookingPage ? (
               <div>
-                <p className="text-3xl font-semibold tracking-[-0.02em] text-foreground">
+                <Text
+                  as="p"
+                  className="text-3xl tabular-nums tracking-tight"
+                  weight="semibold"
+                >
                   {config.priceLabel}
-                </p>
-                <p className="mt-2 text-sm text-foreground/60">
+                </Text>
+                <Text as="p" className="mt-2" color="muted" size="sm">
                   {config.priceNote}
-                </p>
+                </Text>
               </div>
             ) : undefined
           }
           showFooter={false}
         >
           <WebSection maxWidth="md" className="pt-0">
-            <div className="gen-card-spotlight grid gap-8 p-8 md:grid-cols-[1.4fr_0.8fr] md:p-12">
+            <Card
+              bodyClassName="grid gap-8 sm:p-8 md:grid-cols-[1.4fr_0.8fr] md:p-12"
+              padding={CardPadding.XL}
+            >
               <div>
-                <p className="mb-6 text-lg leading-relaxed text-foreground/70">
+                <Text as="p" className="mb-6" variant="lede">
                   {config.intro}
-                </p>
+                </Text>
 
-                <div className="flex flex-wrap items-center gap-3 text-sm text-foreground/70">
-                  <span className="border border-foreground/10 px-3 py-2 text-foreground/70">
+                <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+                  <span className="border border-border px-3 py-2 text-muted-foreground">
                     {config.isAgentFirst
                       ? SIGN_UP_OFFER
                       : isBookingPage
                         ? 'Contract per customer'
                         : 'Self-serve, pay when you publish'}
                   </span>
-                  <span className="border border-foreground/10 px-3 py-2 text-foreground/70">
+                  <span className="border border-border px-3 py-2 text-muted-foreground">
                     {config.priceLabel ??
                       (config.isAgentFirst
                         ? 'Use the agent you already have'
                         : 'Custom, scoped on a call')}
                   </span>
                   {config.priceNote ? (
-                    <span className="border border-foreground/10 px-3 py-2">
+                    <span className="border border-border px-3 py-2">
                       {config.priceNote}
                     </span>
                   ) : null}
-                  <span className="border border-foreground/10 px-3 py-2">
+                  <span className="border border-border px-3 py-2">
                     {config.priceCtaHint ??
                       (config.isAgentFirst
                         ? 'Approve before publishing'
@@ -194,31 +208,34 @@ export default function ServiceLandingPage({
                 </div>
               </div>
 
-              <div className="bg-background/60 p-6">
-                <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-label text-foreground/70">
+              <div className="rounded-md border border-border bg-tertiary p-6">
+                <Text
+                  as="p"
+                  className="mb-4 flex items-center gap-2"
+                  variant="eyebrow"
+                >
                   <CalendarRange className="size-4" />
                   {config.fitLabel}
-                </div>
+                </Text>
                 <ul className="space-y-4">
                   {config.fitSignals.map((signal) => (
                     <li
                       key={signal}
-                      className="flex gap-3 text-sm text-foreground/70"
+                      className="flex gap-3 text-sm text-muted-foreground"
                     >
-                      <BadgeCheck className="mt-0.5 size-4 shrink-0 text-foreground/50" />
+                      <BadgeCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                       <span>{signal}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-            </div>
+            </Card>
           </WebSection>
 
           <WebSection maxWidth="xl" className="gsap-section">
             <SectionHeader
               title={config.outcomesTitle}
               description={config.outcomesDescription}
-              className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
             />
 
             <NeuralGrid columns={3} className="gsap-grid">
@@ -239,7 +256,6 @@ export default function ServiceLandingPage({
             <SectionHeader
               title={config.deliverablesTitle}
               description={config.deliverablesDescription}
-              className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
             />
 
             <NeuralGrid columns={3}>
@@ -253,7 +269,7 @@ export default function ServiceLandingPage({
                     {bucket.items.map((item) => (
                       <li
                         key={item}
-                        className="border-b border-foreground/5 pb-3 text-sm text-foreground/60 last:border-b-0 last:pb-0"
+                        className="border-b border-border pb-3 text-sm text-muted-foreground last:border-b-0 last:pb-0"
                       >
                         {item}
                       </li>
@@ -263,23 +279,26 @@ export default function ServiceLandingPage({
               ))}
             </NeuralGrid>
 
-            <div className="mt-8 grid gap-px bg-foreground/10 sm:grid-cols-2 lg:grid-cols-4">
-              {config.includes.map((item) => (
-                <div
-                  key={item}
-                  className="bg-background p-4 text-sm text-foreground/60"
-                >
-                  {item}
-                </div>
-              ))}
-            </div>
+            <GridFrame className="mt-8">
+              <GridFrameRow as="ul" columns={4}>
+                {config.includes.map((item) => (
+                  <GridFrameCell
+                    as="li"
+                    className="text-sm text-muted-foreground"
+                    key={item}
+                    padding="sm"
+                  >
+                    {item}
+                  </GridFrameCell>
+                ))}
+              </GridFrameRow>
+            </GridFrame>
           </WebSection>
 
           <WebSection maxWidth="xl" className="gsap-section">
             <SectionHeader
               title={config.processTitle}
               description={config.processDescription}
-              className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
             />
 
             <NeuralGrid columns={4}>
@@ -300,7 +319,6 @@ export default function ServiceLandingPage({
             <SectionHeader
               title={config.faqTitle}
               description={config.faqDescription}
-              className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
             />
 
             <FaqGrid items={config.faqs} />

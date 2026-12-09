@@ -20,6 +20,8 @@ import ProfileImages from '@web-components/profile/ProfileImages';
 import ProfileVideos from '@web-components/profile/ProfileVideos';
 import Link from 'next/link';
 import '@styles/masonry.css';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import {
   buildCommunityJsonLd,
   COMMUNITY_DESCRIPTION,
@@ -60,17 +62,23 @@ export default async function CommunityPage(): Promise<React.ReactElement> {
       </script>
       <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-12 sm:px-6">
         <header className="mx-auto mb-16 max-w-3xl text-center">
-          <p className="mb-3 text-sm font-medium uppercase tracking-label text-foreground/50">
+          <Text
+            as="p"
+            className="mb-3 uppercase tracking-label"
+            color="muted"
+            size="sm"
+            weight="medium"
+          >
             Community
-          </p>
-          <h1 className="mb-4 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+          </Text>
+          <Heading as="h1" className="mb-4 sm:text-5xl" size="section">
             Your portfolio lives at genfeed.ai/@you
-          </h1>
-          <p className="mb-8 text-lg text-foreground/70">
+          </Heading>
+          <Text as="p" className="mb-8" color="muted" size="lg">
             Every creator on Genfeed gets a public profile with their articles,
             videos and images in one place, indexed by search engines and ready
             to share.
-          </p>
+          </Text>
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild withWrapper={false}>
               <a href={`#${CLAIM_HANDLE_ID}`}>Claim your handle</a>
@@ -98,12 +106,9 @@ export default async function CommunityPage(): Promise<React.ReactElement> {
           ) : null}
 
           <section aria-labelledby="community-creators" className="space-y-4">
-            <h2
-              className="text-lg font-semibold text-foreground"
-              id="community-creators"
-            >
+            <Heading as="h2" id="community-creators" size="lg">
               Featured creators
-            </h2>
+            </Heading>
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {creators.map((brand) => (
                 <li key={brand.id}>
@@ -118,12 +123,17 @@ export default async function CommunityPage(): Promise<React.ReactElement> {
                     className="flex h-full flex-col justify-center"
                   >
                     <div className="text-center">
-                      <p className="text-base font-semibold text-foreground group-hover:text-primary">
+                      <Text
+                        as="p"
+                        className="group-hover:text-primary"
+                        size="base"
+                        weight="semibold"
+                      >
                         Your profile here
-                      </p>
-                      <p className="text-sm text-foreground/60">
+                      </Text>
+                      <Text as="p" color="muted" size="sm">
                         Publish your work and get a page at genfeed.ai/@you
-                      </p>
+                      </Text>
                     </div>
                   </Card>
                 </a>

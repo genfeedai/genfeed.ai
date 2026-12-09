@@ -2,6 +2,8 @@ import { getAppSignUpUrl, SIGN_UP_LABEL } from '@data/app-links';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import FaqGrid from '@web-components/content/FaqGrid';
 import {
   CtaSection,
@@ -133,7 +135,6 @@ export default function SelfHostedContent() {
           <SectionHeader
             title="Why self-host"
             description="Full control over your infrastructure and data, with no platform fees and no lock-in."
-            className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
           />
 
           <NeuralGrid columns={3} className="gsap-grid">
@@ -154,47 +155,46 @@ export default function SelfHostedContent() {
           <SectionHeader
             title="Install"
             description="Two ways to run the same Community release: one command, or the release bundle with no repository clone."
-            className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
           />
 
           <div className="space-y-8">
             <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-foreground">
+              <Heading as="h3" size="lg">
                 One command
-              </h3>
-              <p className="text-sm leading-relaxed text-foreground/60">
+              </Heading>
+              <Text as="p" className="leading-relaxed" color="muted" size="sm">
                 Downloads and verifies the release bundle, asks for your
                 OpenRouter API key, then starts the stack.
-              </p>
-              <pre className="overflow-x-auto rounded-sm border gen-border bg-card p-4 text-sm text-foreground">
+              </Text>
+              <pre className="overflow-x-auto rounded-md border border-border bg-tertiary p-4 font-mono text-sm text-foreground">
                 {NPX_COMMAND}
               </pre>
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-foreground">
+              <Heading as="h3" size="lg">
                 Release bundle
-              </h3>
-              <p className="text-sm leading-relaxed text-foreground/60">
+              </Heading>
+              <Text as="p" className="leading-relaxed" color="muted" size="sm">
                 A checksummed tarball of the latest stable release that runs as
                 one container alongside PostgreSQL. No git clone, no build. On
                 macOS, use{' '}
                 <code>shasum -a 256 -c genfeed-selfhosted.tar.gz.sha256</code>{' '}
                 for the checksum step.
-              </p>
-              <pre className="overflow-x-auto rounded-sm border gen-border bg-card p-4 text-sm text-foreground">
+              </Text>
+              <pre className="overflow-x-auto rounded-md border border-border bg-tertiary p-4 font-mono text-sm text-foreground">
                 {BUNDLE_COMMANDS}
               </pre>
-              <p className="text-sm leading-relaxed text-foreground/60">
+              <Text as="p" className="leading-relaxed" color="muted" size="sm">
                 Then open http://localhost:3000.
-              </p>
+              </Text>
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-foreground">
+              <Heading as="h3" size="lg">
                 Requirements
-              </h3>
-              <ul className="space-y-2 text-sm text-foreground/60">
+              </Heading>
+              <ul className="space-y-2 text-sm text-muted-foreground">
                 {REQUIREMENTS.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -202,10 +202,10 @@ export default function SelfHostedContent() {
             </div>
 
             <div className="space-y-3">
-              <h3 className="text-lg font-semibold text-foreground">
+              <Heading as="h3" size="lg">
                 Model provider keys
-              </h3>
-              <p className="text-sm leading-relaxed text-foreground/60">
+              </Heading>
+              <Text as="p" className="leading-relaxed" color="muted" size="sm">
                 Self-hosting does not include Genfeed credits. To generate
                 content, add your own keys ({PROVIDER_KEYS.join(', ')}) to{' '}
                 <code>.env</code> and pay those providers directly. An
@@ -213,7 +213,7 @@ export default function SelfHostedContent() {
                 first start, or the container exits. The other keys are
                 optional. The Community image does not start GPU or local-model
                 services.
-              </p>
+              </Text>
             </div>
           </div>
 
@@ -254,7 +254,6 @@ export default function SelfHostedContent() {
           <SectionHeader
             title="Self-host or managed cloud"
             description="Same product. Self-host for control; move to cloud when you would rather not run the infrastructure."
-            className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
           />
 
           <NeuralGrid columns={2}>
@@ -269,7 +268,7 @@ export default function SelfHostedContent() {
                 ].map((item) => (
                   <li
                     key={item}
-                    className="border-b border-foreground/5 pb-3 text-sm text-foreground/60 last:border-b-0 last:pb-0"
+                    className="border-b border-border pb-3 text-sm text-muted-foreground last:border-b-0 last:pb-0"
                   >
                     {item}
                   </li>
@@ -281,7 +280,7 @@ export default function SelfHostedContent() {
               icon={Cloud}
               title="Managed cloud"
               padding="lg"
-              className="bg-[var(--gen-accent-bg)]"
+              className="bg-card"
             >
               <ul className="space-y-3">
                 {[
@@ -293,7 +292,7 @@ export default function SelfHostedContent() {
                 ].map((item) => (
                   <li
                     key={item}
-                    className="border-b border-foreground/5 pb-3 text-sm text-foreground/60 last:border-b-0 last:pb-0"
+                    className="border-b border-border pb-3 text-sm text-muted-foreground last:border-b-0 last:pb-0"
                   >
                     {item}
                   </li>
@@ -307,7 +306,6 @@ export default function SelfHostedContent() {
           <SectionHeader
             title="Common questions"
             description="Open source for control, managed cloud for convenience."
-            className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
           />
 
           <FaqGrid items={FAQ_ITEMS} />

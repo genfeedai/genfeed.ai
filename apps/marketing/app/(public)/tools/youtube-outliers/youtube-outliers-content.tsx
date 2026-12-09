@@ -88,7 +88,7 @@ function OutlierRow({
         >
           {video.title}
         </Link>
-        <Text className="text-xs text-foreground/60">
+        <Text className="text-xs text-muted-foreground">
           {compactNumber.format(video.views)} views ·{' '}
           {new Date(video.publishedAt).toLocaleDateString('en', {
             day: 'numeric',
@@ -101,10 +101,10 @@ function OutlierRow({
         <Text className="text-2xl font-semibold tabular-nums">
           {video.ratio}x
         </Text>
-        <Text className="text-xs uppercase tracking-label text-foreground/60">
+        <Text className="text-xs uppercase tracking-label text-muted-foreground">
           {tierLabel(video)}
         </Text>
-        <Text className="text-xs text-foreground/60">
+        <Text className="text-xs text-muted-foreground">
           Calculated by Genfeed
         </Text>
       </div>
@@ -213,7 +213,7 @@ export default function YoutubeOutliersContent(): React.ReactElement {
             <div className="grid gap-1">
               <Heading as="h2">{result.channelTitle ?? 'This channel'}</Heading>
               {result.baselineViews !== null ? (
-                <Text className="text-sm text-foreground/70">
+                <Text className="text-sm text-muted-foreground">
                   A usual video here gets about{' '}
                   {compactNumber.format(result.baselineViews)} views (median of
                   the latest {result.baselineSampleSize}).{' '}
@@ -222,7 +222,7 @@ export default function YoutubeOutliersContent(): React.ReactElement {
               ) : null}
             </div>
             {message ? (
-              <Text className="text-sm leading-6 text-foreground/70">
+              <Text className="text-sm leading-6 text-muted-foreground">
                 {message}
               </Text>
             ) : null}
@@ -233,8 +233,8 @@ export default function YoutubeOutliersContent(): React.ReactElement {
                 ))}
               </ol>
             ) : null}
-            <div className="grid gap-3 bg-foreground/5 p-4">
-              <Text className="text-sm leading-6 text-foreground/70">
+            <div className="grid gap-3 bg-gray-100 p-4">
+              <Text className="text-sm leading-6 text-muted-foreground">
                 Found one worth copying? Genfeed turns a winning idea into your
                 own post, image or video, in your brand.
               </Text>
@@ -253,16 +253,16 @@ export default function YoutubeOutliersContent(): React.ReactElement {
 
       <aside className="h-fit bg-background p-6 shadow-border">
         <TrendingUp aria-hidden="true" className="size-5" />
-        <Heading as="h2" className="mt-4 text-lg">
+        <Heading as="h2" className="mt-4" size="lg">
           How outliers are found
         </Heading>
-        <Text className="mt-3 text-sm leading-6 text-foreground/70">
+        <Text className="mt-3 text-sm leading-6 text-muted-foreground">
           A video's views are divided by the median views of the channel's
           latest 20 videos that are at least two days old. 3x or more is an
           outlier and 10x or more a breakout. Shorts and long videos are ranked
           together, and views are read live from YouTube.
         </Text>
-        <Text className="mt-3 text-sm leading-6 text-foreground/70">
+        <Text className="mt-3 text-sm leading-6 text-muted-foreground">
           The multiples and tiers are calculated by Genfeed. They are not
           metrics provided by YouTube.
         </Text>

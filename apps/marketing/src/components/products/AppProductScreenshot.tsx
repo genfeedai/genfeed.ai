@@ -1,3 +1,4 @@
+import { WindowFrame } from '@ui/primitives/window-frame';
 import Image from 'next/image';
 
 interface AppProductScreenshotProps {
@@ -7,9 +8,19 @@ interface AppProductScreenshotProps {
   src: string;
 }
 
+const FILE_EXTENSION_PATTERN = /\.[^.]+$/;
+
+/** `/products/agent.webp` -> `app.genfeed.ai / agent`. */
+function getWindowLabel(src: string): string {
+  const fileName = src.split('/').pop() ?? '';
+  const route = fileName.replace(FILE_EXTENSION_PATTERN, '');
+
+  return route ? `app.genfeed.ai / ${route}` : 'app.genfeed.ai';
+}
+
 /**
- * A real capture of the app page, never a hand-built mock. The frame is only
- * a border and a shadow: the pixels are the product.
+ * A real capture of the app page, never a hand-built mock. The window chrome
+ * is the only frame: the pixels are the product.
  */
 export default function AppProductScreenshot({
   alt,
@@ -18,12 +29,14 @@ export default function AppProductScreenshot({
   src,
 }: AppProductScreenshotProps): React.ReactElement {
   return (
-    <figure
-      className={`w-full overflow-hidden ${isWide ? 'hidden sm:block' : 'max-w-[760px]'} rounded-2xl border border-foreground/10 bg-background shadow-[0_32px_100px_rgba(0,0,0,0.35)]`}
+    <WindowFrame
+      className={isWide ? 'hidden w-full sm:block' : 'w-full max-w-[760px]'}
+      isMonument={isWide}
+      label={getWindowLabel(src)}
     >
       <Image
         alt={alt}
-        className="h-auto w-full"
+        className="h-auto w-full outline-media"
         height={900}
         priority={isPriority}
         sizes={
@@ -34,6 +47,6 @@ export default function AppProductScreenshot({
         src={src}
         width={1440}
       />
-    </figure>
+    </WindowFrame>
   );
 }

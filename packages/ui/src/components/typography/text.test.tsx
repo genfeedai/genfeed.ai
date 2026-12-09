@@ -2,6 +2,10 @@ import { render, screen } from '@testing-library/react';
 import { Text } from '@ui/typography/text';
 import { describe, expect, it, vi } from 'vitest';
 
+// The global setup stubs `cn` as a plain join. A role variant relies on the real
+// tailwind-merge to let explicit color/size/weight props replace its classes.
+vi.unmock('@genfeedai/helpers/formatting/cn/cn.util');
+
 describe('Text', () => {
   it('renders without crashing', () => {
     render(<Text>Content</Text>);
@@ -141,6 +145,82 @@ describe('Text', () => {
       expect(text).toHaveClass('text-lg');
       expect(text).toHaveClass('text-primary');
       expect(text).toHaveClass('font-semibold');
+    });
+  });
+
+  describe('role variants', () => {
+    it('body keeps the default classes', () => {
+      render(<Text variant="body">Body</Text>);
+      const text = screen.getByText('Body');
+      expect(text.tagName).toBe('SPAN');
+      expect(text).toHaveClass('text-base', 'text-foreground', 'font-normal');
+    });
+
+    it('eyebrow renders the uppercase label role without the defaults', () => {
+      render(<Text variant="eyebrow">Eyebrow</Text>);
+      const text = screen.getByText('Eyebrow');
+      expect(text.tagName).toBe('SPAN');
+      expect(text).toHaveClass(
+        'text-2xs',
+        'font-medium',
+        'uppercase',
+        'tracking-label',
+        'text-gray-800',
+      );
+      expect(text).not.toHaveClass('text-base');
+      expect(text).not.toHaveClass('text-foreground');
+      expect(text).not.toHaveClass('font-normal');
+    });
+
+    it('lede renders a paragraph with the reading scale', () => {
+      render(<Text variant="lede">Lede</Text>);
+      const text = screen.getByText('Lede');
+      expect(text.tagName).toBe('P');
+      expect(text).toHaveClass(
+        'text-base',
+        'leading-7',
+        'md:text-lg',
+        'text-muted-foreground',
+        'text-pretty',
+      );
+      expect(text).not.toHaveClass('text-foreground');
+      expect(text).not.toHaveClass('font-normal');
+    });
+
+    it('meta renders the small metadata role', () => {
+      render(<Text variant="meta">Meta</Text>);
+      const text = screen.getByText('Meta');
+      expect(text).toHaveClass('text-xs', 'leading-4', 'text-gray-800');
+      expect(text).not.toHaveClass('text-base');
+      expect(text).not.toHaveClass('text-foreground');
+    });
+
+    it('explicit color, size and weight override the role', () => {
+      render(
+        <Text color="muted" size="xs" variant="eyebrow" weight="semibold">
+          Override
+        </Text>,
+      );
+      const text = screen.getByText('Override');
+      expect(text).toHaveClass(
+        'text-muted-foreground',
+        'text-xs',
+        'font-semibold',
+        'uppercase',
+        'tracking-label',
+      );
+      expect(text).not.toHaveClass('text-gray-800');
+      expect(text).not.toHaveClass('text-2xs');
+      expect(text).not.toHaveClass('font-medium');
+    });
+
+    it('lets `as` override the role element', () => {
+      render(
+        <Text as="div" variant="lede">
+          Div lede
+        </Text>,
+      );
+      expect(screen.getByText('Div lede').tagName).toBe('DIV');
     });
   });
 

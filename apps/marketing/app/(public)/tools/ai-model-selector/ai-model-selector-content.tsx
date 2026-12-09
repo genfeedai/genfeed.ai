@@ -22,6 +22,8 @@ import {
 import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import {
   ArrowRight,
@@ -185,29 +187,34 @@ export default function AiModelSelectorContent({
         </CollapsibleContent>
       </Collapsible>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="scroll-mt-24 text-xl font-semibold" id="model-shortlist">
+        <Heading
+          as="h2"
+          className="scroll-mt-24"
+          id="model-shortlist"
+          size="xl"
+        >
           Your shortlist
-        </h2>
+        </Heading>
         <span aria-live="polite" className="text-sm text-muted-foreground">
           {models ? `${matches.length} matches` : 'Catalog unavailable'}
         </span>
       </div>
       {models === null ? (
         <div className="space-y-3 py-6" role="status">
-          <h3 className="font-semibold">
+          <Heading as="h3" size="lg">
             The model catalog could not be reached.
-          </h3>
-          <p className="text-sm text-muted-foreground">
+          </Heading>
+          <Text as="p" color="muted" size="sm">
             Please try again later.
-          </p>
+          </Text>
         </div>
       ) : shortlist.length === 0 ? (
         <div className="space-y-3 py-6" role="status">
-          <h3 className="font-semibold">
+          <Heading as="h3" size="lg">
             {models.length === 0
               ? 'No models are currently listed.'
               : 'No models match these choices.'}
-          </h3>
+          </Heading>
           <Button
             label="Reset filters"
             onClick={() => {
@@ -250,7 +257,7 @@ export default function AiModelSelectorContent({
                       />
                     ) : (
                       <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
-                        <FormatIcon aria-hidden="true" className="size-8" />
+                        <FormatIcon aria-hidden="true" className="size-5" />
                         {hasVisualOutput ? (
                           <span className="text-xs">No preview</span>
                         ) : null}
@@ -259,18 +266,18 @@ export default function AiModelSelectorContent({
                   </div>
                   <div className="min-w-0 sm:pt-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="break-words font-semibold">
+                      <Heading as="h3" className="break-words" size="lg">
                         {model.label}
-                      </h3>
+                      </Heading>
                       {model.isDefault ? (
                         <span className="text-xs text-muted-foreground">
                           Default
                         </span>
                       ) : null}
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <Text as="p" className="mt-1" color="muted" size="xs">
                       {model.provider}
-                    </p>
+                    </Text>
                     <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
                       {[
                         ['Cost', model.costTier],
@@ -307,16 +314,16 @@ export default function AiModelSelectorContent({
               variant={ButtonVariant.SECONDARY}
               withWrapper={false}
             />
-            <p className="text-sm text-muted-foreground" role="status">
+            <Text as="p" color="muted" role="status" size="sm">
               {copyStatus}
-            </p>
+            </Text>
           </div>
         </>
       )}
-      <p className="text-xs text-muted-foreground">
+      <Text as="p" color="muted" size="xs">
         Catalog tiers, not measured scores. Provider examples use different
         prompts.
-      </p>
+      </Text>
       <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-3 text-sm">
         <span>
           {benchmark === null

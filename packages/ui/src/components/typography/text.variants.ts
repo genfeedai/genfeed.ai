@@ -25,6 +25,17 @@ export const textVariants = cva('', {
       xl: 'text-xl',
       xs: 'text-xs',
     },
+    /**
+     * Text roles. A role carries its own size, colour and weight, so `Text`
+     * drops the color/size/weight defaults when one is set; an explicit
+     * `color`, `size` or `weight` prop still overrides the role.
+     */
+    variant: {
+      body: '',
+      eyebrow: 'text-2xs font-medium uppercase tracking-label text-gray-800',
+      lede: 'text-base leading-7 text-muted-foreground text-pretty md:text-lg',
+      meta: 'text-xs leading-4 text-gray-800',
+    },
     weight: {
       medium: 'font-medium',
       normal: 'font-normal',

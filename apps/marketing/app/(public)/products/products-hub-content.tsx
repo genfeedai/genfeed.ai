@@ -3,6 +3,8 @@ import {
   type AppProductGroup,
   getAppProductsByGroup,
 } from '@data/app-products.data';
+import { CardGap, CardPadding } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
@@ -50,50 +52,59 @@ export default function ProductsHubContent() {
             className="gsap-section mx-auto max-w-6xl px-6 pb-24"
             key={group}
           >
-            <div className="mb-10 max-w-2xl">
-              <Heading
-                as="h2"
-                className="text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl"
-              >
+            <div className="mb-10 flex max-w-2xl flex-col gap-3">
+              <Heading as="h2" size="section">
                 {group}
               </Heading>
-              <Text className="mt-3 text-base leading-7 text-foreground/70">
-                {GROUP_DESCRIPTIONS[group]}
-              </Text>
+              <Text variant="lede">{GROUP_DESCRIPTIONS[group]}</Text>
             </div>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {getAppProductsByGroup(group).map((product) => (
                 <Link
-                  className="group flex flex-col overflow-hidden rounded-lg border border-foreground/10 bg-card transition-colors hover:border-foreground/20"
+                  className="group flex rounded-card"
                   href={`/products/${product.slug}`}
                   key={product.slug}
                 >
-                  <Image
-                    alt={product.screenshot.alt}
-                    className="h-auto w-full border-b border-foreground/10"
-                    height={900}
-                    sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 380px"
-                    src={product.screenshot.src}
-                    width={1440}
-                  />
-                  <div className="flex flex-1 flex-col p-6">
-                    <Heading
-                      as="h3"
-                      className="text-xl font-semibold text-foreground"
-                    >
-                      {product.name}
-                    </Heading>
-                    <Text className="mt-2 text-sm leading-6 text-foreground/70">
-                      {product.tagline}
-                    </Text>
-                    <Text className="mt-4 text-xs font-semibold uppercase tracking-label text-foreground/50">
-                      {APP_PRODUCT_ACCESS_LABELS[product.access]}
-                    </Text>
-                    <span className="mt-auto inline-flex items-center gap-2 pt-5 text-sm font-semibold text-foreground">
-                      Explore {product.name}
-                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-                    </span>
-                  </div>
+                  <Card
+                    bodyClassName="flex-1"
+                    className="flex w-full flex-col overflow-hidden"
+                    gap={CardGap.NONE}
+                    isInteractive
+                    padding={CardPadding.NONE}
+                  >
+                    <Image
+                      alt={product.screenshot.alt}
+                      className="h-auto w-full border-b border-border outline-media"
+                      height={900}
+                      sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 380px"
+                      src={product.screenshot.src}
+                      width={1440}
+                    />
+                    <div className="flex flex-1 flex-col p-6">
+                      <Heading as="h3" size="xl">
+                        {product.name}
+                      </Heading>
+                      <Text
+                        as="p"
+                        className="mt-2 leading-6"
+                        color="muted"
+                        size="sm"
+                      >
+                        {product.tagline}
+                      </Text>
+                      <Text as="p" className="mt-4" variant="eyebrow">
+                        {APP_PRODUCT_ACCESS_LABELS[product.access]}
+                      </Text>
+                      <Text
+                        className="mt-auto inline-flex items-center gap-2 pt-5"
+                        size="sm"
+                        weight="semibold"
+                      >
+                        Explore {product.name}
+                        <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                      </Text>
+                    </div>
+                  </Card>
                 </Link>
               ))}
             </div>
@@ -101,13 +112,10 @@ export default function ProductsHubContent() {
         ))}
 
         <section className="mx-auto max-w-4xl px-6 pb-24 text-center">
-          <Heading
-            as="h2"
-            className="text-3xl font-semibold tracking-[-0.02em] text-foreground"
-          >
+          <Heading as="h2" size="section">
             Start in your agent
           </Heading>
-          <Text className="mx-auto mt-4 max-w-xl text-base leading-7 text-foreground/70">
+          <Text as="p" className="mx-auto mt-4 max-w-xl" variant="lede">
             Connect Claude, ChatGPT, Codex or Cursor first. Library, Publishing,
             Analytics and Discovery are where its drafts, posts and results show
             up. The creative apps are there when you want to work in the app

@@ -1,6 +1,7 @@
 import type { ChangelogProps } from '@props/pages/changelog.props';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import Link from 'next/link';
-
 import {
   formatReleaseDate,
   releaseNotes,
@@ -18,7 +19,7 @@ function ReleaseRow({ release }: { release: Release }) {
 
   return (
     <li className="border-b border-border">
-      <h2>
+      <Heading as="h2" size="2xl">
         <Link
           href={releasePath(release.tag)}
           className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-5 hover:bg-hover"
@@ -38,7 +39,7 @@ function ReleaseRow({ release }: { release: Release }) {
             {formatReleaseDate(release.publishedAt)}
           </time>
         </Link>
-      </h2>
+      </Heading>
     </li>
   );
 }
@@ -55,11 +56,15 @@ export default function ChangelogContent({
   return (
     <div className="mx-auto max-w-3xl px-6 py-20">
       <header className="space-y-3 pb-10">
-        <h1 className="text-4xl font-semibold tracking-tight">Changelog</h1>
-        <p className="text-muted-foreground">What's new in Genfeed.</p>
+        <Heading as="h1" size="section">
+          Changelog
+        </Heading>
+        <Text as="p" color="muted">
+          What's new in Genfeed.
+        </Text>
       </header>
       {isUnavailable ? (
-        <p className="border-t border-border py-8 text-muted-foreground">
+        <Text as="p" className="border-t border-border py-8" color="muted">
           Release notes are temporarily unavailable. Read them on{' '}
           <Link
             href={GITHUB_RELEASES_URL}
@@ -70,7 +75,7 @@ export default function ChangelogContent({
             GitHub
           </Link>{' '}
           or check back in a few minutes.
-        </p>
+        </Text>
       ) : (
         <ul className="border-t border-border">
           {releases.map((release) => (
