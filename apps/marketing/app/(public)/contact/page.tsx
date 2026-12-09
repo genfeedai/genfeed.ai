@@ -1,4 +1,6 @@
 import { BOOKING_HREF } from '@data/booking.data';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import {
   NeuralGrid,
   NeuralGridItem,
@@ -44,19 +46,19 @@ export default function ContactPage() {
     >
       <WebSection maxWidth="lg" py="md">
         <div className="mx-auto mb-10 max-w-3xl space-y-4 text-base leading-7 text-muted-foreground">
-          <p>
+          <Text as="p">
             Genfeed is the content studio you run from your own agent, for
             creators, founders and brands. The public documentation and GitHub
             repository are the fastest routes for implementation questions;
             direct email is available when a request involves an account, a
             private security detail, personal data, or a commercial engagement.
-          </p>
-          <p>
+          </Text>
+          <Text as="p">
             Messages should include the product surface, expected behavior,
             actual behavior, and relevant non-secret identifiers. Agents may use
             these addresses to prepare a support request, but a human should
             review any message before it is sent.
-          </p>
+          </Text>
         </div>
         <NeuralGrid columns={3}>
           {CONTACT_PATHS.map((path) => (
@@ -78,15 +80,15 @@ export default function ContactPage() {
       </WebSection>
       <WebSection bg="bordered" maxWidth="lg" py="md">
         <div className="mx-auto max-w-3xl space-y-4 text-center">
-          <h2 className="text-3xl font-semibold">
+          <Heading as="h2" size="3xl">
             Done with you and partnerships
-          </h2>
-          <p className="text-muted-foreground">
+          </Heading>
+          <Text as="p" color="muted">
             For done-with-you content operations, agency programs, enterprise
             hosting, or partnerships, email hello@genfeed.ai or book a call.
             Include your publishing channels, approximate output needs, and
             whether you prefer managed cloud or self-hosting.
-          </p>
+          </Text>
           <div className="flex flex-wrap justify-center gap-5">
             <Link
               className="font-medium text-primary hover:underline"

@@ -9,6 +9,7 @@ import AgentClientInstallAction from '@public/agent-clients/agent-client-install
 import AgentClientSetup from '@public/agent-clients/agent-client-setup';
 import AgentClientVisual from '@public/agent-clients/agent-client-visual';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import FaqGrid from '@web-components/content/FaqGrid';
 import {
   CtaSection,
@@ -22,7 +23,7 @@ import PageLayout from '@web-components/PageLayout';
 import Link from 'next/link';
 
 const LINK_CLASS_NAME =
-  'text-sm text-foreground/80 transition-colors hover:text-primary';
+  'text-sm text-foreground transition-colors hover:text-primary';
 
 export default function AgentClientChannelContent({
   client,
@@ -62,10 +63,14 @@ export default function AgentClientChannelContent({
         title={page.title}
       >
         <AgentClientSetup client={client} />
-        <p className="container mx-auto px-6 pb-6 text-base leading-7 text-foreground/80">
+        <Text
+          as="p"
+          className="container mx-auto px-6 pb-6 leading-7"
+          size="base"
+        >
           Connect your {page.channelName} account in Genfeed once to make it
           available to {client.name}.
-        </p>
+        </Text>
 
         <WebSection
           bg="bordered"
@@ -81,9 +86,9 @@ export default function AgentClientChannelContent({
           <NeuralGrid columns={3}>
             {page.prompts.map((prompt) => (
               <NeuralGridItem key={prompt} padding="lg">
-                <p className="text-base leading-7 text-foreground/80">
+                <Text as="p" className="leading-7" size="base">
                   “{prompt}”
-                </p>
+                </Text>
               </NeuralGridItem>
             ))}
           </NeuralGrid>
@@ -98,20 +103,20 @@ export default function AgentClientChannelContent({
           <NeuralGrid columns={2}>
             {page.features.map((feature) => (
               <NeuralGridItem key={feature} padding="lg">
-                <p className="text-base leading-7 text-foreground/80">
+                <Text as="p" className="leading-7" size="base">
                   {feature}
-                </p>
+                </Text>
               </NeuralGridItem>
             ))}
           </NeuralGrid>
-          <p className="mt-6 text-center text-sm">
+          <Text as="p" className="mt-6 text-center" size="sm">
             <Link
               className={LINK_CLASS_NAME}
               href={`/integrations/${page.channelSlug}`}
             >
               More about Genfeed for {page.channelName}
             </Link>
-          </p>
+          </Text>
         </WebSection>
 
         <WebSection
@@ -144,7 +149,7 @@ export default function AgentClientChannelContent({
             title={`Connect ${page.channelName} to other AI agents`}
           />
           {isMcpChannelSlug(page.channelSlug) ? (
-            <p className="mb-6 text-center text-sm text-foreground/80">
+            <Text as="p" className="mb-6 text-center" size="sm">
               Setting up an agent that is not listed?{' '}
               <Link
                 className="font-semibold text-foreground underline-offset-4 hover:underline"
@@ -153,7 +158,7 @@ export default function AgentClientChannelContent({
                 Read the {page.channelName} MCP server guide
               </Link>
               .
-            </p>
+            </Text>
           ) : null}
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {otherClients.map((entry) => (

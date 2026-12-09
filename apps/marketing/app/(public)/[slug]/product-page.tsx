@@ -148,9 +148,9 @@ export default function ProductPage({ product }: { product: Product }) {
                   >
                     {link.label}
                   </Link>
-                  <p className="text-sm text-foreground/70">
+                  <Text as="p" color="muted" size="sm">
                     {link.description}
-                  </p>
+                  </Text>
                 </li>
               ))}
             </ul>

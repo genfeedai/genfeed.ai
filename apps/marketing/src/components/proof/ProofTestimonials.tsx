@@ -1,4 +1,5 @@
 import { getApprovedTestimonials } from '@data/testimonials.data';
+import { Text } from '@ui/typography/text';
 import {
   NeuralGrid,
   NeuralGridItem,
@@ -47,7 +48,7 @@ export default function ProofTestimonials({
       py="md"
     >
       <SectionHeader
-        className="[&_h2]:text-4xl sm:[&_h2]:text-5xl mb-4"
+        className="mb-4"
         description={copy.description}
         title={copy.title}
       />
@@ -59,22 +60,27 @@ export default function ProofTestimonials({
             className="flex flex-col gap-5"
             padding="lg"
           >
-            <p className="text-sm font-semibold text-foreground/70">
+            <Text as="p" color="muted" size="sm" weight="semibold">
               {testimonial.metricLabel}
-            </p>
-            <p className="text-lg font-medium leading-8 text-foreground">
+            </Text>
+            <Text as="p" className="leading-8" size="lg" weight="medium">
               &ldquo;{testimonial.quote}&rdquo;
-            </p>
-            <div className="mt-auto border-t border-foreground/5 pt-5">
-              <div className="text-sm font-semibold text-foreground">
+            </Text>
+            <div className="mt-auto border-t border-border pt-5">
+              <Text as="div" size="sm" weight="semibold">
                 {testimonial.attribution}
-              </div>
-              <div className="mt-1 text-sm text-foreground/60">
+              </Text>
+              <Text as="div" className="mt-1" color="muted" size="sm">
                 {testimonial.role}
-              </div>
-              <div className="mt-4 text-xs font-semibold uppercase tracking-label text-success">
+              </Text>
+              <Text
+                as="div"
+                className="mt-4 uppercase tracking-label text-success"
+                size="xs"
+                weight="semibold"
+              >
                 {testimonial.metricValue}
-              </div>
+              </Text>
             </div>
           </NeuralGridItem>
         ))}

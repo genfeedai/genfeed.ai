@@ -75,8 +75,8 @@ describe('PageLayout Component', () => {
 
     expect(heroGrid).toHaveClass('items-start', 'pt-16', 'pb-4');
     expect(heroGrid).not.toHaveClass('min-h-[calc(100vh-8rem)]');
-    expect(heading).toHaveClass('text-4xl', 'sm:text-5xl');
-    expect(heading).not.toHaveClass('lg:text-[5.2rem]');
+    expect(heading).toHaveClass('text-3xl', 'sm:text-4xl', 'lg:text-5xl');
+    expect(heading).not.toHaveClass('lg:text-7xl');
   });
 
   it('omits footer when showFooter is false', () => {

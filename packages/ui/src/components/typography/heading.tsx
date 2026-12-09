@@ -6,8 +6,10 @@ import { headingVariants } from './heading.variants';
 const headingElementMap: Record<string, ElementType> = {
   '2xl': 'h2',
   '3xl': 'h1',
+  display: 'h1',
   lg: 'h3',
   md: 'h4',
+  section: 'h2',
   sm: 'h5',
   xl: 'h3',
 };

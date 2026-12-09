@@ -81,13 +81,10 @@ export default function PresetContent({
         title={page.label}
       >
         <section className={SECTION}>
-          <Heading
-            as="h2"
-            className="mb-2 text-2xl font-semibold text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             What it makes
           </Heading>
-          <Text as="p" className="mb-8 max-w-3xl text-foreground/70">
+          <Text as="p" className="mb-8 max-w-3xl text-muted-foreground">
             {page.examples.length === 1
               ? 'A real result made with this preset.'
               : `${page.examples.length} real results made with this preset.`}
@@ -99,7 +96,7 @@ export default function PresetContent({
                 key={example.url}
               >
                 <PresetExampleMedia example={example} />
-                <Text className="block p-4 text-sm text-foreground/70">
+                <Text className="block p-4 text-sm text-muted-foreground">
                   {example.alt}
                 </Text>
               </li>
@@ -108,13 +105,10 @@ export default function PresetContent({
         </section>
 
         <section className={SECTION}>
-          <Heading
-            as="h2"
-            className="mb-2 text-2xl font-semibold text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             The recipe
           </Heading>
-          <Text as="p" className="mb-8 max-w-3xl text-foreground/70">
+          <Text as="p" className="mb-8 max-w-3xl text-muted-foreground">
             The same definition the app runs, from the open-source catalog. Copy
             it and reuse it anywhere.
           </Text>
@@ -142,13 +136,10 @@ export default function PresetContent({
         </section>
 
         <section className={SECTION}>
-          <Heading
-            as="h2"
-            className="mb-2 text-2xl font-semibold text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             Run it from your agent
           </Heading>
-          <Text as="p" className="mb-6 max-w-3xl text-foreground/70">
+          <Text as="p" className="mb-6 max-w-3xl text-muted-foreground">
             Connect Genfeed to Claude, ChatGPT or any MCP client, then ask for
             the preset by name.{' '}
             <a
@@ -168,10 +159,7 @@ export default function PresetContent({
 
         {useCases.length > 0 ? (
           <section className={SECTION}>
-            <Heading
-              as="h2"
-              className="mb-4 text-2xl font-semibold text-foreground"
-            >
+            <Heading as="h2" className="mb-4" size="2xl">
               Used for
             </Heading>
             <ul className="flex flex-wrap gap-x-6 gap-y-2">
@@ -187,20 +175,14 @@ export default function PresetContent({
         ) : null}
 
         <section className="gsap-section mx-auto max-w-4xl px-6 pb-16">
-          <Heading
-            as="h2"
-            className="mb-8 text-center text-2xl font-semibold text-foreground"
-          >
+          <Heading as="h2" className="mb-8 text-center" size="2xl">
             {page.label} preset: frequently asked questions
           </Heading>
           <FaqGrid items={[...page.faq]} />
         </section>
 
         <section className={SECTION}>
-          <Heading
-            as="h2"
-            className="mb-4 text-2xl font-semibold text-foreground"
-          >
+          <Heading as="h2" className="mb-4" size="2xl">
             More presets like this
           </Heading>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">

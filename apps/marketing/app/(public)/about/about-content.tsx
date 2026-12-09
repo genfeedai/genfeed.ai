@@ -10,6 +10,7 @@ import {
   DefinitionList,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
+import { Text } from '@ui/typography/text';
 import FaqGrid from '@web-components/content/FaqGrid';
 import {
   CtaSection,
@@ -36,7 +37,7 @@ const CONTACT_EMAIL = 'hello@genfeed.ai';
 const FOUNDED_YEAR = '2026';
 
 const LINK_CLASS =
-  'text-foreground underline underline-offset-4 hover:text-foreground/80';
+  'text-foreground underline underline-offset-4 hover:text-foreground';
 
 function ExternalLink(props: ComponentProps<'a'>) {
   return (
@@ -322,9 +323,14 @@ export default function AboutContent() {
           <NeuralGrid columns={2}>
             {DIFFERENTIATORS.map((item) => (
               <NeuralGridItem key={item.title} title={item.title} padding="lg">
-                <p className="text-sm leading-relaxed text-foreground/70">
+                <Text
+                  as="p"
+                  className="leading-relaxed"
+                  color="muted"
+                  size="sm"
+                >
                   {item.body}
-                </p>
+                </Text>
               </NeuralGridItem>
             ))}
           </NeuralGrid>
@@ -340,7 +346,7 @@ export default function AboutContent() {
             {AUDIENCES.map((item) => (
               <li
                 key={item}
-                className="border-b border-foreground/5 pb-3 text-foreground/70 last:border-b-0 last:pb-0"
+                className="border-b border-border pb-3 text-muted-foreground last:border-b-0 last:pb-0"
               >
                 {item}
               </li>
@@ -356,25 +362,25 @@ export default function AboutContent() {
 
           <NeuralGrid columns={2}>
             <NeuralGridItem title={`${FOUNDER.name}, founder`} padding="lg">
-              <p className="text-sm leading-relaxed text-foreground/70">
+              <Text as="p" className="leading-relaxed" color="muted" size="sm">
                 Genfeed is a one-person company. {FOUNDER.name} founded it in{' '}
                 {FOUNDED_YEAR} and builds it remotely and in public, working
                 with AI agents across code and content.
-              </p>
-              <p className="mt-4 text-sm text-foreground/70">
+              </Text>
+              <Text as="p" className="mt-4" color="muted" size="sm">
                 <ExternalLink href={FOUNDER.x}>X</ExternalLink> ·{' '}
                 <ExternalLink href={FOUNDER.linkedin}>LinkedIn</ExternalLink> ·{' '}
                 <ExternalLink href={FOUNDER.github}>GitHub</ExternalLink>
-              </p>
+              </Text>
             </NeuralGridItem>
 
             <NeuralGridItem title="Why Genfeed exists" padding="lg">
-              <p className="text-sm leading-relaxed text-foreground/70">
+              <Text as="p" className="leading-relaxed" color="muted" size="sm">
                 Genfeed started from a builder&apos;s problem: shipping products
                 nobody sees, because every hour spent making content is an hour
                 taken from the product. Genfeed is used to market Genfeed,
                 starting with the founder&apos;s own posts.
-              </p>
+              </Text>
             </NeuralGridItem>
           </NeuralGrid>
         </WebSection>
@@ -403,7 +409,7 @@ export default function AboutContent() {
             className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
           />
 
-          <DefinitionList className="space-y-0 divide-y divide-foreground/5 border-y border-foreground/5">
+          <DefinitionList className="space-y-0 divide-y divide-border border-y border-border">
             {KEY_FACTS.map((fact) => (
               <div
                 key={fact.label}
@@ -412,7 +418,7 @@ export default function AboutContent() {
                 <DefinitionTerm className="font-semibold text-foreground">
                   {fact.label}
                 </DefinitionTerm>
-                <DefinitionDetail className="leading-relaxed text-foreground/70">
+                <DefinitionDetail className="leading-relaxed text-muted-foreground">
                   {fact.value}
                 </DefinitionDetail>
               </div>

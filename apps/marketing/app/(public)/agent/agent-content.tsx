@@ -1,4 +1,11 @@
 import { AGENT_PROMPTS } from '@data/agent-prompts.data';
+import { CardGap, CardPadding } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
@@ -67,71 +74,83 @@ export default function AgentContent({
         title={copy.hero.title}
       >
         {/* Lead with what Genfeed’s own agent does with a brief. */}
-        <section className="gsap-section max-w-6xl mx-auto pb-20 px-6">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-2 text-foreground"
-          >
-            {copy.prompts.heading}
-          </Heading>
-          <Text as="p" className="text-foreground/70 mb-8">
-            {copy.prompts.subheading}
-          </Text>
-          <div className="gsap-grid grid grid-cols-1 gap-1.5 md:grid-cols-2">
+        <section className="gsap-section mx-auto max-w-6xl px-6 pb-20">
+          <div className="mb-8 flex max-w-2xl flex-col gap-3">
+            <Heading as="h2" size="2xl">
+              {copy.prompts.heading}
+            </Heading>
+            <Text as="p" color="muted">
+              {copy.prompts.subheading}
+            </Text>
+          </div>
+          <div className="gsap-grid grid grid-cols-1 gap-4 md:grid-cols-2">
             {AGENT_PROMPTS.map((prompt, index) => {
               const text = home.asks.prompts[index] ?? prompt;
 
               return (
                 <Link
-                  className="flex flex-col gap-3 rounded-card border border-foreground/10 bg-foreground/5 p-6 transition-colors hover:border-foreground/20 hover:bg-foreground/10"
+                  className="group flex rounded-card"
                   href={localizeHref(prompt.href, locale)}
                   key={prompt.href}
                 >
-                  <Heading as="h3" className="font-semibold text-foreground">
-                    &ldquo;{text.ask}&rdquo;
-                  </Heading>
-                  <Text className="text-sm text-foreground/70">
-                    {text.result}
-                  </Text>
-                  <Text className="mt-auto text-sm font-semibold text-foreground/50">
-                    {text.hrefLabel}
-                  </Text>
+                  <Card
+                    bodyClassName="flex-1"
+                    className="w-full"
+                    gap={CardGap.SM}
+                    isInteractive
+                    padding={CardPadding.XL}
+                  >
+                    <Heading as="h3" size="md">
+                      &ldquo;{text.ask}&rdquo;
+                    </Heading>
+                    <Text as="p" color="muted" size="sm">
+                      {text.result}
+                    </Text>
+                    <Text
+                      as="p"
+                      className="mt-auto"
+                      size="sm"
+                      weight="semibold"
+                    >
+                      {text.hrefLabel}
+                    </Text>
+                  </Card>
                 </Link>
               );
             })}
           </div>
         </section>
 
-        <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <Heading as="h2" className="text-2xl font-semibold text-center mb-8">
+        <section className="gsap-section mx-auto max-w-4xl px-6 pb-16">
+          <Heading as="h2" className="mb-8 text-center" size="2xl">
             {copy.capabilities.heading}
           </Heading>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5">
-            {copy.capabilities.items.map((capability) => (
-              <div
-                key={capability}
-                className="gen-contact-sheet flex items-center justify-center rounded-card p-6 bg-foreground/5"
-              >
-                <Text className="text-center text-sm font-semibold tracking-[-0.01em] text-foreground/70">
-                  {capability}
-                </Text>
-              </div>
-            ))}
-          </div>
-          <Text as="p" className="mt-4 text-center text-sm text-foreground/60">
+          <GridFrame>
+            <GridFrameRow as="ul" className="grid-cols-2" columns={3}>
+              {copy.capabilities.items.map((capability) => (
+                <GridFrameCell
+                  as="li"
+                  className="flex items-center justify-center text-center"
+                  key={capability}
+                >
+                  <Text size="sm" weight="semibold">
+                    {capability}
+                  </Text>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
+          <Text as="p" className="mt-4 text-center" variant="meta">
             {copy.capabilities.note}
           </Text>
         </section>
 
         {/* Ways to connect an agent to Genfeed. */}
-        <section className="gsap-section max-w-6xl mx-auto border-t border-foreground/10 pb-10 px-6 pt-16">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-2 text-foreground"
-          >
+        <section className="gsap-section mx-auto max-w-6xl border-t border-border px-6 pt-16 pb-10">
+          <Heading as="h2" className="mb-2" size="2xl">
             {copy.connect.heading}
           </Heading>
-          <Text as="p" className="text-foreground/70">
+          <Text as="p" color="muted">
             {copy.connect.before}{' '}
             <Link className="link" href={localizeHref('/developers', locale)}>
               {copy.connect.developerHub}
@@ -155,127 +174,114 @@ export default function AgentContent({
           </div>
         </section>
 
-        <section className="gsap-section max-w-6xl mx-auto pb-16 px-6">
-          <div className="gsap-grid grid grid-cols-1 gap-1.5 md:grid-cols-3">
-            {copy.surfaces.map((surface, index) => {
-              const Icon = SURFACE_ICONS[index];
-              return (
-                <div
-                  key={surface.title}
-                  className="gsap-card gen-card-spotlight p-8"
-                >
-                  <div className="mb-4 flex">
-                    <div className="size-12 flex items-center justify-center rounded-md border border-[var(--gen-accent-border)] bg-[var(--gen-accent-bg)]">
-                      <Icon className="size-6 text-[color:hsl(var(--gen-accent))]" />
-                    </div>
-                  </div>
-                  <Heading
-                    as="h3"
-                    className="font-semibold mb-2 text-foreground"
+        <section className="gsap-section mx-auto max-w-6xl px-6 pb-16">
+          <GridFrame>
+            <GridFrameRow className="gsap-grid" columns={3}>
+              {copy.surfaces.map((surface, index) => {
+                const Icon = SURFACE_ICONS[index];
+                return (
+                  <GridFrameCell
+                    as="article"
+                    className="gsap-card flex flex-col gap-2"
+                    key={surface.title}
+                    padding="lg"
                   >
-                    {surface.title}
-                  </Heading>
-                  <Text className="text-sm text-foreground/70">
-                    {surface.description}
-                  </Text>
-                </div>
-              );
-            })}
-          </div>
+                    <div className="mb-2 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                      <Icon className="size-5 text-foreground" />
+                    </div>
+                    <Heading as="h3" size="md">
+                      {surface.title}
+                    </Heading>
+                    <Text as="p" color="muted" size="sm">
+                      {surface.description}
+                    </Text>
+                  </GridFrameCell>
+                );
+              })}
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
-        <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-2 text-foreground"
-          >
+        <section className="gsap-section mx-auto max-w-4xl px-6 pb-16">
+          <Heading as="h2" className="mb-2" size="2xl">
             {copy.cli.heading}
           </Heading>
-          <Text as="p" className="text-foreground/70 mb-8">
+          <Text as="p" className="mb-8" color="muted">
             {copy.cli.subheading}
           </Text>
-          <div className="space-y-0">
+          <ol className="divide-y divide-border">
             {copy.cli.steps.map((step, index) => (
-              <div key={step.label}>
-                <div className="flex flex-col gap-3 py-6">
-                  <Text className="text-lg font-semibold text-foreground">
-                    {step.label}
-                  </Text>
-                  <pre className="overflow-x-auto rounded-sm border gen-border bg-card p-4 text-sm text-foreground">
-                    {CLI_COMMANDS[index]}
-                  </pre>
-                  <Text className="text-sm text-foreground/70">
-                    {step.sublabel}
-                  </Text>
-                </div>
-                {index < copy.cli.steps.length - 1 && (
-                  <div className="gen-divider-accent" />
-                )}
-              </div>
+              <li className="flex flex-col gap-3 py-6" key={step.label}>
+                <Text as="p" size="lg" weight="semibold">
+                  {step.label}
+                </Text>
+                <pre className="overflow-x-auto rounded-md border border-border bg-tertiary p-4 font-mono text-sm text-foreground">
+                  {CLI_COMMANDS[index]}
+                </pre>
+                <Text as="p" color="muted" size="sm">
+                  {step.sublabel}
+                </Text>
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
 
-        <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <div className="gen-card-spotlight p-8">
+        <section className="gsap-section mx-auto max-w-4xl px-6 pb-16">
+          <Card padding={CardPadding.XL}>
             <div className="flex flex-col items-center gap-8 md:flex-row">
-              <div className="flex-shrink-0">
-                <div className="flex size-20 items-center justify-center rounded-md bg-card shadow-border">
-                  <Blocks className="size-10 text-foreground" />
-                </div>
+              <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary">
+                <Blocks className="size-5 text-foreground" />
               </div>
               <div className="flex w-full min-w-0 flex-col gap-3">
-                <Heading
-                  as="h2"
-                  className="text-2xl font-semibold text-foreground"
-                >
+                <Heading as="h2" size="2xl">
                   {copy.skills.heading}
                 </Heading>
-                <Text as="p" className="text-foreground/70">
+                <Text as="p" color="muted">
                   {copy.skills.before}{' '}
-                  <span className="text-foreground">SKILL.md</span>{' '}
+                  <span className="font-mono text-foreground">SKILL.md</span>{' '}
                   {copy.skills.after}
                 </Text>
-                <pre className="overflow-x-auto rounded-sm border gen-border bg-card p-4 text-sm text-foreground">
+                <pre className="overflow-x-auto rounded-md border border-border bg-tertiary p-4 font-mono text-sm text-foreground">
                   bunx skills add genfeedai/skills
                 </pre>
               </div>
             </div>
-          </div>
+          </Card>
         </section>
 
-        <section className="max-w-4xl mx-auto pb-16 px-6">
-          <div className="gen-card-spotlight p-6 sm:p-12 text-center">
-            <div className="flex justify-center mb-4">
-              <Terminal className="size-8 text-foreground" />
-            </div>
-            <Heading
-              as="h2"
-              className="text-2xl font-semibold mb-2 text-foreground"
-            >
-              {copy.cta.heading}
-            </Heading>
-            <Text as="p" className="text-foreground/70 mb-6 max-w-lg mx-auto">
-              {copy.cta.body}
-            </Text>
-            <div className="flex flex-row items-center flex-wrap gap-4 justify-center">
-              <AgentFirstActions
-                {...actionLabels}
-                trackingName="agent_cta_click"
-              />
-            </div>
-            <Text as="p" className="mt-6 text-sm text-foreground/70">
-              <a
-                className="underline underline-offset-4 hover:text-foreground"
-                href={SKILLS_DOCS_URL}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                <BookOpen className="mr-2 inline size-4" />
-                {copy.cta.browseSkills}
-              </a>
-            </Text>
-          </div>
+        <section className="mx-auto max-w-4xl px-6 pb-16">
+          <GridFrame>
+            <GridFrameRow>
+              <GridFrameCell className="flex flex-col items-center gap-6 text-center sm:p-12">
+                <Terminal className="size-5 text-foreground" />
+                <div className="flex flex-col gap-2">
+                  <Heading as="h2" size="2xl">
+                    {copy.cta.heading}
+                  </Heading>
+                  <Text as="p" className="mx-auto max-w-lg" color="muted">
+                    {copy.cta.body}
+                  </Text>
+                </div>
+                <div className="flex flex-row flex-wrap items-center justify-center gap-4">
+                  <AgentFirstActions
+                    {...actionLabels}
+                    trackingName="agent_cta_click"
+                  />
+                </div>
+                <Text as="p" color="muted" size="sm">
+                  <a
+                    className="underline underline-offset-4 hover:text-foreground"
+                    href={SKILLS_DOCS_URL}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    <BookOpen className="mr-2 inline size-4" />
+                    {copy.cta.browseSkills}
+                  </a>
+                </Text>
+              </GridFrameCell>
+            </GridFrameRow>
+          </GridFrame>
         </section>
       </PageLayout>
     </MarketingEntrance>

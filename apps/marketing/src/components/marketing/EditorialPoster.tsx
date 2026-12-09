@@ -1,6 +1,8 @@
 import { CardGap, CardPadding } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import type { ReactNode } from 'react';
 
 const EMPTY_ARRAY: never[] = [];
@@ -39,60 +41,68 @@ export default function EditorialPoster({
       className={cn('relative overflow-hidden', className)}
       data-testid={testId}
     >
-      <div className="pointer-events-none absolute inset-0 opacity-40 mix-blend-screen">
-        <div className="absolute inset-y-0 left-[14%] w-px bg-[var(--gen-accent-border)]" />
-        <div className="absolute inset-y-0 right-[18%] w-px bg-[var(--gen-accent-border)]" />
-        <div className="absolute left-0 right-0 top-[18%] h-px bg-[var(--gen-accent-border)]" />
-        <div className="absolute left-0 right-0 bottom-[22%] h-px bg-[var(--gen-accent-border)]" />
-      </div>
-
-      <div className="relative z-10 flex min-h-[420px] flex-col justify-between gap-10">
+      <div className="relative flex min-h-[420px] flex-col justify-between gap-10">
         <div className="space-y-5">
           {eyebrow ? (
-            <div className="text-2xs font-semibold uppercase tracking-label text-[var(--gen-accent-text)]">
+            <Text as="div" variant="eyebrow">
               {eyebrow}
-            </div>
+            </Text>
           ) : null}
 
           <div className="max-w-2xl space-y-4">
-            <h2 className="text-4xl font-semibold leading-[0.92] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-6xl">
+            <Heading as="h2" size="section">
               {title}
-            </h2>
+            </Heading>
 
             {subtitle ? (
-              <p className="max-w-xl text-sm font-medium leading-6 tracking-[-0.01em] text-[var(--gen-accent-text)] sm:text-sm">
+              <Text
+                as="p"
+                className="max-w-xl leading-6"
+                color="muted"
+                size="sm"
+                weight="medium"
+              >
                 {subtitle}
-              </p>
+              </Text>
             ) : null}
 
             {detail ? (
-              <p className="max-w-xl text-base leading-relaxed text-foreground/80 sm:text-lg">
+              <Text as="p" className="max-w-xl" variant="lede">
                 {detail}
-              </p>
+              </Text>
             ) : null}
           </div>
         </div>
 
         <div className="space-y-5">
           {items.length > 0 ? (
-            <div className="grid gap-3 border-t border-[var(--gen-accent-border)] pt-5 sm:grid-cols-2">
+            <div className="grid gap-3 border-t border-border pt-5 sm:grid-cols-2">
               {items.map((item) => (
                 <div key={item.label} className="space-y-1">
-                  <p className="text-2xs font-semibold uppercase tracking-label text-[var(--gen-accent-text)]">
+                  <Text as="p" variant="eyebrow">
                     {item.label}
-                  </p>
-                  <div className="text-sm font-medium text-foreground/90 sm:text-base">
+                  </Text>
+                  <Text
+                    as="div"
+                    className="sm:text-base"
+                    size="sm"
+                    weight="medium"
+                  >
                     {item.value}
-                  </div>
+                  </Text>
                 </div>
               ))}
             </div>
           ) : null}
 
           {footer ? (
-            <div className="flex items-center justify-between gap-3 border-t border-[var(--gen-accent-border)] pt-4 text-2xs font-semibold uppercase tracking-label text-[var(--gen-accent-text)]">
+            <Text
+              as="div"
+              className="flex items-center justify-between gap-3 border-t border-border pt-4"
+              variant="eyebrow"
+            >
               {footer}
-            </div>
+            </Text>
           ) : null}
         </div>
       </div>

@@ -1,3 +1,5 @@
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import {
   NeuralGrid,
   NeuralGridItem,
@@ -17,21 +19,18 @@ export default function SkillsBundleCta({
   return (
     <WebSection bg="subtle" className="gsap-section">
       <NeuralGrid columns={1}>
-        <NeuralGridItem
-          padding="lg"
-          align="center"
-          className="bg-[var(--gen-accent-bg)]"
-        >
-          <div className="max-w-2xl mx-auto py-8">
-            <div className="text-foreground/50 text-xs font-semibold uppercase tracking-label mb-6">
-              All Pro skills included
-            </div>
-            <h2 className="text-5xl font-semibold text-foreground mb-4">
+        <NeuralGridItem align="center" className="bg-card" padding="lg">
+          <div className="mx-auto flex max-w-2xl flex-col items-center gap-4 py-8">
+            <Text variant="eyebrow">All Pro skills included</Text>
+            <Heading as="h2" size="display">
               Get Pro skills
-            </h2>
-            <div className="text-6xl font-semibold text-foreground mb-8">
+            </Heading>
+            <Text
+              className="mb-4 text-6xl tabular-nums tracking-tight"
+              weight="semibold"
+            >
               ${bundlePrice}
-            </div>
+            </Text>
             <SkillsCheckoutButton className="min-w-skill-col">
               <Sparkles className="size-4" />
               Buy Bundle

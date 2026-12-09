@@ -1,3 +1,12 @@
+import { cn } from '@helpers/formatting/cn/cn.util';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
+
 export interface FaqItem {
   question: string;
   answer: string;
@@ -8,23 +17,22 @@ export interface FaqGridProps {
   className?: string;
 }
 
-/** Grid of FAQ cards with Neural Noir styling */
+/** FAQ cells in a two-column frame. */
 export default function FaqGrid({ className, items }: FaqGridProps) {
   return (
-    <div
-      className={`grid grid-cols-1 gap-px bg-foreground/10 md:grid-cols-2 ${className ?? ''}`}
-    >
-      {items.map((item) => (
-        <div
-          key={item.question}
-          className="group bg-background p-6 sm:p-10 transition-colors hover:bg-foreground/5"
-        >
-          <h3 className="text-lg font-semibold mb-3">{item.question}</h3>
-          <p className="text-foreground/70 text-sm leading-relaxed">
-            {item.answer}
-          </p>
-        </div>
-      ))}
-    </div>
+    <GridFrame>
+      <GridFrameRow className={cn('md:grid-cols-2', className)} columns={2}>
+        {items.map((item) => (
+          <GridFrameCell className="sm:p-10" isInteractive key={item.question}>
+            <Heading as="h3" className="mb-3" size="lg">
+              {item.question}
+            </Heading>
+            <Text as="p" className="leading-relaxed" color="muted" size="sm">
+              {item.answer}
+            </Text>
+          </GridFrameCell>
+        ))}
+      </GridFrameRow>
+    </GridFrame>
   );
 }

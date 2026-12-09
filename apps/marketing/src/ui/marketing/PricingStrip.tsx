@@ -1,3 +1,4 @@
+import { ButtonVariant } from '@genfeedai/contracts';
 import type { PlanTier } from '@genfeedai/pricing';
 import {
   formatPlanPriceLabel,
@@ -6,6 +7,14 @@ import {
 } from '@genfeedai/pricing';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import type { PricingStripProps } from '@props/website/pricing-strip.props';
+import { Badge } from '@ui/primitives/badge';
+import { Button } from '@ui/primitives/button';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
+import { Text } from '@ui/typography/text';
 import { serviceOffering } from '@web-components/landing/service-offering.data';
 import { getHomeCopy } from '@website-src/i18n/copy/home';
 import {
@@ -77,42 +86,59 @@ export default function PricingStrip({
   const { viewAll } = getHomeCopy(locale).pricing;
 
   return (
-    <div className={cn('mb-12 border border-foreground/5', className)}>
-      <div className="grid grid-cols-1 gap-px md:grid-cols-4">
+    <GridFrame className={cn('mb-12', className)}>
+      <GridFrameRow className="md:grid-cols-4" columns={4}>
         {PILLAR_TIERS.map((tier) => {
           const isFeatured = tier === FEATURED_TIER;
           const { label, price, subtitle } = getColumnCopy(tier, locale);
 
           return (
-            <div
+            <GridFrameCell
+              className={cn('px-6 py-5 text-center', isFeatured && 'bg-card')}
+              isInteractive
               key={tier}
-              className={cn(
-                'px-6 py-5 text-center',
-                isFeatured && 'bg-[var(--gen-accent-bg)]',
-              )}
+              padding="none"
             >
-              <div className="mb-2 flex items-center justify-center gap-2 text-2xs font-semibold uppercase tracking-label text-foreground/50">
-                {subtitle}
+              {/* The featured column wears its own audience label as an inverse
+                  chip: no extra "Popular" copy to translate. */}
+              <div className="mb-2 flex h-5 items-center justify-center">
+                {isFeatured ? (
+                  <Badge shape="pill" variant="inverse">
+                    {subtitle}
+                  </Badge>
+                ) : (
+                  <Text variant="eyebrow">{subtitle}</Text>
+                )}
               </div>
 
-              <div className="text-2xl font-semibold text-foreground">
+              <Text
+                as="div"
+                className="text-2xl tabular-nums"
+                weight="semibold"
+              >
                 {price}
-              </div>
+              </Text>
 
-              <div className="mt-1 text-xs text-foreground/60">{label}</div>
-            </div>
+              <Text as="div" className="mt-1" variant="meta">
+                {label}
+              </Text>
+            </GridFrameCell>
           );
         })}
-      </div>
+      </GridFrameRow>
 
-      <div className="border-t border-foreground/5 py-3 text-center">
-        <Link
-          href={localizeHref('/pricing', locale)}
-          className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground/80"
-        >
-          {viewAll}
-        </Link>
-      </div>
-    </div>
+      <GridFrameRow>
+        <GridFrameCell className="py-3 text-center" padding="none">
+          <Button
+            asChild
+            textTransform="uppercase"
+            variant={ButtonVariant.LINK}
+            withWrapper={false}
+          >
+            <Link href={localizeHref('/pricing', locale)}>{viewAll}</Link>
+          </Button>
+        </GridFrameCell>
+      </GridFrameRow>
+    </GridFrame>
   );
 }

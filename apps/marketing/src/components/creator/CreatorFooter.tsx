@@ -3,6 +3,7 @@ import { normalizeSignupReferralCode } from '@genfeedai/helpers';
 import type { CreatorFooterProps } from '@props/content/creator.props';
 import { buttonVariants } from '@ui/primitives/button.variants';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
+import { Text } from '@ui/typography/text';
 import { getProfileSignupHref } from '@web-components/profile/profile-signup-href';
 import Link from 'next/link';
 import PrivacyChoicesButton from '../footers/PrivacyChoicesButton';
@@ -58,9 +59,9 @@ export default function CreatorFooter({
         >
           Create your account
         </a>
-        <p>
+        <Text as="p" color="muted" size="xs">
           &copy; {new Date().getFullYear()} GENFEED.AI. ALL RIGHTS RESERVED.
-        </p>
+        </Text>
       </nav>
     </footer>
   );

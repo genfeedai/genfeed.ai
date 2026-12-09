@@ -31,7 +31,7 @@ export default function ProductPricingCTA({
         <div className="text-4xl font-semibold mb-4">
           {getPlanLabel(pricing.recommended)}
         </div>
-        <Text as="p" size="lg" className="mb-6 text-foreground/70">
+        <Text as="p" size="lg" className="mb-6 text-muted-foreground">
           {pricing.why}
         </Text>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">

@@ -1,7 +1,13 @@
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import { EnvironmentService } from '@services/core/environment.service';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import RelatedLinks from '@web-components/content/RelatedLinks';
@@ -166,7 +172,9 @@ const DONTS: string[] = [
 
 function SectionLabel({ children }: { children: string }): React.ReactElement {
   return (
-    <Text className="text-sm font-semibold text-foreground/70">{children}</Text>
+    <Text className="text-sm font-semibold text-muted-foreground">
+      {children}
+    </Text>
   );
 }
 
@@ -175,7 +183,7 @@ function SwatchTile({ swatch }: { swatch: Swatch }): React.ReactElement {
     <div className="flex flex-col gap-2">
       <span
         aria-label={`${swatch.name} ${swatch.hex}`}
-        className="block h-16 border border-foreground/10"
+        className="block h-16 border border-border"
         role="img"
         style={{ backgroundColor: swatch.hex }}
       />
@@ -184,11 +192,11 @@ function SwatchTile({ swatch }: { swatch: Swatch }): React.ReactElement {
           <Text className="text-xs font-semibold text-foreground">
             {swatch.name}
           </Text>
-          <Text className="font-mono text-2xs text-foreground/60">
+          <Text className="font-mono text-2xs text-muted-foreground">
             {swatch.hex}
           </Text>
         </div>
-        <Text className="text-2xs leading-4 text-foreground/60">
+        <Text className="text-2xs leading-4 text-muted-foreground">
           {swatch.role}
         </Text>
       </div>
@@ -203,18 +211,15 @@ export default function BrandOSContent(): React.ReactElement {
     <MarketingEntrance cards={false}>
       <div>
         {/* Hero */}
-        <section className="border-b border-foreground/5 bg-background py-16 sm:py-20 lg:py-24">
+        <section className="border-b border-border bg-background py-16 sm:py-20 lg:py-24">
           <div className="container mx-auto px-6">
             <div className="grid items-center gap-10">
               <div className="flex flex-col max-w-4xl gap-6">
-                <Heading
-                  as="h1"
-                  className="max-w-3xl font-semibold tracking-[-0.02em] text-5xl leading-none text-foreground sm:text-6xl lg:text-7xl"
-                >
+                <Heading as="h1" className="max-w-3xl" size="display">
                   Turn your website into an AI-readable Brand OS
                 </Heading>
 
-                <Text className="max-w-2xl text-base leading-7 text-foreground/60 sm:text-lg">
+                <Text className="max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
                   Build a reviewable system for voice, visual direction, content
                   pillars, and generation rules. Every recommendation shows its
                   source, confidence, and gaps before anything reaches your
@@ -229,7 +234,7 @@ export default function BrandOSContent(): React.ReactElement {
 
         {/* Source-backed preview — one monument-scale campaign object. */}
         <section
-          className="border-b border-foreground/5 bg-foreground/5 py-16 sm:py-20 lg:py-24"
+          className="border-b border-border bg-gray-100 py-16 sm:py-20 lg:py-24"
           id="brand-os-preview"
         >
           <div className="container mx-auto px-6">
@@ -237,14 +242,11 @@ export default function BrandOSContent(): React.ReactElement {
               <div className="grid gap-4 lg:grid-cols-[0.7fr_1fr] lg:items-end">
                 <div className="flex flex-col gap-3">
                   <SectionLabel>Source-backed preview</SectionLabel>
-                  <Heading
-                    as="h2"
-                    className="max-w-xl text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl"
-                  >
+                  <Heading as="h2" className="max-w-xl" size="section">
                     Strategy with receipts
                   </Heading>
                 </div>
-                <Text className="max-w-2xl text-sm leading-6 text-foreground/60 lg:justify-self-end">
+                <Text className="max-w-2xl text-sm leading-6 text-muted-foreground lg:justify-self-end">
                   Extracted evidence is not an assumption. Inferred direction is
                   not a fact. Candidate palettes remain exploration, and missing
                   proof stays missing until a source closes the gap.
@@ -257,17 +259,14 @@ export default function BrandOSContent(): React.ReactElement {
         </section>
 
         {/* Color: backgrounds + text */}
-        <section className="border-b border-foreground/5 bg-foreground/5 py-16 sm:py-20">
+        <section className="border-b border-border bg-gray-100 py-16 sm:py-20">
           <div className="container mx-auto grid gap-12 px-6 lg:grid-cols-[0.32fr_1fr] lg:gap-16">
             <div className="flex flex-col gap-4">
               <SectionLabel>Foundations</SectionLabel>
-              <Heading
-                as="h2"
-                className="font-semibold tracking-[-0.02em] text-4xl text-foreground"
-              >
+              <Heading as="h2" size="section">
                 Depth without borders
               </Heading>
-              <Text className="text-sm leading-6 text-foreground/60">
+              <Text className="text-sm leading-6 text-muted-foreground">
                 Five background tones create elevation from the deepest canvas
                 to the most raised surface, with no heavy strokes, just tonal
                 shift. Text resolves in three tiers over the top.
@@ -307,17 +306,14 @@ export default function BrandOSContent(): React.ReactElement {
         </section>
 
         {/* Semantic + domain */}
-        <section className="border-b border-foreground/5 py-16 sm:py-20">
+        <section className="border-b border-border py-16 sm:py-20">
           <div className="container mx-auto grid gap-12 px-6 lg:grid-cols-[0.32fr_1fr] lg:gap-16">
             <div className="flex flex-col gap-4">
               <SectionLabel>Signal</SectionLabel>
-              <Heading
-                as="h2"
-                className="font-semibold tracking-[-0.02em] text-4xl text-foreground"
-              >
+              <Heading as="h2" size="section">
                 Color that means something
               </Heading>
-              <Text className="text-sm leading-6 text-foreground/60">
+              <Text className="text-sm leading-6 text-muted-foreground">
                 Status and domain colors map directly to state and workflow,
                 never decoration. Four semantic tones, two domain tones.
               </Text>
@@ -345,17 +341,14 @@ export default function BrandOSContent(): React.ReactElement {
         </section>
 
         {/* Platform identifiers */}
-        <section className="border-b border-foreground/5 bg-foreground/5 py-16 sm:py-20">
+        <section className="border-b border-border bg-gray-100 py-16 sm:py-20">
           <div className="container mx-auto grid gap-12 px-6 lg:grid-cols-[0.32fr_1fr] lg:gap-16">
             <div className="flex flex-col gap-4">
               <SectionLabel>Identifiers</SectionLabel>
-              <Heading
-                as="h2"
-                className="font-semibold tracking-[-0.02em] text-4xl text-foreground"
-              >
+              <Heading as="h2" size="section">
                 Platform tokens
               </Heading>
-              <Text className="text-sm leading-6 text-foreground/60">
+              <Text className="text-sm leading-6 text-muted-foreground">
                 Twenty-four brand colors used as identifiers only, on platform
                 icons, connection badges, and analytics breakdowns. Never for
                 layout chrome or primary actions.
@@ -370,14 +363,14 @@ export default function BrandOSContent(): React.ReactElement {
                 >
                   <span
                     aria-hidden
-                    className="size-6 shrink-0 rounded-sm border border-foreground/10"
+                    className="size-6 shrink-0 rounded-sm border border-border"
                     style={{ backgroundColor: platform.hex }}
                   />
                   <div className="flex flex-col gap-0">
-                    <Text className="text-xs font-medium text-foreground/80">
+                    <Text className="text-xs font-medium text-foreground">
                       {platform.name}
                     </Text>
-                    <Text className="font-mono text-2xs text-foreground/60">
+                    <Text className="font-mono text-2xs text-muted-foreground">
                       {platform.hex}
                     </Text>
                   </div>
@@ -388,95 +381,89 @@ export default function BrandOSContent(): React.ReactElement {
         </section>
 
         {/* Typography + radius */}
-        <section className="border-b border-foreground/5 py-16 sm:py-20">
+        <section className="border-b border-border py-16 sm:py-20">
           <div className="container mx-auto grid gap-12 px-6 lg:grid-cols-2 lg:gap-16">
             <div className="flex flex-col gap-6">
               <div className="flex flex-col gap-3">
                 <SectionLabel>Typography</SectionLabel>
-                <Heading
-                  as="h2"
-                  className="font-semibold tracking-[-0.02em] text-4xl text-foreground"
-                >
+                <Heading as="h2" size="section">
                   A dense, deliberate scale
                 </Heading>
-                <Text className="text-sm leading-6 text-foreground/60">
+                <Text className="text-sm leading-6 text-muted-foreground">
                   System sans for the interface, mono for code and tokens. Body
                   sits at 13px with −0.01em tracking; headings tighten to
                   −0.03em.
                 </Text>
               </div>
-              <div className="gen-card-spotlight">
+              <Card padding={CardPadding.NONE}>
                 {TYPE_SCALE.map((row) => (
                   <div
-                    className="flex flex-row items-center justify-between gap-4 border-b border-foreground/5 px-5 py-3.5 last:border-b-0"
+                    className="flex flex-row items-center justify-between gap-4 border-b border-border px-5 py-3.5 last:border-b-0"
                     key={row.element}
                   >
-                    <Text className="text-sm text-foreground/70">
+                    <Text className="text-sm text-muted-foreground">
                       {row.element}
                     </Text>
-                    <Text className="font-mono text-2xs text-foreground/60">
+                    <Text className="font-mono text-2xs text-muted-foreground">
                       {row.size}
                     </Text>
                   </div>
                 ))}
-              </div>
+              </Card>
             </div>
 
             <div className="flex flex-col gap-6">
               <div className="flex flex-col gap-3">
                 <SectionLabel>Form</SectionLabel>
-                <Heading
-                  as="h2"
-                  className="font-semibold tracking-[-0.02em] text-4xl text-foreground"
-                >
+                <Heading as="h2" size="section">
                   Four-step radius
                 </Heading>
-                <Text className="text-sm leading-6 text-foreground/60">
+                <Text className="text-sm leading-6 text-muted-foreground">
                   Corners map to purpose, matching the ShipCode and Linear
                   language. Elevated surfaces use inset box-shadow for
                   containment instead of a CSS border.
                 </Text>
               </div>
-              <div className="grid gap-px bg-foreground/10 sm:grid-cols-2">
-                {RADIUS_STEPS.map((step) => (
-                  <div
-                    className="flex flex-col gap-3 bg-background p-5"
-                    key={step.name}
-                  >
-                    <div
-                      className="h-16 w-full bg-foreground/5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
-                      style={{ borderRadius: `${step.px}px` }}
-                    />
-                    <div className="flex flex-row items-center justify-between gap-2">
-                      <Text className="text-xs font-semibold text-foreground">
-                        {step.name}
+              <GridFrame>
+                <GridFrameRow columns={2}>
+                  {RADIUS_STEPS.map((step) => (
+                    <GridFrameCell
+                      className="flex flex-col gap-3 p-5"
+                      key={step.name}
+                      padding="none"
+                    >
+                      <div
+                        className="h-16 w-full bg-gray-100 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]"
+                        style={{ borderRadius: `${step.px}px` }}
+                      />
+                      <div className="flex flex-row items-center justify-between gap-2">
+                        <Text className="text-xs font-semibold text-foreground">
+                          {step.name}
+                        </Text>
+                        <Text className="font-mono text-2xs text-muted-foreground">
+                          {step.px}px
+                        </Text>
+                      </div>
+                      <Text className="text-2xs leading-4 text-muted-foreground">
+                        {step.use}
                       </Text>
-                      <Text className="font-mono text-2xs text-foreground/60">
-                        {step.px}px
-                      </Text>
-                    </div>
-                    <Text className="text-2xs leading-4 text-foreground/60">
-                      {step.use}
-                    </Text>
-                  </div>
-                ))}
-              </div>
+                    </GridFrameCell>
+                  ))}
+                </GridFrameRow>
+              </GridFrame>
             </div>
           </div>
         </section>
 
         {/* Content is the accent: centerpiece */}
-        <section className="border-b border-foreground/5 bg-foreground/5 py-20 sm:py-24">
+        <section className="border-b border-border bg-gray-100 py-20 sm:py-24">
           <div className="container mx-auto px-6">
             <div className="flex flex-col mx-auto max-w-3xl gap-5 text-center">
               <SectionLabel>The principle</SectionLabel>
-              <Heading
-                as="h2"
-                className="font-semibold tracking-[-0.02em] text-4xl leading-tight text-foreground sm:text-5xl"
-              >
+              <Heading as="h2" size="section">
                 Content is the accent
               </Heading>
-              <Text className="text-base leading-7 text-foreground/60">
+              <Text className="text-base leading-7 text-muted-foreground">
                 Genfeed chrome is a neutral studio, the gallery wall, not the
                 art. The product's output is inherently colorful, so the
                 interface never competes with it. Color enters through exactly
@@ -484,63 +471,65 @@ export default function BrandOSContent(): React.ReactElement {
               </Text>
             </div>
 
-            <div className="mx-auto mt-12 grid max-w-6xl gap-px bg-foreground/10 sm:grid-cols-2 lg:grid-cols-4">
-              {COLOR_DOORS.map((door) => (
-                <div
-                  className="flex flex-col gap-4 bg-background p-6"
-                  key={door.index}
-                >
-                  <Text className="font-mono text-xs text-foreground/60">
-                    {door.index}
-                  </Text>
-                  <Heading
-                    as="h3"
-                    className="text-base font-semibold text-foreground"
+            <GridFrame className="mx-auto mt-12 max-w-6xl">
+              <GridFrameRow as="ol" columns={4}>
+                {COLOR_DOORS.map((door) => (
+                  <GridFrameCell
+                    as="li"
+                    className="flex flex-col gap-4"
+                    key={door.index}
                   >
-                    {door.title}
-                  </Heading>
-                  <Text className="text-sm leading-6 text-foreground/60">
-                    {door.body}
-                  </Text>
-                </div>
-              ))}
-            </div>
+                    <Text className="font-mono text-xs text-muted-foreground">
+                      {door.index}
+                    </Text>
+                    <Heading as="h3" size="md">
+                      {door.title}
+                    </Heading>
+                    <Text as="p" className="leading-6" color="muted" size="sm">
+                      {door.body}
+                    </Text>
+                  </GridFrameCell>
+                ))}
+              </GridFrameRow>
+            </GridFrame>
           </div>
         </section>
 
         {/* Do's and Don'ts */}
         <section className="py-16 sm:py-20">
           <div className="container mx-auto px-6">
-            <div className="mx-auto grid max-w-6xl gap-px bg-foreground/10 lg:grid-cols-2">
-              <div className="flex flex-col gap-5 bg-background p-6 sm:p-8">
-                <SectionLabel>Do</SectionLabel>
-                <ul className="space-y-3.5">
-                  {DOS.map((item) => (
-                    <li
-                      className="flex gap-3 text-sm leading-6 text-foreground/70"
-                      key={item}
-                    >
-                      <span className="mt-2 size-1.5 shrink-0 rounded-full bg-success" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="flex flex-col gap-5 bg-background p-6 sm:p-8">
-                <SectionLabel>Don't</SectionLabel>
-                <ul className="space-y-3.5">
-                  {DONTS.map((item) => (
-                    <li
-                      className="flex gap-3 text-sm leading-6 text-foreground/70"
-                      key={item}
-                    >
-                      <span className="mt-2 size-1.5 shrink-0 rounded-full bg-destructive" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+            <GridFrame className="mx-auto max-w-6xl">
+              <GridFrameRow columns={2}>
+                <GridFrameCell className="flex flex-col gap-5 sm:p-8">
+                  <SectionLabel>Do</SectionLabel>
+                  <ul className="space-y-3.5">
+                    {DOS.map((item) => (
+                      <li
+                        className="flex gap-3 text-sm leading-6 text-muted-foreground"
+                        key={item}
+                      >
+                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-success" />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </GridFrameCell>
+                <GridFrameCell className="flex flex-col gap-5 sm:p-8">
+                  <SectionLabel>Don't</SectionLabel>
+                  <ul className="space-y-3.5">
+                    {DONTS.map((item) => (
+                      <li
+                        className="flex gap-3 text-sm leading-6 text-muted-foreground"
+                        key={item}
+                      >
+                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-destructive" />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </GridFrameCell>
+              </GridFrameRow>
+            </GridFrame>
 
             <div className="flex flex-row items-center mt-12 flex-wrap justify-center gap-3">
               <Button

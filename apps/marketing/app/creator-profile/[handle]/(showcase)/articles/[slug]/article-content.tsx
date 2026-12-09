@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { ArticleContentProps } from '@props/content/public-article.props';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { copyText } from '@web-components/creator/copy-text';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
 import { captureWebsiteAnalyticsEvent } from '@website-src/analytics/posthog-client';
@@ -195,13 +196,17 @@ export default function ArticleContent({
   return (
     <div>
       {hasGuideBar ? (
-        <div className="mb-8 border-y border-foreground/10 py-4">
+        <div className="mb-8 border-y border-border py-4">
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="min-w-0">
-              <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-label text-foreground/50">
+              <Text
+                as="div"
+                className="mb-2 flex items-center gap-2"
+                variant="eyebrow"
+              >
                 <ListTree className="size-3.5" aria-hidden="true" />
                 Explore this article
-              </div>
+              </Text>
               {headings.length > 0 ? (
                 <nav
                   aria-label="Article sections"
@@ -209,7 +214,7 @@ export default function ArticleContent({
                 >
                   {headings.map((heading) => (
                     <Link
-                      className="text-left text-sm text-foreground/60 hover:text-foreground"
+                      className="text-left text-sm text-muted-foreground hover:text-foreground"
                       href={`#${heading.id}`}
                       key={heading.id}
                     >
@@ -218,16 +223,15 @@ export default function ArticleContent({
                   ))}
                 </nav>
               ) : null}
-              <p
-                className={
-                  headings.length > 0
-                    ? 'hidden text-sm text-foreground/60 lg:block'
-                    : 'text-sm text-foreground/60'
-                }
+              <Text
+                as="p"
+                className={headings.length > 0 ? 'hidden lg:block' : undefined}
+                color="muted"
+                size="sm"
               >
                 Read the guide, then turn it into a concrete plan for your
                 brand.
-              </p>
+              </Text>
             </div>
 
             <Button

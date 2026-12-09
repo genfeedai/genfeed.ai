@@ -1,4 +1,5 @@
 import { hasPresetPages } from '@data/presets.data';
+import { Heading } from '@ui/typography/heading';
 import PageLayout from '@web-components/PageLayout';
 import {
   LOCALIZED_PAGES,
@@ -129,14 +130,18 @@ export default function SitemapContent(): React.ReactElement {
         <div className="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-4">
           {SITE_DIRECTORY.map((section) => (
             <div key={section.title}>
-              <h2 className="text-xs font-semibold uppercase tracking-label text-foreground/50">
+              <Heading
+                as="h2"
+                className="text-xs uppercase tracking-label text-muted-foreground"
+                size="2xl"
+              >
                 {section.title}
-              </h2>
+              </Heading>
               <ul className="mt-5 space-y-3">
                 {section.links.map((link) => (
                   <li key={link.href}>
                     <Link
-                      className="text-sm text-foreground/80 transition-colors hover:text-primary"
+                      className="text-sm text-foreground transition-colors hover:text-primary"
                       href={link.href}
                     >
                       {link.label}

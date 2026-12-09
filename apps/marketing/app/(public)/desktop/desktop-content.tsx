@@ -130,10 +130,7 @@ export default function DesktopContent({
       >
         {hasMacBuild ? (
           <WebSection maxWidth="lg" className="gsap-section">
-            <SectionHeader
-              title="Download for macOS"
-              className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
-            />
+            <SectionHeader title="Download for macOS" />
 
             <NeuralGrid columns={1}>
               <DesktopMacDownloadCard
@@ -147,10 +144,7 @@ export default function DesktopContent({
         ) : null}
 
         <WebSection bg="bordered" maxWidth="xl" className="gsap-section">
-          <SectionHeader
-            title="What the desktop app adds"
-            className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
-          />
+          <SectionHeader title="What the desktop app adds" />
 
           <NeuralGrid columns={3} className="gsap-grid">
             {WHAT_YOU_GET.map((item) => (
@@ -167,10 +161,7 @@ export default function DesktopContent({
         </WebSection>
 
         <WebSection maxWidth="xl" className="gsap-section">
-          <SectionHeader
-            title="Running in four steps"
-            className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
-          />
+          <SectionHeader title="Running in four steps" />
 
           <NeuralGrid columns={4}>
             {INSTALL_STEPS.map((item, index) => (
@@ -179,17 +170,14 @@ export default function DesktopContent({
                 padding="lg"
                 title={item.step}
                 description={item.description}
-                className={cn(index === 0 && 'bg-foreground/5')}
+                className={cn(index === 0 && 'bg-gray-100')}
               />
             ))}
           </NeuralGrid>
         </WebSection>
 
         <WebSection bg="bordered" maxWidth="lg" className="gsap-section">
-          <SectionHeader
-            title="Desktop or browser"
-            className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
-          />
+          <SectionHeader title="Desktop or browser" />
 
           <NeuralGrid columns={2}>
             <NeuralGridItem icon={Cpu} title="Desktop app" padding="lg">
@@ -202,7 +190,7 @@ export default function DesktopContent({
                 ].map((item) => (
                   <li
                     key={item}
-                    className="border-b border-foreground/5 pb-3 text-sm text-foreground/60 last:border-b-0 last:pb-0"
+                    className="border-b border-border pb-3 text-sm text-muted-foreground last:border-b-0 last:pb-0"
                   >
                     {item}
                   </li>
@@ -214,7 +202,7 @@ export default function DesktopContent({
               icon={Monitor}
               title="Web app"
               padding="lg"
-              className="bg-[var(--gen-accent-bg)]"
+              className="bg-card"
             >
               <ul className="space-y-3">
                 {[
@@ -225,7 +213,7 @@ export default function DesktopContent({
                 ].map((item) => (
                   <li
                     key={item}
-                    className="border-b border-foreground/5 pb-3 text-sm text-foreground/60 last:border-b-0 last:pb-0"
+                    className="border-b border-border pb-3 text-sm text-muted-foreground last:border-b-0 last:pb-0"
                   >
                     {item}
                   </li>

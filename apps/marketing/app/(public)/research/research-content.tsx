@@ -1,6 +1,13 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
+import { CardPadding } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import PricingStrip from '@ui/marketing/PricingStrip';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
@@ -125,25 +132,23 @@ export default function ResearchContent() {
       >
         {/* Highlight Card */}
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <div className="border border-[var(--gen-accent-border)] bg-[var(--gen-accent-bg)] p-8">
+          <Card padding={CardPadding.XL}>
             <div className="flex flex-col items-center gap-8 md:flex-row">
-              <div className="flex-shrink-0">
-                <div className="flex size-20 items-center justify-center border border-[var(--gen-accent-border)] bg-[var(--gen-accent-tint)]">
-                  <Sparkles className="size-10 text-foreground" />
-                </div>
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary">
+                <Sparkles className="size-5 text-foreground" />
               </div>
               <div className="flex w-full min-w-0 flex-col gap-3">
-                <Heading as="h3" className="text-2xl font-semibold">
+                <Heading as="h3" size="2xl">
                   Every signal, one workspace
                 </Heading>
-                <Text as="p" className="text-foreground/70">
+                <Text as="p" color="muted">
                   Track trending content, competitor social accounts, and
                   winning ad creative from a single interface. Turn any
                   discovery into a ready brief without switching tabs.
                 </Text>
               </div>
             </div>
-          </div>
+          </Card>
         </section>
 
         {/* Trend Showcase */}
@@ -152,7 +157,7 @@ export default function ResearchContent() {
             {SHOWCASE_IMAGES.map((img) => (
               <div
                 key={img.alt}
-                className="aspect-[9/16] relative overflow-hidden gen-contact-sheet"
+                className="relative aspect-[9/16] overflow-hidden rounded-md outline-media"
               >
                 <Image
                   src={img.src}
@@ -162,7 +167,6 @@ export default function ResearchContent() {
                   className="object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                <div className="absolute inset-0 mix-blend-multiply bg-[var(--gen-accent-tint)]" />
               </div>
             ))}
           </div>
@@ -170,86 +174,86 @@ export default function ResearchContent() {
 
         {/* Features Grid */}
         <section className="gsap-section max-w-6xl mx-auto pb-16 px-6">
-          <Heading as="h3" className="text-2xl font-semibold text-center mb-8">
+          <Heading as="h3" className="mb-8 text-center" size="2xl">
             Everything You Need to Discover
           </Heading>
-          <div className="gsap-grid grid grid-cols-1 md:grid-cols-3 gap-1.5">
-            {FEATURES.map((feature) => {
-              const Icon = feature.icon;
-              return (
-                <div
-                  key={feature.title}
-                  className="gsap-card gen-card-spotlight p-8 text-center"
-                >
-                  <div className="flex justify-center mb-4">
-                    <div className="size-12 flex items-center justify-center border border-[var(--gen-accent-border)] bg-[var(--gen-accent-bg)]">
-                      <Icon className="size-6 text-[color:hsl(var(--gen-accent))]" />
-                    </div>
-                  </div>
-                  <Heading
-                    as="h4"
-                    className="font-semibold mb-2 text-foreground"
+          <GridFrame>
+            <GridFrameRow className="gsap-grid" columns={3}>
+              {FEATURES.map((feature) => {
+                const Icon = feature.icon;
+                return (
+                  <GridFrameCell
+                    as="article"
+                    className="gsap-card flex flex-col items-center text-center"
+                    key={feature.title}
+                    padding="lg"
                   >
-                    {feature.title}
-                  </Heading>
-                  <Text className="text-sm text-foreground/70">
-                    {feature.description}
-                  </Text>
-                </div>
-              );
-            })}
-          </div>
+                    <div className="mb-4 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                      <Icon className="size-5 text-foreground" />
+                    </div>
+                    <Heading as="h4" className="mb-2" size="lg">
+                      {feature.title}
+                    </Heading>
+                    <Text as="p" color="muted" size="sm">
+                      {feature.description}
+                    </Text>
+                  </GridFrameCell>
+                );
+              })}
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
         {/* How It Works */}
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <Heading as="h3" className="text-2xl font-semibold text-center mb-12">
+          <Heading as="h3" className="mb-12 text-center" size="2xl">
             How it works
           </Heading>
-          <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4">
-            {STEPS.map((step) => {
-              const Icon = step.icon;
-              return (
-                <div
-                  key={step.label}
-                  className="gen-contact-sheet flex flex-col items-center gap-3 bg-foreground/5 p-6 text-center"
-                >
-                  <div className="flex size-14 items-center justify-center border border-[var(--gen-accent-border)] bg-[var(--gen-accent-bg)]">
-                    <Icon className="size-6 text-[color:hsl(var(--gen-accent))]" />
-                  </div>
-                  <Text
-                    as="p"
-                    className="text-lg font-semibold text-foreground"
+          <GridFrame>
+            <GridFrameRow as="ol" className="grid-cols-2" columns={4}>
+              {STEPS.map((step) => {
+                const Icon = step.icon;
+                return (
+                  <GridFrameCell
+                    as="li"
+                    className="flex flex-col items-center gap-3 text-center"
+                    key={step.label}
                   >
-                    {step.label}
-                  </Text>
-                </div>
-              );
-            })}
-          </div>
+                    <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                      <Icon className="size-5 text-foreground" />
+                    </div>
+                    <Text as="p" size="lg" weight="semibold">
+                      {step.label}
+                    </Text>
+                  </GridFrameCell>
+                );
+              })}
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
         {/* Pricing CTA */}
         <section className="max-w-4xl mx-auto pb-16 px-6">
-          <div className="border border-[var(--gen-accent-border)] bg-[var(--gen-accent-bg)] p-6 sm:p-12 text-center">
-            <div className="flex justify-center mb-4">
-              <Sparkles className="size-8 text-foreground" />
-            </div>
-            <Heading
-              as="h3"
-              className="text-2xl font-semibold mb-6 text-foreground"
-            >
-              Start discovering today
-            </Heading>
-            <PricingStrip className="mb-6" />
-            <div className="flex flex-row items-center flex-wrap gap-4 justify-center">
-              <AgentFirstActions
-                signUpHref={signUpHref}
-                signUpLabel="Create now"
-                trackingName="research_cta_click"
-              />
-            </div>
-          </div>
+          <GridFrame>
+            <GridFrameRow>
+              <GridFrameCell className="flex flex-col items-center gap-6 text-center sm:p-12">
+                <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                  <Sparkles className="size-5 text-foreground" />
+                </div>
+                <Heading as="h3" size="2xl">
+                  Start discovering today
+                </Heading>
+                <PricingStrip />
+                <div className="flex flex-row flex-wrap items-center justify-center gap-4">
+                  <AgentFirstActions
+                    signUpHref={signUpHref}
+                    signUpLabel="Create now"
+                    trackingName="research_cta_click"
+                  />
+                </div>
+              </GridFrameCell>
+            </GridFrameRow>
+          </GridFrame>
         </section>
         <RelatedLinks
           links={getStandaloneRelatedLinks('/research')}

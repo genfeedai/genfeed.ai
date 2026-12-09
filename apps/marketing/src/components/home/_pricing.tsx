@@ -16,15 +16,11 @@ export default function HomePricing({
 
   return (
     <section
+      className="gen-section-spacing border-b border-border"
       id="pricing"
-      className="gen-section-spacing border-b border-foreground/5"
     >
       <div className="container mx-auto px-6">
-        <Heading
-          as="h2"
-          className="mb-10 text-4xl font-semibold leading-tight tracking-[-0.02em] sm:text-5xl"
-          data-reveal="up"
-        >
+        <Heading as="h2" className="mb-10" data-reveal="up" size="section">
           {copy.pricing.title}
         </Heading>
         <PricingStrip className="mb-0" locale={locale} />

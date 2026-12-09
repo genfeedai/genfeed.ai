@@ -1,8 +1,10 @@
 'use client';
 
+import { CardPadding } from '@genfeedai/contracts';
 import type { HomeOutputCardProps } from '@props/website/home.props';
+import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
 import { Heading } from '@ui/typography/heading';
-import { Text } from '@ui/typography/text';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 
@@ -86,55 +88,64 @@ export default function HomeOutputCard({
 
   return (
     <figure
-      className="group relative aspect-[9/16] h-[26rem] flex-none overflow-hidden rounded-3xl bg-card shadow-border-strong sm:h-[32rem] lg:h-[36rem]"
+      className="group relative aspect-[9/16] h-[26rem] flex-none sm:h-[32rem] lg:h-[36rem]"
       data-testid="home-hero-output-carousel-item"
       ref={figureRef}
     >
-      <Image
-        alt={asset.alt}
-        className="object-cover"
-        fill
-        priority={isPreloaded}
-        sizes="(max-width: 640px) 60vw, 405px"
-        src={asset.poster}
-      />
+      {/*
+        The card is the media surface; the caption sits on top of it as the
+        figure's own last child, so the figure/figcaption pairing stays valid.
+      */}
+      <Card
+        bodyClassName="absolute inset-0"
+        className="absolute inset-0 overflow-hidden"
+        padding={CardPadding.NONE}
+      >
+        <Image
+          alt={asset.alt}
+          className="object-cover outline-media"
+          fill
+          priority={isPreloaded}
+          sizes="(max-width: 640px) 60vw, 405px"
+          src={asset.poster}
+        />
 
-      {isClipWanted && hasClip ? (
-        <video
-          autoPlay
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
-            hasPainted ? 'opacity-100' : 'opacity-0'
-          }`}
-          data-testid="home-hero-output-carousel-video"
-          loop
-          muted
-          onPlaying={() => setHasPainted(true)}
-          playsInline
-          poster={asset.poster}
-          preload="auto"
-          ref={videoRef}
-        >
-          <source src={asset.webm} type="video/webm" />
-          <source src={asset.mp4} type="video/mp4" />
-          <track kind="captions" />
-        </video>
-      ) : null}
+        {isClipWanted && hasClip ? (
+          <video
+            autoPlay
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
+              hasPainted ? 'opacity-100' : 'opacity-0'
+            }`}
+            data-testid="home-hero-output-carousel-video"
+            loop
+            muted
+            onPlaying={() => setHasPainted(true)}
+            playsInline
+            poster={asset.poster}
+            preload="auto"
+            ref={videoRef}
+          >
+            <source src={asset.webm} type="video/webm" />
+            <source src={asset.mp4} type="video/mp4" />
+            <track kind="captions" />
+          </video>
+        ) : null}
 
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_42%,rgba(5,6,7,0.92))]" />
-
-      <figcaption className="absolute inset-x-0 bottom-0 z-10 p-6 text-left sm:p-7">
-        <Text
+        <div
           className={
-            'text-2xs font-semibold uppercase tracking-label text-white/70' /* design-system-allow-content-color -- caption over video */
+            'pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/80 via-black/40 to-transparent' /* design-system-allow-content-color -- legibility scrim over video */
           }
-        >
-          {asset.label ?? asset.format}
-        </Text>
+        />
+      </Card>
+
+      <figcaption className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-start gap-3 p-6 text-left sm:p-7">
+        <Badge variant="overlay">{asset.label ?? asset.format}</Badge>
         <Heading
           as="h2"
           className={
-            'mt-2 text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl' /* design-system-allow-content-color -- caption over video */
+            'text-white' /* design-system-allow-content-color -- caption over video */
           }
+          size="2xl"
         >
           {asset.title}
         </Heading>

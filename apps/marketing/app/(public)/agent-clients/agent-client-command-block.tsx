@@ -6,6 +6,7 @@ import { ClipboardService } from '@services/core/clipboard.service';
 import { Button } from '@ui/primitives/button';
 import { Code } from '@ui/primitives/code';
 import { Pre } from '@ui/primitives/pre';
+import { Text } from '@ui/typography/text';
 import { Copy } from 'lucide-react';
 
 /**
@@ -22,9 +23,11 @@ export default function CommandBlock({
   copyText?: string;
 }): React.ReactElement {
   return (
-    <div className="overflow-hidden rounded-lg border border-foreground/10 bg-card">
-      <div className="flex items-center justify-between gap-3 border-b border-foreground/10 px-4 py-2">
-        <p className="text-xs font-semibold text-foreground/80">{label}</p>
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
+        <Text as="p" size="xs" weight="semibold">
+          {label}
+        </Text>
         <Button
           ariaLabel={copyAriaLabel ?? `Copy ${label}`}
           onClick={() => ClipboardService.getInstance().copyToClipboard(value)}
@@ -36,8 +39,8 @@ export default function CommandBlock({
           {copyText}
         </Button>
       </div>
-      <Pre className="max-h-80 overflow-auto bg-background/80 p-5 text-sm leading-6">
-        <Code className="whitespace-pre-wrap bg-transparent text-foreground/90 [overflow-wrap:anywhere]">
+      <Pre className="max-h-80 overflow-auto bg-tertiary p-5 text-sm leading-6">
+        <Code className="whitespace-pre-wrap bg-transparent text-foreground [overflow-wrap:anywhere]">
           {value}
         </Code>
       </Pre>

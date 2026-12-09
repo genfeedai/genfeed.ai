@@ -32,7 +32,7 @@ export default function HomeHero({
       that clearance, and paying it back as padding, runs the footage under the
       bar without moving a single word on the page.
     */
-    <section className="relative -mt-20 overflow-hidden border-b border-foreground/5 bg-background pb-28 pt-40 sm:pb-36 sm:pt-48 lg:pb-44 lg:pt-56">
+    <section className="relative -mt-20 overflow-hidden border-b border-border bg-background pb-28 pt-40 sm:pb-36 sm:pt-48 lg:pb-44 lg:pt-56">
       <HomeHeroVideo
         alt={copy.hero.videoAlt}
         mp4Src={HOME_HERO_VIDEO.mp4}
@@ -43,20 +43,23 @@ export default function HomeHero({
       <div className="container relative mx-auto px-6 text-center">
         <Text
           as="p"
-          className="animate-gen-stagger-in mb-6 text-xs font-semibold uppercase tracking-label text-foreground/80"
+          className="animate-gen-stagger-in mb-6"
           data-testid="home-hero-eyebrow"
+          variant="eyebrow"
         >
           {copy.hero.eyebrow}
         </Text>
         <Heading
           as="h1"
-          className="animate-gen-stagger-rise mx-auto max-w-5xl text-[clamp(2.25rem,10.5vw,3rem)] font-semibold leading-[0.95] tracking-[-0.02em] text-foreground [--gen-stagger-delay:90ms] sm:text-6xl md:text-7xl lg:text-[5.5rem]"
+          className="animate-gen-stagger-rise mx-auto max-w-5xl [--gen-stagger-delay:90ms]"
+          size="display"
         >
           {copy.hero.title}
         </Heading>
         <Text
           as="p"
-          className="animate-gen-stagger-in mx-auto mt-7 max-w-2xl text-base leading-7 text-foreground/80 [--gen-stagger-delay:180ms] md:text-lg"
+          className="animate-gen-stagger-in mx-auto mt-7 max-w-2xl [--gen-stagger-delay:180ms]"
+          variant="lede"
         >
           {copy.hero.body}
         </Text>

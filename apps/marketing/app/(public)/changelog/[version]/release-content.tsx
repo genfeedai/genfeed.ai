@@ -1,8 +1,9 @@
 import { SafeMarkdown } from '@genfeedai/agent/components/SafeMarkdown';
 import type { PublishedRelease } from '@genfeedai/contracts/interfaces/system/app-build.interface';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
-
 import { formatReleaseDate, releaseNotes } from '../release-notes';
 
 const codeBlockLabels = {
@@ -28,10 +29,14 @@ export default function ReleaseContent({
         All releases
       </Link>
       <header className="space-y-3 pb-10 pt-6">
-        <h1 className="text-4xl font-semibold tracking-tight">
+        <Heading as="h1" size="section">
           Genfeed {release.tag}
-        </h1>
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+        </Heading>
+        <Text
+          as="p"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1"
+          color="muted"
+        >
           <time dateTime={release.publishedAt}>
             {formatReleaseDate(release.publishedAt)}
           </time>
@@ -44,15 +49,15 @@ export default function ReleaseContent({
             {release.tag} on GitHub
             <ExternalLink aria-hidden className="size-3.5" />
           </Link>
-        </p>
+        </Text>
       </header>
       <div className="border-t border-border">
         {notes ? (
           <SafeMarkdown content={notes} codeBlockLabels={codeBlockLabels} />
         ) : (
-          <p className="py-8 text-muted-foreground">
+          <Text as="p" className="py-8" color="muted">
             This release has no written notes. See it on GitHub.
-          </p>
+          </Text>
         )}
       </div>
     </div>

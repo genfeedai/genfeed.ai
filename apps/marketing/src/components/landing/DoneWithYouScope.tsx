@@ -1,5 +1,11 @@
 import { BOOKING_HREF } from '@data/booking.data';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
+import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import {
   NeuralGrid,
@@ -25,7 +31,6 @@ export default function DoneWithYouScope(): React.ReactElement {
         <SectionHeader
           title="Smaller scopes"
           description="Not ready to hand it all over? The same call can scope a lighter engagement."
-          className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
         />
 
         <NeuralGrid columns={2}>
@@ -39,8 +44,8 @@ export default function DoneWithYouScope(): React.ReactElement {
               <ul className="mt-6 space-y-4">
                 {option.features.map((feature) => (
                   <li key={feature} className="flex items-start gap-3">
-                    <Check className="mt-0.5 size-4 shrink-0 text-foreground/60" />
-                    <span className="text-sm text-foreground/70">
+                    <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">
                       {feature}
                     </span>
                   </li>
@@ -65,22 +70,29 @@ export default function DoneWithYouScope(): React.ReactElement {
         <SectionHeader
           title="Pick your focus"
           description="Explore the channels and content workflows we can help you run."
-          className="[&_h2]:text-4xl sm:[&_h2]:text-5xl"
         />
-        <div className="grid grid-cols-1 gap-px bg-foreground/10 sm:grid-cols-2">
-          {DONE_WITH_YOU_FOCUS_LINKS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="flex items-center justify-between bg-background p-4 transition-colors hover:bg-foreground/5"
-            >
-              <span className="text-xs font-semibold uppercase tracking-label text-foreground/60">
-                {item.label}
-              </span>
-              <span className="text-sm font-semibold text-foreground">→</span>
-            </Link>
-          ))}
-        </div>
+        <GridFrame>
+          <GridFrameRow as="ul" columns={2}>
+            {DONE_WITH_YOU_FOCUS_LINKS.map((item) => (
+              <GridFrameCell
+                as="li"
+                isInteractive
+                key={item.href}
+                padding="none"
+              >
+                <Link
+                  className="flex items-center justify-between p-4"
+                  href={item.href}
+                >
+                  <Text variant="eyebrow">{item.label}</Text>
+                  <Text size="sm" weight="semibold">
+                    →
+                  </Text>
+                </Link>
+              </GridFrameCell>
+            ))}
+          </GridFrameRow>
+        </GridFrame>
       </WebSection>
     </>
   );

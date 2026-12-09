@@ -1,5 +1,12 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import MarketingEntrance from '@web-components/MarketingEntrance';
 import PageLayout from '@web-components/PageLayout';
 import { Check, Cookie, Eye, Lock, Mail } from 'lucide-react';
@@ -188,96 +195,112 @@ export default function PrivacyContent() {
         <section className="py-16 md:py-32 gsap-hero">
           <div className="container mx-auto px-6">
             <div className="max-w-4xl mx-auto">
-              <div className="grid gap-px bg-foreground/10">
-                {privacyPolicySections.map((section) => (
-                  <div
-                    key={section.title}
-                    id={'id' in section ? section.id : undefined}
-                    className="bg-background p-6 sm:p-12 group hover:bg-foreground/5 transition-colors"
-                  >
-                    <h2 className="text-2xl font-semibold mb-6">
-                      {section.title}
-                    </h2>
+              <GridFrame>
+                <GridFrameRow>
+                  {privacyPolicySections.map((section) => (
+                    <GridFrameCell
+                      key={section.title}
+                      id={'id' in section ? section.id : undefined}
+                      className="sm:p-12"
+                    >
+                      <Heading as="h2" className="mb-6" size="2xl">
+                        {section.title}
+                      </Heading>
 
-                    {section.content ? (
-                      <div className="space-y-4">
-                        {section.content.map((paragraph) => (
-                          <p
-                            key={`${section.shortLabel}-${paragraph}`}
-                            className="text-foreground/60 text-sm leading-relaxed"
-                          >
-                            {paragraph}
-                          </p>
-                        ))}
-                      </div>
-                    ) : section.listItems ? (
-                      <ul className="space-y-3">
-                        {section.listItems.map((item) => (
-                          <li key={item} className="flex items-start gap-3">
-                            <Check className="size-4 text-foreground/70 mt-0.5 shrink-0" />
-                            <span className="text-foreground/60 text-sm">
-                              {item}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-
-                    {section.links ? (
-                      <ul className="mt-6 space-y-2">
-                        {section.links.map((link) => (
-                          <li key={link.href}>
-                            <Link
-                              href={link.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-foreground/80 text-sm underline underline-offset-4 hover:text-foreground transition-colors"
+                      {section.content ? (
+                        <div className="space-y-4">
+                          {section.content.map((paragraph) => (
+                            <Text
+                              as="p"
+                              className="leading-relaxed"
+                              color="muted"
+                              key={`${section.shortLabel}-${paragraph}`}
+                              size="sm"
                             >
-                              {link.label}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
+                              {paragraph}
+                            </Text>
+                          ))}
+                        </div>
+                      ) : section.listItems ? (
+                        <ul className="space-y-3">
+                          {section.listItems.map((item) => (
+                            <li key={item} className="flex items-start gap-3">
+                              <Check className="size-4 text-muted-foreground mt-0.5 shrink-0" />
+                              <Text color="muted" size="sm">
+                                {item}
+                              </Text>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+
+                      {section.links ? (
+                        <ul className="mt-6 space-y-2">
+                          {section.links.map((link) => (
+                            <li key={link.href}>
+                              <Link
+                                href={link.href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-foreground text-sm underline underline-offset-4 hover:text-foreground transition-colors"
+                              >
+                                {link.label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </GridFrameCell>
+                  ))}
+                </GridFrameRow>
+              </GridFrame>
             </div>
           </div>
         </section>
 
         {/* Privacy Rights */}
-        <section className="py-16 md:py-32 bg-foreground/5 gsap-section">
+        <section className="py-16 md:py-32 bg-gray-100 gsap-section">
           <div className="container mx-auto px-6">
             <div className="text-center mb-16">
-              <h2 className="text-5xl font-semibold mb-6">
+              <Heading as="h2" className="mb-6" size="section">
                 Your privacy rights
-              </h2>
-              <p className="text-foreground/70 max-w-xl mx-auto">
+              </Heading>
+              <Text as="p" className="max-w-xl mx-auto" color="muted">
                 We believe in transparency and your right to control your data.
-              </p>
+              </Text>
             </div>
 
             <div className="max-w-4xl mx-auto">
-              <div className="grid grid-cols-1 gap-px bg-foreground/10 md:grid-cols-3">
-                {privacyRights.map((right) => {
-                  const Icon = right.icon;
-                  return (
-                    <div
-                      key={right.title}
-                      className="bg-background p-6 sm:p-10 group hover:bg-foreground/5 transition-colors"
-                    >
-                      <Icon className="size-8 text-foreground/70 mb-4 group-hover:text-foreground transition-colors" />
-                      <h3 className="text-lg font-semibold mb-3">
-                        {right.title}
-                      </h3>
-                      <p className="text-foreground/70 text-sm leading-relaxed">
-                        {right.description}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
+              <GridFrame>
+                <GridFrameRow columns={3}>
+                  {privacyRights.map((right) => {
+                    const Icon = right.icon;
+                    return (
+                      <GridFrameCell
+                        as="article"
+                        className="group sm:p-10"
+                        isInteractive
+                        key={right.title}
+                      >
+                        <div className="mb-4 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                          <Icon className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />
+                        </div>
+                        <Heading as="h3" className="mb-3" size="lg">
+                          {right.title}
+                        </Heading>
+                        <Text
+                          as="p"
+                          className="leading-relaxed"
+                          color="muted"
+                          size="sm"
+                        >
+                          {right.description}
+                        </Text>
+                      </GridFrameCell>
+                    );
+                  })}
+                </GridFrameRow>
+              </GridFrame>
             </div>
           </div>
         </section>
@@ -286,12 +309,22 @@ export default function PrivacyContent() {
         <section className="py-20 md:py-40 gsap-section">
           <div className="container mx-auto px-6">
             <div className="text-center max-w-3xl mx-auto">
-              <Mail className="size-12 mx-auto text-foreground/60 mb-8" />
-              <h2 className="text-5xl font-semibold mb-10">Questions?</h2>
-              <p className="text-foreground/70 text-xl mb-12 font-medium">
+              <div className="mx-auto mb-8 flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
+                <Mail className="size-5 text-muted-foreground" />
+              </div>
+              <Heading as="h2" className="mb-10" size="section">
+                Questions?
+              </Heading>
+              <Text
+                as="p"
+                className="mb-12"
+                color="muted"
+                size="xl"
+                weight="medium"
+              >
                 If you have any questions about our privacy practices, please
                 contact our privacy team.
-              </p>
+              </Text>
               <Button
                 asChild
                 variant={ButtonVariant.SECONDARY}

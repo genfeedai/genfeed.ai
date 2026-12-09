@@ -1,3 +1,5 @@
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import type { ReactNode } from 'react';
 
 export interface ProofHeroPageProps {
@@ -21,7 +23,7 @@ export default function ProofHeroPage({
 }: ProofHeroPageProps): React.ReactElement {
   return (
     <>
-      <section className="relative overflow-hidden border-b border-[var(--gen-accent-border)] pb-12">
+      <section className="relative overflow-hidden border-b border-border pb-12">
         <div className="container mx-auto px-6">
           <div
             className={[
@@ -34,20 +36,14 @@ export default function ProofHeroPage({
             ].join(' ')}
           >
             <div className="max-w-2xl">
-              <h1
-                className={
-                  compact
-                    ? 'text-4xl font-semibold leading-[1.05] tracking-[-0.02em] text-foreground sm:text-5xl'
-                    : 'text-5xl font-semibold leading-[0.95] tracking-[-0.02em] text-foreground sm:text-6xl md:text-7xl lg:text-[5.2rem]'
-                }
-              >
+              <Heading as="h1" size={compact ? 'section' : 'display'}>
                 {title}
-              </h1>
+              </Heading>
 
               {description ? (
-                <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--gen-accent-text)] sm:text-lg">
+                <Text as="p" className="mt-6 max-w-xl" variant="lede">
                   {description}
-                </p>
+                </Text>
               ) : null}
 
               {heroActions ? (

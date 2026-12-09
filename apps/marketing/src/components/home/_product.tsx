@@ -1,11 +1,17 @@
-import { CardPadding, CardVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers';
 import type {
   HomeBoardMediaProps,
   HomeBoardTextProps,
   HomeOutputAsset,
 } from '@props/website/home.props';
-import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
+import { buttonVariants } from '@ui/primitives/button.variants';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { localizeOutputAssets } from '@web-components/home/_assets';
@@ -32,7 +38,13 @@ const WAVEFORM: readonly number[] = [
   70, 35, 60, 80, 50, 100, 40, 65, 30, 75, 55, 90, 45,
 ];
 
-const TILE = 'relative overflow-hidden rounded-md bg-card';
+/** Horizontal step between waveform bars, in viewBox units. */
+const WAVEFORM_STEP = 10;
+const WAVEFORM_HEIGHT = 80;
+const WAVEFORM_MID = WAVEFORM_HEIGHT / 2;
+
+/** One bento tile: a flat cell of the frame, never a card inside a card. */
+const TILE = 'relative overflow-hidden';
 
 function PieceCaption({
   destination,
@@ -48,21 +60,28 @@ function PieceCaption({
       <Text
         className={
           isOverMedia
-            ? 'text-base font-semibold text-white' /* design-system-allow-content-color -- caption over image */
-            : 'text-base font-semibold text-foreground'
+            ? 'text-white' /* design-system-allow-content-color -- caption over image */
+            : undefined
         }
+        size="base"
+        weight="semibold"
       >
         {label}
       </Text>
-      <Text
-        className={
-          isOverMedia
-            ? 'text-xs text-white/70' /* design-system-allow-content-color -- caption over image */
-            : 'text-xs text-foreground/60'
-        }
-      >
-        {destination}
-      </Text>
+      {isOverMedia ? (
+        <Text
+          className={
+            'text-white/70' /* design-system-allow-content-color -- caption over image */
+          }
+          size="xs"
+        >
+          {destination}
+        </Text>
+      ) : (
+        <Text color="muted" size="xs">
+          {destination}
+        </Text>
+      )}
     </div>
   );
 }
@@ -76,7 +95,12 @@ function MediaPiece({
   label,
 }: HomeBoardMediaProps): React.ReactElement {
   return (
-    <li className={`${TILE} ${className}`} data-reveal="scale">
+    <GridFrameCell
+      as="li"
+      className={cn(TILE, className)}
+      data-reveal="scale"
+      padding="none"
+    >
       <Image
         alt={asset.alt}
         className="object-cover"
@@ -84,20 +108,27 @@ function MediaPiece({
         sizes="(max-width: 1024px) 50vw, 560px"
         src={asset.poster}
       />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgba(5,6,7,0.92))]" />
+      <div
+        className={
+          'pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/80 via-black/40 to-transparent' /* design-system-allow-content-color -- legibility scrim over image */
+        }
+      />
       {isPlayable ? (
         <span
           aria-hidden="true"
-          className={
-            'absolute left-1/2 top-1/2 flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm' /* design-system-allow-content-color -- control over video */
-          }
+          className={buttonVariants({
+            className:
+              'pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full',
+            size: ButtonSize.ICON,
+            variant: ButtonVariant.OVERLAY,
+          })}
         >
-          <Play className="size-5 fill-current" />
+          <Play className="size-4 fill-current" />
         </span>
       ) : null}
       {detail ? (
         <span className="absolute right-3 top-3">
-          <Badge casing="normal" variant="overlay">
+          <Badge isMono variant="overlay">
             {detail}
           </Badge>
         </span>
@@ -105,7 +136,7 @@ function MediaPiece({
       <div className="absolute inset-x-0 bottom-0 p-4">
         <PieceCaption destination={destination} isOverMedia label={label} />
       </div>
-    </li>
+    </GridFrameCell>
   );
 }
 
@@ -116,9 +147,11 @@ function TextPiece({
   label,
 }: HomeBoardTextProps): React.ReactElement {
   return (
-    <li
-      className={`${TILE} flex flex-col justify-between gap-4 p-4 ${className}`}
+    <GridFrameCell
+      as="li"
+      className={cn(TILE, 'flex flex-col justify-between gap-4', className)}
       data-reveal="scale"
+      padding="sm"
     >
       <div aria-hidden="true" className="flex min-h-0 flex-col gap-2.5">
         {children}
@@ -128,16 +161,55 @@ function TextPiece({
         isOverMedia={false}
         label={label}
       />
-    </li>
+    </GridFrameCell>
   );
 }
 
-function Line({ width }: { width: string }): React.ReactElement {
+/**
+ * The voice piece drawn as a 1px trace on a centre baseline, the way an audio
+ * editor shows a take, rather than as a row of filled bars.
+ */
+function Waveform(): React.ReactElement {
+  const width = WAVEFORM.length * WAVEFORM_STEP;
+
   return (
-    <span
-      className="block h-2 rounded-full bg-foreground/10"
-      style={{ width }}
-    />
+    <svg
+      aria-hidden="true"
+      className="h-20 w-full"
+      fill="none"
+      focusable="false"
+      preserveAspectRatio="none"
+      viewBox={`0 0 ${width} ${WAVEFORM_HEIGHT}`}
+    >
+      <line
+        className="stroke-border-strong"
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+        x1={0}
+        x2={width}
+        y1={WAVEFORM_MID}
+        y2={WAVEFORM_MID}
+      />
+      {WAVEFORM.map((height, index) => {
+        const x = index * WAVEFORM_STEP + WAVEFORM_STEP / 2;
+        const reach = (height / 100) * (WAVEFORM_MID - 4);
+
+        return (
+          <line
+            className="stroke-foreground"
+            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed decorative waveform
+            key={index}
+            strokeLinecap="round"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+            x1={x}
+            x2={x}
+            y1={WAVEFORM_MID - reach}
+            y2={WAVEFORM_MID + reach}
+          />
+        );
+      })}
+    </svg>
   );
 }
 
@@ -159,140 +231,145 @@ export default function HomeProduct({
   return (
     <section
       id="everything"
-      className="gen-section-spacing-lg border-b border-foreground/5"
+      className="gen-section-spacing-lg border-b border-border"
     >
       <div className="container mx-auto px-6">
         <div className="flex max-w-3xl flex-col gap-5" data-reveal="up">
-          <Text
-            className="text-xs font-semibold uppercase tracking-label text-foreground/80"
-            data-testid="home-product-eyebrow"
-          >
+          <Text as="p" data-testid="home-product-eyebrow" variant="eyebrow">
             {product.eyebrow}
           </Text>
-          <Heading
-            as="h2"
-            className="text-5xl font-semibold leading-[0.98] tracking-[-0.02em] text-foreground sm:text-6xl"
-            data-testid="home-product-heading"
-          >
+          <Heading as="h2" data-testid="home-product-heading" size="section">
             {product.title}
           </Heading>
-          <Text className="max-w-2xl text-base leading-7 text-foreground/80 md:text-lg">
+          <Text className="max-w-2xl" variant="lede">
             {product.body}
           </Text>
         </div>
 
-        <Card
+        <GridFrame
           className="mt-14"
-          padding={CardPadding.SM}
           data-reveal="up"
           data-testid="home-product-workspace"
+          showCrosshairs
         >
-          <Card variant={CardVariant.INSET}>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-foreground/5 pb-4">
-              <div>
-                <Text className="text-2xs font-semibold uppercase tracking-label text-foreground/60">
+          <GridFrameRow>
+            <GridFrameCell
+              className="flex flex-wrap items-center justify-between gap-3 bg-gray-100 px-5 py-4"
+              padding="none"
+            >
+              <div className="flex min-w-0 flex-col gap-1">
+                <Text as="p" variant="eyebrow">
                   {product.youAsked}
                 </Text>
-                <Text className="mt-1 block text-sm text-foreground">
+                <Text as="p" size="sm">
                   &ldquo;{product.request}&rdquo;
                 </Text>
               </div>
-              <Badge casing="normal" size="xl" variant="outline">
+              <Badge casing="normal" variant="success">
                 {product.badge}
               </Badge>
-            </div>
+            </GridFrameCell>
+          </GridFrameRow>
 
-            <ul className="mt-4 grid grid-flow-dense auto-rows-[13rem] grid-cols-2 gap-2 sm:gap-3 lg:auto-rows-[15rem] lg:grid-cols-4">
-              <MediaPiece
-                asset={assetFor(assets, 'Short-form video')}
-                className="row-span-2"
-                destination={product.video.destination}
-                detail="0:24"
-                isPlayable
-                label={product.video.label}
-              />
+          <GridFrameRow
+            as="ul"
+            className="grid-flow-dense auto-rows-[13rem] grid-cols-2 lg:auto-rows-[15rem] lg:grid-cols-4"
+          >
+            <MediaPiece
+              asset={assetFor(assets, 'Short-form video')}
+              className="row-span-2"
+              destination={product.video.destination}
+              detail="0:24"
+              isPlayable
+              label={product.video.label}
+            />
 
-              <TextPiece
-                destination={product.posts.destination}
-                label={product.posts.label}
+            <TextPiece
+              destination={product.posts.destination}
+              label={product.posts.label}
+            >
+              <Badge
+                casing="normal"
+                className="self-start"
+                isMono
+                variant="outline"
               >
-                <span className="flex items-center gap-2">
-                  <span className="size-6 rounded-full bg-foreground/10" />
-                  <Line width="5rem" />
-                </span>
-                <Text className="text-sm leading-6 text-foreground">
-                  {product.posts.text}
+                @genfeed
+              </Badge>
+              <Text as="p" className="line-clamp-4 leading-6" size="sm">
+                {product.posts.text}
+              </Text>
+            </TextPiece>
+
+            <MediaPiece
+              asset={assetFor(assets, 'Images')}
+              destination={product.images.destination}
+              detail="4:5"
+              label={product.images.label}
+            />
+
+            <MediaPiece
+              asset={assetFor(assets, 'Presenter video')}
+              className="row-span-2"
+              destination={product.presenter.destination}
+              detail="0:38"
+              isPlayable
+              label={product.presenter.label}
+            />
+
+            <TextPiece
+              destination={product.articles.destination}
+              label={product.articles.label}
+            >
+              <div className="flex items-baseline gap-2 border-b border-border pb-3">
+                <Text className="font-mono" color="muted" size="sm">
+                  #
                 </Text>
-              </TextPiece>
-
-              <MediaPiece
-                asset={assetFor(assets, 'Images')}
-                destination={product.images.destination}
-                label={product.images.label}
-              />
-
-              <MediaPiece
-                asset={assetFor(assets, 'Presenter video')}
-                className="row-span-2"
-                destination={product.presenter.destination}
-                detail="0:38"
-                isPlayable
-                label={product.presenter.label}
-              />
-
-              <TextPiece
-                destination={product.articles.destination}
-                label={product.articles.label}
-              >
-                <Text className="text-base font-semibold leading-snug text-foreground">
+                <Text
+                  as="p"
+                  className="line-clamp-3 leading-snug"
+                  size="base"
+                  weight="semibold"
+                >
                   {product.articles.headline}
                 </Text>
-                <Line width="100%" />
-                <Line width="92%" />
-                <Line width="64%" />
-              </TextPiece>
+              </div>
+            </TextPiece>
 
-              <TextPiece
-                destination={product.newsletters.destination}
-                label={product.newsletters.label}
-              >
-                <Text className="text-2xs font-semibold uppercase tracking-label text-foreground/60">
+            <TextPiece
+              destination={product.newsletters.destination}
+              label={product.newsletters.label}
+            >
+              <div className="flex flex-col gap-1 border-b border-border pb-3">
+                <Text as="p" variant="eyebrow">
                   {product.newsletters.subjectLabel}
                 </Text>
-                <Text className="text-sm font-semibold text-foreground">
+                <Text as="p" size="sm" weight="semibold">
                   {product.newsletters.subject}
                 </Text>
-                <Line width="100%" />
-                <Line width="78%" />
-              </TextPiece>
+              </div>
+            </TextPiece>
 
-              <MediaPiece
-                asset={assetFor(assets, 'Ads')}
-                className="col-span-2"
-                destination={product.ads.destination}
-                detail="9:16 · 1:1 · 16:9"
-                label={product.ads.label}
-              />
+            <MediaPiece
+              asset={assetFor(assets, 'Ads')}
+              className="col-span-2"
+              destination={product.ads.destination}
+              detail="9:16 · 1:1 · 16:9"
+              label={product.ads.label}
+            />
 
-              <TextPiece
-                className="col-span-2"
-                destination={product.voice.destination}
-                label={product.voice.label}
-              >
-                <span className="flex h-20 items-center gap-1">
-                  {WAVEFORM.map((height, index) => (
-                    <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: a fixed decorative waveform
-                      key={index}
-                      className="w-full rounded-full bg-foreground/20"
-                      style={{ height: `${height}%` }}
-                    />
-                  ))}
-                </span>
-              </TextPiece>
-            </ul>
-          </Card>
-        </Card>
+            <TextPiece
+              className="col-span-2"
+              destination={product.voice.destination}
+              label={product.voice.label}
+            >
+              <Badge className="self-start" isMono variant="outline">
+                0:52
+              </Badge>
+              <Waveform />
+            </TextPiece>
+          </GridFrameRow>
+        </GridFrame>
       </div>
     </section>
   );

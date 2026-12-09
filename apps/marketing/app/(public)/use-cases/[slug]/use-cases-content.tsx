@@ -2,6 +2,11 @@ import { getUseCasePresetPages } from '@data/use-case-presets.data';
 import { getUseCaseAudienceName, type UseCase } from '@data/use-cases.data';
 import { getPlanLabel } from '@genfeedai/pricing';
 import { PresetCard } from '@public/presets/presets-content';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
@@ -43,71 +48,80 @@ export default function UseCasesContent({ useCase }: { useCase: UseCase }) {
       }
     >
       <section className="max-w-6xl mx-auto pb-20">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-foreground/10">
-          <div className="bg-background p-8">
-            <Heading as="h3" className="text-sm font-semibold mb-6">
-              Problems
-            </Heading>
-            <ul className="space-y-4">
-              {useCase.painPoints.map((pain: string) => (
-                <li key={pain} className="flex items-start gap-3">
-                  <X className="size-4 text-destructive mt-0.5 shrink-0" />
-                  <Text className="text-sm text-foreground/70">{pain}</Text>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="bg-background p-8">
-            <Heading as="h3" className="text-sm font-semibold mb-6">
-              Solutions
-            </Heading>
-            <ul className="space-y-4">
-              {useCase.solutions.map((solution: string) => (
-                <li key={solution} className="flex items-start gap-3">
-                  <Check className="size-4 text-success mt-0.5 shrink-0" />
-                  <Text className="text-sm text-foreground/70">{solution}</Text>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+        <GridFrame>
+          <GridFrameRow columns={2}>
+            <GridFrameCell padding="lg">
+              <Heading as="h3" className="mb-6" size="sm">
+                Problems
+              </Heading>
+              <ul className="space-y-4">
+                {useCase.painPoints.map((pain: string) => (
+                  <li key={pain} className="flex items-start gap-3">
+                    <X className="size-4 text-destructive mt-0.5 shrink-0" />
+                    <Text color="muted" size="sm">
+                      {pain}
+                    </Text>
+                  </li>
+                ))}
+              </ul>
+            </GridFrameCell>
+            <GridFrameCell padding="lg">
+              <Heading as="h3" className="mb-6" size="sm">
+                Solutions
+              </Heading>
+              <ul className="space-y-4">
+                {useCase.solutions.map((solution: string) => (
+                  <li key={solution} className="flex items-start gap-3">
+                    <Check className="size-4 text-success mt-0.5 shrink-0" />
+                    <Text color="muted" size="sm">
+                      {solution}
+                    </Text>
+                  </li>
+                ))}
+              </ul>
+            </GridFrameCell>
+          </GridFrameRow>
+        </GridFrame>
       </section>
 
       <section className="max-w-4xl mx-auto pb-20">
-        <Heading as="h2" className="text-3xl font-semibold text-center mb-10">
+        <Heading as="h2" className="mb-10 text-center" size="section">
           How it works
         </Heading>
-        <div className="gen-card-spotlight">
-          {useCase.workflow.map((step, index) => (
-            <div
-              key={step.step}
-              className={`flex items-start gap-5 p-6 ${index > 0 ? 'border-t border-foreground/5' : ''}`}
-            >
-              <div className="shrink-0 size-8 flex items-center justify-center bg-foreground/10 text-sm font-semibold text-foreground/50">
-                {step.step}
-              </div>
-              <div>
-                <Heading as="h4" className="font-semibold mb-1">
-                  {step.title}
-                </Heading>
-                <Text className="text-sm text-foreground/60">
-                  {step.description}
-                </Text>
-                <Text className="text-sm text-foreground/60 mt-1">
-                  {step.example}
-                </Text>
-              </div>
-            </div>
-          ))}
-        </div>
+        <GridFrame>
+          <GridFrameRow as="ol" columns={1}>
+            {useCase.workflow.map((step) => (
+              <GridFrameCell
+                as="li"
+                className="flex items-start gap-5"
+                key={step.step}
+              >
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary text-sm font-semibold tabular-nums text-muted-foreground">
+                  {step.step}
+                </div>
+                <div>
+                  <Heading as="h4" className="mb-1" size="lg">
+                    {step.title}
+                  </Heading>
+                  <Text as="p" color="muted" size="sm">
+                    {step.description}
+                  </Text>
+                  <Text as="p" className="mt-1" color="muted" size="sm">
+                    {step.example}
+                  </Text>
+                </div>
+              </GridFrameCell>
+            ))}
+          </GridFrameRow>
+        </GridFrame>
       </section>
 
       {presets.length > 0 ? (
         <section className="max-w-6xl mx-auto pb-20">
-          <Heading as="h2" className="text-3xl font-semibold text-center mb-3">
+          <Heading as="h2" className="mb-3 text-center" size="section">
             Presets for {getUseCaseAudienceName(useCase)}
           </Heading>
-          <Text as="p" className="mb-10 text-center text-foreground/70">
+          <Text as="p" className="mb-10 text-center" color="muted">
             One step from a brief to a finished piece. Each shows a real result.
           </Text>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -115,7 +129,7 @@ export default function UseCasesContent({ useCase }: { useCase: UseCase }) {
               <PresetCard key={page.key} page={page} />
             ))}
           </ul>
-          <Text as="p" className="mt-6 text-center text-sm text-foreground/70">
+          <Text as="p" className="mt-6 text-center" color="muted" size="sm">
             <Link href="/presets" className="link">
               Every preset
             </Link>
@@ -125,26 +139,32 @@ export default function UseCasesContent({ useCase }: { useCase: UseCase }) {
 
       {useCase.results.length > 0 && (
         <section className="max-w-4xl mx-auto pb-20">
-          <Heading as="h2" className="text-3xl font-semibold text-center mb-10">
+          <Heading as="h2" className="mb-10 text-center" size="section">
             Results
           </Heading>
-          <div className="grid grid-cols-1 gap-px bg-foreground/10 md:grid-cols-2">
-            {useCase.results.map((result) => (
-              <div
-                key={result}
-                className="flex items-start gap-3 bg-background p-5"
-              >
-                <Check className="size-4 text-success mt-0.5 shrink-0" />
-                <Text className="text-sm text-foreground/70">{result}</Text>
-              </div>
-            ))}
-          </div>
+          <GridFrame>
+            <GridFrameRow as="ul" columns={2}>
+              {useCase.results.map((result) => (
+                <GridFrameCell
+                  as="li"
+                  className="flex items-start gap-3"
+                  key={result}
+                  padding="sm"
+                >
+                  <Check className="size-4 text-success mt-0.5 shrink-0" />
+                  <Text color="muted" size="sm">
+                    {result}
+                  </Text>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
         </section>
       )}
 
       {useCase.relatedLink ? (
         <section className="max-w-4xl mx-auto pb-12">
-          <Text className="text-center text-foreground/70">
+          <Text as="p" className="text-center" color="muted">
             {useCase.relatedLink.description}{' '}
             <Link href={useCase.relatedLink.href} className="link">
               {useCase.relatedLink.label}
@@ -154,18 +174,26 @@ export default function UseCasesContent({ useCase }: { useCase: UseCase }) {
       ) : null}
 
       <section className="max-w-4xl mx-auto pb-20">
-        <div className="gen-card-spotlight p-6 sm:p-10 text-center">
-          <Heading as="h3" className="text-3xl font-semibold mb-2">
-            {recommendedPlan}
-          </Heading>
-          <Text className="text-foreground/70 mb-6">{useCase.pricing.why}</Text>
-          <div className="flex flex-row flex-wrap items-center justify-center gap-4">
-            <AgentFirstActions trackingName="use_case_cta_click" />
-          </div>
-          <Link href="/pricing" className="link mt-4 block">
-            View All Pricing
-          </Link>
-        </div>
+        <GridFrame>
+          <GridFrameRow>
+            <GridFrameCell className="flex flex-col items-center gap-6 text-center sm:p-10">
+              <div>
+                <Heading as="h3" className="mb-2" size="section">
+                  {recommendedPlan}
+                </Heading>
+                <Text as="p" color="muted">
+                  {useCase.pricing.why}
+                </Text>
+              </div>
+              <div className="flex flex-row flex-wrap items-center justify-center gap-4">
+                <AgentFirstActions trackingName="use_case_cta_click" />
+              </div>
+              <Link href="/pricing" className="link block">
+                View All Pricing
+              </Link>
+            </GridFrameCell>
+          </GridFrameRow>
+        </GridFrame>
       </section>
     </PageLayout>
   );

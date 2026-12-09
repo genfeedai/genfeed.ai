@@ -1,6 +1,20 @@
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
 import RelatedLinks from '@web-components/content/RelatedLinks';
 import { localizeOutputAssets } from '@web-components/home/_assets';
@@ -50,28 +64,33 @@ export default function FeaturesPage({
           />
         }
         isHeroVisualStacked
-        title={<>{copy.hero.title}</>}
+        title={copy.hero.title}
         description={copy.hero.description}
       >
         <section className="gsap-hero py-12 md:py-20">
           <div className="container mx-auto px-6">
-            <ol className="gsap-grid divide-y divide-foreground/10 border-y border-foreground/10">
+            <ol className="gsap-grid divide-y divide-border border-y border-border">
               {copy.items.map((feature, index) => (
                 <li
                   key={FEATURE_LINKS[index].number}
                   className="gsap-card group grid gap-4 py-10 md:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.4fr)_auto] md:items-baseline md:gap-8"
                 >
-                  <span className="text-sm font-semibold tabular-nums text-foreground/50">
+                  <Text
+                    className="tabular-nums"
+                    color="muted"
+                    size="sm"
+                    weight="semibold"
+                  >
                     {FEATURE_LINKS[index].number}
-                  </span>
-                  <h3 className="text-2xl font-semibold tracking-[-0.01em]">
+                  </Text>
+                  <Heading as="h3" size="2xl">
                     {feature.title}
-                  </h3>
-                  <p className="text-base leading-relaxed text-foreground/70">
+                  </Heading>
+                  <Text as="p" className="leading-relaxed" color="muted">
                     {feature.description}
-                  </p>
+                  </Text>
                   <Link
-                    className="flex items-center gap-2 text-sm font-semibold text-foreground/70 transition-[gap,color] duration-200 hover:gap-3 hover:text-foreground motion-reduce:transition-none"
+                    className="flex items-center gap-2 text-sm font-semibold text-muted-foreground transition-[gap,color] duration-200 hover:gap-3 hover:text-foreground motion-reduce:transition-none"
                     href={localizeHref(FEATURE_LINKS[index].href, locale)}
                   >
                     {copy.learnMore} <ArrowRight className="size-4" />
@@ -82,54 +101,55 @@ export default function FeaturesPage({
           </div>
         </section>
 
-        <section className="gsap-section bg-foreground/5 py-16 md:py-32">
+        <section className="gsap-section bg-gray-100 py-16 md:py-32">
           <div className="container mx-auto px-6">
-            <div className="mb-14 max-w-3xl">
-              <p className="text-xs font-semibold uppercase tracking-label text-foreground/50">
+            <div className="mb-14 flex max-w-3xl flex-col gap-5">
+              <Text as="p" variant="eyebrow">
                 {copy.showcase.eyebrow}
-              </p>
-              <h2 className="mt-5 text-4xl font-semibold tracking-[-0.02em] sm:text-5xl">
+              </Text>
+              <Heading as="h2" size="section">
                 {copy.showcase.title}
-              </h2>
-              <p className="mt-5 max-w-2xl text-base leading-7 text-foreground/60">
+              </Heading>
+              <Text className="max-w-2xl" variant="lede">
                 {copy.showcase.body}
-              </p>
+              </Text>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
               {showcaseOutputs.map((output) => (
-                <figure
-                  className="relative aspect-[4/5] overflow-hidden rounded-xl bg-card"
-                  key={output.alt}
-                >
-                  <Image
-                    alt={output.alt}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    src={output.poster}
-                    className="object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                <figure className="relative m-0 aspect-[4/5]" key={output.alt}>
+                  <Card
+                    bodyClassName="absolute inset-0"
+                    className="absolute inset-0 overflow-hidden"
+                    gap={CardGap.NONE}
+                    padding={CardPadding.NONE}
+                  >
+                    <Image
+                      alt={output.alt}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      src={output.poster}
+                      className="object-cover outline-media"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                  </Card>
                   {/* ui-guard-allow:metric-hand-built -- caption over a poster, not a stat */}
-                  <figcaption className="absolute inset-x-0 bottom-0 p-6">
-                    <p
+                  <figcaption className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-start gap-2 p-6">
+                    <Badge variant="overlay">{output.label}</Badge>
+                    <Text
+                      as="p"
                       className={
-                        'text-2xs font-semibold uppercase tracking-label text-white/60' /* design-system-allow-content-color -- caption over a poster */
+                        'text-white' /* design-system-allow-content-color -- caption over a poster */
                       }
-                    >
-                      {output.label}
-                    </p>
-                    <p
-                      className={
-                        'mt-2 text-xl font-semibold text-white' /* design-system-allow-content-color -- caption over a poster */
-                      }
+                      size="xl"
+                      weight="semibold"
                     >
                       {output.title}
-                    </p>
+                    </Text>
                   </figcaption>
                 </figure>
               ))}
             </div>
-            <div className="mt-12 flex flex-wrap items-center justify-end gap-6 border-t border-foreground/10 pt-8">
+            <div className="mt-12 flex flex-wrap items-center justify-end gap-6 border-t border-border pt-8">
               <Button
                 asChild
                 variant={ButtonVariant.SECONDARY}
@@ -145,32 +165,43 @@ export default function FeaturesPage({
 
         <section className="py-20 md:py-40">
           <div className="container mx-auto px-6">
-            <div className="text-center max-w-3xl mx-auto">
-              <h2 className="text-6xl font-semibold mb-10">{copy.cta.title}</h2>
-              <p className="text-foreground/70 text-xl mb-12 font-medium">
-                {copy.cta.body}
-              </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                <AgentFirstActions
-                  {...(isEnglish
-                    ? {}
-                    : {
-                        connectAgentLabel: home.hero.connectAgent,
-                        signUpLabel: home.hero.signUp,
-                      })}
-                  trackingName="features_cta_click"
-                />
-                <Button
-                  asChild
-                  variant={ButtonVariant.GHOST}
-                  size={ButtonSize.PUBLIC}
+            <GridFrame className="mx-auto max-w-5xl">
+              <GridFrameRow>
+                <GridFrameCell
+                  className="px-6 py-12 text-center sm:px-12 md:py-20"
+                  padding="none"
                 >
-                  <Link href={localizeHref('/pricing', locale)}>
-                    {copy.cta.plans}
-                  </Link>
-                </Button>
-              </div>
-            </div>
+                  <div className="mx-auto flex max-w-3xl flex-col items-center gap-8">
+                    <Heading as="h2" size="section">
+                      {copy.cta.title}
+                    </Heading>
+                    <Text as="p" variant="lede">
+                      {copy.cta.body}
+                    </Text>
+                    <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
+                      <AgentFirstActions
+                        {...(isEnglish
+                          ? {}
+                          : {
+                              connectAgentLabel: home.hero.connectAgent,
+                              signUpLabel: home.hero.signUp,
+                            })}
+                        trackingName="features_cta_click"
+                      />
+                      <Button
+                        asChild
+                        variant={ButtonVariant.GHOST}
+                        size={ButtonSize.PUBLIC}
+                      >
+                        <Link href={localizeHref('/pricing', locale)}>
+                          {copy.cta.plans}
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                </GridFrameCell>
+              </GridFrameRow>
+            </GridFrame>
           </div>
         </section>
         {isEnglish ? (

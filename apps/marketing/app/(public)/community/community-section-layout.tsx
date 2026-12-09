@@ -1,4 +1,6 @@
 import type { CommunitySectionLayoutProps } from '@props/content/creator.props';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import CommunityNav from '@web-components/creator/CommunityNav';
 import HomeFooter from '@web-components/home/_footer';
 
@@ -15,10 +17,12 @@ export default function CommunitySectionLayout({
       <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-12 sm:px-6">
         <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-3xl">
-            <h1 className="mb-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            <Heading as="h1" className="mb-3" size="section">
               {title}
-            </h1>
-            <p className="text-base text-foreground/70">{description}</p>
+            </Heading>
+            <Text as="p" variant="lede">
+              {description}
+            </Text>
           </div>
           {actions}
         </header>

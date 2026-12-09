@@ -12,6 +12,8 @@ import {
   AccordionTrigger,
 } from '@ui/primitives/accordion';
 import { Button } from '@ui/primitives/button';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import { getAgentClientsCopy } from '@website-src/i18n/copy/agent-clients';
 import { DEFAULT_MARKETING_LOCALE } from '@website-src/i18n/locale-codes';
 import { Check, ExternalLink } from 'lucide-react';
@@ -29,17 +31,23 @@ export default function AgentClientSetup({
     >
       <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <div>
-          <p className="mb-4 text-xs font-semibold uppercase tracking-label text-foreground/70">
+          <Text
+            as="p"
+            className="mb-4 uppercase tracking-label"
+            color="muted"
+            size="xs"
+            weight="semibold"
+          >
             01 / {installation.method}
-          </p>
-          <h2 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+          </Text>
+          <Heading as="h2" className="tracking-tight sm:text-4xl" size="3xl">
             {setup.headingBefore}
             <br />
             {setup.headingAfter}
-          </h2>
-          <p className="mt-5 max-w-md text-base leading-7 text-foreground/80">
+          </Heading>
+          <Text as="p" className="mt-5 max-w-md leading-7" size="base">
             {client.connectInstruction}
-          </p>
+          </Text>
           {installation.destination ? (
             <Button
               asChild
@@ -85,9 +93,9 @@ export default function AgentClientSetup({
           ) : null}
           {client.skillsCommand ? (
             <>
-              <p className="text-sm leading-6 text-foreground/80">
+              <Text as="p" className="leading-6" size="sm">
                 {setup.skillsOnlyCopy}
-              </p>
+              </Text>
               <CommandBlock
                 copyAriaLabel={commands.copyLabel(setup.skillsOnlyLabel)}
                 copyText={commands.copy}
@@ -98,9 +106,9 @@ export default function AgentClientSetup({
           ) : null}
           {client.setupPrompt ? (
             <>
-              <p className="text-sm leading-6 text-foreground/80">
+              <Text as="p" className="leading-6" size="sm">
                 {setup.setupPromptIntro(client.name)}
-              </p>
+              </Text>
               <CommandBlock
                 copyAriaLabel={commands.copyLabel(setup.setupPromptLabel)}
                 copyText={commands.copy}
@@ -115,9 +123,9 @@ export default function AgentClientSetup({
             label={setup.connectorUrl}
             value={client.connectUrl}
           />
-          <div className="flex items-start gap-3 text-sm leading-6 text-foreground/80">
+          <div className="flex items-start gap-3 text-sm leading-6 text-foreground">
             <Check aria-hidden className="mt-1 size-4 shrink-0" />
-            <p>{setup.signInNote(client.name)}</p>
+            <Text as="p">{setup.signInNote(client.name)}</Text>
           </div>
           {client.oauth.primaryCommand || client.manualKey ? (
             <Accordion collapsible type="single">
@@ -129,9 +137,9 @@ export default function AgentClientSetup({
                 </AccordionTrigger>
                 <AccordionContent className="space-y-4">
                   {client.slug === 'hermes' ? (
-                    <p className="text-sm leading-6 text-foreground/80">
+                    <Text as="p" className="leading-6" size="sm">
                       {client.oauth.authorizationInstruction}
-                    </p>
+                    </Text>
                   ) : null}
                   {getAgentClientMcpBlocks(client, locale).map((block) => (
                     <CommandBlock
@@ -147,9 +155,9 @@ export default function AgentClientSetup({
                 <AccordionItem value="key">
                   <AccordionTrigger>{setup.manualKeyHeading}</AccordionTrigger>
                   <AccordionContent className="space-y-4">
-                    <p className="leading-6 text-foreground/80">
+                    <Text as="p" className="leading-6">
                       {client.manualKey.authorizationInstruction}
-                    </p>
+                    </Text>
                     {getAgentClientManualBlocks(client, locale).map((block) => (
                       <CommandBlock
                         copyAriaLabel={commands.copyLabel(block.label)}

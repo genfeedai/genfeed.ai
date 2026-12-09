@@ -97,7 +97,7 @@ export default function ArticleCompareSlider({
         aria-valuemin={0}
         aria-valuenow={Math.round(position)}
         aria-valuetext={describePosition(position)}
-        className={`relative cursor-ew-resize touch-pan-y select-none overflow-hidden border border-foreground/10 bg-muted ${focusRingInsetClassName}`}
+        className={`relative cursor-ew-resize touch-pan-y select-none overflow-hidden border border-border bg-muted ${focusRingInsetClassName}`}
         onKeyDown={handleKeyDown}
         onPointerCancel={() => setIsDragging(false)}
         onPointerDown={handlePointerDown}
@@ -162,7 +162,7 @@ export default function ArticleCompareSlider({
       </div>
       {compare.captionHtml ? (
         <figcaption
-          className="mt-3 text-sm text-foreground/60"
+          className="mt-3 text-sm text-muted-foreground"
           // biome-ignore lint/security/noDangerouslySetInnerHtml: the caption is a slice of the sanitized article body
           dangerouslySetInnerHTML={{ __html: compare.captionHtml }}
         />
