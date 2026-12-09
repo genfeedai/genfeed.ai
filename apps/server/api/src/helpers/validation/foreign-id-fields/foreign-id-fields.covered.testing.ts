@@ -12,6 +12,17 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // A brand, campaign, message or content item of another organization is
+      // refused and no memory is stored (AgentMemoriesService.createMemory).
+      fields: [
+        'CreateAgentMemoryDto.brandId',
+        'CreateAgentMemoryDto.campaignId',
+        'CreateAgentMemoryDto.sourceContentId',
+        'CreateAgentMemoryDto.sourceMessageId',
+      ],
+      spec: 'collections/agent-memories/services/agent-memories.service.spec.ts',
+    },
+    {
       // A brand of another organization in an ad pack, remix or launch-prep
       // body is refused before anything is generated, stored or prepared.
       fields: [

@@ -125,8 +125,25 @@ describe('AgentMemoryCaptureService', () => {
         {
           content: 'This is a test memory',
         },
+        { verifyProvenance: true },
       );
       expect(result.memory).toBe(mockMemory);
+    });
+
+    it('asks a background capture to prove no source label', async () => {
+      await service.capture(
+        userId,
+        orgId,
+        { content: 'Derived insight', sourceContentId: 'any-label' },
+        { origin: 'DERIVED_MEMORY' },
+      );
+
+      expect(agentMemoriesService.createMemory).toHaveBeenCalledWith(
+        userId,
+        orgId,
+        expect.objectContaining({ sourceContentId: 'any-label' }),
+        { verifyProvenance: false },
+      );
     });
 
     it('passes campaignId through when capturing brand-scoped campaign memory', async () => {
@@ -150,6 +167,7 @@ describe('AgentMemoryCaptureService', () => {
           campaignId,
           scope: KnowledgeMemoryScope.BRAND,
         }),
+        { verifyProvenance: true },
       );
     });
 

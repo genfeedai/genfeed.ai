@@ -74,6 +74,7 @@ export class AgentMemoryCaptureService {
       userId,
       organizationId,
       payload,
+      { verifyProvenance: authority.origin === 'ACTOR' },
     );
 
     const shouldWriteBrandInsight =

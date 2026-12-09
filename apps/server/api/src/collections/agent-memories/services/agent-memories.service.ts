@@ -14,6 +14,7 @@ import {
   normalizeText,
   scoreFeedbackMemory,
 } from '@api/collections/agent-memories/utils/agent-memory-feedback-scoring.util';
+import { assertMemoryReferencesOwned } from '@api/collections/agent-memories/utils/assert-memory-references-owned.util';
 import { softDeleteContextEntries } from '@api/collections/contexts/utils/knowledge-chunk.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
@@ -258,12 +259,26 @@ export class AgentMemoriesService extends BaseService<
     userId: string,
     organizationId: string,
     payload: CreateAgentMemoryPayload,
+    options: { verifyProvenance?: boolean } = {},
   ): Promise<AgentMemoryDocument> {
     const scope = this.normalizeScope(payload.scope);
     this.assertWritableScope(scope, payload.brandId);
     const campaignId = payload.campaignId
       ? this.requireCampaignId(payload.campaignId)
       : undefined;
+    // The brand and the campaign are foreign keys, so they are always checked.
+    // The two source ids are labels; only a caller that names them (a member or
+    // the agent acting for one) is asked to prove they are in the organization.
+    await assertMemoryReferencesOwned(this.prisma, organizationId, {
+      brandId: payload.brandId,
+      campaignId,
+      ...(options.verifyProvenance
+        ? {
+            sourceContentId: payload.sourceContentId,
+            sourceMessageId: payload.sourceMessageId,
+          }
+        : {}),
+    });
 
     return this.prisma.$transaction(async (tx) => {
       const memory = await tx.agentMemory.create({

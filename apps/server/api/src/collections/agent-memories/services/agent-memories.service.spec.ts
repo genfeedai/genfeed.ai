@@ -1,4 +1,5 @@
 import type { AgentMemoryDocument } from '@api/collections/agent-memories/schemas/agent-memory.schema';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { KnowledgeMemoryScope } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -44,6 +45,10 @@ describe('AgentMemoriesService', () => {
   let brandDelegate: {
     findFirst: ReturnType<typeof vi.fn>;
   };
+  let referenceDelegates: Record<
+    'agentCampaign' | 'agentMessage' | 'ingredient' | 'post',
+    { findFirst: ReturnType<typeof vi.fn> }
+  >;
 
   const orgId = 'org-1';
   const userId = 'user-1';
@@ -78,7 +83,15 @@ describe('AgentMemoriesService', () => {
       findFirst: vi.fn().mockResolvedValue({ id: 'brand-1' }),
     };
 
+    referenceDelegates = {
+      agentCampaign: { findFirst: vi.fn().mockResolvedValue({ id: 'c' }) },
+      agentMessage: { findFirst: vi.fn().mockResolvedValue({ id: 'm' }) },
+      ingredient: { findFirst: vi.fn().mockResolvedValue(null) },
+      post: { findFirst: vi.fn().mockResolvedValue({ id: 'p' }) },
+    };
+
     const prisma = {
+      ...referenceDelegates,
       $transaction: vi.fn(async (callback: (tx: unknown) => unknown) =>
         callback({
           agentMemory: agentMemoryDelegate,
@@ -340,6 +353,90 @@ describe('AgentMemoriesService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(agentMemoryDelegate.create).not.toHaveBeenCalled();
+  });
+
+  describe('ids of another organization', () => {
+    const references = {
+      brandId: 'brand-of-another-org',
+      campaignId: 'campaign-of-another-org',
+      sourceContentId: 'content-of-another-org',
+      sourceMessageId: 'message-of-another-org',
+    } as const;
+
+    it.each([
+      ['brand', 'brandId', () => brandDelegate],
+      ['campaign', 'campaignId', () => referenceDelegates.agentCampaign],
+      ['message', 'sourceMessageId', () => referenceDelegates.agentMessage],
+    ] as const)(
+      'refuses a %s of another organization and stores nothing',
+      async (_label, field, delegate) => {
+        delegate().findFirst.mockResolvedValue(null);
+
+        await expect(
+          service.createMemory(
+            userId,
+            orgId,
+            { content: 'Keep hooks short', [field]: references[field] },
+            { verifyProvenance: true },
+          ),
+        ).rejects.toBeInstanceOf(NotFoundException);
+
+        expect(delegate().findFirst).toHaveBeenCalledWith({
+          select: { id: true },
+          where: expect.objectContaining({
+            id: references[field],
+            organizationId: orgId,
+          }),
+        });
+        expect(agentMemoryDelegate.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses content that is no post, ingredient or campaign of the organization', async () => {
+      referenceDelegates.post.findFirst.mockResolvedValue(null);
+      referenceDelegates.agentCampaign.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.createMemory(
+          userId,
+          orgId,
+          {
+            content: 'Keep hooks short',
+            sourceContentId: references.sourceContentId,
+          },
+          { verifyProvenance: true },
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      for (const name of ['post', 'ingredient', 'agentCampaign'] as const) {
+        expect(referenceDelegates[name].findFirst).toHaveBeenCalledWith({
+          select: { id: true },
+          where: expect.objectContaining({
+            id: references.sourceContentId,
+            organizationId: orgId,
+          }),
+        });
+      }
+      expect(agentMemoryDelegate.create).not.toHaveBeenCalled();
+    });
+
+    it('leaves the source labels unchecked for a background write', async () => {
+      agentMemoryDelegate.create.mockResolvedValue({
+        id: 'memory-1',
+        createdAt: new Date('2026-10-27T07:00:00Z'),
+      });
+      referenceDelegates.agentMessage.findFirst.mockResolvedValue(null);
+
+      await service.createMemory(userId, orgId, {
+        content: 'Keep hooks short',
+        sourceContentId: references.sourceContentId,
+        sourceMessageId: references.sourceMessageId,
+      });
+
+      expect(referenceDelegates.agentMessage.findFirst).not.toHaveBeenCalled();
+      expect(referenceDelegates.post.findFirst).not.toHaveBeenCalled();
+      expect(agentMemoryDelegate.create).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('refuses org-wide writes without billing and persists them when billing is on', async () => {

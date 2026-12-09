@@ -88,10 +88,6 @@ const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 /** Controllers that still take an unvalidated body. Tracked in #12466. */
 export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
-    count: 1,
-    file: 'apps/server/api/src/collections/agent-memories/controllers/agent-memories.controller.ts',
-  },
-  {
     count: 2,
     file: 'apps/server/api/src/collections/agent-threads/controllers/agent-threads.controller.ts',
   },
