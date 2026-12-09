@@ -66,6 +66,7 @@ describe('releaseStatusBadge', () => {
     [ReleaseStatus.PUBLISHED, 'success'],
     [ReleaseStatus.SCHEDULED, 'info'],
     [ReleaseStatus.DRAFT, 'muted'],
+    [ReleaseStatus.CANCELLED, 'cancelled'],
   ] as const)('maps %s to the %s tone', (status, tone) => {
     expect(releaseStatusBadge(release({ status })).tone).toBe(tone);
   });
@@ -75,6 +76,7 @@ describe('badgeVariantForTone', () => {
   it('never emits a tone the Badge primitive does not implement', () => {
     expect(badgeVariantForTone('danger')).toBe('destructive');
     expect(badgeVariantForTone('muted')).toBe('secondary');
+    expect(badgeVariantForTone('cancelled')).toBe('orange');
   });
 });
 

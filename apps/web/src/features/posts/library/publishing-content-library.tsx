@@ -1,17 +1,19 @@
 'use client';
 import { usePostsLayout } from '@contexts/posts/posts-layout-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import {
   ButtonSize,
   ButtonVariant,
+  CredentialPlatform,
   PageScope,
   TargetExecutionState,
-  ViewType,
 } from '@genfeedai/contracts';
 import {
   createArtifactEditorRoute,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
+import type { IPost } from '@genfeedai/contracts/interfaces';
 import {
   getPublishingPostHref,
   getPublishingReleaseHref,
@@ -41,18 +43,26 @@ import {
   buildSourcePostVariationsHref,
   isSourcePostVariationPlatform,
 } from '@utils/url/desktop-loop-url.util';
-import { Eye, Files, RotateCcw, Undo2 } from 'lucide-react';
+import {
+  ExternalLink,
+  Eye,
+  Files,
+  Layers,
+  RotateCcw,
+  Send,
+  Trash2,
+  Undo2,
+  XCircle,
+} from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
-import PublishingContentBoard from '@/features/posts/library/publishing-content-board';
-import PublishingContentCard from '@/features/posts/library/publishing-content-card';
+import { useConfirmPostRemoval } from '@/features/posts/hooks/use-confirm-post-removal/use-confirm-post-removal';
 import PublishingContentIdentity from '@/features/posts/library/publishing-content-identity';
 import {
   collectPublishingReleasePages,
-  createPublishingBoardColumns,
   createPublishingContentAccounts,
   createPublishingContentLibraryItems,
   DEFAULT_PUBLISHING_CONTENT_SORT,
@@ -61,7 +71,6 @@ import {
   formatPublishingContentStatus,
   type PublishingContentLibraryItem,
   parsePublishingContentSort,
-  parsePublishingContentType,
   sortPublishingContentLibraryItems,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import PublishingContentLibraryToolbar, {
@@ -69,7 +78,6 @@ import PublishingContentLibraryToolbar, {
 } from '@/features/posts/library/publishing-content-library-toolbar';
 import PublishingContentStatus from '@/features/posts/library/publishing-content-status';
 import PublishingPostHoverPreview from '@/features/posts/library/publishing-post-hover-preview';
-import PublishingViewToggle from '@/features/posts/library/publishing-view-toggle';
 import {
   type PublishingContentCollections,
   usePublishingInFlightOverlay,
@@ -83,6 +91,9 @@ import {
   isTargetBlockedByReadiness,
   isTargetLive,
 } from '@/features/posts/shared/release-status.helpers';
+
+// Posts that never went out can be deleted straight from the row.
+const QUICK_DELETE_STATUSES = new Set(['draft', 'cancelled', 'failed']);
 
 const EMPTY_COLLECTIONS: PublishingContentCollections = {
   articles: [],
@@ -104,15 +115,13 @@ export default function PublishingContentLibrary() {
     organizationId,
     pageScope,
   });
-  const { setLeadingNode, setIsRefreshing, setRefresh, setViewToggleNode } =
-    usePostsLayout();
+  const { setLeadingNode, setIsRefreshing, setRefresh } = usePostsLayout();
   const { href } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchParamsString = searchParams?.toString() ?? '';
-  const view = new URLSearchParams(searchParamsString).get('view') || 'list';
   const parsedSearchParams = useMemo(
     () => new URLSearchParams(searchParamsString),
     [searchParamsString],
@@ -138,6 +147,8 @@ export default function PublishingContentLibrary() {
   const getReleasesService = useAuthedService(
     useCallback((token: string) => ReleaseGroupsService.getInstance(token), []),
   );
+  const confirmPostRemoval = useConfirmPostRemoval();
+  const { openConfirm } = useConfirmModal();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [drawerError, setDrawerError] = useState<string | null>(null);
 
@@ -264,7 +275,6 @@ export default function PublishingContentLibrary() {
       .filter((value) => value !== 'all')
       .map((value) => (value === 'public' ? 'published' : value));
   }, [parsedSearchParams]);
-  const type = parsePublishingContentType(parsedSearchParams.get('type'));
   const search = parsedSearchParams.get('search') || '';
   const requestedPage = Number.parseInt(
     parsedSearchParams.get('page') || '1',
@@ -282,11 +292,10 @@ export default function PublishingContentLibrary() {
           channel,
           search,
           status,
-          type,
         }),
         sort,
       ),
-    [channel, items, search, sort, status, type],
+    [channel, items, search, sort, status],
   );
   const isItemAttention = (item: PublishingContentLibraryItem) =>
     item.type === 'post' &&
@@ -312,7 +321,7 @@ export default function PublishingContentLibrary() {
     visiblePage * ITEMS_PER_PAGE,
   );
   const hasActiveFilters =
-    type !== 'all' || channel !== 'all' || status.length > 0 || Boolean(search);
+    channel !== 'all' || status.length > 0 || Boolean(search);
 
   const replaceQueryParam = useCallback(
     (
@@ -324,8 +333,6 @@ export default function PublishingContentLibrary() {
         | 'sort'
         | 'source'
         | 'status'
-        | 'type'
-        | 'view'
         | 'release',
       value: string | string[],
     ) => {
@@ -340,12 +347,6 @@ export default function PublishingContentLibrary() {
       }
       if (key === 'post') {
         params.delete('release');
-      }
-      if (key === 'view') {
-        // Approval queue state does not apply to the other Posts views.
-        params.delete('run');
-        params.delete('filter');
-        params.delete('item');
       }
       if (key === 'status') {
         params.delete('publicationState');
@@ -370,7 +371,6 @@ export default function PublishingContentLibrary() {
       'publicationState',
       'source',
       'status',
-      'type',
     ]) {
       params.delete(key);
     }
@@ -525,10 +525,105 @@ export default function PublishingContentLibrary() {
           )
         : item.status === 'failed',
     );
+  // The posts behind a row, which the one delete flow works on. A release is
+  // its channel posts; articles and newsletters are not posts and have none.
+  const getItemPosts = (item: PublishingContentLibraryItem): IPost[] => {
+    if (item.release) {
+      return (item.release.targets ?? []).flatMap(
+        (target) => postsById.get(target.id) ?? [],
+      );
+    }
+    const post = item.type === 'post' ? postsById.get(item.id) : undefined;
+    return post ? [post] : [];
+  };
+  // A draft, a cancelled post and a failed one never went out, so deleting
+  // them is one tap away. Anything live goes through the menu.
+  const hasQuickDelete = (item: PublishingContentLibraryItem) =>
+    QUICK_DELETE_STATUSES.has(item.status) && getItemPosts(item).length > 0;
+  const deleteItem = (item: PublishingContentLibraryItem) => {
+    confirmPostRemoval(getItemPosts(item), async () => {
+      if (activeRowId === item.id) {
+        replaceQueryParam(item.release ? 'release' : 'post', '');
+      }
+      await refetch();
+    });
+  };
+  const cancelItem = async (item: PublishingContentLibraryItem) => {
+    if (!item.release) return;
+    setPendingAction(`cancel:${item.id}`);
+    try {
+      await (await getReleasesService()).cancel(item.release.id);
+    } catch (error) {
+      notificationsService.error(translate('cancelFailed'));
+      logger.error('Failed to cancel publishing item', error);
+    } finally {
+      try {
+        await refetch();
+      } finally {
+        setPendingAction(null);
+      }
+    }
+  };
+  const publishItemNow = async (item: PublishingContentLibraryItem) => {
+    if (!item.release) return;
+    setPendingAction(`publish:${item.id}`);
+    try {
+      await (await getReleasesService()).publishNow(item.release.id);
+    } catch (error) {
+      notificationsService.error(translate('publishNowFailed'));
+      logger.error('Failed to publish item now', error);
+    } finally {
+      try {
+        await refetch();
+      } finally {
+        setPendingAction(null);
+      }
+    }
+  };
+  const confirmPublishNow = (item: PublishingContentLibraryItem) =>
+    openConfirm({
+      confirmLabel: translate('publishNow'),
+      label: translate('publishNowTitle'),
+      message: translate('publishNowMessage', { title: item.title }),
+      onConfirm: async () => {
+        await publishItemNow(item);
+      },
+    });
+  // TikTok asks how a video should be delivered before it goes out, so it is
+  // published from the post page.
+  const canPublishNow = (item: PublishingContentLibraryItem) =>
+    Boolean(item.release) &&
+    (item.status === 'draft' || item.status === 'scheduled') &&
+    !item.release?.targets?.some(
+      (target) => target.platform === CredentialPlatform.TIKTOK,
+    );
   const getOverflowActions = (item: PublishingContentLibraryItem) => [
+    ...(canPublishNow(item)
+      ? [
+          {
+            icon: <Send aria-hidden="true" className="size-4" />,
+            id: `publish-now:${item.id}`,
+            label: translate('publishNow'),
+            onSelect: () => confirmPublishNow(item),
+          },
+        ]
+      : []),
+    ...(item.release && item.status === 'scheduled'
+      ? [
+          {
+            icon: <XCircle aria-hidden="true" className="size-4" />,
+            id: `cancel:${item.id}`,
+            label: translate('cancelPost'),
+            onSelect: () => {
+              void cancelItem(item);
+            },
+          },
+        ]
+      : []),
     ...(isItemCancelled(item)
       ? [
           {
+            icon: <Undo2 aria-hidden="true" className="size-4" />,
             id: `reopen-draft:${item.id}`,
             label: translate('reopenAsDraft'),
             onSelect: () => {
@@ -539,6 +634,7 @@ export default function PublishingContentLibrary() {
       : []),
     ...(item.release?.targets ?? []).flatMap((target) => [
       {
+        icon: <ExternalLink aria-hidden="true" className="size-4" />,
         id: `target:${target.id}`,
         label: translate('openTarget', { platform: target.platform }),
         href: href(getPublishingPostHref(target.id)),
@@ -546,6 +642,7 @@ export default function PublishingContentLibrary() {
       ...(isTargetLive(target) && isSourcePostVariationPlatform(target.platform)
         ? [
             {
+              icon: <Layers aria-hidden="true" className="size-4" />,
               id: `variations:${target.id}`,
               label: translate('variations', { platform: target.platform }),
               href: href(
@@ -558,6 +655,17 @@ export default function PublishingContentLibrary() {
           ]
         : []),
     ]),
+    ...(!hasQuickDelete(item) && getItemPosts(item).length > 0
+      ? [
+          {
+            icon: <Trash2 aria-hidden="true" className="size-4" />,
+            id: `delete:${item.id}`,
+            isDestructive: true,
+            label: translate('deletePost'),
+            onSelect: () => deleteItem(item),
+          },
+        ]
+      : []),
   ];
   const runPrimaryAction = (item: PublishingContentLibraryItem) => {
     if (isItemFailed(item)) void retryItem(item);
@@ -572,26 +680,6 @@ export default function PublishingContentLibrary() {
         ? 'reopen'
         : 'open';
 
-  // Card views keep a labelled primary action.
-  const renderPrimaryAction = (item: PublishingContentLibraryItem) => (
-    <CollectionItemActions
-      overflow={getOverflowActions(item)}
-      primary={
-        <Button
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          isDisabled={pendingAction !== null}
-          onClick={(event) => {
-            event.stopPropagation();
-            runPrimaryAction(item);
-          }}
-        >
-          {translate(getPrimaryLabelKey(item))}
-        </Button>
-      }
-    />
-  );
-
   // Table rows: icon-only actions revealed on row hover or keyboard focus.
   // The per-target overflow menu varies by row, so it goes through the table's
   // `renderRowActions` rather than the static `actions` prop.
@@ -602,28 +690,46 @@ export default function PublishingContentLibrary() {
         className="justify-end"
         overflow={getOverflowActions(item)}
         primary={
-          <Button
-            ariaLabel={primaryLabel}
-            icon={
-              isItemFailed(item) ? (
-                <RotateCcw aria-hidden="true" />
-              ) : getPrimaryLabelKey(item) === 'reopen' ? (
-                <Undo2 aria-hidden="true" />
-              ) : (
-                <Eye aria-hidden="true" />
-              )
-            }
-            isDisabled={pendingAction !== null}
-            size={ButtonSize.ICON}
-            tooltip={primaryLabel}
-            tooltipPosition="left"
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-            onClick={(event) => {
-              event.stopPropagation();
-              runPrimaryAction(item);
-            }}
-          />
+          <>
+            <Button
+              ariaLabel={primaryLabel}
+              icon={
+                isItemFailed(item) ? (
+                  <RotateCcw aria-hidden="true" />
+                ) : getPrimaryLabelKey(item) === 'reopen' ? (
+                  <Undo2 aria-hidden="true" />
+                ) : (
+                  <Eye aria-hidden="true" />
+                )
+              }
+              isDisabled={pendingAction !== null}
+              size={ButtonSize.ICON}
+              tooltip={primaryLabel}
+              tooltipPosition="left"
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+              onClick={(event) => {
+                event.stopPropagation();
+                runPrimaryAction(item);
+              }}
+            />
+            {hasQuickDelete(item) ? (
+              <Button
+                ariaLabel={translate('delete')}
+                icon={<Trash2 aria-hidden="true" />}
+                isDisabled={pendingAction !== null}
+                size={ButtonSize.ICON}
+                tooltip={translate('delete')}
+                tooltipPosition="left"
+                variant={ButtonVariant.GHOST}
+                withWrapper={false}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  deleteItem(item);
+                }}
+              />
+            ) : null}
+          </>
         }
       />
     );
@@ -661,7 +767,9 @@ export default function PublishingContentLibrary() {
       ),
     },
     {
-      className: 'hidden md:table-cell',
+      // Wide enough that the row's hover actions, which sit over the right
+      // edge, never cover the badge.
+      className: 'hidden md:table-cell md:w-80',
       header: translateText('status'),
       key: 'status',
       // One column: the badge says where the post is; hovering it says when
@@ -694,7 +802,6 @@ export default function PublishingContentLibrary() {
           sourceValue={source}
           statusOptions={statusOptions}
           statusValue={status}
-          typeValue={type}
           onChannelChange={(value) => replaceQueryParam('platform', value)}
           onClear={clearFilters}
           onSortChange={(value) =>
@@ -705,7 +812,6 @@ export default function PublishingContentLibrary() {
           }
           onSourceChange={(value) => replaceQueryParam('source', value ?? '')}
           onStatusChange={(value) => replaceQueryParam('status', value)}
-          onTypeChange={(value) => replaceQueryParam('type', value)}
         />
       </PublishingContentLibrarySearch>,
     );
@@ -726,43 +832,22 @@ export default function PublishingContentLibrary() {
     source,
     status,
     statusOptions,
-    type,
   ]);
 
   const refreshCapturedList = useCallback(async (): Promise<void> => {
     await refetch();
   }, [refetch]);
 
-  // use-effect-audit: ignore registers the toolbar nodes with the page shell
+  // use-effect-audit: ignore registers the page refresh handler with the shell
   useEffect(() => {
-    setViewToggleNode(
-      <PublishingViewToggle
-        activeView={
-          view === 'board'
-            ? ViewType.KANBAN
-            : view === 'grid'
-              ? ViewType.GRID
-              : ViewType.LIST
-        }
-        onViewModeChange={(mode) => replaceQueryParam('view', mode)}
-      />,
-    );
     // The captured list owns the refresh action.
     if (!isCapturedView) setRefresh(() => refreshCapturedList);
     return () => {
-      setViewToggleNode(null);
       if (!isCapturedView) setRefresh(() => () => {});
     };
-  }, [
-    isCapturedView,
-    view,
-    replaceQueryParam,
-    refreshCapturedList,
-    setRefresh,
-    setViewToggleNode,
-  ]);
+  }, [isCapturedView, refreshCapturedList, setRefresh]);
 
-  // use-effect-audit: ignore registers the page refresh handler with the shell
+  // use-effect-audit: ignore mirrors the fetch state into the page shell
   useEffect(() => {
     setIsRefreshing(isFetching);
     return () => setIsRefreshing(false);
@@ -797,18 +882,6 @@ export default function PublishingContentLibrary() {
     );
   }
 
-  const renderPostCard =
-    (isStatusShown: boolean) => (item: PublishingContentLibraryItem) => (
-      <PublishingContentCard
-        key={`${item.type}:${item.id}`}
-        actions={renderPrimaryAction(item)}
-        isStatusShown={isStatusShown}
-        item={item}
-        titleHref={getDetailHref(item)}
-        onOpen={openRowOverlay}
-      />
-    );
-
   return (
     <div className="@container space-y-6">
       {attentionItems.length > 0 ? (
@@ -829,42 +902,26 @@ export default function PublishingContentLibrary() {
         </CollectionSection>
       ) : null}
       <CollectionSection isLoading={isLoading}>
-        {listItems.length > 0 && (view === 'grid' || view === 'board') ? (
-          view === 'grid' ? (
-            <div className="grid grid-cols-1 gap-4 @[40rem]:grid-cols-2 @[60rem]:grid-cols-3 @[80rem]:grid-cols-4">
-              {pageItems.map(renderPostCard(true))}
-            </div>
-          ) : (
-            <PublishingContentBoard
-              columns={createPublishingBoardColumns(
-                listItems,
-                status.length > 0,
-              )}
-              renderCard={renderPostCard(false)}
-            />
-          )
-        ) : (
-          <AppTable<PublishingContentLibraryItem>
-            columns={columns}
-            emptyLabel={emptyT('title')}
-            empty={emptyConfig}
-            getItemId={(item) => item.id}
-            hideHeader
-            getRowKey={(item) => `${item.type}:${item.id}`}
-            activeRowId={activeRowId}
-            isLoading={isLoading}
-            items={pageItems}
-            onRowClick={openRowOverlay}
-            renderRowActions={renderRowActions}
-          />
-        )}
+        <AppTable<PublishingContentLibraryItem>
+          columns={columns}
+          emptyLabel={emptyT('title')}
+          empty={emptyConfig}
+          getItemId={(item) => item.id}
+          hideHeader
+          getRowKey={(item) => `${item.type}:${item.id}`}
+          activeRowId={activeRowId}
+          isLoading={isLoading}
+          items={pageItems}
+          onRowClick={openRowOverlay}
+          renderRowActions={renderRowActions}
+        />
       </CollectionSection>
       <div className="mt-4">
         <Pagination
           totalItems={listItems.length}
           totalLabel="posts"
           currentPage={visiblePage}
-          totalPages={view === 'board' ? 1 : totalPages}
+          totalPages={totalPages}
           onPageChange={(page) => replaceQueryParam('page', String(page))}
         />
       </div>

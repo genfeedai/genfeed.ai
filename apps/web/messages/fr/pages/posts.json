@@ -244,11 +244,7 @@
       "sortScheduledLatest": "Programmés, les plus lointains d’abord",
       "sourceAria": "Source",
       "sourceExtension": "Importées",
-      "statusAria": "Statut",
-      "typeAria": "Type",
-      "typeArticle": "Articles",
-      "typeNewsletter": "Newsletters",
-      "typePost": "Publications sociales"
+      "statusAria": "Statut"
     },
     "unscheduled": "Non planifiée",
     "untitled": "Publication sans titre",
@@ -298,16 +294,18 @@
       "statusFailed": "Impossible de mettre à jour le statut de la publication.",
       "textOnlyMark": "Aa",
       "notScheduled": "Non planifiée",
-      "board": {
-        "label": "Tableau des publications",
-        "empty": "Aucune publication {status}",
-        "scrollLeft": "Faire défiler le tableau vers la gauche",
-        "scrollRight": "Faire défiler le tableau vers la droite"
-      },
       "statusTime": {
         "published": "Publiée le {date}",
         "scheduled": "Sort le {date}"
-      }
+      },
+      "cancelFailed": "Impossible d'annuler ce post. Veuillez réessayer.",
+      "cancelPost": "Annuler le post",
+      "delete": "Supprimer",
+      "deletePost": "Supprimer le post",
+      "publishNow": "Publier maintenant",
+      "publishNowFailed": "Impossible de publier ce post. Veuillez réessayer.",
+      "publishNowMessage": "Publier « {title} » maintenant sur tous les canaux prévus ?",
+      "publishNowTitle": "Publier maintenant"
     },
     "admin": {
       "columnPost": "Publication",
