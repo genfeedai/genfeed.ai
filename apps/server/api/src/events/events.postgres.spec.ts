@@ -213,6 +213,11 @@ describe.skipIf(!connectionString)(
             where: { id: orderId },
           });
           expect(['ready', 'failed']).toContain(order.status);
+          // The ready email goes out after the status flips; wait for it so a
+          // test that clears the outbox does not see it arrive late.
+          if (order.status === 'ready') {
+            expect(order.deliveryEmailSentAt).not.toBeNull();
+          }
         },
         { interval: 25, timeout: 10_000 },
       );
@@ -440,6 +445,7 @@ describe.skipIf(!connectionString)(
           });
           expect(current.lookKeys).toHaveLength(3);
           expect(current.status).toBe('ready');
+          expect(sentEmails).toHaveLength(1);
         },
         { interval: 25, timeout: 10_000 },
       );
