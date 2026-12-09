@@ -1,120 +1,24 @@
 import { parseDocument } from 'htmlparser2';
 import { marked } from 'marked';
-import { z } from 'zod';
+import {
+  type ArticleCreateDraftRequest,
+  validateXArticleDraftRequest,
+  type XArticleBlock,
+  type XArticleBlockType,
+  type XArticleEntity,
+  type XArticleEntityRange,
+  type XArticleInlineStyle,
+  type XArticleInlineStyleRange,
+  XArticleValidationError,
+} from './x-article-draft-schema.util';
 
-/**
- * Pure HTML / Markdown → X API v2 `ArticleCreateDraftRequest` converter and
- * validator (#12653).
- *
- * Mirrors the live X API v2 OpenAPI schemas (`ArticleCreateDraftRequest`,
- * `ArticleCreateDraftContentState`, `additionalProperties: false` on every
- * object).
- */
+export {
+  type ArticleCreateDraftRequest,
+  validateXArticleDraftRequest,
+  XArticleValidationError,
+};
 
-export const X_ARTICLE_BLOCK_TYPES = [
-  'unstyled',
-  'header-one',
-  'header-two',
-  'unordered-list-item',
-  'ordered-list-item',
-  'blockquote',
-  'atomic',
-] as const;
-
-export type XArticleBlockType = (typeof X_ARTICLE_BLOCK_TYPES)[number];
-
-export const X_ARTICLE_INLINE_STYLES = [
-  'bold',
-  'italic',
-  'strikethrough',
-] as const;
-
-export type XArticleInlineStyle = (typeof X_ARTICLE_INLINE_STYLES)[number];
-
-export const X_ARTICLE_ENTITY_TYPES = [
-  'post',
-  'link',
-  'image',
-  'emoji',
-  'markdown',
-  'divider',
-  'latex',
-] as const;
-
-export type XArticleEntityType = (typeof X_ARTICLE_ENTITY_TYPES)[number];
-
-export const X_ARTICLE_ENTITY_MUTABILITIES = [
-  'immutable',
-  'mutable',
-  'segmented',
-] as const;
-
-export type XArticleEntityMutability =
-  (typeof X_ARTICLE_ENTITY_MUTABILITIES)[number];
-
-/** Maximum combined weighted length of `markdown` entities enforced by X. */
-export const X_ARTICLE_MARKDOWN_MAX_WEIGHTED_CHARS = 10_000;
-
-export interface XArticleInlineStyleRange {
-  length: number;
-  offset: number;
-  style: XArticleInlineStyle;
-}
-
-export interface XArticleEntityRange {
-  key: number;
-  length: number;
-  offset: number;
-}
-
-export interface XArticleMediaItem {
-  media_category: string;
-  media_id: string;
-}
-
-export interface XArticleEntityData {
-  caption?: string;
-  entity_key?: string;
-  markdown?: string;
-  media_items?: XArticleMediaItem[];
-  post_id?: string;
-  url?: string;
-}
-
-export interface XArticleEntity {
-  key: string;
-  value: {
-    data: XArticleEntityData;
-    mutability: XArticleEntityMutability;
-    type: XArticleEntityType;
-  };
-}
-
-export interface XArticleBlock {
-  entity_ranges?: XArticleEntityRange[];
-  inline_style_ranges?: XArticleInlineStyleRange[];
-  key?: string;
-  text: string;
-  type: XArticleBlockType;
-}
-
-export interface XArticleContentState {
-  blocks: XArticleBlock[];
-  entities: XArticleEntity[];
-}
-
-export interface XArticleCoverMedia {
-  media_category: 'tweet_image';
-  media_id: string;
-}
-
-export interface ArticleCreateDraftRequest {
-  content_state: XArticleContentState;
-  cover_media?: XArticleCoverMedia;
-  title: string;
-}
-
-export interface ConvertToXArticleDraftInput {
+interface ConvertToXArticleDraftInput {
   content: string;
   coverMediaId?: string;
   /** Map of normalized image URLs to uploaded X `media_id` values. */
@@ -122,113 +26,6 @@ export interface ConvertToXArticleDraftInput {
   title: string;
 }
 
-export class XArticleValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'XArticleValidationError';
-  }
-}
-
-const xArticleInlineStyleRangeSchema = z
-  .object({
-    length: z.number().int().min(1),
-    offset: z.number().int().min(0),
-    style: z.enum(X_ARTICLE_INLINE_STYLES),
-  })
-  .strict();
-
-const xArticleEntityRangeSchema = z
-  .object({
-    key: z.number().int().min(0),
-    length: z.number().int().min(0),
-    offset: z.number().int().min(0),
-  })
-  .strict();
-
-const xArticleBlockDataSpanSchema = z
-  .object({
-    from_index: z.number().int().min(0),
-    text: z.string(),
-    to_index: z.number().int().min(0),
-  })
-  .strict();
-
-const xArticleBlockDataSchema = z
-  .object({
-    cashtags: z.array(xArticleBlockDataSpanSchema).optional(),
-    hashtags: z.array(xArticleBlockDataSpanSchema).optional(),
-    mentions: z.array(xArticleBlockDataSpanSchema).optional(),
-    urls: z.array(xArticleBlockDataSpanSchema).optional(),
-  })
-  .strict();
-
-const xArticleBlockSchema = z
-  .object({
-    data: xArticleBlockDataSchema.optional(),
-    entity_ranges: z.array(xArticleEntityRangeSchema).optional(),
-    inline_style_ranges: z.array(xArticleInlineStyleRangeSchema).optional(),
-    key: z.string().optional(),
-    text: z.string(),
-    type: z.enum(X_ARTICLE_BLOCK_TYPES),
-  })
-  .strict();
-
-const xArticleMediaItemSchema = z
-  .object({
-    media_category: z.string().min(1),
-    media_id: z.string().min(1),
-  })
-  .strict();
-
-const xArticleEntityDataSchema = z
-  .object({
-    caption: z.string().optional(),
-    entity_key: z.string().optional(),
-    markdown: z.string().optional(),
-    media_items: z.array(xArticleMediaItemSchema).optional(),
-    post_id: z.string().optional(),
-    url: z.string().optional(),
-  })
-  .strict();
-
-const xArticleEntityValueSchema = z
-  .object({
-    data: xArticleEntityDataSchema,
-    mutability: z.enum(X_ARTICLE_ENTITY_MUTABILITIES),
-    type: z.enum(X_ARTICLE_ENTITY_TYPES),
-  })
-  .strict();
-
-const xArticleEntitySchema = z
-  .object({
-    key: z.string().min(1),
-    value: xArticleEntityValueSchema,
-  })
-  .strict();
-
-const xArticleContentStateSchema = z
-  .object({
-    blocks: z.array(xArticleBlockSchema).min(1),
-    entities: z.array(xArticleEntitySchema),
-  })
-  .strict();
-
-const xArticleCoverMediaSchema = z
-  .object({
-    media_category: z.string().min(1),
-    media_id: z.string().min(1),
-  })
-  .strict();
-
-const articleCreateDraftRequestSchema = z
-  .object({
-    content_state: xArticleContentStateSchema,
-    cover_media: xArticleCoverMediaSchema.optional(),
-    title: z.string().trim().min(1),
-  })
-  .strict();
-
-// DOM node helpers (structural typing over htmlparser2 / domhandler nodes)
 interface DomNode {
   type: string;
 }
@@ -312,10 +109,6 @@ const INLINE_STYLE_BY_TAG: Record<string, XArticleInlineStyle> = {
   strong: 'bold',
 };
 
-/**
- * Normalize a link or image URL. Only `http:` and `https:` URLs are accepted so
- * unsafe schemes (`javascript:`, `data:`, `file:`) never enter X payloads.
- */
 function normalizeWebUrl(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
@@ -331,33 +124,11 @@ function normalizeWebUrl(raw: string | undefined): string | undefined {
   return undefined;
 }
 
-/**
- * Normalize input content into an HTML string. If the input already contains
- * HTML block markup it is parsed directly; otherwise it is rendered as GFM
- * Markdown via `marked`.
- */
 function normalizeToHtml(content: string): string {
   const trimmed = content.trim();
-  if (!trimmed) {
-    return '';
-  }
-  if (HTML_BLOCK_TAG_PATTERN.test(trimmed)) {
-    return trimmed;
-  }
+  if (!trimmed) return '';
+  if (HTML_BLOCK_TAG_PATTERN.test(trimmed)) return trimmed;
   return marked.parse(trimmed, { async: false, gfm: true });
-}
-
-/**
- * Weighted character length matching X's weighted counting (ASCII/Latin-1 code
- * points count as 1, wide/CJK/emoji code points count as 2).
- */
-export function measureWeightedChars(text: string): number {
-  let weight = 0;
-  for (const char of text) {
-    const codePoint = char.codePointAt(0) ?? 0;
-    weight += codePoint <= 0x10ff ? 1 : 2;
-  }
-  return weight;
 }
 
 /** Extract unique valid `http(s)` inline image URLs from HTML or Markdown. */
@@ -382,9 +153,7 @@ export function extractArticleImageUrls(content: string): string[] {
         }
         continue;
       }
-      if (node.children?.length) {
-        walk(node.children);
-      }
+      if (node.children?.length) walk(node.children);
     }
   };
 
@@ -408,19 +177,11 @@ function createInlineBuffer(): InlineBuffer {
   return { links: [], styles: [], text: '' };
 }
 
-function appendText(
-  buffer: InlineBuffer,
-  raw: string,
-  preserveWhitespace = false,
-): void {
-  const normalized = preserveWhitespace
-    ? raw
-    : raw.replace(WHITESPACE_RUN_PATTERN, ' ');
+function appendText(buffer: InlineBuffer, raw: string): void {
+  const normalized = raw.replace(WHITESPACE_RUN_PATTERN, ' ');
   if (!normalized) return;
 
-  // Avoid duplicate spaces across adjacent inline nodes
   if (
-    !preserveWhitespace &&
     normalized.startsWith(' ') &&
     (buffer.text.endsWith(' ') || buffer.text.endsWith('\n'))
   ) {
@@ -440,11 +201,8 @@ function extractPlainText(nodes: DomNode[]): string {
     } else if (isElementNode(node)) {
       const tag = node.name.toLowerCase();
       if (IGNORED_TAGS.has(tag)) continue;
-      if (tag === 'br') {
-        out += '\n';
-      } else if (node.children?.length) {
-        out += extractPlainText(node.children);
-      }
+      if (tag === 'br') out += '\n';
+      else if (node.children?.length) out += extractPlainText(node.children);
     }
   }
   return out;
@@ -459,8 +217,7 @@ function formatCodeFenceMarkdown(codeText: string, language?: string): string {
     maxBackticks = Math.max(maxBackticks, match[0].length);
   }
   const fence = '`'.repeat(maxBackticks + 1);
-  const lang = language ? language.trim() : '';
-  return `${fence}${lang}\n${cleaned}\n${fence}`;
+  return `${fence}${language ? language.trim() : ''}\n${cleaned}\n${fence}`;
 }
 
 function convertTableToGfmMarkdown(tableNode: DomElementNode): string | null {
@@ -477,17 +234,16 @@ function convertTableToGfmMarkdown(tableNode: DomElementNode): string | null {
           if (!isElementNode(cellNode)) continue;
           const cellTag = cellNode.name.toLowerCase();
           if (cellTag === 'th' || cellTag === 'td') {
-            const cellText = extractPlainText(cellNode.children ?? [])
-              .replace(NEWLINE_PATTERN, ' ')
-              .replace(WHITESPACE_RUN_PATTERN, ' ')
-              .trim()
-              .replace(PIPE_PATTERN, '\\|');
-            cells.push(cellText);
+            cells.push(
+              extractPlainText(cellNode.children ?? [])
+                .replace(NEWLINE_PATTERN, ' ')
+                .replace(WHITESPACE_RUN_PATTERN, ' ')
+                .trim()
+                .replace(PIPE_PATTERN, '\\|'),
+            );
           }
         }
-        if (cells.length > 0) {
-          rows.push(cells);
-        }
+        if (cells.length > 0) rows.push(cells);
       } else if (node.children?.length) {
         collectRows(node.children);
       }
@@ -502,16 +258,12 @@ function convertTableToGfmMarkdown(tableNode: DomElementNode): string | null {
 
   const padRow = (row: string[]) => {
     const padded = [...row];
-    while (padded.length < colCount) {
-      padded.push('');
-    }
+    while (padded.length < colCount) padded.push('');
     return `| ${padded.join(' | ')} |`;
   };
 
-  const header = padRow(rows[0]);
   const separator = `| ${Array.from({ length: colCount }, () => '---').join(' | ')} |`;
-  const body = rows.slice(1).map(padRow);
-  return [header, separator, ...body].join('\n');
+  return [padRow(rows[0]), separator, ...rows.slice(1).map(padRow)].join('\n');
 }
 
 class XArticleBuilder {
@@ -520,13 +272,13 @@ class XArticleBuilder {
 
   constructor(private readonly inlineMediaIds?: ReadonlyMap<string, string>) {}
 
-  addEntity(value: XArticleEntity['value']): number {
+  private addEntity(value: XArticleEntity['value']): number {
     const key = this.entities.length;
     this.entities.push({ key: String(key), value });
     return key;
   }
 
-  emitAtomicEntity(value: XArticleEntity['value']): void {
+  private emitAtomicEntity(value: XArticleEntity['value']): void {
     const key = this.addEntity(value);
     this.blocks.push({
       entity_ranges: [{ key, length: 1, offset: 0 }],
@@ -535,28 +287,9 @@ class XArticleBuilder {
     });
   }
 
-  emitDivider(): void {
-    this.emitAtomicEntity({
-      data: {},
-      mutability: 'immutable',
-      type: 'divider',
-    });
-  }
-
-  emitMarkdown(markdown: string): void {
-    const trimmed = markdown.trim();
-    if (!trimmed) return;
-    this.emitAtomicEntity({
-      data: { markdown: trimmed },
-      mutability: 'mutable',
-      type: 'markdown',
-    });
-  }
-
-  emitImage(rawSrc: string | undefined, caption?: string): void {
+  private emitImage(rawSrc: string | undefined, caption?: string): void {
     const url = normalizeWebUrl(rawSrc);
-    if (!url) return;
-    const mediaId = this.inlineMediaIds?.get(url);
+    const mediaId = url ? this.inlineMediaIds?.get(url) : undefined;
     if (!mediaId) return;
     const trimmedCaption = caption?.trim();
     this.emitAtomicEntity({
@@ -569,16 +302,16 @@ class XArticleBuilder {
     });
   }
 
-  flushInlineBuffer(type: XArticleBlockType, buffer: InlineBuffer): void {
+  private flushInlineBuffer(
+    type: XArticleBlockType,
+    buffer: InlineBuffer,
+  ): void {
     const leadingMatch = buffer.text.match(LEADING_WHITESPACE_PATTERN);
     const leadTrim = leadingMatch ? leadingMatch[0].length : 0;
     const text = buffer.text
       .replace(LEADING_WHITESPACE_PATTERN, '')
       .replace(TRAILING_WHITESPACE_PATTERN, '');
-
-    if (!text) {
-      return;
-    }
+    if (!text) return;
 
     const inlineStyleRanges: XArticleInlineStyleRange[] = [];
     for (const range of buffer.styles) {
@@ -603,26 +336,21 @@ class XArticleBuilder {
           mutability: 'mutable',
           type: 'link',
         });
-        entityRanges.push({
-          key,
-          length: end - start,
-          offset: start,
-        });
+        entityRanges.push({ key, length: end - start, offset: start });
       }
     }
 
-    const block: XArticleBlock = {
+    this.blocks.push({
       ...(entityRanges.length > 0 ? { entity_ranges: entityRanges } : {}),
       ...(inlineStyleRanges.length > 0
         ? { inline_style_ranges: inlineStyleRanges }
         : {}),
       text,
       type,
-    };
-    this.blocks.push(block);
+    });
   }
 
-  collectInlineNodes(
+  private collectInlineNodes(
     nodes: DomNode[],
     blockType: XArticleBlockType,
     buffer: InlineBuffer,
@@ -655,7 +383,6 @@ class XArticleBuilder {
       }
 
       if (tag === 'img') {
-        // Split inline images into their own atomic blocks so they render natively.
         this.flushInlineBuffer(blockType, buffer);
         buffer.text = '';
         buffer.styles = [];
@@ -685,24 +412,14 @@ class XArticleBuilder {
       }
 
       const inlineStyle = INLINE_STYLE_BY_TAG[tag];
-      if (inlineStyle) {
-        const nextStyles = new Set(activeStyles);
-        nextStyles.add(inlineStyle);
-        this.collectInlineNodes(
-          node.children ?? [],
-          blockType,
-          buffer,
-          nextStyles,
-        );
-        continue;
-      }
-
-      // Recurse into other inline wrappers (`span`, `code`, `mark`, `u`, `sup`, etc.)
+      const nextStyles = inlineStyle
+        ? new Set([...activeStyles, inlineStyle])
+        : activeStyles;
       this.collectInlineNodes(
         node.children ?? [],
         blockType,
         buffer,
-        activeStyles,
+        nextStyles,
       );
     }
   }
@@ -737,19 +454,14 @@ class XArticleBuilder {
         continue;
       }
 
-      if (HEADING_ONE_TAGS.has(tag)) {
+      if (HEADING_ONE_TAGS.has(tag) || HEADING_TWO_TAGS.has(tag)) {
         flushStray();
+        const headingType: XArticleBlockType = HEADING_ONE_TAGS.has(tag)
+          ? 'header-one'
+          : 'header-two';
         const buffer = createInlineBuffer();
-        this.collectInlineNodes(node.children ?? [], 'header-one', buffer);
-        this.flushInlineBuffer('header-one', buffer);
-        continue;
-      }
-
-      if (HEADING_TWO_TAGS.has(tag)) {
-        flushStray();
-        const buffer = createInlineBuffer();
-        this.collectInlineNodes(node.children ?? [], 'header-two', buffer);
-        this.flushInlineBuffer('header-two', buffer);
+        this.collectInlineNodes(node.children ?? [], headingType, buffer);
+        this.flushInlineBuffer(headingType, buffer);
         continue;
       }
 
@@ -778,7 +490,11 @@ class XArticleBuilder {
 
       if (tag === 'hr') {
         flushStray();
-        this.emitDivider();
+        this.emitAtomicEntity({
+          data: {},
+          mutability: 'immutable',
+          type: 'divider',
+        });
         continue;
       }
 
@@ -792,7 +508,11 @@ class XArticleBuilder {
         flushStray();
         const markdown = convertTableToGfmMarkdown(node);
         if (markdown) {
-          this.emitMarkdown(markdown);
+          this.emitAtomicEntity({
+            data: { markdown },
+            mutability: 'mutable',
+            type: 'markdown',
+          });
         }
         continue;
       }
@@ -809,7 +529,6 @@ class XArticleBuilder {
         continue;
       }
 
-      // Inline element directly inside container/document
       this.collectInlineNodes([node], defaultBlockType, strayInline);
     }
 
@@ -823,13 +542,9 @@ class XArticleBuilder {
     for (const child of listNode.children ?? []) {
       if (!isElementNode(child)) continue;
       const tag = child.name.toLowerCase();
-      if (tag === 'li') {
-        this.processListItem(child, itemType);
-      } else if (tag === 'ul') {
-        this.processList(child, 'unordered-list-item');
-      } else if (tag === 'ol') {
-        this.processList(child, 'ordered-list-item');
-      }
+      if (tag === 'li') this.processListItem(child, itemType);
+      else if (tag === 'ul') this.processList(child, 'unordered-list-item');
+      else if (tag === 'ol') this.processList(child, 'ordered-list-item');
     }
   }
 
@@ -870,11 +585,12 @@ class XArticleBuilder {
     }
 
     for (const nested of nestedLists) {
-      const nestedType =
+      this.processList(
+        nested,
         nested.name.toLowerCase() === 'ul'
           ? 'unordered-list-item'
-          : 'ordered-list-item';
-      this.processList(nested, nestedType);
+          : 'ordered-list-item',
+      );
     }
   }
 
@@ -884,13 +600,16 @@ class XArticleBuilder {
         isElementNode(child) && child.name.toLowerCase() === 'code',
     );
     const className = codeChild?.attribs.class ?? preNode.attribs.class ?? '';
-    const langMatch = className.match(CODE_LANGUAGE_CLASS_PATTERN);
-    const language = langMatch?.[1];
+    const language = className.match(CODE_LANGUAGE_CLASS_PATTERN)?.[1];
     const rawCode = extractPlainText(
       codeChild ? (codeChild.children ?? []) : (preNode.children ?? []),
     );
     if (!rawCode.trim()) return;
-    this.emitMarkdown(formatCodeFenceMarkdown(rawCode, language));
+    this.emitAtomicEntity({
+      data: { markdown: formatCodeFenceMarkdown(rawCode, language) },
+      mutability: 'mutable',
+      type: 'markdown',
+    });
   }
 
   private processFigure(figureNode: DomElementNode): void {
@@ -915,91 +634,6 @@ class XArticleBuilder {
 
     this.emitImage(imgNode.attribs.src, caption);
   }
-}
-
-/**
- * Validate an `ArticleCreateDraftRequest` against X API v2's strict OpenAPI
- * constraints before sending a network request.
- */
-export function validateXArticleDraftRequest(
-  payload: ArticleCreateDraftRequest,
-): ArticleCreateDraftRequest {
-  const parsed = articleCreateDraftRequestSchema.safeParse(payload);
-  if (!parsed.success) {
-    const details = parsed.error.issues
-      .map((issue) => `${issue.path.join('.') || 'payload'}: ${issue.message}`)
-      .join('; ');
-    throw new XArticleValidationError(
-      `Invalid X Article draft payload: ${details}`,
-    );
-  }
-
-  const entityKeys = new Set<string>();
-  let totalMarkdownWeight = 0;
-
-  for (const entity of parsed.data.content_state.entities) {
-    if (entityKeys.has(entity.key)) {
-      throw new XArticleValidationError(
-        `Duplicate X Article entity key: ${entity.key}`,
-      );
-    }
-    entityKeys.add(entity.key);
-
-    if (entity.value.type === 'markdown') {
-      const markdown = entity.value.data.markdown ?? '';
-      totalMarkdownWeight += measureWeightedChars(markdown);
-    }
-    if (entity.value.type === 'link' && !entity.value.data.url) {
-      throw new XArticleValidationError(
-        `X Article link entity "${entity.key}" is missing data.url`,
-      );
-    }
-    if (
-      entity.value.type === 'image' &&
-      (!entity.value.data.media_items ||
-        entity.value.data.media_items.length === 0)
-    ) {
-      throw new XArticleValidationError(
-        `X Article image entity "${entity.key}" is missing data.media_items`,
-      );
-    }
-  }
-
-  if (totalMarkdownWeight > X_ARTICLE_MARKDOWN_MAX_WEIGHTED_CHARS) {
-    throw new XArticleValidationError(
-      `X Article code blocks and tables exceed the ${X_ARTICLE_MARKDOWN_MAX_WEIGHTED_CHARS} weighted-character Markdown limit (${totalMarkdownWeight}).`,
-    );
-  }
-
-  for (const [
-    blockIndex,
-    block,
-  ] of parsed.data.content_state.blocks.entries()) {
-    const textLength = block.text.length;
-
-    for (const styleRange of block.inline_style_ranges ?? []) {
-      if (styleRange.offset + styleRange.length > textLength) {
-        throw new XArticleValidationError(
-          `Block ${blockIndex} inline style range (${styleRange.offset}+${styleRange.length}) exceeds text length (${textLength}).`,
-        );
-      }
-    }
-
-    for (const entityRange of block.entity_ranges ?? []) {
-      if (entityRange.offset + entityRange.length > textLength) {
-        throw new XArticleValidationError(
-          `Block ${blockIndex} entity range (${entityRange.offset}+${entityRange.length}) exceeds text length (${textLength}).`,
-        );
-      }
-      if (!entityKeys.has(String(entityRange.key))) {
-        throw new XArticleValidationError(
-          `Block ${blockIndex} references missing entity key ${entityRange.key}.`,
-        );
-      }
-    }
-  }
-
-  return payload;
 }
 
 /**

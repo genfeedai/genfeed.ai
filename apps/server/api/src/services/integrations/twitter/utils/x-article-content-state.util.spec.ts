@@ -3,7 +3,6 @@ import {
   convertToXArticleDraft,
   extractArticleImageUrls,
   validateXArticleDraftRequest,
-  X_ARTICLE_MARKDOWN_MAX_WEIGHTED_CHARS,
   XArticleValidationError,
 } from './x-article-content-state.util';
 
@@ -348,9 +347,7 @@ describe('x-article-content-state.util', () => {
     });
 
     it('rejects combined markdown entities exceeding the 10,000 weighted character ceiling', () => {
-      const oversizedCode = 'a'.repeat(
-        X_ARTICLE_MARKDOWN_MAX_WEIGHTED_CHARS + 50,
-      );
+      const oversizedCode = 'a'.repeat(10_050);
       expect(() =>
         convertToXArticleDraft({
           content: `<pre><code>${oversizedCode}</code></pre>`,

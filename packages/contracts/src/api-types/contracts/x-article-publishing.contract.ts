@@ -13,7 +13,10 @@ import {
   type ChannelValidationIssue,
   isMissingValue,
 } from './channel-setting-validation.contract';
-import { QUOTED_POST_SETTING_KEY } from './x-quote-post.contract';
+import {
+  QUOTED_POST_SETTING_KEY,
+  X_QUOTED_POST_SETTING,
+} from './x-quote-post.contract';
 
 /** X target setting choosing between a standard post and a native X Article. */
 export const X_POST_FORMAT_SETTING_KEY = 'postFormat';
@@ -40,8 +43,20 @@ export const X_ARTICLE_PREMIUM_REQUIRED_CODE = 'x_article_premium_required';
 export const X_ARTICLE_SCOPE_MISSING_CODE = 'x_article_scope_missing';
 export const X_ARTICLE_INVALID_CONTENT_CODE = 'x_article_invalid_content';
 
-/** Catalog entries added to the X (Twitter) scheduler channel. */
-export const X_ARTICLE_PUBLISHING_SETTINGS: ChannelSettingDefinition[] = [
+/** Full catalog settings list for the X (Twitter) scheduler channel. */
+export const X_TWITTER_CHANNEL_SETTINGS: ChannelSettingDefinition[] = [
+  {
+    defaultValue: 'everyone',
+    key: 'replyPolicy',
+    label: 'Who can reply',
+    options: [
+      { label: 'Everyone', value: 'everyone' },
+      { label: 'Mentioned accounts', value: 'mentioned' },
+      { label: 'Following', value: 'following' },
+    ],
+    type: 'select',
+  },
+  X_QUOTED_POST_SETTING,
   {
     description:
       'Publish as a standard X post (default) or as a native long-form X Article (requires X Premium on the connected account).',
@@ -78,6 +93,25 @@ export function isXArticleTargetSettings(
     platform === CredentialPlatform.TWITTER &&
     settings?.[X_POST_FORMAT_SETTING_KEY] === X_POST_FORMAT_ARTICLE
   );
+}
+
+/** Override caption limits for X Article targets without changing tweet limits. */
+export function resolveCaptionCapabilityForTarget<
+  T extends {
+    caption: { maxLength: number; required?: boolean };
+    platform: string;
+  },
+>(
+  capability: T,
+  settings: Readonly<Record<string, unknown>> | null | undefined,
+): T {
+  if (!isXArticleTargetSettings(capability.platform, settings)) {
+    return capability;
+  }
+  return {
+    ...capability,
+    caption: { maxLength: X_ARTICLE_MAX_LENGTH, required: true },
+  };
 }
 
 /** Provider-level validation for X Article target settings. */
