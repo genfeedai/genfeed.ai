@@ -966,6 +966,57 @@ describe('ModelsService', () => {
       }),
     );
   });
+  it('stores a Replicate schema with enums inlined from its OpenAPI document on approval', async () => {
+    modelDelegate.findFirst.mockResolvedValue(
+      makeModel({
+        category: ModelCategory.VIDEO,
+        provider: ModelProvider.REPLICATE,
+        endpoint: 'alibaba/new-video',
+        pendingProviderContractVersion: 'sha256:refs',
+      }),
+    );
+    providerContractDelegate.findUnique.mockResolvedValue({
+      ...structuredSeedanceContract(),
+      endpoint: 'alibaba/new-video',
+      inputSchema: {
+        properties: {
+          resolution: {
+            allOf: [{ $ref: '#/components/schemas/resolution' }],
+            default: '720p',
+          },
+        },
+        type: 'object',
+      },
+      openapi: {
+        components: {
+          schemas: {
+            resolution: { enum: ['480p', '720p'], type: 'string' },
+          },
+        },
+      },
+      provider: ModelProvider.REPLICATE,
+      schemaFamily: 'replicate-video-v1',
+      version: 'sha256:refs',
+    });
+    modelDelegate.update.mockResolvedValue(makeModel());
+    await service.approveRegistryModel('model-1', {}, 'operator-1');
+    expect(modelDelegate.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          providerInputSchema: {
+            properties: {
+              resolution: {
+                default: '720p',
+                enum: ['480p', '720p'],
+                type: 'string',
+              },
+            },
+            type: 'object',
+          },
+        }),
+      }),
+    );
+  });
   it.each([
     'valid',
     'seeded-flat-row',

@@ -1,10 +1,8 @@
 import { getProviderModelKey } from '@api/collections/models/utils/model-key.util';
 import { initialContractReviewStatus } from '@api/collections/models/utils/model-provider-contract-status.util';
+import { providerModelCapabilities } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import type { Prisma, PrismaClient } from '@genfeedai/prisma';
-import {
-  type ProviderModelImportObservation,
-  providerModelCapabilities,
-} from '@workers/maintenance/provider-model-import';
+import type { ProviderModelImportObservation } from '@workers/maintenance/provider-model-import';
 
 /** Global registry import: never overwrites a reviewed runtime projection. */
 export async function persistProviderModel(

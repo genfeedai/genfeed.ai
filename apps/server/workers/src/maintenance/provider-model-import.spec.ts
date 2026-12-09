@@ -1,3 +1,4 @@
+import { providerModelCapabilities } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants';
 import type { PrismaClient } from '@genfeedai/prisma';
@@ -5,7 +6,6 @@ import type { IReplicateModel } from '@workers/interfaces/model-discovery.interf
 import {
   collectFalImportMetadata,
   collectProviderModel,
-  providerModelCapabilities,
   providerModelImportTargets,
 } from '@workers/maintenance/provider-model-import';
 import { parseProviderModelImportArgs } from '@workers/maintenance/provider-model-import.args';

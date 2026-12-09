@@ -26,6 +26,7 @@ import { toPublicModelCatalogDocument } from '@api/collections/models/utils/publ
 import type { TrainingDocument } from '@api/collections/trainings/schemas/training.schema';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import { inlineOpenapiInputSchema } from '@api/services/integrations/provider-schema/openapi-property.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -41,6 +42,7 @@ import type {
   PublicModelDetail,
 } from '@genfeedai/contracts/interfaces';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -774,7 +776,15 @@ export class ModelsService extends BaseService<
         Object.assign(patch, crunModelCatalogPatch(crunContract));
       patch.providerInputSchema = crunContract
         ? toPrismaJson(crunContract)
-        : (pendingContract.inputSchema as Prisma.InputJsonValue);
+        : // Enums behind `allOf` refs are inlined: the OpenAPI document they
+          // point into stays on the contract, not on the model row.
+          ((isRecord(pendingContract.inputSchema) &&
+          isRecord(pendingContract.openapi)
+            ? inlineOpenapiInputSchema(
+                pendingContract.inputSchema,
+                pendingContract.openapi,
+              )
+            : pendingContract.inputSchema) as Prisma.InputJsonValue);
       patch.providerSchemaFamily = pendingContract.schemaFamily as string;
       patch.providerSyncStatus = 'fresh';
       patch.pricingType = pendingContract.pricingType as string;

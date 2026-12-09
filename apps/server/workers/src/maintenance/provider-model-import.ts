@@ -11,7 +11,6 @@ import {
   type FalCandidateContract,
   prepareFalModelContract,
 } from '@workers/services/fal-model-contract.util';
-import { resolveOpenapiProperty } from '@workers/services/openapi-property.util';
 import {
   prepareReplicateModelContract,
   type ReplicateCandidateContract,
@@ -394,91 +393,4 @@ export async function collectFalImportMetadata(
     }
   }
   return models;
-}
-
-export function providerModelCapabilities(
-  schema: Record<string, unknown>,
-  openapi: Record<string, unknown> = {},
-) {
-  const properties = isRecord(schema.properties) ? schema.properties : {};
-  const property = (name: string) =>
-    resolveOpenapiProperty(
-      isRecord(properties[name]) ? properties[name] : {},
-      openapi,
-    );
-  const aspect = property('aspect_ratio');
-  const duration = property('duration');
-  const count = property('num_images');
-  const required = Array.isArray(schema.required) ? schema.required : [];
-  const referenceKeys = [
-    'image',
-    'image_url',
-    'images',
-    'image_urls',
-    'reference_images',
-    'reference_image_urls',
-    'start_image_url',
-    'first_frame_url',
-    'first_frame_image',
-  ];
-  const referenceArray = referenceKeys
-    .map(property)
-    .find((value) => value.type === 'array');
-  const hasEndFrame = [
-    'end_image_url',
-    'last_frame_image',
-    'last_frame',
-    'end_image',
-    'last_frame_url',
-  ].some((key) => key in properties);
-  const enumDurations = Array.isArray(duration.enum)
-    ? duration.enum
-        .map(Number)
-        .filter((value) => Number.isInteger(value) && value > 0)
-    : [];
-  const durations = enumDurations.length
-    ? enumDurations
-    : typeof duration.minimum === 'number' &&
-        typeof duration.maximum === 'number' &&
-        Number.isInteger(duration.minimum) &&
-        Number.isInteger(duration.maximum) &&
-        duration.minimum > 0 &&
-        duration.maximum - duration.minimum <= 60
-      ? Array.from(
-          { length: duration.maximum - duration.minimum + 1 },
-          (_, index) => Number(duration.minimum) + index,
-        )
-      : [];
-  const defaultDuration = Number(duration.default);
-  return {
-    aspectRatios: Array.isArray(aspect.enum)
-      ? aspect.enum.filter(
-          (value): value is string => typeof value === 'string',
-        )
-      : [],
-    ...(typeof aspect.default === 'string'
-      ? { defaultAspectRatio: aspect.default }
-      : {}),
-    ...(Number.isInteger(defaultDuration) && defaultDuration > 0
-      ? { defaultDuration }
-      : {}),
-    durations,
-    hasAudioToggle: ['generate_audio', 'audio'].some(
-      (key) => property(key).type === 'boolean',
-    ),
-    hasDurationEditing: 'duration' in properties,
-    hasEndFrame,
-    hasInterpolation: hasEndFrame,
-    hasResolutionOptions:
-      'resolution' in properties || 'image_size' in properties,
-    isReferencesMandatory: referenceKeys.some((key) => required.includes(key)),
-    ...(typeof referenceArray?.maxItems === 'number'
-      ? { maxReferences: referenceArray.maxItems }
-      : !referenceArray && referenceKeys.some((key) => key in properties)
-        ? { maxReferences: hasEndFrame ? 2 : 1 }
-        : {}),
-    ...(typeof count.maximum === 'number'
-      ? { maxOutputs: count.maximum, isBatchSupported: count.maximum > 1 }
-      : {}),
-  };
 }
