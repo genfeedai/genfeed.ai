@@ -8,11 +8,16 @@ import {
 import { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
 import type { ClipperResultDocument } from '@api/collections/clipper-results/schemas/clipper-result.schema';
 import { isTerminalClipStatus } from '@api/collections/clipper-shared/clipper-terminal-contract.util';
-import { buildCaptionBurnStyleFromConfig } from '@api/collections/workflows/utils/caption-burn-style.util';
+import {
+  applyBrandVideoCaptionRules,
+  buildCaptionBurnStyleFromConfig,
+} from '@api/collections/workflows/utils/caption-burn-style.util';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { JobState, Status } from '@genfeedai/contracts';
+import { brandVideoRulesV1Schema } from '@genfeedai/contracts/api-types/contracts/brand-video-rules.contract';
 import {
   type ClipperCaptionStyle,
   type ClipRawCutFramingContract,
@@ -23,7 +28,7 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 
 export interface RawCutVideoCompletionEvent {
   error?: string;
@@ -52,6 +57,7 @@ export class RawCutClipCompletionService {
     private readonly filesClientService: FilesClientService,
     private readonly rawCutClipService: RawCutClipService,
     private readonly logger: LoggerService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   async handleCompletion(event: RawCutVideoCompletionEvent): Promise<boolean> {
@@ -663,12 +669,56 @@ export class RawCutClipCompletionService {
     const preset: ClipperCaptionStyle = isClipperCaptionStyle(chosen)
       ? chosen
       : 'default';
+    const baseStyle = buildCaptionBurnStyleFromConfig({
+      style: preset === 'default' ? 'dynamic' : preset,
+    });
+    const style = await this.applyBrandCaptionIdentity(
+      baseStyle,
+      project?.brandId,
+      organizationId,
+    );
     return {
       isEnabled: project?.settings?.addCaptions !== false,
-      style: buildCaptionBurnStyleFromConfig({
-        style: preset === 'default' ? 'dynamic' : preset,
-      }),
+      style,
     };
+  }
+
+  private async applyBrandCaptionIdentity(
+    baseStyle: ICaptionBurnStyle,
+    brandId: string | null | undefined,
+    organizationId: string,
+  ): Promise<ICaptionBurnStyle> {
+    if (!brandId || !this.prisma) {
+      return baseStyle;
+    }
+    const [brand, revision] = await Promise.all([
+      this.prisma.brand?.findFirst?.({
+        select: { fontFamily: true, primaryColor: true },
+        where: { id: brandId, isDeleted: false, organizationId },
+      }),
+      this.prisma.brandOsRevision?.findFirst?.({
+        orderBy: { version: 'desc' },
+        select: { content: true },
+        where: { brandId, organizationId, status: 'APPROVED' },
+      }),
+    ]);
+    const content = revision?.content as
+      | { generationRules?: { video?: unknown }; video?: unknown }
+      | null
+      | undefined;
+    const rawVideo = content?.video ?? content?.generationRules?.video;
+    const parsedVideo = rawVideo
+      ? brandVideoRulesV1Schema.safeParse(rawVideo)
+      : null;
+    return applyBrandVideoCaptionRules(
+      baseStyle,
+      parsedVideo?.success ? parsedVideo.data : undefined,
+      {
+        fontFamily: brand?.fontFamily,
+        primaryColor: brand?.primaryColor,
+      },
+      'vertical_9x16',
+    );
   }
 
   private async reconcileProject(

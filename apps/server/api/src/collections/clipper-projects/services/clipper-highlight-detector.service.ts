@@ -63,9 +63,52 @@ export interface TranscriptSegment {
   text: string;
 }
 
+export interface ClipperHighlightBrandContext {
+  audience?: string;
+  brandName?: string;
+  doNotSoundLike?: string[];
+  shotRules?: string[];
+  tone?: string;
+  topics?: string[];
+}
+
 export interface ClipperHighlightDetectionOptions {
+  brandContext?: ClipperHighlightBrandContext;
   fallback?: 'deterministic';
   model?: string;
+}
+
+function buildBrandContextPromptBlock(
+  brandContext: ClipperHighlightBrandContext | undefined,
+): string {
+  if (!brandContext) {
+    return '';
+  }
+  const lines: string[] = [];
+  if (brandContext.brandName) {
+    lines.push(`Channel / Brand: ${brandContext.brandName}`);
+  }
+  if (brandContext.audience) {
+    lines.push(`Target audience: ${brandContext.audience}`);
+  }
+  if (brandContext.tone) {
+    lines.push(`Voice & tone: ${brandContext.tone}`);
+  }
+  if (brandContext.topics && brandContext.topics.length > 0) {
+    lines.push(`Priority topics: ${brandContext.topics.join(', ')}`);
+  }
+  if (brandContext.doNotSoundLike && brandContext.doNotSoundLike.length > 0) {
+    lines.push(
+      `Avoid angles / styles: ${brandContext.doNotSoundLike.join('; ')}`,
+    );
+  }
+  if (brandContext.shotRules && brandContext.shotRules.length > 0) {
+    lines.push(`Editorial shot rules: ${brandContext.shotRules.join('; ')}`);
+  }
+  if (lines.length === 0) {
+    return '';
+  }
+  return `\nChannel editorial criteria (every clip must fit this channel and pass the first-line test—never open on a dangling "and/but/because/so" without context):\n${lines.map((line) => `- ${line}`).join('\n')}\n`;
 }
 
 @Traced()
@@ -102,7 +145,8 @@ export class ClipperHighlightDetector {
       })
       .join('\n');
 
-    const userPrompt = `Analyze this transcript and find the ${maxClips} best clips between 15-90 seconds long.
+    const brandBlock = buildBrandContextPromptBlock(options.brandContext);
+    const userPrompt = `Analyze this transcript and find the ${maxClips} best clips between 15-90 seconds long.${brandBlock}
 
 Transcript with timestamps:
 ${formattedTranscript}

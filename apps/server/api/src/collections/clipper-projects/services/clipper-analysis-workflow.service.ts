@@ -24,7 +24,10 @@ import {
   CLIPPER_ANALYSIS_ACTION_IDS,
   CLIPPER_ANALYSIS_WORKFLOW_ID,
 } from '@api/collections/clipper-projects/services/clipper-analysis-workflow-definition';
-import { ClipperHighlightDetector } from '@api/collections/clipper-projects/services/clipper-highlight-detector.service';
+import {
+  type ClipperHighlightBrandContext,
+  ClipperHighlightDetector,
+} from '@api/collections/clipper-projects/services/clipper-highlight-detector.service';
 import { toClipFailureMessage } from '@api/collections/clipper-projects/services/clipper-source-contract.util';
 import { buildSpokenScript } from '@api/collections/clipper-projects/services/clipper-spoken-script.util';
 import { settleClipperWorkflowFailure } from '@api/collections/clipper-projects/services/clipper-workflow-terminal-failure.util';
@@ -40,6 +43,8 @@ import {
 } from '@api/services/files-microservice/client/files-request-retry.util';
 import { PublicClipperToolStoreService } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
 import { WhisperService } from '@api/services/whisper/whisper.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { brandVideoRulesV1Schema } from '@genfeedai/contracts/api-types/contracts/brand-video-rules.contract';
 import {
   CLIPPER_AUDIO_EXTRACTION_JOB_TIMEOUT_MS,
   CLIPPER_REFERENCE_FRAME_JOB_TIMEOUT_MS,
@@ -61,7 +66,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 
 function readFileJobStatus(value: unknown): Record<string, unknown> {
   const response = readRecord(value);
@@ -169,6 +174,7 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
     private readonly publicClipperToolStore: PublicClipperToolStoreService,
     private readonly workflowRunner: SystemWorkflowRunnerService,
     private readonly filesClientService: FilesClientService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   onModuleInit(): void {
@@ -329,11 +335,16 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
   ): Promise<HighlightedClipperAnalysis> {
     const transcribed = this.readTranscribed(request.input.transcribed);
     assertClipperWorkflowActor(request, transcribed.data);
+    const brandContext = await this.resolveHighlightBrandContext(
+      transcribed.data.projectId,
+      transcribed.data.orgId,
+    );
     const rawHighlights = await this.highlightDetector.detectHighlights(
       transcribed.transcription.text,
       transcribed.transcription.segments,
       transcribed.data.maxClips,
       {
+        ...(brandContext ? { brandContext } : {}),
         fallback: transcribed.data.highlightFallback,
         model: transcribed.data.highlightModel,
       },
@@ -356,6 +367,72 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
         };
       });
     return { ...transcribed, highlights };
+  }
+
+  private async resolveHighlightBrandContext(
+    projectId: string,
+    organizationId: string,
+  ): Promise<ClipperHighlightBrandContext | undefined> {
+    if (!this.prisma) {
+      return undefined;
+    }
+    const project = await this.clipperProjectsService.findOne({
+      id: projectId,
+      organizationId,
+    });
+    const brandId = project?.brandId;
+    if (!brandId) {
+      return undefined;
+    }
+    const [brand, revision] = await Promise.all([
+      this.prisma.brand?.findFirst?.({
+        select: { agentConfig: true, label: true },
+        where: { id: brandId, isDeleted: false, organizationId },
+      }),
+      this.prisma.brandOsRevision?.findFirst?.({
+        orderBy: { version: 'desc' },
+        select: { content: true },
+        where: { brandId, organizationId, status: 'APPROVED' },
+      }),
+    ]);
+    if (!brand) {
+      return undefined;
+    }
+    const agentConfig = readRecord(brand.agentConfig);
+    const voice = readRecord(agentConfig.voice);
+    const content = revision?.content as
+      | { generationRules?: { video?: unknown }; video?: unknown }
+      | null
+      | undefined;
+    const rawVideo = content?.video ?? content?.generationRules?.video;
+    const parsedVideo = rawVideo
+      ? brandVideoRulesV1Schema.safeParse(rawVideo)
+      : null;
+    const shotRules = parsedVideo?.success
+      ? parsedVideo.data.shotRules.map((rule) => rule.text)
+      : [];
+    const doNotSoundLike = Array.isArray(voice.doNotSoundLike)
+      ? voice.doNotSoundLike.filter(
+          (entry): entry is string => typeof entry === 'string',
+        )
+      : [];
+    const topics = Array.isArray(voice.messagingPillars)
+      ? voice.messagingPillars.filter(
+          (entry): entry is string => typeof entry === 'string',
+        )
+      : [];
+    return {
+      ...(typeof voice.audience === 'string' && voice.audience.trim()
+        ? { audience: voice.audience.trim() }
+        : {}),
+      ...(brand.label ? { brandName: brand.label } : {}),
+      ...(doNotSoundLike.length > 0 ? { doNotSoundLike } : {}),
+      ...(shotRules.length > 0 ? { shotRules } : {}),
+      ...(typeof voice.tone === 'string' && voice.tone.trim()
+        ? { tone: voice.tone.trim() }
+        : {}),
+      ...(topics.length > 0 ? { topics } : {}),
+    };
   }
 
   private async extractReferenceFramesAction(
