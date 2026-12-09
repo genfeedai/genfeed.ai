@@ -13,7 +13,7 @@ import { listCallerBrands } from '@mcp/services/mcp-caller-brands.util';
 import { resolveOnboardBrandCall } from '@mcp/tools/onboarding.tool';
 
 type McpBrandGate =
-  | { args: Record<string, unknown> | undefined; result?: undefined }
+  | { args: Record<string, unknown>; result?: undefined }
   | {
       args?: undefined;
       result: ReturnType<typeof brandRequiredToolResult>;
@@ -28,7 +28,7 @@ type McpBrandGate =
 export async function resolveMcpBrandGate(
   client: Pick<ClientService, 'executeAgentTool'>,
   name: string,
-  args: Record<string, unknown> | undefined,
+  args: Record<string, unknown>,
 ): Promise<McpBrandGate> {
   if (isMcpBrandRequiredTool(name) && !readMcpBrandId(args)) {
     return { result: brandRequiredToolResult(await listCallerBrands(client)) };
