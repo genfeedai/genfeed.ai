@@ -346,8 +346,9 @@ describe('cards the app already builds, shown over MCP', () => {
     it('offers the shot plan only for a video with more than one scene', () => {
       const plan = buildCardView('propose_brief', {}, [brief])?.cards[0]
         ?.actions?.[2];
-      expect(plan?.prompt).toContain('generate_media(action=plan_video)');
-      expect(plan?.prompt).toContain('brief_ab12');
+      const prompt = plan?.kind === 'follow_up' ? plan.prompt : '';
+      expect(prompt).toContain('generate_media(action=plan_video)');
+      expect(prompt).toContain('brief_ab12');
 
       const oneScene = {
         ...brief,
