@@ -325,4 +325,67 @@ describe('AccountAnalyticsService', () => {
       }),
     );
   });
+
+  it('preserves lifetime end-of-period values separately from period deltas and excludes deleted analytics rows', async () => {
+    prisma.credential.findMany.mockResolvedValue([credential(1)]);
+    const queries: string[] = [];
+    let snapshotCall = 0;
+    prisma.$queryRaw.mockImplementation(async (query: unknown) => {
+      const text = sqlText(query);
+      queries.push(text);
+      if (text.includes('COUNT(DISTINCT')) {
+        return [
+          {
+            comments: 5,
+            credentialId: 'cred-1',
+            likes: 50,
+            posts: 4,
+            prevComments: 2,
+            prevLikes: 20,
+            prevSaves: 0,
+            prevShares: 0,
+            prevViews: 1000,
+            saves: 0,
+            shares: 0,
+            views: 1500,
+          },
+        ];
+      }
+      snapshotCall += 1;
+      if (snapshotCall === 1) {
+        return [
+          {
+            credentialId: 'cred-1',
+            date: new Date('2026-08-01T00:00:00.000Z'),
+            followers: 400,
+            subscribers: null,
+          },
+        ];
+      }
+      return [
+        {
+          credentialId: 'cred-1',
+          date: new Date('2026-08-31T00:00:00.000Z'),
+          followers: 475,
+          subscribers: null,
+        },
+      ];
+    });
+
+    const result = await service.listAccounts('org-1', {});
+    const account = result.accounts[0];
+    const views = account?.metrics.find(
+      (item) => item.metric === AnalyticsMetric.VIEWS,
+    );
+    const followers = account?.metrics.find(
+      (item) => item.metric === AnalyticsMetric.FOLLOWERS,
+    );
+
+    expect(views).toMatchObject({ change: 500, lifetime: 1500 });
+    expect(followers).toMatchObject({ change: 75, lifetime: 475 });
+    expect(queries[0]).toContain('pa."isDeleted" = false');
+    expect(queries[0]).toContain(
+      'CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END',
+    );
+  });
 });

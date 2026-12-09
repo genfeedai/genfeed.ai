@@ -9,6 +9,10 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import {
+  analyticsEntityCurrentSql,
+  analyticsEntityPreviousEngagementSql,
+} from '@api/endpoints/analytics/analytics-period-sql';
+import {
   LeaderboardOrder,
   LeaderboardSort,
 } from '@api/endpoints/analytics/dto/leaderboard-query.dto';
@@ -141,22 +145,15 @@ export class EntityLeaderboardService {
 
     const column = this.entityColumn(entityField);
 
-    const results = await this.prisma.$queryRaw<AnalyticsAggRow[]>`
-      SELECT
-        ${column} AS entity_id,
-        AVG("engagementRate") AS avg_engagement_rate,
-        SUM("totalViews") AS total_views,
-        SUM("totalLikes") AS total_likes,
-        SUM("totalComments") AS total_comments,
-        SUM("totalShares") AS total_shares,
-        SUM("totalSaves") AS total_saves
-        ${includePlatforms ? Prisma.sql`, ARRAY_AGG(DISTINCT "platform"::text) AS platforms` : Prisma.empty}
-      FROM "post_analytics"
-      WHERE ${column} = ANY(${entityIds}::text[])
-        AND "date" >= ${startDate}
-        AND "date" <= ${endDate}
-      GROUP BY ${column}
-    `;
+    const results = await this.prisma.$queryRaw<AnalyticsAggRow[]>(
+      analyticsEntityCurrentSql({
+        column,
+        endDate,
+        entityIds,
+        includePlatforms,
+        startDate,
+      }),
+    );
 
     const analyticsMap = new Map<string, IEntityAnalyticsStats>();
     for (const row of results) {
@@ -195,16 +192,14 @@ export class EntityLeaderboardService {
 
     const column = this.entityColumn(entityField);
 
-    const results = await this.prisma.$queryRaw<EngagementAggRow[]>`
-      SELECT
-        ${column} AS entity_id,
-        SUM("totalLikes" + "totalComments" + "totalShares" + "totalSaves") AS total_engagement
-      FROM "post_analytics"
-      WHERE ${column} = ANY(${entityIds}::text[])
-        AND "date" >= ${startDate}
-        AND "date" <= ${endDate}
-      GROUP BY ${column}
-    `;
+    const results = await this.prisma.$queryRaw<EngagementAggRow[]>(
+      analyticsEntityPreviousEngagementSql({
+        column,
+        endDate,
+        entityIds,
+        startDate,
+      }),
+    );
 
     const engagementMap = new Map<string, number>();
     for (const row of results) {
@@ -293,7 +288,8 @@ export class EntityLeaderboardService {
     }
 
     return Prisma.sql`"post_analytics"
-        WHERE "date" >= ${range.startDate}
+        WHERE "isDeleted" = false
+          AND "date" >= ${range.startDate}
           AND "date" <= ${range.endDate}
           ${organizationFilter}`;
   }

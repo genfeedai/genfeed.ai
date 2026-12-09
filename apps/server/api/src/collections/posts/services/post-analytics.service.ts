@@ -347,13 +347,16 @@ export class PostAnalyticsService extends BaseService<
       totalViewsIncrement: metrics.totalViews - (yDoc?.totalViews || 0),
     };
 
-    // Calculate engagement rate
+    // Calculate engagement rate against views, falling back to impressions when
+    // video views are unavailable (e.g. text/image X posts).
+    const exposureDenominator =
+      metrics.totalViews > 0 ? metrics.totalViews : (metrics.impressions ?? 0);
     const engagementRate =
-      metrics.totalViews > 0
+      exposureDenominator > 0
         ? ((metrics.totalLikes +
             metrics.totalComments +
             (metrics.totalShares || 0)) /
-            metrics.totalViews) *
+            exposureDenominator) *
           100
         : 0;
 

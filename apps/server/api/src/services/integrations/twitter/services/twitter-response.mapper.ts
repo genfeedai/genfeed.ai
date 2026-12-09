@@ -119,6 +119,8 @@ interface TwitterAnalyticsTweet {
 
 export interface TwitterAnalyticsResponse {
   data?: TwitterAnalyticsTweet[];
+  /** Authenticated account follower count from `users/me`, when available. */
+  followersCount?: number;
   includes?: {
     media?: TwitterMediaItem[];
   };
@@ -133,6 +135,7 @@ export interface TwitterAnalyticsResult {
   breakoutExposures?: Partial<
     Record<BreakoutExposureMetric, BreakoutExposureEvidence>
   >;
+  followersCount?: number;
   learningMetrics?: LearningMetrics;
   bookmarks?: number;
   comments: number;
@@ -212,6 +215,7 @@ export class TwitterResponseMapper {
       result.data?.[0],
       result.includes?.media ?? [],
       result.pinnedTweetId,
+      result.followersCount,
     );
   }
 
@@ -238,7 +242,12 @@ export class TwitterResponseMapper {
 
       analyticsByTweet.set(
         tweet.id,
-        this.mapTweetAnalytics(tweet, media, result.pinnedTweetId),
+        this.mapTweetAnalytics(
+          tweet,
+          media,
+          result.pinnedTweetId,
+          result.followersCount,
+        ),
       );
     }
 
@@ -257,6 +266,7 @@ export class TwitterResponseMapper {
     tweet: TwitterAnalyticsTweet | undefined,
     media: TwitterMediaItem[],
     pinnedTweetId?: string | null,
+    followersCount?: number,
   ): TwitterAnalyticsResult {
     const metrics = tweet?.public_metrics ?? {};
     const nonPublicMetrics = tweet?.non_public_metrics ?? {};
@@ -307,6 +317,7 @@ export class TwitterResponseMapper {
       comments: metrics.reply_count || 0,
       engagementRate:
         engagementRate > 0 ? Number(engagementRate.toFixed(2)) : undefined,
+      ...(followersCount === undefined ? {} : { followersCount }),
       impressions,
       likes: metrics.like_count || 0,
       mediaType,

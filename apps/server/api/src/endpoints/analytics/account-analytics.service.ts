@@ -470,28 +470,32 @@ export class AccountAnalyticsService {
     startSnapshot: SnapshotRow | undefined,
     endSnapshot: SnapshotRow | undefined,
   ): IAccountMetricValue[] {
+    const viewsEnd = toFiniteNumber(period?.views);
+    const likesEnd = toFiniteNumber(period?.likes);
+    const followersEnd = toFiniteNumber(endSnapshot?.followers);
+    const subscribersEnd = toFiniteNumber(endSnapshot?.subscribers);
     const views = periodMetricGain({
-      endValue: toFiniteNumber(period?.views),
+      endValue: viewsEnd,
       startValue: toFiniteNumber(period?.prevViews),
     });
     const likes = periodMetricGain({
-      endValue: toFiniteNumber(period?.likes),
+      endValue: likesEnd,
       startValue: toFiniteNumber(period?.prevLikes),
     });
     const followers = periodMetricGain({
-      endValue: toFiniteNumber(endSnapshot?.followers),
+      endValue: followersEnd,
       startValue: toFiniteNumber(startSnapshot?.followers),
     });
     const subscribers = periodMetricGain({
-      endValue: toFiniteNumber(endSnapshot?.subscribers),
+      endValue: subscribersEnd,
       startValue: toFiniteNumber(startSnapshot?.subscribers),
     });
 
     return [
-      this.toMetric(AnalyticsMetric.VIEWS, views),
-      this.toMetric(AnalyticsMetric.LIKES, likes),
-      this.toMetric(AnalyticsMetric.FOLLOWERS, followers),
-      this.toMetric(AnalyticsMetric.SUBSCRIBERS, subscribers),
+      this.toMetric(AnalyticsMetric.VIEWS, views, viewsEnd),
+      this.toMetric(AnalyticsMetric.LIKES, likes, likesEnd),
+      this.toMetric(AnalyticsMetric.FOLLOWERS, followers, followersEnd),
+      this.toMetric(AnalyticsMetric.SUBSCRIBERS, subscribers, subscribersEnd),
       {
         availability: AnalyticsMetricAvailability.OBSERVED,
         change: toFiniteNumber(period?.posts) ?? 0,
@@ -504,13 +508,14 @@ export class AccountAnalyticsService {
   private toMetric(
     metric: AnalyticsMetric,
     result: ReturnType<typeof periodMetricGain>,
+    lifetimeValue: number | null = result.value,
   ): IAccountMetricValue {
     return {
       availability: result.availability,
       change: result.value,
       lifetime:
         result.availability === AnalyticsMetricAvailability.OBSERVED
-          ? result.value
+          ? lifetimeValue
           : null,
       metric,
     };
@@ -532,14 +537,15 @@ export class AccountAnalyticsService {
           p."credentialId" AS "credentialId",
           pa."postId",
           pa."platform",
-          pa."totalViews" AS views,
+          CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS views,
           pa."totalLikes" AS likes,
           pa."totalComments" AS comments,
           pa."totalShares" AS shares,
           pa."totalSaves" AS saves
         FROM "post_analytics" pa
         INNER JOIN "posts" p ON p.id = pa."postId"
-        WHERE pa."organizationId" = ${organizationId}
+        WHERE pa."isDeleted" = false
+          AND pa."organizationId" = ${organizationId}
           AND p."isDeleted" = false
           AND p."credentialId" IN (${Prisma.join(credentialIds)})
           AND pa."date" <= ${endDate}
@@ -550,14 +556,15 @@ export class AccountAnalyticsService {
           p."credentialId" AS "credentialId",
           pa."postId",
           pa."platform",
-          pa."totalViews" AS views,
+          CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS views,
           pa."totalLikes" AS likes,
           pa."totalComments" AS comments,
           pa."totalShares" AS shares,
           pa."totalSaves" AS saves
         FROM "post_analytics" pa
         INNER JOIN "posts" p ON p.id = pa."postId"
-        WHERE pa."organizationId" = ${organizationId}
+        WHERE pa."isDeleted" = false
+          AND pa."organizationId" = ${organizationId}
           AND p."isDeleted" = false
           AND p."credentialId" IN (${Prisma.join(credentialIds)})
           AND pa."date" < ${startDate}

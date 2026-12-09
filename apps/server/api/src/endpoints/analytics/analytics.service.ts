@@ -1,4 +1,7 @@
 import {
+  analyticsPeriodEngagementSql,
+  analyticsPeriodGrowthSeriesSql,
+  analyticsPeriodPlatformComparisonSql,
   analyticsPeriodSeriesSql,
   analyticsPeriodTotalsSql,
 } from '@api/endpoints/analytics/analytics-period-sql';
@@ -112,7 +115,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       case AnalyticsMetric.LIKES:
         return Prisma.raw('pa."totalLikes" DESC');
       default:
-        return Prisma.raw('pa."totalViews" DESC');
+        return Prisma.raw('pa.effective_views DESC');
     }
   }
 
@@ -289,26 +292,53 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     const brandFilter = this.postAnalyticsOptionalTextFilter(
       'brandId',
       brandId,
+      'pa',
     );
     const orgFilter = this.postAnalyticsOptionalTextFilter(
       'organizationId',
       organizationId,
+      'pa',
     );
 
-    // Group by platform and hour, pick the best hour per platform
+    // Group by platform and publish hour (post_analytics.date is midnight UTC),
+    // deduplicated to each post's latest in-window snapshot.
     const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
-      WITH hour_stats AS (
-        SELECT
-          "platform"::text AS platform,
-          EXTRACT(HOUR FROM "date") AS hour,
-          AVG("engagementRate") AS avg_engagement_rate,
-          COUNT(*) AS post_count
-        FROM "post_analytics"
-        WHERE "isDeleted" = false
-          AND "date" >= ${startDate} AND "date" <= ${endDate}
+      WITH latest_per_post AS (
+        SELECT DISTINCT ON (pa."postId", pa."platform")
+          pa."postId",
+          pa."platform"::text AS platform,
+          pa."date",
+          pa."engagementRate",
+          pa."totalLikes",
+          pa."totalComments",
+          pa."totalShares",
+          CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS effective_views,
+          p."publishedAt"
+        FROM "post_analytics" pa
+        LEFT JOIN "posts" p ON p.id = pa."postId"
+          AND p."organizationId" = pa."organizationId"
+          AND p."isDeleted" = false
+        WHERE pa."isDeleted" = false
+          AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
           ${brandFilter}
           ${orgFilter}
-        GROUP BY "platform", EXTRACT(HOUR FROM "date")
+        ORDER BY pa."postId", pa."platform", pa."date" DESC
+      ),
+      hour_stats AS (
+        SELECT
+          platform,
+          EXTRACT(HOUR FROM COALESCE("publishedAt", "date")) AS hour,
+          AVG(
+            CASE
+              WHEN "engagementRate" > 0 THEN "engagementRate"
+              WHEN effective_views > 0
+                THEN (("totalLikes" + "totalComments" + "totalShares")::float / effective_views) * 100
+              ELSE 0
+            END
+          ) AS avg_engagement_rate,
+          COUNT(*) AS post_count
+        FROM latest_per_post
+        GROUP BY platform, EXTRACT(HOUR FROM COALESCE("publishedAt", "date"))
       ),
       ranked AS (
         SELECT
@@ -410,17 +440,45 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       ? Prisma.sql`INNER JOIN "brands" b ON b.id = pa."brandId" AND b."organizationId" = pa."organizationId" AND b."isDeleted" = false`
       : Prisma.sql`LEFT JOIN "brands" b ON b.id = pa."brandId" AND b."organizationId" = pa."organizationId" AND b."isDeleted" = false`;
     const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
-      WITH collected AS (SELECT
+      WITH latest_snapshots AS (
+        SELECT DISTINCT ON (pa."postId", pa."platform")
+          pa.id,
+          pa."postId",
+          pa."organizationId",
+          pa."brandId",
+          pa."platform",
+          pa."date",
+          CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS effective_views,
+          pa."totalLikes",
+          pa."totalComments",
+          pa."totalSaves",
+          pa."totalShares",
+          pa."engagementRate"
+        FROM "post_analytics" pa
+        WHERE pa."isDeleted" = false
+          AND pa."date" >= ${startDate}
+          AND pa."date" <= ${endDate}
+          ${brandFilter}
+          ${platformFilter}
+          ${orgFilter}
+        ORDER BY pa."postId", pa."platform", pa."date" DESC
+      ),
+      collected AS (SELECT
         pa.id,
         pa."postId" AS post_id,
         pa."platform"::text AS platform,
         pa."date",
-        pa."totalViews" AS total_views,
+        pa.effective_views AS total_views,
         pa."totalLikes" AS total_likes,
         pa."totalComments" AS total_comments,
         pa."totalSaves" AS total_saves,
         pa."totalShares" AS total_shares,
-        pa."engagementRate" AS engagement_rate,
+        CASE
+          WHEN pa."engagementRate" > 0 THEN pa."engagementRate"
+          WHEN pa.effective_views > 0
+            THEN ((pa."totalLikes" + pa."totalComments" + pa."totalShares")::float / pa.effective_views) * 100
+          ELSE 0
+        END AS engagement_rate,
         (pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") AS total_engagement,
         p.label AS label,
         p.description AS description,
@@ -431,18 +489,13 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         NULL AS brand_logo,
         i.id AS ingredient_id,
         i.category::text AS ingredient_category
-      FROM "post_analytics" pa
+      FROM latest_snapshots pa
       ${postJoin}
       ${brandJoin}
       LEFT JOIN "ingredients" i ON i.id = p."entityIngredientId"
         AND i."organizationId" = pa."organizationId"
         AND i."isDeleted" = false
-      WHERE pa."isDeleted" = false
-        AND pa."date" >= ${startDate}
-        AND pa."date" <= ${endDate}
-        ${brandFilter}
-        ${platformFilter}
-        ${orgFilter}
+      WHERE true
         ${source ? Prisma.sql`AND p.source = ${source}` : Prisma.empty}
       ORDER BY ${sortExpr}
       LIMIT ${safeLimit})
@@ -502,26 +555,15 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       organizationId,
     );
 
-    // One row per post per day: count posts, not snapshot rows.
-    const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
-      SELECT
-        "platform"::text AS platform,
-        AVG("engagementRate") AS avg_engagement_rate,
-        SUM("totalComments") AS total_comments,
-        SUM("totalLikes") AS total_likes,
-        COUNT(DISTINCT "postId") AS total_posts,
-        SUM("totalSaves") AS total_saves,
-        SUM("totalShares") AS total_shares,
-        SUM("totalViews") AS total_views,
-        SUM("totalLikes" + "totalComments" + "totalShares" + "totalSaves") AS total_engagement
-      FROM "post_analytics"
-      WHERE "isDeleted" = false
-        AND "date" >= ${startDate} AND "date" <= ${endDate}
-        ${brandFilter}
-        ${orgFilter}
-      GROUP BY "platform"
-      ORDER BY SUM("totalViews") DESC
-    `;
+    // One cumulative snapshot per post per day: compute period gains, not raw snapshot sums.
+    const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>(
+      analyticsPeriodPlatformComparisonSql({
+        brandFilter,
+        endDate,
+        orgFilter,
+        startDate,
+      }),
+    );
 
     return analyticsResponseProjection.buildPlatformComparison(results);
   }
@@ -580,26 +622,14 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     brandFilter: PrismaSql,
     orgFilter: PrismaSql,
   ): Promise<RawAnalyticsRow[]> {
-    const currentResults = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
-      SELECT
-        TO_CHAR("date", 'YYYY-MM-DD') AS day,
-        SUM("totalComments") AS comments,
-        SUM("totalLikes") AS likes,
-        COUNT(*) AS posts,
-        SUM("totalSaves") AS saves,
-        SUM("totalShares") AS shares,
-        SUM("totalViews") AS views,
-        SUM("totalLikes" + "totalComments" + "totalShares" + "totalSaves") AS engagement
-      FROM "post_analytics"
-      WHERE "isDeleted" = false
-        AND "date" >= ${startDate} AND "date" <= ${endDate}
-        ${brandFilter}
-        ${orgFilter}
-      GROUP BY TO_CHAR("date", 'YYYY-MM-DD')
-      ORDER BY day ASC
-    `;
-
-    return currentResults;
+    return this.prisma.$queryRaw<RawAnalyticsRow[]>(
+      analyticsPeriodGrowthSeriesSql({
+        brandFilter,
+        endDate,
+        orgFilter,
+        startDate,
+      }),
+    );
   }
 
   private async fetchGrowthPrevious(
@@ -608,20 +638,14 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     brandFilter: PrismaSql,
     orgFilter: PrismaSql,
   ): Promise<RawAnalyticsRow> {
-    const previousResults = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
-      SELECT
-        SUM("totalComments") AS total_comments,
-        SUM("totalLikes") AS total_likes,
-        COUNT(*) AS total_posts,
-        SUM("totalSaves") AS total_saves,
-        SUM("totalShares") AS total_shares,
-        SUM("totalViews") AS total_views
-      FROM "post_analytics"
-      WHERE "isDeleted" = false
-        AND "date" >= ${previousStartDate} AND "date" <= ${previousEndDate}
-        ${brandFilter}
-        ${orgFilter}
-    `;
+    const previousResults = await this.prisma.$queryRaw<RawAnalyticsRow[]>(
+      analyticsPeriodTotalsSql({
+        brandFilter,
+        endDate: previousEndDate,
+        orgFilter,
+        startDate: previousStartDate,
+      }),
+    );
 
     return (
       previousResults[0] || {
@@ -661,19 +685,15 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       organizationId,
     );
 
-    const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
-      SELECT
-        SUM("totalComments") AS total_comments,
-        SUM("totalLikes") AS total_likes,
-        SUM("totalSaves") AS total_saves,
-        SUM("totalShares") AS total_shares
-      FROM "post_analytics"
-      WHERE "isDeleted" = false
-        AND "date" >= ${startDate} AND "date" <= ${endDate}
-        ${brandFilter}
-        ${platformFilter}
-        ${orgFilter}
-    `;
+    const results = await this.prisma.$queryRaw<RawAnalyticsRow[]>(
+      analyticsPeriodEngagementSql({
+        brandFilter,
+        endDate,
+        orgFilter,
+        platformFilter,
+        startDate,
+      }),
+    );
 
     return analyticsResponseProjection.buildEngagementBreakdown(results[0]);
   }
@@ -773,23 +793,33 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     orgFilter: PrismaSql,
     postSetFilter: PrismaSql,
   ): Promise<RawAnalyticsRow[]> {
-    // Get top performing posts with description data
+    // Deduplicate to each post and platform's latest snapshot in the window so
+    // daily cumulative rows are never summed across days.
     const videos = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
+      WITH latest_per_post AS (
+        SELECT DISTINCT ON (pa."postId", pa."platform")
+          pa."postId",
+          pa."platform",
+          CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS effective_views,
+          (pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") AS engagement
+        FROM "post_analytics" pa
+        WHERE pa."isDeleted" = false
+          AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
+          ${brandFilter}
+          ${orgFilter}
+          ${postSetFilter}
+        ORDER BY pa."postId", pa."platform", pa."date" DESC
+      )
       SELECT
-        pa."postId" AS id,
-        ARRAY_AGG(DISTINCT pa."platform"::text) AS platforms,
-        SUM(pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") AS total_engagement,
-        SUM(pa."totalViews") AS total_views,
+        lp."postId" AS id,
+        ARRAY_AGG(DISTINCT lp."platform"::text) AS platforms,
+        SUM(lp.engagement) AS total_engagement,
+        SUM(lp.effective_views) AS total_views,
         p.description AS description,
         p.label AS title
-      FROM "post_analytics" pa
-      LEFT JOIN "posts" p ON p.id = pa."postId"
-      WHERE pa."isDeleted" = false
-        AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
-        ${brandFilter}
-        ${orgFilter}
-        ${postSetFilter}
-      GROUP BY pa."postId", p.description, p.label
+      FROM latest_per_post lp
+      LEFT JOIN "posts" p ON p.id = lp."postId"
+      GROUP BY lp."postId", p.description, p.label
       ORDER BY total_engagement DESC
       LIMIT 50
     `;
@@ -805,20 +835,28 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     postSetFilter: PrismaSql,
   ): Promise<RawAnalyticsRow[]> {
     // One row per platform (no LIMIT: the hooks page shows every platform).
-    // `post_analytics` holds one row per post, platform and day, so count
-    // distinct posts, not rows.
+    // Deduplicate to each post's latest in-window snapshot before summing.
     const topPlatformsRaw = await this.prisma.$queryRaw<RawAnalyticsRow[]>`
+      WITH latest_per_post AS (
+        SELECT DISTINCT ON (pa."postId", pa."platform")
+          pa."postId",
+          pa."platform",
+          CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS effective_views,
+          (pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") AS engagement
+        FROM "post_analytics" pa
+        WHERE pa."isDeleted" = false
+          AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
+          ${brandFilter}
+          ${orgFilter}
+          ${postSetFilter}
+        ORDER BY pa."postId", pa."platform", pa."date" DESC
+      )
       SELECT
         pa."platform"::text AS platform,
         COUNT(DISTINCT pa."postId") AS post_count,
-        SUM(pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") AS total_engagement,
-        SUM(pa."totalViews") AS total_views
-      FROM "post_analytics" pa
-      WHERE pa."isDeleted" = false
-        AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
-        ${brandFilter}
-        ${orgFilter}
-        ${postSetFilter}
+        SUM(pa.engagement) AS total_engagement,
+        SUM(pa.effective_views) AS total_views
+      FROM latest_per_post pa
       GROUP BY pa."platform"
       ORDER BY total_engagement DESC
     `;
