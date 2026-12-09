@@ -1,4 +1,8 @@
 import {
+  getActionOriginContext,
+  runWithActionOrigin,
+} from '@api/action-origin/action-origin.context';
+import {
   OWNED_INBOX_POST_ORDER_BY,
   publicYoutubeInboxPostFilter,
 } from '@api/collections/posts/services/post-publication-capture.filters';
@@ -16,10 +20,15 @@ import { SocialInboxQueryService } from '@api/collections/social-inbox/services/
 import { SocialInboxReadStateService } from '@api/collections/social-inbox/services/social-inbox-read-state.service';
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import { SocialInboxThreadsIngestionService } from '@api/collections/social-inbox/services/social-inbox-threads-ingestion.service';
+import { YoutubeMemberApprovalRequiredException } from '@api/publish-approvals/youtube-member-approval';
 import { X_RATE_LIMIT_ERROR } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
-import { Platform, SocialConversationType } from '@genfeedai/contracts';
+import {
+  ActionOrigin,
+  Platform,
+  SocialConversationType,
+} from '@genfeedai/contracts';
 import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
@@ -256,6 +265,32 @@ function resolveCounterUpdate(current: number, nextValue: unknown): number {
     return current;
   }
   return typeof nextValue === 'number' ? nextValue : current;
+}
+
+/**
+ * A YouTube reply goes out only for a member who asked in the app, so these
+ * tests act as one unless a test sets another origin (YouTube API policy III.I.15).
+ */
+class MemberSocialInboxService extends SocialInboxService {
+  private static asMember<T>(work: () => T): T {
+    const current = getActionOriginContext();
+    return runWithActionOrigin(
+      current.origin === ActionOrigin.UNKNOWN
+        ? { origin: ActionOrigin.UI }
+        : current,
+      work,
+    );
+  }
+
+  override postReply(...args: Parameters<SocialInboxService['postReply']>) {
+    return MemberSocialInboxService.asMember(() => super.postReply(...args));
+  }
+
+  override approveDraft(
+    ...args: Parameters<SocialInboxService['approveDraft']>
+  ) {
+    return MemberSocialInboxService.asMember(() => super.approveDraft(...args));
+  }
 }
 
 function createContext(): TestContext {
@@ -580,7 +615,7 @@ function createContext(): TestContext {
     notificationsPublisher,
     prisma: prisma as unknown as PrismaMock,
     queueService,
-    service: new SocialInboxService(
+    service: new MemberSocialInboxService(
       queryService,
       ingestionService,
       actionService,
@@ -1436,6 +1471,67 @@ describe('SocialInboxService', () => {
         (message) => message.idempotencyKey === input.idempotencyKey,
       ),
     ).toHaveLength(1);
+  });
+
+  it.each([
+    ActionOrigin.MCP,
+    ActionOrigin.API,
+    ActionOrigin.AGENT,
+    ActionOrigin.WORKFLOW,
+  ])(
+    'never sends a YouTube reply a %s call asked for, and answers with the approval code',
+    async (origin) => {
+      const { service, youtubeService } = createContext();
+      const inbound = await service.ingestInboundMessage({
+        body: 'Inbound',
+        brandId: 'brand-1',
+        conversationType: 'comment',
+        externalConversationId: 'thread-1',
+        externalMessageId: 'comment-1',
+        externalParentId: 'comment-1',
+        organizationId: 'org-1',
+        platform: 'youtube',
+        sourceContentUrl: 'https://youtube.com/watch?v=video-1',
+      });
+
+      const error = await runWithActionOrigin({ origin }, () =>
+        service.postReply(
+          { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
+          inbound.conversationId,
+          { idempotencyKey: 'agent-reply', text: 'Thanks' },
+        ),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+      expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sends a YouTube reply an MCP call made once the member approved it on the card', async () => {
+    const { service, youtubeService } = createContext();
+    const inbound = await service.ingestInboundMessage({
+      body: 'Inbound',
+      brandId: 'brand-1',
+      conversationType: 'comment',
+      externalConversationId: 'thread-1',
+      externalMessageId: 'comment-1',
+      externalParentId: 'comment-1',
+      organizationId: 'org-1',
+      platform: 'youtube',
+      sourceContentUrl: 'https://youtube.com/watch?v=video-1',
+    });
+
+    await runWithActionOrigin(
+      { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
+      () =>
+        service.postReply(
+          { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
+          inbound.conversationId,
+          { idempotencyKey: 'card-reply', text: 'Thanks' },
+        ),
+    );
+
+    expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
   });
 
   it('posts replies idempotently through the connected YouTube account', async () => {

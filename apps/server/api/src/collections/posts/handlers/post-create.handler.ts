@@ -6,6 +6,7 @@ import type { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { assertPostBrandAccess } from '@api/collections/posts/services/post-draft-scope.util';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
+import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { QuotaService } from '@api/services/quota/quota.service';
 import {
@@ -141,6 +142,14 @@ export async function createPost({
       'Choose a channel for this draft',
       HttpStatus.BAD_REQUEST,
     );
+  }
+  // A YouTube upload starts here for any non-draft post, so only a member's own
+  // request in the app may skip the draft: MCP, API and agent callers save a draft.
+  if (
+    requestedExecutionState !== TargetExecutionState.DRAFT &&
+    domainPlatform === CredentialPlatform.YOUTUBE
+  ) {
+    assertYoutubeMemberApproval('upload');
   }
   if (!credential && !getChannelCapability(domainPlatform)) {
     throw new HttpException(

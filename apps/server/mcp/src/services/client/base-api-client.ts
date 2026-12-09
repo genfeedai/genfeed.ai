@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   MCP_ACTION_ORIGIN_PROOF_HEADER,
   MCP_CONFIRMATION_PROOF_HEADER,
+  MCP_YOUTUBE_APPROVAL_PROOF_HEADER,
 } from '@genfeedai/contracts';
 import {
   MCP_ORGANIZATION_HEADER,
@@ -15,6 +16,7 @@ import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
 import {
   createMcpConfirmationProof,
   createMcpOriginProof,
+  createMcpYoutubeApprovalProof,
 } from '@mcp/shared/utils/mcp-origin-proof.util';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { HttpService } from '@nestjs/axios';
@@ -82,6 +84,9 @@ export class BaseApiClient {
   private readonly organizationScope = new AsyncLocalStorage<string>();
   private readonly confirmationScope = new AsyncLocalStorage<true>();
   private readonly mcpConfirmationProof: string | undefined;
+  /** The approval id and proof of the YouTube call a member answered Approve on. */
+  private readonly youtubeApprovalScope = new AsyncLocalStorage<string>();
+  private readonly serviceApiKey: string | undefined;
 
   constructor(
     readonly logger: LoggerService,
@@ -89,6 +94,9 @@ export class BaseApiClient {
     configService: ConfigService,
   ) {
     this.bearerToken = (configService.get('GENFEEDAI_API_KEY') as string) || '';
+    this.serviceApiKey = configService.get('GENFEEDAI_API_KEY') as
+      | string
+      | undefined;
     this.mcpOriginProof = createMcpOriginProof(
       configService.get('GENFEEDAI_API_KEY') as string | undefined,
     );
@@ -121,6 +129,13 @@ export class BaseApiClient {
       if (organizationId) {
         config.headers.set(MCP_ORGANIZATION_HEADER, organizationId);
       }
+      const youtubeApprovalProof = this.youtubeApprovalScope.getStore();
+      if (youtubeApprovalProof) {
+        config.headers.set(
+          MCP_YOUTUBE_APPROVAL_PROOF_HEADER,
+          youtubeApprovalProof,
+        );
+      }
       if (this.confirmationScope.getStore() && this.mcpConfirmationProof) {
         config.headers.set(
           MCP_CONFIRMATION_PROOF_HEADER,
@@ -150,6 +165,20 @@ export class BaseApiClient {
    */
   runConfirmed<T>(work: () => Promise<T>): Promise<T> {
     return this.confirmationScope.run(true, work);
+  }
+
+  /**
+   * Run `work` as a YouTube call the member answered Approve on, in the card or
+   * prompt of their own client. Every API call in it carries a proof naming that
+   * approval. Without a service key nothing is added and the API refuses the call.
+   */
+  runYoutubeApproved<T>(
+    approvalId: string,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const proof = createMcpYoutubeApprovalProof(this.serviceApiKey, approvalId);
+    if (!proof) return work();
+    return this.youtubeApprovalScope.run(proof, work);
   }
 
   /**

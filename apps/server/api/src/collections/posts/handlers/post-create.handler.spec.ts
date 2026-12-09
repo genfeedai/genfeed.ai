@@ -1,5 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { createPost } from '@api/collections/posts/handlers/post-create.handler';
+import { YoutubeMemberApprovalRequiredException } from '@api/publish-approvals/youtube-member-approval';
 import {
+  ActionOrigin,
   ActivityEntityModel,
   ActivityKey,
   CredentialPlatform,
@@ -41,6 +44,14 @@ describe('createPost draft boundary', () => {
         isDeleted: false,
         organizationId: 'org-1',
         platform: 'TWITTER',
+      },
+      {
+        brandId: 'brand-1',
+        id: 'credential-youtube',
+        isConnected: true,
+        isDeleted: false,
+        organizationId: 'org-1',
+        platform: 'YOUTUBE',
       },
       {
         brandId: 'brand-foreign',
@@ -202,6 +213,48 @@ describe('createPost draft boundary', () => {
 
     expect(posts).toHaveLength(1);
     expect(youtubeUploads).toEqual([]);
+  });
+
+  describe('a YouTube post that is not a draft (YouTube API policy III.I.15)', () => {
+    const scheduled = {
+      ...draft,
+      credentialId: 'credential-youtube',
+      platform: CredentialPlatform.YOUTUBE,
+      scheduledDate: new Date('2026-12-10T10:00:00.000Z'),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    };
+
+    it.each([ActionOrigin.MCP, ActionOrigin.API, ActionOrigin.AGENT])(
+      'saves nothing and starts no upload for a %s call no member approved',
+      async (origin) => {
+        await expect(
+          runWithActionOrigin({ origin }, () =>
+            createPost({ createPostDto: scheduled, dependencies, identity }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+
+        expect(posts).toEqual([]);
+        expect(youtubeUploads).toEqual([]);
+      },
+    );
+
+    it('starts the upload for a member who scheduled it in the app', async () => {
+      await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        createPost({ createPostDto: scheduled, dependencies, identity }),
+      );
+
+      expect(posts).toHaveLength(1);
+      expect(youtubeUploads).toHaveLength(1);
+    });
+
+    it('starts the upload for an MCP call whose card the member approved', async () => {
+      await runWithActionOrigin(
+        { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
+        () => createPost({ createPostDto: scheduled, dependencies, identity }),
+      );
+
+      expect(youtubeUploads).toHaveLength(1);
+    });
   });
 
   it('keeps the settings the channel declares and drops the rest', async () => {

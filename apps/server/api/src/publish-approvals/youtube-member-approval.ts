@@ -1,0 +1,65 @@
+import { getActionOriginContext } from '@api/action-origin/action-origin.context';
+import { isInteractiveApprovalOrigin } from '@api/publish-approvals/publish-approval-action-origin';
+import { ActionOrigin } from '@genfeedai/contracts';
+import { ConflictException } from '@nestjs/common';
+
+/**
+ * What YouTube makes the person approve themselves. The YouTube API Services
+ * Developer Policies (III.E.3.d, III.I.2, III.I.15) do not let an MCP server, API
+ * or agent act on YouTube for a user without that user's prior, express consent
+ * to each action, so the approval has to be a member's own in the Genfeed app.
+ */
+export type YoutubeMemberAction = 'edit' | 'reply' | 'upload';
+
+const ACTION_LABELS: Record<YoutubeMemberAction, string> = {
+  edit: 'edit',
+  reply: 'reply',
+  upload: 'upload',
+};
+
+/** Raised when a YouTube action did not start from a member's own request in the app. */
+export class YoutubeMemberApprovalRequiredException extends ConflictException {
+  public readonly action: YoutubeMemberAction;
+
+  constructor(action: YoutubeMemberAction) {
+    super({
+      action,
+      code: 'youtube_member_approval_required',
+      detail: `A member must approve this YouTube ${ACTION_LABELS[action]} in the Genfeed app. Open the item in the app and approve it there.`,
+      title: 'YouTube needs a member to approve',
+    });
+    this.action = action;
+  }
+}
+
+export function isYoutubePlatform(platform: unknown): boolean {
+  return typeof platform === 'string' && platform.toLowerCase() === 'youtube';
+}
+
+/** What says a member answered for a YouTube call: where it started, and any card approval. */
+export interface YoutubeApprovalSource {
+  origin: ActionOrigin;
+  /** The MCP approval the member answered Approve on, proven by the MCP adapter. */
+  youtubeApprovalId?: string | undefined;
+  /** The in-app agent acted after the member pressed Approve on its card in the thread. */
+  isMemberConfirmedInThread?: boolean | undefined;
+}
+
+/**
+ * Lets a YouTube upload, edit or reply through only when a member answered for
+ * it: a request they made in the Genfeed app, an Approve they pressed on
+ * the approval card of their own MCP client (the adapter proves that, a model
+ * cannot), or on a card in the Genfeed thread (the server sets that). Anything else that came through MCP, an API key, an agent, a
+ * workflow or a bot waits for the member. `source` is what an earlier approval
+ * recorded, when the check runs later than the request that made it.
+ */
+export function assertYoutubeMemberApproval(
+  action: YoutubeMemberAction,
+  source: YoutubeApprovalSource = getActionOriginContext(),
+): void {
+  if (isInteractiveApprovalOrigin(source.origin)) return;
+  if (source.origin === ActionOrigin.MCP && source.youtubeApprovalId) return;
+  if (source.origin === ActionOrigin.AGENT && source.isMemberConfirmedInThread)
+    return;
+  throw new YoutubeMemberApprovalRequiredException(action);
+}

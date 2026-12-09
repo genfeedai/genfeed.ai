@@ -32,6 +32,13 @@ export function sanitizeActionOriginContext(
     ...(value?.isConfirmedInConversation === true
       ? { isConfirmedInConversation: true }
       : {}),
+    ...(typeof value?.youtubeApprovalId === 'string' &&
+    value.youtubeApprovalId.length > 0
+      ? { youtubeApprovalId: value.youtubeApprovalId }
+      : {}),
+    ...(value?.isMemberConfirmedInThread === true
+      ? { isMemberConfirmedInThread: true }
+      : {}),
     ...(value?.isMcpOriginProofRejected === true
       ? { isMcpOriginProofRejected: true }
       : {}),
@@ -92,6 +99,8 @@ export function withActionOriginMetadata(
     apiKeyId: _untrustedApiKeyId,
     origin: _untrustedOrigin,
     isConfirmedInConversation: _untrustedConfirmation,
+    youtubeApprovalId: _untrustedYoutubeApprovalId,
+    isMemberConfirmedInThread: _untrustedThreadConfirmation,
     ...safeMetadata
   } = metadata ?? {};
   return {
@@ -103,6 +112,12 @@ export function withActionOriginMetadata(
     ...(normalized.apiKeyId ? { apiKeyId: normalized.apiKeyId } : {}),
     ...(normalized.isConfirmedInConversation
       ? { isConfirmedInConversation: true }
+      : {}),
+    ...(normalized.youtubeApprovalId
+      ? { youtubeApprovalId: normalized.youtubeApprovalId }
+      : {}),
+    ...(normalized.isMemberConfirmedInThread
+      ? { isMemberConfirmedInThread: true }
       : {}),
     origin: normalized.origin,
   };

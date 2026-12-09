@@ -1,7 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { ChatMessageEditService } from '@api/collections/posts/services/chat-message-edit.service';
 import { PostPlatformEditService } from '@api/collections/posts/services/post-platform-edit.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { YoutubeMemberApprovalRequiredException } from '@api/publish-approvals/youtube-member-approval';
 import type { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import type { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import type { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
@@ -16,6 +18,7 @@ import type { TelegramBotApiService } from '@api/services/integrations/telegram/
 import type { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
 import type { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { ActionOrigin } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
@@ -339,6 +342,9 @@ function build(
 
 const params = { organizationId: 'org-1', postId: 'post-1' };
 
+const asMember = <T>(work: () => T): T =>
+  runWithActionOrigin({ origin: ActionOrigin.UI }, work);
+
 describe('PostPlatformEditService', () => {
   it('edits the Mastodon status with the account it was published from, then stores the text', async () => {
     const { asked, genfeed, network, service } = build();
@@ -516,11 +522,13 @@ describe('PostPlatformEditService', () => {
     it('updates title and description on the video, then stores them', async () => {
       const { asked, genfeed, network, service } = build({ post: video });
 
-      await service.editPost({
-        ...params,
-        description: '<p>New description</p>',
-        label: 'New title',
-      });
+      await asMember(() =>
+        service.editPost({
+          ...params,
+          description: '<p>New description</p>',
+          label: 'New title',
+        }),
+      );
 
       expect(asked).toEqual(['youtube|vid-1|cred-1']);
       expect(network.youtube).toEqual({
@@ -536,9 +544,38 @@ describe('PostPlatformEditService', () => {
         post: { ...video, label: null },
       });
 
-      await service.editPost({ ...params, description: '<p>Changed</p>' });
+      await asMember(() =>
+        service.editPost({ ...params, description: '<p>Changed</p>' }),
+      );
 
       expect(network.youtube.title).toBe('Genfeed.ai Video');
+    });
+
+    it.each([ActionOrigin.MCP, ActionOrigin.API, ActionOrigin.AGENT])(
+      'never edits the video for a %s call no member approved',
+      async (origin) => {
+        const { asked, genfeed, service } = build({ post: video });
+
+        await expect(
+          runWithActionOrigin({ origin }, () =>
+            service.editPost({ ...params, label: 'New title' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+
+        expect(asked).toEqual([]);
+        expect(genfeed.label).toBe('Old title');
+      },
+    );
+
+    it('edits the video for an MCP call whose card the member approved', async () => {
+      const { asked, service } = build({ post: video });
+
+      await runWithActionOrigin(
+        { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
+        () => service.editPost({ ...params, label: 'New title' }),
+      );
+
+      expect(asked).toEqual(['youtube|vid-1|cred-1']);
     });
 
     it('changes nothing in Genfeed when YouTube refuses', async () => {
@@ -548,7 +585,7 @@ describe('PostPlatformEditService', () => {
       });
 
       await expect(
-        service.editPost({ ...params, label: 'New title' }),
+        asMember(() => service.editPost({ ...params, label: 'New title' })),
       ).rejects.toBeInstanceOf(BadGatewayException);
 
       expect(network.youtube).toEqual({});

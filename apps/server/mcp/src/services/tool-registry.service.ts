@@ -84,6 +84,7 @@ import {
   withOmittedReleases,
 } from '@mcp/services/mcp-scheduled-batch.util';
 import { finalizeMcpToolResult } from '@mcp/services/mcp-tool-result.util';
+import { namesYoutubeTarget } from '@mcp/services/mcp-youtube-approval.util';
 import {
   ACCOUNT_MANAGEMENT_TOOL_NAMES,
   AGENT_CHAT_TOOL_NAMES,
@@ -117,6 +118,7 @@ import { CONTENT_TOOL_NAMES, handleContentTool } from '@mcp/tools/content.tool';
 import { handleGoogleAdsTool } from '@mcp/tools/google-ads.tool';
 import {
   isMcpToolRefusal,
+  isYoutubeApprovalRequired,
   McpUpstreamError,
   mcpToolErrorResult,
   toMcpToolErrorResult,
@@ -405,9 +407,18 @@ export class ToolRegistryService implements OnModuleInit {
       args = prepared.args;
 
       let isConversationConfirmed = false;
+      // YouTube: the agent's own `confirmed` flag never counts. The call waits
+      // for the member's Approve on the card or prompt of their own client, and
+      // runs with the proof of that answer (`runApprovedApproval`).
+      const isYoutubeCall =
+        requiresMcpAgentConfirmation(name, args) && namesYoutubeTarget(args);
+      if (isYoutubeCall) {
+        const { confirmed: _confirmed, ...unconfirmedArgs } = args ?? {};
+        args = unconfirmedArgs;
+      }
       // Publishing is confirmed with the person in the conversation, never queued on
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
-      if (requiresMcpAgentConfirmation(name, args)) {
+      if (!isYoutubeCall && requiresMcpAgentConfirmation(name, args)) {
         if (args?.confirmed !== true) {
           return unconfirmedResult(this.preview, name, args, prepared.invalid);
         }
@@ -416,7 +427,10 @@ export class ToolRegistryService implements OnModuleInit {
         isConversationConfirmed = true;
       }
 
-      if (await requiresMcpToolApproval(this.clientService, name, args)) {
+      if (
+        isYoutubeCall ||
+        (await requiresMcpToolApproval(this.clientService, name, args))
+      ) {
         const approval = await this.clientService.createApproval(
           name,
           args ?? {},
@@ -434,12 +448,28 @@ export class ToolRegistryService implements OnModuleInit {
       // The API only learns of the person's yes through this proof: it clears
       // the Policy holds that ask for a review, never a hard rule.
       const toolArgs = args ?? {};
-      const done = isConversationConfirmed
-        ? await this.clientService.runConfirmed(() =>
-            this.executeTool(name, toolArgs),
-          )
-        : await this.executeTool(name, toolArgs);
-      return withOmittedReleases(done, prepared.invalid);
+      try {
+        const done = isConversationConfirmed
+          ? await this.clientService.runConfirmed(() =>
+              this.executeTool(name, toolArgs),
+            )
+          : await this.executeTool(name, toolArgs);
+        return withOmittedReleases(done, prepared.invalid);
+      } catch (error: unknown) {
+        // The API refused because the call acts on YouTube and no member
+        // approved it: queue it for the member's Approve and show the card.
+        if (
+          !isYoutubeApprovalRequired(error) ||
+          !isMcpApprovalRedeemable(name)
+        ) {
+          throw error;
+        }
+        const approval = await this.clientService.createApproval(
+          name,
+          toolArgs,
+        );
+        return this.pendingResult(approval, toolArgs, prepared.invalid);
+      }
     } catch (error: unknown) {
       // A failure the classifier names (publishing held, rate limited, bad
       // input) or the API refused with a 4xx is a handled refusal the caller
@@ -729,11 +759,17 @@ export class ToolRegistryService implements OnModuleInit {
 
     let result: Awaited<ReturnType<typeof this.executeTool>>;
     try {
-      result = await this.executeTool(
-        approval.toolName,
-        approval.arguments ?? {},
-        approval.id,
-      );
+      // The member answered Approve on this approval, so the API may run a
+      // YouTube action in it. The proof names this approval only.
+      const approvedArgs = approval.arguments ?? {};
+      const execute = () =>
+        this.clientService.runYoutubeApproved(approval.id, () =>
+          this.executeTool(approval.toolName, approvedArgs, approval.id),
+        );
+      // A publish the member approved is as good as one they confirmed in the conversation.
+      result = requiresMcpAgentConfirmation(approval.toolName, approvedArgs)
+        ? await this.clientService.runConfirmed(execute)
+        : await execute();
     } catch (error: unknown) {
       if (!apiOwnsOutcome) {
         // Direct-dispatch tools have no API-side fence, so the failure is

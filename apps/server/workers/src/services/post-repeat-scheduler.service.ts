@@ -5,6 +5,7 @@ import {
 } from '@api/collections/posts/services/posts.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { PublishApprovalsService } from '@api/index';
+import { isYoutubePlatform } from '@api/publish-approvals/youtube-member-approval';
 import {
   PostCategory,
   type PostFrequency,
@@ -90,6 +91,10 @@ export class PostRepeatSchedulerService implements OnModuleInit {
   ): Promise<void> {
     await this.materializeRecurrence(post);
     if (!post.isRepeat || !post.repeatFrequency) {
+      return;
+    }
+    // YouTube needs a member to approve each upload in the app, so it never repeats.
+    if (isYoutubePlatform(post.platform)) {
       return;
     }
 

@@ -9,6 +9,23 @@ export function createMcpOriginProof(
   return createHash('sha256').update(serviceApiKey).digest('base64url');
 }
 
+/**
+ * Added only to a YouTube call whose approval the member answered Approve on.
+ * It names that approval, so a proof for one call never clears another.
+ */
+export function createMcpYoutubeApprovalProof(
+  serviceApiKey: string | undefined,
+  approvalId: string,
+): string | undefined {
+  if (!serviceApiKey || !approvalId) {
+    return undefined;
+  }
+  const digest = createHash('sha256')
+    .update(`${serviceApiKey}:youtube-approved:${approvalId}`)
+    .digest('base64url');
+  return `${approvalId}.${digest}`;
+}
+
 /** Added only to a call the person confirmed in the conversation. */
 export function createMcpConfirmationProof(
   serviceApiKey: string | undefined,

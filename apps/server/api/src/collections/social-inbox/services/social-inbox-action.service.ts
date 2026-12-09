@@ -39,6 +39,7 @@ import {
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
+import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { ThreadsReplyService } from '@api/services/integrations/threads/services/threads-reply.service';
@@ -330,6 +331,16 @@ export class SocialInboxActionService implements OnModuleInit {
     conversationId: string,
     input: SocialActionInput,
   ): Promise<SocialMessageDocument> {
+    // A YouTube comment reply goes out only on a member's own request in the app.
+    // Drafts stay open to MCP and agents; approving one here is the member's yes.
+    if (messageType === 'reply') {
+      const conversation = await this.queryService.getConversation(
+        scope,
+        conversationId,
+      );
+      if (conversation.platform === Platform.YOUTUBE)
+        assertYoutubeMemberApproval('reply');
+    }
     const definition = buildSocialInboxOutboundWorkflowDefinition(messageType);
     const { result } =
       await this.systemWorkflowRunner.runWorkflow<SocialInboxOutboundWorkflowState>(

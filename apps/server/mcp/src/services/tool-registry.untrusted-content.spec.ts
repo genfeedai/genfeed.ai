@@ -50,6 +50,9 @@ describe('native MCP untrusted-result integration', () => {
     resolveApproval: vi.fn(),
     attachApprovalResult: vi.fn(),
     claimApprovalExecution: vi.fn().mockResolvedValue(true),
+    runYoutubeApproved: vi.fn(
+      async (_approvalId: string, work: () => Promise<unknown>) => work(),
+    ),
   };
   const logger = {
     debug: vi.fn(),
