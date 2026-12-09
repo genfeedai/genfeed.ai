@@ -19,6 +19,8 @@ import {
 
 type InputField =
   | 'activeWordColor'
+  | 'audioFrom'
+  | 'layout'
   | 'backgroundOpacity'
   | 'bottomAnchorRatio'
   | 'fontFamily'
@@ -731,23 +733,35 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
       outputSchema: objectOutput({ media: MEDIA_VALUE_SCHEMA }),
     },
     'effect-split-screen': {
-      inputSchema: inputSchema(['media', 'videos']),
-      outputSchema: objectOutput({ video: MEDIA_VALUE_SCHEMA }),
+      inputSchema: inputSchema([
+        'audioFrom',
+        'brandId',
+        'height',
+        'layout',
+        'videos',
+        'width',
+      ]),
+      // The executor returns the stacked video ingredient, like soundOverlay.
+      outputSchema: objectOutput({
+        id: STRING_SCHEMA,
+        status: STRING_SCHEMA,
+        videoUrl: STRING_SCHEMA,
+      }),
     },
     'effect-text-overlay': {
       inputSchema: inputSchema([
+        'brandId',
         'fontSize',
-        'fontWeight',
-        'media',
         'position',
-        'slideIndex',
-        'strokeColor',
-        'strokeWidth',
         'text',
         'textColor',
         'video',
       ]),
-      outputSchema: objectOutput({ media: MEDIA_VALUE_SCHEMA }),
+      outputSchema: objectOutput({
+        id: STRING_SCHEMA,
+        status: STRING_SCHEMA,
+        videoUrl: STRING_SCHEMA,
+      }),
     },
     'effect-watermark': {
       inputSchema: inputSchema(['image', 'media', 'video']),

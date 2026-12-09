@@ -311,6 +311,8 @@ describe('workflow template wiring guard (#5533)', () => {
       expect.arrayContaining([
         'daily-publishing.resolve',
         'effect-captions',
+        'effect-split-screen',
+        'effect-text-overlay',
         'imageGen',
         'publish',
         'reframe',
@@ -321,7 +323,6 @@ describe('workflow template wiring guard (#5533)', () => {
       ]),
     );
     for (const unregistered of [
-      'effect-text-overlay',
       'generate_turbo_content',
       'output-webhook',
       'process-resize',

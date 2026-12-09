@@ -429,6 +429,60 @@ export class FilesClientService {
   }
 
   /**
+   * Stack two videos into one frame (first on top or left).
+   * Matches POST /v1/files/processing/split-screen.
+   */
+  async splitScreen(params: {
+    urls: [string, string];
+    layout?: 'horizontal' | 'vertical';
+    width?: number;
+    height?: number;
+    audioFrom?: 'first' | 'none' | 'second';
+    outputKey?: string;
+  }): Promise<{ publicUrl: string; s3Key: string; duration?: number }> {
+    try {
+      const response = await this.send('splitScreen', () =>
+        this.httpService.post(
+          `${this.filesServiceUrl}/v1/files/processing/split-screen`,
+          params,
+          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
+        ),
+      );
+      return response.data;
+    } catch (error: unknown) {
+      this.loggerService.error('Failed to stack videos', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Set a text label on one video.
+   * Matches POST /v1/files/processing/text-overlay.
+   */
+  async textOverlay(params: {
+    videoUrl: string;
+    text: string;
+    position?: 'bottom' | 'center' | 'top';
+    fontSize?: number;
+    fontColor?: string;
+    outputKey?: string;
+  }): Promise<{ publicUrl: string; s3Key: string; duration?: number }> {
+    try {
+      const response = await this.send('textOverlay', () =>
+        this.httpService.post(
+          `${this.filesServiceUrl}/v1/files/processing/text-overlay`,
+          params,
+          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
+        ),
+      );
+      return response.data;
+    } catch (error: unknown) {
+      this.loggerService.error('Failed to set the text overlay', error);
+      throw error;
+    }
+  }
+
+  /**
    * Run deterministic video QA (ffprobe + blackdetect/freezedetect/ebur128).
    * Matches POST /v1/files/processing/video-qa.
    */
