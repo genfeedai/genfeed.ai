@@ -307,6 +307,13 @@ describe('PlatformSchedulesProcessor', () => {
     ];
 
   let processor: PlatformSchedulesProcessor;
+  const providerModelFetch = {
+    fetchModel: async (data: Record<string, unknown>) => ({
+      created: true,
+      modelId: 'model-new',
+      ...data,
+    }),
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -323,6 +330,7 @@ describe('PlatformSchedulesProcessor', () => {
         newsletterSends as never,
       ),
       workflowSchedules as never,
+      providerModelFetch as never,
       new PlatformMediaTaskHandlers(
         turboRun as never,
         falModels as never,
@@ -501,5 +509,18 @@ describe('PlatformSchedulesProcessor', () => {
 
     expect(posts.publishScheduledPosts).not.toHaveBeenCalled();
     expect(logger.debug).toHaveBeenCalledOnce();
+  });
+
+  it('runs Fetch now with its job data even where local schedulers are off', async () => {
+    config.isDevSchedulersEnabled = false;
+    const data = {
+      category: 'video',
+      endpoint: 'acme/brand-new-video',
+      provider: 'replicate',
+    };
+
+    await expect(
+      processor.process({ data, name: 'provider-model-fetch' } as Job),
+    ).resolves.toEqual({ created: true, modelId: 'model-new', ...data });
   });
 });

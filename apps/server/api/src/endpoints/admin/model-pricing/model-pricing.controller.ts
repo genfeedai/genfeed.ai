@@ -5,8 +5,9 @@ import { ProviderPriceSyncService } from '@api/endpoints/admin/model-pricing/pro
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, ModelCategory } from '@genfeedai/contracts';
 import {
+  PROVIDER_MODEL_FETCH_PROVIDERS,
   PROVIDER_PRICE_SYNC_TASKS,
   type ProviderPriceSyncProvider,
 } from '@genfeedai/contracts/queue';
@@ -27,6 +28,7 @@ import type { Request } from 'express';
 import { z } from 'zod';
 
 const APPROVE_RATES_PATH_PATTERN = /\/[^/]+\/approve-rates$/;
+const PROVIDER_ENDPOINT_PATTERN = /^[\w-]+(?:\/[\w-][\w.-]*)+$/;
 
 const modelIdSchema = z.string().trim().min(1).max(200);
 const approveBodySchema = z
@@ -37,6 +39,13 @@ const syncProviders = Object.keys(
 ) as ProviderPriceSyncProvider[];
 const fixBodySchema = z
   .object({ modelIds: z.array(modelIdSchema).max(500).optional() })
+  .strict();
+const fetchBodySchema = z
+  .object({
+    category: z.enum(ModelCategory),
+    endpoint: z.string().trim().max(200).regex(PROVIDER_ENDPOINT_PATTERN),
+    provider: z.enum(PROVIDER_MODEL_FETCH_PROVIDERS),
+  })
   .strict();
 const syncBodySchema = z
   .object({ provider: z.enum(['all', ...syncProviders]).default('all') })
@@ -61,7 +70,7 @@ export class AdminModelPricingController {
   }
 
   /**
-   * Queue the provider price import now instead of waiting for the weekly
+   * Queue the provider price import now instead of waiting for the daily
    * schedule. The import lands pending rates; approving them stays a separate,
    * explicit step.
    */
@@ -79,6 +88,26 @@ export class AdminModelPricingController {
     const providers =
       parsed.data.provider === 'all' ? syncProviders : [parsed.data.provider];
     return { queued: await this.priceSync.enqueue(providers) };
+  }
+
+  /**
+   * "Fetch now": queue a read of one provider model by endpoint, so a model a
+   * provider launched today is listed for review without waiting for the
+   * daily watcher. It lands a pending row; approval is the registry review
+   * (`PATCH /models/:id` with `reviewStatus: approved`).
+   */
+  @Post('fetch')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @HttpCode(202)
+  @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
+  // body-validation-audit: ignore - parsed with a zod schema in this handler
+  async fetchModel(@Body() body: unknown) {
+    const parsed = fetchBodySchema.safeParse(body ?? {});
+    if (!parsed.success)
+      throw new BadRequestException(
+        `provider (${PROVIDER_MODEL_FETCH_PROVIDERS.join(', ')}), endpoint (owner/name) and category are required`,
+      );
+    return this.priceSync.enqueueModelFetch(parsed.data);
   }
 
   /**

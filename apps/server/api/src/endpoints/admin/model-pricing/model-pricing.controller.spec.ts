@@ -24,6 +24,7 @@ function setup(fix: Partial<FixResult> = {}) {
   const fixRequests: { modelIds?: string[]; operator: string }[] = [];
   const reportSources: string[] = [];
   const queuedImports: string[][] = [];
+  const queuedFetches: unknown[] = [];
   const pricing = {
     approveRates: async (
       modelId: string,
@@ -56,6 +57,10 @@ function setup(fix: Partial<FixResult> = {}) {
     },
   };
   const priceSync = {
+    enqueueModelFetch: async (data: unknown) => {
+      queuedFetches.push(data);
+      return { jobId: 'job-fetch' };
+    },
     enqueue: async (providers: string[]) => {
       queuedImports.push(providers);
       return providers.map((provider) => ({
@@ -72,6 +77,7 @@ function setup(fix: Partial<FixResult> = {}) {
     approvals,
     controller,
     fixRequests,
+    queuedFetches,
     queuedImports,
     reportSources,
   };
@@ -191,6 +197,42 @@ describe('private operator pricing boundary', () => {
         'provider must be one of',
       );
       expect(queuedImports).toEqual([]);
+    });
+  });
+
+  describe('fetch', () => {
+    it('queues Fetch now for one provider endpoint', async () => {
+      const { controller, queuedFetches } = setup();
+
+      const response = await controller.fetchModel({
+        category: 'video',
+        endpoint: 'acme/brand-new-video',
+        provider: 'replicate',
+      });
+
+      expect(response).toEqual({ jobId: 'job-fetch' });
+      expect(queuedFetches).toEqual([
+        {
+          category: 'video',
+          endpoint: 'acme/brand-new-video',
+          provider: 'replicate',
+        },
+      ]);
+    });
+
+    it.each([
+      { category: 'video', endpoint: 'no-owner', provider: 'replicate' },
+      { category: 'video', endpoint: 'acme/x', provider: 'voyager' },
+      { category: 'not-a-category', endpoint: 'acme/x', provider: 'fal' },
+      { category: 'video', endpoint: '../../etc', provider: 'fal' },
+      { category: 'video', endpoint: 'acme/../etc', provider: 'fal' },
+    ])('rejects %o without queueing', async (body) => {
+      const { controller, queuedFetches } = setup();
+
+      await expect(controller.fetchModel(body)).rejects.toThrow(
+        'endpoint (owner/name) and category are required',
+      );
+      expect(queuedFetches).toEqual([]);
     });
   });
 

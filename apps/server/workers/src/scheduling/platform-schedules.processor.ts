@@ -1,4 +1,7 @@
-import { PLATFORM_SCHEDULE_QUEUE } from '@genfeedai/contracts/queue';
+import {
+  PLATFORM_SCHEDULE_QUEUE,
+  PROVIDER_MODEL_FETCH_TASK,
+} from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
@@ -15,6 +18,7 @@ import {
   type SystemSweepTaskName,
 } from '@workers/scheduling/platform-schedules.constants';
 import { PlatformWorkflowSchedulesService } from '@workers/scheduling/platform-workflow-schedules.service';
+import { ProviderModelFetchService } from '@workers/scheduling/provider-model-fetch.service';
 import type { Job } from 'bullmq';
 
 @Injectable()
@@ -28,6 +32,7 @@ export class PlatformSchedulesProcessor extends WorkerHost {
     private readonly logger: LoggerService,
     private readonly recovery: PlatformRecoverySchedulesService,
     private readonly workflowSchedules: PlatformWorkflowSchedulesService,
+    private readonly providerModelFetch: ProviderModelFetchService,
     mediaTasks: PlatformMediaTaskHandlers,
     publishingTasks: PlatformPublishingTaskHandlers,
     accountTasks: PlatformAccountTaskHandlers,
@@ -88,7 +93,13 @@ export class PlatformSchedulesProcessor extends WorkerHost {
     } satisfies Partial<Record<SystemSweepTaskName, PlatformTaskHandler>>;
   }
 
-  async process(job: Job): Promise<void> {
+  async process(job: Job): Promise<unknown> {
+    // "Fetch now" is an operator's one-off request, not a schedule tick, so
+    // it runs even where local schedulers are off.
+    if (job.name === PROVIDER_MODEL_FETCH_TASK) {
+      return this.providerModelFetch.fetchModel(job.data);
+    }
+
     if (!this.configService.isDevSchedulersEnabled) {
       this.logger.debug(
         `Skipping platform schedule ${job.name}: schedulers disabled for local development`,
@@ -121,5 +132,6 @@ export class PlatformSchedulesProcessor extends WorkerHost {
     }
 
     await this.handlers[job.name](job);
+    return undefined;
   }
 }

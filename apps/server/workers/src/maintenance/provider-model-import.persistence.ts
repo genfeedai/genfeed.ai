@@ -1,6 +1,9 @@
 import { getProviderModelKey } from '@api/collections/models/utils/model-key.util';
 import { initialContractReviewStatus } from '@api/collections/models/utils/model-provider-contract-status.util';
-import { providerModelCapabilities } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
+import {
+  providerModelCapabilities,
+  providerModelResolutions,
+} from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import type { Prisma, PrismaClient } from '@genfeedai/prisma';
 import type { ProviderModelImportObservation } from '@workers/maintenance/provider-model-import';
 
@@ -38,6 +41,7 @@ export async function persistProviderModel(
               contract.inputSchema,
               contract.openapi,
             ),
+            ...providerModelResolutions(contract.inputSchema, contract.openapi),
             category: observation.category,
             config: {
               providerConfig: {

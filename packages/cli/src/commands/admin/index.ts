@@ -16,11 +16,13 @@ import { waitForAdminSession } from '@/commands/login';
 import { getAdminSession, getApiUrl, getLoginEndpoints, setAdminSession } from '@/config/store';
 import {
   addOrganizationMember,
+  approveModel,
   approvePricingRates,
   approveSystemBrand,
   createOrganizationBrand,
   DISCORD_CHANNELS,
   type DiscordChannel,
+  fetchProviderModel,
   filterPricingRows,
   findMissingDiscordChannels,
   findMissingExternalPacks,
@@ -29,6 +31,7 @@ import {
   findPricingFixTargets,
   fixModelPricing,
   grantOrganizationCredits,
+  type ModelFetchProvider,
   type OrganizationBrandInput,
   type OrganizationBrandSummary,
   type OrganizationBrandUpdate,
@@ -291,6 +294,63 @@ async function runModelRetire(modelId: string, options: { yes?: boolean }): Prom
 
   await retireModel(row.id);
   print(formatSuccess(`Retired ${row.key}`));
+}
+
+const MODEL_FETCH_PROVIDERS: readonly ModelFetchProvider[] = ['fal', 'replicate'];
+
+async function runModelFetch(
+  provider: string,
+  endpoint: string,
+  options: { category: string }
+): Promise<void> {
+  if (!MODEL_FETCH_PROVIDERS.includes(provider as ModelFetchProvider)) {
+    throw new GenfeedError(
+      `Unknown provider ${provider}`,
+      `Use one of: ${MODEL_FETCH_PROVIDERS.join(', ')}`
+    );
+  }
+  const { jobId } = await fetchProviderModel({
+    category: options.category,
+    endpoint,
+    provider: provider as ModelFetchProvider,
+  });
+  print(formatSuccess(`Queued Fetch now for ${provider} ${endpoint} (${jobId})`));
+  print(chalk.dim('\nIt lands as a pending model in about a minute. Review and approve it with:'));
+  print(chalk.dim(`  genfeed admin models approve ${endpoint}`));
+}
+
+async function runModelApprove(modelId: string, options: { yes?: boolean }): Promise<void> {
+  const report = await readPricingReport();
+  const row = findModelRow(report, modelId);
+  if (!row) {
+    throw new GenfeedError(
+      `No model ${modelId}`,
+      'Fetch it first with `genfeed admin models fetch`, or pass an id or key from `genfeed admin pricing report`'
+    );
+  }
+
+  print(formatHeader(`Approve ${row.key}\n`));
+  print(`  ${chalk.dim(`${row.provider}, ${row.category}, ${row.isActive ? 'on' : 'off'}`)}`);
+  for (const change of row.pendingRateChanges) {
+    const to = change.newPriceUsd === null ? 'removed' : `$${change.newPriceUsd}`;
+    print(`  ${change.variant}: ${to} per ${change.unit}`);
+  }
+  if (row.pendingRateChanges.length === 0 && !row.reviewed) {
+    print(formatWarning('  No provider rates found. It is approved without a price to charge.'));
+  }
+  print(
+    chalk.dim(
+      '  Approval takes the provider schema and rates and turns it on for every organization.'
+    )
+  );
+
+  if (!options.yes) {
+    print(chalk.dim('\nDry run. Re-run with --yes to approve this model.'));
+    return;
+  }
+
+  await approveModel(row.id);
+  print(formatSuccess(`Approved ${row.key}`));
 }
 
 async function runPricingFix(models: string[], options: { yes?: boolean }): Promise<void> {
@@ -721,19 +781,48 @@ function createPricingCommand(): Command {
 }
 
 function createModelsCommand(): Command {
-  return new Command('models').description('Change a model’s lifecycle').addCommand(
-    new Command('retire')
-      .description('Retire a model its provider removed (dry run unless --yes)')
-      .argument('<model>', 'Model id or key')
-      .option('--yes', 'Retire instead of previewing')
-      .action(async (modelId: string, options: { yes?: boolean }) => {
-        try {
-          await runModelRetire(modelId, options);
-        } catch (error) {
-          handleError(error);
-        }
-      })
-  );
+  return new Command('models')
+    .description('Fetch, approve and retire provider models')
+    .addCommand(
+      new Command('fetch')
+        .description('Queue a read of one provider model by endpoint, as a pending model')
+        .argument('<provider>', 'fal or replicate')
+        .argument('<endpoint>', 'owner/name on Replicate, the endpoint id on fal')
+        .requiredOption('--category <category>', 'image, video, image-edit, video-edit, music, ...')
+        .action(async (provider: string, endpoint: string, options: { category: string }) => {
+          try {
+            await runModelFetch(provider, endpoint, options);
+          } catch (error) {
+            handleError(error);
+          }
+        })
+    )
+    .addCommand(
+      new Command('approve')
+        .description('Approve a fetched model and its provider rates (dry run unless --yes)')
+        .argument('<model>', 'Model id or key')
+        .option('--yes', 'Approve instead of previewing')
+        .action(async (modelId: string, options: { yes?: boolean }) => {
+          try {
+            await runModelApprove(modelId, options);
+          } catch (error) {
+            handleError(error);
+          }
+        })
+    )
+    .addCommand(
+      new Command('retire')
+        .description('Retire a model its provider removed (dry run unless --yes)')
+        .argument('<model>', 'Model id or key')
+        .option('--yes', 'Retire instead of previewing')
+        .action(async (modelId: string, options: { yes?: boolean }) => {
+          try {
+            await runModelRetire(modelId, options);
+          } catch (error) {
+            handleError(error);
+          }
+        })
+    );
 }
 
 function createSeedCommand(): Command {
