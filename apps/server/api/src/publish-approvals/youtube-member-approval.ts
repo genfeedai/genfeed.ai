@@ -1,5 +1,10 @@
 import { getActionOriginContext } from '@api/action-origin/action-origin.context';
-import { isInteractiveApprovalOrigin } from '@api/publish-approvals/publish-approval-action-origin';
+import {
+  isInteractiveApprovalOrigin,
+  readProvenanceOrigin,
+  readProvenanceThreadConfirmed,
+  readProvenanceYoutubeApprovalId,
+} from '@api/publish-approvals/publish-approval-action-origin';
 import { ActionOrigin } from '@genfeedai/contracts';
 import { ConflictException } from '@nestjs/common';
 
@@ -22,10 +27,12 @@ export class YoutubeMemberApprovalRequiredException extends ConflictException {
   public readonly action: YoutubeMemberAction;
 
   constructor(action: YoutubeMemberAction) {
+    const detail = `A member must approve this YouTube ${ACTION_LABELS[action]} in the Genfeed app. Open the item in the app and approve it there.`;
     super({
       action,
       code: 'youtube_member_approval_required',
-      detail: `A member must approve this YouTube ${ACTION_LABELS[action]} in the Genfeed app. Open the item in the app and approve it there.`,
+      detail,
+      message: detail,
       title: 'YouTube needs a member to approve',
     });
     this.action = action;
@@ -62,4 +69,20 @@ export function assertYoutubeMemberApproval(
   if (source.origin === ActionOrigin.AGENT && source.isMemberConfirmedInThread)
     return;
   throw new YoutubeMemberApprovalRequiredException(action);
+}
+
+/**
+ * The check again when a stored approval is claimed for execution: it reads
+ * what the approval recorded when it was minted, never the claiming request.
+ */
+export function assertYoutubeUploadStillApproved(
+  platform: unknown,
+  provenance: unknown,
+): void {
+  if (!isYoutubePlatform(platform)) return;
+  assertYoutubeMemberApproval('upload', {
+    isMemberConfirmedInThread: readProvenanceThreadConfirmed(provenance),
+    origin: readProvenanceOrigin(provenance),
+    youtubeApprovalId: readProvenanceYoutubeApprovalId(provenance),
+  });
 }

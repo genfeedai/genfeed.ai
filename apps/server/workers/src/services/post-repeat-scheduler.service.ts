@@ -84,17 +84,21 @@ export class PostRepeatSchedulerService implements OnModuleInit {
     );
   }
 
+  /** YouTube needs a member to approve each upload, so it never repeats. */
+  private canRepeat(post: PostEntity): boolean {
+    return (
+      Boolean(post.isRepeat && post.repeatFrequency) &&
+      !isYoutubePlatform(post.platform)
+    );
+  }
+
   async scheduleNextRepeat(
     post: PostEntity,
     url: string,
     options: ScheduleNextRepeatOptions = {},
   ): Promise<void> {
     await this.materializeRecurrence(post);
-    if (!post.isRepeat || !post.repeatFrequency) {
-      return;
-    }
-    // YouTube needs a member to approve each upload in the app, so it never repeats.
-    if (isYoutubePlatform(post.platform)) {
+    if (!this.canRepeat(post)) {
       return;
     }
 

@@ -788,8 +788,7 @@ export function isMcpToolRefusal(error: unknown): boolean {
 }
 
 /** The code the API answers a YouTube call with when no member approved it. */
-export const YOUTUBE_APPROVAL_REQUIRED_CODE =
-  'youtube_member_approval_required';
+const YOUTUBE_APPROVAL_REQUIRED_CODE = 'youtube_member_approval_required';
 
 /**
  * Whether the API refused this call only because it acts on YouTube and no

@@ -8,8 +8,6 @@ import {
   readApprovalOrigin,
   readProvenanceConfirmed,
   readProvenanceOrigin,
-  readProvenanceThreadConfirmed,
-  readProvenanceYoutubeApprovalId,
 } from '@api/publish-approvals/publish-approval-action-origin';
 import {
   type ApprovalPost,
@@ -41,6 +39,7 @@ import {
 } from '@api/publish-approvals/publish-claim-held.util';
 import {
   assertYoutubeMemberApproval,
+  assertYoutubeUploadStillApproved,
   isYoutubePlatform,
 } from '@api/publish-approvals/youtube-member-approval';
 import type { ServerLogger, ServerPrisma } from '@api/server.dependencies';
@@ -503,16 +502,7 @@ export class PublishApprovalsService {
         throw error;
       }
       await this.assertClaimNotHeld(approval);
-      if (isYoutubePlatform(post.platform))
-        assertYoutubeMemberApproval('upload', {
-          origin: readProvenanceOrigin(approval.provenance),
-          youtubeApprovalId: readProvenanceYoutubeApprovalId(
-            approval.provenance,
-          ),
-          isMemberConfirmedInThread: readProvenanceThreadConfirmed(
-            approval.provenance,
-          ),
-        });
+      assertYoutubeUploadStillApproved(post.platform, approval.provenance);
       await assertApprovalEnhancementReady({
         gate: this.mediaReadinessGate,
         post,
