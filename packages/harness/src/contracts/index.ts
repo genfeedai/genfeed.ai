@@ -41,6 +41,7 @@ export type {
   PromptRenderOptions,
   PromptRenderTarget,
   RenderedPrompt,
+  SceneFactSlot,
   StructuredPrompt,
   StructuredPromptListSlot,
   StructuredPromptSlot,
@@ -50,6 +51,7 @@ export {
   hasStructuredPrompt,
   normalizeStructuredPrompt,
   renderStructuredPrompt,
+  SCENE_FACT_SLOTS,
   STRUCTURED_PROMPT_LIST_SLOTS,
   STRUCTURED_PROMPT_TEXT_SLOTS,
 } from '../structured-prompt';

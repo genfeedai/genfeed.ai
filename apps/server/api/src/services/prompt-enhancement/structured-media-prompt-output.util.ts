@@ -34,6 +34,10 @@ Fill the visual categories accurately from the user's request and any brand brie
 - subject: concrete core identity, age, expression, clothing or primary object.
 - action: pose, gesture or interaction (null if static object).
 - scene: concrete setting, environment and background details.
+- layout: who or what stands where (sides, positions, relative placement), ONLY from facts the user or a reference states, otherwise null.
+- scale: real sizes of the named subjects and props relative to each other, ONLY from sizes the user or a reference states, otherwise null. Never invent a measurement.
+- constraints: invariants the user stated (object counts, contact rules, what may not pass through what), otherwise null.
+- continuity: what must match the start frame or the previous clip, ONLY when one is attached, otherwise null.
 - camera: shot size, camera angle, framing and composition.
 - lens: focal length, depth of field or camera/device look when helpful (null if unneeded).
 - lighting: light source, quality and shadow character.
@@ -51,6 +55,10 @@ Describe one continuous clip whose combined visual fields read naturally in 80 t
 - subject: concrete who or what is on screen.
 - action: one continuous beat from the first second to the last that fits the clip length.
 - scene: concrete setting and environment.
+- layout: who or what stands where (sides, positions, relative placement), ONLY from facts the user or a reference states, otherwise null.
+- scale: real sizes of the named subjects and props relative to each other, ONLY from sizes the user or a reference states, otherwise null. Never invent a measurement.
+- constraints: invariants the user stated (object counts, contact rules, what may not pass through what), otherwise null.
+- continuity: what must match the start frame or the previous clip, ONLY when one is attached, otherwise null.
 - camera: one shot size and framing.
 - cameraMovement: exactly ONE camera movement (never add a second move).
 - lens: optional focal/device look only when useful (do not invent aperture/f-stops/film grain).

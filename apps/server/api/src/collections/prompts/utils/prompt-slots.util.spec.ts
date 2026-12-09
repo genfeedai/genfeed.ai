@@ -81,3 +81,31 @@ describe('promptRenderRecord', () => {
     });
   });
 });
+
+describe('promptSlotColumns scene facts', () => {
+  it('keeps layout, scale, constraints and continuity out of the columns and in structuredSlots', () => {
+    const columns = promptSlotColumns({
+      layout: 'Far side: Vincent. Near side: the opponent.',
+      scale: 'Racket 68 cm.',
+      subject: 'two padel players',
+    });
+
+    expect(columns).toEqual({
+      structuredSlots: {
+        sceneFacts: {
+          layout: 'Far side: Vincent. Near side: the opponent.',
+          scale: 'Racket 68 cm.',
+        },
+      },
+      subject: 'two padel players',
+    });
+    expect(columns).not.toHaveProperty('layout');
+    expect(columns).not.toHaveProperty('scale');
+  });
+
+  it('adds no structuredSlots when no scene fact is set', () => {
+    expect(promptSlotColumns({ subject: 'a fox' })).toEqual({
+      subject: 'a fox',
+    });
+  });
+});

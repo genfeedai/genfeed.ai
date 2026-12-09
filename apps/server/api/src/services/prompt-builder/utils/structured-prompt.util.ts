@@ -16,9 +16,13 @@ export type StructuredPromptSource = Pick<
   | 'blacklist'
   | 'camera'
   | 'cameraMovement'
+  | 'constraints'
+  | 'continuity'
+  | 'layout'
   | 'lens'
   | 'lighting'
   | 'mood'
+  | 'scale'
   | 'scene'
   | 'sounds'
   | 'speech'
@@ -34,9 +38,13 @@ export function structuredPromptFromSource(
     avoid: source.blacklist,
     camera: source.camera,
     cameraMovement: source.cameraMovement,
+    constraints: source.constraints,
+    continuity: source.continuity,
+    layout: source.layout,
     lens: source.lens,
     lighting: source.lighting,
     mood: source.mood,
+    scale: source.scale,
     scene: source.scene,
     sounds: source.sounds,
     speech: source.speech,

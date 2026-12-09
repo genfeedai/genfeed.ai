@@ -297,6 +297,34 @@ describe('PromptBuilderService', () => {
         expect(sentPrompt()).toBe('a sunset over mountains');
       });
 
+      it('states the scene facts, and leads a video prompt with layout then camera', async () => {
+        const facts = {
+          camera: 'wide from behind the near player',
+          constraints: 'One ball.',
+          layout: 'Vincent far side, opponent near side.',
+          scale: 'Racket 68 cm.',
+          subject: 'two players',
+        };
+
+        await service.buildPrompt(MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3, {
+          ...baseParams,
+          ...facts,
+          modelCategory: ModelCategory.VIDEO,
+        });
+        expect(sentPrompt()).toBe(
+          'a sunset over mountains. Layout: Vincent far side, opponent near side. Camera: wide from behind the near player. Two players. Scale: Racket 68 cm. Constraints: One ball.',
+        );
+
+        vi.mocked(replicateBuilder.buildPrompt).mockClear();
+        await service.buildPrompt(MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3, {
+          ...baseParams,
+          ...facts,
+        });
+        expect(sentPrompt()).toBe(
+          'a sunset over mountains. Two players. Layout: Vincent far side, opponent near side. Scale: Racket 68 cm. Constraints: One ball. Camera: wide from behind the near player.',
+        );
+      });
+
       it('never renders audio slots for images', async () => {
         await service.buildPrompt(MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3, {
           ...baseParams,
