@@ -207,10 +207,10 @@ export class IngredientsController {
             : { [field]: direction },
       ),
       where: {
-        // `isDeleted` stays at the top level: BaseService.withSoftDeleteFilter
-        // only honours an explicit value it can see there, and would otherwise
-        // prepend `isDeleted: false` and make the Trash place always empty.
+        // `isDeleted` stays top level: BaseService.withSoftDeleteFilter only honours
+        // an explicit value it sees there, else it prepends `isDeleted: false`.
         isDeleted: QueryDefaultsUtil.getIsDeletedDefault(query.isDeleted),
+        storagePurgedAt: null, // files the 30-day trash purge deleted
         AND: [
           ...(isAllOrganizations
             ? []
