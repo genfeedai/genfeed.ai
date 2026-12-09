@@ -422,18 +422,23 @@ export class FilesStorageController {
    */
   @Post('presigned-download')
   async getPresignedDownloadUrlForObjectKey(
-    @Body() body: { storageKey?: string },
+    @Body() body: { expiresInSeconds?: number; storageKey?: string },
   ) {
     const storageKey = body.storageKey;
     if (typeof storageKey !== 'string' || !storageKey.trim()) {
       throw new HttpException('storageKey is required', HttpStatus.BAD_REQUEST);
     }
+    // Five minutes unless the caller asks for longer, never more than an hour.
+    const requested = Number(body.expiresInSeconds);
+    const expiresIn = Number.isFinite(requested)
+      ? Math.min(Math.max(Math.floor(requested), 60), 3600)
+      : 300;
     return {
       downloadUrl: await this.s3Service.getPresignedDownloadUrlForStoredKey(
         storageKey,
-        300,
+        expiresIn,
       ),
-      expiresIn: 300,
+      expiresIn,
       key: storageKey,
     };
   }

@@ -11,6 +11,7 @@ import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/hand
 import { StripeWebhookBillingService } from '@api/endpoints/webhooks/stripe/stripe-webhook-billing.service';
 import { StripeWebhookController } from '@api/endpoints/webhooks/stripe/webhooks.stripe.controller';
 import { StripeWebhookService } from '@api/endpoints/webhooks/stripe/webhooks.stripe.service';
+import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { HttpExceptionFilter } from '@api/helpers/filters/http-exception/http-exception.filter';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SET_OWNED_CLAIM_VALUE_SCRIPT } from '@api/services/cache/cache-claim-scripts';
@@ -253,6 +254,7 @@ describe('Stripe billing HTTP composition', () => {
         { provide: LifecycleEmailService, useValue: {} },
         { provide: AccessBootstrapCacheService, useValue: {} },
         ...[
+          EventFulfilmentService,
           StripeCheckoutWebhookHandler,
           StripeCustomerWebhookHandler,
           StripePaymentWebhookHandler,
