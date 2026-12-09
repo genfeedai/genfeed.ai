@@ -38,8 +38,8 @@ import type {
 } from '@/props/studio/editor-save.props';
 import type { EditorPreviewRef } from './EditorPreview';
 import {
+  createEditorKeyDownHandler,
   useEditorClipOperations,
-  useEditorKeyboardShortcuts,
 } from './useEditorClipOperations';
 
 const DEFAULT_FPS = 30;
@@ -878,22 +878,43 @@ export function useEditorPageContent(projectId: string) {
     setState((prev) => ({ ...prev, isPlaying }));
   }, []);
 
-  useEditorKeyboardShortcuts({
+  // Keyboard shortcuts
+  // use-effect-audit: ignore subscribes to browser events
+  useEffect(() => {
+    const handleKeyDown = createEditorKeyDownHandler({
+      canDeleteClip,
+      currentFrame: state.currentFrame,
+      onDeleteClip: handleDeleteClip,
+      onPlayPause: handlePlayPause,
+      onRedo: handleRedo,
+      onSave: handleSave,
+      onSeek: handleSeek,
+      onSeekEnd: handleSeekEnd,
+      onSeekStart: handleSeekStart,
+      onSplitClip: handleSplitClip,
+      onStepBack: handleStepBack,
+      onStepForward: handleStepForward,
+      onUndo: handleUndo,
+      totalDurationFrames: state.project?.totalDurationFrames ?? 1,
+    });
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
     canDeleteClip,
-    currentFrame: state.currentFrame,
-    onDeleteClip: handleDeleteClip,
-    onPlayPause: handlePlayPause,
-    onRedo: handleRedo,
-    onSave: handleSave,
-    onSeek: handleSeek,
-    onSeekEnd: handleSeekEnd,
-    onSeekStart: handleSeekStart,
-    onSplitClip: handleSplitClip,
-    onStepBack: handleStepBack,
-    onStepForward: handleStepForward,
-    onUndo: handleUndo,
-    totalDurationFrames: state.project?.totalDurationFrames ?? 1,
-  });
+    handleDeleteClip,
+    handlePlayPause,
+    handleRedo,
+    handleSave,
+    handleSeek,
+    handleSeekEnd,
+    handleSeekStart,
+    handleSplitClip,
+    handleStepBack,
+    handleStepForward,
+    handleUndo,
+    state.currentFrame,
+    state.project?.totalDurationFrames,
+  ]);
 
   return {
     state,

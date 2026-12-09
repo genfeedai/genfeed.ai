@@ -1,22 +1,14 @@
-import type { IEditorProject } from '@genfeedai/contracts/interfaces';
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
+import type {
+  EditorKeyDownHandlerOptions,
+  UseEditorClipOperationsOptions,
+} from '@/features/studio/props/editor-clip-ops.props';
 import {
   canSplitClipAtFrame,
   computeTotalDurationFrames,
   deleteClipFromTracks,
   splitClipAtFrame,
 } from './editor-clip-ops.util';
-
-interface UseEditorClipOperationsOptions {
-  currentFrame: number;
-  defaultFps: number;
-  isReadOnly: boolean;
-  onSelectClip: (clipId: string | null) => void;
-  project: IEditorProject | null;
-  selectedClipId: string | null;
-  selectedTrackId: string | null;
-  updateProject: (updates: Partial<IEditorProject>) => void;
-}
 
 export function useEditorClipOperations({
   currentFrame,
@@ -111,24 +103,7 @@ export function useEditorClipOperations({
   };
 }
 
-interface UseEditorKeyboardShortcutsOptions {
-  canDeleteClip: boolean;
-  currentFrame: number;
-  onDeleteClip: () => void;
-  onPlayPause: () => void;
-  onRedo: () => void;
-  onSave: () => void;
-  onSeek: (frame: number) => void;
-  onSeekEnd: () => void;
-  onSeekStart: () => void;
-  onSplitClip: () => void;
-  onStepBack: () => void;
-  onStepForward: () => void;
-  onUndo: () => void;
-  totalDurationFrames: number;
-}
-
-export function useEditorKeyboardShortcuts({
+export function createEditorKeyDownHandler({
   canDeleteClip,
   currentFrame,
   onDeleteClip,
@@ -143,104 +118,83 @@ export function useEditorKeyboardShortcuts({
   onStepForward,
   onUndo,
   totalDurationFrames,
-}: UseEditorKeyboardShortcutsOptions) {
-  // use-effect-audit: ignore subscribes to browser events
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.tagName === 'SELECT' ||
-        target.isContentEditable
-      ) {
-        return;
-      }
-      switch (e.key) {
-        case ' ':
+}: EditorKeyDownHandlerOptions): (event: KeyboardEvent) => void {
+  return (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    if (
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable
+    ) {
+      return;
+    }
+    switch (e.key) {
+      case ' ':
+        e.preventDefault();
+        onPlayPause();
+        break;
+      case 'ArrowLeft':
+        e.preventDefault();
+        if (e.shiftKey) {
+          onSeek(Math.max(0, currentFrame - 10));
+        } else {
+          onStepBack();
+        }
+        break;
+      case 'ArrowRight':
+        e.preventDefault();
+        if (e.shiftKey) {
+          onSeek(Math.min(totalDurationFrames - 1, currentFrame + 10));
+        } else {
+          onStepForward();
+        }
+        break;
+      case 'Home':
+        e.preventDefault();
+        onSeekStart();
+        break;
+      case 'End':
+        e.preventDefault();
+        onSeekEnd();
+        break;
+      case 's':
+        if (e.metaKey || e.ctrlKey) {
           e.preventDefault();
-          onPlayPause();
-          break;
-        case 'ArrowLeft':
+          onSave();
+        }
+        break;
+      case 'z':
+      case 'Z':
+        if (e.metaKey || e.ctrlKey) {
           e.preventDefault();
           if (e.shiftKey) {
-            onSeek(Math.max(0, currentFrame - 10));
-          } else {
-            onStepBack();
-          }
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          if (e.shiftKey) {
-            onSeek(Math.min(totalDurationFrames - 1, currentFrame + 10));
-          } else {
-            onStepForward();
-          }
-          break;
-        case 'Home':
-          e.preventDefault();
-          onSeekStart();
-          break;
-        case 'End':
-          e.preventDefault();
-          onSeekEnd();
-          break;
-        case 's':
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            onSave();
-          }
-          break;
-        case 'z':
-        case 'Z':
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            if (e.shiftKey) {
-              onRedo();
-            } else {
-              onUndo();
-            }
-          }
-          break;
-        case 'y':
-          if (e.ctrlKey && !e.metaKey) {
-            e.preventDefault();
             onRedo();
+          } else {
+            onUndo();
           }
-          break;
-        case 'b':
-        case 'B':
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            onSplitClip();
-          }
-          break;
-        case 'Delete':
-        case 'Backspace':
-          if (canDeleteClip) {
-            e.preventDefault();
-            onDeleteClip();
-          }
-          break;
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    canDeleteClip,
-    currentFrame,
-    onDeleteClip,
-    onPlayPause,
-    onRedo,
-    onSave,
-    onSeek,
-    onSeekEnd,
-    onSeekStart,
-    onSplitClip,
-    onStepBack,
-    onStepForward,
-    onUndo,
-    totalDurationFrames,
-  ]);
+        }
+        break;
+      case 'y':
+        if (e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          onRedo();
+        }
+        break;
+      case 'b':
+      case 'B':
+        if (e.metaKey || e.ctrlKey) {
+          e.preventDefault();
+          onSplitClip();
+        }
+        break;
+      case 'Delete':
+      case 'Backspace':
+        if (canDeleteClip) {
+          e.preventDefault();
+          onDeleteClip();
+        }
+        break;
+    }
+  };
 }
