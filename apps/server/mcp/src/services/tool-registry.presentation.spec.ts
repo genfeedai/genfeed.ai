@@ -75,6 +75,18 @@ function build() {
       publishedUrl: null,
       verified: { mediaGone: true, postGone: true },
     }),
+    listWorkflowTemplates: vi.fn().mockResolvedValue([
+      {
+        category: 'image',
+        description: 'Example content',
+        estimate: { credits: null, status: 'unavailable', unpricedNodeIds: [] },
+        id: 'example-template',
+        inputs: [],
+        name: 'Example result',
+        outputs: [],
+        variations: 1,
+      },
+    ]),
     evaluateMcpToolResult: vi.fn().mockResolvedValue({ outcome: 'allowed' }),
     isApprovalRequired: vi.fn().mockResolvedValue(true),
     runConfirmed: vi.fn(async (work: () => Promise<unknown>) => work()),

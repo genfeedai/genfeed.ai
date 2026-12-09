@@ -231,6 +231,7 @@ describe('ToolRegistryService', () => {
     getWorkflowStatus: ReturnType<typeof vi.fn>;
     getSocialConversation: ReturnType<typeof vi.fn>;
     inspectWorkflow: ReturnType<typeof vi.fn>;
+    inspectWorkflowTemplate: ReturnType<typeof vi.fn>;
     duplicateWorkflow: ReturnType<typeof vi.fn>;
     setWorkflowSchedule: ReturnType<typeof vi.fn>;
     listWorkflowRuns: ReturnType<typeof vi.fn>;
@@ -307,6 +308,7 @@ describe('ToolRegistryService', () => {
               status: 'active',
               steps: [],
             }),
+            inspectWorkflowTemplate: vi.fn().mockResolvedValue(undefined),
             inspectWorkflow: vi.fn().mockResolvedValue({
               id: 'wf-1',
               name: 'System Flow',
