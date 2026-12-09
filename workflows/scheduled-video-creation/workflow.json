@@ -21,7 +21,7 @@
             "fps": 30,
             "model": "kwaivgi/kling-v4-flash",
             "prompt": "${prompt}",
-            "resolution": "1080p",
+            "resolution": "720p",
             "style": "cinematic"
           }
         }
