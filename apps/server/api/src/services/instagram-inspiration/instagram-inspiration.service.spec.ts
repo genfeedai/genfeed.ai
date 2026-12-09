@@ -169,5 +169,11 @@ describe('InstagramInspirationService', () => {
       status: 'draft',
       workflowId: 'workflow-1',
     });
+    const payload = workflowsService.createWorkflow.mock.calls[0]?.[2] as {
+      nodes: Array<{ data: { config: { model?: string } } }>;
+    };
+    expect(
+      payload.nodes.map((node) => node.data.config.model).filter(Boolean),
+    ).toEqual(['kwaivgi/kling-v4-flash']);
   });
 });

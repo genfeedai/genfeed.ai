@@ -99,6 +99,50 @@ describe('FFmpegEffectsService', () => {
     });
   });
 
+  describe('stackVideos()', () => {
+    const filterOf = () => {
+      const args = coreService.executeFFmpeg.mock.calls[0]?.[0] as string[];
+      return args[args.indexOf('-filter_complex') + 1] as string;
+    };
+
+    it('stacks top and bottom by default in an even 1080x1920 frame without sound', async () => {
+      await service.stackVideos('/tmp/a.mp4', '/tmp/b.mp4', '/tmp/out.mp4');
+
+      expect(filterOf()).toContain('scale=1080:960');
+      expect(filterOf()).toContain('crop=1080:960');
+      expect(filterOf()).toContain('[first][second]vstack=inputs=2:shortest=1');
+      const args = coreService.executeFFmpeg.mock.calls[0]?.[0] as string[];
+      expect(args).toContain('-an');
+      expect(args.slice(0, 4)).toEqual([
+        '-i',
+        '/tmp/a.mp4',
+        '-i',
+        '/tmp/b.mp4',
+      ]);
+    });
+
+    it('places the videos side by side with an even half width', async () => {
+      await service.stackVideos('/tmp/a.mp4', '/tmp/b.mp4', '/tmp/out.mp4', {
+        height: 1080,
+        layout: 'horizontal',
+        width: 1922,
+      });
+
+      expect(filterOf()).toContain('scale=960:1080');
+      expect(filterOf()).toContain('hstack=inputs=2:shortest=1');
+    });
+
+    it('keeps the sound of the chosen video', async () => {
+      await service.stackVideos('/tmp/a.mp4', '/tmp/b.mp4', '/tmp/out.mp4', {
+        audioFrom: 'second',
+      });
+
+      const args = coreService.executeFFmpeg.mock.calls[0]?.[0] as string[];
+      expect(args).toContain('1:a?');
+      expect(args).not.toContain('-an');
+    });
+  });
+
   describe('createSplitScreen()', () => {
     it('calls executeFFmpeg with hstack filter', async () => {
       await service.createSplitScreen(

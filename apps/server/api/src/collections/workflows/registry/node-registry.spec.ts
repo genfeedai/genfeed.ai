@@ -89,6 +89,18 @@ describe('workflow presentation node registry', () => {
     });
   });
 
+  it('describes the video effects: a label from an input, two stacked videos, a video back', () => {
+    const overlay = getNodeDefinition('effect-text-overlay');
+    expect(overlay?.configSchema?.text?.required).toBeFalsy();
+    expect(overlay?.inputs?.text).toMatchObject({ required: false });
+    expect(overlay?.outputs).toHaveProperty('videoUrl');
+
+    const split = getNodeDefinition('effect-split-screen');
+    expect(split?.configSchema?.layout).toMatchObject({ default: 'vertical' });
+    expect(split?.inputs?.videos).toMatchObject({ multiple: true });
+    expect(split?.outputs).toHaveProperty('videoUrl');
+  });
+
   it('keeps connection compatibility behavior stable', () => {
     expect(
       validateConnection('input-image', 'image', 'ai-generate-image', 'image'),
