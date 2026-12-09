@@ -116,6 +116,12 @@ export interface CreatorArticleGridProps {
   isBylineVisible?: boolean;
 }
 
+/** An article as a card of the same frame as a post card. */
+export interface CreatorArticleTileProps {
+  article: Article;
+  handle: string;
+}
+
 export interface CreatorPostCardProps {
   handle: string;
   post: Post;
@@ -269,24 +275,12 @@ export interface ClaimHandleBandProps {
   id?: string;
 }
 
-/** One article on a creator's articles page or profile, as plain data for the blog's card. */
-export interface CreatorContentItem {
-  category: string;
-  coverUrl?: string;
-  href: string;
-  id: string;
-  minutes: number;
-  publishedAt: string;
-  summary?: string;
-  title: string;
-}
-
 export interface CreatorGalleryLayoutProps {
   brand: Brand;
   children: ReactNode;
   handle: string;
   /** The breadcrumb's last step. */
-  kind: 'articles' | 'posts';
+  kind: 'analytics' | 'articles' | 'posts';
   subtitle: string;
   title: string;
 }

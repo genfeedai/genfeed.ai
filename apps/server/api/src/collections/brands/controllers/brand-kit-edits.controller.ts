@@ -1,12 +1,12 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BRAND_OS_EDIT_ROLES } from '@api/collections/brands/constants/brand-os-edit-roles.constant';
 import { ApproveBrandKitDto } from '@api/collections/brands/dto/approve-brand-kit.dto';
+import { SaveBrandKitRulesDto } from '@api/collections/brands/dto/save-brand-kit-rules.dto';
 import {
   type UpdateBrandAgentConfigDto,
   UpdateBrandAgentStrategyDto,
   UpdateBrandAgentVoiceDto,
 } from '@api/collections/brands/dto/update-brand-agent-config.dto';
-import { SaveBrandKitRulesDto } from '@api/collections/brands/dto/save-brand-kit-rules.dto';
 import { UpdateBrandKitIdentityDto } from '@api/collections/brands/dto/update-brand-kit-identity.dto';
 import { UpdateBrandKitVisualIdentityDto } from '@api/collections/brands/dto/update-brand-kit-visual-identity.dto';
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';

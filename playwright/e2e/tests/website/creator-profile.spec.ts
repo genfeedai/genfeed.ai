@@ -13,6 +13,7 @@ test.describe('Creator profile: unknown handle', () => {
     '/@no-such-creator-handle/posts',
     '/@no-such-creator-handle/articles',
     '/@no-such-creator-handle/articles/no-such-article',
+    '/@no-such-creator-handle/analytics',
   ]) {
     test(`${path} shows the not found page`, async ({ page }) => {
       const response = await page.goto(path, { waitUntil: 'networkidle' });
@@ -27,11 +28,11 @@ test.describe('Creator profile: unknown handle', () => {
 });
 
 /**
- * The one-line footer under a creator's page, on a phone: the four links stay
- * on one row with thumb-sized targets, "Made with Genfeed" leads to the landing
- * page, there is no sign-up button, and nothing pushes the page wider than the
- * screen. Needs the public API with the Genfeed brand's page, so it stands
- * down where that page is not served.
+ * The footer under a creator's page, on a phone: centred, the small Genfeed
+ * logo in line with the four links (thumb-sized targets), a "Create your
+ * account" link to sign-up, the copyright line, and nothing pushing the page
+ * wider than the screen. Needs the public API with the Genfeed brand's page, so
+ * it stands down where that page is not served.
  */
 test.describe('Creator profile: mobile footer', () => {
   test.use({
@@ -40,7 +41,7 @@ test.describe('Creator profile: mobile footer', () => {
     viewport: { height: 844, width: 390 },
   });
 
-  test('keeps the links on one row and has no Join Genfeed button', async ({
+  test('has the logo in line with every link and a sign-up link', async ({
     page,
   }) => {
     const response = await page.goto('/@genfeedai', {
@@ -57,29 +58,98 @@ test.describe('Creator profile: mobile footer', () => {
     await nav.scrollIntoViewIfNeeded();
     await expect(nav).toBeVisible();
 
-    const links = await Promise.all(
-      ['Pricing', 'Docs', 'Terms', 'Privacy'].map((name) =>
-        nav.getByRole('link', { name, exact: true }).boundingBox(),
-      ),
+    const logo = nav.getByRole('link', { name: 'Genfeed.ai home' });
+    await expect(logo).toHaveAttribute('href', /^\/(\?ref=[a-z0-9]+)?$/);
+
+    // The logo and the links share one row: the same vertical centre.
+    const links = ['Pricing', 'Docs', 'Terms', 'Privacy'].map((name) =>
+      nav.getByRole('link', { name, exact: true }),
     );
-    const tops = new Set<number>();
-    for (const box of links) {
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      tops.add(Math.round(box?.y ?? -1));
+    const boxes = await Promise.all(
+      [logo, ...links].map((link) => link.boundingBox()),
+    );
+    const centres = new Set<number>();
+    for (const box of boxes) {
+      centres.add(Math.round((box?.y ?? -1) + (box?.height ?? 0) / 2));
     }
-    expect(tops.size).toBe(1);
+    expect(centres.size).toBe(1);
+    for (const box of boxes.slice(1)) {
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
 
     await expect(
-      nav.getByRole('link', { name: 'Made with Genfeed' }),
-    ).toHaveAttribute('href', /^\/(\?ref=[a-z0-9]+)?$/);
-    await expect(nav.getByRole('link', { name: 'Join Genfeed' })).toHaveCount(
-      0,
-    );
+      nav.getByRole('link', { name: 'Create your account' }),
+    ).toHaveAttribute('href', /sign-up/);
+    await expect(nav.getByText(/ALL RIGHTS RESERVED/)).toBeVisible();
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+/**
+ * The profile header: Analytics beside Support when the creator shows their
+ * numbers, and one logo button per connected social, equal in width within a
+ * row and never more than three to a row.
+ */
+test.describe('Creator profile: header and socials', () => {
+  test('puts the social logo buttons in equal-width rows of at most three', async ({
+    page,
+  }) => {
+    const response = await page.goto('/@genfeedai', {
+      waitUntil: 'networkidle',
+    });
+    test.skip(
+      response?.status() !== 200,
+      'the Genfeed brand page is not served here',
+    );
+
+    const socials = page.getByRole('list', { name: 'Socials' });
+    test.skip(
+      (await socials.count()) === 0,
+      'the Genfeed brand has no connected social here',
+    );
+
+    const boxes = await socials.getByRole('link').evaluateAll((links) =>
+      links.map((link) => {
+        const rect = link.getBoundingClientRect();
+        return { top: Math.round(rect.top), width: Math.round(rect.width) };
+      }),
+    );
+    const rows = new Map<number, number[]>();
+    for (const box of boxes) {
+      rows.set(box.top, [...(rows.get(box.top) ?? []), box.width]);
+    }
+    for (const widths of rows.values()) {
+      expect(widths.length).toBeLessThanOrEqual(3);
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('opens the public analytics page from the Analytics button', async ({
+    page,
+  }) => {
+    const response = await page.goto('/@genfeedai', {
+      waitUntil: 'networkidle',
+    });
+    test.skip(
+      response?.status() !== 200,
+      'the Genfeed brand page is not served here',
+    );
+
+    const analytics = page.getByRole('link', { name: 'Analytics' });
+    test.skip(
+      (await analytics.count()) === 0,
+      'the Genfeed brand does not show its analytics here',
+    );
+
+    await expect(analytics).toHaveAttribute('href', '/@genfeedai/analytics');
+    await analytics.click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+      'Analytics for',
+    );
   });
 });
 
@@ -200,6 +270,37 @@ test.describe('Creator profile: posts', () => {
     await expect(
       page.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toBeVisible();
+  });
+
+  test('shows post cards two across on a phone, one card per post group', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    const response = await page.goto('/@genfeedai/posts', {
+      waitUntil: 'networkidle',
+    });
+    test.skip(
+      response?.status() !== 200,
+      'the Genfeed brand page is not served here',
+    );
+
+    const cards = page.locator('main a[href*="/@genfeedai/posts/"]');
+    test.skip(
+      (await cards.count()) < 2,
+      'the Genfeed brand has fewer than two public posts here',
+    );
+
+    // One link per card: a post that went out on several networks is not repeated.
+    const hrefs = await cards.evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href')),
+    );
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+
+    const [first, second] = await Promise.all([
+      cards.nth(0).boundingBox(),
+      cards.nth(1).boundingBox(),
+    ]);
+    expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1))).toBeLessThan(2);
   });
 
   test('lists every article at /articles', async ({ page }) => {

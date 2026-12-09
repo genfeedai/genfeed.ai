@@ -12,17 +12,15 @@ const notFound = vi.hoisted(() =>
 
 vi.mock('next/navigation', () => ({ notFound }));
 vi.mock('../creator-loader', () => ({ getPublicBrandBySlug }));
-vi.mock('./articles-loader', () => ({
-  articleItem: (article: { id: string; label: string }, handle: string) => ({
-    href: `/@${handle}/articles/${article.id}`,
-    title: article.label,
-  }),
-  getCreatorArticles,
-}));
-vi.mock('@web-components/creator/CreatorContentCard', () => ({
-  default: ({ item }: { item: { href: string; title: string } }) => (
-    <a href={item.href}>{item.title}</a>
-  ),
+vi.mock('./articles-loader', () => ({ getCreatorArticles }));
+vi.mock('@web-components/creator/CreatorArticleTile', () => ({
+  default: ({
+    article,
+    handle,
+  }: {
+    article: { id: string; label: string };
+    handle: string;
+  }) => <a href={`/@${handle}/articles/${article.id}`}>{article.label}</a>,
 }));
 vi.mock('@web-components/profile/ProfileSubscribe', () => ({
   default: () => null,
@@ -46,7 +44,7 @@ describe('CreatorArticlesPage', () => {
       { id: 'a-2', label: 'The Frontier Tax' },
     ]);
 
-    render(
+    const { container } = render(
       await CreatorArticlesPage({
         params: Promise.resolve({ handle: 'vincentshipsit' }),
       }),
@@ -55,6 +53,11 @@ describe('CreatorArticlesPage', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Articles by Vincent',
     );
+    // The articles sit on the same tile grid as posts: two across on a phone.
+    const tiles = screen.getByRole('link', { name: /Frontier/ }).parentElement;
+    expect(tiles?.className).toContain('grid-cols-2');
+    expect(tiles?.className).toContain('lg:grid-cols-5');
+    expect(container.querySelector('.columns-2')).toBeNull();
     expect(
       screen
         .getByRole('link', { name: /Distribution is the job/ })

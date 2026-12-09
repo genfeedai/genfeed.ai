@@ -564,7 +564,7 @@ export class BrandsService extends BaseService<Brand> {
   }
 
   /**
-   * Lifetime views, impressions and engagements of the brand: the totals its
+   * Lifetime followers, views and engagements of the brand: the totals its
    * public profile shows, readable by the owner while the profile is private.
    */
   public async findBrandReach(

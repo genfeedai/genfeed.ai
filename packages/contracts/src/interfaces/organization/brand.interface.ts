@@ -145,8 +145,25 @@ export interface IPublicBrandSocial {
 export interface IPublicBrandReach {
   engagements: number | null;
   followers: number | null;
-  impressions: number | null;
+  /** The larger of a post's views and impressions, summed over its posts. */
   views: number | null;
+}
+
+/** One connected platform's share of a profile's reach. */
+export interface IPublicBrandPlatformReach {
+  engagements: number;
+  followers: number | null;
+  /** Lowercase platform key, such as `instagram` or `twitter`. */
+  platform: string;
+  /** Posts that reported numbers on this platform. */
+  posts: number;
+  views: number;
+}
+
+/** The public analytics page: the profile's totals and each platform's share. */
+export interface IPublicBrandAnalytics {
+  platforms: IPublicBrandPlatformReach[];
+  totals: IPublicBrandReach;
 }
 
 export interface IBrandAgentVoice {

@@ -3,48 +3,54 @@ import { describe, expect, it } from 'vitest';
 import CreatorFooter from './CreatorFooter';
 
 describe('CreatorFooter', () => {
-  it('links Made with Genfeed to the landing page with the owner referral code', () => {
+  it('links the Genfeed logo to the landing page with the owner referral code', () => {
     render(<CreatorFooter referralCode="frend2345xyz" />);
 
-    expect(
-      screen.getByRole('link', { name: 'Made with Genfeed' }),
-    ).toHaveAttribute('href', '/?ref=frend2345xyz');
+    expect(screen.getAllByRole('link')[0]?.getAttribute('href')).toBe(
+      '/?ref=frend2345xyz',
+    );
   });
 
-  it('links Made with Genfeed to the plain landing page when the owner has no code', () => {
+  it('links the Genfeed logo to the plain landing page when the owner has no code', () => {
     render(<CreatorFooter />);
 
-    expect(
-      screen.getByRole('link', { name: 'Made with Genfeed' }),
-    ).toHaveAttribute('href', '/');
+    expect(screen.getAllByRole('link')[0]?.getAttribute('href')).toBe('/');
   });
 
-  it('has no Join Genfeed button and no link to sign-up', () => {
+  it('offers Create your account, sign-up carrying the owner referral code', () => {
     render(<CreatorFooter referralCode="frend2345xyz" />);
 
-    expect(
-      screen.queryByRole('link', { name: 'Join Genfeed' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen
-        .getAllByRole('link')
-        .some((link) => link.getAttribute('href')?.includes('sign-up')),
-    ).toBe(false);
+    const signUp = screen.getByRole('link', { name: 'Create your account' });
+    expect(signUp.getAttribute('href')).toContain('sign-up');
+    expect(signUp.getAttribute('href')).toContain('frend2345xyz');
   });
 
-  it('keeps one line of links so the page is not a crawl dead end', () => {
+  it('keeps every link the footer had, with the logo in line with them', () => {
     render(<CreatorFooter />);
 
     const hrefs = screen
       .getAllByRole('link')
       .map((link) => link.getAttribute('href'));
 
-    expect(hrefs).toEqual([
+    expect(hrefs.slice(0, 5)).toEqual([
       '/',
       '/pricing',
       'https://docs.genfeed.ai',
       '/terms',
       '/privacy',
     ]);
+    // The logo and the four links share one row.
+    const [logo, pricing] = screen.getAllByRole('link');
+    expect(logo?.parentElement?.parentElement).toBe(pricing?.parentElement);
+  });
+
+  it('centres its content and shows the copyright line', () => {
+    render(<CreatorFooter />);
+
+    expect(screen.getByRole('navigation').className).toContain('items-center');
+    expect(screen.getByRole('navigation').className).toContain('text-center');
+    expect(
+      screen.getByText(/GENFEED\.AI\. ALL RIGHTS RESERVED\./),
+    ).toBeVisible();
   });
 });

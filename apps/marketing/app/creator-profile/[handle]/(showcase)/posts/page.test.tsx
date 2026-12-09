@@ -49,6 +49,10 @@ describe('CreatorPostsPage', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Posts by Vincent',
     );
+    // Posts and articles share one tile grid: two across on a phone.
+    const tiles = screen.getByRole('link', { name: /Koro/ }).parentElement;
+    expect(tiles?.className).toContain('grid-cols-2');
+    expect(tiles?.className).toContain('lg:grid-cols-5');
     expect(
       screen
         .getByRole('link', { name: /Distribution is the job/ })

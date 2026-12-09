@@ -503,4 +503,27 @@ describe('PublicService', () => {
       );
     });
   });
+
+  describe('findPublicAnalytics', () => {
+    it('reads the per-platform reach of a public brand', async () => {
+      const analytics = {
+        platforms: [
+          { engagements: 4, followers: 10, platform: 'twitter', views: 100 },
+        ],
+        totals: { engagements: 4, followers: 10, views: 100 },
+      };
+      http.get.mockResolvedValue(axiosResponse({ data: analytics }));
+
+      await expect(service.findPublicAnalytics('brand/1')).resolves.toEqual(
+        analytics,
+      );
+      expect(http.get).toHaveBeenCalledWith('brands/brand%2F1/analytics');
+    });
+
+    it('is null when the brand hides its analytics', async () => {
+      http.get.mockResolvedValue(axiosResponse({ data: null }));
+
+      await expect(service.findPublicAnalytics('brand-1')).resolves.toBeNull();
+    });
+  });
 });
