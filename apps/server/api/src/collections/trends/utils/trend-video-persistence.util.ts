@@ -5,6 +5,7 @@ import {
 } from '@api/collections/trends/services/modules/trend-playback.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { toPrismaJson } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 /** Separator that cannot appear in a platform id or external id. */
 const TREND_KEY_SEPARATOR = '\u0000';
@@ -46,61 +47,64 @@ function renewedCopy(
     : {};
 }
 
-export async function persistViralVideo(
-  prisma: PrismaService,
-  platform: string,
-  video: Record<string, unknown>,
-  expiresAt: Date,
-  existingVideoIds: Map<string, string>,
-  existingPlayback: Map<string, TrendPlaybackFields>,
-): Promise<void> {
-  const externalId = video.externalId as string | undefined;
+export const persistViralVideo = traced(
+  'persistViralVideo',
+  async (
+    prisma: PrismaService,
+    platform: string,
+    video: Record<string, unknown>,
+    expiresAt: Date,
+    existingVideoIds: Map<string, string>,
+    existingPlayback: Map<string, TrendPlaybackFields>,
+  ): Promise<void> => {
+    const externalId = video.externalId as string | undefined;
 
-  if (!externalId) {
-    await prisma.trendingVideo.create({
-      data: {
-        data: toPrismaJson({
-          ...video,
-          expiresAt,
-          isCurrent: true,
+    if (!externalId) {
+      await prisma.trendingVideo.create({
+        data: {
+          data: toPrismaJson({
+            ...video,
+            expiresAt,
+            isCurrent: true,
+            isDeleted: false,
+            lastSeenAt: new Date(),
+          }),
           isDeleted: false,
-          lastSeenAt: new Date(),
-        }),
+        },
+      });
+      return;
+    }
+
+    const videoKey = trendKey(platform, externalId);
+    const matchId = existingVideoIds.get(videoKey);
+    const savedCopy = existingPlayback.get(videoKey);
+    const dataPayload = {
+      ...video,
+      ...renewedCopy(savedCopy),
+      expiresAt,
+      isCurrent: true,
+      isDeleted: false,
+      lastSeenAt: new Date(),
+    };
+
+    if (matchId) {
+      await prisma.trendingVideo.update({
+        data: { data: toPrismaJson(dataPayload) },
+        where: { id: matchId },
+      });
+      return;
+    }
+
+    const created = await prisma.trendingVideo.create({
+      data: {
+        data: toPrismaJson(dataPayload),
         isDeleted: false,
       },
     });
-    return;
-  }
-
-  const videoKey = trendKey(platform, externalId);
-  const matchId = existingVideoIds.get(videoKey);
-  const savedCopy = existingPlayback.get(videoKey);
-  const dataPayload = {
-    ...video,
-    ...renewedCopy(savedCopy),
-    expiresAt,
-    isCurrent: true,
-    isDeleted: false,
-    lastSeenAt: new Date(),
-  };
-
-  if (matchId) {
-    await prisma.trendingVideo.update({
-      data: { data: toPrismaJson(dataPayload) },
-      where: { id: matchId },
-    });
-    return;
-  }
-
-  const created = await prisma.trendingVideo.create({
-    data: {
-      data: toPrismaJson(dataPayload),
-      isDeleted: false,
-    },
-  });
-  // Keep the index authoritative so a key repeated inside this batch
-  // updates the row we just created instead of duplicating it.
-  if (created.id) {
-    existingVideoIds.set(videoKey, created.id);
-  }
-}
+    // Keep the index authoritative so a key repeated inside this batch
+    // updates the row we just created instead of duplicating it.
+    if (created.id) {
+      existingVideoIds.set(videoKey, created.id);
+    }
+  },
+);
