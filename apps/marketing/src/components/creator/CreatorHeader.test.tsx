@@ -87,7 +87,10 @@ describe('CreatorHeader', () => {
   });
 
   it('puts Analytics next to Support, in the same pill size, when the creator shows their numbers', () => {
-    renderHeader({ reach: { engagements: 1, followers: 1, views: 1 } });
+    renderHeader({
+      hasAnalytics: true,
+      reach: { engagements: 1, followers: 1, views: 1 },
+    });
 
     const analytics = screen.getByRole('link', { name: 'Analytics' });
     expect(analytics.getAttribute('href')).toBe('/@shayla/analytics');
@@ -100,8 +103,18 @@ describe('CreatorHeader', () => {
   });
 
   it('has no Analytics button for a creator who turned Public analytics off', () => {
-    renderHeader({ reach: null });
+    renderHeader({ hasAnalytics: false, reach: null });
 
+    expect(screen.queryByRole('link', { name: 'Analytics' })).toBeNull();
+  });
+
+  it('has no Analytics button while the analytics page cannot be served, even with reach to show', () => {
+    renderHeader({
+      hasAnalytics: false,
+      reach: { engagements: 1, followers: 1, views: 1 },
+    });
+
+    expect(screen.getByTestId('creator-reach')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Analytics' })).toBeNull();
   });
 });

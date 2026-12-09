@@ -13,6 +13,7 @@ const findPublicPostsPage = vi.fn<() => Promise<IPaginatedResponse<Post>>>();
 const findPublicVideosPage = vi.fn();
 const findPublicImagesPage = vi.fn();
 const findPublicReferralCode = vi.fn<() => Promise<string | null>>();
+const findPublicAnalytics = vi.fn();
 
 vi.mock('@public/models/models-loader', () => ({
   getPublicModels: async () => null,
@@ -35,6 +36,7 @@ vi.mock('@web-components/profile/ProfileImages', () => ({
 vi.mock('@services/external/public.service', () => ({
   PublicService: {
     getInstance: () => ({
+      findPublicAnalytics,
       findPublicArticlesPage,
       findPublicImagesPage,
       findPublicPostsPage,
@@ -121,6 +123,10 @@ beforeEach(() => {
   findPublicVideosPage.mockResolvedValue(EMPTY);
   findPublicImagesPage.mockResolvedValue(EMPTY);
   findPublicReferralCode.mockResolvedValue('owner2345xyz');
+  findPublicAnalytics.mockResolvedValue({
+    platforms: [],
+    totals: { engagements: 0, followers: 0, views: 0 },
+  });
 });
 
 describe('getPublicBrandBySlug', () => {
@@ -158,6 +164,18 @@ describe('getCreatorProfileData', () => {
       posts: 3,
       videos: 0,
     });
+  });
+
+  it('offers the Analytics page only when the API serves it', async () => {
+    await expect(
+      getCreatorProfileData('data-analytics'),
+    ).resolves.toMatchObject({ hasAnalytics: true });
+
+    findPublicAnalytics.mockRejectedValue(new Error('route not deployed'));
+
+    await expect(
+      getCreatorProfileData('data-no-analytics'),
+    ).resolves.toMatchObject({ hasAnalytics: false });
   });
 
   it('reads a failed listing as none and keeps the profile', async () => {

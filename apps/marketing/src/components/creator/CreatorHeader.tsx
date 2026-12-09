@@ -28,13 +28,12 @@ const ACTION_CLASS =
 export default function CreatorHeader({
   brand,
   handle,
+  hasAnalytics = false,
   profileUrl,
   reach = null,
 }: CreatorHeaderProps): React.ReactElement {
   const label = brand.label?.trim() || `@${handle}`;
   const isSupportShown = handle !== GENFEED_BRAND_HANDLE;
-  // A brand that turned Public analytics off has no reach to show, so it has no analytics page.
-  const hasAnalytics = reach !== null;
 
   return (
     <header className="relative flex flex-col items-center gap-3 text-center">
