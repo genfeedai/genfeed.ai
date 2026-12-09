@@ -16,8 +16,12 @@ export default function EditorPageContent({
     isReadOnly,
     canUndo,
     canRedo,
+    canSplitClip,
+    canDeleteClip,
     handleUndo,
     handleRedo,
+    handleSplitClip,
+    handleDeleteClip,
     previewRef,
     handlePlayPause,
     handleSeek,
@@ -77,6 +81,8 @@ export default function EditorPageContent({
       saveStatus={state.saveStatus}
       canUndo={canUndo}
       canRedo={canRedo}
+      canSplitClip={canSplitClip}
+      canDeleteClip={canDeleteClip}
       isRendering={state.isRendering}
       isReadOnly={isReadOnly}
       hasSaveConflict={state.hasSaveConflict}
@@ -93,6 +99,8 @@ export default function EditorPageContent({
       onFormatChange={handleFormatChange}
       onAddVideoTrack={handleAddVideoTrack}
       onAddAudioTrack={handleAddAudioTrack}
+      onSplitClip={handleSplitClip}
+      onDeleteClip={handleDeleteClip}
       onSave={handleSave}
       onUndo={handleUndo}
       onRedo={handleRedo}

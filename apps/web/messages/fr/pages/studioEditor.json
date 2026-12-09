@@ -42,11 +42,15 @@
     }
   },
   "toolbar": {
+    "deleteClip": "Supprimer le clip sélectionné",
+    "deleteClipTooltip": "Supprimer le clip sélectionné (Suppr)",
     "redo": "Rétablir",
     "redoTooltip": "Rétablir (Maj+Cmd/Ctrl+Z)",
     "saveFailed": "Pas encore enregistré. Nouvelle tentative",
     "saved": "Toutes les modifications sont enregistrées",
     "saving": "Enregistrement…",
+    "splitClip": "Couper le clip à la tête de lecture",
+    "splitClipTooltip": "Couper le clip à la tête de lecture (Cmd/Ctrl+B)",
     "undo": "Annuler",
     "undoTooltip": "Annuler (Cmd/Ctrl+Z)",
     "unsaved": "Modifications non enregistrées"

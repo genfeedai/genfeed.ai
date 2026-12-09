@@ -5,7 +5,10 @@ import type {
   IDesktopCliAgentTurnRequest,
   IDesktopLocalDelegationRecord,
 } from '@genfeedai/contracts/desktop';
-import type { LocalControlPlaneServer } from '@genfeedai/local-server';
+import {
+  getContentSpecialist,
+  type LocalControlPlaneServer,
+} from '@genfeedai/local-server';
 
 interface StudioDelegationTurnRunner {
   cancelTurn(turnId: string): void;
@@ -84,6 +87,17 @@ export class StudioDelegationRunnerService {
     if (this.isDisposed) {
       return;
     }
+    const specialist = getContentSpecialist(delegation.role);
+    const workspaceFolder = delegation.workspaceFolder?.trim() || null;
+    if (specialist.requiresWorkspaceFolder && !workspaceFolder) {
+      this.options.localControlPlane.updateDelegationStatus({
+        status: 'failed',
+        summary: `Specialist role "${delegation.role}" requires an approved workspaceFolder.`,
+        taskId: delegation.taskId,
+      });
+      return;
+    }
+
     const turnId = buildDelegationTurnId(delegation.taskId);
     this.activeTurnByTaskId.set(delegation.taskId, turnId);
     this.options.localControlPlane.updateDelegationStatus({
@@ -91,20 +105,38 @@ export class StudioDelegationRunnerService {
       taskId: delegation.taskId,
     });
 
-    const prompt = `${delegation.title}\n\n${delegation.brief}`;
+    const workflowLine = delegation.workflowSlug
+      ? `\n\nPreferred catalog workflow: ${delegation.workflowSlug}`
+      : '';
+    const prompt = `${delegation.title}\n\n${delegation.brief}${workflowLine}`;
     const request: IDesktopCliAgentTurnRequest = {
+      ...(delegation.brandId ? { brandId: delegation.brandId } : {}),
       ...(delegation.model ? { model: delegation.model } : {}),
       prompt,
       runtimeKey: delegation.runtimeKey,
       specialistRole: delegation.role,
       threadId: null,
       turnId,
+      ...(workspaceFolder ? { workspaceFolder } : {}),
     };
 
     try {
-      await this.options.cliAgentRuntime.startTurn(request, (payload) => {
-        this.handleDelegationEvent(delegation.taskId, turnId, payload.event);
-      });
+      const handle = await this.options.cliAgentRuntime.startTurn(
+        request,
+        (payload) => {
+          this.handleDelegationEvent(delegation.taskId, turnId, payload.event);
+        },
+      );
+      if (
+        handle?.threadId &&
+        this.activeTurnByTaskId.get(delegation.taskId) === turnId
+      ) {
+        this.options.localControlPlane.updateDelegationStatus({
+          childThreadId: handle.threadId,
+          status: 'working',
+          taskId: delegation.taskId,
+        });
+      }
     } catch (error) {
       this.activeTurnByTaskId.delete(delegation.taskId);
       const message =

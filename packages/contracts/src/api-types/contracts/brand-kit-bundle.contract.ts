@@ -6,6 +6,7 @@ import {
   BRAND_FONT_FAMILY_NAME_MAX,
   brandPaletteSchema,
 } from './brand-kit-style.contract';
+import { brandVideoRulesV1Schema } from './brand-video-rules.contract';
 
 /**
  * A brand kit as one ZIP file (#9710): `manifest.json` plus the logo, banner
@@ -123,6 +124,7 @@ export const brandKitBundleManifestSchema = z
       ),
     logos: logoEntriesSchema,
     banners: bannerEntriesSchema,
+    videoRules: brandVideoRulesV1Schema.optional(),
   })
   .refine(
     (manifest) =>

@@ -369,6 +369,7 @@ export class LocalControlPlaneServer {
   }
 
   updateDelegationStatus(input: {
+    childThreadId?: string | null;
     status: DesktopLocalDelegationStatus;
     summary?: string | null;
     taskId: string;
@@ -773,21 +774,21 @@ export class LocalControlPlaneServer {
           writeJson(response, 400, { error: 'Invalid delegation payload.' });
           return;
         }
+        const optStr = (value: unknown) =>
+          typeof value === 'string' ? value : undefined;
         const delegation = this.delegateTask({
+          brandId: optStr(body.brandId),
           brief: body.brief,
-          ...(typeof body.childThreadId === 'string'
-            ? { childThreadId: body.childThreadId }
-            : {}),
-          ...(typeof body.model === 'string' ? { model: body.model } : {}),
+          childThreadId: optStr(body.childThreadId),
+          model: optStr(body.model),
           parentThreadId: body.parentThreadId,
           role: body.role,
-          ...(isAgentExternalRuntimeKey(body.runtimeKey)
-            ? { runtimeKey: body.runtimeKey }
-            : {}),
+          runtimeKey: isAgentExternalRuntimeKey(body.runtimeKey)
+            ? body.runtimeKey
+            : undefined,
           title: body.title,
-          ...(typeof body.workflowSlug === 'string'
-            ? { workflowSlug: body.workflowSlug }
-            : {}),
+          workflowSlug: optStr(body.workflowSlug),
+          workspaceFolder: optStr(body.workspaceFolder),
         });
         writeJson(response, 201, { delegation });
         return;
@@ -953,7 +954,12 @@ export class LocalControlPlaneServer {
     const bodyText = await readRequestBody(request);
     const result = handleStudioMcpJsonRpc({
       bodyText,
-      caller: { threadId: binding.threadId, turnId: binding.turnId },
+      caller: {
+        brandId: binding.brandId,
+        threadId: binding.threadId,
+        turnId: binding.turnId,
+        workspaceFolder: binding.workspaceFolder,
+      },
       host: {
         cancelDelegation: (taskId) => this.cancelDelegation(taskId),
         createDecision: (input) => this.createDecision(input),

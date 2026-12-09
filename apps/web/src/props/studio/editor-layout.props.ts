@@ -17,6 +17,8 @@ export interface EditorLayoutProps {
   saveStatus: EditorSaveStatus;
   canUndo: boolean;
   canRedo: boolean;
+  canSplitClip?: boolean;
+  canDeleteClip?: boolean;
   isRendering: boolean;
   isReadOnly: boolean;
   hasSaveConflict: boolean;
@@ -33,6 +35,8 @@ export interface EditorLayoutProps {
   onFormatChange: (format: IngredientFormat) => void;
   onAddVideoTrack: () => void;
   onAddAudioTrack: () => void;
+  onSplitClip?: () => void;
+  onDeleteClip?: () => void;
   onSave: () => void;
   onUndo: () => void;
   onRedo: () => void;

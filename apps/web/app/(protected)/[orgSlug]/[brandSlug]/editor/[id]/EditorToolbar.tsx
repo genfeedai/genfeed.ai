@@ -21,10 +21,12 @@ import {
   Pause,
   Play,
   Redo2,
+  Scissors,
   SkipBack,
   SkipForward,
   StepBack,
   StepForward,
+  Trash2,
   Undo2,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -46,6 +48,8 @@ function EditorToolbar({
   saveStatus,
   canUndo,
   canRedo,
+  canSplitClip = false,
+  canDeleteClip = false,
   isRendering,
   isReadOnly = false,
   onPlayPause,
@@ -57,6 +61,8 @@ function EditorToolbar({
   onFormatChange,
   onAddVideoTrack,
   onAddAudioTrack,
+  onSplitClip,
+  onDeleteClip,
   onSave,
   onUndo,
   onRedo,
@@ -200,6 +206,30 @@ function EditorToolbar({
           >
             <span className="hidden sm:inline">{translateText('audio')}</span>
           </Button>
+          {onSplitClip && (
+            <Button
+              withWrapper={false}
+              variant={ButtonVariant.GHOST}
+              size={ButtonSize.ICON}
+              onClick={onSplitClip}
+              isDisabled={!canSplitClip || isReadOnly}
+              ariaLabel={translate('splitClip')}
+              tooltip={translate('splitClipTooltip')}
+              icon={<Scissors className="size-4" />}
+            />
+          )}
+          {onDeleteClip && (
+            <Button
+              withWrapper={false}
+              variant={ButtonVariant.GHOST}
+              size={ButtonSize.ICON}
+              onClick={onDeleteClip}
+              isDisabled={!canDeleteClip || isReadOnly}
+              ariaLabel={translate('deleteClip')}
+              tooltip={translate('deleteClipTooltip')}
+              icon={<Trash2 className="size-4" />}
+            />
+          )}
         </div>
 
         <Select

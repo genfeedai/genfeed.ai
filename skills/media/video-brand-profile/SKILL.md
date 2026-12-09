@@ -1,73 +1,132 @@
 ---
 name: video-brand-profile
-description: Define and apply a reusable video brand profile (logo or signature placement, caption font and position, thumbnail rules, export sizes) so every clip, Short, recap and thumbnail looks like one channel. Use before editing or packaging video, or when asked where the logo goes, which caption font to use, or to write a video brand kit.
+description: Define and apply a reusable Channel Video Profile V2 (per-format safe zones, signature placement, karaoke captions, audio mastering, ASR dictionary, approval gates) aligned 1:1 with Genfeed Brand OS BrandVideoRules so every recap, Short, cover and thumbnail looks and sounds like one channel. Use before editing or packaging video, or when asked where the logo goes, which caption font to use, or to write a video brand kit.
 license: MIT
 metadata:
   author: genfeedai
-  version: 1.0.0
-  short-description: "Define and apply a reusable video brand profile: signature placement, caption font and position, thumbnail rules and export sizes"
+  version: 2.0.0
+  short-description: "Define and apply a Channel Video Profile V2 (per-format safe zones, signatures, captions, audio mastering, ASR dictionary, approval gates) aligned with Genfeed Brand OS"
   cover: "https://cdn.genfeed.ai/assets/cards/skills/video-tools.webp"
-  tags: video, branding, captions, thumbnails, logo, youtube, tiktok
+  tags: video, branding, captions, thumbnails, logo, audio, youtube, tiktok, brand-os
   outputs: json, markdown
-  triggers: "video brand profile; where does the logo go; caption font and position; video brand kit; thumbnail style rules; channel visual identity for video"
-  references: "{\"ship-shit-show.profile.json\":\"Complete worked example\"}"
+  triggers: "video brand profile; channel video profile; where does the logo go; caption font and position; video brand kit; thumbnail style rules; channel visual identity for video; brand video rules"
+  references: "{\"ship-shit-show.profile.json\":\"Complete V2 worked example\"}"
 ---
 
-# Video Brand Profile
+# Video Brand Profile (V2)
 
-A profile is one file that answers every visual question an editor, a captioning step or a thumbnail generator would otherwise guess. The platform skills (`youtube-shorts`, `youtube-thumbnail`, `tiktok-video` and the title and description skills) read it first. Without a profile they produce a generic result.
+A Channel Video Profile V2 is one structured JSON file that answers every visual, caption, audio, spelling and approval-gate question an editor, captioner, recap builder or thumbnail compositor would otherwise guess. Local workers ([episode-editor](../episode-editor/SKILL.md), [clip-cutter](../clip-cutter/SKILL.md), [thumbnail-compositor](../thumbnail-compositor/SKILL.md)) and platform skills (`youtube-shorts`, `youtube-thumbnail`, `tiktok-video`, `youtube-title`, `youtube-description`) read it first.
 
 ## When to use
 
-- Before the first clip, Short, recap or thumbnail for a channel.
-- When two cuts of the same channel look different.
-- When a team member or tool needs "the logo spot" and "the caption font" in writing.
-- When a brand kit exists as prose and has to become values a renderer can use.
+- Before cutting the first recap, Short, cover or thumbnail for a channel.
+- When two exports for the same channel look or sound inconsistent.
+- When turning a prose brand kit into exact coordinates, ratios, loudness targets and caption safe boxes.
+- When exporting or syncing `BrandVideoRules` from Genfeed Brand OS for local editing.
 
 ## Workflow
 
-1. **Collect what already exists.** Brand kit, past exports, the last published thumbnail and Short, the avatar and the logo files. Read the real files, not a description of them.
-2. **Fill the profile** (fields below). Take every value from a source and write the source next to it.
-3. **Mark each value** `approved` (the owner decided it), `built` (inferred from a shipped edit) or `proposed` (you chose it). Never present a proposal as approved.
-4. **Ask only about gaps.** One question per missing decision, with your recommendation. Do not re-ask what a source already answers.
-5. **Save it** next to the brand's other files and name it in every handoff.
-6. **Record the profile version** with each export so a later edit can be compared with it.
+1. **Collect what already exists.** Brand kit, past exports, approved thumbnails and Shorts, vector mark assets and channel copy rules. Inspect the real files, not prose summaries.
+2. **Populate the V2 schema** (below). Record provenance for each value (`approved`, `built` or `proposed`). Never mark a proposal as approved.
+3. **Ask only about gaps.** One question per missing decision, with a concrete recommendation.
+4. **Save the profile** alongside the channel's edit workspace and reference its `profileVersion` in every render manifest.
+5. **Run edits through the approval gates** (`plan` -> `sample` -> `private_upload`) defined in the profile.
 
-## Profile fields
+## Channel Video Profile V2 Schema
 
-| Field | What it fixes |
-|---|---|
-| Identity | Full name, baseline, handles per platform, spelling rules |
-| Colors | Dark, light, one accent, muted text. Hex values |
-| Typography | Family and weight for captions and thumbnail text, at most two families |
-| Signature | Mark geometry, color per context (edited video, live, on light), exclusions |
-| Signature placement | Position and size per format (16:9 thumbnail, 9:16 cover, slate, in-video, end card) |
-| Captions | Font, case, color, backing, size, line count, words per group, vertical position |
-| Clip layout | How sources are cropped and stacked, header, audio loudness, encode settings |
-| Thumbnails | Subject rule (faces or not), background, text rule, variants per video, canvas and export sizes |
-| Copy rules | Name spelling, title length, hook rule, hashtags, description footer, forbidden patterns |
-| Handoff record | What every export must record |
+| Top-level block | What it locks |
+| --- | --- |
+| `profileVersion` | Schema version (`"2.0"`), channel `id`, `label`, `baseline`, handles |
+| `colors` | Dark/light surfaces, accent hex, muted text |
+| `typography` | Primary display and caption families, weights, max families, fallback rules |
+| `signature` | Mark geometry, asset paths per colorway, strict exclusions |
+| `formats` | Per-format rules (`landscape_16x9`, `vertical_9x16`, `thumbnail_16x9`, `cover_9x16`, `livestream_16x9`) |
+| `audio` | Mastering loudness (`targetLufs`, `truePeakDbtp`, `lra`), `voiceChain`, `musicBed` |
+| `asrDictionary` | Proper-noun and product-term spelling corrections applied to transcripts before burn-in |
+| `copyRules` | Channel name spelling, title length targets, hooks, hashtags, description footer, forbidden claims |
+| `approvalGates` | Ordered review gates before distribution (default: `["plan", "sample", "private_upload"]`) |
+| `adapters` | Optional OS/channel extensions (e.g. behind-host matting, procedural/pixel transitions) |
 
-A complete worked example is in [references/ship-shit-show.profile.json](references/ship-shit-show.profile.json).
+### Per-Format Blocks (`formats.*`)
 
-## Placement math
+Define every format the channel ships under `formats`:
 
-Define placement as ratios of the canvas width so it survives every export size.
+- `formats.landscape_16x9` — long-form recaps and full episodes (1920x1080)
+- `formats.vertical_9x16` — Shorts / Reels / TikTok clips (1080x1920)
+- `formats.thumbnail_16x9` — long-form YouTube thumbnails (1280x720 working, 3840x2160 export)
+- `formats.cover_9x16` — vertical Short/Reel covers (1080x1920)
+- `formats.livestream_16x9` — live broadcast slates and live archive overlays (1920x1080)
 
-- Pick one reference canvas (for example 1280 x 720) and write the mark's viewport and the inset in pixels.
-- Convert: `widthRatio = viewport / canvasWidth`, `insetRatio = inset / canvasWidth`.
-- For another size multiply by that canvas width. A 96 px mark with a 48 px inset on 1280 x 720 is 7.5% and 3.75% of the width, so it is 288 px with a 144 px inset on 3840 x 2160.
-- Use the same inset on the right and the bottom so the mark sits on a square corner grid.
-- Keep the mark an exact vector or an exported PNG of the vector. Never a font glyph, never a crop of a larger board.
+Each format block carries:
+
+- `canvas`: `[width, height]`
+- `safeZone`: `{ xMin, xMax, yMin, yMax }` (area clear of platform UI overlays and edge crop)
+- `signature`: `{ color, asset, position, sizeRatio, insetXRatio, insetYRatio, sizePx?, x?, y?, anchor? }`
+- `captions`: `{ enabled, style, font, fontSize, outlinePx, case, primaryColor, highlightColor, outlineColor, maxWords, safeBox: { xMin, xMax, yMin, yMax } }`
+- `transition`: `{ type: "hard_cut" | string, adapter?: string, params?: Record<string, unknown> }`
+- Optional format-specific constraints: `durationRangeSec` (e.g. `[45, 90]` for Shorts), `textPolicy` (e.g. `"none"` for text-free long-form thumbnails), `subjectRule`.
+
+### Audio Mastering Block (`audio`)
+
+```json
+{
+  "audio": {
+    "targetLufs": -14,
+    "truePeakDbtp": -1.5,
+    "lra": 11,
+    "twoPass": true,
+    "voiceChain": {
+      "enabled": true,
+      "highpassHz": 80,
+      "preLevelLufs": -19,
+      "compressor": "threshold=-18dB:ratio=2.2:attack=5:release=80:makeup=1",
+      "deesser": true
+    },
+    "musicBed": {
+      "enabled": true,
+      "style": "flat",
+      "db": -40,
+      "fadeIn": 0.5,
+      "fadeOut": 1.0,
+      "perClipOffset": true
+    }
+  }
+}
+```
+
+### ASR Dictionary & Approval Gates
+
+- **`asrDictionary`**: key-value map (`"spoken mishearing": "Canonical Spelling"`) run over word transcripts before caption burn-in and QA so brand names, guest names and product terms never ship misspelled.
+- **`approvalGates`**: ordered array of checkpoints. The default is `["plan", "sample", "private_upload"]`:
+  1. `plan` — approve edit plan, chapter ranges, clip selections and dry-run audit before full rendering.
+  2. `sample` — render one sample clip/chapter plus a 720p review proxy and verify visually/audibly before batching the rest.
+  3. `private_upload` — upload as private/draft only; public publishing always requires explicit owner confirmation.
+
+A complete V2 worked example is in [references/ship-shit-show.profile.json](references/ship-shit-show.profile.json).
+
+## Placement Math
+
+Define placement using canvas ratios when scaling across resolutions, or explicit canvas coordinates when a format is locked to one pixel grid:
+
+- Pick a reference canvas (e.g. `1280 x 720`) and convert pixel values:
+  - `sizeRatio = sizePx / canvasWidth`
+  - `insetXRatio = insetX / canvasWidth`
+  - `insetYRatio = insetY / canvasHeight` (or same `insetRatio` against `canvasWidth` for square corner insets)
+- On any other resolution of the same aspect ratio, multiply by the target canvas dimensions.
+- When a format locks exact coordinates on a fixed render canvas (for example `1680, 96` at `144 px` on `1920 x 1080`), record both the pixel coordinates (`x`, `y`, `sizePx`, `anchor`) and the equivalent ratios so downstream renderers stay exact.
+- Keep the signature an exact SVG vector or exported transparent PNG of the vector. Never substitute a font glyph or a cropped screenshot.
+
+## Genfeed Brand OS Alignment (`BrandVideoRules`)
+
+`video-brand-profile` V2 maps **1:1** to Genfeed Brand OS `BrandVideoRules` export:
+
+- Every top-level block (`formats`, `audio`, `asrDictionary`, `approvalGates`, `signature`, `typography`, `colors`, `copyRules`) uses the exact same field names and units as the `BrandVideoRules` JSON exported from a Genfeed Brand OS record.
+- This ensures the Genfeed database record and local channel profile files share **one contract** with zero translation drift between cloud workflows and local FFmpeg workers ([episode-editor](../episode-editor/SKILL.md) and [clip-cutter](../clip-cutter/SKILL.md)).
+- Platform-specific or hardware-specific effects — such as behind-host neural matting or procedural pixel transitions — are declared under optional `adapters` (channel/OS adapters). Core renderers fall back cleanly to `hard_cut` and standard compositing when an adapter is absent, keeping every profile portable across teams and machines.
 
 ## Rules
 
-- The profile is a contract for look, not permission to publish, spend or upload.
-- If a source says a value is superseded, do not use it. Keep it as provenance only.
-- Platform interface zones (Shorts and TikTok overlays) have no official pixel numbers. State your zone, call it a working value and verify on a phone.
-- When a rule conflicts with a platform's current specification, the specification wins. Recheck linked specs at each release.
-- A rendered file proves the render. Say separately whether anyone watched it.
-
-## Using it with Genfeed
-
-A Genfeed brand can hold part of this profile today: a logo watermark (text or logo, opacity, one of four corners), a caption font family, primary and secondary colors, an end card and uploaded fonts. Size, inset, per-context mark color, caption position and thumbnail rules are not brand settings yet, so keep them in this profile and pass them in the prompt or the editing step.
+- The profile is a contract for look, sound and review gates, never permission to publish, spend or upload publicly.
+- Never store credentials, private paths or machine-specific filenames inside a profile.
+- When a platform specification changes (aspect ratio, file-size ceiling, safe-zone shifts), the platform specification wins; update the profile and bump its version.
+- Report technical probe results (LUFS, true peak, stereo balance, safe-zone checks) separately from a human watch-through review.

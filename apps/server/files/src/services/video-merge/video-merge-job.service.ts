@@ -78,7 +78,12 @@ export class VideoMergeJobService {
         resizedOutput,
         tempPath,
       );
-      const finalOutput = await this.appendEndCard(job, gradedOutput, tempPath);
+      const withEndCard = await this.appendEndCard(job, gradedOutput, tempPath);
+      const finalOutput = await this.applyLoudnessNormalization(
+        job,
+        withEndCard,
+        tempPath,
+      );
       const probe = await this.ffmpegService.probe(finalOutput);
       const videoStream = probe.streams.find(
         (stream) => stream.codec_type === 'video',
@@ -91,7 +96,8 @@ export class VideoMergeJobService {
         ...(job.data.params.isPersistedOutputOnly ? [finalOutput] : []),
         ...(resizedOutput !== outputPath ? [outputPath] : []),
         ...(gradedOutput !== resizedOutput ? [resizedOutput] : []),
-        ...(finalOutput !== gradedOutput ? [gradedOutput] : []),
+        ...(withEndCard !== gradedOutput ? [gradedOutput] : []),
+        ...(finalOutput !== withEndCard ? [withEndCard] : []),
         ...(musicPath ? [musicPath] : []),
       );
       await this.webSocketService.emitSuccess(
@@ -142,6 +148,28 @@ export class VideoMergeJobService {
       );
       throw error;
     }
+  }
+
+  private async applyLoudnessNormalization(
+    job: Job<VideoJobData>,
+    inputPath: string,
+    tempPath: string,
+  ): Promise<string> {
+    if (job.data.params.isLoudnormEnabled !== true) {
+      return inputPath;
+    }
+    const hasAudio = await this.ffmpegService.hasAudioStream(inputPath);
+    if (!hasAudio) {
+      return inputPath;
+    }
+    const normalizedPath = path.join(tempPath, 'loudnorm.mp4');
+    await this.ffmpegService.normalizeAudioLoudness(inputPath, normalizedPath, {
+      isVoiceChainEnabled: job.data.params.isVoiceChainEnabled === true,
+      lra: job.data.params.loudnessLra,
+      targetLufs: job.data.params.loudnessTargetLufs,
+      truePeakDbtp: job.data.params.loudnessTruePeakDbtp,
+    });
+    return normalizedPath;
   }
 
   private async downloadVideos(

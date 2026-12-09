@@ -6,6 +6,12 @@ import {
   getPanExpression,
   getZoomExpression,
 } from '@files/services/ffmpeg/helpers/ease-curves.helper';
+import {
+  buildLoudnormPass1Args,
+  buildLoudnormPass2Args,
+  type LoudnormTargetOptions,
+  parseLoudnormPass1Stats,
+} from '@files/services/ffmpeg/helpers/loudnorm.helper';
 import { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
 import { FFmpegProgress } from '@files/shared/interfaces/ffmpeg.interfaces';
 import { VideoEaseCurve } from '@genfeedai/contracts';
@@ -726,5 +732,48 @@ export class FFmpegEffectsService {
     );
 
     await this.core.executeFFmpeg(args, onProgress);
+  }
+
+  /**
+   * Two-pass EBU R128 loudness normalization (default I=-14 LUFS, TP=-1.5 dBTP,
+   * LRA=11) with optional speech voice chain. Copies the video stream without
+   * re-encoding and encodes AAC 192 kb/s at 48 kHz (#9995).
+   */
+  async normalizeAudioLoudness(
+    inputPath: string,
+    outputPath: string,
+    options: LoudnormTargetOptions = {},
+    onProgress?: (progress: FFmpegProgress) => void,
+  ): Promise<void> {
+    const validatedInputPath = SecurityUtil.validateFilePath(inputPath);
+    const validatedOutputPath = SecurityUtil.validateFilePath(outputPath);
+
+    SecurityUtil.validateFileExtension(validatedInputPath);
+    await SecurityUtil.validateFileExists(validatedInputPath);
+    await SecurityUtil.validateFileSize(validatedInputPath);
+
+    await this.core.ensureOutputDir(validatedOutputPath);
+
+    const pass1Args = SecurityUtil.sanitizeCommandArgs(
+      buildLoudnormPass1Args(validatedInputPath, options),
+    );
+    const pass1 = await this.core.executeFFmpegCapture(pass1Args);
+    const stats =
+      pass1.code === 0 ? parseLoudnormPass1Stats(pass1.stderr) : null;
+
+    const pass2Args = SecurityUtil.sanitizeCommandArgs(
+      buildLoudnormPass2Args(
+        validatedInputPath,
+        validatedOutputPath,
+        stats,
+        options,
+      ),
+    );
+
+    this.loggerService.log(
+      `Normalizing audio loudness (${stats ? 'two-pass' : 'single-pass-fallback'}): target=${options.targetLufs ?? -14} LUFS, tp=${options.truePeakDbtp ?? -1.5} dBTP`,
+    );
+
+    await this.core.executeFFmpeg(pass2Args, onProgress);
   }
 }

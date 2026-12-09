@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:48:08.000Z",
+  "generatedAt": "2026-12-09T16:46:17.000Z",
   "skills": [
     {
       "description": "Create paid ad copy for Meta, Google, LinkedIn, TikTok, and X using direct-response frameworks, platform limits, variants, and test plans. Triggers on ad headlines, ad creative, paid social ads, Google ads, and ad variants.",
@@ -172,7 +172,7 @@
       "slug": "tiktok-warmup"
     },
     {
-      "description": "Define and apply a reusable video brand profile (logo or signature placement, caption font and position, thumbnail rules, export sizes) so every clip, Short, recap and thumbnail looks like one channel. Use before editing or packaging video, or when asked where the logo goes, which caption font to use, or to write a video brand kit.",
+      "description": "Define and apply a reusable Channel Video Profile V2 (per-format safe zones, signature placement, karaoke captions, audio mastering, ASR dictionary, approval gates) aligned 1:1 with Genfeed Brand OS BrandVideoRules so every recap, Short, cover and thumbnail looks and sounds like one channel. Use before editing or packaging video, or when asked where the logo goes, which caption font to use, or to write a video brand kit.",
       "path": "skills/media/video-brand-profile/SKILL.md",
       "slug": "video-brand-profile"
     },
