@@ -1,7 +1,8 @@
 import type { CreatorArticleGridProps } from '@props/content/creator.props';
-import Masonry from '@ui/display/masonry/Masonry';
-import CreatorArticleCard from './CreatorArticleCard';
+import CreatorArticleTile from './CreatorArticleTile';
+import CreatorTileGrid from './CreatorTileGrid';
 
+/** Every article list, on the same tile and the same grid as the profile. */
 export default function CreatorArticleGrid({
   articles,
   handle,
@@ -12,15 +13,15 @@ export default function CreatorArticleGrid({
   }
 
   return (
-    <Masonry gap={16} isList maxColumns={3} minColumnWidth={280}>
+    <CreatorTileGrid isWide>
       {articles.map((article) => (
-        <CreatorArticleCard
+        <CreatorArticleTile
           article={article}
           handle={handle}
           isBylineVisible={isBylineVisible}
           key={article.id}
         />
       ))}
-    </Masonry>
+    </CreatorTileGrid>
   );
 }

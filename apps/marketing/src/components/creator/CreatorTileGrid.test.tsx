@@ -2,30 +2,34 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import CreatorTileGrid from './CreatorTileGrid';
 
+const grid = () => screen.getByText('a').parentElement;
+
 describe('CreatorTileGrid', () => {
-  it('is two across on a phone and three from sm', () => {
+  it('wraps its tiles and lets each grow, so the last row has no gap', () => {
     render(
       <CreatorTileGrid>
         <span>a</span>
       </CreatorTileGrid>,
     );
 
-    const grid = screen.getByText('a').parentElement;
-    expect(grid?.className).toContain('grid-cols-2');
-    expect(grid?.className).toContain('sm:grid-cols-3');
-    expect(grid?.className).not.toContain('lg:grid-cols-5');
+    expect(grid()?.className).toContain('flex-wrap');
+    expect(grid()?.className).toContain('[&>*]:grow');
   });
 
-  it('lets a lone last card take the full row on a phone', () => {
+  it('sizes a tile at one of two columns on a phone and one of three from sm', () => {
     render(
       <CreatorTileGrid>
         <span>a</span>
       </CreatorTileGrid>,
     );
 
-    expect(screen.getByText('a').parentElement?.className).toContain(
-      'max-sm:[&>:last-child:nth-child(odd)]:col-span-2',
+    expect(grid()?.className).toContain(
+      '[&>*]:basis-[calc((100%_-_0.5rem)/2_-_0.5px)]',
     );
+    expect(grid()?.className).toContain(
+      'sm:[&>*]:basis-[calc((100%_-_1.5rem)/3_-_0.5px)]',
+    );
+    expect(grid()?.className).not.toContain('lg:[&>*]:basis');
   });
 
   it('adds a fifth column on a wide list', () => {
@@ -35,8 +39,8 @@ describe('CreatorTileGrid', () => {
       </CreatorTileGrid>,
     );
 
-    expect(screen.getByText('a').parentElement?.className).toContain(
-      'lg:grid-cols-5',
+    expect(grid()?.className).toContain(
+      'lg:[&>*]:basis-[calc((100%_-_3rem)/5_-_0.5px)]',
     );
   });
 });

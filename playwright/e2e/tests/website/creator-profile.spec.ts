@@ -248,6 +248,67 @@ for (const viewport of [
 }
 
 /**
+ * No empty space in a creator's card grids: every row of cards, the last one
+ * included, ends at the right edge of the grid, so a lone card fills its row
+ * and two share it. Needs the public API with posts and articles on the Genfeed
+ * brand's page, so each case stands down where there are none.
+ */
+for (const viewport of [
+  { height: 844, name: 'phone', width: 390 },
+  { height: 900, name: 'desktop', width: 1440 },
+]) {
+  test.describe(`Creator profile: grids fill their rows on a ${viewport.name}`, () => {
+    test.use({ viewport: { height: viewport.height, width: viewport.width } });
+
+    for (const path of [
+      '/@genfeedai',
+      '/@genfeedai/posts',
+      '/@genfeedai/articles',
+    ]) {
+      test(`${path} has no gap at the end of a row`, async ({ page }) => {
+        const response = await page.goto(path, { waitUntil: 'networkidle' });
+        test.skip(
+          response?.status() !== 200,
+          'the Genfeed brand page is not served here',
+        );
+
+        const gaps = await page.evaluate(() => {
+          const grids = new Set<Element>();
+          for (const link of document.querySelectorAll(
+            'main a[href*="/@genfeedai/posts/"], main a[href*="/@genfeedai/articles/"]',
+          )) {
+            // The tile sits directly in its grid, inside a link or a div.
+            const grid = link.closest('div.flex-wrap');
+            if (grid) {
+              grids.add(grid);
+            }
+          }
+          const found: { right: number; row: number; grid: number }[] = [];
+          for (const grid of grids) {
+            const edge = grid.getBoundingClientRect().right;
+            const rows = new Map<number, number>();
+            for (const tile of Array.from(grid.children)) {
+              const rect = tile.getBoundingClientRect();
+              const top = Math.round(rect.top);
+              rows.set(top, Math.max(rows.get(top) ?? 0, rect.right));
+            }
+            for (const [row, right] of rows) {
+              found.push({ grid: edge, right, row });
+            }
+          }
+          return found;
+        });
+
+        test.skip(gaps.length === 0, 'the Genfeed brand has no cards here');
+        for (const gap of gaps) {
+          expect(Math.abs(gap.grid - gap.right)).toBeLessThanOrEqual(1);
+        }
+      });
+    }
+  });
+}
+
+/**
  * A public post page sits on the blog article's grid: a breadcrumb back to the
  * creator and the posts page, the body in a reading column at full contrast,
  * and a long post's headings in an outline. The posts page lists everything the

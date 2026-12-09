@@ -97,7 +97,7 @@ export default function CreatorWallTile({
   if (!lead) {
     return (
       <div
-        className={`${TILE_CLASS} flex flex-col justify-between border border-border p-3 sm:p-4 transition-colors hover:border-border-strong max-sm:[&:last-child:nth-child(odd)]:aspect-[4/3]`}
+        className={`${TILE_CLASS} flex flex-col justify-between border border-border p-3 sm:p-4 transition-colors hover:border-border-strong`}
       >
         <Link
           aria-label={label}
