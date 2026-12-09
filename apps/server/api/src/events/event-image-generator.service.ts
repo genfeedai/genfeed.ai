@@ -7,18 +7,19 @@ import { Injectable } from '@nestjs/common';
 
 /**
  * What one generated photo costs us, in cents: the reviewed Replicate rate for
- * `google/nano-banana-pro` at 1K and 2K (packages/pricing reviewed rate sheet).
+ * `google/nano-banana-3` at 2K, $0.0504 (packages/pricing reviewed rate sheet),
+ * rounded to the nearest cent.
  */
-export const EVENT_IMAGE_COST_CENTS = 15;
+export const EVENT_IMAGE_COST_CENTS = 5;
 
 const POLL_INTERVAL_MS = 2_000;
 const POLL_DEADLINE_MS = 5 * 60_000;
 const DOWNLOAD_MAX_BYTES = 25 * 1024 * 1024;
 
-/** The image models an event look may name, and how each is called. */
-const EVENT_IMAGE_MODELS: Record<string, string> = {
-  'nano-banana-pro': MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
-};
+/** The image models an event look may name, by their model key. */
+const EVENT_IMAGE_MODELS: readonly string[] = [
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+];
 
 export interface EventImageRequest {
   model: string;
@@ -87,8 +88,8 @@ export class EventImageGeneratorService {
   }
 
   private async submit(request: EventImageRequest): Promise<string> {
-    const identifier = Object.hasOwn(EVENT_IMAGE_MODELS, request.model)
-      ? EVENT_IMAGE_MODELS[request.model]
+    const identifier = EVENT_IMAGE_MODELS.includes(request.model)
+      ? request.model
       : undefined;
     if (!identifier) {
       throw new Error(`Event look model "${request.model}" is not supported`);
@@ -107,8 +108,8 @@ export class EventImageGeneratorService {
         image_input: [request.sourceUrl],
         output_format: 'jpg',
         prompt,
+        // 2K keeps a phone-sized photo sharp for stories and prints.
         resolution: '2K',
-        safety_filter_level: 'block_only_high',
       },
       undefined,
       undefined,

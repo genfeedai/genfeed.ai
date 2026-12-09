@@ -1,4 +1,4 @@
-import type { EventSlug } from '@genfeedai/contracts/constants';
+import { type EventSlug, MODEL_KEYS } from '@genfeedai/contracts/constants';
 
 /**
  * Server-only half of the event pages: what each look asks the image model to do
@@ -16,7 +16,7 @@ export interface EventLookGeneration {
   negativePrompt?: string;
 }
 
-const EVENT_LOOK_MODEL = 'nano-banana-pro';
+const EVENT_LOOK_MODEL = MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3;
 
 const EVENT_LOOK_NEGATIVE_PROMPT =
   'different person, altered face, changed facial features, beautified skin, extra fingers, deformed hands, distorted anatomy, text, watermark, logo';

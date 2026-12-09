@@ -1,4 +1,4 @@
-import { EVENT_PAGES } from '@genfeedai/contracts/constants';
+import { EVENT_PAGES, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 import {
   EVENT_LOOK_GENERATION,
@@ -25,7 +25,7 @@ describe('EVENT_LOOK_GENERATION', () => {
 
   it('finds a configured look and returns nothing for an unknown key', () => {
     expect(findEventLookGeneration('christmas', 'christmas-card')?.model).toBe(
-      'nano-banana-pro',
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
     );
     expect(findEventLookGeneration('christmas', 'toString')).toBeUndefined();
   });
