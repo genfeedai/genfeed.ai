@@ -1,5 +1,6 @@
 import { BaseReplicateBuilder } from '@api/services/prompt-builder/builders/replicate/base-replicate.builder';
 import { normalizeProviderVideoDuration } from '@api/services/prompt-builder/builders/replicate/provider-video-duration.util';
+import { buildGenericVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-generic-video.util';
 import { buildHappyWanVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-happywan-video.util';
 import {
   buildKlingAvatarV2Prompt,
@@ -248,7 +249,8 @@ export class ReplicateVideoBuilder extends BaseReplicateBuilder {
         return this.buildVeo31LitePrompt(model, params, promptText);
 
       default:
-        throw new Error(`Unsupported video model: ${model}`);
+        // A video model approved from the provider list has no case here.
+        return buildGenericVideoPrompt(params, promptText);
     }
   }
 

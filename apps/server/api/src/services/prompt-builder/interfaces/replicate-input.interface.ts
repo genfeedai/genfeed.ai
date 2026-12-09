@@ -601,7 +601,8 @@ export type ReplicateVideoInput =
   | Wan27T2VInput
   | Wan3Input
   | HappyWanInput
-  | Veo31LiteInput;
+  | Veo31LiteInput
+  | GenericVideoInput;
 
 /** DeepSeek R1 */
 export interface DeepSeekR1Input extends Record<string, unknown> {
