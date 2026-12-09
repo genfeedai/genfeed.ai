@@ -53,10 +53,11 @@ describe('CreatorArticlesPage', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Articles by Vincent',
     );
-    // The articles sit on the same tile grid as posts: two across on a phone.
+    // The articles sit on the same tile grid as posts: two across on a phone, and a short last row fills the row.
     const tiles = screen.getByRole('link', { name: /Frontier/ }).parentElement;
-    expect(tiles?.className).toContain('grid-cols-2');
-    expect(tiles?.className).toContain('lg:grid-cols-5');
+    expect(tiles?.className).toContain('flex-wrap');
+    expect(tiles?.className).toContain('[&>*]:grow');
+    expect(tiles?.className).toContain('lg:[&>*]:basis-');
     expect(container.querySelector('.columns-2')).toBeNull();
     expect(
       screen

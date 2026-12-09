@@ -1,4 +1,7 @@
-import { creatorArticlePath } from '@genfeedai/contracts/constants';
+import {
+  articleHandle,
+  creatorArticlePath,
+} from '@genfeedai/contracts/constants';
 import type { CreatorArticleTileProps } from '@props/content/creator.props';
 import { Badge } from '@ui/primitives/badge';
 import { FileText } from 'lucide-react';
@@ -17,8 +20,10 @@ import {
  */
 export default function CreatorArticleTile({
   article,
-  handle,
+  handle: profileHandle,
+  isBylineVisible = false,
 }: CreatorArticleTileProps): React.ReactElement {
+  const handle = profileHandle ?? articleHandle(article.brand?.slug);
   const slug = article.slug || article.id;
 
   return (
@@ -52,11 +57,11 @@ export default function CreatorArticleTile({
           <span className="line-clamp-3 text-sm font-semibold leading-snug">
             {article.label}
           </span>
-          {article.readingTime ? (
-            <span className="text-xs opacity-80">
-              {article.readingTime} min read
-            </span>
-          ) : null}
+          <span className="text-xs opacity-80">
+            {isBylineVisible ? `@${handle}` : null}
+            {isBylineVisible && article.readingTime ? ' · ' : null}
+            {article.readingTime ? `${article.readingTime} min read` : null}
+          </span>
         </span>
       </span>
     </Link>

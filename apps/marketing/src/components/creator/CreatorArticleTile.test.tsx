@@ -46,4 +46,24 @@ describe('CreatorArticleTile', () => {
       screen.getByRole('link', { name: /Article:/ }).getAttribute('href'),
     ).toBe('/@shayla/articles/a1');
   });
+
+  it('shows whose article it is in a listing that mixes creators', () => {
+    render(
+      <CreatorArticleTile
+        article={
+          {
+            ...article,
+            brand: { slug: 'shayla' },
+          } as unknown as CreatorArticleTileProps['article']
+        }
+        isBylineVisible
+      />,
+    );
+
+    const link = screen.getByRole('link', { name: /Article:/ });
+    expect(link.getAttribute('href')).toBe(
+      '/@shayla/articles/how-the-grid-works',
+    );
+    expect(link.textContent).toContain('@shayla · 4 min read');
+  });
 });

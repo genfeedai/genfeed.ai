@@ -102,14 +102,6 @@ export interface CreatorSectionProps {
   total: number;
 }
 
-export interface CreatorArticleCardProps {
-  article: Article;
-  /** The profile the card sits on; otherwise read from the article's brand. */
-  handle?: string;
-  /** Shows whose article it is, for listings that mix creators. */
-  isBylineVisible?: boolean;
-}
-
 export interface CreatorArticleGridProps {
   articles: Article[];
   handle?: string;
@@ -119,7 +111,10 @@ export interface CreatorArticleGridProps {
 /** An article as a card of the same frame as a post card. */
 export interface CreatorArticleTileProps {
   article: Article;
-  handle: string;
+  /** The profile the tile sits on; otherwise read from the article's brand. */
+  handle?: string;
+  /** Shows whose article it is, for listings that mix creators. */
+  isBylineVisible?: boolean;
 }
 
 export interface CreatorPostCardProps {
