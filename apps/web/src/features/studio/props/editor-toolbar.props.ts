@@ -13,6 +13,8 @@ export interface EditorToolbarProps {
   saveStatus: EditorSaveStatus;
   canUndo: boolean;
   canRedo: boolean;
+  canSplitClip?: boolean;
+  canDeleteClip?: boolean;
   isRendering: boolean;
   isReadOnly?: boolean;
   onPlayPause: () => void;
@@ -24,6 +26,8 @@ export interface EditorToolbarProps {
   onFormatChange: (format: IngredientFormat) => void;
   onAddVideoTrack: () => void;
   onAddAudioTrack: () => void;
+  onSplitClip?: () => void;
+  onDeleteClip?: () => void;
   onSave: () => void;
   onUndo: () => void;
   onRedo: () => void;

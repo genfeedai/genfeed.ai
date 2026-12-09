@@ -41,6 +41,10 @@ import {
   readBrandFontRoles,
   readBrandPalette,
 } from '@genfeedai/contracts/api-types/contracts/brand-kit-style.contract';
+import {
+  type BrandVideoRulesV1,
+  brandVideoRulesV1Schema,
+} from '@genfeedai/contracts/api-types/contracts/brand-video-rules.contract';
 import type {
   IBrandKitImportResult,
   IBrandKitImportSkip,
@@ -170,6 +174,7 @@ export class BrandKitBundleService {
       }
     }
 
+    const approvedVideoRules = await this.readApprovedVideoRules(actor);
     const manifest: BrandKitBundleManifest = {
       banners,
       brand: { label: brand.label },
@@ -186,6 +191,7 @@ export class BrandKitBundleService {
       logos,
       palette: readBrandPalette(brand.colorPalette),
       version: BRAND_KIT_BUNDLE_VERSION,
+      ...(approvedVideoRules ? { videoRules: approvedVideoRules } : {}),
     };
     const slug =
       brand.slug
@@ -261,6 +267,35 @@ export class BrandKitBundleService {
       logos,
       skipped,
     };
+  }
+
+  private async readApprovedVideoRules(
+    actor: BrandFontActor,
+  ): Promise<BrandVideoRulesV1 | undefined> {
+    const findFirst = this.prisma.brandOsRevision?.findFirst;
+    if (typeof findFirst !== 'function') {
+      return undefined;
+    }
+    const revision = await findFirst.call(this.prisma.brandOsRevision, {
+      orderBy: { version: 'desc' },
+      select: { content: true },
+      where: {
+        brandId: actor.brandId,
+        isDeleted: false,
+        organizationId: actor.organizationId,
+        status: 'APPROVED',
+      },
+    });
+    const content = revision?.content as
+      | { generationRules?: { video?: unknown }; video?: unknown }
+      | null
+      | undefined;
+    const rawVideo = content?.video ?? content?.generationRules?.video;
+    if (!rawVideo) {
+      return undefined;
+    }
+    const parsed = brandVideoRulesV1Schema.safeParse(rawVideo);
+    return parsed.success ? parsed.data : undefined;
   }
 
   private async findBrand(actor: BrandFontActor): Promise<BrandStyleRow> {

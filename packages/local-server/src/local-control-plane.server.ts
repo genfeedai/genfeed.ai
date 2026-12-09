@@ -369,6 +369,7 @@ export class LocalControlPlaneServer {
   }
 
   updateDelegationStatus(input: {
+    childThreadId?: string | null;
     status: DesktopLocalDelegationStatus;
     summary?: string | null;
     taskId: string;
@@ -774,6 +775,9 @@ export class LocalControlPlaneServer {
           return;
         }
         const delegation = this.delegateTask({
+          ...(typeof body.brandId === 'string'
+            ? { brandId: body.brandId }
+            : {}),
           brief: body.brief,
           ...(typeof body.childThreadId === 'string'
             ? { childThreadId: body.childThreadId }
@@ -787,6 +791,9 @@ export class LocalControlPlaneServer {
           title: body.title,
           ...(typeof body.workflowSlug === 'string'
             ? { workflowSlug: body.workflowSlug }
+            : {}),
+          ...(typeof body.workspaceFolder === 'string'
+            ? { workspaceFolder: body.workspaceFolder }
             : {}),
         });
         writeJson(response, 201, { delegation });
@@ -953,7 +960,12 @@ export class LocalControlPlaneServer {
     const bodyText = await readRequestBody(request);
     const result = handleStudioMcpJsonRpc({
       bodyText,
-      caller: { threadId: binding.threadId, turnId: binding.turnId },
+      caller: {
+        brandId: binding.brandId,
+        threadId: binding.threadId,
+        turnId: binding.turnId,
+        workspaceFolder: binding.workspaceFolder,
+      },
       host: {
         cancelDelegation: (taskId) => this.cancelDelegation(taskId),
         createDecision: (input) => this.createDecision(input),

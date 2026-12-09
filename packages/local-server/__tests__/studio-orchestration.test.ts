@@ -1,4 +1,6 @@
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { afterEach, describe, expect, it } from 'vitest';
+import { CONTENT_SPECIALIST_ROSTER } from '../src/content-specialist-roster';
 import { LocalControlPlaneServer } from '../src/local-control-plane.server';
 import { resolveProviderFeatures } from '../src/provider-capabilities';
 
@@ -111,10 +113,12 @@ describe('LocalControlPlaneServer Phases 2-4 (Capabilities, Studio MCP, Decision
 
     // 3. Thread-scoped /mcp/studio tools (delegation + creative decision inbox).
     const binding = server.bindTurn({
+      brandId: 'brand-123',
       threadId: 'thread-main',
       turnId: 'turn-002',
       upstreamEndpoint: 'https://mcp.genfeed.ai/mcp',
       upstreamToken: 'gf_secret_upstream',
+      workspaceFolder: '/tmp/genfeed-episode-project',
     });
 
     const toolsListRes = await fetch(address.studioMcpUrl, {
@@ -164,7 +168,13 @@ describe('LocalControlPlaneServer Phases 2-4 (Capabilities, Studio MCP, Decision
     const delegatePayload = (await delegateRes.json()) as {
       result: {
         structuredContent: {
-          delegation: { role: string; taskId: string; workflowSlug: string };
+          delegation: {
+            brandId: string | null;
+            role: string;
+            taskId: string;
+            workflowSlug: string;
+            workspaceFolder: string | null;
+          };
         };
       };
     };
@@ -174,6 +184,21 @@ describe('LocalControlPlaneServer Phases 2-4 (Capabilities, Studio MCP, Decision
     expect(
       delegatePayload.result.structuredContent.delegation.workflowSlug,
     ).toBe('youtube-thumbnail-variations');
+    expect(delegatePayload.result.structuredContent.delegation.brandId).toBe(
+      'brand-123',
+    );
+    expect(
+      delegatePayload.result.structuredContent.delegation.workspaceFolder,
+    ).toBe('/tmp/genfeed-episode-project');
+
+    const catalogKeys = new Set(
+      WORKFLOW_CATALOG_DATA.map((entry) => entry.key),
+    );
+    for (const specialist of CONTENT_SPECIALIST_ROSTER) {
+      if (specialist.defaultWorkflowSlug !== null) {
+        expect(catalogKeys.has(specialist.defaultWorkflowSlug)).toBe(true);
+      }
+    }
 
     const decisionRes = await fetch(address.studioMcpUrl, {
       body: JSON.stringify({

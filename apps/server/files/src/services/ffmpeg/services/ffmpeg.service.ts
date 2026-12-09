@@ -1,3 +1,4 @@
+import type { LoudnormTargetOptions } from '@files/services/ffmpeg/helpers/loudnorm.helper';
 import type { RepostVariantOptions } from '@files/services/ffmpeg/helpers/repost-variant-args.helper';
 import { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
 import { FFmpegEffectsService } from '@files/services/ffmpeg/services/ffmpeg-effects.service';
@@ -644,6 +645,20 @@ export class FFmpegService {
     return this.effects.overlayAudio(
       videoPath,
       audioPath,
+      outputPath,
+      options,
+      onProgress,
+    );
+  }
+
+  async normalizeAudioLoudness(
+    inputPath: string,
+    outputPath: string,
+    options?: LoudnormTargetOptions,
+    onProgress?: (progress: FFmpegProgress) => void,
+  ): Promise<void> {
+    return this.effects.normalizeAudioLoudness(
+      inputPath,
       outputPath,
       options,
       onProgress,

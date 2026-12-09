@@ -1,0 +1,238 @@
+{
+  "key": "youtube-thumbnail-variations",
+  "label": "YouTube Thumbnail Variations",
+  "category": "generation",
+  "description": "Generate three distinct 16:9 YouTube thumbnail variations from a concept, style, and optional reference image, then pause at a review gate to pick the winner.",
+  "icon": "youtube",
+  "version": 1,
+  "changeSummary": "Initial 3-variation YouTube thumbnail workflow with review gate.",
+  "inputVariables": [
+    {
+      "key": "thumbnailConcept",
+      "label": "Thumbnail Concept",
+      "description": "Visual scene, subject, and focal point for the thumbnail.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "targetAudience",
+      "label": "Target Audience",
+      "defaultValue": "YouTube viewers deciding whether to click in under two seconds",
+      "type": "text",
+      "required": false
+    },
+    {
+      "key": "visualStyle",
+      "label": "Visual Style",
+      "defaultValue": "high contrast editorial photography, dark charcoal backdrop, expressive focal subject, leave top-right safe corner clean for brand mark, no embedded text",
+      "type": "text",
+      "required": false
+    },
+    {
+      "key": "referenceImage",
+      "label": "Reference Image",
+      "description": "Optional host, character sheet, or product reference image.",
+      "type": "image",
+      "required": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-concept",
+      "type": "workflowInput",
+      "position": { "x": 0, "y": 40 },
+      "data": {
+        "label": "Thumbnail Concept",
+        "config": {
+          "inputName": "thumbnailConcept",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-audience",
+      "type": "workflowInput",
+      "position": { "x": 0, "y": 180 },
+      "data": {
+        "label": "Target Audience",
+        "config": {
+          "inputName": "targetAudience",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "YouTube viewers deciding whether to click in under two seconds"
+        }
+      }
+    },
+    {
+      "id": "input-style",
+      "type": "workflowInput",
+      "position": { "x": 0, "y": 320 },
+      "data": {
+        "label": "Visual Style",
+        "config": {
+          "inputName": "visualStyle",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "high contrast editorial photography, dark charcoal backdrop, expressive focal subject, leave top-right safe corner clean for brand mark, no embedded text"
+        }
+      }
+    },
+    {
+      "id": "input-reference",
+      "type": "workflowInput",
+      "position": { "x": 0, "y": 460 },
+      "data": {
+        "label": "Reference Image",
+        "config": {
+          "inputName": "referenceImage",
+          "inputType": "image",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "build-thumbnail-prompt",
+      "type": "genfeedAction",
+      "position": { "x": 340, "y": 200 },
+      "data": {
+        "label": "Thumbnail Prompt",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Create a 16:9 YouTube thumbnail artwork prompt. Concept: {{thumbnailConcept}}. Target audience: {{targetAudience}}. Visual style: {{visualStyle}}. Keep composition readable at small mobile size with one dominant focal point, clean negative space in the top-right safe corner for a deterministic brand mark, and zero baked-in text unless explicitly requested.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "generate-v1",
+      "type": "genfeedAction",
+      "position": { "x": 700, "y": 40 },
+      "data": {
+        "label": "Thumbnail V1",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "aspectRatio": "16:9",
+            "model": "qwen/qwen-image",
+            "negativePrompt": "clutter, muddy colors, distorted face, low contrast, watermark, logo, random text, misspelled letters",
+            "style": "editorial high-contrast YouTube thumbnail composition, wide focal staging"
+          }
+        }
+      }
+    },
+    {
+      "id": "generate-v2",
+      "type": "genfeedAction",
+      "position": { "x": 700, "y": 220 },
+      "data": {
+        "label": "Thumbnail V2",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "aspectRatio": "16:9",
+            "model": "qwen/qwen-image",
+            "negativePrompt": "clutter, muddy colors, distorted face, low contrast, watermark, logo, random text, misspelled letters",
+            "seed": 1107,
+            "style": "alternate tight dramatic angle, sharp subject separation, crisp lighting"
+          }
+        }
+      }
+    },
+    {
+      "id": "generate-v3",
+      "type": "genfeedAction",
+      "position": { "x": 700, "y": 400 },
+      "data": {
+        "label": "Thumbnail V3",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "aspectRatio": "16:9",
+            "model": "qwen/qwen-image",
+            "negativePrompt": "clutter, muddy colors, distorted face, low contrast, watermark, logo, random text, misspelled letters",
+            "seed": 2209,
+            "style": "alternate conceptual tension composition, strong silhouette and color contrast"
+          }
+        }
+      }
+    },
+    {
+      "id": "review-thumbnail-pick",
+      "type": "reviewGate",
+      "position": { "x": 1060, "y": 220 },
+      "data": {
+        "label": "Pick Winning Thumbnail",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": ["task-inbox"],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "output-v1",
+      "type": "genfeedAction",
+      "position": { "x": 1400, "y": 40 },
+      "data": {
+        "label": "Thumbnail V1 Output",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": { "outputName": "thumbnailV1" }
+        }
+      }
+    },
+    {
+      "id": "output-v2",
+      "type": "genfeedAction",
+      "position": { "x": 1400, "y": 220 },
+      "data": {
+        "label": "Thumbnail V2 Output",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": { "outputName": "thumbnailV2" }
+        }
+      }
+    },
+    {
+      "id": "output-v3",
+      "type": "genfeedAction",
+      "position": { "x": 1400, "y": 400 },
+      "data": {
+        "label": "Thumbnail V3 Output",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": { "outputName": "thumbnailV3" }
+        }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e-concept-prompt", "source": "input-concept", "sourceHandle": "value", "target": "build-thumbnail-prompt", "targetHandle": "thumbnailConcept" },
+    { "id": "e-audience-prompt", "source": "input-audience", "sourceHandle": "value", "target": "build-thumbnail-prompt", "targetHandle": "targetAudience" },
+    { "id": "e-style-prompt", "source": "input-style", "sourceHandle": "value", "target": "build-thumbnail-prompt", "targetHandle": "visualStyle" },
+    { "id": "e-prompt-v1", "source": "build-thumbnail-prompt", "sourceHandle": "prompt", "target": "generate-v1", "targetHandle": "prompt" },
+    { "id": "e-prompt-v2", "source": "build-thumbnail-prompt", "sourceHandle": "prompt", "target": "generate-v2", "targetHandle": "prompt" },
+    { "id": "e-prompt-v3", "source": "build-thumbnail-prompt", "sourceHandle": "prompt", "target": "generate-v3", "targetHandle": "prompt" },
+    { "id": "e-ref-v1", "source": "input-reference", "sourceHandle": "value", "target": "generate-v1", "targetHandle": "image" },
+    { "id": "e-ref-v2", "source": "input-reference", "sourceHandle": "value", "target": "generate-v2", "targetHandle": "image" },
+    { "id": "e-ref-v3", "source": "input-reference", "sourceHandle": "value", "target": "generate-v3", "targetHandle": "image" },
+    { "id": "e-v1-review", "source": "generate-v1", "sourceHandle": "imageUrl", "target": "review-thumbnail-pick", "targetHandle": "input" },
+    { "id": "e-v2-review", "source": "generate-v2", "sourceHandle": "imageUrl", "target": "review-thumbnail-pick", "targetHandle": "input" },
+    { "id": "e-v3-review", "source": "generate-v3", "sourceHandle": "imageUrl", "target": "review-thumbnail-pick", "targetHandle": "input" },
+    { "id": "e-review-out1", "source": "generate-v1", "sourceHandle": "imageUrl", "target": "output-v1", "targetHandle": "value" },
+    { "id": "e-review-out2", "source": "generate-v2", "sourceHandle": "imageUrl", "target": "output-v2", "targetHandle": "value" },
+    { "id": "e-review-out3", "source": "generate-v3", "sourceHandle": "imageUrl", "target": "output-v3", "targetHandle": "value" }
+  ]
+}

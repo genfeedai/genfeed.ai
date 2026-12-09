@@ -1,0 +1,197 @@
+{
+  "key": "local-footage-to-reel",
+  "label": "Episode Recap And Shorts Plan",
+  "category": "routines",
+  "description": "Turn a raw episode or livestream transcript and channel video brand profile into an approved chaptered recap edit plan, ranked standalone Shorts list, and review gates for local Desktop finishing.",
+  "icon": "video",
+  "version": 1,
+  "changeSummary": "Initial multi-tenant episode recap and Shorts orchestration workflow with plan and sample review gates.",
+  "routine": {
+    "cadence": "on-demand",
+    "requiredSkills": [
+      "video-brand-profile",
+      "clip-cutter",
+      "episode-editor",
+      "thumbnail-compositor"
+    ],
+    "outputDestinations": [
+      "library-drafts",
+      "youtube-private-upload"
+    ],
+    "trackingTasks": [
+      "approve-edit-plan",
+      "approve-sample-render"
+    ]
+  },
+  "inputVariables": [
+    {
+      "key": "episodeTitle",
+      "label": "Episode Working Title",
+      "description": "Working title or central viewer promise for the recording.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "transcriptText",
+      "label": "Timestamped Transcript",
+      "description": "Timestamped episode transcript or VTT excerpt from the raw recording.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "channelBrandProfile",
+      "label": "Channel Video Brand Profile",
+      "description": "Approved video brand profile JSON or summary (audience, voice, format safe zones, caption rules, audio loudness, Shorts length).",
+      "type": "text",
+      "required": false
+    },
+    {
+      "key": "targetShortsCount",
+      "label": "Target Shorts Count",
+      "defaultValue": 5,
+      "type": "number",
+      "required": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-episode-title",
+      "type": "workflowInput",
+      "position": { "x": 0, "y": 40 },
+      "data": {
+        "label": "Episode Working Title",
+        "config": {
+          "inputName": "episodeTitle",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-transcript",
+      "type": "workflowInput",
+      "position": { "x": 0, "y": 180 },
+      "data": {
+        "label": "Timestamped Transcript",
+        "config": {
+          "inputName": "transcriptText",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-brand-profile",
+      "type": "workflowInput",
+      "position": { "x": 0, "y": 320 },
+      "data": {
+        "label": "Channel Video Brand Profile",
+        "config": {
+          "inputName": "channelBrandProfile",
+          "inputType": "text",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "input-shorts-count",
+      "type": "workflowInput",
+      "position": { "x": 0, "y": 460 },
+      "data": {
+        "label": "Target Shorts Count",
+        "config": {
+          "inputName": "targetShortsCount",
+          "inputType": "number",
+          "required": false,
+          "defaultValue": 5
+        }
+      }
+    },
+    {
+      "id": "build-edit-plan-prompt",
+      "type": "genfeedAction",
+      "position": { "x": 340, "y": 200 },
+      "data": {
+        "label": "Episode Edit Plan Prompt",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are a multi-tenant video showrunner and editor. Using the episode working title \"{{episodeTitle}}\", the channel brand profile ({{channelBrandProfile}}), and the timestamped transcript below, produce a strict JSON Episode Edit Plan with:\n1. recap: { title (<=45 chars Title Case), openingLine (clear viewer promise, never starts with filler), chapters: [{ id, title (<=3 words), segments: [{ start, end }], cutsReason, visualBeats }] } targeting a tight 10-15 minute recap.\n2. shorts: ranked top {{targetShortsCount}} standalone vertical clips (45-90s each) where every clip passes the first-line test (no 'and/but/because/so' cold open without subject), lands its take in 2 seconds, keeps qualifications intact, and includes { rank, slug, title, segments: [{ start, end }], openingLine, coverConcept, platformFit }.\n3. packaging: { description, chaptersText, socialDrafts, qaChecklist }.\n\nTranscript:\n{{transcriptText}}",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "generate-edit-plan",
+      "type": "genfeedAction",
+      "position": { "x": 680, "y": 200 },
+      "data": {
+        "label": "Generate Episode Edit Plan",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 3200,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.4
+          }
+        }
+      }
+    },
+    {
+      "id": "approve-edit-plan",
+      "type": "reviewGate",
+      "position": { "x": 1020, "y": 200 },
+      "data": {
+        "label": "Approve Recap & Shorts Edit Plan",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": ["task-inbox"],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 48
+        }
+      }
+    },
+    {
+      "id": "approve-sample-render",
+      "type": "reviewGate",
+      "position": { "x": 1360, "y": 200 },
+      "data": {
+        "label": "Approve Sample Intro & Short Before Batch",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": ["task-inbox"],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 48
+        }
+      }
+    },
+    {
+      "id": "output-edit-plan",
+      "type": "genfeedAction",
+      "position": { "x": 1700, "y": 200 },
+      "data": {
+        "label": "Approved Episode Edit Plan",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": { "outputName": "episodeEditPlan" }
+        }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e-title-prompt", "source": "input-episode-title", "sourceHandle": "value", "target": "build-edit-plan-prompt", "targetHandle": "episodeTitle" },
+    { "id": "e-transcript-prompt", "source": "input-transcript", "sourceHandle": "value", "target": "build-edit-plan-prompt", "targetHandle": "transcriptText" },
+    { "id": "e-profile-prompt", "source": "input-brand-profile", "sourceHandle": "value", "target": "build-edit-plan-prompt", "targetHandle": "channelBrandProfile" },
+    { "id": "e-count-prompt", "source": "input-shorts-count", "sourceHandle": "value", "target": "build-edit-plan-prompt", "targetHandle": "targetShortsCount" },
+    { "id": "e-prompt-llm", "source": "build-edit-plan-prompt", "sourceHandle": "prompt", "target": "generate-edit-plan", "targetHandle": "prompt" },
+    { "id": "e-llm-plan-gate", "source": "generate-edit-plan", "sourceHandle": "text", "target": "approve-edit-plan", "targetHandle": "input" },
+    { "id": "e-plan-sample-gate", "source": "approve-edit-plan", "sourceHandle": "output", "target": "approve-sample-render", "targetHandle": "input" },
+    { "id": "e-sample-output", "source": "approve-sample-render", "sourceHandle": "output", "target": "output-edit-plan", "targetHandle": "value" }
+  ]
+}

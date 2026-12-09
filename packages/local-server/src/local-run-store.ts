@@ -107,6 +107,20 @@ export class LocalRunStore {
 
   private migrate(): void {
     this.db.exec(LOCAL_RUN_STORE_SCHEMA_SQL);
+    this.ensureColumn('local_delegations', 'brand_id', 'TEXT');
+    this.ensureColumn('local_delegations', 'workspace_folder', 'TEXT');
+  }
+
+  private ensureColumn(
+    table: string,
+    column: string,
+    definition: string,
+  ): void {
+    const rows = this.db.prepare(`PRAGMA table_info(${table})`).all();
+    const exists = rows.some((row) => isRecord(row) && row.name === column);
+    if (!exists) {
+      this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
   }
 
   /**
@@ -510,9 +524,9 @@ export class LocalRunStore {
       .prepare(`
         INSERT INTO local_delegations (
           task_id, parent_thread_id, child_thread_id, role, title, brief,
-          runtime_key, model, workflow_slug, status, summary,
-          created_at, completed_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', NULL, ?, NULL, ?)
+          runtime_key, model, workflow_slug, brand_id, workspace_folder,
+          status, summary, created_at, completed_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', NULL, ?, NULL, ?)
       `)
       .run(
         taskId,
@@ -524,6 +538,8 @@ export class LocalRunStore {
         runtimeKey,
         input.model ?? null,
         workflowSlug,
+        input.brandId?.trim() || null,
+        input.workspaceFolder?.trim() || null,
         createdAt,
         createdAt,
       );
@@ -545,6 +561,7 @@ export class LocalRunStore {
   }
 
   updateDelegationStatus(input: {
+    childThreadId?: string | null;
     status: DesktopLocalDelegationStatus;
     summary?: string | null;
     taskId: string;
@@ -562,6 +579,7 @@ export class LocalRunStore {
       .prepare(`
         UPDATE local_delegations
         SET status = ?,
+            child_thread_id = COALESCE(?, child_thread_id),
             summary = COALESCE(?, summary),
             completed_at = CASE WHEN ? THEN COALESCE(completed_at, ?) ELSE completed_at END,
             updated_at = ?
@@ -569,6 +587,7 @@ export class LocalRunStore {
       `)
       .run(
         input.status,
+        input.childThreadId?.trim() || null,
         input.summary ?? null,
         isTerminal ? 1 : 0,
         timestamp,

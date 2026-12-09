@@ -124,6 +124,8 @@ export const LOCAL_RUN_STORE_SCHEMA_SQL = `
     runtime_key TEXT NOT NULL,
     model TEXT,
     workflow_slug TEXT,
+    brand_id TEXT,
+    workspace_folder TEXT,
     status TEXT NOT NULL,
     summary TEXT,
     created_at TEXT NOT NULL,
@@ -359,6 +361,7 @@ export function parseDelegationRow(
     ? runtimeRaw
     : 'local/claude-cli';
   return {
+    brandId: readNullableStringField(raw, 'brand_id'),
     brief: readStringField(raw, 'brief'),
     childThreadId: readStringField(raw, 'child_thread_id'),
     completedAt: readNullableStringField(raw, 'completed_at'),
@@ -373,6 +376,7 @@ export function parseDelegationRow(
     title: readStringField(raw, 'title'),
     updatedAt: readStringField(raw, 'updated_at'),
     workflowSlug: readNullableStringField(raw, 'workflow_slug'),
+    workspaceFolder: readNullableStringField(raw, 'workspace_folder'),
   };
 }
 

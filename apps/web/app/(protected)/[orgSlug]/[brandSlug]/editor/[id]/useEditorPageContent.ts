@@ -37,6 +37,12 @@ import type {
   EditorSaveWrite,
 } from '@/props/studio/editor-save.props';
 import type { EditorPreviewRef } from './EditorPreview';
+import {
+  canSplitClipAtFrame,
+  computeTotalDurationFrames,
+  deleteClipFromTracks,
+  splitClipAtFrame,
+} from './editor-clip-ops.util';
 
 const DEFAULT_FPS = 30;
 /** Quiet period after the last edit before it is saved. */
@@ -745,6 +751,95 @@ export function useEditorPageContent(projectId: string) {
     }));
   }, []);
 
+  const canSplitClip =
+    !isReadOnly &&
+    Boolean(
+      state.project &&
+        canSplitClipAtFrame(
+          state.project.tracks,
+          state.selectedTrackId,
+          state.selectedClipId,
+          state.currentFrame,
+        ),
+    );
+
+  const canDeleteClip =
+    !isReadOnly &&
+    Boolean(
+      state.project &&
+        state.selectedTrackId &&
+        state.selectedClipId &&
+        !state.project.tracks.find((t) => t.id === state.selectedTrackId)
+          ?.isLocked,
+    );
+
+  const handleSplitClip = useCallback(() => {
+    if (
+      isReadOnly ||
+      !state.project ||
+      !state.selectedTrackId ||
+      !state.selectedClipId
+    ) {
+      return;
+    }
+    const split = splitClipAtFrame(
+      state.project.tracks,
+      state.selectedTrackId,
+      state.selectedClipId,
+      state.currentFrame,
+      () => `clip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    );
+    if (!split) {
+      return;
+    }
+    updateProject({ tracks: split.tracks });
+    setState((prev) => ({
+      ...prev,
+      selectedClipId: split.rightClipId,
+    }));
+  }, [
+    isReadOnly,
+    state.project,
+    state.selectedTrackId,
+    state.selectedClipId,
+    state.currentFrame,
+    updateProject,
+  ]);
+
+  const handleDeleteClip = useCallback(() => {
+    if (
+      isReadOnly ||
+      !state.project ||
+      !state.selectedTrackId ||
+      !state.selectedClipId
+    ) {
+      return;
+    }
+    const updatedTracks = deleteClipFromTracks(
+      state.project.tracks,
+      state.selectedTrackId,
+      state.selectedClipId,
+    );
+    if (!updatedTracks) {
+      return;
+    }
+    const fps = state.project.settings.fps || DEFAULT_FPS;
+    updateProject({
+      totalDurationFrames: computeTotalDurationFrames(updatedTracks, fps * 5),
+      tracks: updatedTracks,
+    });
+    setState((prev) => ({
+      ...prev,
+      selectedClipId: null,
+    }));
+  }, [
+    isReadOnly,
+    state.project,
+    state.selectedTrackId,
+    state.selectedClipId,
+    updateProject,
+  ]);
+
   // An explicit save (button or Cmd/Ctrl+S) writes now instead of after the
   // quiet period and reports the outcome.
   const handleSave = useCallback(async () => {
@@ -930,6 +1025,20 @@ export function useEditorPageContent(projectId: string) {
             handleRedo();
           }
           break;
+        case 'b':
+        case 'B':
+          if (e.metaKey || e.ctrlKey) {
+            e.preventDefault();
+            handleSplitClip();
+          }
+          break;
+        case 'Delete':
+        case 'Backspace':
+          if (canDeleteClip) {
+            e.preventDefault();
+            handleDeleteClip();
+          }
+          break;
       }
     };
 
@@ -945,6 +1054,9 @@ export function useEditorPageContent(projectId: string) {
     handleSave,
     handleUndo,
     handleRedo,
+    handleSplitClip,
+    handleDeleteClip,
+    canDeleteClip,
     state.currentFrame,
     state.project?.totalDurationFrames,
   ]);
@@ -954,8 +1066,12 @@ export function useEditorPageContent(projectId: string) {
     isReadOnly,
     canUndo,
     canRedo,
+    canSplitClip,
+    canDeleteClip,
     handleUndo,
     handleRedo,
+    handleSplitClip,
+    handleDeleteClip,
     previewRef,
     handlePlayPause,
     handleSeek,

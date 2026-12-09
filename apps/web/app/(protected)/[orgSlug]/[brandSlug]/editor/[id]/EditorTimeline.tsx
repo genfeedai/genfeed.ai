@@ -66,6 +66,7 @@ function TrackRow({
   zoom,
   isReadOnly,
   selectedClipId,
+  onTrackUpdate,
   onClipSelect,
   onClipMove,
   onClipResize,
@@ -87,6 +88,7 @@ function TrackRow({
           <Toggle
             disabled={isReadOnly}
             pressed={track.isMuted}
+            onPressedChange={(isMuted) => onTrackUpdate({ isMuted })}
             size="sm"
             aria-label={track.isMuted ? 'Unmute' : 'Mute'}
             title={track.isMuted ? 'Unmute' : 'Mute'}
@@ -96,6 +98,7 @@ function TrackRow({
           <Toggle
             disabled={isReadOnly}
             pressed={track.isLocked}
+            onPressedChange={(isLocked) => onTrackUpdate({ isLocked })}
             size="sm"
             aria-label={track.isLocked ? 'Unlock' : 'Lock'}
             title={track.isLocked ? 'Unlock' : 'Lock'}
@@ -293,7 +296,7 @@ function EditorTimeline({
   zoom,
   isReadOnly = false,
   onSeek,
-  onTrackUpdate: _onTrackUpdate,
+  onTrackUpdate,
   onClipMove,
   onClipResize,
   onClipSelect,
@@ -376,6 +379,7 @@ function EditorTimeline({
             zoom={zoom}
             isReadOnly={isReadOnly}
             selectedClipId={selectedClipId}
+            onTrackUpdate={(updates) => onTrackUpdate(track.id, updates)}
             onClipSelect={(clipId) => onClipSelect(track.id, clipId)}
             onClipMove={(clipId, frame) => onClipMove(track.id, clipId, frame)}
             onClipResize={(clipId, duration, fromStart) =>

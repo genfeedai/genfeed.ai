@@ -707,6 +707,7 @@ export class DesktopCliAgentRuntimeService {
       workspaceFolder: params.workspaceFolder,
     });
     return localControlPlane.bindTurn({
+      brandId: params.request.brandId ?? null,
       onOutputs: (outputs) => {
         for (const output of outputs) {
           const key = buildMcpOutputKey(output);
@@ -724,6 +725,7 @@ export class DesktopCliAgentRuntimeService {
       turnId: params.request.turnId,
       upstreamEndpoint: params.mcpEndpoint,
       upstreamToken: params.token,
+      workspaceFolder: params.workspaceFolder,
     });
   }
 

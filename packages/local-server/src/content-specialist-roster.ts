@@ -23,7 +23,7 @@ export const CONTENT_SPECIALIST_ROSTER: readonly IDesktopContentSpecialistDefini
     {
       agentType: AgentType.X_CONTENT,
       defaultRuntimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.CODEX_CLI,
-      defaultWorkflowSlug: 'discovery-outlier-hooks',
+      defaultWorkflowSlug: 'daily-trend-loop',
       description:
         'Finds winning niche outliers, competitor hooks, and brand analytics patterns before drafting starts.',
       name: 'Discovery & Hooks',
@@ -36,7 +36,7 @@ export const CONTENT_SPECIALIST_ROSTER: readonly IDesktopContentSpecialistDefini
     {
       agentType: AgentType.X_CONTENT,
       defaultRuntimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
-      defaultWorkflowSlug: 'social-post-variations',
+      defaultWorkflowSlug: 'founder-x-post',
       description:
         'Writes brand-voiced X posts, threads, LinkedIn updates, and carousel copy strictly following brand writing rules.',
       name: 'Social Copywriter',
@@ -62,7 +62,7 @@ export const CONTENT_SPECIALIST_ROSTER: readonly IDesktopContentSpecialistDefini
     {
       agentType: AgentType.VIDEO_CREATOR,
       defaultRuntimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI,
-      defaultWorkflowSlug: 'storyboard-short-form-video',
+      defaultWorkflowSlug: 'compose-video-scenes',
       description:
         'Scripts multi-shot scenes, generates storyboard frames first, and waits for frame approval before spending video credits.',
       name: 'Video & Storyboard Producer',
@@ -77,18 +77,18 @@ export const CONTENT_SPECIALIST_ROSTER: readonly IDesktopContentSpecialistDefini
       defaultRuntimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI,
       defaultWorkflowSlug: 'local-footage-to-reel',
       description:
-        'Edits raw footage in an approved local project folder using ffmpeg, whisper, and Remotion, then uploads only final exports to Library.',
+        'Edits raw footage in an approved local project folder using portable skills (video-brand-profile, clip-cutter, episode-editor, thumbnail-compositor), ffmpeg, whisper, and Remotion, then uploads only final exports to Library.',
       name: 'Local Video Finisher',
       outputKind: 'video',
       requiresWorkspaceFolder: true,
       role: 'local_video_finisher',
       steeringPrompt:
-        'You are the Genfeed Local Video Finisher. Work strictly inside the approved project folder using local tools (ffmpeg, ffprobe, whisper, Remotion). Keep intermediates local and upload only approved final renders to the Genfeed Library.',
+        'You are the Genfeed Local Video Finisher. Work strictly inside the approved project folder. Load the channel video brand profile first, build a structured Episode Edit Plan (recap chapters + ranked Shorts passing the first-line test), request approval on the plan and one 720p sample render before batch rendering, run portable editing/QA workers (multi-range cuts, safe-zone karaoke captions, two-pass -14 LUFS audio mastering, privacy OCR sweep), keep intermediates local, and upload only approved finals as private drafts to Genfeed Library.',
     },
     {
       agentType: AgentType.ARTICLE_WRITER,
       defaultRuntimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.ANTIGRAVITY_CLI,
-      defaultWorkflowSlug: 'long-form-script-and-article',
+      defaultWorkflowSlug: 'founder-newsletter',
       description:
         'Drafts YouTube long-form scripts, newsletters, and SEO articles grounded in brand knowledge.',
       name: 'Long-Form & SEO Writer',
@@ -101,7 +101,7 @@ export const CONTENT_SPECIALIST_ROSTER: readonly IDesktopContentSpecialistDefini
     {
       agentType: AgentType.BRAND_INTERVIEW,
       defaultRuntimeKey: AGENT_EXTERNAL_RUNTIME_KEYS.CODEX_CLI,
-      defaultWorkflowSlug: 'brand-kit-refresh',
+      defaultWorkflowSlug: 'weekly-brand-ai-content-loop',
       description:
         'Maintains the Brand Kit, voice rules, visual identity, and durable brand memory from published winners.',
       name: 'Brand Architect',

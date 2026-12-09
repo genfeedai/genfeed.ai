@@ -115,9 +115,13 @@ const EDITING_TOOLS: readonly EditingToolSpec[] = [
   },
 ];
 
+const REQUIRED_FFMPEG_FILTERS = ['loudnorm', 'drawtext', 'ass'] as const;
+
 export interface EditingToolProbe {
   /** Absolute path of the executable, or null when it is not installed. */
   findExecutable(candidate: string): Promise<string | null>;
+  /** Optional probe for verified ffmpeg filter capabilities. */
+  probeFfmpegFilters?(executable: string): Promise<string[]>;
   /** The version number the executable prints, or null when it prints none. */
   readVersion(
     executable: string,
@@ -204,8 +208,35 @@ function readVersionFromExecutable(
   });
 }
 
+function probeFfmpegFiltersFromExecutable(
+  executable: string,
+): Promise<string[]> {
+  return new Promise((resolve) => {
+    execFile(
+      executable,
+      ['-hide_banner', '-filters'],
+      {
+        env: { ...process.env, PATH: buildDesktopToolPath() },
+        maxBuffer: 2 * 1024 * 1024,
+        timeout: VERSION_TIMEOUT_MS,
+      },
+      (error, stdout) => {
+        if (error) {
+          resolve([]);
+          return;
+        }
+        const found = REQUIRED_FFMPEG_FILTERS.filter((filterName) =>
+          new RegExp(`\\b${filterName}\\b`).test(stdout),
+        );
+        resolve([...found]);
+      },
+    );
+  });
+}
+
 const defaultProbe: EditingToolProbe = {
   findExecutable: (candidate) => findExecutableOnPath(candidate),
+  probeFfmpegFilters: probeFfmpegFiltersFromExecutable,
   readVersion: readVersionFromExecutable,
 };
 
@@ -255,8 +286,21 @@ async function detectEditingTool(
       spec.minimumVersion !== null &&
       isVersionOlderThan(version, spec.minimumVersion);
 
+    const capabilities =
+      spec.key === 'ffmpeg' && probe.probeFfmpegFilters
+        ? await probe.probeFfmpegFilters(executable)
+        : undefined;
+    const missingCapabilities =
+      spec.key === 'ffmpeg' && capabilities
+        ? REQUIRED_FFMPEG_FILTERS.filter((name) => !capabilities.includes(name))
+        : undefined;
+
     return {
       ...base,
+      ...(capabilities ? { capabilities } : {}),
+      ...(missingCapabilities && missingCapabilities.length > 0
+        ? { missingCapabilities }
+        : {}),
       path: executable,
       status: isTooOld ? 'too-old' : 'found',
       version,

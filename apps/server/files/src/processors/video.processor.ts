@@ -287,9 +287,28 @@ export class VideoProcessor extends WorkerHost {
         tempPath,
       });
 
-      const { size } = fs.statSync(outputPath);
+      let finalOutputPath = outputPath;
+      if (
+        params.isLoudnormEnabled === true &&
+        (await this.ffmpegService.hasAudioStream(outputPath))
+      ) {
+        const normalizedPath = path.join(tempPath, 'output-loudnorm.mp4');
+        await this.ffmpegService.normalizeAudioLoudness(
+          outputPath,
+          normalizedPath,
+          {
+            isVoiceChainEnabled: params.isVoiceChainEnabled === true,
+            lra: params.loudnessLra,
+            targetLufs: params.loudnessTargetLufs,
+            truePeakDbtp: params.loudnessTruePeakDbtp,
+          },
+        );
+        finalOutputPath = normalizedPath;
+      }
+
+      const { size } = fs.statSync(finalOutputPath);
       const { s3Key, url } = await this.uploadAndEmitSuccess(
-        outputPath,
+        finalOutputPath,
         ingredientId,
         'videos',
         'video/mp4',
@@ -298,11 +317,14 @@ export class VideoProcessor extends WorkerHost {
         room,
       );
 
-      await this.ffmpegService.cleanupTempFiles(inputPath);
+      await this.ffmpegService.cleanupTempFiles(
+        inputPath,
+        ...(finalOutputPath !== outputPath ? [outputPath] : []),
+      );
       const result = {
         jobId: String(job.id),
         jobType: JOB_TYPES.ADD_CAPTIONS,
-        outputPath,
+        outputPath: finalOutputPath,
         s3Key,
         // Callers record the captioned object's size, not the input's.
         size,
