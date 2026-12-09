@@ -9,13 +9,16 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
 
+/** An upload id is a cuid the server issued; any other shape is refused before a lookup. */
+const UPLOAD_ID_SHAPE = /^[a-z0-9]{16,40}$/;
+
 export class CreateEventCheckoutDto {
-  @IsString()
-  @MaxLength(64)
+  @Matches(UPLOAD_ID_SHAPE)
   readonly uploadId!: string;
 
   @IsArray()
