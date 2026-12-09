@@ -1,7 +1,11 @@
 'use client';
 
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
-import { PageScope } from '@genfeedai/contracts';
+import {
+  ActionOrigin,
+  IngredientCategory,
+  PageScope,
+} from '@genfeedai/contracts';
 import type { IActivity } from '@genfeedai/contracts/interfaces';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -13,13 +17,25 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
+  type GenerationReadyKind,
+  showGenerationReadyToast,
+} from '@/components/shell/GenerationReadyToast';
+import {
   getGenerationActivityHref,
   getGenerationActivityStatus,
+  getLibraryAssetsHref,
   isActiveGenerationActivity,
   mergeGenerationActivities,
 } from '@/components/shell/generation-activity.utils';
 import {
+  addUnseenGenerations,
+  clearUnseenGenerations,
+} from '@/components/shell/generation-unseen.store';
+import {
   getActivityDescription,
+  getActivityIngredientPreviewUrl,
+  getActivityMediaPreviewUrl,
+  getActivityResultType,
   isBackgroundTask,
 } from '@/features/activities/activities-list.utils';
 import { useActivities } from '@/hooks/data/activities/use-activities/use-activities';
@@ -205,6 +221,53 @@ export function useGenerationToasts(): void {
         orgSlug,
         brands,
       });
+      const resultType = getActivityResultType(item);
+      const kind: GenerationReadyKind | null =
+        resultType === IngredientCategory.IMAGE
+          ? 'image'
+          : resultType === IngredientCategory.VIDEO
+            ? 'video'
+            : null;
+      if (status === 'ready' && kind) {
+        // Something to look at: the Library dot lights up, and the picture
+        // toast carries the result (a burst folds into one card).
+        addUnseenGenerations(1);
+        const thumbnail = getActivityMediaPreviewUrl(item, {
+          getPreviewUrl: getActivityIngredientPreviewUrl,
+          resultType,
+          status: 'completed',
+        });
+        if (thumbnail) {
+          const subtitle =
+            item.origin === ActionOrigin.MCP
+              ? translateActivity('generationReady.startedOverMcp')
+              : (item.brandLabel ?? '');
+          const libraryHref = getLibraryAssetsHref({
+            brandId: item.brandId,
+            brands,
+            orgSlug,
+          });
+          showGenerationReadyToast({
+            describe: (count) => ({
+              dismiss: translateActivity('generationReady.dismiss'),
+              open: translateActivity('generationReady.open'),
+              subtitle: count > 1 ? '' : subtitle,
+              title: translateActivity(`generationReady.${kind}Title`, {
+                count,
+              }),
+            }),
+            kind,
+            onOpen: (count) => {
+              const target =
+                count > 1 ? libraryHref : (destination ?? libraryHref);
+              clearUnseenGenerations();
+              if (target) router.push(target);
+            },
+            thumbnail,
+          });
+          continue;
+        }
+      }
       const options = destination
         ? {
             actionLabel: translateActivity('view'),

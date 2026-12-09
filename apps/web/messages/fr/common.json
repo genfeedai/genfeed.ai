@@ -1200,7 +1200,8 @@
         "nodes": "{count, plural, one {# étape} other {# étapes}}",
         "scheduled": "Planifié"
       }
-    }
+    },
+    "libraryBadge": "{count, plural, one {# nouveau résultat dans la bibliothèque} other {# nouveaux résultats dans la bibliothèque}}"
   },
   "apps": {
     "title": "Applications",
@@ -1566,7 +1567,14 @@
       "publish": "Export Brand OS publié",
       "revoke": "Export Brand OS révoqué"
     },
-    "view": "Voir"
+    "view": "Voir",
+    "generationReady": {
+      "imageTitle": "{count, plural, one {Image prête} other {# images prêtes}}",
+      "videoTitle": "{count, plural, one {Vidéo prête} other {# vidéos prêtes}}",
+      "startedOverMcp": "Lancé via MCP",
+      "open": "Ouvrir",
+      "dismiss": "Fermer"
+    }
   },
   "leaderboard": {
     "posts": "Publications"
@@ -3589,6 +3597,7 @@
   },
   "notificationInbox": {
     "descriptions": {
+      "generation": "Prêt dans votre bibliothèque.",
       "completed": "L'exécution est terminée et ses résultats sont prêts à être examinés.",
       "failed": "L'exécution n'a pas pu se terminer. Consultez ses détails pour en connaître la cause.",
       "socialReply": "De nouvelles réponses à vos publications sont prêtes à être examinées dans Messages.",

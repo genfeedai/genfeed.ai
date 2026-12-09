@@ -1200,7 +1200,8 @@
         "nodes": "{count, plural, one {# Schritt} other {# Schritte}}",
         "scheduled": "Geplant"
       }
-    }
+    },
+    "libraryBadge": "{count, plural, one {# neues Ergebnis in der Bibliothek} other {# neue Ergebnisse in der Bibliothek}}"
   },
   "apps": {
     "title": "Apps",
@@ -1566,7 +1567,14 @@
       "publish": "Brand-OS-Export veröffentlicht",
       "revoke": "Brand-OS-Export widerrufen"
     },
-    "view": "Anzeigen"
+    "view": "Anzeigen",
+    "generationReady": {
+      "imageTitle": "{count, plural, one {Bild fertig} other {# Bilder fertig}}",
+      "videoTitle": "{count, plural, one {Video fertig} other {# Videos fertig}}",
+      "startedOverMcp": "Über MCP gestartet",
+      "open": "Öffnen",
+      "dismiss": "Schließen"
+    }
   },
   "leaderboard": {
     "posts": "Beiträge"
@@ -3589,6 +3597,7 @@
   },
   "notificationInbox": {
     "descriptions": {
+      "generation": "Bereit in Ihrer Bibliothek.",
       "completed": "Der Lauf ist beendet und die Ergebnisse sind bereit zur Prüfung.",
       "failed": "Der Lauf konnte nicht beendet werden. Die Ursache finden Sie in den Details.",
       "socialReply": "Neue Antworten auf Ihre Beiträge sind in den Nachrichten zur Prüfung bereit.",

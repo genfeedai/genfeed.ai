@@ -182,7 +182,14 @@
       "publish": "Brand OS export published",
       "revoke": "Brand OS export revoked"
     },
-    "view": "View"
+    "view": "View",
+    "generationReady": {
+      "imageTitle": "{count, plural, one {Image ready} other {# images ready}}",
+      "videoTitle": "{count, plural, one {Video ready} other {# videos ready}}",
+      "startedOverMcp": "Started over MCP",
+      "open": "Open",
+      "dismiss": "Dismiss"
+    }
   },
   "leaderboard": {
     "posts": "Posts"
@@ -3144,6 +3151,7 @@
   },
   "notificationInbox": {
     "descriptions": {
+      "generation": "Ready in your Library.",
       "completed": "The run finished and its results are ready to review.",
       "failed": "The run could not finish. Review its details for the cause.",
       "socialReply": "New replies to your posts are ready to review in Messages.",
@@ -3534,7 +3542,8 @@
         "nodes": "{count, plural, one {# step} other {# steps}}",
         "scheduled": "Scheduled"
       }
-    }
+    },
+    "libraryBadge": "{count, plural, one {# new result in the Library} other {# new results in the Library}}"
   },
   "navigationProgress": {
     "loading": "Loading page"

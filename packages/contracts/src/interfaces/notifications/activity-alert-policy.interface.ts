@@ -1,3 +1,4 @@
+import { ActionOrigin } from '../../enums/action-origin.enum';
 import { ActivityKey } from '../../enums/activity.enum';
 import {
   BREAKOUT_REMIX_NOTIFICATION_TOPIC,
@@ -50,6 +51,13 @@ export interface ActivityAlertPolicy {
   topic: NotificationTopic;
   severity: AlertSeverity;
   recipients: readonly ActivityAlertRoute[];
+  /**
+   * Raise the alert only for activities that came from one of these origins.
+   * Absent means every origin. Used where the person already sees the event
+   * happen on screen (a generation they started in the app) and an alert would
+   * only repeat it.
+   */
+  origins?: readonly ActionOrigin[];
 }
 
 /**
@@ -69,7 +77,26 @@ const GENERATION_FAILED: ActivityAlertPolicy = {
   topic: 'generation.status',
 };
 
+/**
+ * A generation that finished off screen: the person asked for it over MCP, the
+ * API, the CLI or an agent, so the bell tells them it is ready. One they start
+ * in the app shows its result in place and raises no alert.
+ */
+const GENERATION_COMPLETED: ActivityAlertPolicy = {
+  origins: [
+    ActionOrigin.AGENT,
+    ActionOrigin.API,
+    ActionOrigin.CLI,
+    ActionOrigin.MCP,
+  ],
+  recipients: [{ channels: ['in_app'], recipient: 'actor' }],
+  severity: 'success',
+  topic: 'generation.status',
+};
+
 export const ACTIVITY_ALERT_POLICIES = {
+  [ActivityKey.IMAGE_GENERATED]: GENERATION_COMPLETED,
+  [ActivityKey.VIDEO_GENERATED]: GENERATION_COMPLETED,
   [ActivityKey.ARTICLE_FAILED]: GENERATION_FAILED,
   [ActivityKey.IMAGE_FAILED]: GENERATION_FAILED,
   [ActivityKey.IMAGE_REFRAME_FAILED]: GENERATION_FAILED,

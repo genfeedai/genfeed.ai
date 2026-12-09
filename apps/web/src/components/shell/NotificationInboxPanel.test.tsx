@@ -8,6 +8,12 @@ const hook = vi.fn();
 vi.mock('@/components/shell/use-notification-inbox', () => ({
   useNotificationInbox: (...args: unknown[]) => hook(...args),
 }));
+vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({ brands: [{ id: 'brand-1', slug: 'brand' }] }),
+}));
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ orgSlug: 'acme' }),
+}));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../tests/next-intl.stub'
@@ -179,6 +185,62 @@ describe('NotificationInboxPanel', () => {
     expect(
       screen.queryByRole('button', { name: 'Mark read' }),
     ).toBeInTheDocument();
+  });
+  it('shows the picture of a finished generation and opens the Library', () => {
+    current.history.data.pages[0].items = [
+      {
+        ...item,
+        topic: 'generation.status',
+        outcome: 'completed',
+        severity: 'success',
+        sourceHref: '/acme/workspace/activity',
+        sourceLabel: null,
+        activity: {
+          id: 'activity-1',
+          key: ActivityKey.IMAGE_GENERATED,
+          value: 'img-1',
+          source: ActivitySource.IMAGE_GENERATION,
+          brandId: 'brand-1',
+          entityId: 'img-1',
+          entityModel: 'Ingredient',
+          createdAt: '2026-09-05T10:00:00Z',
+        },
+      },
+    ];
+    open();
+    const row = screen.getByTestId('notification-inbox-row');
+    expect(row.querySelector('img')?.getAttribute('src')).toContain('img-1');
+    expect(screen.getByText('Ready in your Library.')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /Ready in your Library/ }),
+    ).toHaveAttribute('href', '/acme/brand/library/assets');
+  });
+  it('keeps the icon and the source link when a generation has no picture', () => {
+    current.history.data.pages[0].items = [
+      {
+        ...item,
+        topic: 'generation.status',
+        outcome: 'completed',
+        sourceHref: '/acme/workspace/activity',
+        activity: {
+          id: 'activity-2',
+          key: ActivityKey.IMAGE_GENERATED,
+          value: null,
+          source: ActivitySource.IMAGE_GENERATION,
+          brandId: 'brand-1',
+          entityId: null,
+          entityModel: null,
+          createdAt: '2026-09-05T10:00:00Z',
+        },
+      },
+    ];
+    open();
+    const row = screen.getByTestId('notification-inbox-row');
+    expect(row.querySelector('img')).toBeNull();
+    expect(row.querySelector('a')).toHaveAttribute(
+      'href',
+      '/acme/workspace/activity',
+    );
   });
   it('links a social reply notification to Messages', async () => {
     current.history.data.pages[0].items = [

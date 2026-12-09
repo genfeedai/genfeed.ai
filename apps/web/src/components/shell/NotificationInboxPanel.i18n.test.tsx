@@ -6,6 +6,12 @@ import common from '../../../messages/en/common.json';
 import NotificationInboxPanel from './NotificationInboxPanel';
 
 vi.unmock('next-intl');
+vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({ brands: [{ id: 'brand-1', slug: 'brand' }] }),
+}));
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ orgSlug: 'acme' }),
+}));
 vi.mock('@/components/shell/use-notification-inbox', () => ({
   useNotificationInbox: () => ({
     count: { data: { unreadCount: 1 } },

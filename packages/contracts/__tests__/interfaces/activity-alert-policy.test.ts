@@ -46,10 +46,24 @@ describe('activity alert policy map (#5197)', () => {
         topic: 'integration.status',
       }),
     );
-    expect(getActivityAlertPolicy(ActivityKey.IMAGE_GENERATED)).toBeNull();
+    expect(getActivityAlertPolicy(ActivityKey.MUSIC_GENERATED)).toBeNull();
     expect(getActivityAlertPolicy(ActivityKey.CREDITS_REMOVE)).toBeNull();
     expect(getActivityAlertPolicy('not-a-key')).toBeNull();
     expect(getActivityAlertPolicy(undefined)).toBeNull();
+  });
+
+  it('alerts a finished image or video only when it started outside the app', () => {
+    for (const key of [
+      ActivityKey.IMAGE_GENERATED,
+      ActivityKey.VIDEO_GENERATED,
+    ]) {
+      expect(getActivityAlertPolicy(key)).toEqual({
+        origins: ['agent', 'api', 'cli', 'mcp'],
+        recipients: [{ channels: ['in_app'], recipient: 'actor' }],
+        severity: 'success',
+        topic: 'generation.status',
+      });
+    }
   });
 
   it('keeps the existing workflow, agent, reply and credit alerts', () => {

@@ -201,9 +201,18 @@ export function getPostGroupLink(
     : undefined;
 }
 
+/** The fields a preview needs; an inbox alert's activity carries only these. */
+export type ActivityMediaSource = {
+  entityId?: string | null;
+  key: string;
+  value?: string | null;
+};
+
 export function getActivityAssetId(
-  activity: IActivity,
-  parsed: Record<string, unknown> | null = parseActivityValue(activity.value),
+  activity: ActivityMediaSource,
+  parsed: Record<string, unknown> | null = parseActivityValue(
+    activity.value ?? '',
+  ),
 ): string | undefined {
   if (typeof parsed?.resultId === 'string' && parsed.resultId) {
     return parsed.resultId;
@@ -220,7 +229,7 @@ export function getActivityAssetId(
  * completed (and already-written processing) generations show the asset.
  */
 export function getActivityMediaPreviewUrl(
-  activity: IActivity,
+  activity: ActivityMediaSource,
   options: {
     getPreviewUrl?: (
       ingredient: Record<string, unknown>,
@@ -234,7 +243,7 @@ export function getActivityMediaPreviewUrl(
 ): string | undefined {
   const resultType =
     options.resultType ?? getResultTypeFromActivityKey(activity.key);
-  const populated = (activity as IActivityPopulated).ingredient;
+  const populated = (activity as Partial<IActivityPopulated>).ingredient;
   if (populated && resultType && options.getPreviewUrl) {
     const fromIngredient = options.getPreviewUrl(
       populated as unknown as Record<string, unknown>,
@@ -249,7 +258,7 @@ export function getActivityMediaPreviewUrl(
     return options.parsedMediaUrl;
   }
 
-  const parsed = parseActivityValue(activity.value);
+  const parsed = parseActivityValue(activity.value ?? '');
   if (typeof parsed?.url === 'string' && parsed.url) {
     return parsed.url;
   }
