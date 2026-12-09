@@ -121,6 +121,10 @@
       "sha256": "0c27a815f15c1e5fa6aa9577a451fb93f21ae523f69e68fba14d9287dcfc7862"
     },
     {
+      "path": "scripted-comedy-ad/workflow.json",
+      "sha256": "17925a5c3d4ba349b6073e0dbdbc51c124f07b10890299898f88b0f94019524a"
+    },
+    {
       "path": "single-image/workflow.json",
       "sha256": "bf43c37f14a85501233478696fe6091424310bf08f67cd0995d7d1b38ff7a88d"
     },
@@ -170,7 +174,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "0a48ac59bbb39cb46dc4a8a407951171b9abc273",
-  "sourceCommittedAt": "2026-12-09T21:43:37.000Z",
+  "sourceCommit": "974ef39847e2f3b8c13098b028680f7ef87220c1",
+  "sourceCommittedAt": "2026-12-09T21:48:40.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
