@@ -9,7 +9,6 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { toReplyBotCredentialData } from '@api/services/campaign/reply-bot-credential.util';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
@@ -171,14 +170,6 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
     organizationId: string,
     credentialId: string,
   ): Promise<string> {
-    // The poll runs later in the background, where a credential of another
-    // organization would only fail. Refuse it now, before a job is queued.
-    const credential = await this.credentialsService.findOne({
-      id: credentialId,
-      organizationId,
-    });
-    if (!credential) throw new NotFoundException('Credential', credentialId);
-
     const definition = buildReplyBotOrganizationWorkflowDefinition();
     return this.workflowQueue.queueSystemWorkflow(
       {

@@ -6,6 +6,7 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ReplyBotActionType,
@@ -197,5 +198,43 @@ describe('ReplyBotConfigsService persistence', () => {
     );
 
     expect(rows.get('bot-1')?.config).toEqual({});
+  });
+
+  describe('assertCredentialInOrganization', () => {
+    const credentialService = (found: Record<string, unknown> | null) => {
+      const findFirst = vi.fn().mockResolvedValue(found);
+      return {
+        findFirst,
+        service: new ReplyBotConfigsService(
+          { credential: { findFirst } } as unknown as PrismaService,
+          { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
+        ),
+      };
+    };
+
+    it('refuses a credential of another organization', async () => {
+      const { findFirst, service: scoped } = credentialService(null);
+
+      await expect(
+        scoped.assertCredentialInOrganization('org-1', 'credential-of-other'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(findFirst).toHaveBeenCalledWith({
+        select: { id: true },
+        where: {
+          id: 'credential-of-other',
+          isDeleted: false,
+          organizationId: 'org-1',
+        },
+      });
+    });
+
+    it('accepts a credential of the organization', async () => {
+      const { service: scoped } = credentialService({ id: 'credential-1' });
+
+      await expect(
+        scoped.assertCredentialInOrganization('org-1', 'credential-1'),
+      ).resolves.toBeUndefined();
+    });
   });
 });

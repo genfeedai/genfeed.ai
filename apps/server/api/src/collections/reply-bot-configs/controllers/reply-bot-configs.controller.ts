@@ -343,6 +343,10 @@ export class ReplyBotConfigsController extends BaseCRUDController<
     @CurrentUser() user: User,
     @Body() body: TriggerPollingDto,
   ): Promise<{ jobId: string }> {
+    await this.replyBotConfigsService.assertCredentialInOrganization(
+      user.organizationId,
+      body.credentialId,
+    );
     const jobId = await this.replyBotOrchestratorService.queueOrganizationBots(
       user.organizationId,
       body.credentialId,

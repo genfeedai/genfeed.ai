@@ -16,7 +16,7 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       // poll is queued: one of another organization is refused and no job is
       // queued.
       fields: ['TriggerPollingDto.credentialId'],
-      spec: 'services/reply-bot/reply-bot-orchestrator.service.spec.ts',
+      spec: 'collections/reply-bot-configs/services/reply-bot-configs.service.spec.ts',
     },
     {
       // The ingredient is looked up inside the caller's organization: one of

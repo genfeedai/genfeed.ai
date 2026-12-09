@@ -25,6 +25,7 @@ describe('ReplyBotConfigsController', () => {
   } as never;
 
   const mockReplyBotConfigsService = {
+    assertCredentialInOrganization: vi.fn(),
     create: vi.fn(),
     findAll: vi.fn(),
     findOne: vi.fn(),
@@ -139,6 +140,23 @@ describe('ReplyBotConfigsController', () => {
         replyBotOrchestratorService.queueOrganizationBots,
       ).toHaveBeenCalledWith('org-123', 'cred-1');
       expect(result).toEqual({ jobId: 'job-abc-123' });
+    });
+
+    it('queues no job for a credential of another organization', async () => {
+      mockReplyBotConfigsService.assertCredentialInOrganization.mockRejectedValue(
+        new Error('Credential not found'),
+      );
+
+      await expect(
+        controller.triggerPolling(mockUser, { credentialId: 'cred-other' }),
+      ).rejects.toThrow('Credential not found');
+
+      expect(
+        mockReplyBotConfigsService.assertCredentialInOrganization,
+      ).toHaveBeenCalledWith('org-123', 'cred-other');
+      expect(
+        mockReplyBotOrchestratorService.queueOrganizationBots,
+      ).not.toHaveBeenCalled();
     });
   });
 

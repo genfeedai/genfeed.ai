@@ -5,7 +5,6 @@ import { ProcessedTweetsService } from '@api/collections/processed-tweets/servic
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
 import { RateLimitService } from '@api/services/reply-bot/rate-limit.service';
@@ -413,20 +412,6 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
         },
       }),
     );
-  });
-
-  it('refuses to queue polling for a credential of another organization', async () => {
-    credentialsService.findOne.mockResolvedValueOnce(null);
-
-    await expect(
-      service.queueOrganizationBots('org-1', 'credential-of-another-org'),
-    ).rejects.toBeInstanceOf(NotFoundException);
-
-    expect(credentialsService.findOne).toHaveBeenCalledWith({
-      id: 'credential-of-another-org',
-      organizationId: 'org-1',
-    });
-    expect(workflowQueue.queueSystemWorkflow).not.toHaveBeenCalled();
   });
 
   it('queues manual polling as the organization workflow', async () => {
