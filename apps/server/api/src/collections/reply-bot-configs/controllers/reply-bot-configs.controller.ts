@@ -14,6 +14,7 @@ import {
   DiscoverReplyTargetsDto,
   ReplyTargetsQueryDto,
 } from '@api/collections/reply-bot-configs/dto/reply-target.dto';
+import { TriggerPollingDto } from '@api/collections/reply-bot-configs/dto/trigger-polling.dto';
 import { UpdateReplyBotConfigDto } from '@api/collections/reply-bot-configs/dto/update-reply-bot-config.dto';
 import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/schemas/reply-bot-config.schema';
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
@@ -340,7 +341,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
   @ApiResponse({ description: 'Polling job queued', status: 200 })
   async triggerPolling(
     @CurrentUser() user: User,
-    @Body() body: { credentialId: string },
+    @Body() body: TriggerPollingDto,
   ): Promise<{ jobId: string }> {
     const jobId = await this.replyBotOrchestratorService.queueOrganizationBots(
       user.organizationId,

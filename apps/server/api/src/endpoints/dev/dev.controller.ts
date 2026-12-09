@@ -1,6 +1,9 @@
+import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { DebugDiscordCardDto } from '@api/endpoints/dev/dto/debug-discord-card.dto';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
+import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import {
   ApiKeyScope,
@@ -41,12 +44,15 @@ export class DevController {
    * Test Discord card by sending a real ingredient to the webhook
    * Fetches the ingredient and sends its card through the durable outbox
    *
-   * Body: { ingredientId: string }
+   * Body: { ingredientId: string }, an ingredient of the caller's organization
    */
   @HttpCode(200)
   @Post('discord')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  async debugDiscordCard(@Body() body: { ingredientId: string }) {
+  async debugDiscordCard(
+    @Body() body: DebugDiscordCardDto,
+    @CurrentUser() user: User,
+  ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     if (this.configService.isProduction) {
@@ -70,7 +76,7 @@ export class DevController {
 
       // Include the relations required by the Discord preview card.
       const ingredient = await this.ingredientsService.findOne(
-        { id: ingredientId },
+        { id: ingredientId, organizationId: user.organizationId },
         [
           { path: 'prompt', select: ['original'] },
           {

@@ -39,7 +39,7 @@ export class SchedulesController {
   @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   validateChannelTargetSettings(
-    @Body() input: ValidateChannelTargetSettingsInput,
+    @Body() input: ValidateChannelTargetSettingsInput, // body-validation-audit: ignore - parsed with a zod schema in validateChannelTargetSettings, a pure check that reads no row
   ) {
     return this.schedulesService.validateChannelTargetSettings(input);
   }

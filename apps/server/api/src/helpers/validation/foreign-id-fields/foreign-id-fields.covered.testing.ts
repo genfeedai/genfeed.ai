@@ -12,6 +12,19 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The credential is looked up inside the caller's organization before a
+      // poll is queued: one of another organization is refused and no job is
+      // queued.
+      fields: ['TriggerPollingDto.credentialId'],
+      spec: 'services/reply-bot/reply-bot-orchestrator.service.spec.ts',
+    },
+    {
+      // The ingredient is looked up inside the caller's organization: one of
+      // another organization is not found and no card is sent.
+      fields: ['DebugDiscordCardDto.ingredientId'],
+      spec: 'endpoints/dev/dev.controller.spec.ts',
+    },
+    {
       // A memory of another organization cannot be pinned to a thread, and the
       // bulk archive is scoped to the caller's organization and user, so a brand
       // of another organization archives nothing.
@@ -52,8 +65,12 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
     },
     {
       // Real database, PostsService.create and PostsService.patch with a record
-      // of another organization.
+      // of another organization. The persona content plan and the persona
+      // publication hand their credential and ingredients to PostsService.create
+      // unchanged (persona-publisher.service.spec.ts).
       fields: [
+        'GeneratePersonaContentPlanDto.credentialId',
+        'PublishPersonaContentDto.ingredientIds',
         'CreatePostDto.brandId',
         'CreatePostDto.campaignId',
         'CreatePostDto.contentRunId',

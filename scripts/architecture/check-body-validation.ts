@@ -88,24 +88,8 @@ const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 /** Controllers that still take an unvalidated body. Tracked in #12466. */
 export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
-    count: 2,
-    file: 'apps/server/api/src/collections/personas/controllers/personas-content.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/reply-bot-configs/controllers/reply-bot-configs.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/schedules/controllers/schedules.controller.ts',
-  },
-  {
     count: 1,
     file: 'apps/server/api/src/collections/workflows/controllers/webhooks.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/dev/dev.controller.ts',
   },
   {
     count: 1,
