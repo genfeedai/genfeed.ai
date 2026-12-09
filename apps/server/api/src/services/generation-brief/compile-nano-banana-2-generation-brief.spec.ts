@@ -6,6 +6,7 @@ import { GenerationBriefCompileError } from '@api/services/generation-brief/gene
 import { assertRedactedGenerationBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
 import { imageGenerationBriefSchema } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
 import { nanoBanana2DispatchSchema } from '@genfeedai/contracts/api-types/contracts/generation-brief-compiler.contract';
+import { NANO_BANANA_3_CAPABILITY_PROFILE } from '@genfeedai/contracts/api-types/contracts/generation-capability-profile.contract';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { REVIEWED_RATE_SHEET_ENTRIES } from '@genfeedai/pricing';
 import { describe, expect, it } from 'vitest';
@@ -25,6 +26,7 @@ const NANO_BANANA_2_MODEL_KEY = MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2;
 const NANO_BANANA_2_1_MODEL_KEY = MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1;
 const NANO_BANANA_2_LITE_MODEL_KEY =
   MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_LITE;
+const NANO_BANANA_3_MODEL_KEY = MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3;
 
 describe('compileNanoBanana2GenerationBrief', () => {
   it('locks the unbranded Nano Banana Pro mapping and defaults', () => {
@@ -255,6 +257,23 @@ describe('compileNanoBanana2GenerationBrief', () => {
     expect(nanoBanana2LiteResult.dispatch).not.toHaveProperty(
       'safety_filter_level',
     );
+  });
+
+  it('compiles Nano Banana 3 from its own profile with the 1K default tier and only the ratios Replicate accepts', () => {
+    const brief = imageGenerationBriefSchema.parse(
+      readFixture('unbranded.input.json'),
+    );
+
+    const result = compileNanoBanana2GenerationBrief({
+      brief,
+      modelKey: NANO_BANANA_3_MODEL_KEY,
+    });
+
+    expect(result.evidence.profileId).toBe('nano-banana-3-capability');
+    expect(result.dispatch.resolution).toBe('1K');
+    expect(result.dispatch).not.toHaveProperty('safety_filter_level');
+    expect(NANO_BANANA_3_CAPABILITY_PROFILE.aspectRatios).not.toContain('1:4');
+    expect(NANO_BANANA_3_CAPABILITY_PROFILE.aspectRatios).toContain('21:9');
   });
 
   // API-GENFEED-AI-BE: the compiled dispatch is what admission quotes. With no
