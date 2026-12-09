@@ -8,6 +8,7 @@ import { EventOrdersService } from '@api/events/event-orders.service';
 import { EventTurnstileService } from '@api/events/event-turnstile.service';
 import { EventUploadsService } from '@api/events/event-uploads.service';
 import { PublicEventsController } from '@api/events/public-events.controller';
+import { ServerFunnelCaptureModule } from '@api/services/analytics/server-funnel-capture.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { StripeModule } from '@api/services/integrations/stripe/stripe.module';
@@ -27,6 +28,7 @@ import { Module } from '@nestjs/common';
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     NotificationsModule,
     ReplicateModule,
+    ServerFunnelCaptureModule,
     StripeModule,
   ],
   providers: [

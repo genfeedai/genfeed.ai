@@ -6,6 +6,7 @@ import type { EventImageGeneratorService } from '@api/events/event-image-generat
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventOrdersService } from '@api/events/event-orders.service';
 import { EventUploadsService } from '@api/events/event-uploads.service';
+import type { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type {
   StripeCheckoutSession,
@@ -73,10 +74,14 @@ describe.skipIf(!connectionString)(
       stripe: { checkout: { sessions: { create: sessionsCreate } } },
     } as unknown as StripeService;
 
+    const deletedObjects: string[] = [];
     const files = {
       getPresignedDownloadUrlForObjectKey: vi.fn(
         async (key: string) => `https://signed.test/${key}`,
       ),
+      deleteStoredObject: vi.fn(async (key: string) => {
+        deletedObjects.push(key);
+      }),
       uploadToS3: vi.fn(async (name: string) => ({
         height: 1536,
         s3Key: `ingredients/images/${name}`,
@@ -121,7 +126,7 @@ describe.skipIf(!connectionString)(
 
     const db = prisma as unknown as PrismaService;
     const links = new EventOrderLinkService(config);
-    const uploads = new EventUploadsService(db, files);
+    const uploads = new EventUploadsService(db, files, logger);
     const checkout = new EventCheckoutService(
       db,
       stripe,
@@ -130,6 +135,16 @@ describe.skipIf(!connectionString)(
       uploads,
       logger,
     );
+    const captured: Array<{
+      distinctId: string;
+      event: string;
+      properties?: Record<string, unknown>;
+    }> = [];
+    const funnel = {
+      capture: async (input: (typeof captured)[number]) => {
+        captured.push(input);
+      },
+    } as unknown as ServerFunnelCaptureService;
     const deliveryEmail = new EventDeliveryEmailService(
       links,
       notifications,
@@ -140,6 +155,7 @@ describe.skipIf(!connectionString)(
       files,
       generator,
       deliveryEmail,
+      funnel,
       logger,
     );
     const orders = new EventOrdersService(
@@ -225,6 +241,7 @@ describe.skipIf(!connectionString)(
 
     beforeEach(() => {
       sentEmails.length = 0;
+      captured.length = 0;
       generatorShouldFail = false;
     });
 
@@ -340,6 +357,18 @@ describe.skipIf(!connectionString)(
       );
       expect(order.images[0].width).toBe(1024);
 
+      const paid = captured.filter(
+        (item) => item.distinctId === `event-order:${orderId}`,
+      );
+      expect(paid).toHaveLength(1);
+      expect(paid[0].event).toBe('event_paid');
+      expect(paid[0].properties).toMatchObject({
+        amountCents: 500,
+        event: 'christmas',
+        looks: 1,
+      });
+      expect(JSON.stringify(paid[0])).not.toContain(email);
+
       const ready = sentEmails.filter((mail) => mail.to === email);
       expect(ready.length).toBeGreaterThanOrEqual(1);
       const mail = ready.at(-1);
@@ -373,6 +402,57 @@ describe.skipIf(!connectionString)(
         { interval: 25, timeout: 10_000 },
       );
       expect(sentEmails).toHaveLength(1);
+    });
+
+    it('removes old unpaid photos and unpaid orders but keeps a paid order photo', async () => {
+      const paid = await payFor([LOOK_A]);
+      await settle(paid.orderId);
+      const paidOrder = await prisma.eventOrder.findUniqueOrThrow({
+        where: { id: paid.orderId },
+      });
+      const unpaidUploadId = await newUpload();
+      const unpaidUpload = await prisma.eventUpload.findUniqueOrThrow({
+        where: { id: unpaidUploadId },
+      });
+      const longAgo = new Date(Date.now() - 10 * 24 * 60 * 60_000);
+      await prisma.eventUpload.updateMany({
+        data: { createdAt: longAgo },
+        where: {
+          storageKey: { in: [unpaidUpload.storageKey, paidOrder.sourceKey] },
+        },
+      });
+      const { checkoutUrl } = await checkout
+        .createCheckout('christmas', {
+          email: 'abandoned@example.com',
+          lookKeys: [LOOK_A],
+          uploadId: await newUpload(),
+        })
+        .then((result) => ({ checkoutUrl: result.url }));
+      expect(checkoutUrl).toContain('checkout.stripe.test');
+      await prisma.eventOrder.updateMany({
+        data: { createdAt: longAgo },
+        where: { email: 'abandoned@example.com' },
+      });
+      deletedObjects.length = 0;
+
+      await uploads.sweepStale();
+
+      expect(deletedObjects).toContain(unpaidUpload.storageKey);
+      expect(deletedObjects).not.toContain(paidOrder.sourceKey);
+      const remaining = await prisma.eventUpload.findMany({
+        where: {
+          storageKey: { in: [unpaidUpload.storageKey, paidOrder.sourceKey] },
+        },
+      });
+      expect(remaining).toHaveLength(0);
+      const abandoned = await prisma.eventOrder.findFirstOrThrow({
+        where: { email: 'abandoned@example.com' },
+      });
+      expect(abandoned.isDeleted).toBe(true);
+      const kept = await prisma.eventOrder.findUniqueOrThrow({
+        where: { id: paid.orderId },
+      });
+      expect(kept.isDeleted).toBe(false);
     });
 
     it('opens the order only on its private token', async () => {
