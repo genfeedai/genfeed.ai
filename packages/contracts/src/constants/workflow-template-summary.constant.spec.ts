@@ -156,6 +156,10 @@ describe('searchWorkflowTemplates', () => {
     );
   });
 
+  it('finds the singular catalog word from a plural query', () => {
+    expect(search('youtube thumbnails')[0]).toBe('youtube-thumbnail-script');
+  });
+
   it('needs every word of the query to match', () => {
     expect(search('youtube thumbnail xylophone')).toEqual([]);
   });
