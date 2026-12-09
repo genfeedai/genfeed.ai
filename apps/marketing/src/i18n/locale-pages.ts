@@ -44,6 +44,7 @@ export const LOCALIZED_PAGES: LocalizedPages = {
   '/': { locales: ['fr', 'de', 'es'], title: 'Home' },
   '/agent': { locales: ['fr', 'de', 'es'], title: 'Agent' },
   '/chatgpt': { locales: ALL_LANGUAGES, title: 'ChatGPT' },
+  '/christmas': { locales: ALL_LANGUAGES, title: 'Christmas photos' },
   '/claude': { locales: ALL_LANGUAGES, title: 'Claude' },
   '/claude-code': { locales: ALL_LANGUAGES, title: 'Claude Code' },
   '/claude-cowork': { locales: ALL_LANGUAGES, title: 'Claude Cowork' },
