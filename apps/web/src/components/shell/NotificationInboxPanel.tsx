@@ -1,6 +1,8 @@
 'use client';
 
+import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
+  ActivityKey,
   ButtonSize,
   ButtonVariant,
   getActivityMessageDescriptor,
@@ -8,6 +10,7 @@ import {
 } from '@genfeedai/contracts';
 import type { INotificationInboxItem } from '@genfeedai/contracts/interfaces';
 import { classifyGenerationFailure } from '@genfeedai/utils/media/generation-failure.util';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
 import {
@@ -16,10 +19,17 @@ import {
   Info,
   MessageCircleReply,
 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { getLibraryAssetsHref } from '@/components/shell/generation-activity.utils';
 import { useNotificationInbox } from '@/components/shell/use-notification-inbox';
+import {
+  getActivityIngredientPreviewUrl,
+  getActivityMediaPreviewUrl,
+  getResultTypeFromActivityKey,
+} from '@/features/activities/activities-list.utils';
 import { useActivityMessageFormatter } from '@/hooks/i18n/useActivityMessageFormatter';
 
 function alertIcon(item: INotificationInboxItem): ReactNode {
@@ -48,6 +58,14 @@ function alertIcon(item: INotificationInboxItem): ReactNode {
   );
 }
 
+/** A finished image or video: the row shows the picture and opens the Library. */
+function isFinishedGeneration(item: INotificationInboxItem): boolean {
+  return (
+    item.activity?.key === ActivityKey.IMAGE_GENERATED ||
+    item.activity?.key === ActivityKey.VIDEO_GENERATED
+  );
+}
+
 type NotificationInboxPanelProps = {
   /** Only the visible view loads history and refreshes the unread count. */
   readonly isActive: boolean;
@@ -67,6 +85,8 @@ export default function NotificationInboxPanel({
 }: NotificationInboxPanelProps) {
   const translate = useTranslations('common.notificationInbox');
   const formatActivity = useActivityMessageFormatter();
+  const { brands } = useBrand();
+  const { orgSlug } = useOrgUrl();
   const { count, history, read } = useNotificationInbox(isActive);
   const items = history.data?.pages.flatMap((page) => page.items) ?? [];
   const unreadCount = count.data?.unreadCount;
@@ -179,27 +199,58 @@ export default function NotificationInboxPanel({
                   `generationFailureReasons.${classifyGenerationFailure(activityValue)}`,
                 )
               : undefined;
-            const description = item.failure
-              ? [item.failure.summary, item.failure.recovery]
-                  .filter(Boolean)
-                  .join(' ')
-              : generationFailureDescription ||
-                readableActivityValue ||
-                item.sourceLabel?.trim() ||
-                translate(
-                  socialReply
-                    ? 'descriptions.socialReply'
-                    : item.topic === 'billing.credits'
-                      ? 'descriptions.credits'
-                      : item.topic.startsWith('publishing.')
-                        ? 'descriptions.publishing'
-                        : item.outcome === 'completed'
-                          ? 'descriptions.completed'
-                          : 'descriptions.failed',
-                );
+            const thumbnail =
+              item.activity && isFinishedGeneration(item)
+                ? getActivityMediaPreviewUrl(item.activity, {
+                    getPreviewUrl: getActivityIngredientPreviewUrl,
+                    resultType: getResultTypeFromActivityKey(item.activity.key),
+                    status: 'completed',
+                  })
+                : undefined;
+            const href =
+              (thumbnail
+                ? getLibraryAssetsHref({
+                    brandId: item.activity?.brandId,
+                    brands,
+                    orgSlug,
+                  })
+                : null) ?? item.sourceHref;
+            const description = thumbnail
+              ? translate('descriptions.generation')
+              : item.failure
+                ? [item.failure.summary, item.failure.recovery]
+                    .filter(Boolean)
+                    .join(' ')
+                : generationFailureDescription ||
+                  readableActivityValue ||
+                  item.sourceLabel?.trim() ||
+                  translate(
+                    socialReply
+                      ? 'descriptions.socialReply'
+                      : item.topic === 'billing.credits'
+                        ? 'descriptions.credits'
+                        : item.topic.startsWith('publishing.')
+                          ? 'descriptions.publishing'
+                          : item.outcome === 'completed'
+                            ? 'descriptions.completed'
+                            : 'descriptions.failed',
+                  );
             const body = (
               <>
-                <span className="mt-0.5 shrink-0">{alertIcon(item)}</span>
+                {thumbnail ? (
+                  <span className="relative size-10 shrink-0 overflow-hidden rounded-sm bg-background">
+                    <Image
+                      src={thumbnail}
+                      alt=""
+                      fill
+                      unoptimized
+                      sizes="40px"
+                      className="object-cover"
+                    />
+                  </span>
+                ) : (
+                  <span className="mt-0.5 shrink-0">{alertIcon(item)}</span>
+                )}
                 <span className="min-w-0 flex-1 space-y-1">
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 truncate font-medium leading-5 text-foreground">
@@ -213,7 +264,7 @@ export default function NotificationInboxPanel({
                   <span className="line-clamp-2 text-xs leading-4 text-muted-foreground">
                     {description}
                   </span>
-                  {!item.sourceHref ? (
+                  {!href ? (
                     <span className="sr-only">{translate('unavailable')}</span>
                   ) : null}
                 </span>
@@ -243,9 +294,9 @@ export default function NotificationInboxPanel({
                     </Button>
                   ) : null}
                 </div>
-                {item.sourceHref ? (
+                {href ? (
                   <Link
-                    href={item.sourceHref}
+                    href={href}
                     onClick={() => {
                       if (!item.readAt) read.mutate([item.id]);
                       onNavigate?.();

@@ -3597,6 +3597,7 @@
   },
   "notificationInbox": {
     "descriptions": {
+      "generation": "Bereit in Ihrer Bibliothek.",
       "completed": "Der Lauf ist beendet und die Ergebnisse sind bereit zur Prüfung.",
       "failed": "Der Lauf konnte nicht beendet werden. Die Ursache finden Sie in den Details.",
       "socialReply": "Neue Antworten auf Ihre Beiträge sind in den Nachrichten zur Prüfung bereit.",

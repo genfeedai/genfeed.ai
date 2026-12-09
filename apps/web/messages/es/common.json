@@ -3597,6 +3597,7 @@
   },
   "notificationInbox": {
     "descriptions": {
+      "generation": "Listo en tu biblioteca.",
       "completed": "La ejecución terminó y sus resultados están listos para revisar.",
       "failed": "La ejecución no pudo terminar. Revisa sus detalles para ver la causa.",
       "socialReply": "Hay respuestas nuevas a tus publicaciones listas para revisar en Mensajes.",

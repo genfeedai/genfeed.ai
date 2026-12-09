@@ -3597,6 +3597,7 @@
   },
   "notificationInbox": {
     "descriptions": {
+      "generation": "Prêt dans votre bibliothèque.",
       "completed": "L'exécution est terminée et ses résultats sont prêts à être examinés.",
       "failed": "L'exécution n'a pas pu se terminer. Consultez ses détails pour en connaître la cause.",
       "socialReply": "De nouvelles réponses à vos publications sont prêtes à être examinées dans Messages.",

@@ -3151,6 +3151,7 @@
   },
   "notificationInbox": {
     "descriptions": {
+      "generation": "Ready in your Library.",
       "completed": "The run finished and its results are ready to review.",
       "failed": "The run could not finish. Review its details for the cause.",
       "socialReply": "New replies to your posts are ready to review in Messages.",
