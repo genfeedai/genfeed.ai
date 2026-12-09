@@ -1,9 +1,7 @@
 {
   "_recorded": "2026-12-09",
   "_source": "https://replicate.com/kwaivgi/kling-v4-flash/api/schema",
-  "required": [
-    "prompt"
-  ],
+  "required": ["prompt"],
   "properties": {
     "prompt": {
       "type": "string",
@@ -29,12 +27,7 @@
       "description": "First frame of the video. Supports .jpg/.jpeg/.png, max 30MB, min 300px, aspect ratio between 2:5 and 5:2."
     },
     "aspect_ratio": {
-      "enum": [
-        "16:9",
-        "9:16",
-        "1:1",
-        "21:9"
-      ],
+      "enum": ["16:9", "9:16", "1:1", "21:9"],
       "type": "string",
       "description": "Aspect ratio of the output video. Ignored when start_image or base_video is set, since the aspect ratio then comes from the input.",
       "default": "16:9"

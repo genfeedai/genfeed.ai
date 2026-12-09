@@ -1,9 +1,7 @@
 {
   "_recorded": "2026-12-09",
   "_source": "https://replicate.com/kwaivgi/kling-v4.0/api/schema",
-  "required": [
-    "prompt"
-  ],
+  "required": ["prompt"],
   "properties": {
     "prompt": {
       "type": "string",
@@ -29,10 +27,7 @@
       "description": "Video to edit (.mp4/.mov, 3-30 seconds, 700-4553px per side, max 300MB). Referred to as @video_1. When set, the output keeps the length and aspect ratio of this video."
     },
     "resolution": {
-      "enum": [
-        "720p",
-        "1080p"
-      ],
+      "enum": ["720p", "1080p"],
       "type": "string",
       "description": "Output resolution.",
       "default": "1080p"
@@ -44,12 +39,7 @@
       "description": "First frame of the video. Supports .jpg/.jpeg/.png, max 30MB, min 300px, aspect ratio between 2:5 and 5:2."
     },
     "aspect_ratio": {
-      "enum": [
-        "16:9",
-        "9:16",
-        "1:1",
-        "21:9"
-      ],
+      "enum": ["16:9", "9:16", "1:1", "21:9"],
       "type": "string",
       "description": "Aspect ratio of the output video. Ignored when start_image, middle_images, end_image or base_video is set, since the aspect ratio then comes from the input.",
       "default": "16:9"
