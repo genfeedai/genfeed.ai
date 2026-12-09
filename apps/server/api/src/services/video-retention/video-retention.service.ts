@@ -73,7 +73,8 @@ type VideoRow = { id: string; s3Key: string | null };
  * Only videos the platform generated (`origin` GENERATED) are swept: an upload,
  * an import or a legacy row of unknown origin is the user's own file. A video
  * attached to a post that is scheduled, publishing, published or failed is
- * never touched. The window is read from the organization's
+ * never touched, and neither is any video of an organization whose settings
+ * carry `isStorageRetentionExempt` (set by a platform admin only). The window is read from the organization's
  * subscription at sweep time, uncached, so an upgrade extends it and a downgrade shortens
  * it. An organization whose subscription cannot be read is skipped, never
  * treated as pay-as-you-go. Deployments without organization billing keep
@@ -175,6 +176,12 @@ export class VideoRetentionService {
             targetExecutionState: { in: KEEPING_POST_STATES },
           },
         },
+      },
+      // An exempt organization keeps every file; an organization without a
+      // settings row is not exempt. Part of the claim too, so an exemption set
+      // while a run is under way stops its deletes.
+      NOT: {
+        organization: { settings: { isStorageRetentionExempt: true } },
       },
       postedTo: { isEmpty: true },
       status: { in: STORED_STATUSES },

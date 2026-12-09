@@ -41,6 +41,21 @@ describe('assertOrganizationSettingsPatchAllowed', () => {
     ).not.toThrow();
   });
 
+  it('lets only superadmins exempt an organization from storage retention', () => {
+    expect(() =>
+      assertOrganizationSettingsPatchAllowed(
+        dto({ isStorageRetentionExempt: true }),
+        false,
+      ),
+    ).toThrow(ForbiddenException);
+    expect(() =>
+      assertOrganizationSettingsPatchAllowed(
+        dto({ isStorageRetentionExempt: true }),
+        true,
+      ),
+    ).not.toThrow();
+  });
+
   it('lets only superadmins grant release items to an organization', () => {
     expect(() =>
       assertOrganizationSettingsPatchAllowed(

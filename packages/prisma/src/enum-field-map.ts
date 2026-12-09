@@ -6293,6 +6293,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'isNotificationsTelegramEnabled',
       'isPromptEnhancementEnabled',
       'isReleasePreviewEnabled',
+      'isStorageRetentionExempt',
       'isVerifyIngredientEnabled',
       'isVerifyScriptEnabled',
       'isVerifyVideoEnabled',
