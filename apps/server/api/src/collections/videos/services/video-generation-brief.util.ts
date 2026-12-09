@@ -18,6 +18,7 @@ import {
   runVideoGenerationBrief,
 } from '@api/services/generation-brief';
 import { omitMentionedText } from '@api/services/generation-brief/omit-mentioned-text.util';
+import { getProviderVideoInputLimits } from '@api/services/generation-brief/provider-video-input-limits';
 import { rawPromptBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
 import type {
   GenerationBriefReference,
@@ -31,22 +32,15 @@ import type { ConfigService } from '@libs/config/config.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 /**
- * Kling 4.0 reads each reference video's container from the URL path, and takes
- * 3 to 30 seconds per video (Flash: 3 to 20 seconds, 20 in total).
+ * Kling 4.0 reads each reference video's container from the URL path, and its
+ * limits (length, size, combined length) come from the provider's own schema.
  */
-const KLING_VIDEO_REFERENCE_OPTIONS: ReadonlyMap<
-  string,
-  StoredVideoReferenceOptions
-> = new Map([
-  [
-    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
-    { maxSeconds: 30, namedSource: true },
-  ],
-  [
-    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
-    { maxSeconds: 20, namedSource: true },
-  ],
-]);
+function videoReferenceOptions(
+  model: string | undefined,
+): StoredVideoReferenceOptions | undefined {
+  const limits = model ? getProviderVideoInputLimits(model) : undefined;
+  return limits ? { limits, namedSource: true } : undefined;
+}
 
 export interface CompiledDispatchReferenceDeps {
   configService: ConfigService;
@@ -233,9 +227,7 @@ async function resolveCompiledDispatchReferenceUrls(
         value,
         organizationId,
         field,
-        model === undefined
-          ? undefined
-          : KLING_VIDEO_REFERENCE_OPTIONS.get(model),
+        videoReferenceOptions(model),
       );
       referenceVideoSeconds += reference.duration;
       resolved[field] = reference.url;
@@ -256,9 +248,7 @@ async function resolveCompiledDispatchReferenceUrls(
               entry,
               organizationId,
               field,
-              model === undefined
-                ? undefined
-                : KLING_VIDEO_REFERENCE_OPTIONS.get(model),
+              videoReferenceOptions(model),
             ),
           ),
       );
@@ -268,7 +258,28 @@ async function resolveCompiledDispatchReferenceUrls(
           'video',
         );
       }
-      if (field === 'reference_videos') {
+      const totalSecondsLimit =
+        model === undefined
+          ? undefined
+          : getProviderVideoInputLimits(model)?.referenceVideosTotalSeconds;
+      const totalSeconds = references.reduce(
+        (total, reference) => total + reference.duration,
+        0,
+      );
+      if (totalSecondsLimit !== undefined && totalSeconds > totalSecondsLimit) {
+        throw new HttpException(
+          {
+            detail: `Reference videos may add up to ${totalSecondsLimit} seconds; these add up to ${totalSeconds.toFixed(1)} s. Drop a clip or trim them.`,
+            title: 'Invalid video reference',
+          },
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      // Kling 4.0 publishes its own limits, checked above.
+      if (
+        field === 'reference_videos' &&
+        (model === undefined || !getProviderVideoInputLimits(model))
+      ) {
         assertSeedanceReferenceVideoDuration(
           references.map((reference) => reference.duration),
         );

@@ -1899,7 +1899,7 @@ describe('VideosController', () => {
       );
     });
 
-    it('should handle endFrame for video interpolation', async () => {
+    it('rejects an endFrame for a model with no end-frame input before creating any media', async () => {
       const endFrameId = 'cmimage0000000000000000002';
       const dto: CreateVideoDto = {
         ...baseCreateDto,
@@ -1911,16 +1911,14 @@ describe('VideosController', () => {
         id: endFrameId,
       });
 
-      await controller.create(mockRequest, dto, mockUser);
+      await expect(
+        controller.create(mockRequest, dto, mockUser),
+      ).rejects.toMatchObject({
+        response: { detail: expect.stringContaining('no end-frame input') },
+      });
 
-      expect(sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        mockUser,
-        expect.objectContaining({
-          providerData: expect.objectContaining({
-            referenceAssetIds: [endFrameId],
-          }),
-        }),
-      );
+      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+      expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
     });
 
     it('should pass camera and lighting options', async () => {

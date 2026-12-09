@@ -33,7 +33,11 @@ describe('collectGenerationSourceIds', () => {
 });
 
 describe('prepareGenerationBrief reference videos', () => {
-  async function prepare(model: string, duration = 5) {
+  async function prepare(
+    model: string,
+    duration = 5,
+    options: { height?: number; videoIds?: string[]; width?: number } = {},
+  ) {
     const copyInS3 = vi.fn().mockResolvedValue(undefined);
     const getPresignedDownloadUrlForObjectKey = vi
       .fn()
@@ -53,7 +57,11 @@ describe('prepareGenerationBrief reference videos', () => {
       ingredientsService: {
         findOne: vi.fn().mockResolvedValue({
           id: 'video-1',
-          metadata: { duration },
+          metadata: {
+            duration,
+            height: options.height ?? 1280,
+            width: options.width ?? 720,
+          },
           s3Key: 'ingredients/videos/video-1',
         }),
       },
@@ -67,7 +75,7 @@ describe('prepareGenerationBrief reference videos', () => {
       height: 1280,
       resolved: {
         audioReferenceUrls: new Map(),
-        createVideoDto: { videoReferences: ['video-1'] },
+        createVideoDto: { videoReferences: options.videoIds ?? ['video-1'] },
         grantedAvatarOwners: new Map(),
         model,
         referenceIds: [],
@@ -109,6 +117,54 @@ describe('prepareGenerationBrief reference videos', () => {
       });
     },
   );
+
+  it.each([
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+  ])(
+    'rejects a reference video under 700 px on %s before anything is held',
+    async (modelKey) => {
+      await expect(
+        prepare(modelKey, 5, { height: 960, width: 540 }),
+      ).rejects.toMatchObject({
+        response: {
+          detail: expect.stringMatching(/at least 700 px.*width 540/),
+        },
+      });
+    },
+  );
+
+  it('sends two reference videos to Kling 4.0 Flash within its 20 second total', async () => {
+    const { result } = await prepare(
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+      10,
+      { videoIds: ['video-1', 'video-2'] },
+    );
+
+    expect(result.compiledDispatch?.reference_videos).toHaveLength(2);
+  });
+
+  it('rejects Kling 4.0 Flash reference videos that add up to more than 20 seconds', async () => {
+    await expect(
+      prepare(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH, 12, {
+        videoIds: ['video-1', 'video-2'],
+      }),
+    ).rejects.toMatchObject({
+      response: { detail: expect.stringContaining('add up to 20 seconds') },
+    });
+  });
+
+  it('sends a block-out and a turnaround to Kling 4.0 together', async () => {
+    const { result } = await prepare(
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+      30,
+      {
+        videoIds: ['video-1', 'video-2'],
+      },
+    );
+
+    expect(result.compiledDispatch?.reference_videos).toHaveLength(2);
+  });
 
   it('leaves other models on the stored key', async () => {
     const { copyInS3, result } = await prepare(

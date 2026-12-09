@@ -70,6 +70,7 @@ function setup(options?: {
   );
   return {
     creditsUtilsService,
+    estimateService,
     handler: new AgentGenerationCostToolHandler(
       creditsUtilsService as never,
       estimateService,
@@ -118,6 +119,51 @@ describe('AgentGenerationCostToolHandler', () => {
       },
       success: true,
     });
+  });
+
+  it('#12695: quotes a video at the model default resolution when the caller names none', async () => {
+    const { estimateService, handler } = setup();
+    const estimate = vi.spyOn(estimateService, 'estimate').mockResolvedValue({
+      credits: 177,
+      isAvailable: true,
+      modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    } as never);
+
+    await handler.execute(
+      {
+        aspectRatio: '9:16',
+        duration: 5,
+        modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+        type: 'video',
+      },
+      ctx,
+    );
+
+    expect(estimate).toHaveBeenCalledWith(
+      expect.objectContaining({ resolution: '1080p' }),
+    );
+  });
+
+  it('#12695: keeps the caller resolution on a video quote', async () => {
+    const { estimateService, handler } = setup();
+    const estimate = vi.spyOn(estimateService, 'estimate').mockResolvedValue({
+      credits: 118,
+      isAvailable: true,
+      modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    } as never);
+
+    await handler.execute(
+      {
+        modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+        resolution: '720p',
+        type: 'video',
+      },
+      ctx,
+    );
+
+    expect(estimate).toHaveBeenCalledWith(
+      expect.objectContaining({ resolution: '720p' }),
+    );
   });
 
   it('keeps a numeric zero balance', async () => {

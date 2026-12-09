@@ -79,7 +79,13 @@ function resolveReferences(
       continue;
     }
 
-    if (reference.role === 'last_frame' && lastFrameAssetId === undefined) {
+    if (reference.role === 'last_frame') {
+      if (lastFrameAssetId !== undefined) {
+        throw new GenerationBriefCompileError(
+          'MiniMax H3 accepts one end frame.',
+          'invalid_brief',
+        );
+      }
       lastFrameAssetId = reference.assetId;
       continue;
     }
@@ -136,26 +142,32 @@ export function compileMinimaxH3GenerationBrief(
     );
   }
   // The provider rejects first/last frames next to audio or video references
-  // (E006, "First/last frames cannot be combined with reference media"), so
-  // with either the frames travel as reference images instead.
+  // (E006, "First/last frames cannot be combined with reference media"). A
+  // start frame then travels as a reference image; an end frame has no such
+  // form, so the request is rejected instead of turning it into a reference.
+  if (
+    resolved.lastFrameAssetId !== undefined &&
+    (referenceAudioAssetIds.length > 0 || referenceVideoAssetIds.length > 0)
+  ) {
+    throw new GenerationBriefCompileError(
+      'MiniMax H3 cannot combine an end frame with audio or video references. Remove one of them.',
+      'invalid_brief',
+    );
+  }
   const isReferenceMediaFrameFallback =
     (referenceAudioAssetIds.length > 0 || referenceVideoAssetIds.length > 0) &&
-    (resolved.firstFrameAssetId !== undefined ||
-      resolved.lastFrameAssetId !== undefined);
+    resolved.firstFrameAssetId !== undefined;
   const firstFrameAssetId = isReferenceMediaFrameFallback
     ? undefined
     : resolved.firstFrameAssetId;
-  const lastFrameAssetId = isReferenceMediaFrameFallback
-    ? undefined
-    : resolved.lastFrameAssetId;
-  const referenceImageAssetIds = isReferenceMediaFrameFallback
-    ? [
-        ...[resolved.firstFrameAssetId, resolved.lastFrameAssetId].filter(
-          (assetId): assetId is string => assetId !== undefined,
-        ),
-        ...resolved.referenceImageAssetIds,
-      ].slice(0, MAX_REFERENCE_IMAGE_URLS)
-    : resolved.referenceImageAssetIds;
+  const lastFrameAssetId = resolved.lastFrameAssetId;
+  const referenceImageAssetIds =
+    isReferenceMediaFrameFallback && resolved.firstFrameAssetId !== undefined
+      ? [resolved.firstFrameAssetId, ...resolved.referenceImageAssetIds].slice(
+          0,
+          MAX_REFERENCE_IMAGE_URLS,
+        )
+      : resolved.referenceImageAssetIds;
   if (
     referenceVideoAssetIds.length >
     MINIMAX_H3_CAPABILITY_PROFILE.maxVideoReferences
