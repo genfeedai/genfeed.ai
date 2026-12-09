@@ -1,7 +1,4 @@
-import {
-  API_GLOBAL_PREFIX,
-  API_GLOBAL_PREFIX_OPTIONS,
-} from '@api/common/api-global-prefix';
+import { createLegacyUnsubscribeLinkRewrite } from '@api/common/middleware/legacy-unsubscribe-link.middleware';
 import { LifecycleEmailDeliveryService } from '@api/services/lifecycle-emails/lifecycle-email-delivery.service';
 import { LifecycleEmailsController } from '@api/services/lifecycle-emails/lifecycle-emails.controller';
 import type { INestApplication } from '@nestjs/common';
@@ -22,7 +19,8 @@ describe('lifecycle email unsubscribe link over HTTP', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix(API_GLOBAL_PREFIX, API_GLOBAL_PREFIX_OPTIONS);
+    app.setGlobalPrefix('v1');
+    app.use(createLegacyUnsubscribeLinkRewrite('v1'));
     await app.init();
   });
 

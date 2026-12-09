@@ -26,10 +26,7 @@ import {
 } from '@api/auth/better-auth/better-auth-route-bypass.util';
 import { createLazyBullBoardRouter } from '@api/bull-board/lazy-bull-board-router';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
-import {
-  API_GLOBAL_PREFIX,
-  API_GLOBAL_PREFIX_OPTIONS,
-} from '@api/common/api-global-prefix';
+import { createLegacyUnsubscribeLinkRewrite } from '@api/common/middleware/legacy-unsubscribe-link.middleware';
 import { createShortLinkHostRewrite } from '@api/common/middleware/short-link-host.middleware';
 import { BULL_BOARD_QUEUE_NAMES } from '@api/config/bull-board-queue-names';
 import { DocsService } from '@api/endpoints/docs/docs.service';
@@ -99,6 +96,7 @@ import helmet from 'helmet';
 import gptActionsSpec from './config/gpt-actions-openapi.json';
 
 const apiDir = dirname(fileURLToPath(import.meta.url));
+const API_GLOBAL_PREFIX = 'v1';
 const DEFAULT_API_LISTEN_TIMEOUT_MS = 120_000;
 const bootstrapLogger = new Logger('ApiBootstrap');
 
@@ -248,13 +246,14 @@ async function main() {
       ),
     );
 
-    app.setGlobalPrefix(API_GLOBAL_PREFIX, API_GLOBAL_PREFIX_OPTIONS);
+    app.setGlobalPrefix(API_GLOBAL_PREFIX);
     app.use(
       createShortLinkHostRewrite(
         configService.get('SHORT_LINK_BASE_URL'),
         API_GLOBAL_PREFIX,
       ),
     );
+    app.use(createLegacyUnsubscribeLinkRewrite(API_GLOBAL_PREFIX));
 
     // Internal routes are reachable only over the private network; anything the
     // public ALB forwarded to them is refused before any parsing or auth.
