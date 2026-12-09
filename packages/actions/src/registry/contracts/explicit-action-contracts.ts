@@ -40,6 +40,7 @@ import { getSystemActionContract } from './system-action-contracts';
 import { getTelegramActionContract } from './telegram-action-contracts';
 import { getTurboRunActionContract } from './turbo-run-action-contracts';
 import { getTwitterPipelineActionContract } from './twitter-pipeline-action-contracts';
+import { getVideoEffectActionContract } from './video-effect-action-contracts';
 import { getVisualCodeActionContract } from './visual-code-action-contracts';
 import { getWorkflowNodeActionContract } from './workflow-node-action-contracts';
 import { getWorkspaceTaskActionContract } from './workspace-task-action-contracts';
@@ -79,6 +80,7 @@ const CONTRACT_RESOLVERS = [
   getMaintenanceActionContract,
   getAnnotationActionContract,
   getMotionControlActionContract,
+  getVideoEffectActionContract,
   getNewsletterActionContract,
   getPatternExtractionActionContract,
   getScheduledPostActionContract,

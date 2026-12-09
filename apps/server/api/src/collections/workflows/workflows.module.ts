@@ -113,6 +113,7 @@ import { WorkflowTemplateSeederService } from '@api/collections/workflows/servic
 import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
 import { WorkflowUpscaleFundingService } from '@api/collections/workflows/services/workflow-upscale-funding.service';
+import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { WorkflowWebhookService } from '@api/collections/workflows/services/workflow-webhook.service';
 import { YoutubeLongFormWorkflowService } from '@api/collections/workflows/services/youtube-long-form-workflow.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
@@ -304,6 +305,7 @@ import { Module } from '@nestjs/common';
     WorkflowReviewGateFeedbackService,
     WorkflowAutomationExecutorRegistrarService,
     WorkflowTrendPublishExecutorRegistrarService,
+    WorkflowVideoEffectExecutorRegistrarService,
     WorkflowEngineExecutorRegistryService,
     WorkflowEngineAdapterService,
     WorkflowExecutionAuthorizationService,

@@ -106,6 +106,12 @@ function filenameForUpload(contentType: string, filename = 'upload'): string {
   }
 }
 
+type VideoEffectResult = {
+  publicUrl: string;
+  s3Key: string;
+  duration?: number;
+};
+
 @Traced()
 @Injectable()
 export class FilesClientService {
@@ -428,56 +434,45 @@ export class FilesClientService {
     }
   }
 
-  /**
-   * Stack two videos into one frame (first on top or left).
-   * Matches POST /v1/files/processing/split-screen.
-   */
-  async splitScreen(params: {
+  /** Stack two videos into one frame; `textOverlay` labels one (POST processing/*). */
+  splitScreen(params: {
     urls: [string, string];
     layout?: 'horizontal' | 'vertical';
     width?: number;
     height?: number;
     audioFrom?: 'first' | 'none' | 'second';
     outputKey?: string;
-  }): Promise<{ publicUrl: string; s3Key: string; duration?: number }> {
-    try {
-      const response = await this.send('splitScreen', () =>
-        this.httpService.post(
-          `${this.filesServiceUrl}/v1/files/processing/split-screen`,
-          params,
-          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
-        ),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.loggerService.error('Failed to stack videos', error);
-      throw error;
-    }
+  }): Promise<VideoEffectResult> {
+    return this.postVideoEffect('splitScreen', 'split-screen', params);
   }
 
-  /**
-   * Set a text label on one video.
-   * Matches POST /v1/files/processing/text-overlay.
-   */
-  async textOverlay(params: {
+  textOverlay(params: {
     videoUrl: string;
     text: string;
     position?: 'bottom' | 'center' | 'top';
     fontSize?: number;
     fontColor?: string;
     outputKey?: string;
-  }): Promise<{ publicUrl: string; s3Key: string; duration?: number }> {
+  }): Promise<VideoEffectResult> {
+    return this.postVideoEffect('textOverlay', 'text-overlay', params);
+  }
+
+  private async postVideoEffect(
+    label: string,
+    route: string,
+    params: object,
+  ): Promise<VideoEffectResult> {
     try {
-      const response = await this.send('textOverlay', () =>
+      const response = await this.send(label, () =>
         this.httpService.post(
-          `${this.filesServiceUrl}/v1/files/processing/text-overlay`,
+          `${this.filesServiceUrl}/v1/files/processing/${route}`,
           params,
           this.requestConfig(FILES_REQUEST_TIMEOUT_MS.HEAVY_PROCESSING),
         ),
       );
       return response.data;
     } catch (error: unknown) {
-      this.loggerService.error('Failed to set the text overlay', error);
+      this.loggerService.error(`Failed to run ${route}`, error);
       throw error;
     }
   }

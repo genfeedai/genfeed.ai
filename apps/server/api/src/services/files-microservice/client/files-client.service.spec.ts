@@ -732,7 +732,7 @@ describe('FilesClientService', () => {
         expect.objectContaining({ timeout: expect.any(Number) }),
       );
       expect(loggerService.error).toHaveBeenCalledWith(
-        'Failed to set the text overlay',
+        'Failed to run text-overlay',
         expect.any(Error),
       );
     });

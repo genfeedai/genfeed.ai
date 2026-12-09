@@ -10,7 +10,6 @@
     "apps/server/api/src/collections/outliers/services/breakout-acceptance.execution.fixture.ts": 1,
     "apps/server/api/src/collections/trends/services/modules/trend-fetch.service.ts": 1,
     "apps/server/api/src/collections/videos/services/providers/fal-video-generation-provider.adapter.ts": 3,
-    "apps/server/api/src/collections/workflows/registry/node-registry.generation-definitions.ts": 1,
     "apps/server/api/src/services/ad-dialogue-verification/ad-dialogue-verification.service.ts": 1,
     "apps/server/api/src/services/agent-orchestrator/tools/agent-media-asset-generation.service.ts": 1,
     "apps/server/api/src/services/agent-orchestrator/tools/agent-workflow-tool-create.service.ts": 1,
@@ -36,7 +35,6 @@
     "packages/contracts/src/types/nodes/ai-nodes.ts": 1,
     "packages/helpers/src/crun-input-contract.helper.ts": 2,
     "packages/pricing/src/provider-pricing.ts": 11,
-    "packages/props/trends/trends-page.props.ts": 1,
-    "packages/workflows/src/ui/lib/models/registry.ts": 10
+    "packages/props/trends/trends-page.props.ts": 1
   }
 }

@@ -65,6 +65,7 @@ export const assertNoRetiredWorkflowModels = traced(
       return;
     }
 
+    // sql-risk-audit: ignore unbounded-read -- bounded by the node model keys of one workflow, each matching at most a global and an organization row
     const rows = await prisma.model.findMany({
       orderBy: { key: 'asc' },
       select: { key: true, label: true, lifecycle: true },
