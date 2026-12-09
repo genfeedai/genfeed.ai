@@ -88,9 +88,9 @@ describe.skipIf(!connectionString)(
         state: await seedanceRegistration(db),
       }));
 
-      // One provider switch, four Fliq models and three fal HappyWan models.
+      // One provider switch, four Fliq models and seven fal models.
       expect(result).toEqual({
-        first: 8,
+        first: 12,
         second: 0,
         state: [
           { isActive: false },
@@ -127,10 +127,10 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The other three Fliq models and three fal HappyWan models are new; the
+      // The other three Fliq models and seven fal models are new; the
       // operator's Fliq switch and Seedance 2.0 model state survive.
       expect(result).toEqual({
-        written: 6,
+        written: 10,
         state: [
           { isActive: true },
           {
