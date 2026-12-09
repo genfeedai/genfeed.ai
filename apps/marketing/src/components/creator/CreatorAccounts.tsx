@@ -1,24 +1,40 @@
-import {
-  ButtonSize,
-  ButtonVariant,
-  formatPlatformLabel,
-} from '@genfeedai/contracts';
+import { formatPlatformLabel } from '@genfeedai/contracts';
+import { getPlatformBrand } from '@genfeedai/helpers/ui/platform-icon/platform-icon.helper';
 import { addUTMParameters } from '@helpers/utm/utm-builder.helper';
 import type { CreatorAccountsProps } from '@props/content/creator.props';
-import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
-import { buttonVariants } from '@ui/primitives/button.variants';
-import { ArrowUpRight } from 'lucide-react';
+import { focusRingClassName } from '@ui/primitives/focus-ring';
+import { Globe } from 'lucide-react';
 import SocialAccountLink from './SocialAccountLink';
 import { getSocialAppUrl } from './social-app-link';
 
-const ACCOUNT_BUTTON_CLASS =
-  'h-14 w-full justify-start gap-3 rounded-full px-4 text-base font-semibold';
+/**
+ * Row sizes for `count` accounts: at most three to a row, and the rows as even
+ * as they can be, so a short last row never leaves one lone button. 1 is one
+ * full-width button, 2 two halves, 3 three thirds, 4 two and two, 5 three and
+ * two, 7 three, two and two.
+ */
+export function accountRows(count: number): number[] {
+  const rows = Math.ceil(count / 3);
+  const base = Math.floor(count / rows);
+  const extra = count % rows;
+  return Array.from({ length: rows }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+/** Grid columns, out of six, a button takes in a row of that many. */
+const ROW_SPAN: Record<number, string> = {
+  1: 'col-span-6',
+  2: 'col-span-3',
+  3: 'col-span-2',
+};
+
+const BUTTON_CLASS = `inline-flex h-14 w-full items-center justify-center rounded-full transition-opacity hover:opacity-90 ${focusRingClassName}`;
 
 /**
- * The social accounts the creator connected, one full-width button each: the
- * account's picture with its platform logo on the corner, the platform and the
- * @handle. On a phone, a tap opens the network's app when it has one, and the
- * web page when the app is missing.
+ * The social accounts the creator connected, one button each in the network's
+ * own colour with its logo, up to three to a row. No name and no handle: the
+ * logo says where it goes, the handle is in the button's label, and no text
+ * means no button is wider than another. On a phone, a tap opens the
+ * network's app when it has one, and the web page when the app is missing.
  */
 export default function CreatorAccounts({
   brand,
@@ -30,43 +46,39 @@ export default function CreatorAccounts({
     return null;
   }
 
+  // Six grid columns hold rows of one, two or three buttons alike: a button
+  // spans six, three or two of them.
+  const spans = accountRows(socials.length).flatMap((size) =>
+    Array.from({ length: size }, () => ROW_SPAN[size]),
+  );
+
   return (
-    <ul aria-label="Socials" className="flex flex-col gap-3">
-      {socials.map((social) => {
+    <ul aria-label="Socials" className="grid grid-cols-6 gap-3">
+      {socials.map((social, index) => {
         const webUrl = addUTMParameters(social.url, handle);
         const appUrl = getSocialAppUrl(social.platform, social.handle);
         const platform =
           formatPlatformLabel(social.platform) ?? social.platform;
+        const brandStyle = getPlatformBrand(social.platform);
+        const Icon = brandStyle?.icon ?? Globe;
+        // A black brand fill would vanish on a dark page, so it follows the page text colour.
+        const isBlack = !brandStyle || brandStyle.solidBgColor === 'bg-black';
+        const fill = isBlack
+          ? 'bg-foreground text-background'
+          : `${brandStyle.solidBgColor} ${brandStyle.solidTextColor ?? 'text-white'}`;
 
         return (
-          <li key={`${social.platform}:${social.handle}`}>
+          <li
+            className={spans[index]}
+            key={`${social.platform}:${social.handle}`}
+          >
             <SocialAccountLink
               appUrl={appUrl}
-              className={buttonVariants({
-                className: ACCOUNT_BUTTON_CLASS,
-                size: ButtonSize.LG,
-                variant: ButtonVariant.SECONDARY,
-              })}
+              className={`${BUTTON_CLASS} ${fill}`}
               label={`${platform}: @${social.handle}`}
               webUrl={webUrl}
             >
-              <ConnectedAccountAvatar
-                account={{
-                  avatarUrl: brand.logoUrl,
-                  handle: social.handle,
-                  platform: social.platform,
-                }}
-                isDecorative
-                size="md"
-              />
-              <span className="flex-1 text-left">{platform}</span>
-              <span className="truncate text-sm font-normal text-foreground/60">
-                @{social.handle}
-              </span>
-              <ArrowUpRight
-                aria-hidden="true"
-                className="size-4 shrink-0 text-foreground/50"
-              />
+              <Icon aria-hidden="true" className="size-6" />
             </SocialAccountLink>
           </li>
         );

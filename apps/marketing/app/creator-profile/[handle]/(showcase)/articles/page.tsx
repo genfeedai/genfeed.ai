@@ -3,14 +3,14 @@ import { creatorArticlesPath } from '@genfeedai/contracts/constants';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import type { CreatorRouteProps } from '@props/content/creator.props';
 import { EnvironmentService } from '@services/core/environment.service';
-import Masonry from '@ui/display/masonry/Masonry';
 import { EmptyState } from '@ui/primitives/empty-state';
-import CreatorContentCard from '@web-components/creator/CreatorContentCard';
+import CreatorArticleTile from '@web-components/creator/CreatorArticleTile';
 import CreatorGalleryLayout from '@web-components/creator/CreatorGalleryLayout';
+import CreatorTileGrid from '@web-components/creator/CreatorTileGrid';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getPublicBrandBySlug } from '../creator-loader';
-import { articleItem, getCreatorArticles } from './articles-loader';
+import { getCreatorArticles } from './articles-loader';
 
 export const revalidate = 300;
 export const dynamicParams = true;
@@ -95,14 +95,15 @@ export default async function CreatorArticlesPage({
     >
       <script type="application/ld+json">{stringifyJsonLd(jsonLd)}</script>
       {articles.length > 0 ? (
-        <Masonry gap={16} isList maxColumns={3} minColumnWidth={280}>
+        <CreatorTileGrid isWide>
           {articles.map((article) => (
-            <CreatorContentCard
-              item={articleItem(article, handle)}
+            <CreatorArticleTile
+              article={article}
+              handle={handle}
               key={article.id}
             />
           ))}
-        </Masonry>
+        </CreatorTileGrid>
       ) : (
         <EmptyState
           description="Nothing has been published here yet."

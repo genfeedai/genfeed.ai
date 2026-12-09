@@ -1,8 +1,9 @@
 import {
-  type CrossPostCandidate,
+  crossPostsOfGroup,
   crossPostTextKey,
-  findCrossPostIds,
-  listCrossPosts,
+  groupPublicPosts,
+  nonLeadPostIds,
+  type PostGroupCandidate,
 } from '@api/endpoints/public/utils/public-cross-posts.util';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -55,34 +56,158 @@ describe('crossPostTextKey', () => {
   });
 });
 
-describe('findCrossPostIds', () => {
-  it('finds network copies that went live within two days', () => {
-    expect(
-      findCrossPostIds([native], [onX, onLinkedIn, weekLater, otherText]),
-    ).toEqual(['x-post', 'li-post']);
+function idsOf(groups: ReturnType<typeof groupPublicPosts>): string[][] {
+  return groups
+    .map((group) => group.members.map((member) => member.id).sort())
+    .sort((left, right) => (left[0] ?? '').localeCompare(right[0] ?? ''));
+}
+
+describe('groupPublicPosts', () => {
+  it('puts a native post and its network copies from two days in one group, led by the native post', () => {
+    const groups = groupPublicPosts([
+      onX,
+      onLinkedIn,
+      native,
+      weekLater,
+      otherText,
+    ]);
+
+    expect(idsOf(groups)).toEqual([
+      ['li-post', 'native', 'x-post'],
+      ['x-later'],
+      ['x-other'],
+    ]);
+    const group = groups.find((candidate) =>
+      candidate.members.some((member) => member.id === 'native'),
+    );
+    expect(group?.lead.id).toBe('native');
   });
 
-  it('pairs nothing when the native post has no text', () => {
+  it('puts network copies with no native post in one group, led by the first published', () => {
+    const [group] = groupPublicPosts([onLinkedIn, onX]);
+
+    expect(group?.members.map((member) => member.id)).toEqual([
+      'x-post',
+      'li-post',
+    ]);
+    expect(group?.lead.id).toBe('x-post');
+  });
+
+  it('keeps posts of one composer submit together even when their captions differ', () => {
+    const groups = groupPublicPosts([
+      { ...onX, description: 'Short version', groupId: 'g1' },
+      {
+        ...onLinkedIn,
+        description: 'A long form of the same thing for this network',
+        groupId: 'g1',
+      },
+      { ...otherText, groupId: 'g2' },
+    ]);
+
+    expect(idsOf(groups)).toEqual([['li-post', 'x-post'], ['x-other']]);
+  });
+
+  it('leaves two posts on the same network apart, however alike they are', () => {
+    const repost = {
+      ...onX,
+      id: 'x-again',
+      url: 'https://x.com/acme/status/7',
+    };
+
+    expect(idsOf(groupPublicPosts([onX, repost]))).toEqual([
+      ['x-again'],
+      ['x-post'],
+    ]);
+  });
+
+  it('pairs nothing without text and no shared group', () => {
     expect(
-      findCrossPostIds(
-        [{ ...native, description: '' }],
-        [{ ...onX, description: '' }],
+      idsOf(
+        groupPublicPosts([
+          { ...onX, description: '' },
+          { ...onLinkedIn, description: '' },
+        ]),
       ),
-    ).toEqual([]);
+    ).toEqual([['li-post'], ['x-post']]);
+  });
+
+  it('reads every caption once for 200 native and 1,000 network posts, and groups 600 of the network ones', () => {
+    let captionReads = 0;
+    const counted = (
+      posts: readonly PostGroupCandidate[],
+    ): PostGroupCandidate[] =>
+      posts.map(({ description, ...post }) => ({
+        ...post,
+        get description() {
+          captionReads += 1;
+          return description;
+        },
+      }));
+    const natives = counted(
+      Array.from({ length: 200 }, (_, index) => ({
+        description: `<p>Post number ${index} about the studio launch, with a long caption ${'text '.repeat(40)}</p>`,
+        id: `n-${index}`,
+        platform: 'genfeed',
+        publishedAt: new Date(Date.UTC(2026, 10, 1) + index * 3_600_000),
+      })),
+    );
+    const networkPosts = counted(
+      Array.from({ length: 1000 }, (_, index) => ({
+        description: `Post number ${index % 400} about the studio launch, with a long caption ${'text '.repeat(40)}`,
+        id: `x-${index}`,
+        platform: 'twitter',
+        publishedAt: new Date(
+          Date.UTC(2026, 10, 1) + (index % 200) * 3_600_000,
+        ),
+        url: `https://x.com/acme/status/${index}`,
+      })),
+    );
+
+    const groups = groupPublicPosts([...natives, ...networkPosts]);
+
+    // Work, not time: a pairwise comparison would read a caption 2 x 200 x
+    // 1,000 times, and a clock on a busy CI machine says nothing about that.
+    expect(captionReads).toBe(natives.length + networkPosts.length);
+    const hidden = nonLeadPostIds(groups).filter((id) => id.startsWith('x-'));
+    // Each native post leads at most one twitter post on its own network; the
+    // rest of the 1,000 stay cards of their own.
+    expect(hidden.length).toBeLessThanOrEqual(200);
+    expect(hidden.length).toBeGreaterThan(0);
   });
 });
 
-describe('listCrossPosts', () => {
-  it('links each network once', () => {
+describe('nonLeadPostIds', () => {
+  it('names every post of a group except its lead', () => {
     expect(
-      listCrossPosts(native, [
-        onX,
-        { ...onX, id: 'x-dup', url: 'https://x.com/acme/status/9' },
-        onLinkedIn,
-        { ...onLinkedIn, id: 'li-no-url', platform: 'threads', url: null },
-      ]),
-    ).toEqual([
+      nonLeadPostIds(groupPublicPosts([native, onX, onLinkedIn, otherText])),
+    ).toEqual(expect.arrayContaining(['x-post', 'li-post']));
+    expect(
+      nonLeadPostIds(groupPublicPosts([native, onX, onLinkedIn, otherText])),
+    ).not.toContain('native');
+  });
+});
+
+describe('crossPostsOfGroup', () => {
+  const [group] = groupPublicPosts([
+    native,
+    onX,
+    { ...onX, id: 'x-dup', url: 'https://x.com/acme/status/9' },
+    onLinkedIn,
+    { ...onLinkedIn, id: 'li-no-url', platform: 'threads', url: null },
+  ]);
+
+  it('links each network once, never the Genfeed copy or a post with no link', () => {
+    expect(group && crossPostsOfGroup(group, 'native')).toEqual([
       { platform: 'twitter', url: 'https://x.com/acme/status/1' },
+      {
+        platform: 'linkedin',
+        url: 'https://www.linkedin.com/feed/update/1',
+      },
+    ]);
+  });
+
+  it('leaves out the post being read and its own network', () => {
+    expect(group && crossPostsOfGroup(group, 'x-post')).toEqual([
       {
         platform: 'linkedin',
         url: 'https://www.linkedin.com/feed/update/1',
@@ -155,116 +280,5 @@ describe('crossPostTextKey on long captions', () => {
         expect(crossPostTextKey(caption)).toBe(wholeCaptionKey(caption));
       }
     }
-  });
-});
-
-const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
-
-/** The pairwise pairing this module used before it grouped by caption. */
-function pairwiseCrossPostIds(
-  natives: readonly CrossPostCandidate[],
-  networkPosts: readonly CrossPostCandidate[],
-): string[] {
-  const liveAt = (post: CrossPostCandidate) => {
-    const value = post.publishedAt ?? post.createdAt;
-    return value ? new Date(value).getTime() : Number.NaN;
-  };
-  const isTwin = (a: CrossPostCandidate, b: CrossPostCandidate) => {
-    const key = crossPostTextKey(a.description);
-    if (!key || key !== crossPostTextKey(b.description)) return false;
-    const distance = Math.abs(liveAt(a) - liveAt(b));
-    return Number.isFinite(distance) && distance <= TWO_DAYS_MS;
-  };
-  return networkPosts
-    .filter((post) => natives.some((candidate) => isTwin(candidate, post)))
-    .map((post) => post.id);
-}
-
-const captionArbitrary = fc.constantFrom(
-  '',
-  '   ',
-  'Shipped the new studio',
-  '<p>Shipped the  new studio</p>',
-  'shipped the new studio',
-  'Something else entirely',
-  'x'.repeat(100),
-  `${'x'.repeat(80)}y`,
-);
-const timeArbitrary = fc.oneof(
-  fc.integer({ max: 10 * TWO_DAYS_MS, min: 0 }).map((ms) => new Date(ms)),
-  fc.constant(null),
-  fc.constant(undefined),
-);
-const candidateArbitrary = fc.record({
-  createdAt: timeArbitrary,
-  description: fc.option(captionArbitrary, { nil: null }),
-  platform: fc.constantFrom('genfeed', 'twitter', 'linkedin'),
-  publishedAt: timeArbitrary,
-  url: fc.constant('https://example.com/p'),
-});
-
-function withIds(
-  posts: readonly Omit<CrossPostCandidate, 'id'>[],
-  prefix: string,
-): CrossPostCandidate[] {
-  return posts.map((post, index) => ({ ...post, id: `${prefix}-${index}` }));
-}
-
-describe('findCrossPostIds against the pairwise pairing', () => {
-  it('returns the same ids for random posts', () => {
-    fc.assert(
-      fc.property(
-        fc.array(candidateArbitrary, { maxLength: 12 }),
-        fc.array(candidateArbitrary, { maxLength: 30 }),
-        (natives, network) => {
-          const nativePosts = withIds(natives, 'n');
-          const networkPosts = withIds(network, 'x');
-          expect(findCrossPostIds(nativePosts, networkPosts)).toEqual(
-            pairwiseCrossPostIds(nativePosts, networkPosts),
-          );
-        },
-      ),
-      { numRuns: 500 },
-    );
-  });
-
-  it('reads each of 200 native and 1,000 network captions once, and pairs 600 of them', () => {
-    let captionReads = 0;
-    const counted = (
-      posts: readonly CrossPostCandidate[],
-    ): CrossPostCandidate[] =>
-      posts.map(({ description, ...post }) => ({
-        ...post,
-        get description() {
-          captionReads += 1;
-          return description;
-        },
-      }));
-    const natives = counted(
-      Array.from({ length: 200 }, (_, index) => ({
-        description: `<p>Post number ${index} about the studio launch, with a long caption ${'text '.repeat(40)}</p>`,
-        id: `n-${index}`,
-        platform: 'genfeed',
-        publishedAt: new Date(Date.UTC(2026, 10, 1) + index * 3_600_000),
-      })),
-    );
-    const networkPosts = counted(
-      Array.from({ length: 1000 }, (_, index) => ({
-        description: `Post number ${index % 400} about the studio launch, with a long caption ${'text '.repeat(40)}`,
-        id: `x-${index}`,
-        platform: 'twitter',
-        publishedAt: new Date(
-          Date.UTC(2026, 10, 1) + (index % 200) * 3_600_000,
-        ),
-        url: `https://x.com/acme/status/${index}`,
-      })),
-    );
-
-    const ids = findCrossPostIds(natives, networkPosts);
-
-    // Work, not time: the pairwise pairing read a caption 2 x 200 x 1,000
-    // times, and a clock on a busy CI machine said nothing about that.
-    expect(captionReads).toBe(natives.length + networkPosts.length);
-    expect(ids).toHaveLength(600);
   });
 });

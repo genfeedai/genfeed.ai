@@ -12,21 +12,19 @@ import type { Article } from '@models/content/article.model';
 import type { Post } from '@models/content/post.model';
 import { getPublicModels } from '@public/models/models-loader';
 import { EnvironmentService } from '@services/core/environment.service';
-import Masonry from '@ui/display/masonry/Masonry';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { buttonVariants } from '@ui/primitives/button.variants';
-import CreatorContentCard from '@web-components/creator/CreatorContentCard';
+import CreatorArticleTile from '@web-components/creator/CreatorArticleTile';
 import CreatorProfileLayout from '@web-components/creator/CreatorProfileLayout';
 import CreatorSection from '@web-components/creator/CreatorSection';
+import CreatorTileGrid from '@web-components/creator/CreatorTileGrid';
 import CreatorWallTile from '@web-components/creator/CreatorWallTile';
 import ProfileEmptyState from '@web-components/profile/ProfileEmptyState';
 import ProfileImages from '@web-components/profile/ProfileImages';
 import ProfileVideos from '@web-components/profile/ProfileVideos';
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import '@styles/masonry.css';
-import { ArrowRight } from 'lucide-react';
-import { articleItem } from './articles/articles-loader';
 import {
   CREATOR_PAGE_SIZE,
   CREATOR_SECTION_SIZE,
@@ -141,7 +139,7 @@ function SeeAllLink({
   );
 }
 
-/** Three posts across: portrait tiles, the same on a phone. */
+/** The profile's posts on the one tile grid: portrait tiles, two across on a phone. */
 function PostTiles({
   brand,
   handle,
@@ -152,7 +150,7 @@ function PostTiles({
   posts: Post[];
 }): React.ReactElement {
   return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+    <CreatorTileGrid>
       {posts.map((post) => (
         <CreatorWallTile
           brand={brand}
@@ -161,14 +159,14 @@ function PostTiles({
           post={post}
         />
       ))}
-    </div>
+    </CreatorTileGrid>
   );
 }
 
 /**
  * The profile's lead: the top posts, the latest posts with a button to every
- * post, and the latest articles in the blog's card grid with a button to every
- * article. A kind the creator has not published is left out.
+ * post, and the latest articles with a button to every article, all on the
+ * same tile grid. A kind the creator has not published is left out.
  */
 function CreatorHighlights({
   articles,
@@ -205,14 +203,15 @@ function CreatorHighlights({
       ) : null}
       {articles.length > 0 ? (
         <CreatorSection title="Latest articles" total={articles.length}>
-          <Masonry gap={12} isList maxColumns={2} minColumnWidth={260}>
+          <CreatorTileGrid>
             {articles.map((article) => (
-              <CreatorContentCard
-                item={articleItem(article, handle)}
+              <CreatorArticleTile
+                article={article}
+                handle={handle}
                 key={article.id}
               />
             ))}
-          </Masonry>
+          </CreatorTileGrid>
           {counts.articles > articles.length ? (
             <SeeAllLink
               href={creatorArticlesPath(handle)}

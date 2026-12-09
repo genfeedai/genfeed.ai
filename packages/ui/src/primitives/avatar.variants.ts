@@ -83,11 +83,12 @@ export const avatarBadgeFrameVariants = cva('relative inline-flex shrink-0', {
 
 /**
  * Corner badge, sized from the avatar it sits on. The ring cuts the badge out
- * of the picture; whatever is passed in (a platform badge, an icon) is
+ * of the picture in the page colour, or in `--avatar-gap` when a parent sets
+ * it, for an avatar that sits on a picture or a card. Whatever is passed in (a platform badge, an icon) is
  * stretched to the slot, so callers never size it.
  */
 export const avatarBadgeVariants = cva(
-  'absolute flex items-center justify-center overflow-hidden rounded-full bg-background ring-2 ring-background [&>*]:size-full [&>*]:justify-center [&>*]:rounded-full [&>*]:p-0',
+  'absolute flex items-center justify-center overflow-hidden rounded-full bg-[var(--avatar-gap,var(--color-background))] ring-2 ring-[var(--avatar-gap,var(--color-background))] [&>*]:size-full [&>*]:justify-center [&>*]:rounded-full [&>*]:p-0',
   {
     defaultVariants: {
       size: 'lg',

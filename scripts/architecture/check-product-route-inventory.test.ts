@@ -250,14 +250,15 @@ describe('runCheckProductRouteInventory', () => {
     // became their own settings pages. The creator posts and articles pages
     // joined the website routes. The Library's Prompts page left with the prompt gallery,
     // which opens from the Playground's Presets menu. The /connectors/* pages
-    // went: Connectors opens as a modal over the current page.
+    // went: Connectors opens as a modal over the current page. The creator
+    // profile gained its public analytics page.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
       protectedPageCount: 238,
       protectedRouteCount: 261,
-      publicRouteCount: 134,
-      websitePublicRouteCount: 109,
+      publicRouteCount: 135,
+      websitePublicRouteCount: 110,
     });
   });
 });

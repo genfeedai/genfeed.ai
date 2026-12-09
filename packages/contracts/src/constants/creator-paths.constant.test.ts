@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   articleHandle,
+  creatorAnalyticsPath,
   creatorArticlePath,
   creatorArticlePreviewPath,
   creatorArticlesPath,
@@ -30,6 +31,9 @@ describe('creator-paths.constant', () => {
 
   it('lists every post at /posts and every article at /articles under the handle', () => {
     expect(creatorPostsPath('vincentshipsit')).toBe('/@vincentshipsit/posts');
+    expect(creatorAnalyticsPath('vincentshipsit')).toBe(
+      '/@vincentshipsit/analytics',
+    );
     expect(creatorArticlesPath('vincentshipsit')).toBe(
       '/@vincentshipsit/articles',
     );

@@ -1,8 +1,10 @@
 /**
- * A post published to the Genfeed profile usually went out to the networks
- * from the same composer submit. Each channel is its own post row, with no
- * shared id, so the profile pairs them by what they say and when they went
- * live: the same opening text within two days.
+ * One post usually goes out to several networks from the same composer
+ * submit, and each channel is its own post row. A creator's profile shows the
+ * set once, as a post group. Rows that share a `groupId` are one group; the
+ * rest, which are older posts or posts made one channel at a time, are paired
+ * by what they say and when they went live: the same opening text within two
+ * days, on different channels.
  */
 
 const HTML_TAG_PATTERN = /<[^>]+>/g;
@@ -89,69 +91,136 @@ function liveAt(post: CrossPostCandidate): number {
   return value ? new Date(value).getTime() : Number.NaN;
 }
 
+/** Posts compared when grouping, with the shared id the composer stamped. */
+export interface PostGroupCandidate extends CrossPostCandidate {
+  groupId?: string | null;
+}
+
+/** One post as it goes out on several networks. `members` includes the lead. */
+export interface PublicPostGroup {
+  lead: PostGroupCandidate;
+  members: PostGroupCandidate[];
+}
+
+interface OpenGroup {
+  keys: Set<string>;
+  members: PostGroupCandidate[];
+  platforms: Set<string>;
+}
+
+const NATIVE_PLATFORM = 'genfeed';
+
+function isWithinWindow(group: OpenGroup, at: number): boolean {
+  return group.members.some((member) => {
+    const memberAt = liveAt(member);
+    return (
+      Number.isFinite(memberAt) &&
+      Math.abs(memberAt - at) <= CROSS_POST_WINDOW_MS
+    );
+  });
+}
+
+/** The native Genfeed post if the group has one, else the first one published. */
+function pickLead(members: readonly PostGroupCandidate[]): PostGroupCandidate {
+  return (
+    members.find((member) => member.platform === NATIVE_PLATFORM) ?? members[0]
+  );
+}
+
 /**
- * The native posts' go-live times, grouped by caption key. A network post can
- * only be a twin of the posts in its own group, so the window is checked
- * there and every caption is normalised once.
+ * Sets the posts of a profile into post groups. A post joins the group of its
+ * `groupId`; one without a group, or whose group is not yet open, joins an
+ * open group that has the same opening text, went live within two days and
+ * does not already have a post on its channel; otherwise it starts a group.
+ * Posts are read oldest first, so the lead of a group of network posts is the
+ * one published first, and a native Genfeed post leads whatever it is in.
  */
-function groupLiveTimesByKey(
-  natives: readonly CrossPostCandidate[],
-): Map<string, number[]> {
-  const groups = new Map<string, number[]>();
-  for (const native of natives) {
-    const key = crossPostTextKey(native.description);
-    const at = liveAt(native);
-    if (!key || !Number.isFinite(at)) continue;
-    const group = groups.get(key);
-    if (group) group.push(at);
-    else groups.set(key, [at]);
+export function groupPublicPosts(
+  posts: readonly PostGroupCandidate[],
+): PublicPostGroup[] {
+  const ordered = [...posts].sort((left, right) => {
+    const l = liveAt(left);
+    const r = liveAt(right);
+    if (Number.isNaN(l)) return Number.isNaN(r) ? 0 : 1;
+    if (Number.isNaN(r)) return -1;
+    return l - r;
+  });
+  const groups: OpenGroup[] = [];
+  const byGroupId = new Map<string, OpenGroup>();
+  const byKey = new Map<string, OpenGroup[]>();
+
+  const add = (group: OpenGroup, post: PostGroupCandidate, key: string) => {
+    group.members.push(post);
+    if (post.platform) group.platforms.add(post.platform);
+    if (key && !group.keys.has(key)) {
+      group.keys.add(key);
+      const sameKey = byKey.get(key);
+      if (sameKey) sameKey.push(group);
+      else byKey.set(key, [group]);
+    }
+    if (post.groupId) byGroupId.set(post.groupId, group);
+  };
+
+  for (const post of ordered) {
+    const key = crossPostTextKey(post.description);
+    const at = liveAt(post);
+    let target = post.groupId ? byGroupId.get(post.groupId) : undefined;
+    if (!target && key && Number.isFinite(at)) {
+      target = byKey
+        .get(key)
+        ?.find(
+          (group) =>
+            (!post.platform || !group.platforms.has(post.platform)) &&
+            isWithinWindow(group, at),
+        );
+    }
+    if (!target) {
+      target = { keys: new Set(), members: [], platforms: new Set() };
+      groups.push(target);
+    }
+    add(target, post, key);
   }
-  return groups;
+
+  return groups.map((group) => ({
+    lead: pickLead(group.members),
+    members: group.members,
+  }));
 }
 
-function isWithinWindow(
-  liveTimes: readonly number[] | undefined,
-  post: CrossPostCandidate,
-): boolean {
-  if (!liveTimes) return false;
-  const at = liveAt(post);
-  if (!Number.isFinite(at)) return false;
-  return liveTimes.some((time) => Math.abs(time - at) <= CROSS_POST_WINDOW_MS);
+/** Every post of a group that is not its lead: these never get a card of their own. */
+export function nonLeadPostIds(groups: readonly PublicPostGroup[]): string[] {
+  return groups.flatMap((group) =>
+    group.members.flatMap((member) =>
+      member.id === group.lead.id ? [] : [member.id],
+    ),
+  );
 }
 
-/** The network posts that are copies of one of the native posts. */
-export function findCrossPostIds(
-  natives: readonly CrossPostCandidate[],
-  networkPosts: readonly CrossPostCandidate[],
-): string[] {
-  const groups = groupLiveTimesByKey(natives);
-  if (groups.size === 0) return [];
-  return networkPosts
-    .filter((post) =>
-      isWithinWindow(groups.get(crossPostTextKey(post.description)), post),
-    )
-    .map((post) => post.id);
-}
-
-/** Where a native post also went live, one link per network. */
-export function listCrossPosts(
-  native: CrossPostCandidate,
-  networkPosts: readonly CrossPostCandidate[],
+/**
+ * Where the rest of a group went live, one link per channel, for the post
+ * with `postId`. Genfeed's own copy has no link on a network and is left out.
+ */
+export function crossPostsOfGroup(
+  group: PublicPostGroup,
+  postId: string,
 ): PublicCrossPost[] {
   const byPlatform = new Map<string, PublicCrossPost>();
-  const nativeKey = crossPostTextKey(native.description);
-  const nativeLiveTimes = groupLiveTimesByKey([native]).get(nativeKey);
-  if (!nativeLiveTimes) return [];
-  for (const post of networkPosts) {
-    if (!post.platform || !post.url || byPlatform.has(post.platform)) {
+  const self = group.members.find((member) => member.id === postId);
+  for (const member of group.members) {
+    if (
+      member.id === postId ||
+      !member.platform ||
+      !member.url ||
+      member.platform === NATIVE_PLATFORM ||
+      member.platform === self?.platform ||
+      byPlatform.has(member.platform)
+    ) {
       continue;
     }
-    if (
-      crossPostTextKey(post.description) === nativeKey &&
-      isWithinWindow(nativeLiveTimes, post)
-    ) {
-      byPlatform.set(post.platform, { platform: post.platform, url: post.url });
-    }
+    byPlatform.set(member.platform, {
+      platform: member.platform,
+      url: member.url,
+    });
   }
   return [...byPlatform.values()];
 }

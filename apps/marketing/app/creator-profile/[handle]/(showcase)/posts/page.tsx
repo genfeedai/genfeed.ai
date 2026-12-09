@@ -3,9 +3,9 @@ import { creatorPostsPath } from '@genfeedai/contracts/constants';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import type { CreatorRouteProps } from '@props/content/creator.props';
 import { EnvironmentService } from '@services/core/environment.service';
-import Masonry from '@ui/display/masonry/Masonry';
 import { EmptyState } from '@ui/primitives/empty-state';
 import CreatorGalleryLayout from '@web-components/creator/CreatorGalleryLayout';
+import CreatorTileGrid from '@web-components/creator/CreatorTileGrid';
 import CreatorWallTile from '@web-components/creator/CreatorWallTile';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -93,7 +93,7 @@ export default async function CreatorPostsPage({ params }: CreatorRouteProps) {
     >
       <script type="application/ld+json">{stringifyJsonLd(jsonLd)}</script>
       {posts.length > 0 ? (
-        <Masonry gap={12} isList maxColumns={5} minColumnWidth={200}>
+        <CreatorTileGrid isWide>
           {posts.map((post) => (
             <CreatorWallTile
               brand={brand}
@@ -102,7 +102,7 @@ export default async function CreatorPostsPage({ params }: CreatorRouteProps) {
               post={post}
             />
           ))}
-        </Masonry>
+        </CreatorTileGrid>
       ) : (
         <EmptyState
           description="Nothing has been published here yet."

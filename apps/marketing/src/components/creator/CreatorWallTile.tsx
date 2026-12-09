@@ -10,25 +10,26 @@ import {
   toPlainPostText,
 } from '@genfeedai/helpers/content/public-post.helper';
 import type { CreatorWallTileProps } from '@props/content/creator.props';
-import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
-import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Badge } from '@ui/primitives/badge';
 import { focusRingClassName } from '@ui/primitives/focus-ring';
 import { Layers, Play } from 'lucide-react';
 import Link from 'next/link';
+import type { CreatorNetworkLink } from './CreatorNetworkList';
+import CreatorNetworkStack from './CreatorNetworkStack';
 import CreatorPostMetrics from './CreatorPostMetrics';
+import {
+  CAPTION_CLASS,
+  MARK_CLASS,
+  MEDIA_TILE_CLASS,
+  PICTURE_CLASS,
+  TILE_CLASS,
+} from './creator-tile.styles';
 
-const TILE_CLASS = `group relative block aspect-[4/5] overflow-hidden rounded-lg bg-card outline-media ${focusRingClassName}`;
-const MEDIA_TILE_CLASS = `block rounded-lg ${focusRingClassName}`;
-const PICTURE_CLASS =
-  'relative block aspect-[4/5] overflow-hidden rounded-lg bg-card outline-media';
-
-// Marks and captions sit on the creator's own picture, so they stay light on
-// dark in both themes rather than following the page theme.
-const MARK_CLASS =
-  'bg-black/60 text-white backdrop-blur' /* design-system-allow-content-color -- overlay on the creator's media */;
-const CAPTION_CLASS =
-  'bg-gradient-to-t from-black/80 to-transparent text-white' /* design-system-allow-content-color -- overlay on the creator's media */;
+const postShortDateFormatter = new Intl.DateTimeFormat('en-US', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
 
 const postDateFormatter = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
@@ -38,9 +39,33 @@ const postDateFormatter = new Intl.DateTimeFormat('en-US', {
 });
 
 /**
- * One post on the wall: its first picture or frame, the platform it went out
- * on, and a caption on hover. A post with no media (a tweet, a thread) is a
- * text tile worn by the creator's connected account.
+ * Every network the post went out on, each with its own post link: the lead
+ * post's network, then the others of its group (the API sends them as
+ * `crossPosts` on the lead post). Genfeed's own copy is only named when it is
+ * the sole one.
+ */
+export function postNetworks(
+  post: CreatorWallTileProps['post'],
+): CreatorNetworkLink[] {
+  const all: CreatorNetworkLink[] = [
+    { platform: String(post.platform ?? '').toLowerCase(), url: post.postUrl },
+    ...(post.crossPosts ?? []).map((c) => ({
+      platform: String(c.platform).toLowerCase(),
+      url: c.url,
+    })),
+  ].filter((n) => n.platform);
+  const unique = all.filter(
+    (n, i) => all.findIndex((o) => o.platform === n.platform) === i,
+  );
+  const named = unique.filter((n) => n.platform !== 'genfeed');
+  return named.length > 0 ? named : unique;
+}
+
+/**
+ * One post group on the wall: its first picture or frame, the account's
+ * picture with the logo of each network it went out on at the top left, and a
+ * caption on hover. A post with no media (a tweet, a thread) is a text tile.
+ * Metrics are the group's combined totals.
  */
 export default function CreatorWallTile({
   brand,
@@ -49,54 +74,71 @@ export default function CreatorWallTile({
 }: CreatorWallTileProps): React.ReactElement {
   const text = toPlainPostText(post.description);
   const title = postTitle(post.label, text);
-  const platformLabel = postPlatformLabel(post.platform);
+  const networks = postNetworks(post);
+  const platformLabels = networks
+    .map((network) => postPlatformLabel(network.platform))
+    .filter(Boolean)
+    .join(', ');
   const publishedAt = post.publishedAt ?? post.createdAt;
   const media = getPostMedia(post.ingredients);
   const lead = media[0];
-  // The account that published the post; a post with no matching connected
-  // account falls back to the profile handle.
-  const accountHandle =
-    brand.socials?.find((social) => social.platform === post.platform)
-      ?.handle ?? handle;
-  const label = `${platformLabel ? `${platformLabel}: ` : ''}${title}`;
+  const label = `${platformLabels ? `${platformLabels}: ` : ''}${title}`;
+  const ringNetworks =
+    networks.length > 0 ? networks : [{ platform: 'genfeed' }];
+  const ring = (surface: 'media' | 'card') => (
+    <CreatorNetworkStack
+      avatarUrl={brand.logoUrl}
+      handle={handle}
+      networks={ringNetworks}
+      surface={surface}
+    />
+  );
 
   if (!lead) {
     return (
-      <Link
-        aria-label={label}
-        className={`${TILE_CLASS} flex flex-col justify-between border border-border p-4 transition-colors hover:border-border-strong`}
-        href={creatorPostPath(handle, post.id)}
+      <div
+        className={`${TILE_CLASS} flex flex-col justify-between border border-border p-3 sm:p-4 transition-colors hover:border-border-strong max-sm:[&:last-child:nth-child(odd)]:aspect-[4/3]`}
       >
-        <p className="line-clamp-8 text-sm leading-6 text-foreground">
-          {text || title}
-        </p>
-        <span className="flex items-center gap-2.5 text-xs text-foreground/50">
-          <ConnectedAccountAvatar
-            account={{
-              avatarUrl: brand.logoUrl,
-              handle: accountHandle,
-              platform: post.platform ?? '',
-            }}
-            isDecorative
-            size="sm"
-          />
-          <span className="min-w-0 truncate">@{accountHandle}</span>
+        <Link
+          aria-label={label}
+          className={`absolute inset-0 z-[1] rounded-lg ${focusRingClassName}`}
+          href={creatorPostPath(handle, post.id)}
+        />
+        {/* Networks at the top left, the words and the numbers below, as on a picture card. */}
+        <span className="relative z-10 flex shrink-0 items-center justify-between gap-2">
+          {ring('card')}
           {publishedAt ? (
-            <time className="ml-auto shrink-0" dateTime={publishedAt}>
-              {postDateFormatter.format(new Date(publishedAt))}
+            <time
+              className="shrink-0 text-xs text-foreground/50"
+              dateTime={publishedAt}
+            >
+              <span className="sm:hidden">
+                {postShortDateFormatter.format(new Date(publishedAt))}
+              </span>
+              <span className="hidden sm:inline">
+                {postDateFormatter.format(new Date(publishedAt))}
+              </span>
             </time>
           ) : null}
         </span>
-      </Link>
+        <p className="min-h-0 overflow-hidden line-clamp-6 pt-3 text-sm leading-6 text-foreground">
+          {text || title}
+        </p>
+        <span className="flex shrink-0 flex-col gap-0.5 pt-3 text-xs text-foreground/50">
+          <span className="truncate">@{handle}</span>
+          <CreatorPostMetrics post={post} />
+        </span>
+      </div>
     );
   }
 
   return (
-    <Link
-      aria-label={label}
-      className={`${MEDIA_TILE_CLASS} group`}
-      href={creatorPostPath(handle, post.id)}
-    >
+    <div className={`${MEDIA_TILE_CLASS} group relative`}>
+      <Link
+        aria-label={label}
+        className={`absolute inset-0 z-[1] rounded-lg ${focusRingClassName}`}
+        href={creatorPostPath(handle, post.id)}
+      />
       <span className={PICTURE_CLASS}>
         {lead.kind === 'video' ? (
           <video
@@ -117,14 +159,6 @@ export default function CreatorWallTile({
             srcSet={postMediaSrcSet(handle, post.id, lead.id)}
           />
         )}
-        {post.platform ? (
-          <PlatformBadge
-            className="absolute left-2 top-2"
-            platform={post.platform}
-            showLabel={false}
-            variant="solid"
-          />
-        ) : null}
         <span className="absolute right-2 top-2 flex gap-1.5">
           {media.length > 1 ? (
             <Badge
@@ -145,7 +179,7 @@ export default function CreatorWallTile({
         </span>
         {/* A mouse reads the caption on hover, over the picture. */}
         <span
-          className={`absolute inset-x-0 bottom-0 flex flex-col gap-1 p-3 pt-10 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:hidden ${CAPTION_CLASS}`}
+          className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1 p-3 pt-10 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:hidden ${CAPTION_CLASS}`}
         >
           <span className="line-clamp-2 text-sm font-semibold leading-snug">
             {title}
@@ -154,9 +188,15 @@ export default function CreatorWallTile({
             <CreatorPostMetrics post={post} />
           </span>
         </span>
+        {/* The same pictures and logos as a text tile, top left, so the bottom stays for the words and numbers. */}
+        <span className="absolute left-2 top-2 z-10">{ring('media')}</span>
+      </span>
+      {/* On a phone the handle sits under the picture. */}
+      <span className="block truncate px-0.5 pt-1.5 text-xs text-foreground/60 sm:hidden">
+        @{handle}
       </span>
       {/* A touch screen has no hover, so the caption sits under the picture and the picture stays clear. */}
-      <span className="hidden flex-col gap-0.5 px-0.5 pt-1.5 [@media(hover:none)]:flex">
+      <span className="hidden flex-col gap-0.5 px-0.5 pt-1 [@media(hover:none)]:flex">
         <span className="line-clamp-1 text-xs font-medium text-foreground">
           {title}
         </span>
@@ -164,6 +204,6 @@ export default function CreatorWallTile({
           <CreatorPostMetrics post={post} />
         </span>
       </span>
-    </Link>
+    </div>
   );
 }
