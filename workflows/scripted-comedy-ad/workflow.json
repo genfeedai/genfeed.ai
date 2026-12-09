@@ -2,7 +2,7 @@
   "key": "scripted-comedy-ad",
   "label": "Scripted Comedy Ad",
   "category": "generation",
-  "description": "Write a four shot comedy ad from a premise, then spend in three steps that each wait for your approval: the shot list, a draft clip per shot on a fast model, then a final clip per shot on the top model, joined with hard cuts. Every shot prompt restates the setting, the character, the light and the spoken line, because a video model forgets the previous shot. Each shot is generated at most twice per run, once as a draft and once as a final, so the cost has a ceiling of eight clips.",
+  "description": "Write a four shot comedy ad from a premise, then spend in three steps that each wait for your approval: the shot list, a draft clip per shot on a fast model, joined into one reel for you to watch, then a final clip per shot on the top model, joined with hard cuts. Every shot prompt restates the setting, the character, the light and the spoken line, because a video model forgets the previous shot. Each shot is generated at most twice per run, once as a draft and once as a final, so the cost has a ceiling of eight clips.",
   "icon": "film",
   "version": 1,
   "changeSummary": "Four shot comedy ad with approval before any clip and a draft pass before the final pass.",
@@ -176,8 +176,7 @@
           "parameters": {
             "template": "Below is a four shot script. Return shot 1 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
             "variables": {}
-          },
-          "variationIndex": 1
+          }
         },
         "inputVariableKeys": []
       }
@@ -197,8 +196,7 @@
             "maxTokens": 400,
             "model": "openai/gpt-6-luna",
             "temperature": 0
-          },
-          "variationIndex": 1
+          }
         },
         "inputVariableKeys": []
       }
@@ -219,8 +217,7 @@
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": true
-          },
-          "variationIndex": 1
+          }
         },
         "inputVariableKeys": []
       }
@@ -239,8 +236,7 @@
           "parameters": {
             "template": "Below is a four shot script. Return shot 2 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
             "variables": {}
-          },
-          "variationIndex": 2
+          }
         },
         "inputVariableKeys": []
       }
@@ -260,8 +256,7 @@
             "maxTokens": 400,
             "model": "openai/gpt-6-luna",
             "temperature": 0
-          },
-          "variationIndex": 2
+          }
         },
         "inputVariableKeys": []
       }
@@ -282,8 +277,7 @@
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": true
-          },
-          "variationIndex": 2
+          }
         },
         "inputVariableKeys": []
       }
@@ -302,8 +296,7 @@
           "parameters": {
             "template": "Below is a four shot script. Return shot 3 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
             "variables": {}
-          },
-          "variationIndex": 3
+          }
         },
         "inputVariableKeys": []
       }
@@ -323,8 +316,7 @@
             "maxTokens": 400,
             "model": "openai/gpt-6-luna",
             "temperature": 0
-          },
-          "variationIndex": 3
+          }
         },
         "inputVariableKeys": []
       }
@@ -345,8 +337,7 @@
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": true
-          },
-          "variationIndex": 3
+          }
         },
         "inputVariableKeys": []
       }
@@ -365,8 +356,7 @@
           "parameters": {
             "template": "Below is a four shot script. Return shot 4 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
             "variables": {}
-          },
-          "variationIndex": 4
+          }
         },
         "inputVariableKeys": []
       }
@@ -386,8 +376,7 @@
             "maxTokens": 400,
             "model": "openai/gpt-6-luna",
             "temperature": 0
-          },
-          "variationIndex": 4
+          }
         },
         "inputVariableKeys": []
       }
@@ -408,8 +397,27 @@
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": true
-          },
-          "variationIndex": 4
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "draft-reel",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2240,
+        "y": 700
+      },
+      "data": {
+        "label": "Join Drafts To Review",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "draft"
+          }
         },
         "inputVariableKeys": []
       }
@@ -448,8 +456,7 @@
           "parameters": {
             "template": "Below is a four shot script. Return shot 1 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
             "variables": {}
-          },
-          "variationIndex": 1
+          }
         },
         "inputVariableKeys": []
       }
@@ -469,8 +476,7 @@
             "maxTokens": 400,
             "model": "openai/gpt-6-luna",
             "temperature": 0
-          },
-          "variationIndex": 1
+          }
         },
         "inputVariableKeys": []
       }
@@ -491,8 +497,7 @@
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": true
-          },
-          "variationIndex": 1
+          }
         },
         "inputVariableKeys": []
       }
@@ -511,8 +516,7 @@
           "parameters": {
             "template": "Below is a four shot script. Return shot 2 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
             "variables": {}
-          },
-          "variationIndex": 2
+          }
         },
         "inputVariableKeys": []
       }
@@ -532,8 +536,7 @@
             "maxTokens": 400,
             "model": "openai/gpt-6-luna",
             "temperature": 0
-          },
-          "variationIndex": 2
+          }
         },
         "inputVariableKeys": []
       }
@@ -554,8 +557,7 @@
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": true
-          },
-          "variationIndex": 2
+          }
         },
         "inputVariableKeys": []
       }
@@ -574,8 +576,7 @@
           "parameters": {
             "template": "Below is a four shot script. Return shot 3 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
             "variables": {}
-          },
-          "variationIndex": 3
+          }
         },
         "inputVariableKeys": []
       }
@@ -595,8 +596,7 @@
             "maxTokens": 400,
             "model": "openai/gpt-6-luna",
             "temperature": 0
-          },
-          "variationIndex": 3
+          }
         },
         "inputVariableKeys": []
       }
@@ -617,8 +617,7 @@
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": true
-          },
-          "variationIndex": 3
+          }
         },
         "inputVariableKeys": []
       }
@@ -637,8 +636,7 @@
           "parameters": {
             "template": "Below is a four shot script. Return shot 4 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
             "variables": {}
-          },
-          "variationIndex": 4
+          }
         },
         "inputVariableKeys": []
       }
@@ -658,8 +656,7 @@
             "maxTokens": 400,
             "model": "openai/gpt-6-luna",
             "temperature": 0
-          },
-          "variationIndex": 4
+          }
         },
         "inputVariableKeys": []
       }
@@ -680,8 +677,7 @@
             "aspectRatio": "16:9",
             "duration": 5,
             "generate_audio": true
-          },
-          "variationIndex": 4
+          }
         },
         "inputVariableKeys": []
       }
@@ -784,11 +780,11 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "e-draft-review-1",
+      "id": "e-draft-reel-1",
       "source": "draft-1",
-      "target": "review-drafts",
+      "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "media"
+      "targetHandle": "video-1"
     },
     {
       "id": "e-script-extract-2",
@@ -811,11 +807,11 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "e-draft-review-2",
+      "id": "e-draft-reel-2",
       "source": "draft-2",
-      "target": "review-drafts",
+      "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "media"
+      "targetHandle": "video-2"
     },
     {
       "id": "e-script-extract-3",
@@ -838,11 +834,11 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "e-draft-review-3",
+      "id": "e-draft-reel-3",
       "source": "draft-3",
-      "target": "review-drafts",
+      "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "media"
+      "targetHandle": "video-3"
     },
     {
       "id": "e-script-extract-4",
@@ -865,11 +861,11 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "e-draft-review-4",
+      "id": "e-draft-reel-4",
       "source": "draft-4",
-      "target": "review-drafts",
+      "target": "draft-reel",
       "sourceHandle": "videoUrl",
-      "targetHandle": "media"
+      "targetHandle": "video-4"
     },
     {
       "id": "e-script-drafts",
@@ -992,6 +988,13 @@
       "target": "output-video",
       "sourceHandle": "videoUrl",
       "targetHandle": "value"
+    },
+    {
+      "id": "e-reel-review",
+      "source": "draft-reel",
+      "target": "review-drafts",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "media"
     }
   ]
 }

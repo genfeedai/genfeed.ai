@@ -68,7 +68,7 @@
             "model": "kwaivgi/kling-v4-flash",
             "aspectRatio": "16:9",
             "duration": 8,
-            "resolution": "1080p",
+            "resolution": "720p",
             "generate_audio": false,
             "negativePrompt": "blurry, distorted, artifacts"
           }

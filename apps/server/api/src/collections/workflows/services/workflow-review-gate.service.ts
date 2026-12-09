@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
+import {
+  extractReviewMediaPreview,
+  extractReviewMediaUrls,
+} from '@api/collections/workflows/services/review-gate-media.util';
 import type { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
 import { prepareWorkflowRunGraph } from '@api/collections/workflows/services/workflow-engine-converter.service';
@@ -325,7 +329,7 @@ export class WorkflowReviewGateService {
         false,
       ),
       inputCaption: this.extractCaptionPreview(rawCaption),
-      inputMedia: this.extractMediaPreview(rawMedia),
+      inputMedia: extractReviewMediaPreview(rawMedia),
       nodeId: input.node.id,
       notifyChannels: this.readChannelsConfig(config.notifyChannels),
       notifyEmail: this.readStringConfig(config.notifyEmail),
@@ -877,6 +881,7 @@ export class WorkflowReviewGateService {
       approvedBy: approvedBy ?? null,
       inputCaption: pendingApproval.inputCaption,
       inputMedia: pendingApproval.inputMedia,
+      inputMediaUrls: extractReviewMediaUrls(pendingApproval.rawMedia),
       ...(pendingApproval.rawMedia &&
       typeof pendingApproval.rawMedia === 'object' &&
       typeof (pendingApproval.rawMedia as Record<string, unknown>).audioUrl ===
@@ -892,6 +897,15 @@ export class WorkflowReviewGateService {
           ? (pendingApproval.rawMedia ?? null)
           : null,
       rejectionReason: rejectionReason ?? null,
+      // The handles a continuation reads in memory (`caption`, `media`) are
+      // also stored, so a run resumed from this saved result, such as a
+      // provider callback, sees the approved values on the same handles.
+      ...(approvalStatus === 'approved'
+        ? {
+            caption: pendingApproval.rawCaption ?? null,
+            media: pendingApproval.rawMedia ?? null,
+          }
+        : {}),
     };
   }
 
@@ -902,25 +916,6 @@ export class WorkflowReviewGateService {
       caption: pendingApproval.rawCaption,
       media: pendingApproval.rawMedia,
     };
-  }
-
-  private extractMediaPreview(value: unknown): string | null {
-    if (typeof value === 'string') {
-      return value;
-    }
-
-    if (!value || typeof value !== 'object') {
-      return null;
-    }
-
-    for (const key of ['imageUrl', 'videoUrl', 'audioUrl', 'mediaUrl', 'url']) {
-      const candidate = (value as Record<string, unknown>)[key];
-      if (typeof candidate === 'string') {
-        return candidate;
-      }
-    }
-
-    return null;
   }
 
   private extractCaptionPreview(value: unknown): string | null {

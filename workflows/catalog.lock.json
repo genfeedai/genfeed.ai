@@ -54,7 +54,7 @@
     },
     {
       "path": "full-pipeline/workflow.json",
-      "sha256": "5dc91c5030944b053cc121708875fda017edcf6c649cb0c36ce90e9e39e2a27d"
+      "sha256": "1802eba3e89e43179b447116ce259bcd77cf1ed2483d4c069f0eab2d9b6578a2"
     },
     {
       "path": "generate-speaking-scenes/workflow.json",
@@ -114,11 +114,11 @@
     },
     {
       "path": "scheduled-video-creation/workflow.json",
-      "sha256": "0c27a815f15c1e5fa6aa9577a451fb93f21ae523f69e68fba14d9287dcfc7862"
+      "sha256": "e5fe2bf5987fd88de46ae37df0f25d3dc092fd137e05252b536f53f6b3058764"
     },
     {
       "path": "scripted-comedy-ad/workflow.json",
-      "sha256": "17925a5c3d4ba349b6073e0dbdbc51c124f07b10890299898f88b0f94019524a"
+      "sha256": "bd8a816fc21ba985c6a541f4f30599dc6a3a4973ffa3f64af46385f4c1a07a33"
     },
     {
       "path": "single-image/workflow.json",
@@ -126,7 +126,7 @@
     },
     {
       "path": "single-video/workflow.json",
-      "sha256": "ed5b684d9d080cd5678a2c67bd7a7ad9b6d2c6c178686073fc3bdc9d1cf5c105"
+      "sha256": "b6aa6cb5206cff758e6286ba97433817ef6495a42ebbdaef136c5b139eff6f97"
     },
     {
       "path": "social-media-video-series/workflow.json",
@@ -170,7 +170,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "0d4a724ca39ba310730f9422b034c7f292ae8f3e",
-  "sourceCommittedAt": "2026-12-09T22:15:49.000Z",
+  "sourceCommit": "390959248a7ea1d73c4471f9ebae035caa7f21ff",
+  "sourceCommittedAt": "2026-12-09T22:58:50.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

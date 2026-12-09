@@ -381,8 +381,10 @@ export class FFmpegEffectsService {
       '-map',
       '[v]',
     ];
-    if (audioFrom === 'first') args.push('-map', '0:a?');
-    else if (audioFrom === 'second') args.push('-map', '1:a?');
+    // Pad the chosen sound so a short track cannot cut the stacked picture
+    // short; -shortest then ends the file with the shorter video.
+    if (audioFrom === 'first') args.push('-map', '0:a?', '-af', 'apad');
+    else if (audioFrom === 'second') args.push('-map', '1:a?', '-af', 'apad');
     else args.push('-an');
     args.push(
       '-c:v',

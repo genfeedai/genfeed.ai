@@ -2,6 +2,7 @@ import type { Brand } from '@api/collections/brands/schemas/brand.schema';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { resolveEffectiveBrandAgentConfig } from '@api/collections/brands/utils/brand-agent-config-resolution.util';
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
+import { extractReviewMediaPreview } from '@api/collections/workflows/services/review-gate-media.util';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { SeoScorerService } from '@api/services/seo/seo-scorer.service';
@@ -302,7 +303,7 @@ export class WorkflowCoreExecutorRegistrarService {
         approvedAt: null,
         approvedBy: null,
         inputCaption: typeof captionInput === 'string' ? captionInput : null,
-        inputMedia: this.extractMediaPreview(inputs.get('media')),
+        inputMedia: extractReviewMediaPreview(inputs.get('media')),
         outputCaption: null,
         outputMedia: null,
         rejectionReason: null,
@@ -514,25 +515,6 @@ export class WorkflowCoreExecutorRegistrarService {
       postPublishTriggerExecutor.nodeType,
       this.helper.wrapEngineExecutor(postPublishTriggerExecutor),
     );
-  }
-
-  private extractMediaPreview(value: unknown): string | null {
-    if (typeof value === 'string') {
-      return value;
-    }
-
-    if (!value || typeof value !== 'object') {
-      return null;
-    }
-
-    for (const key of ['imageUrl', 'videoUrl', 'mediaUrl', 'url']) {
-      const candidate = (value as Record<string, unknown>)[key];
-      if (typeof candidate === 'string') {
-        return candidate;
-      }
-    }
-
-    return null;
   }
 
   private extractReviewGateInput(

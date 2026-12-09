@@ -143,6 +143,20 @@ describe('VideoComposeService', () => {
         videoUrl: 'https://cdn.example.com/a.mp4',
       }),
     ).rejects.toBeInstanceOf(HttpException);
+    for (const fontSize of [
+      '48,drawtext=textfile=/etc/passwd' as unknown as number,
+      4,
+      4000,
+      12.5,
+    ]) {
+      await expect(
+        service.textOverlay({
+          fontSize,
+          text: 'Kling',
+          videoUrl: 'https://cdn.example.com/a.mp4',
+        }),
+      ).rejects.toBeInstanceOf(HttpException);
+    }
     expect(disk.downloads).toEqual([]);
   });
 

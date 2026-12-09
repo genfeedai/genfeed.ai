@@ -16,6 +16,8 @@ import {
 
 const VIDEO_DOWNLOAD_LIMIT_BYTES = 500 * 1024 * 1024;
 const MAX_LABEL_CHARS = 80;
+const MIN_FONT_SIZE = 8;
+const MAX_FONT_SIZE = 400;
 const COLOR_PATTERN = /^(#[0-9a-fA-F]{6}|[a-z]{3,20})$/;
 
 export type SplitScreenRequest = {
@@ -98,6 +100,16 @@ export class VideoComposeService {
     }
     if (body.fontColor && !COLOR_PATTERN.test(body.fontColor)) {
       throw new HttpException('Invalid fontColor', HttpStatus.BAD_REQUEST);
+    }
+    if (
+      body.fontSize !== undefined &&
+      !(
+        Number.isInteger(body.fontSize) &&
+        body.fontSize >= MIN_FONT_SIZE &&
+        body.fontSize <= MAX_FONT_SIZE
+      )
+    ) {
+      throw new HttpException('Invalid fontSize', HttpStatus.BAD_REQUEST);
     }
     return this.run(
       'text-overlay',
