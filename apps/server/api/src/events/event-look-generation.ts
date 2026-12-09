@@ -16,7 +16,7 @@ export interface EventLookGeneration {
   negativePrompt?: string;
 }
 
-const EVENT_LOOK_MODEL = 'nano-banana-pro';
+const EVENT_LOOK_MODEL = 'nano-banana-3';
 
 const EVENT_LOOK_NEGATIVE_PROMPT =
   'different person, altered face, changed facial features, beautified skin, extra fingers, deformed hands, distorted anatomy, text, watermark, logo';

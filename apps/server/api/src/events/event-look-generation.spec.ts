@@ -25,7 +25,7 @@ describe('EVENT_LOOK_GENERATION', () => {
 
   it('finds a configured look and returns nothing for an unknown key', () => {
     expect(findEventLookGeneration('christmas', 'christmas-card')?.model).toBe(
-      'nano-banana-pro',
+      'nano-banana-3',
     );
     expect(findEventLookGeneration('christmas', 'toString')).toBeUndefined();
   });

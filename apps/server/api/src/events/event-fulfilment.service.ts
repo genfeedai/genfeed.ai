@@ -1,7 +1,7 @@
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
 import {
-  EVENT_IMAGE_COST_CENTS,
   EventImageGeneratorService,
+  getEventImageCostCents,
 } from '@api/events/event-image-generator.service';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
@@ -360,7 +360,7 @@ export class EventFulfilmentService {
     await this.prisma.$transaction([
       this.prisma.eventOrderImage.update({
         data: {
-          costCents: EVENT_IMAGE_COST_CENTS,
+          costCents: getEventImageCostCents(generation.model),
           error: null,
           height: typeof stored.height === 'number' ? stored.height : null,
           status: 'ready',
@@ -371,7 +371,9 @@ export class EventFulfilmentService {
       }),
       // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
       this.prisma.eventOrder.update({
-        data: { costCents: { increment: EVENT_IMAGE_COST_CENTS } },
+        data: {
+          costCents: { increment: getEventImageCostCents(generation.model) },
+        },
         where: { id: order.id },
       }),
     ]);

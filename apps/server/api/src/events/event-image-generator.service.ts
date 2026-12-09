@@ -5,20 +5,34 @@ import { downloadBounded } from '@libs/security/bounded-download';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-/**
- * What one generated photo costs us, in cents: the reviewed Replicate rate for
- * `google/nano-banana-pro` at 1K and 2K (packages/pricing reviewed rate sheet).
- */
-export const EVENT_IMAGE_COST_CENTS = 15;
-
 const POLL_INTERVAL_MS = 2_000;
 const POLL_DEADLINE_MS = 5 * 60_000;
 const DOWNLOAD_MAX_BYTES = 25 * 1024 * 1024;
 
-/** The image models an event look may name, and how each is called. */
-const EVENT_IMAGE_MODELS: Record<string, string> = {
-  'nano-banana-pro': MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+interface EventImageModel {
+  /** What one photo costs us, in cents, rounded up from the reviewed rate. */
+  costCents: number;
+  identifier: string;
+}
+
+/**
+ * The image models an event look may name, and how each is called. Nano Banana 3
+ * at 2K is $0.0504 an image (packages/pricing reviewed rate sheet).
+ */
+const EVENT_IMAGE_MODELS: Record<string, EventImageModel> = {
+  'nano-banana-3': {
+    costCents: 6,
+    identifier: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+  },
 };
+
+/** What one generated photo of the named look model costs us, in cents. */
+export function getEventImageCostCents(model: string): number {
+  if (!Object.hasOwn(EVENT_IMAGE_MODELS, model)) {
+    throw new Error(`Event look model "${model}" is not supported`);
+  }
+  return EVENT_IMAGE_MODELS[model].costCents;
+}
 
 export interface EventImageRequest {
   model: string;
@@ -88,7 +102,7 @@ export class EventImageGeneratorService {
 
   private async submit(request: EventImageRequest): Promise<string> {
     const identifier = Object.hasOwn(EVENT_IMAGE_MODELS, request.model)
-      ? EVENT_IMAGE_MODELS[request.model]
+      ? EVENT_IMAGE_MODELS[request.model].identifier
       : undefined;
     if (!identifier) {
       throw new Error(`Event look model "${request.model}" is not supported`);
@@ -108,7 +122,6 @@ export class EventImageGeneratorService {
         output_format: 'jpg',
         prompt,
         resolution: '2K',
-        safety_filter_level: 'block_only_high',
       },
       undefined,
       undefined,
