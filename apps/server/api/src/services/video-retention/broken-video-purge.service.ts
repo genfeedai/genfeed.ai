@@ -116,10 +116,8 @@ export class BrokenVideoPurgeService {
         ...VideoRetentionService.neverPostedWhere(),
       }),
     });
-    const selected = failedRows.map((row) => ({
-      id: row.id,
-      reason: 'failed' as const,
-    }));
+    const selected: { id: string; reason: BrokenVideoReason }[] =
+      failedRows.map((row) => ({ id: row.id, reason: 'failed' }));
 
     const remaining = options.limit - selected.length;
     if (remaining > 0) {
