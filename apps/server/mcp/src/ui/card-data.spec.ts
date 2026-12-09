@@ -741,10 +741,10 @@ describe('MCP Apps card contract', () => {
   });
 
   it.each([
-    ['three posts or fewer', true, ['Approve', 'Decline']],
-    ['more than three posts', false, []],
+    ['a batch shown in full', true, ['Approve all 3', 'Decline']],
+    ['a batch that could not be shown in full', false, []],
   ])(
-    'puts Approve on a batch card only for %s',
+    'puts Approve all on a batch card only for %s',
     (_label, isApprovableHere, labels) => {
       const posts = [0, 1, 2].map((index) => ({
         accountHandle: 'brand',
@@ -777,7 +777,7 @@ describe('MCP Apps card contract', () => {
     },
   );
 
-  it('shows three posts of a queued batch in full, then the rest as a count with one link to the web review', () => {
+  it('shows the posts it could preview, then the rest as a count with one link to the web review, when a batch cannot be shown in full', () => {
     const posts = Array.from({ length: 3 }, (_, index) => ({
       accountHandle: 'brand',
       accountLabel: 'Brand account',
@@ -837,6 +837,40 @@ describe('MCP Apps card contract', () => {
     });
     expect(view.cards.some((card) => card.actions?.length)).toBe(false);
     expect(new Set(view.cards.slice(0, 3).map((card) => card.id)).size).toBe(3);
+  });
+
+  it('shows every post of a large batch and offers one Approve all', () => {
+    const posts = Array.from({ length: 12 }, (_, index) => ({
+      accountHandle: 'brand',
+      accountLabel: 'Brand account',
+      index,
+      media: [],
+      platform: 'youtube',
+      scheduledAt: `2026-12-${10 + index}T08:00:00.000Z`,
+      text: `Video ${index + 1}`,
+      title: `Video ${index + 1}`,
+    }));
+    const result = withApprovalCard({
+      content: [],
+      isError: true,
+      structuredContent: {
+        approvalId: 'apr-12',
+        batch: { invalid: [], isApprovableHere: true, posts, total: 12 },
+        canApproveInCard: true,
+        canResolveApproval: true,
+        code: 'approval_pending',
+        toolName: 'create_scheduled_release',
+      },
+    });
+
+    const view = result.structuredContent?.genfeedCards as McpCardView;
+    expect(view.cards.filter((card) => card.kind === 'post')).toHaveLength(12);
+    const closing = view.cards[view.cards.length - 1];
+    expect(closing.title).toBe('12 posts waiting for approval');
+    expect(closing.actions?.map((action) => action.label)).toEqual([
+      'Approve all 12',
+      'Decline',
+    ]);
   });
 
   it('keeps the whole text of a post waiting for approval', () => {

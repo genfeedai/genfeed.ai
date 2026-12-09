@@ -10,8 +10,12 @@ import type { BrandPolicyRule } from '../organization/brand-publish-policy.inter
 /** Most releases one `create_scheduled_release` batch may carry. */
 export const SCHEDULED_RELEASE_BATCH_MAX = 50;
 
-/** Most posts an MCP client card shows in full; a larger batch is reviewed on the web. */
-export const SCHEDULED_RELEASE_BATCH_PREVIEW_MAX = 3;
+/**
+ * Most posts an MCP client card shows in full, so the person can read every
+ * post and approve the whole batch with one tap in the chat. It equals the
+ * batch limit: a batch is never too large to read before it is approved.
+ */
+export const SCHEDULED_RELEASE_BATCH_PREVIEW_MAX = SCHEDULED_RELEASE_BATCH_MAX;
 
 /** Days a pending MCP approval waits before it is closed as expired. */
 export const MCP_APPROVAL_EXPIRY_DAYS = 7;
