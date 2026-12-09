@@ -19,6 +19,18 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/reply-bot-configs/services/reply-bot-configs.service.spec.ts',
     },
     {
+      // The brand a thread client names is checked against the thread by
+      // AgentScopeContextService: on a thread it must be the thread's own brand
+      // (409 otherwise), and a brand outside the organization is refused (403).
+      fields: [
+        'AgentInputRequestResponseDto.brandId',
+        'AgentThreadScopeBodyDto.brandId',
+        'AgentThreadUiActionDto.brandId',
+        'AgentWorkObjectActionDto.brandId',
+      ],
+      spec: 'agent-context/agent-scope-context.service.spec.ts',
+    },
+    {
       // The ingredient is looked up inside the caller's organization: one of
       // another organization is not found and no card is sent.
       fields: ['DebugDiscordCardDto.ingredientId'],
