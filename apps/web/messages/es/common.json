@@ -1200,7 +1200,8 @@
         "nodes": "{count, plural, one {# paso} other {# pasos}}",
         "scheduled": "Programado"
       }
-    }
+    },
+    "libraryBadge": "{count, plural, one {# resultado nuevo en la biblioteca} other {# resultados nuevos en la biblioteca}}"
   },
   "apps": {
     "title": "Aplicaciones",
@@ -1566,7 +1567,14 @@
       "publish": "Exportación de Brand OS publicada",
       "revoke": "Exportación de Brand OS revocada"
     },
-    "view": "Ver"
+    "view": "Ver",
+    "generationReady": {
+      "imageTitle": "{count, plural, one {Imagen lista} other {# imágenes listas}}",
+      "videoTitle": "{count, plural, one {Vídeo listo} other {# vídeos listos}}",
+      "startedOverMcp": "Iniciado por MCP",
+      "open": "Abrir",
+      "dismiss": "Cerrar"
+    }
   },
   "leaderboard": {
     "posts": "Publicaciones"

@@ -63,6 +63,21 @@ export function getGenerationActivityHref(
     : createOrganizationAppRoute(scope.orgSlug, path);
 }
 
+/** The Library's assets for a brand, or for the organization when there is none. */
+export function getLibraryAssetsHref(scope: {
+  brandId?: string | null;
+  brands: ReadonlyArray<{ id: string; slug: string }>;
+  orgSlug: string;
+}): string | null {
+  if (!scope.orgSlug) return null;
+  const brand = scope.brandId
+    ? scope.brands.find((item) => item.id === scope.brandId)
+    : undefined;
+  return brand
+    ? createBrandAppRoute(scope.orgSlug, brand.slug, APP_ROUTES.LIBRARY.ASSETS)
+    : createOrganizationAppRoute(scope.orgSlug, APP_ROUTES.LIBRARY.ASSETS);
+}
+
 export function mergeGenerationActivities(
   recent: IActivity[],
   active: IActivity[],

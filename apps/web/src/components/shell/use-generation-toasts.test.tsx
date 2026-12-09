@@ -11,6 +11,7 @@ const mock = vi.hoisted(() => ({
   useActivitiesOptions: [] as Array<Record<string, unknown>>,
   invalidate: vi.fn(),
   success: vi.fn(),
+  showReady: vi.fn(),
   warning: vi.fn(),
   push: vi.fn(),
   handlers: new Map<string, () => void>(),
@@ -60,6 +61,9 @@ vi.mock('@genfeedai/services/core/notifications.service', () => ({
     getInstance: () => ({ success: mock.success, warning: mock.warning }),
   },
 }));
+vi.mock('@/components/shell/GenerationReadyToast', () => ({
+  showGenerationReadyToast: mock.showReady,
+}));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
@@ -70,6 +74,10 @@ vi.mock('@/hooks/i18n/useActivityMessageFormatter', () => ({
     descriptor.key,
 }));
 
+import {
+  clearUnseenGenerations,
+  useUnseenGenerationCount,
+} from './generation-unseen.store';
 import {
   ACTIVITY_RECONCILE_MS,
   useGenerationToasts,
@@ -109,6 +117,7 @@ beforeEach(() => {
   mock.recent = [];
   mock.useActivitiesOptions = [];
   mock.handlers.clear();
+  clearUnseenGenerations();
   vi.clearAllMocks();
 });
 afterEach(() => {
@@ -197,14 +206,70 @@ describe('generation toasts', () => {
       }),
     ];
     rerender();
-    expect(mock.success).toHaveBeenCalledTimes(1);
+    expect(mock.showReady).toHaveBeenCalledTimes(1);
     mock.recent = [...mock.recent];
     rerender();
-    expect(mock.success).toHaveBeenCalledTimes(1);
-    mock.success.mock.calls[0][1].onAction();
+    expect(mock.showReady).toHaveBeenCalledTimes(1);
+    const [shown] = mock.showReady.mock.calls[0];
+    expect(shown.kind).toBe('image');
+    expect(shown.thumbnail).toContain('image1');
+    shown.onOpen(1);
     expect(mock.push).toHaveBeenCalledWith(
       '/acme/coffee/library/assets?type=image&asset=image1',
     );
+  });
+
+  it('opens the Library assets when a burst of results is folded into one toast', () => {
+    mock.recent = [fixture()];
+    const { rerender } = renderHook(() => useGenerationToasts());
+    mock.recent = [
+      fixture({
+        key: ActivityKey.IMAGE_GENERATED,
+        updatedAt: '2026-09-09T10:01:00Z',
+      }),
+    ];
+    rerender();
+    mock.showReady.mock.calls[0][0].onOpen(3);
+    expect(mock.push).toHaveBeenCalledWith('/acme/coffee/library/assets');
+  });
+
+  it('says the generation was started over MCP, and lights the Library dot', () => {
+    mock.recent = [fixture()];
+    const { rerender, result } = renderHook(() => ({
+      toasts: useGenerationToasts(),
+      unseen: useUnseenGenerationCount(),
+    }));
+    expect(result.current.unseen).toBe(0);
+    mock.recent = [
+      fixture({
+        key: ActivityKey.IMAGE_GENERATED,
+        origin: 'mcp',
+        updatedAt: '2026-09-09T10:01:00Z',
+      } as Partial<IActivity>),
+    ];
+    rerender();
+    const [shown] = mock.showReady.mock.calls[0];
+    expect(shown.describe(1).subtitle).toBe('Started over MCP');
+    expect(shown.describe(2).subtitle).toBe('');
+    expect(result.current.unseen).toBe(1);
+  });
+
+  it('keeps the plain toast for results with no picture to show', () => {
+    mock.recent = [fixture({ key: ActivityKey.MUSIC_PROCESSING })];
+    const { rerender, result } = renderHook(() => ({
+      toasts: useGenerationToasts(),
+      unseen: useUnseenGenerationCount(),
+    }));
+    mock.recent = [
+      fixture({
+        key: ActivityKey.MUSIC_GENERATED,
+        updatedAt: '2026-09-09T10:01:00Z',
+      }),
+    ];
+    rerender();
+    expect(mock.showReady).not.toHaveBeenCalled();
+    expect(mock.success).toHaveBeenCalledTimes(1);
+    expect(result.current.unseen).toBe(0);
   });
 
   it('toasts a long-running job that was outside the initial recent window once it completes', () => {
@@ -219,7 +284,7 @@ describe('generation toasts', () => {
       }),
     ];
     rerender();
-    expect(mock.success).toHaveBeenCalledTimes(1);
+    expect(mock.showReady).toHaveBeenCalledTimes(1);
   });
 
   it('drops foreign organization rows and never notifies another recipient', () => {

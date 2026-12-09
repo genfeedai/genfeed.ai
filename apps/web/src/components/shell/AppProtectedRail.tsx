@@ -5,12 +5,17 @@ import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { useOptionalUser } from '@genfeedai/contexts/user/user-context/user-context';
 import { PlatformRole } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Suspense, useCallback, useMemo } from 'react';
+import { Suspense, useCallback, useEffect, useMemo } from 'react';
 import { AppRail } from '@/components/shell/app-rail/AppRail';
 import RailAccount from '@/components/shell/app-rail/RailAccount';
+import {
+  clearUnseenGenerations,
+  useUnseenGenerationCount,
+} from '@/components/shell/generation-unseen.store';
 import { useRailPreferencesContext } from '@/components/shell/rail-preferences.provider';
 import { resolveShellScope } from '@/components/shell/shell-scope';
 import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps';
@@ -69,6 +74,16 @@ function AppProtectedRailContent({
       selectedBrand,
     });
   const workspaceCount = useWorkspaceInboxCount();
+  const unseenGenerations = useUnseenGenerationCount();
+  const isLibraryAssetsOpen = Boolean(
+    pathname?.includes(APP_ROUTES.LIBRARY.ASSETS),
+  );
+  // Looking at the Library's assets is what clears the dot.
+  // use-effect-audit: ignore clears the session store once the assets page is on screen
+  useEffect(() => {
+    if (isLibraryAssetsOpen && unseenGenerations > 0) clearUnseenGenerations();
+  }, [isLibraryAssetsOpen, unseenGenerations]);
+  const libraryCount = isLibraryAssetsOpen ? 0 : unseenGenerations;
   const translateRail = useTranslations('common.appRail');
   const translateMessages = useTranslations('common.messages');
   // The Messages item opens the brand in the URL, else the org-wide inbox:
@@ -179,6 +194,11 @@ function AppProtectedRailContent({
           count: workspaceCount,
           kind: 'dot',
           label: translateRail('workspaceBadge', { count: workspaceCount }),
+        },
+        library: {
+          count: libraryCount,
+          kind: 'dot',
+          label: translateRail('libraryBadge', { count: libraryCount }),
         },
         messages: {
           count: messagesUnreadCount,

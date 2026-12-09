@@ -62,9 +62,13 @@ vi.mock('next-intl', () => ({
     key === 'unreadBadge' ? `${values?.count} unread conversations` : key,
 }));
 
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  addUnseenGenerations,
+  clearUnseenGenerations,
+} from '@/components/shell/generation-unseen.store';
 
 let mockSearchParams = new URLSearchParams();
 const appRailSpy = vi.hoisted(() => vi.fn());
@@ -145,6 +149,7 @@ vi.mock('@genfeedai/contracts/constants', async () => ({
       ROOT: '/connectors',
       WEBHOOKS: '/connectors/webhooks',
     },
+    LIBRARY: { ASSETS: '/library/assets' },
     LOGIN: '/login',
     LOGOUT: '/logout',
     OAUTH: '/oauth',
@@ -274,13 +279,14 @@ type RailProps = {
 };
 
 describe('AppProtectedRail', () => {
-  it('uses only Workspace and Messages unread counts', () => {
+  it('uses only Workspace, Library and Messages counts', () => {
     badgeCounts.workspace = 4;
     render(<AppProtectedRail orgSlug="acme" />);
     expect(appRailSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
         badges: {
           workspace: { count: 4, kind: 'dot', label: 'workspaceBadge' },
+          library: { count: 0, kind: 'dot', label: 'libraryBadge' },
           messages: { count: 0, label: '0 unread conversations' },
         },
         pinnedAppIds: ['playground'],
@@ -298,6 +304,23 @@ describe('AppProtectedRail', () => {
     });
   });
 
+  it('dots the Library for results that finished unseen, until the assets open', () => {
+    mockPathname.value = '/acme/brand/workspace';
+    act(() => addUnseenGenerations(2));
+    const { rerender } = render(<AppProtectedRail orgSlug="acme" />);
+    expect(appRailSpy.mock.lastCall?.[0].badges.library).toEqual({
+      count: 2,
+      kind: 'dot',
+      label: 'libraryBadge',
+    });
+    mockPathname.value = '/acme/brand/library/assets';
+    rerender(<AppProtectedRail orgSlug="acme" />);
+    expect(appRailSpy.mock.lastCall?.[0].badges.library.count).toBe(0);
+    mockPathname.value = '/acme/brand/workspace';
+    rerender(<AppProtectedRail orgSlug="acme" />);
+    expect(appRailSpy.mock.lastCall?.[0].badges.library.count).toBe(0);
+  });
+
   it('puts Help and the account avatar in the rail footer', () => {
     render(<AppProtectedRail orgSlug="acme" />);
 
@@ -312,6 +335,7 @@ describe('AppProtectedRail', () => {
   });
 
   beforeEach(() => {
+    clearUnseenGenerations();
     savedPreferences.hiddenAppIds = ['library'];
     savedPreferences.railAppOrder = ['library', 'agent'];
     brandContextState.settings = {
