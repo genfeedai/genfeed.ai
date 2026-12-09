@@ -126,7 +126,7 @@ export class TwitterReadService {
   async getTrends(
     organizationId?: string,
     brandId?: string,
-    woeid = 1,
+    woeid = 23424977,
   ): Promise<TwitterTrendResult[]> {
     const url = `TwitterService ${CallerUtil.getCallerName()}`;
 

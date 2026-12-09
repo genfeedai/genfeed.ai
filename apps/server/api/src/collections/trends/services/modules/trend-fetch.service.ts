@@ -77,7 +77,8 @@ export class TrendFetchService {
   private readonly CACHE_PREFIX = 'trends';
   private readonly GLOBAL_TREND_DOCUMENT_TTL_MINUTES =
     TREND_ITEM_TTL_MS / 60_000;
-  private readonly PERSONALIZED_TREND_DOCUMENT_TTL_MINUTES = 10;
+  private readonly PERSONALIZED_TREND_DOCUMENT_TTL_MINUTES =
+    TREND_ITEM_TTL_MS / 60_000;
 
   constructor(
     private readonly prisma: PrismaService,

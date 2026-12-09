@@ -175,7 +175,7 @@ describe('TwitterService', () => {
       const res = await service.getTrends('o', 'a');
 
       expect(trendsMock).toHaveBeenCalledWith(
-        'trends/by/woeid/1',
+        'trends/by/woeid/23424977',
         expect.objectContaining({ max_trends: 10 }),
       );
       expect(res).toEqual([
@@ -185,6 +185,23 @@ describe('TwitterService', () => {
           url: 'https://x.com/search?q=%23test',
         }),
       ]);
+    });
+
+    it('uses an explicit woeid when provided', async () => {
+      vi.spyOn(service, 'refreshToken').mockResolvedValue(
+        makeTwitterCredential(),
+      );
+      const trendsMock = vi.fn().mockResolvedValue({ data: [] });
+      service.twitterClient = {
+        v2: { get: trendsMock },
+      } as unknown as TwitterApi;
+
+      await service.getTrends('o', 'a', 44418);
+
+      expect(trendsMock).toHaveBeenCalledWith(
+        'trends/by/woeid/44418',
+        expect.objectContaining({ max_trends: 10 }),
+      );
     });
   });
 

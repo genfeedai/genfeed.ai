@@ -616,7 +616,7 @@ export class TwitterService {
   public async getTrends(
     organizationId?: string,
     brandId?: string,
-    woeid = 1,
+    woeid = 23424977,
   ): Promise<TwitterTrendResult[]> {
     return this.readService.getTrends(organizationId, brandId, woeid);
   }

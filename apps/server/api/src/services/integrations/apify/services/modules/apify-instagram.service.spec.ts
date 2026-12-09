@@ -89,23 +89,27 @@ describe('ApifyInstagramService', () => {
     expect(service).toBeDefined();
   });
 
-  it('getInstagramTrends aggregates post hashtags into trends', async () => {
+  it('getInstagramTrends aggregates non-seed post hashtags into trends', async () => {
     baseService.runActor.mockResolvedValue([
-      { ...mockPost, url: 'https://instagram.com/p/1' },
       {
         ...mockPost,
-        hashtags: ['#Trending'],
+        hashtags: ['viral', 'reels', 'aiart', 'design'],
+        url: 'https://instagram.com/p/1',
+      },
+      {
+        ...mockPost,
+        hashtags: ['#Trending', '#AIArt', '#explorepage'],
         id: 'post-2',
         url: 'https://instagram.com/p/2',
       },
     ]);
     const result = await service.getInstagramTrends({ limit: 5 });
-    expect(result.map((trend) => trend.topic)).toEqual(['trending', 'reels']);
+    expect(result.map((trend) => trend.topic)).toEqual(['aiart', 'design']);
     expect(result[0]).toMatchObject({
       mentions: 2,
       metadata: {
         engagement: 2100,
-        hashtags: ['trending'],
+        hashtags: ['aiart'],
         postCount: 2,
         trendType: 'hashtag',
         urls: ['https://instagram.com/p/1', 'https://instagram.com/p/2'],
@@ -123,6 +127,25 @@ describe('ApifyInstagramService', () => {
         resultsLimit: 5,
       }),
     );
+  });
+
+  it('getInstagramTrends drops seed and generic discovery spam hashtags', async () => {
+    baseService.runActor.mockResolvedValue([
+      {
+        ...mockPost,
+        hashtags: ['viral', 'reels', 'trending', 'explorepage', 'fyp'],
+        id: 'post-spam-only',
+      },
+      {
+        ...mockPost,
+        hashtags: ['viral', 'instagood', 'creatorworkflow'],
+        id: 'post-real',
+      },
+    ]);
+
+    const result = await service.getInstagramTrends({ limit: 5 });
+
+    expect(result.map((trend) => trend.topic)).toEqual(['creatorworkflow']);
   });
 
   it('getHeldHashtagPosts returns only held posts that carry the hashtag, without a run', async () => {

@@ -7,33 +7,50 @@ const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const WHITESPACE_CHARS_PATTERN = /\s/g;
 
 const BRAND_NICHE_MAX_QUERIES = 3;
+const BRAND_NICHE_MAX_FALLBACK_MATCH_TERMS = 12;
 
 const STOP_WORDS = new Set([
   'a',
+  'about',
+  'all',
   'an',
   'and',
   'are',
   'as',
   'at',
   'be',
+  'best',
   'by',
+  'every',
   'for',
   'from',
+  'get',
+  'help',
+  'helps',
+  'here',
   'in',
+  'into',
   'is',
   'it',
+  'just',
+  'make',
+  'more',
+  'new',
+  'now',
   'of',
   'on',
   'or',
+  'our',
   'that',
   'the',
+  'there',
   'this',
   'to',
-  'with',
-  'your',
-  'you',
-  'our',
+  'today',
   'we',
+  'with',
+  'you',
+  'your',
 ]);
 
 export interface BrandNicheInput {
@@ -41,6 +58,24 @@ export interface BrandNicheInput {
   description?: string | null;
   hashtags?: string[];
   keywords?: string[];
+  text?: string | null;
+}
+
+export function brandNicheInputFrom(
+  brand: { description?: string | null; text?: string | null },
+  preferences?: {
+    categories?: string[];
+    hashtags?: string[];
+    keywords?: string[];
+  } | null,
+): BrandNicheInput {
+  return {
+    categories: preferences?.categories,
+    description: brand.description,
+    hashtags: preferences?.hashtags,
+    keywords: preferences?.keywords,
+    text: brand.text,
+  };
 }
 
 function normalizeTerm(value: string): string {
@@ -66,26 +101,56 @@ function uniqueTerms(values: string[] | undefined): string[] {
   ];
 }
 
+function extractExplicitTerms(input: BrandNicheInput): string[] {
+  return [
+    ...new Set([
+      ...uniqueTerms(input.keywords),
+      ...uniqueTerms(input.hashtags),
+      ...uniqueTerms(input.categories),
+    ]),
+  ];
+}
+
+function extractFallbackTokens(input: BrandNicheInput): string[] {
+  const fromDescription = input.description ? tokenize(input.description) : [];
+  if (fromDescription.length >= 2 || !input.text) {
+    return [...new Set(fromDescription)];
+  }
+  return [...new Set([...fromDescription, ...tokenize(input.text)])];
+}
+
 /**
  * Search queries that describe a brand's niche, strongest signal first:
  * explicit keywords, then hashtags, then categories. A brand that has not set
- * any of those falls back to the leading words of its description so a
- * connected brand still gets niche results instead of a generic viral feed.
+ * any of those falls back to the leading words of its description (and brand
+ * text when the description is sparse) so a connected brand still gets niche
+ * results instead of a generic viral feed.
  */
 export function buildBrandNicheQueries(input: BrandNicheInput): string[] {
-  const explicit = [
-    ...uniqueTerms(input.keywords),
-    ...uniqueTerms(input.hashtags),
-    ...uniqueTerms(input.categories),
-  ];
-  const queries = [...new Set(explicit)];
-  if (queries.length === 0 && input.description) {
-    const words = tokenize(input.description).slice(0, 4);
+  const queries = extractExplicitTerms(input);
+  if (queries.length === 0) {
+    const words = extractFallbackTokens(input).slice(0, 4);
     if (words.length > 0) {
       queries.push(words.join(' '));
     }
   }
   return queries.slice(0, BRAND_NICHE_MAX_QUERIES);
+}
+
+/**
+ * Match terms for filtering trends and videos against a brand's niche.
+ * Explicit keywords, hashtags, and categories stay intact as multi-word phrases;
+ * prose description fallbacks split into individual meaningful tokens so a
+ * tagline does not require every word to co-occur in a single trend topic.
+ */
+export function buildBrandNicheMatchTerms(input: BrandNicheInput): string[] {
+  const explicit = extractExplicitTerms(input);
+  if (explicit.length > 0) {
+    return explicit;
+  }
+  return extractFallbackTokens(input)
+    .filter((token) => token.length >= 3 || token === 'ai')
+    .slice(0, BRAND_NICHE_MAX_FALLBACK_MATCH_TERMS);
 }
 
 function videoSearchText(video: TrendingVideoDocument): string {

@@ -948,6 +948,50 @@ describe('TrendsService', () => {
         true,
       );
     });
+
+    it('matches a short tagline brand without preferences against single-term topic hits', async () => {
+      vi.spyOn(service, 'getConnectedPlatforms').mockResolvedValue(['twitter']);
+      vi.spyOn(service, 'getTrends').mockResolvedValue([
+        new TrendEntity({
+          ...mockTrend,
+          platform: 'tiktok',
+          topic: 'AI content creation workflows',
+        } as never),
+        new TrendEntity({
+          ...mockTrend,
+          platform: 'twitter',
+          topic: 'Champions League score',
+        } as never),
+      ]);
+      const brandsService = (
+        service as unknown as {
+          brandsService: { findOne: ReturnType<typeof vi.fn> };
+        }
+      ).brandsService;
+      vi.spyOn(brandsService, 'findOne').mockResolvedValue({
+        description: 'Publish content. Now.',
+        id: mockBrandId,
+        organizationId: mockOrganizationId,
+        text: '',
+      } as never);
+      const trendPreferencesService = (
+        service as unknown as {
+          trendPreferencesService: TrendPreferencesService;
+        }
+      ).trendPreferencesService;
+      vi.spyOn(trendPreferencesService, 'getPreferences').mockResolvedValue(
+        null,
+      );
+
+      const result = await service.getTrendsWithAccessControl(
+        mockOrganizationId,
+        mockBrandId,
+      );
+
+      expect(result.trends.map((trend) => trend.topic)).toEqual([
+        'AI content creation workflows',
+      ]);
+    });
   });
 
   describe('calculateViralityScore', () => {
@@ -1150,6 +1194,39 @@ describe('TrendsService', () => {
             organizationId: null,
           }),
         }),
+      );
+    });
+
+    it('merges active scoped trends with active global trends from other platforms', async () => {
+      const scopedTwitter = makePrismaTrendDoc({
+        brandId: mockBrandId,
+        id: 'scoped-x',
+        organizationId: mockOrganizationId,
+        platform: 'twitter',
+        topic: 'AI Agents',
+      });
+      const globalDuplicateTwitter = makePrismaTrendDoc({
+        brandId: null,
+        id: 'global-x-dup',
+        organizationId: null,
+        platform: 'twitter',
+        topic: '#ai agents',
+      });
+      const globalTikTok = makePrismaTrendDoc({
+        brandId: null,
+        id: 'global-tt',
+        organizationId: null,
+        platform: 'tiktok',
+        topic: 'Content workflows',
+      });
+      prisma.trend.findMany
+        .mockResolvedValueOnce([scopedTwitter])
+        .mockResolvedValueOnce([globalDuplicateTwitter, globalTikTok]);
+
+      const result = await service.getTrends(mockOrganizationId, mockBrandId);
+
+      expect(result.map((trend) => `${trend.platform}:${trend.topic}`)).toEqual(
+        ['twitter:AI Agents', 'tiktok:Content workflows'],
       );
     });
 
