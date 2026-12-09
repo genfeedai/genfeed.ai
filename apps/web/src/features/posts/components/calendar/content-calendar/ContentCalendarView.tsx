@@ -295,7 +295,10 @@ export default function ContentCalendarView<T extends CalendarItem>({
         if (item.scheduledDate) {
           const color = getEventColor(item);
           const isDraggable = Boolean(
-            isDragEnabled && !item.isDisabled && isItemDraggable?.(item),
+            isDragEnabled &&
+              !item.isDisabled &&
+              !item.isLocked &&
+              isItemDraggable?.(item),
           );
           const statusClass = item.status
             ? `gen-calendar-event-host--${item.status}`

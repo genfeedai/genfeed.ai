@@ -34,7 +34,7 @@ const RELEASE_STATUS_LABELS: Record<ReleaseStatus, string> = {
 };
 
 const RELEASE_STATUS_TONES: Record<ReleaseStatus, CalendarEventBadgeTone> = {
-  [ReleaseStatus.CANCELLED]: 'muted',
+  [ReleaseStatus.CANCELLED]: 'cancelled',
   [ReleaseStatus.DRAFT]: 'muted',
   [ReleaseStatus.FAILED]: 'danger',
   [ReleaseStatus.PARTIALLY_PUBLISHED]: 'warning',
@@ -46,7 +46,7 @@ const RELEASE_STATUS_TONES: Record<ReleaseStatus, CalendarEventBadgeTone> = {
 
 const TARGET_STATE_TONES: Record<TargetExecutionState, CalendarEventBadgeTone> =
   {
-    [TargetExecutionState.CANCELLED]: 'muted',
+    [TargetExecutionState.CANCELLED]: 'cancelled',
     [TargetExecutionState.DRAFT]: 'muted',
     [TargetExecutionState.FAILED]: 'danger',
     [TargetExecutionState.PAUSED]: 'warning',
@@ -67,8 +67,9 @@ const VALIDATION_TONES: Record<TargetValidationState, CalendarEventBadgeTone> =
 /** Tone → `Badge` variant. The badge primitive has no `danger`/`muted` variant. */
 const BADGE_VARIANTS: Record<
   CalendarEventBadgeTone,
-  'destructive' | 'info' | 'secondary' | 'success' | 'warning'
+  'destructive' | 'info' | 'orange' | 'secondary' | 'success' | 'warning'
 > = {
+  cancelled: 'orange',
   danger: 'destructive',
   info: 'info',
   muted: 'secondary',
@@ -104,7 +105,7 @@ const LIVE_RELEASE_STATUSES = new Set<ReleaseStatus>([
 
 export function badgeVariantForTone(
   tone: CalendarEventBadgeTone,
-): 'destructive' | 'info' | 'secondary' | 'success' | 'warning' {
+): 'destructive' | 'info' | 'orange' | 'secondary' | 'success' | 'warning' {
   return BADGE_VARIANTS[tone];
 }
 
@@ -224,9 +225,9 @@ export function isPastScheduleInstant(
 }
 
 /**
- * A fully published release. The calendar shows it disabled: no drag, no
- * reschedule and no edit. The API refuses the same schedule changes; the post
- * can only be published again as a new post.
+ * A fully published release. The calendar still previews and opens it, but it
+ * cannot be dragged to another time. The API refuses the same schedule changes;
+ * the post can only be published again as a new post.
  */
 export function isReleasePublishedLocked(release: IReleaseGroup): boolean {
   return release.status === ReleaseStatus.PUBLISHED;

@@ -1,6 +1,5 @@
 'use client';
 
-import { ComponentSize } from '@genfeedai/contracts';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import SearchField from '@ui/content/search-field/SearchField';
@@ -12,13 +11,11 @@ import type { ReactNode } from 'react';
 import type {
   PublishingContentLibraryItem,
   PublishingContentSort,
-  PublishingContentTypeFilter,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import {
   DEFAULT_PUBLISHING_CONTENT_SORT,
   formatPublishingContentStatus,
   PUBLISHING_CONTENT_SORTS,
-  PUBLISHING_CONTENT_TYPES,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import {
   POSTS_SOURCE_EXTENSION,
@@ -47,13 +44,11 @@ export interface PublishingContentLibraryToolbarProps {
   sourceValue?: PostsSourceFilter;
   statusOptions: FilterOption[];
   statusValue: string[];
-  typeValue: PublishingContentTypeFilter;
   onChannelChange: (value: string) => void;
   onClear: () => void;
   onSortChange: (value: PublishingContentSort) => void;
   onSourceChange: (value: PostsSourceFilter | undefined) => void;
   onStatusChange: (value: string[]) => void;
-  onTypeChange: (value: PublishingContentTypeFilter) => void;
 }
 
 export interface PublishingContentLibrarySearchProps {
@@ -109,24 +104,15 @@ export default function PublishingContentLibraryToolbar({
   sourceValue,
   statusOptions,
   statusValue,
-  typeValue,
   onChannelChange,
   onClear,
   onSortChange,
   onSourceChange,
   onStatusChange,
-  onTypeChange,
 }: PublishingContentLibraryToolbarProps) {
   const translate = useTranslations('pages.posts.list.toolbar');
   const translateMenu = useTranslations('ui.filtersButton');
   const allLabel = translateMenu('all');
-
-  const typeLabels: Record<(typeof PUBLISHING_CONTENT_TYPES)[number], string> =
-    {
-      article: translate('typeArticle'),
-      newsletter: translate('typeNewsletter'),
-      post: translate('typePost'),
-    };
 
   const sortLabels: Record<PublishingContentSort, string> = {
     newest: translate('sortNewest'),
@@ -136,22 +122,6 @@ export default function PublishingContentLibraryToolbar({
   };
 
   const facets: FilterMenuFacet[] = [
-    {
-      defaultValue: FACET_ALL,
-      key: 'type',
-      label: translate('typeAria'),
-      onChange: (value) => onTypeChange(value as PublishingContentTypeFilter),
-      options: [
-        { count: items.length, label: allLabel, value: FACET_ALL },
-        ...PUBLISHING_CONTENT_TYPES.map((type) => ({
-          count: items.filter((item) => item.type === type).length,
-          label: typeLabels[type],
-          value: type,
-        })),
-      ],
-      selection: 'single',
-      value: typeValue,
-    },
     {
       defaultValue: FACET_ALL,
       key: 'channel',

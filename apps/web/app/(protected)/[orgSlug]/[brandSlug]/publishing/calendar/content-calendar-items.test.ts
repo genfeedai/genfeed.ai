@@ -194,7 +194,7 @@ describe('calendar item projection', () => {
     ]);
   });
 
-  it('disables a published post and nothing else, so only it is locked on the grid', () => {
+  it('locks a published post and nothing else, so only it cannot be dragged on the grid', () => {
     const published = {
       ...release,
       id: 'release-published',
@@ -205,18 +205,19 @@ describe('calendar item projection', () => {
       id: 'release-partial',
       status: ReleaseStatus.PARTIALLY_PUBLISHED,
     };
-    const disabledById = Object.fromEntries(
+    const items = Object.fromEntries(
       buildContentCalendarItems(
         options({ releases: [release, published, partial] }),
       )
         .filter((item) => item.itemType === 'release')
-        .map((item) => [item.id, item.isDisabled]),
+        .map((item) => [item.id, [item.isDisabled, item.isLocked]]),
     );
 
-    expect(disabledById).toEqual({
-      'release-1': false,
-      'release-partial': false,
-      'release-published': true,
+    // Locked is not disabled: a published post still previews and opens.
+    expect(items).toEqual({
+      'release-1': [undefined, false],
+      'release-partial': [undefined, false],
+      'release-published': [undefined, true],
     });
   });
 });

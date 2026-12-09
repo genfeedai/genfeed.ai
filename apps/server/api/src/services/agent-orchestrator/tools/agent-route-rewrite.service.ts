@@ -61,7 +61,7 @@ const LEGACY_INTERNAL_PATH_REWRITES: Readonly<Record<string, string>> = {
     publicationState: 'not-posted',
   }),
   '/content/posts': APP_ROUTES.PUBLISHING.POSTS,
-  '/content/articles': `${APP_ROUTES.PUBLISHING.POSTS}?type=article`,
+  '/content/articles': `${APP_ROUTES.PUBLISHING.POSTS}?platform=web`,
   '/overview': APP_ROUTES.WORKSPACE.OVERVIEW,
   '/review': APP_ROUTES.PUBLISHING.APPROVALS,
 };

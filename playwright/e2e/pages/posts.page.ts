@@ -26,16 +26,11 @@ export class PostsPage {
 
   // Content library filters. The lifecycle "tabs" (Not posted / Published /
   // Engage) were replaced by deep-linkable query-param filters plus this
-  // toolbar (content type, channel, status) -- there is no in-page tab UI to
+  // toolbar (channel, status, sort) -- there is no in-page tab UI to
   // click any more. See #5381.
-  readonly contentTypeFilterTrigger: Locator;
   readonly channelFilterTrigger: Locator;
   readonly statusFilterTrigger: Locator;
   readonly sortFilterTrigger: Locator;
-
-  // View toggles
-  readonly gridViewButton: Locator;
-  readonly tableViewButton: Locator;
 
   readonly statsCards: Locator;
 
@@ -93,25 +88,14 @@ export class PostsPage {
       'h1:has-text("Posts"), [data-testid="page-title"]',
     );
 
-    // Content library filters: type, channel, source and status are facets of
+    // Content library filters: channel, source, status and sort are facets of
     // the one shared Filters menu (see `selectFilter`).
-    this.contentTypeFilterTrigger = page.getByRole('menuitem', {
-      name: /^Type/,
-    });
     this.channelFilterTrigger = page.getByRole('menuitem', {
       name: /^Channel/,
     });
     this.statusFilterTrigger = page.getByRole('menuitem', { name: /^Status/ });
     // The list has no column header to sort by, so order is a Filters facet.
     this.sortFilterTrigger = page.getByRole('menuitem', { name: /^Sort/ });
-
-    // View toggles
-    this.gridViewButton = page.locator(
-      'button[aria-label="Card View"],' + ' button:has-text("Card View")',
-    );
-    this.tableViewButton = page.locator(
-      'button[aria-label="Table View"],' + ' button:has-text("Table View")',
-    );
 
     this.statsCards = page.locator(
       '[data-testid="stats-cards"],' +
@@ -307,16 +291,6 @@ export class PostsPage {
 
   async switchToEngage(): Promise<void> {
     await this.gotoEngage();
-  }
-
-  // ── View toggles ───────────────────────────────────────
-
-  async switchToGridView(): Promise<void> {
-    await this.gridViewButton.first().click();
-  }
-
-  async switchToTableView(): Promise<void> {
-    await this.tableViewButton.first().click();
   }
 
   // ── Post list helpers ──────────────────────────────────

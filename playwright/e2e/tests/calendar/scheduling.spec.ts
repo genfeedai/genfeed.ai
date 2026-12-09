@@ -376,7 +376,7 @@ test.describe('Calendar — Scheduling', () => {
     ).toBeInViewport();
   });
 
-  test('locks a published post: disabled, not draggable, and it opens no editor', async ({
+  test('locks a published post: not draggable, but still hoverable and openable', async ({
     authenticatedPage,
   }) => {
     const calendarPage = new CalendarPage(authenticatedPage);
@@ -409,18 +409,17 @@ test.describe('Calendar — Scheduling', () => {
     const queuedHost = authenticatedPage.locator('.gen-calendar-event-host', {
       hasText: 'Queued Reel',
     });
-    await expect(publishedHost).toHaveClass(/event-disabled/);
+    // A published post stays fully visible and interactive (hover preview,
+    // click, open arrow); the only thing taken away is dragging.
+    await expect(publishedHost).not.toHaveClass(/event-disabled/);
     await expect(publishedHost).not.toHaveClass(/gen-calendar-event-draggable/);
     await expect(queuedHost).not.toHaveClass(/event-disabled/);
     await expect(queuedHost).toHaveClass(/gen-calendar-event-draggable/);
 
-    // No sidebar, no editor, no open arrow: the published post is history.
-    await publishedHost.click();
-    await expect(calendarPage.postModal).toBeHidden();
     await publishedHost.hover();
     await expect(
       publishedHost.getByRole('button', { name: 'Open post' }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
   });
 
   test('shows a published post with a solid green status at the end of the card', async ({

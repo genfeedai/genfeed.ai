@@ -332,7 +332,7 @@ export class AgentAnalyticsToolHandler {
                   label: 'Open analytics',
                 },
                 {
-                  href: `${APP_ROUTES.PUBLISHING.POSTS}?type=article`,
+                  href: `${APP_ROUTES.PUBLISHING.POSTS}?platform=web`,
                   label: 'Open articles',
                 },
               ],

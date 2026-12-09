@@ -75,7 +75,7 @@ export function getBadgeStatus(status: string): BadgeStatus {
     case 'warning':
       return fromCanonical('pending', 'Pending', 'warning');
     case 'canceled':
-      return fromCanonical('cancelled', 'Cancelled', 'secondary');
+      return fromCanonical('cancelled', 'Cancelled', 'orange');
     case 'draft':
     case 'private':
     case 'unlisted':
