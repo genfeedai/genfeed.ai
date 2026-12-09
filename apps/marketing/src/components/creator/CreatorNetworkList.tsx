@@ -40,10 +40,10 @@ export default function CreatorNetworkList({
       <PopoverTrigger asChild>
         <Button
           ariaLabel={`All ${networks.length} posts of @${handle}`}
-          className="-ml-1.5 inline-flex size-8 items-center justify-center rounded-full border border-border bg-card p-0 text-xs font-semibold text-foreground tabular-nums transition-colors hover:bg-muted"
+          className="-ml-1.5"
           label={triggerLabel}
           size={ButtonSize.ICON}
-          variant={ButtonVariant.UNSTYLED}
+          variant={ButtonVariant.SECONDARY}
         />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-1 p-2">

@@ -44,7 +44,6 @@ export default function CreatorNetworkStack({
             surface === 'media' ? 'rgb(0 0 0 / 0.55)' : 'hsl(var(--card))',
         } as React.CSSProperties
       }
-      title={names}
     >
       <span className="sr-only">{`@${handle} on ${names}`}</span>
       <span aria-hidden="true" className="flex items-center">
