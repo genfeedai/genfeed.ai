@@ -173,14 +173,20 @@ export function resendEventLink(input: {
   return request<void>('orders/resend', jsonInit('POST', input));
 }
 
-/** The Genfeed sign-in link for this order, or null while the route is not live (404). */
-export async function claimEventOrder(token: string): Promise<string | null> {
+/**
+ * Asks for a one-time Genfeed sign-in link to be emailed to the paid address.
+ * The link is never returned: the answer is only the masked address it went
+ * to. Null while the route is not live (404).
+ */
+export async function claimEventOrder(
+  token: string,
+): Promise<{ emailMasked: string } | null> {
   try {
-    const result = await request<{ signInUrl: string }>(
+    const result = await request<{ emailMasked?: string }>(
       `orders/${encodeURIComponent(token)}/claim`,
       { method: 'POST' },
     );
-    return result.signInUrl || null;
+    return { emailMasked: result.emailMasked ?? '' };
   } catch (error) {
     if (error instanceof EventApiError && error.status === 404) {
       return null;
