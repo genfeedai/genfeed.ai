@@ -4,6 +4,7 @@ import {
 } from '@api/services/generation-brief/compile-image-generation-brief.util';
 import { buildVideoGenerationBriefIntentParts } from '@api/services/generation-brief/compile-video-generation-brief.util';
 import { GenerationBriefCompileError } from '@api/services/generation-brief/generation-brief-compile.error';
+import { getProviderVideoInputLimits } from '@api/services/generation-brief/provider-video-input-limits';
 import type { RemainingVideoGenerationBriefFamily } from '@api/services/generation-brief/remaining-video-generation-brief-families';
 import { buildEndFrameUnsupportedMessage } from '@api/services/generation-brief/video-end-frame-support';
 import { normalizeProviderVideoDuration } from '@api/services/prompt-builder/builders/replicate/provider-video-duration.util';
@@ -61,6 +62,17 @@ function resolveDuration(
 ): number {
   const { defaultSeconds, maxSeconds, minSeconds } = profile.duration;
   const requested = brief.output.durationSeconds ?? defaultSeconds;
+  // A provider that publishes its clip range gets the request rejected when it
+  // falls outside; every other model keeps the clamp.
+  if (
+    getProviderVideoInputLimits(profile.modelKey) &&
+    (requested < minSeconds || requested > maxSeconds)
+  ) {
+    throw new GenerationBriefCompileError(
+      `${profile.modelKey} makes clips of ${minSeconds} to ${maxSeconds} seconds; ${requested} s was requested. Pick a length in that range.`,
+      'invalid_brief',
+    );
+  }
   const clamped = Math.round(
     Math.min(Math.max(requested, minSeconds), maxSeconds),
   );
@@ -256,9 +268,15 @@ export function compileRemainingVideoGenerationBrief(
     modelKey === MODEL_KEYS.HEYGEN_VIDEO ||
     modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO ||
     modelKey === MODEL_KEYS.HIGGSFIELD_GENJUTSU;
-  const imageReferenceCount = countsFirstFrame
-    ? Number(firstFrameAssetId !== undefined) + extraReferenceAssetIds.length
-    : extraReferenceAssetIds.length;
+  // Kling 4.0 caps start, end and reference images together.
+  const countsAllFrames = KLING_V4_MODEL_KEYS.has(modelKey);
+  const imageReferenceCount = countsAllFrames
+    ? Number(firstFrameAssetId !== undefined) +
+      Number(lastFrameAssetId !== undefined) +
+      extraReferenceAssetIds.length
+    : countsFirstFrame
+      ? Number(firstFrameAssetId !== undefined) + extraReferenceAssetIds.length
+      : extraReferenceAssetIds.length;
   const maxImageReferences =
     modelKey === MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_OMNI_VIDEO &&
     videoReferenceAssetIds.length > 0
@@ -266,7 +284,7 @@ export function compileRemainingVideoGenerationBrief(
       : profile.references.max;
   if (imageReferenceCount > maxImageReferences) {
     throw new GenerationBriefCompileError(
-      `${spec.modelLabel} accepts at most ${maxImageReferences} image references.`,
+      `${spec.modelLabel} accepts at most ${maxImageReferences} image references${countsAllFrames ? ' including the start and end frames' : ''}.`,
       'invalid_brief',
     );
   }

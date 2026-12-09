@@ -2,6 +2,10 @@ import type { IngredientsService } from '@api/collections/ingredients/services/i
 import { assertMinimaxH3ReferenceDurations } from '@api/collections/videos/services/minimax-h3-reference.util';
 import { assertReplicateVideoReference } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import {
+  describeReferenceVideoViolation,
+  type ProviderVideoInputLimits,
+} from '@api/services/generation-brief/provider-video-input-limits';
 import { presignNamedProviderVideoSource } from '@api/services/media-urls/provider-video-source.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
@@ -50,6 +54,8 @@ async function resolveStoredAudioReference(
 }
 
 export interface StoredVideoReferenceOptions {
+  /** The provider's published limits; a reference outside them is rejected with the fix. */
+  limits?: ProviderVideoInputLimits;
   /** Longest reference the provider accepts; defaults to 10 seconds. */
   maxSeconds?: number;
   /** The provider reads the container from the URL path, so it needs an `.mp4` name. */
@@ -77,7 +83,7 @@ export async function resolveStoredVideoReference(
       isDeleted: false,
       organizationId,
     },
-    [{ path: 'metadata', select: ['duration'] }],
+    [{ path: 'metadata', select: ['duration', 'width', 'height'] }],
   );
   if (!ingredient?.id) {
     throw new HttpException(
@@ -94,8 +100,21 @@ export async function resolveStoredVideoReference(
     Boolean(ingredient.s3Key),
     config.isAuthorizedMediaDeliveryEnabled,
     role,
-    options.maxSeconds,
+    options.limits?.referenceVideoSeconds.max ?? options.maxSeconds,
   );
+  const violation = options.limits
+    ? describeReferenceVideoViolation(options.limits, {
+        height: ingredient.metadata?.height,
+        seconds: duration,
+        width: ingredient.metadata?.width,
+      })
+    : undefined;
+  if (violation) {
+    throw new HttpException(
+      { detail: violation, title: 'Invalid video reference' },
+      HttpStatus.BAD_REQUEST,
+    );
+  }
   if (options.namedSource) {
     return {
       duration,
