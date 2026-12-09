@@ -13,6 +13,7 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
 
 import { WorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/workflow-executions.controller';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import { WorkflowExecutionAuthorizationService } from '@api/collections/workflows/services/workflow-execution-authorization.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -57,6 +58,7 @@ describe('WorkflowExecutionsController', () => {
   const mockWorkflowExecutorService = {
     executeManualWorkflow: vi.fn(),
   };
+  const mockBatchResults = { read: vi.fn() };
   const mockWorkflowExecutionAuthorizationService = {
     authorize: vi.fn().mockResolvedValue(undefined),
   };
@@ -76,11 +78,14 @@ describe('WorkflowExecutionsController', () => {
         {
           provide: ModuleRef,
           useValue: {
-            get: vi.fn((token: unknown) =>
-              token === WorkflowExecutorService
-                ? mockWorkflowExecutorService
-                : undefined,
-            ),
+            get: vi.fn((token: unknown) => {
+              if (token === WorkflowExecutorService) {
+                return mockWorkflowExecutorService;
+              }
+              return token === BatchWorkflowResultsService
+                ? mockBatchResults
+                : undefined;
+            }),
           },
         },
       ],
@@ -285,6 +290,47 @@ describe('WorkflowExecutionsController', () => {
         buildReadableExecutionWhere(organizationId, 'user-123', 'exec-1'),
       );
       expect(result).toEqual({ ...mockExecution, accounting: null });
+    });
+  });
+
+  describe('getBatchResults', () => {
+    it('returns the per-item results of an execution the caller can read', async () => {
+      const batch = { batchId: 'exec-1', itemCount: 2, items: [] };
+      mockService.findOne.mockResolvedValue({ id: 'exec-1' });
+      mockBatchResults.read.mockResolvedValue(batch);
+
+      const result = await controller.getBatchResults(
+        mockRequest,
+        mockUser,
+        'exec-1',
+      );
+
+      expect(mockService.findOne).toHaveBeenCalledWith(
+        buildReadableExecutionWhere(organizationId, 'user-123', 'exec-1'),
+      );
+      expect(mockBatchResults.read).toHaveBeenCalledWith(
+        organizationId,
+        'exec-1',
+      );
+      expect(result).toEqual({ data: batch });
+    });
+
+    it('answers 404 without reading when the execution is not readable', async () => {
+      mockService.findOne.mockResolvedValue(null);
+
+      await expect(
+        controller.getBatchResults(mockRequest, mockUser, 'exec-9'),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(mockBatchResults.read).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when the execution is not a run over a list', async () => {
+      mockService.findOne.mockResolvedValue({ id: 'exec-2' });
+      mockBatchResults.read.mockResolvedValue(null);
+
+      await expect(
+        controller.getBatchResults(mockRequest, mockUser, 'exec-2'),
+      ).rejects.toMatchObject({ status: 404 });
     });
   });
 

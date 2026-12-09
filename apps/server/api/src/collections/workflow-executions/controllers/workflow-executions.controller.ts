@@ -12,6 +12,7 @@ import {
 } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { AGENT_CONVERSATION_WORKFLOW_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
+import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import { WorkflowExecutionAuthorizationService } from '@api/collections/workflows/services/workflow-execution-authorization.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
@@ -98,6 +99,16 @@ export class WorkflowExecutionsController {
     });
     if (!service) {
       throw new Error('WorkflowExecutorService is not available');
+    }
+    return service;
+  }
+
+  private get batchWorkflowResultsService(): BatchWorkflowResultsService {
+    const service = this.moduleRef.get(BatchWorkflowResultsService, {
+      strict: false,
+    });
+    if (!service) {
+      throw new Error('BatchWorkflowResultsService is not available');
     }
     return service;
   }
@@ -346,6 +357,46 @@ export class WorkflowExecutionsController {
       workflowId,
       resolveTenantReadScope(user).organizationId,
     );
+  }
+
+  @TenantReadPolicy('selected')
+  @Get(':id/batch-results')
+  @ApiOperation({
+    summary:
+      'Get each item of a run over a list, in the order the list was given',
+  })
+  @ApiParam({ description: 'Batch execution ID', name: 'id' })
+  @ApiResponse({
+    description: 'Per-item status and output assets',
+    status: 200,
+  })
+  @ApiResponse({
+    description: 'Execution is not a run over a list',
+    status: 404,
+  })
+  async getBatchResults(
+    @Req() req: Request,
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+  ) {
+    const organizationId = resolveTenantReadScope(user).organizationId;
+    // Same visibility rule as reading the execution itself.
+    const execution = await this.workflowExecutionsService.findOne(
+      getIsSuperAdmin(user, req)
+        ? { organizationId, isDeleted: false, id }
+        : buildReadableExecutionWhere(
+            organizationId,
+            user.userId ?? user.id,
+            id,
+          ),
+    );
+    const batch = execution
+      ? await this.batchWorkflowResultsService.read(organizationId, id)
+      : null;
+    if (!batch) {
+      throw new NotFoundException('Batch execution');
+    }
+    return { data: batch };
   }
 
   @TenantReadPolicy('selected')

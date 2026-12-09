@@ -379,9 +379,18 @@ export class WorkflowClient {
         const response = await http.get(
           `/workflow-executions/${encodeURIComponent(runId)}`,
         );
-        return mapWorkflowRunResource(
-          this.base.unwrapData<JsonApiResource>(response),
+        const resource = this.base.unwrapData<JsonApiResource>(response);
+        const run = mapWorkflowRunResource(resource);
+        const inputValues = readObjectLikeOrEmpty(
+          readObjectLikeOrEmpty(resource?.attributes).inputValues,
         );
+        // A run over a list also reports each item, so a client can tell how
+        // many are done while it runs.
+        if (typeof inputValues.itemInputKey !== 'string') return run;
+        const batch = await http.get(
+          `/workflow-executions/${encodeURIComponent(runId)}/batch-results`,
+        );
+        return { ...run, batch: batch.data?.data };
       },
       this.base.failWithDetail('Failed to get workflow run'),
     );

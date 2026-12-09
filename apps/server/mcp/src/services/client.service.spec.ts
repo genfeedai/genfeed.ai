@@ -985,6 +985,46 @@ describe('ClientService (MCP)', () => {
         status: 'running',
       });
     });
+
+    it('adds the per-item results when the run is a run over a list', async () => {
+      const batch = {
+        batchId: 'run-2',
+        doneCount: 1,
+        failedCount: 0,
+        itemCount: 3,
+        items: [
+          { index: 0, outputAssetId: 'video-a', status: 'completed' },
+          { index: 1, status: 'running' },
+          { index: 2, status: 'pending' },
+        ],
+        status: 'RUNNING',
+      };
+      (mockAxiosInstance.get as Mock).mockImplementation(async (url: string) =>
+        url.endsWith('/batch-results')
+          ? { data: { data: batch } }
+          : {
+              data: {
+                data: {
+                  attributes: {
+                    inputValues: {
+                      itemInputKey: 'sourceImage',
+                      items: ['a', 'b', 'c'],
+                    },
+                    status: 'RUNNING',
+                  },
+                  id: 'run-2',
+                },
+              },
+            },
+      );
+
+      const result = await service.getWorkflowRun('run-2');
+
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+        '/workflow-executions/run-2/batch-results',
+      );
+      expect(result.batch).toEqual(batch);
+    });
   });
 
   describe('listWorkflowTemplates', () => {

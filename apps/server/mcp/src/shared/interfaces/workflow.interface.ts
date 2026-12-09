@@ -68,7 +68,29 @@ export interface WorkflowRunListParams {
   offset?: number;
 }
 
+/** One item of a run over a list. */
+export interface WorkflowBatchItem {
+  error?: string;
+  executionId?: string;
+  index: number;
+  outputAssetId?: string;
+  outputCategory?: string;
+  status: 'completed' | 'failed' | 'pending' | 'running';
+}
+
+/** Where a run over a list stands, item by item, in the order the list was given. */
+export interface WorkflowBatchResults {
+  batchId: string;
+  doneCount: number;
+  failedCount: number;
+  itemCount: number;
+  items: WorkflowBatchItem[];
+  status: string;
+}
+
 export interface WorkflowRunResponse {
+  /** Set when the run is a run over a list. */
+  batch?: WorkflowBatchResults;
   id: string;
   workflowId?: string;
   status?: string;
