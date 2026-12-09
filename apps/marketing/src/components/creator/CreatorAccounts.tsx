@@ -62,10 +62,13 @@ export default function CreatorAccounts({
         const brandStyle = getPlatformBrand(social.platform);
         const Icon = brandStyle?.icon ?? Globe;
         // A black brand fill would vanish on a dark page, so it follows the page text colour.
-        const isBlack = !brandStyle || brandStyle.solidBgColor === 'bg-black';
+        const isBlack =
+          !brandStyle ||
+          brandStyle.solidBgColor ===
+            'bg-black'; /* design-system-allow-content-color -- compares a network's brand fill */
         const fill = isBlack
           ? 'bg-foreground text-background'
-          : `${brandStyle.solidBgColor} ${brandStyle.solidTextColor ?? 'text-white'}`;
+          : `${brandStyle.solidBgColor} ${brandStyle.solidTextColor ?? 'text-white'}`; /* design-system-allow-content-color -- text on a network's brand fill */
 
         return (
           <li

@@ -24,7 +24,7 @@ const CROSS_POST_TEXT_PREFIX_LENGTH = 80;
 /** How far apart two channels may have gone live and still be one post. */
 const CROSS_POST_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 
-export interface CrossPostCandidate {
+interface CrossPostCandidate {
   createdAt?: Date | string | null;
   description?: string | null;
   id: string;
@@ -33,7 +33,7 @@ export interface CrossPostCandidate {
   url?: string | null;
 }
 
-export interface PublicCrossPost {
+interface PublicCrossPost {
   platform: string;
   url: string;
 }

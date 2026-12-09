@@ -11,7 +11,7 @@ import { PrismaWhereQuery } from '@libs/interfaces/query.interface';
 import { traced } from '@libs/tracing/traced';
 
 /** The newest public posts of a brand that are set into groups. */
-export const PUBLIC_POST_GROUP_WINDOW = 1200;
+const PUBLIC_POST_GROUP_WINDOW = 1200;
 
 /**
  * Characters of a caption the grouping reads. It keeps 80 characters of text

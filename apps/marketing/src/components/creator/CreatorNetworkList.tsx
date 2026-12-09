@@ -1,4 +1,9 @@
-import { formatPlatformLabel } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  formatPlatformLabel,
+} from '@genfeedai/contracts';
+import { Button } from '@ui/primitives/button';
 import {
   Popover,
   PopoverContent,
@@ -33,13 +38,13 @@ export default function CreatorNetworkList({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
-          aria-label={`All ${networks.length} posts of @${handle}`}
-          className="-ml-1.5 inline-flex size-8 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold text-foreground tabular-nums transition-colors hover:bg-muted"
-          type="button"
-        >
-          {triggerLabel}
-        </button>
+        <Button
+          ariaLabel={`All ${networks.length} posts of @${handle}`}
+          className="-ml-1.5 inline-flex size-8 items-center justify-center rounded-full border border-border bg-card p-0 text-xs font-semibold text-foreground tabular-nums transition-colors hover:bg-muted"
+          label={triggerLabel}
+          size={ButtonSize.ICON}
+          variant={ButtonVariant.UNSTYLED}
+        />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-1 p-2">
         <p className="px-2 pb-1 pt-0.5 text-xs font-medium text-foreground/60">
