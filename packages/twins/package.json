@@ -23,6 +23,6 @@
   },
   "devDependencies": {
     "https-proxy-agent": "9.1.0",
-    "stripe": "23.2.0"
+    "stripe": "23.3.0"
   }
 }

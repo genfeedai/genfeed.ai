@@ -11,7 +11,7 @@
     "socket.io-client": "4.8.4",
     "sonner": "2.0.8",
     "zod": "4.6.7",
-    "@sentry/browser": "11.24.0"
+    "@sentry/browser": "11.25.0"
   },
   "description": "Shared client-facing services and orchestration helpers for Genfeed applications",
   "devDependencies": {

@@ -1,6 +1,6 @@
 {
   "devDependencies": {
-    "@sentry/nextjs": "11.24.0",
+    "@sentry/nextjs": "11.25.0",
     "@types/node": "26.6.6",
     "next": "*",
     "tailwindcss": "*",

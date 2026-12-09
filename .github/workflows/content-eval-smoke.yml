@@ -98,7 +98,7 @@ jobs:
       - name: Stub run of every generation cell
         run: >-
           bun scripts/content-eval/smoke/run-smoke.ts
-          --max-credits=300
+          --max-credits=600
           --dispatcher=stub
           --out-dir=reports/content-eval-smoke-stub
 
