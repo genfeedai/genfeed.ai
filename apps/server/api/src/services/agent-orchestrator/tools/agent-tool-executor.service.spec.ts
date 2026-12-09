@@ -1190,6 +1190,10 @@ describe('AgentToolExecutorService', () => {
         {} as never,
         {} as never,
       ),
+      {
+        refusal: vi.fn().mockResolvedValue(null),
+        record: vi.fn().mockResolvedValue(undefined),
+      } as never,
     );
     const qualityHandler = new AgentQualityToolHandler(
       loggerService,
@@ -6655,6 +6659,10 @@ describe('AgentToolExecutorService', () => {
           credentialsService as never,
         ),
         {} as never,
+        {
+          refusal: vi.fn().mockResolvedValue(null),
+          record: vi.fn().mockResolvedValue(undefined),
+        } as never,
       ),
       new AgentToolCatalogHandler(),
       new AgentBrandContentToolHandler(

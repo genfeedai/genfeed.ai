@@ -342,3 +342,36 @@ describe('readOnBrand and summarizeBrandRules', () => {
     ).toEqual({ brandMode: 'raw', rulesApplied: [] });
   });
 });
+
+describe('AgentBriefToolHandler.proposeBrief plan hint', () => {
+  const scene = (title: string) => ({ durationSeconds: 4, title });
+
+  it('tells the agent to plan a video with more than one scene', async () => {
+    const { handler } = build();
+    const result = await handler.proposeBrief(
+      { hook: 'Hook', scenes: [scene('Open'), scene('Show')] },
+      ctx,
+    );
+
+    expect(result.data?.note).toContain('generate_media(action=plan_video)');
+  });
+
+  it('keeps the short note for one scene and for an image', async () => {
+    const { handler } = build();
+    const one = await handler.proposeBrief(
+      { hook: 'Hook', scenes: [scene('Open')] },
+      ctx,
+    );
+    const image = await handler.proposeBrief(
+      {
+        format: 'image',
+        hook: 'Hook',
+        scenes: [scene('Open'), scene('Show')],
+      },
+      ctx,
+    );
+
+    expect(one.data?.note).not.toContain('plan_video');
+    expect(image.data?.note).not.toContain('plan_video');
+  });
+});

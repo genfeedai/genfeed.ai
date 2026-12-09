@@ -44,6 +44,7 @@ const STRUCTURED_MEDIA_PARAMETERS = [
 
 const VISUAL_PARAMETERS = [
   'aspectRatio',
+  'briefId',
   ...STRUCTURED_MEDIA_PARAMETERS,
   'model',
   'characterHandles',

@@ -317,7 +317,7 @@ describe('cards the app already builds, shown over MCP', () => {
       versionCount: 3,
     };
 
-    it('shows the brief with its three buttons and no price', () => {
+    it('shows the brief with its buttons and no price', () => {
       const view = buildCardView('propose_brief', {}, [brief]);
 
       expect(view?.title).toBe('Brief');
@@ -337,9 +337,29 @@ describe('cards the app already builds, shown over MCP', () => {
       expect(card?.actions?.map((action) => action.label)).toEqual([
         'Generate versions (3)',
         'Generate one',
+        'Plan the shots',
         'Edit brief',
       ]);
       expect(JSON.stringify(card)).not.toMatch(/credit|price/i);
+    });
+
+    it('offers the shot plan only for a video with more than one scene', () => {
+      const plan = buildCardView('propose_brief', {}, [brief])?.cards[0]
+        ?.actions?.[2];
+      expect(plan?.prompt).toContain('generate_media(action=plan_video)');
+      expect(plan?.prompt).toContain('brief_ab12');
+
+      const oneScene = {
+        ...brief,
+        scenes: [{ durationSeconds: 8, id: 'scene-1', title: 'Open' }],
+      } as AgentUiAction;
+      const image = { ...brief, format: 'image' } as AgentUiAction;
+      for (const card of [oneScene, image]) {
+        const labels = buildCardView('propose_brief', {}, [
+          card,
+        ])?.cards[0]?.actions?.map((action) => action.label);
+        expect(labels).not.toContain('Plan the shots');
+      }
     });
 
     const versions: AgentUiAction = {

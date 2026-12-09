@@ -4,6 +4,7 @@ import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrato
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { AgentVideoPieceGateService } from '@api/services/agent-orchestrator/tools/agent-video-piece-gate.service';
 import { idempotencySourceActionId } from '@api/services/agent-orchestrator/tools/media-generation-idempotency.util';
 import {
   findInapplicableMediaGenerationParameters,
@@ -45,6 +46,7 @@ export class AgentMediaGenerationToolHandler {
     private readonly assetGeneration: AgentMediaAssetGenerationService,
     private readonly turboRun: AgentMediaTurboRunService,
     private readonly transform: AgentMediaTransformService,
+    private readonly videoPiece: AgentVideoPieceGateService,
   ) {}
 
   async aiAction(
@@ -114,20 +116,29 @@ export class AgentMediaGenerationToolHandler {
       return motionError;
     }
 
+    // A further clip of a multi-clip video needs an approved shot plan, and
+    // is refused here, before any hold (#12700).
+    const pieceRefusal =
+      type === 'video' ? await this.videoPiece.refusal(rest, ctx) : null;
+    if (pieceRefusal) {
+      return pieceRefusal;
+    }
+
     // A retry that repeats the key finds the job the first call created
     // instead of billing a second one. The Agent's own action id wins.
     const sourceActionId =
       ctx.sourceActionId ??
       idempotencySourceActionId(ctx.organizationId, idempotencyKey);
-    return withMediaKind(
-      await this.generateByType(
-        type,
-        rest,
-        prompt,
-        sourceActionId ? { ...ctx, sourceActionId } : ctx,
-      ),
+    const result = await this.generateByType(
       type,
+      rest,
+      prompt,
+      sourceActionId ? { ...ctx, sourceActionId } : ctx,
     );
+    if (type === 'video' && result.success) {
+      await this.videoPiece.record(rest, ctx);
+    }
+    return withMediaKind(result, type);
   }
 
   private generateByType(

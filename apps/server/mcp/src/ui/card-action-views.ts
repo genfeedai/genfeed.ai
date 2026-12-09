@@ -3,9 +3,11 @@ import {
   BRIEF_EDIT_LABEL,
   BRIEF_GENERATE_ONE_LABEL,
   BRIEF_GENERATE_VERSIONS_LABEL,
+  BRIEF_PLAN_VIDEO_LABEL,
   buildBriefEditPrompt,
   buildBriefGenerateOnePrompt,
   buildBriefGenerateVersionsPrompt,
+  buildBriefPlanPrompt,
   buildOnBrandLine,
   buildResultFollowUps,
   buildVersionsMorePrompt,
@@ -350,6 +352,11 @@ function briefCards(action: AgentBriefCardAction): McpCard[] {
   );
   const one = buildBriefGenerateOnePrompt(action.briefId);
   const edit = buildBriefEditPrompt(action.briefId);
+  // More than one scene may be more than one clip: offer the shot plan.
+  const plan =
+    action.format === 'video' && action.scenes.length > 1
+      ? buildBriefPlanPrompt(action.briefId)
+      : '';
   const actions = [
     ...(generate
       ? [
@@ -366,6 +373,15 @@ function briefCards(action: AgentBriefCardAction): McpCard[] {
             kind: 'follow_up' as const,
             label: BRIEF_GENERATE_ONE_LABEL,
             prompt: one,
+          },
+        ]
+      : []),
+    ...(plan
+      ? [
+          {
+            kind: 'follow_up' as const,
+            label: BRIEF_PLAN_VIDEO_LABEL,
+            prompt: plan,
           },
         ]
       : []),

@@ -54,7 +54,7 @@ export const VERSIONS_MORE_LABEL = 'Generate more';
  * then only shows the assets those calls made.
  */
 function versionsInstruction(briefId: string, subject: string, round: number) {
-  return `${subject} Make each one with its own generate_media(action=media) call that uses the brief's hook, scenes, length and format and the brand kit, and vary only the camera and the pacing between versions. Then call generate_media(action=versions) with briefId ${briefId}, round ${round} and the asset ids, and show the versions card.`;
+  return `${subject} Make each one with its own generate_media(action=media) call that passes briefId ${briefId} and uses the brief's hook, scenes, length and format and the brand kit, and vary only the camera and the pacing between versions. Then call generate_media(action=versions) with briefId ${briefId}, round ${round} and the asset ids, and show the versions card.`;
 }
 
 export function buildBriefGenerateVersionsPrompt(
@@ -105,7 +105,15 @@ export function buildVersionsMorePrompt(
  * keeps the copies in this repository in step with it.
  */
 export const BRIEF_AGENT_INSTRUCTION =
-  'Before you generate a video or image, call generate_media(action=brief) with the hook, the scenes with their timing, the length, the format, the reference if there is one, and what the brand kit requires, and show the brief card. Generate nothing until the person presses Generate versions or Generate one on it. Then make each version with its own generate_media(action=media) call, call generate_media(action=versions) with the brief id and the asset ids, and let the person pick one. When they ask for one result, make one.';
+  "Before generating a video or image, call generate_media(action=brief) with the hook, scenes with timing, length, format, reference if any, and the brand kit's requirements, and show the card. Generate nothing until the person presses Generate versions or Generate one. Then make each version with its own generate_media(action=media) call with briefId, call generate_media(action=versions) with the brief id and asset ids, and let the person pick one. For one result, make one. A video of more than one clip is a plan (plan_video, then start_video); a further clip with no approved plan is refused.";
+
+/** What the brief card's plan button sends: plan the shots, render nothing yet. */
+export function buildBriefPlanPrompt(briefId: string): string {
+  if (!isBriefId(briefId)) return '';
+  return `Plan brief ${briefId} as shots with generate_media(action=plan_video), using the scenes exactly as shown. Show me the shot plan and wait for my approval. Do not render any clip until I approve it.`;
+}
+
+export const BRIEF_PLAN_VIDEO_LABEL = 'Plan the shots';
 
 export interface BriefOnBrandInput {
   brandMode?: string;
