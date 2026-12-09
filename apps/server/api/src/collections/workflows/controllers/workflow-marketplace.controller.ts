@@ -82,7 +82,9 @@ export class WorkflowMarketplaceController {
     @CurrentUser() user: User,
   ): Promise<{ data: WorkflowTemplateWithEstimate[] }> {
     return {
-      data: await this.templateSummaryService.list(user.organizationId),
+      data: await this.templateSummaryService.list(
+        resolveTenantReadScope(user).organizationId,
+      ),
     };
   }
 
@@ -95,7 +97,7 @@ export class WorkflowMarketplaceController {
   ): Promise<{ data: WorkflowTemplateWithEstimate }> {
     const summary = await this.templateSummaryService.get(
       templateKey,
-      user.organizationId,
+      resolveTenantReadScope(user).organizationId,
     );
     if (!summary) {
       throw new NotFoundException('Workflow template', templateKey);

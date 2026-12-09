@@ -9,6 +9,7 @@ import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@api/collections/workflows/templ
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { runWithTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { tenantReadQuery } from '@api-test/helpers/tenant-read.fixture';
 import { MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -128,6 +129,19 @@ describe('WorkflowMarketplaceController', () => {
 
       expect(mockTemplateSummaryService.list).toHaveBeenCalledWith('org-1');
       expect(result.data).toEqual([summary]);
+    });
+
+    it('prices for the pinned organization when a super admin overrides it', async () => {
+      mockTemplateSummaryService.list.mockResolvedValue([summary]);
+
+      await runWithTenantReadScope(
+        { isOrganizationOverride: true, organizationId: 'pinned-org' },
+        () => controller.getTemplateSummaries(user),
+      );
+
+      expect(mockTemplateSummaryService.list).toHaveBeenCalledWith(
+        'pinned-org',
+      );
     });
 
     it('returns one summary by catalog key', async () => {
