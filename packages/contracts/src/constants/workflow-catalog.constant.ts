@@ -7,6 +7,8 @@
  */
 
 import { ModelLifecycle } from '../enums/model.enum';
+import { MODEL_OUTPUT_CAPABILITIES } from './model-capabilities.constant';
+import { hasEndFrame } from './model-helpers.constant';
 
 export const WORKFLOW_CATALOG_NODE_TYPES = [
   'genfeedAction',
@@ -210,6 +212,7 @@ export function workflowCatalogProblems(
     return problems;
   }
   const nodeIds = new Set<string>();
+  const nodeModels = new Map<string, string>();
   for (const node of workflow.nodes) {
     if (!isObject(node) || !isText(node.id)) {
       problems.push('every node needs an id');
@@ -236,6 +239,9 @@ export function workflowCatalogProblems(
       problems.push(`node "${node.id}" needs data with a label and a config`);
     } else if (node.type === 'genfeedAction') {
       const actionId = data.config.actionId;
+      const parameters = data.config.parameters;
+      if (isObject(parameters) && isText(parameters.model))
+        nodeModels.set(node.id, parameters.model);
       if (!isText(actionId)) {
         problems.push(
           `node "${node.id}" is an action and needs config.actionId`,
@@ -277,6 +283,17 @@ export function workflowCatalogProblems(
         if (!nodeIds.has(end))
           problems.push(
             `edge "${edge.id}" points at the missing node "${end}"`,
+          );
+      }
+      if (edge.targetHandle === 'lastFrame') {
+        const model = nodeModels.get(edge.target);
+        if (
+          model !== undefined &&
+          MODEL_OUTPUT_CAPABILITIES[model] !== undefined &&
+          !hasEndFrame(model)
+        )
+          problems.push(
+            `edge "${edge.id}" sends an end frame to "${edge.target}", but ${model} has no end-frame input`,
           );
       }
     }
