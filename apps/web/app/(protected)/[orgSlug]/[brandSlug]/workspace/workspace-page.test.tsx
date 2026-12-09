@@ -1,5 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { queryClientWrapper } from '@app-tests/query-client.harness';
+import { VoiceProvider } from '@genfeedai/contracts';
+import type { HeyGenAvatarRef } from '@genfeedai/contracts/interfaces';
 import {
   act,
   fireEvent,
@@ -11,12 +13,69 @@ import {
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { dispatchOpenTaskComposer } from '@/lib/workspace/task-composer-events';
 import type { WorkspaceTaskDetailProps } from '@/props/workspace/workspace-task-inspector.props';
 import WorkspacePageContent from './workspace-page';
 
 function render(ui: ReactElement) {
   return renderWithoutQueryClient(ui, { wrapper: queryClientWrapper() });
 }
+
+const facecamAvatarRef: HeyGenAvatarRef = {
+  version: 1,
+  source: 'heygen-look',
+  provider: 'heygen',
+  lookId: 'avatar-42',
+  label: 'Default Avatar',
+  ownership: 'public',
+  groupId: null,
+  preview: null,
+  avatarType: 'avatar',
+  supportedEngines: ['AvatarIV'],
+  readiness: {
+    usable: true,
+    reason: null,
+    lookStatus: 'completed',
+    groupStatus: null,
+    consentStatus: null,
+  },
+  connection: { provider: 'heygen', kind: 'platform', organizationId: 'org-1' },
+};
+const facecamVoiceRef = {
+  source: 'catalog' as const,
+  provider: VoiceProvider.HEYGEN,
+  externalVoiceId: 'voice-99',
+  label: 'Default Voice',
+  preview: null,
+  ownership: 'public' as const,
+  connection: facecamAvatarRef.connection,
+};
+
+vi.mock('@/hooks/data/integrations/use-heygen-catalog', () => ({
+  useHeyGenCatalog: () => ({
+    avatars: [
+      {
+        avatarId: 'avatar-42',
+        name: 'Default Avatar',
+        preview: '',
+        index: 0,
+        avatarRef: facecamAvatarRef,
+      },
+    ],
+    voices: [
+      {
+        voiceId: 'voice-99',
+        name: 'Default Voice',
+        preview: '',
+        index: 0,
+        ownership: 'public',
+        connection: facecamAvatarRef.connection,
+      },
+    ],
+    isLoading: false,
+    error: null,
+  }),
+}));
 
 const inboxReadMock = vi.hoisted(() => ({ mutate: vi.fn() }));
 
@@ -53,14 +112,18 @@ vi.mock('./workspace-task-rail-adapter', async () => {
 
   function WorkspaceTaskRailAdapter({
     onClose,
+    selectionOrigin,
     ...detailProps
-  }: WorkspaceTaskDetailProps & { onClose: () => void }) {
+  }: WorkspaceTaskDetailProps & {
+    onClose: () => void;
+    selectionOrigin?: string;
+  }) {
     if (!detailProps.task) {
       return null;
     }
 
     return (
-      <div>
+      <div data-selection-origin={selectionOrigin} data-testid="task-rail">
         <WorkspaceTaskDetail {...detailProps} />
         <button type="button" onClick={onClose}>
           Close
@@ -74,10 +137,13 @@ vi.mock('./workspace-task-rail-adapter', async () => {
 
 const mocks = vi.hoisted(() => ({
   approve: vi.fn(),
+  createChildTasks: vi.fn(),
+  createTask: vi.fn(),
   dismiss: vi.fn(),
   ensurePlanningThread: vi.fn(),
   findByIds: vi.fn(),
   findOne: vi.fn(),
+  getClonedVoices: vi.fn(),
   getExecutionById: vi.fn(),
   getToken: vi.fn(),
   keepOutput: vi.fn(),
@@ -123,22 +189,137 @@ vi.mock('@genfeedai/auth-client/react', () => ({
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
+    brandId: 'brand-1',
     brands: [
       {
         id: 'brand-1',
+        label: 'Moonrise Studio',
+        name: null,
         slug: 'acme-creator',
         organization: { id: 'org-1', slug: 'acme-org' },
       },
     ],
     organizationId: 'org-1',
+    selectedBrand: {
+      agentConfig: {
+        defaultAvatarRef: facecamAvatarRef,
+        defaultVoiceRef: facecamVoiceRef,
+      },
+      id: 'brand-1',
+      label: 'Moonrise Studio',
+      name: null,
+    },
   }),
   useBrandId: () => 'brand-1',
 }));
 
 vi.mock('@helpers/auth/auth.helper', () => ({
+  getPlaywrightAuthState: vi.fn(() => null),
   resolveAuthToken: mocks.resolveAuthToken,
   resolveRequiredAuthToken: (...args: unknown[]) =>
     mocks.resolveAuthToken(...args),
+}));
+
+vi.mock('@/hooks/utils/use-websocket-prompt/use-websocket-prompt', () => ({
+  useWebsocketPrompt: () => vi.fn(),
+}));
+
+vi.mock('@services/ingredients/voice-clone.service', () => ({
+  VoiceCloneService: {
+    getInstance: vi.fn(() => ({
+      getClonedVoices: mocks.getClonedVoices,
+    })),
+  },
+}));
+
+// The TipTap editor and Radix select need a real DOM layout; plain form
+// controls keep the composer tests on the composer flow.
+vi.mock('@ui/prompt-editor/PromptEditor', () => ({
+  default: ({
+    ariaLabel,
+    onSubmit,
+    onValueChange,
+    placeholder,
+    value,
+  }: {
+    ariaLabel?: string;
+    onSubmit?: () => void;
+    onValueChange?: (value: string) => void;
+    placeholder?: string;
+    value?: string;
+  }) => (
+    <textarea
+      aria-label={ariaLabel}
+      placeholder={placeholder}
+      value={value}
+      onChange={(event) => onValueChange?.(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          onSubmit?.();
+        }
+      }}
+    />
+  ),
+}));
+
+vi.mock('@ui/prompt-bars/components/toolbar/PromptBarCompactSelect', () => ({
+  default: ({
+    ariaLabel,
+    onChange,
+    options,
+    value,
+  }: {
+    ariaLabel: string;
+    onChange: (value: string) => void;
+    options: Array<{ label: string; value: string }>;
+    value: string;
+  }) => (
+    <select
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  ),
+}));
+
+vi.mock('@tiptap/react', () => ({
+  EditorContent: ({
+    editor,
+  }: {
+    editor?: {
+      options?: { editorProps?: { attributes?: Record<string, string> } };
+    };
+  }) => (
+    <div
+      data-testid="editor-content"
+      data-aria-label={editor?.options?.editorProps?.attributes?.['aria-label']}
+    />
+  ),
+  ReactRenderer: class {
+    public element = document.createElement('div');
+    public ref = { onKeyDown: vi.fn() };
+    public destroy() {}
+    public updateProps() {}
+  },
+  useEditor: () => ({
+    commands: {
+      clearContent: vi.fn(),
+    },
+    options: {
+      editorProps: {
+        attributes: {
+          'aria-label': 'Target brand',
+        },
+      },
+    },
+  }),
 }));
 
 vi.mock('@/hooks/feature-flags/use-feature-flag', () => ({
@@ -234,6 +415,8 @@ vi.mock('@services/management/tasks.service', async (importOriginal) => {
     TasksService: {
       getInstance: () => ({
         approve: mocks.approve,
+        createChildTasks: mocks.createChildTasks,
+        createTask: mocks.createTask,
         dismiss: mocks.dismiss,
         ensurePlanningThread: mocks.ensurePlanningThread,
         findOne: mocks.findOne,
@@ -893,5 +1076,624 @@ describe('WorkspacePageContent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('task composer and inspector flows', () => {
+    function buildTask(overrides: Record<string, unknown> = {}) {
+      return {
+        createdAt: '2026-03-30T10:00:00.000Z',
+        executionPathUsed: 'agent_orchestrator',
+        id: 'task-1',
+        linkedApprovalIds: [],
+        linkedOutputIds: [],
+        linkedExecutionIds: [],
+        organizationId: 'org-1',
+        outputType: 'ingredient',
+        platforms: [],
+        priority: 'normal',
+        request: 'Draft a launch plan',
+        reviewState: 'none',
+        reviewTriggered: false,
+        routingSummary: 'Auto-routed',
+        skillsUsed: [],
+        skillVariantIds: [],
+        status: 'triaged',
+        title: 'Draft a launch plan',
+        updatedAt: '2026-03-30T10:00:00.000Z',
+        userId: 'user-1',
+        ...overrides,
+      };
+    }
+
+    function renderInbox(status?: 'all' | 'recent') {
+      mocks.searchParamsString = status ? `status=${status}` : '';
+      return render(<WorkspacePageContent section="inbox" />);
+    }
+
+    async function openTaskComposerFromSidebar() {
+      act(() => {
+        dispatchOpenTaskComposer();
+      });
+      expect(
+        await screen.findByText(
+          'New Task',
+          {},
+          {
+            timeout: 5000,
+          },
+        ),
+      ).toBeInTheDocument();
+    }
+
+    async function openMoreActions(inspector: HTMLElement) {
+      const user = userEvent.setup();
+      await user.click(
+        within(inspector).getByRole('button', { name: /more actions/i }),
+      );
+      return user;
+    }
+
+    beforeEach(() => {
+      // Radix menus need pointer capture and scrollIntoView, which jsdom lacks.
+      Element.prototype.hasPointerCapture = vi.fn(() => false);
+      Element.prototype.releasePointerCapture = vi.fn();
+      Element.prototype.scrollIntoView = vi.fn();
+      window.history.replaceState({}, '', '/workspace');
+      mocks.getToken.mockResolvedValue('authProvider-token');
+      mocks.resolveAuthToken.mockResolvedValue('api-token');
+      mocks.list.mockResolvedValue([]);
+      mocks.createTask.mockResolvedValue(buildTask());
+      mocks.ensurePlanningThread.mockResolvedValue({
+        created: true,
+        seeded: true,
+        threadId: 'thread-plan-123',
+      });
+      mocks.getExecutionById.mockResolvedValue({
+        id: 'execution-1',
+        metadata: {
+          artifactReferences: ['ingredient-1'],
+          threadId: 'thread-report-123',
+        },
+      });
+      mocks.getClonedVoices.mockResolvedValue([]);
+      mocks.findByIds.mockResolvedValue([
+        {
+          category: 'ingredient',
+          id: 'ingredient-1',
+          metadataDescription: 'Hook variants for the campaign brief.',
+          metadataLabel: 'Campaign Hook Pack',
+          promptText: 'Create three launch-ready hooks.',
+        },
+      ]);
+      mocks.findOne.mockResolvedValue({
+        id: 'issue-1',
+        identifier: 'GEN-42',
+      });
+    });
+
+    it('renders the overview layout without duplicate workspace tabs', async () => {
+      mocks.list.mockResolvedValueOnce([buildTask()]);
+
+      render(<WorkspacePageContent section="overview" />);
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Overview' }),
+      ).toHaveClass('sr-only');
+      expect(screen.getByTestId('dashboard-stats-strip')).toBeInTheDocument();
+      expect(screen.queryByTestId('workspace-nav')).not.toBeInTheDocument();
+    });
+
+    it('does not expose a direct header task composer action on the dashboard', async () => {
+      render(<WorkspacePageContent section="overview" />);
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      expect(
+        screen.queryByRole('button', { name: /^new task$/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('keeps the inbox content mounted while the first task list loads', async () => {
+      let resolveTasks: (tasks: ReturnType<typeof buildTask>[]) => void = () =>
+        undefined;
+      mocks.list.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveTasks = resolve;
+        }),
+      );
+
+      renderInbox('all');
+
+      expect(screen.getByTestId('workspace-inbox')).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      // Status is a Filters option on the Container header chrome (shared with Tasks).
+      expect(
+        screen.getByRole('button', { name: /filters/i }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('No inbox items yet.')).not.toBeInTheDocument();
+
+      resolveTasks([
+        buildTask({
+          id: 'task-first-load',
+          reviewState: 'pending_approval',
+          status: 'needs_review',
+          title: 'Loaded after first fetch',
+        }),
+      ]);
+
+      await waitFor(() => {
+        expect(
+          screen.getByText('Loaded after first fetch'),
+        ).toBeInTheDocument();
+      });
+      expect(screen.getByTestId('workspace-inbox')).toHaveAttribute(
+        'aria-busy',
+        'false',
+      );
+    });
+
+    it('opens the task composer for a sidebar request made before the page mounted', async () => {
+      dispatchOpenTaskComposer();
+
+      render(<WorkspacePageContent section="overview" />);
+
+      expect(
+        await screen.findByText('New Task', {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
+    });
+
+    it('opens the task composer modal when the sidebar requests a new task', async () => {
+      render(<WorkspacePageContent section="overview" />);
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      await openTaskComposerFromSidebar();
+    });
+
+    it('creates a task from the modal composer', async () => {
+      render(<WorkspacePageContent section="overview" />);
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      await openTaskComposerFromSidebar();
+
+      fireEvent.change(
+        screen.getByPlaceholderText(
+          /create three thumbnail directions for our next launch/i,
+        ),
+        {
+          target: { value: 'Create a product launch brief' },
+        },
+      );
+      fireEvent.click(screen.getByRole('button', { name: /create task/i }));
+
+      await waitFor(() => {
+        expect(mocks.createTask).toHaveBeenCalledWith(
+          expect.objectContaining({
+            brandId: 'brand-1',
+            outputType: 'ingredient',
+            request: 'Create a product launch brief',
+          }),
+        );
+      });
+    });
+
+    it('includes saved native avatar and voice references when the Facecam preset is selected', async () => {
+      render(<WorkspacePageContent section="overview" />);
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      await openTaskComposerFromSidebar();
+
+      fireEvent.change(
+        screen.getByPlaceholderText(
+          /create three thumbnail directions for our next launch/i,
+        ),
+        {
+          target: { value: 'Hello from Genfeed, this is a facecam test.' },
+        },
+      );
+
+      // Select the Facecam output type in the composer toolbar
+      fireEvent.change(screen.getByRole('combobox', { name: 'Output type' }), {
+        target: { value: 'facecam' },
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /create task/i }));
+
+      await waitFor(() => {
+        expect(mocks.createTask).toHaveBeenCalledWith(
+          expect.objectContaining({
+            brandId: 'brand-1',
+            avatarRef: facecamAvatarRef,
+            outputType: 'facecam',
+            request: 'Hello from Genfeed, this is a facecam test.',
+            voiceRef: facecamVoiceRef,
+          }),
+        );
+      });
+    });
+
+    it('opens the canonical planning conversation from the task inspector', async () => {
+      mocks.list.mockResolvedValue([
+        buildTask({
+          id: 'task-plan-1',
+          planningThreadId: undefined,
+          reviewState: 'pending_approval',
+          status: 'needs_review',
+          title: 'Launch planning task',
+        }),
+      ]);
+
+      renderInbox('all');
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      const [launchPlanningTaskButton] = screen.getAllByText(
+        'Launch planning task',
+      );
+
+      expect(launchPlanningTaskButton).toBeDefined();
+      fireEvent.click(launchPlanningTaskButton.closest('tr') as HTMLElement);
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('workspace-task-inspector'),
+        ).toBeInTheDocument();
+      });
+
+      const inspector = screen.getByTestId('workspace-task-inspector');
+      const primary = within(inspector).queryByRole('button', {
+        name: /plan next steps/i,
+      });
+      if (primary) {
+        fireEvent.click(primary);
+      } else {
+        const user = await openMoreActions(inspector);
+        await user.click(
+          await screen.findByRole('menuitem', { name: /plan next steps/i }),
+        );
+      }
+
+      await waitFor(() => {
+        expect(mocks.ensurePlanningThread).toHaveBeenCalledWith('task-plan-1');
+      });
+
+      expect(mocks.push).toHaveBeenCalledWith(
+        '/acme-org/~/agent/thread-plan-123',
+      );
+    });
+
+    it('filters the dedicated inbox page by status', async () => {
+      mocks.list.mockResolvedValue([
+        buildTask({
+          id: 'task-review',
+          reviewState: 'pending_approval',
+          status: 'needs_review',
+          title: 'Review launch draft',
+        }),
+        buildTask({
+          id: 'task-done',
+          reviewState: 'approved',
+          status: 'completed',
+          title: 'Published recap',
+        }),
+      ]);
+
+      const { rerender } = renderInbox();
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      expect(
+        screen.queryByTestId('workspace-snapshot'),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('workspace-advanced-tools'),
+      ).not.toBeInTheDocument();
+      // Status is a Filters option, not tabs.
+      expect(screen.getByRole('button', { name: /filters/i })).toBeVisible();
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+
+      expect(screen.getByText('Review launch draft')).toBeInTheDocument();
+      expect(screen.queryByText('Published recap')).not.toBeInTheDocument();
+
+      mocks.searchParamsString = 'status=all';
+      rerender(<WorkspacePageContent section="inbox" />);
+
+      expect(screen.getByText('Published recap')).toBeInTheDocument();
+    });
+
+    it('shows the empty recent inbox', async () => {
+      mocks.list.mockResolvedValue([]);
+
+      renderInbox('recent');
+
+      expect(
+        await screen.findByText('No inbox activity yet'),
+      ).toBeInTheDocument();
+    });
+
+    it('opens the inspector sheet for inbox items', async () => {
+      mocks.list.mockResolvedValue([
+        buildTask({
+          id: 'task-activity-1',
+          reviewState: 'pending_approval',
+          status: 'needs_review',
+          title: 'Investigate launch comment thread',
+        }),
+      ]);
+
+      renderInbox('all');
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      fireEvent.click(
+        screen
+          .getByText('Investigate launch comment thread')
+          .closest('tr') as HTMLElement,
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('workspace-task-inspector'),
+        ).toBeInTheDocument();
+      });
+
+      expect(
+        within(screen.getByTestId('workspace-task-inspector')).getByText(
+          'Investigate launch comment thread',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('links the inbox task name to its task page without opening the inspector', async () => {
+      mocks.list.mockResolvedValue([
+        buildTask({
+          id: 'task-link-1',
+          identifier: 'GEN-7',
+          title: 'Plan the launch week',
+        }),
+      ]);
+
+      renderInbox('all');
+
+      const link = await screen.findByRole('link', {
+        name: 'Plan the launch week',
+      });
+      expect(link).toHaveAttribute(
+        'href',
+        '/acme-org/acme-creator/workspace/tasks/GEN-7',
+      );
+
+      fireEvent.click(link);
+
+      expect(
+        screen.queryByTestId('workspace-task-inspector'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('treats a task restored from the URL after a closed tap as automatic', async () => {
+      mocks.list.mockResolvedValue([
+        buildTask({
+          id: 'task-activity-1',
+          title: 'Investigate launch comment thread',
+        }),
+      ]);
+
+      const { rerender } = renderInbox('all');
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      fireEvent.click(
+        screen
+          .getByText('Investigate launch comment thread')
+          .closest('tr') as HTMLElement,
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('task-rail')).toHaveAttribute(
+          'data-selection-origin',
+          'user',
+        );
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await waitFor(() => {
+        expect(screen.queryByTestId('task-rail')).toBeNull();
+      });
+
+      // Back/forward restores the same task without a tap.
+      mocks.searchParamsString = 'status=all&taskId=task-activity-1';
+      try {
+        rerender(<WorkspacePageContent section="inbox" />);
+        await waitFor(() => {
+          expect(screen.getByTestId('task-rail')).toHaveAttribute(
+            'data-selection-origin',
+            'automatic',
+          );
+        });
+      } finally {
+        mocks.searchParamsString = '';
+      }
+    });
+
+    it('surfaces the linked report thread for completed task reviews', async () => {
+      mocks.list.mockResolvedValue([
+        buildTask({
+          id: 'task-report-1',
+          linkedExecutionIds: ['execution-1'],
+          reviewState: 'approved',
+          status: 'completed',
+          title: 'TikTok trend report',
+        }),
+      ]);
+
+      renderInbox('all');
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      fireEvent.click(
+        screen.getByText('TikTok trend report').closest('tr') as HTMLElement,
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('workspace-task-inspector'),
+        ).toBeInTheDocument();
+      });
+
+      await waitFor(() => {
+        expect(mocks.getExecutionById).toHaveBeenCalledWith('execution-1');
+      });
+
+      const reportInspector = screen.getByTestId('workspace-task-inspector');
+      selectTab(
+        within(reportInspector).getByRole('radio', { name: 'Activity' }),
+      );
+
+      expect(
+        within(reportInspector).getByRole('link', {
+          name: 'Open report thread',
+        }),
+      ).toHaveAttribute('href', '/acme-org/~/agent/thread-report-123');
+
+      selectTab(
+        within(reportInspector).getByRole('radio', { name: 'Records' }),
+      );
+
+      await waitFor(() => {
+        expect(
+          within(reportInspector).getByText('Report threads: 1'),
+        ).toBeInTheDocument();
+      });
+      await openMoreActions(screen.getByTestId('workspace-task-inspector'));
+      expect(
+        await screen.findByRole('menuitem', { name: 'Open Report' }),
+      ).toHaveAttribute('href', '/acme-org/~/agent/thread-report-123');
+    });
+
+    it('renders linked ingredient outputs inside the task inspector', async () => {
+      mocks.list.mockResolvedValue([
+        buildTask({
+          id: 'task-output-1',
+          linkedOutputIds: ['ingredient-1'],
+          reviewState: 'approved',
+          status: 'completed',
+          title: 'Launch ingredient output',
+        }),
+      ]);
+
+      renderInbox('all');
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      fireEvent.click(
+        screen
+          .getByText('Launch ingredient output')
+          .closest('tr') as HTMLElement,
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('workspace-task-inspector'),
+        ).toBeInTheDocument();
+      });
+
+      await waitFor(() => {
+        expect(mocks.findByIds).toHaveBeenCalledWith(['ingredient-1']);
+      });
+
+      const inspector = screen.getByTestId('workspace-task-inspector');
+      selectTab(within(inspector).getByRole('radio', { name: 'Activity' }));
+
+      expect(
+        within(inspector).getByText('Generated outputs'),
+      ).toBeInTheDocument();
+      const linkedOutputs = within(inspector).getByTestId(
+        'workspace-task-linked-outputs',
+      );
+
+      expect(linkedOutputs).toBeInTheDocument();
+      expect(
+        within(linkedOutputs).getAllByText('Campaign Hook Pack').length,
+      ).toBeGreaterThan(0);
+      expect(
+        within(linkedOutputs).getByText(
+          'Hook variants for the campaign brief.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(inspector).getByRole('link', { name: 'Open library' }),
+      ).toHaveAttribute('href', '/acme-org/acme-creator/library/assets');
+    });
+
+    it('surfaces the linked issue deep-link inside the task inspector', async () => {
+      mocks.list.mockResolvedValue([
+        buildTask({
+          id: 'task-issue-1',
+          linkedIssueId: 'issue-1',
+          reviewState: 'pending_approval',
+          status: 'needs_review',
+          title: 'Review linked issue',
+        }),
+      ]);
+
+      renderInbox();
+
+      await waitFor(() => {
+        expect(mocks.list).toHaveBeenCalledWith({});
+      });
+
+      fireEvent.click(
+        screen.getByText('Review linked issue').closest('tr') as HTMLElement,
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('workspace-task-inspector'),
+        ).toBeInTheDocument();
+      });
+
+      await waitFor(() => {
+        expect(mocks.findOne).toHaveBeenCalledWith('issue-1');
+      });
+
+      const inspector = screen.getByTestId('workspace-task-inspector');
+
+      selectTab(within(inspector).getByRole('radio', { name: 'Records' }));
+      expect(within(inspector).getByText('Issue: GEN-42')).toBeInTheDocument();
+
+      await openMoreActions(inspector);
+      expect(
+        await screen.findByRole('menuitem', { name: 'Open Issue' }),
+      ).toHaveAttribute(
+        'href',
+        '/acme-org/acme-creator/workspace/tasks/GEN-42',
+      );
+    });
   });
 });
