@@ -197,7 +197,7 @@ describe('buildModelBenchmarkSummary + ModelBenchmarkComparisonSection', () => {
     });
 
     if (!summary) throw new Error('expected summary');
-    render(
+    const { container } = render(
       <ModelBenchmarkComparisonSection
         benchmark={summary}
         model={SAMPLE_MODEL}
@@ -211,9 +211,12 @@ describe('buildModelBenchmarkSummary + ModelBenchmarkComparisonSection', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText(/No match recorded yet/)).toBeTruthy();
+    expect(container.querySelector('select')).toBeNull();
 
-    const select = screen.getByLabelText('Select benchmark prompt');
-    fireEvent.change(select, { target: { value: 'native-audio-dialogue' } });
+    const trigger = screen.getByRole('combobox', {
+      name: 'Select benchmark prompt',
+    });
+    fireEvent.click(trigger);
     expect(
       screen.getByRole('link', { name: /View full benchmark/i }),
     ).toBeTruthy();
