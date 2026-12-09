@@ -11,6 +11,7 @@ export * from './media-moderation-job.interface';
 export * from './media-perception-job.interface';
 export * from './notification-delivery-job.interface';
 export * from './progressive-poll-delay';
+export * from './provider-model-fetch-job.interface';
 export * from './replicate-poll-job.interface';
 export * from './replicate-webhook-job.interface';
 export * from './turbo-rewrite-job.interface';

@@ -7,6 +7,7 @@ import {
 import type {
   IImage,
   IPaginatedResponse,
+  IPublicBrandAnalytics,
   IPublicBrandReach,
   IVideo,
 } from '@genfeedai/contracts/interfaces';
@@ -96,6 +97,17 @@ export const getPublicReach = cache(
   async (brandId: string): Promise<IPublicBrandReach | null> => {
     try {
       return await PublicService.getInstance().findPublicReach(brandId);
+    } catch {
+      return null;
+    }
+  },
+);
+
+/** The creator's reach by platform, or null when the brand has Public analytics off. */
+export const getPublicAnalytics = cache(
+  async (brandId: string): Promise<IPublicBrandAnalytics | null> => {
+    try {
+      return await PublicService.getInstance().findPublicAnalytics(brandId);
     } catch {
       return null;
     }

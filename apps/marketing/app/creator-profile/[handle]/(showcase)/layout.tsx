@@ -9,7 +9,7 @@ import { getPublicReferralCodeBySlug } from './creator-loader';
  * one-line footer: readers arrive from social to see the creator, so the page
  * opens on the creator, and the footer keeps every page from being a crawl dead
  * end. Invite links sit outside this group and keep their bare frame. The
- * footer's "Made with Genfeed" carries the creator's referral code.
+ * footer's logo and sign-up link carry the creator's referral code.
  */
 export default async function CreatorShowcaseLayout({
   children,

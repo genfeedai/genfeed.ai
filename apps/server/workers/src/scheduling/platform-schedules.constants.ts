@@ -187,16 +187,16 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     pattern: '*/15 * * * *',
     timezone: 'UTC',
   },
-  // Provider prices change rarely; a weekly refresh is inside the 10-day
-  // staleness window (`MODEL_PRICING_REFRESH_STALE_DAYS`).
+  // Daily, so a model a provider launches is listed for review the next
+  // morning; "Fetch now" (`provider-model-fetch`) covers the same day.
   [PLATFORM_SCHEDULED_TASKS.FAL_MODEL_DISCOVERY]: {
-    pattern: '0 7 * * 0',
+    pattern: '0 7 * * *',
     timezone: 'UTC',
   },
-  // Weekly, an hour after fal (see FAL_MODEL_DISCOVERY). Reads only the public
+  // Daily, an hour after fal (see FAL_MODEL_DISCOVERY). Reads only the public
   // docs catalog, so it needs no key.
   [PLATFORM_SCHEDULED_TASKS.HIGGSFIELD_MODEL_DISCOVERY]: {
-    pattern: '0 8 * * 0',
+    pattern: '0 8 * * *',
     timezone: 'UTC',
   },
   // Monthly periods; a 15-minute cadence charges close to the period end.
@@ -313,9 +313,9 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     pattern: '*/5 * * * *',
     timezone: 'UTC',
   },
-  // Weekly, an hour before fal (see FAL_MODEL_DISCOVERY).
+  // Daily, an hour before fal (see FAL_MODEL_DISCOVERY).
   [PLATFORM_SCHEDULED_TASKS.REPLICATE_MODEL_DISCOVERY]: {
-    pattern: '0 6 * * 0',
+    pattern: '0 6 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.REVIEW_GATE_TIMEOUT]: {

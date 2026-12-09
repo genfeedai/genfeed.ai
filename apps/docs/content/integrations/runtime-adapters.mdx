@@ -32,6 +32,7 @@ configure.
 | `openai-llm`                | OpenAI execution and optional OAuth boundary                   |
 | `openrouter`                | Organization BYOK and model-routing execution                  |
 | `opuspro`                   | Provider-specific clip service; not organization BYOK          |
+| `provider-schema`           | Shared helpers that read a provider's published input schema into model capabilities; no credentials of its own |
 | `replicate`                 | Organization BYOK, media execution, discovery, and training    |
 | `voyager` | Organization BYOK only for video generation; there is no Genfeed platform key, because Voyager's terms forbid reselling access without written permission. Voyager's model list and credit prices are kept in `packages/pricing/src/voyager`; refresh them with `bun run pricing:voyager:pull` and review the printed price diff |
 | `vexqo` | Organization BYOK for Meta competitor ad research; Apify remains the default without a Vexqo key |

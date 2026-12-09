@@ -799,6 +799,7 @@ export function useStudioGeneration({
       const config = getStudioPlaygroundTypeConfig(type);
       const promptData = buildStudioPromptData({
         brandId,
+        models: currentModels,
         promptText,
         references: references.imageReferenceIds ?? [],
         settings: activeSettings,
@@ -932,10 +933,7 @@ export function useStudioGeneration({
             : {}),
         };
       }
-      const editingModelKey = modelKey;
-      const flux = isFlux3ImageModel(
-        type === 'image-edit' ? editingModelKey : modelKey,
-      );
+      const flux = isFlux3ImageModel(modelKey);
       const editSourceLimit = modelKey
         ? getImageEditMaxSources(modelKey)
         : Math.max(

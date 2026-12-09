@@ -1,3 +1,4 @@
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { AdPerformanceModule } from '@api/collections/ad-performance/ad-performance.module';
 import { CreativePatternsModule } from '@api/collections/creative-patterns/creative-patterns.module';
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
@@ -15,6 +16,7 @@ import { Module } from '@nestjs/common';
   exports: [AdsResearchService],
   imports: [
     AdPerformanceModule,
+    BrandAccessModule,
     CacheModule,
     CreativePatternsModule,
     CredentialsCoreModule,

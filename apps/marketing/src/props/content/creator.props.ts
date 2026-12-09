@@ -102,17 +102,18 @@ export interface CreatorSectionProps {
   total: number;
 }
 
-export interface CreatorArticleCardProps {
-  article: Article;
-  /** The profile the card sits on; otherwise read from the article's brand. */
-  handle?: string;
-  /** Shows whose article it is, for listings that mix creators. */
-  isBylineVisible?: boolean;
-}
-
 export interface CreatorArticleGridProps {
   articles: Article[];
   handle?: string;
+  isBylineVisible?: boolean;
+}
+
+/** An article as a card of the same frame as a post card. */
+export interface CreatorArticleTileProps {
+  article: Article;
+  /** The profile the tile sits on; otherwise read from the article's brand. */
+  handle?: string;
+  /** Shows whose article it is, for listings that mix creators. */
   isBylineVisible?: boolean;
 }
 
@@ -269,24 +270,12 @@ export interface ClaimHandleBandProps {
   id?: string;
 }
 
-/** One article on a creator's articles page or profile, as plain data for the blog's card. */
-export interface CreatorContentItem {
-  category: string;
-  coverUrl?: string;
-  href: string;
-  id: string;
-  minutes: number;
-  publishedAt: string;
-  summary?: string;
-  title: string;
-}
-
 export interface CreatorGalleryLayoutProps {
   brand: Brand;
   children: ReactNode;
   handle: string;
   /** The breadcrumb's last step. */
-  kind: 'articles' | 'posts';
+  kind: 'analytics' | 'articles' | 'posts';
   subtitle: string;
   title: string;
 }

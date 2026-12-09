@@ -330,38 +330,37 @@ describe('PublicPostsController', () => {
       });
     });
 
-    it('lists a network copy of a Genfeed profile post only once', async () => {
+    it('lists the copies of one post once, through the group lead', async () => {
       const query = createBaseQuery();
       const brandId = testId('brand');
       postsService.findAll.mockResolvedValue({
         docs: [],
       } as unknown as AggregatePaginateResult<PostDocument>);
-      postFindMany
-        .mockResolvedValueOnce([{ id: 'native' }])
-        .mockResolvedValueOnce([{ id: 'x-copy' }, { id: 'x-other' }]);
-      queryRaw
-        .mockResolvedValueOnce([
-          {
-            description: 'Shipped the new studio today',
-            id: 'native',
-            platform: 'genfeed',
-            publishedAt: new Date('2026-11-08T10:00:00.000Z'),
-          },
-        ])
-        .mockResolvedValueOnce([
-          {
-            description: 'Something else',
-            id: 'x-other',
-            platform: 'twitter',
-            publishedAt: new Date('2026-11-08T10:01:00.000Z'),
-          },
-          {
-            description: 'Shipped the new studio today',
-            id: 'x-copy',
-            platform: 'twitter',
-            publishedAt: new Date('2026-11-08T10:01:00.000Z'),
-          },
-        ]);
+      postFindMany.mockResolvedValueOnce([
+        { id: 'native' },
+        { id: 'x-copy' },
+        { id: 'x-other' },
+      ]);
+      queryRaw.mockResolvedValueOnce([
+        {
+          description: 'Shipped the new studio today',
+          id: 'native',
+          platform: 'genfeed',
+          publishedAt: new Date('2026-11-08T10:00:00.000Z'),
+        },
+        {
+          description: 'Something else',
+          id: 'x-other',
+          platform: 'twitter',
+          publishedAt: new Date('2026-11-08T10:01:00.000Z'),
+        },
+        {
+          description: 'Shipped the new studio today',
+          id: 'x-copy',
+          platform: 'twitter',
+          publishedAt: new Date('2026-11-08T10:01:00.000Z'),
+        },
+      ]);
 
       await controller.findPublicPosts(mockRequest, query, undefined, brandId);
 
@@ -369,6 +368,124 @@ describe('PublicPostsController', () => {
         where: Record<string, unknown>;
       };
       expect(callArgs.where.id).toEqual({ notIn: ['x-copy'] });
+    });
+
+    it('lists the copies of a post on two networks as one card with the totals of both', async () => {
+      const brandId = testId('brand');
+      postFindMany.mockResolvedValueOnce([{ id: 'x-post' }, { id: 'li-post' }]);
+      queryRaw
+        .mockResolvedValueOnce([
+          {
+            description: 'Shipped the new studio today',
+            groupId: 'g1',
+            id: 'x-post',
+            platform: 'twitter',
+            publishedAt: new Date('2026-11-08T10:00:00.000Z'),
+            url: 'https://x.com/acme/status/1',
+          },
+          {
+            description: 'Shipped the new studio today, on LinkedIn',
+            groupId: 'g1',
+            id: 'li-post',
+            platform: 'linkedin',
+            publishedAt: new Date('2026-11-08T10:05:00.000Z'),
+            url: 'https://www.linkedin.com/feed/update/1',
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            engagementRate: 10,
+            postId: 'x-post',
+            totalComments: 1,
+            totalLikes: 14,
+            totalSaves: 0,
+            totalShares: 3,
+            totalViews: 100,
+          },
+          {
+            engagementRate: 20,
+            postId: 'li-post',
+            totalComments: 2,
+            totalLikes: 7,
+            totalSaves: 1,
+            totalShares: 2,
+            totalViews: 300,
+          },
+        ]);
+      // The lead is the first published, and the only post the page returns.
+      postsService.findAll.mockResolvedValue({
+        docs: [{ brand: { isPublicAnalyticsEnabled: true }, id: 'x-post' }],
+        page: 1,
+        totalDocs: 1,
+      } as unknown as AggregatePaginateResult<PostDocument>);
+
+      const result = await controller.findPublicPosts(
+        mockRequest,
+        createBaseQuery(),
+        undefined,
+        brandId,
+      );
+
+      const callArgs = postsService.findAll.mock.calls[0][0] as {
+        where: Record<string, unknown>;
+      };
+      expect(callArgs.where.id).toEqual({ notIn: ['li-post'] });
+      expect(result.data).toEqual([
+        {
+          avgEngagementRate: 17.5,
+          brand: { isPublicAnalyticsEnabled: true },
+          crossPosts: [
+            {
+              platform: 'linkedin',
+              url: 'https://www.linkedin.com/feed/update/1',
+            },
+          ],
+          id: 'x-post',
+          totalComments: 3,
+          totalLikes: 21,
+          totalSaves: 1,
+          totalShares: 5,
+          totalViews: 400,
+        },
+      ]);
+    });
+
+    it('shows no counts for a post group of a brand with Public analytics off', async () => {
+      const brandId = testId('brand');
+      postFindMany.mockResolvedValueOnce([{ id: 'x-post' }, { id: 'li-post' }]);
+      queryRaw.mockResolvedValueOnce([
+        {
+          description: 'Shipped the new studio today',
+          groupId: 'g1',
+          id: 'x-post',
+          platform: 'twitter',
+          publishedAt: new Date('2026-11-08T10:00:00.000Z'),
+          url: 'https://x.com/acme/status/1',
+        },
+        {
+          description: 'Shipped the new studio today',
+          groupId: 'g1',
+          id: 'li-post',
+          platform: 'linkedin',
+          publishedAt: new Date('2026-11-08T10:05:00.000Z'),
+          url: 'https://www.linkedin.com/feed/update/1',
+        },
+      ]);
+      postsService.findAll.mockResolvedValue({
+        docs: [{ brand: { isPublicAnalyticsEnabled: false }, id: 'x-post' }],
+        page: 1,
+        totalDocs: 1,
+      } as unknown as AggregatePaginateResult<PostDocument>);
+
+      await controller.findPublicPosts(
+        mockRequest,
+        createBaseQuery(),
+        undefined,
+        brandId,
+      );
+
+      // Only the group read ran: no analytics query for a brand that hid them.
+      expect(queryRaw).toHaveBeenCalledTimes(1);
     });
 
     it('reads no full caption to pair cross-posts', async () => {
@@ -595,8 +712,16 @@ describe('PublicPostsController', () => {
         platform: 'genfeed',
         publishedAt: new Date('2026-11-08T10:00:00.000Z'),
       } as never);
-      postFindMany.mockResolvedValue([{ id: 'x-copy' }]);
-      queryRaw.mockResolvedValue([
+      postFindMany.mockResolvedValue([{ id: postId }, { id: 'x-copy' }]);
+      queryRaw.mockResolvedValueOnce([
+        {
+          createdAt: new Date('2026-11-08T10:00:00.000Z'),
+          description: 'Shipped the new studio today',
+          id: postId,
+          platform: 'genfeed',
+          publishedAt: new Date('2026-11-08T10:00:00.000Z'),
+          url: null,
+        },
         {
           createdAt: new Date('2026-11-08T10:01:00.000Z'),
           description: 'Shipped the new studio today',
@@ -616,6 +741,86 @@ describe('PublicPostsController', () => {
       expect(result.data).toHaveProperty('crossPosts', [
         { platform: 'twitter', url: 'https://x.com/acme/status/1' },
       ]);
+    });
+
+    it('links a network post to the same post on the other networks, and shows the group totals on the lead', async () => {
+      const brandId = testId('brand');
+      const xId = testId('xpost');
+      const liId = testId('lipost');
+      const group = [
+        {
+          description: 'Shipped the new studio today',
+          groupId: 'g1',
+          id: xId,
+          platform: 'twitter',
+          publishedAt: new Date('2026-11-08T10:00:00.000Z'),
+          url: 'https://x.com/acme/status/1',
+        },
+        {
+          description: 'Shipped the new studio today',
+          groupId: 'g1',
+          id: liId,
+          platform: 'linkedin',
+          publishedAt: new Date('2026-11-08T10:05:00.000Z'),
+          url: 'https://www.linkedin.com/feed/update/1',
+        },
+      ];
+      const metrics = [
+        {
+          engagementRate: 10,
+          postId: xId,
+          totalComments: 0,
+          totalLikes: 10,
+          totalSaves: 0,
+          totalShares: 0,
+          totalViews: 100,
+        },
+        {
+          engagementRate: 20,
+          postId: liId,
+          totalComments: 0,
+          totalLikes: 5,
+          totalSaves: 0,
+          totalShares: 0,
+          totalViews: 100,
+        },
+      ];
+      postFindMany.mockResolvedValue([{ id: xId }, { id: liId }]);
+
+      // The copy that is not the lead keeps its own counts and links to the other.
+      postsService.findOne.mockResolvedValueOnce({
+        brand: { isPublicAnalyticsEnabled: true },
+        brandId,
+        id: liId,
+        platform: 'linkedin',
+      } as never);
+      queryRaw.mockResolvedValueOnce(group).mockResolvedValueOnce(metrics);
+      const copy = await controller.getPostMetadata(mockRequest, liId, brandId);
+      expect(copy.data).toMatchObject({
+        crossPosts: [
+          { platform: 'twitter', url: 'https://x.com/acme/status/1' },
+        ],
+        totalLikes: 5,
+      });
+
+      // The lead shows the totals of the group, the same as its card.
+      postsService.findOne.mockResolvedValueOnce({
+        brand: { isPublicAnalyticsEnabled: true },
+        brandId,
+        id: xId,
+        platform: 'twitter',
+      } as never);
+      queryRaw.mockResolvedValueOnce(group).mockResolvedValueOnce(metrics);
+      const lead = await controller.getPostMetadata(mockRequest, xId, brandId);
+      expect(lead.data).toMatchObject({
+        crossPosts: [
+          {
+            platform: 'linkedin',
+            url: 'https://www.linkedin.com/feed/update/1',
+          },
+        ],
+        totalLikes: 15,
+      });
     });
 
     it('returns the totals of the post latest analytics day', async () => {

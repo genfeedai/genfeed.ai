@@ -3,6 +3,8 @@ import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard
 import { AdminModelPricingController } from '@api/endpoints/admin/model-pricing/model-pricing.controller';
 import type { AdminModelPricingService } from '@api/endpoints/admin/model-pricing/model-pricing.service';
 import type { ProviderPriceSyncService } from '@api/endpoints/admin/model-pricing/provider-price-sync.service';
+import type { ProviderRetirementService } from '@api/endpoints/admin/model-pricing/provider-retirement.service';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ModelSerializer } from '@genfeedai/serializers';
 import type { Request } from 'express';
 import { describe, expect, it } from 'vitest';
@@ -18,12 +20,13 @@ interface FixResult {
  * The pricing store and the provider price-import queue. Approvals, fix
  * requests, report reads and queued imports are recorded as they happen.
  */
-function setup(fix: Partial<FixResult> = {}) {
+function setup(fix: Partial<FixResult> = {}, retiredProviders: string[] = []) {
   const approvals: { modelId: string; operator: string; version: string }[] =
     [];
   const fixRequests: { modelIds?: string[]; operator: string }[] = [];
   const reportSources: string[] = [];
   const queuedImports: string[][] = [];
+  const queuedFetches: unknown[] = [];
   const pricing = {
     approveRates: async (
       modelId: string,
@@ -56,6 +59,10 @@ function setup(fix: Partial<FixResult> = {}) {
     },
   };
   const priceSync = {
+    enqueueModelFetch: async (data: unknown) => {
+      queuedFetches.push(data);
+      return { jobId: 'job-fetch' };
+    },
     enqueue: async (providers: string[]) => {
       queuedImports.push(providers);
       return providers.map((provider) => ({
@@ -64,16 +71,28 @@ function setup(fix: Partial<FixResult> = {}) {
       }));
     },
   };
+  const retirements: { isDryRun: boolean; provider: string }[] = [];
+  const retirement = {
+    isRetired: async (provider: string) => retiredProviders.includes(provider),
+    restore: async (provider: string) => ({ provider }),
+    retire: async (provider: string, isDryRun: boolean) => {
+      retirements.push({ isDryRun, provider });
+      return { isDryRun, models: [], provider };
+    },
+  };
   const controller = new AdminModelPricingController(
     pricing as unknown as AdminModelPricingService,
     priceSync as unknown as ProviderPriceSyncService,
+    retirement as unknown as ProviderRetirementService,
   );
   return {
     approvals,
     controller,
     fixRequests,
+    queuedFetches,
     queuedImports,
     reportSources,
+    retirements,
   };
 }
 
@@ -91,7 +110,7 @@ describe('private operator pricing boundary', () => {
   it('requires platform admin and IP allowlist guards', () => {
     expect(
       Reflect.getMetadata('__guards__', AdminModelPricingController),
-    ).toEqual([IpWhitelistGuard, SuperAdminGuard]);
+    ).toEqual([IpWhitelistGuard, SuperAdminGuard, RolesGuard]);
   });
 
   it('serializes source and snapshot metadata without widening the ordinary model serializer', async () => {
@@ -191,6 +210,72 @@ describe('private operator pricing boundary', () => {
         'provider must be one of',
       );
       expect(queuedImports).toEqual([]);
+    });
+  });
+
+  describe('fetch', () => {
+    it('queues Fetch now for one provider endpoint', async () => {
+      const { controller, queuedFetches } = setup();
+
+      const response = await controller.fetchModel({
+        category: 'video',
+        endpoint: 'acme/brand-new-video',
+        provider: 'replicate',
+      });
+
+      expect(response).toEqual({ jobId: 'job-fetch' });
+      expect(queuedFetches).toEqual([
+        {
+          category: 'video',
+          endpoint: 'acme/brand-new-video',
+          provider: 'replicate',
+        },
+      ]);
+    });
+
+    it.each([
+      { category: 'video', endpoint: 'no-owner', provider: 'replicate' },
+      { category: 'video', endpoint: 'acme/x', provider: 'voyager' },
+      { category: 'not-a-category', endpoint: 'acme/x', provider: 'fal' },
+      { category: 'video', endpoint: '../../etc', provider: 'fal' },
+      { category: 'video', endpoint: 'acme/../etc', provider: 'fal' },
+    ])('rejects %o without queueing', async (body) => {
+      const { controller, queuedFetches } = setup();
+
+      await expect(controller.fetchModel(body)).rejects.toThrow(
+        'endpoint (owner/name) and category are required',
+      );
+      expect(queuedFetches).toEqual([]);
+    });
+  });
+
+  describe('providers', () => {
+    it('refuses Fetch now for a retired provider', async () => {
+      const { controller, queuedFetches } = setup({}, ['replicate']);
+
+      await expect(
+        controller.fetchModel({
+          category: 'video',
+          endpoint: 'acme/new-video',
+          provider: 'replicate',
+        }),
+      ).rejects.toThrow('replicate is retired');
+      expect(queuedFetches).toEqual([]);
+    });
+
+    it('retires a provider only with an explicit dry-run choice', async () => {
+      const { controller, retirements } = setup();
+
+      await expect(
+        controller.retireProvider('voyager', { isDryRun: true }),
+      ).resolves.toEqual({ isDryRun: true, models: [], provider: 'voyager' });
+      await expect(controller.retireProvider('voyager', {})).rejects.toThrow(
+        'isDryRun',
+      );
+      await expect(
+        controller.retireProvider('Voyager!', { isDryRun: false }),
+      ).rejects.toThrow('isDryRun');
+      expect(retirements).toEqual([{ isDryRun: true, provider: 'voyager' }]);
     });
   });
 

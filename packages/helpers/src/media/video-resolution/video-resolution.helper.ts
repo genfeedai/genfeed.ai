@@ -326,3 +326,40 @@ export function getDefaultVideoResolution(model: string): string | undefined {
 export function hasResolutionOptions(model: string): boolean {
   return findModelConfig(model) !== undefined;
 }
+
+const K_RESOLUTION = /^\d+k$/i;
+
+type ResolutionModelRow = {
+  defaultResolution?: string | null;
+  key: string;
+  resolutions?: readonly string[];
+};
+
+/**
+ * The resolution choices for a model row. A curated model's table above wins
+ * (it carries labels and draft tiers); a model approved from the provider list
+ * offers the values stored on its row, read from its provider schema.
+ */
+export function resolveModelResolutionOptions(
+  model: ResolutionModelRow,
+): Array<{ isDraft?: boolean; value: string; label: string }> {
+  const curated = getVideoResolutionsByModel(model.key);
+  if (curated.length > 0) return curated;
+  return (model.resolutions ?? []).map((value) => ({
+    label: K_RESOLUTION.test(value) ? value.toUpperCase() : value,
+    value,
+  }));
+}
+
+/** The default resolution for a model row: the curated table, else its row. */
+export function resolveModelDefaultResolution(
+  model: ResolutionModelRow,
+): string | undefined {
+  return (
+    getDefaultVideoResolution(model.key) ??
+    (model.defaultResolution &&
+    model.resolutions?.includes(model.defaultResolution)
+      ? model.defaultResolution
+      : model.resolutions?.[0])
+  );
+}

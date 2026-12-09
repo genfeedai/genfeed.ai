@@ -39,6 +39,8 @@ export interface QueuedPriceSync {
   provider: string;
 }
 
+export type ModelFetchProvider = 'fal' | 'replicate';
+
 export interface ArticlesSeedInput {
   brandId?: string;
   brandSlug?: string;
@@ -604,7 +606,7 @@ export function filterPricingRows(
   });
 }
 
-/** Queue the provider price import now; the weekly schedule is not needed. */
+/** Queue the provider price import now instead of waiting for the daily schedule. */
 export async function syncProviderPrices(provider: PriceSyncProvider): Promise<QueuedPriceSync[]> {
   const result = await adminPost<{ queued: QueuedPriceSync[] }>('/admin/model-pricing/sync', {
     provider,
@@ -687,6 +689,52 @@ export function findModelRow(
  * Retire a model its provider removed. The row stays, with no successor, and is
  * never deleted: a run that still names it stops with a notification.
  */
+/**
+ * "Fetch now": queue a read of one provider model by endpoint. It lands as a
+ * pending registry row that `approveModel` then approves.
+ */
+export function fetchProviderModel(input: {
+  category: string;
+  endpoint: string;
+  provider: ModelFetchProvider;
+}): Promise<{ jobId: string }> {
+  return adminPost<{ jobId: string }>('/admin/model-pricing/fetch', input);
+}
+
+/**
+ * Approve a registry model: promotes its pending provider contract (schema
+ * and rates) and turns it on for every organization that has not turned it
+ * off. The same review the admin app runs.
+ */
+export async function approveModel(modelId: string): Promise<void> {
+  await adminPatch<JsonApiDocument>(`/models/${encodeURIComponent(modelId)}`, {
+    reviewStatus: 'approved',
+  });
+}
+
+export interface ProviderRetirement {
+  categoriesLosingDefault: string[];
+  isDryRun: boolean;
+  models: { category: string; id: string; isDefault: boolean; key: string }[];
+  provider: string;
+  retiredAt: string | null;
+}
+
+/** Retire a provider and its platform models; `isDryRun` only lists them. */
+export function retireProvider(provider: string, isDryRun: boolean): Promise<ProviderRetirement> {
+  return adminPost<ProviderRetirement>(
+    `/admin/model-pricing/providers/${encodeURIComponent(provider)}/retire`,
+    { isDryRun }
+  );
+}
+
+/** Undo a provider retirement; its models come back one approval at a time. */
+export async function restoreProvider(provider: string): Promise<void> {
+  await adminPost<{ provider: string }>(
+    `/admin/model-pricing/providers/${encodeURIComponent(provider)}/restore`
+  );
+}
+
 export async function retireModel(modelId: string): Promise<void> {
   await adminPatch<JsonApiDocument>(`/models/${encodeURIComponent(modelId)}`, {
     lifecycle: 'RETIRED',

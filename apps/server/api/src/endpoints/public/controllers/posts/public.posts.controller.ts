@@ -4,11 +4,13 @@ import { orderedPostIngredientLinks } from '@api/collections/posts/services/post
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { CACHE_TAGS } from '@api/common/constants/cache-patterns.constants';
 import {
-  type CrossPostCandidate,
-  findCrossPostIds,
-  listCrossPosts,
+  crossPostsOfGroup,
+  nonLeadPostIds,
+  type PublicPostGroup,
 } from '@api/endpoints/public/utils/public-cross-posts.util';
+import { loadBrandPostGroups } from '@api/endpoints/public/utils/public-post-groups.loader';
 import {
+  combineGroupMetrics,
   loadPublicPostMetrics,
   type PublicPostMetrics,
   withPostMetrics,
@@ -31,7 +33,6 @@ import { MediaDerivativePreparationService } from '@api/services/media-urls/medi
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
   AssetScope,
-  CredentialPlatform,
   IngredientCategory,
   IngredientStatus,
   isPlatform,
@@ -42,7 +43,6 @@ import type {
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
-import { Prisma } from '@genfeedai/prisma';
 import {
   IngredientSerializer,
   PublicPostSerializer,
@@ -129,40 +129,6 @@ function withPublicMediaDimensions<D extends object>(
   };
 }
 
-/** Native posts compared when pairing a profile's cross-posts. */
-const CROSS_POST_NATIVE_LIMIT = 200;
-/** Network posts compared against them. */
-const CROSS_POST_NETWORK_LIMIT = 1000;
-
-/**
- * Characters of a caption the pairing reads. It keeps 80 characters of text
- * after stripping markup, so a cut this long gives the same key unless a
- * caption opens with more than ~900 characters of tags.
- */
-const CROSS_POST_DESCRIPTION_LENGTH = 1000;
-
-interface CrossPostRow {
-  createdAt: Date;
-  description: string;
-  id: string;
-  platform: string | null;
-  publishedAt: Date | null;
-  url: string | null;
-}
-
-function publicPublishedWhere(brandId: string): PrismaWhereQuery {
-  return {
-    AND: [
-      PUBLISHED_AND_LIVE_WHERE,
-      postVisibilityReadFilter(PostVisibility.PUBLIC),
-    ],
-    brandId,
-    isDeleted: false,
-    isHiddenFromProfile: false,
-    parentId: null,
-  };
-}
-
 @AutoSwagger()
 @Public()
 @Controller('public/posts')
@@ -218,14 +184,16 @@ export class PublicPostsController {
       ];
     }
 
-    // Filter by brand if provided. A creator's profile lists each post once:
-    // a network copy of a post that also went to the Genfeed profile is
-    // shown through the native post.
+    // Filter by brand if provided. A creator's profile lists each post group
+    // once: the copies of one post on the networks (and on the Genfeed profile)
+    // are shown through the group's lead post.
+    let groups: PublicPostGroup[] = [];
     if (brand && isEntityId(brand)) {
       matchQuery.brandId = brand;
-      const crossPostIds = await this.findBrandCrossPostIds(brand);
-      if (crossPostIds.length > 0) {
-        matchQuery.id = { notIn: crossPostIds };
+      groups = await loadBrandPostGroups(this.postsService.prisma, brand);
+      const nonLeadIds = nonLeadPostIds(groups);
+      if (nonLeadIds.length > 0) {
+        matchQuery.id = { notIn: nonLeadIds };
       }
     }
 
@@ -246,12 +214,9 @@ export class PublicPostsController {
       where: matchQuery,
     };
 
-    const data = await this.postsService.findAll(aggregate, options);
-    await this.prepareMedia(data.docs);
-    const metrics = await loadPublicPostMetrics(
-      this.postsService.prisma,
-      data.docs,
-    );
+    const found = await this.postsService.findAll(aggregate, options);
+    await this.prepareMedia(found.docs);
+    const { data, metrics } = await this.withPostGroups(found, groups);
     return serializeCollection(
       request,
       PublicPostSerializer,
@@ -369,14 +334,33 @@ export class PublicPostsController {
 
     await this.prepareMedia([post]);
 
-    const crossPosts =
-      post.platform === CredentialPlatform.GENFEED
-        ? await this.findCrossPosts(post)
-        : [];
-
-    const metrics = await loadPublicPostMetrics(this.postsService.prisma, [
-      post,
-    ]);
+    // The same post on the other networks, whichever copy this is. The lead
+    // of a group shows the group's combined totals, the same as its card.
+    const groups = post.brandId
+      ? await loadBrandPostGroups(this.postsService.prisma, post.brandId)
+      : [];
+    const group = groups.find((candidate) =>
+      candidate.members.some((member) => member.id === post.id),
+    );
+    const crossPosts = group ? crossPostsOfGroup(group, post.id) : [];
+    const metrics = await loadPublicPostMetrics(
+      this.postsService.prisma,
+      group
+        ? group.members.map((member) => ({
+            brand: post.brand as { isPublicAnalyticsEnabled?: boolean | null },
+            id: member.id,
+          }))
+        : [post],
+    );
+    if (group?.lead.id === post.id) {
+      const combined = combineGroupMetrics(
+        group.members.map((member) => member.id),
+        metrics,
+      );
+      if (combined) {
+        metrics.set(post.id, combined);
+      }
+    }
 
     return serializeSingle(
       request,
@@ -385,6 +369,61 @@ export class PublicPostsController {
         withPostMetrics({ ...post, crossPosts }, metrics),
       ),
     );
+  }
+
+  /**
+   * Each lead post of a page carries the other networks its group went live
+   * on, and the totals of the whole group. A post that is in no group is left
+   * as it is.
+   */
+  private async withPostGroups<D extends { id?: string }>(
+    data: AggregatePaginateResult<D>,
+    groups: readonly PublicPostGroup[],
+  ): Promise<{
+    data: AggregatePaginateResult<D>;
+    metrics: Map<string, PublicPostMetrics>;
+  }> {
+    const groupByLeadId = new Map(groups.map((g) => [g.lead.id, g]));
+    const pageGroups = data.docs.flatMap((doc) => {
+      const group = doc.id ? groupByLeadId.get(doc.id) : undefined;
+      return group && group.members.length > 1 ? [{ doc, group }] : [];
+    });
+    const brandOf = (doc: unknown) =>
+      (doc as { brand?: { isPublicAnalyticsEnabled?: boolean | null } }).brand;
+    const metrics = await loadPublicPostMetrics(this.postsService.prisma, [
+      ...data.docs,
+      ...pageGroups.flatMap(({ doc, group }) =>
+        group.members
+          .filter((member) => member.id !== group.lead.id)
+          .map((member) => ({ brand: brandOf(doc), id: member.id })),
+      ),
+    ]);
+    for (const { group } of pageGroups) {
+      const combined = combineGroupMetrics(
+        group.members.map((member) => member.id),
+        metrics,
+      );
+      if (combined) {
+        metrics.set(group.lead.id, combined);
+      }
+    }
+    const crossPostsByLeadId = new Map(
+      pageGroups.map(({ group }) => [
+        group.lead.id,
+        crossPostsOfGroup(group, group.lead.id),
+      ]),
+    );
+    return {
+      data: {
+        ...data,
+        docs: data.docs.map((doc) =>
+          doc.id && crossPostsByLeadId.has(doc.id)
+            ? { ...doc, crossPosts: crossPostsByLeadId.get(doc.id) }
+            : doc,
+        ),
+      },
+      metrics,
+    };
   }
 
   /**
@@ -415,86 +454,5 @@ export class PublicPostsController {
         error,
       });
     }
-  }
-
-  /**
-   * The posts a pairing compares. The ids come from the public, undeleted
-   * brand filter; the second read cuts each caption to the length the pairing
-   * needs in SQL, so full captions never reach the request thread.
-   */
-  private async loadCrossPostCandidates(
-    brandId: string,
-    where: PrismaWhereQuery,
-    take: number,
-  ): Promise<CrossPostCandidate[]> {
-    const { prisma } = this.postsService;
-    // sql-risk-audit: ignore unbounded-read -- `take` is one of the CROSS_POST_*_LIMIT constants (a few hundred ids); the id-only select reads no captions.
-    // tenant-scope-ignore: public profile read; publicPublishedWhere pins one public brand and isDeleted: false.
-    const ordered = await prisma.post.findMany({
-      orderBy: { createdAt: 'desc' },
-      select: { id: true },
-      take,
-      where,
-    });
-    if (ordered.length === 0) {
-      return [];
-    }
-    const ids = ordered.map((post) => post.id);
-    // sql-risk-audit: ignore raw-sql-review -- Primary-key lookup of the ids selected above, pinned to one brand and isDeleted = false; `left()` only trims the caption column.
-    const rows = await prisma.$queryRaw<CrossPostRow[]>(Prisma.sql`
-      SELECT "id", "platform", "url", "createdAt", "publishedAt",
-             left("description", ${CROSS_POST_DESCRIPTION_LENGTH}) AS "description"
-      FROM "posts"
-      WHERE "id" IN (${Prisma.join(ids)})
-        AND "brandId" = ${brandId}
-        AND "isDeleted" = false`);
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    return ids.flatMap((id) => {
-      const row = byId.get(id);
-      return row ? [row] : [];
-    });
-  }
-
-  /** Public network posts of a brand that copy one of its native posts. */
-  private async findBrandCrossPostIds(brandId: string): Promise<string[]> {
-    const natives = await this.loadCrossPostCandidates(
-      brandId,
-      {
-        ...publicPublishedWhere(brandId),
-        platform: CredentialPlatform.GENFEED,
-      },
-      CROSS_POST_NATIVE_LIMIT,
-    );
-    if (natives.length === 0) {
-      return [];
-    }
-    const networkPosts = await this.loadCrossPostCandidates(
-      brandId,
-      {
-        ...publicPublishedWhere(brandId),
-        platform: { not: CredentialPlatform.GENFEED },
-      },
-      CROSS_POST_NETWORK_LIMIT,
-    );
-    return findCrossPostIds(natives, networkPosts);
-  }
-
-  /** Where a native post also went live. */
-  private async findCrossPosts(
-    post: CrossPostCandidate & { brandId?: string },
-  ) {
-    if (!post.brandId) {
-      return [];
-    }
-    const networkPosts = await this.loadCrossPostCandidates(
-      post.brandId,
-      {
-        ...publicPublishedWhere(post.brandId),
-        platform: { not: CredentialPlatform.GENFEED },
-        url: { not: null },
-      },
-      CROSS_POST_NETWORK_LIMIT,
-    );
-    return listCrossPosts(post, networkPosts);
   }
 }

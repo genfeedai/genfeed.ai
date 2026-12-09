@@ -12,6 +12,10 @@ import {
   FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
+import {
+  hasUnresolvedOpenapiRefs,
+  inlineOpenapiInputSchema,
+} from '@api/services/integrations/provider-schema/openapi-property.util';
 import alibabaHappyWanOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/alibaba-happywan.schema.json';
 import flux3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/flux-3-image.schema.json';
 import googleNanoBanana3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/google-nano-banana-3.schema.json';
@@ -27,6 +31,7 @@ import {
   type ReviewedRateSheetEntry,
 } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { platformTenantProof } from '@libs/prisma/platform-scope';
 
 export interface RateSeedLogger {
@@ -250,12 +255,23 @@ async function seedEntry(
     );
     return false;
   }
+  // The stored schema keeps enums inline: the OpenAPI document its `allOf`
+  // refs point into is not stored on the model row.
+  const sourceOpenapi = fixture?.openapi ?? usableObserved?.openapi;
+  const inline = (schema: unknown): Prisma.InputJsonValue =>
+    (isRecord(schema) && isRecord(sourceOpenapi)
+      ? inlineOpenapiInputSchema(schema, sourceOpenapi)
+      : schema) as Prisma.InputJsonValue;
+  const storedNeedsInline =
+    hasSchema && hasUnresolvedOpenapiRefs(model.providerInputSchema);
   const inputSchema: Prisma.InputJsonValue = hasSchema
-    ? (model.providerInputSchema as Prisma.InputJsonValue)
+    ? storedNeedsInline
+      ? inline(model.providerInputSchema)
+      : (model.providerInputSchema as Prisma.InputJsonValue)
     : fixture
-      ? (fixture.openapi.components.schemas.Input as Prisma.InputJsonValue)
+      ? inline(fixture.openapi.components.schemas.Input)
       : !isEmptySchema(usableObserved?.inputSchema)
-        ? (usableObserved?.inputSchema as Prisma.InputJsonValue)
+        ? inline(usableObserved?.inputSchema)
         : {};
   const schemaRecord: Record<string, unknown> =
     typeof inputSchema === 'object' &&
@@ -354,6 +370,7 @@ async function seedEntry(
             providerInputSchema: inputSchema,
             providerSchemaFamily: fixture.schemaFamily,
           }),
+      ...(storedNeedsInline ? { providerInputSchema: inputSchema } : {}),
       // A candidate read before this promotion was compared with the contract
       // it replaces (or with none), so it is not a change to the new rates.
       // The next refresh reads the provider again and raises a real one.

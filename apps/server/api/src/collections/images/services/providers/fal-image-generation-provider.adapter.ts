@@ -55,9 +55,12 @@ export class FalImageGenerationProviderAdapter
             request.modelSchemaFamily as FalSchemaFamily,
             request.modelInputSchema as FalJsonSchema,
             {
+              aspectRatio: request.createImageDto.aspectRatio,
               height: request.height,
               prompt: request.prompt,
+              quality: request.createImageDto.quality,
               referenceImageUrls: request.referenceImageUrls,
+              resolution: request.createImageDto.resolution,
               seed: request.createImageDto.seed,
               width: request.width,
             },
