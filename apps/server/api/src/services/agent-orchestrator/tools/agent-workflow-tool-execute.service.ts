@@ -295,9 +295,15 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
+    // A run over a list also reports each item, in the order the list was given.
+    const batch = await this.batchWorkflowExecutionService.readBatchResults(
+      ctx.organizationId,
+      runId,
+    );
+
     return {
       creditsUsed: 0,
-      data: { run },
+      data: batch ? { batch, run } : { run },
       success: true,
     };
   }

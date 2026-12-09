@@ -69,6 +69,7 @@ import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapte
 import { YoutubeSocialAdapter } from '@api/collections/workflows/services/adapters/youtube-social.adapter';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
+import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import { ContentLearningWorkflowService } from '@api/collections/workflows/services/content-learning-workflow.service';
 import { ContentProductionWorkflowService } from '@api/collections/workflows/services/content-production-workflow.service';
 import { LivestreamBotWorkflowService } from '@api/collections/workflows/services/livestream-bot-workflow.service';
@@ -273,6 +274,7 @@ import { Module } from '@nestjs/common';
     YoutubeSocialAdapter,
     SocialAdapterFactory,
     BatchWorkflowExecutionService,
+    BatchWorkflowResultsService,
     WorkflowInputAssetResolverService,
     WorkflowTemplateSummaryService,
     WorkflowEngineExecutorHelperService,

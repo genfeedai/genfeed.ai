@@ -2,6 +2,10 @@ import {
   BATCH_WORKFLOW_EXECUTION_ID,
   buildBatchWorkflowExecutionDefinition,
 } from '@api/collections/workflows/services/batch-workflow-execution.definition';
+import {
+  type BatchResults,
+  BatchWorkflowResultsService,
+} from '@api/collections/workflows/services/batch-workflow-results.service';
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import {
   type WorkflowAssetInputType,
@@ -69,6 +73,7 @@ export class BatchWorkflowExecutionService implements OnModuleInit {
     private readonly workflowRunner: SystemWorkflowRunnerService,
     private readonly assetResolver: WorkflowInputAssetResolverService,
     private readonly admissionPlan: WorkflowGenerationAdmissionPlanService,
+    private readonly batchResults: BatchWorkflowResultsService,
   ) {}
 
   onModuleInit(): void {
@@ -152,6 +157,14 @@ export class BatchWorkflowExecutionService implements OnModuleInit {
         totalCredits: null,
       };
     }
+  }
+
+  /** Per-item status and output assets of a batch; null when the id is not a batch. */
+  readBatchResults(
+    organizationId: string,
+    batchId: string,
+  ): Promise<BatchResults | null> {
+    return this.batchResults.read(organizationId, batchId);
   }
 
   private async findPinnedWorkflow(workflowId: string, organizationId: string) {

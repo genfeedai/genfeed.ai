@@ -10,8 +10,8 @@ import {
 import {
   batchChildExecutionKey,
   readBatchChildWorkflowVersionId,
-  readWorkflowOutputIngredientIds,
 } from '@api/collections/turbo-projects/services/turbo-project-workflow-output.util';
+import { findWorkflowRunOutputIngredient } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { CacheService } from '@api/services/cache/cache.service';
@@ -84,8 +84,6 @@ type ItemOutcome =
       kind: 'completed';
     }
   | { error: string; item: TurboProjectItem; kind: 'failed' };
-
-type OutputIngredient = { category: string; id: string };
 
 /** Lineage key tying a review inbox item back to its Turbo project item. */
 export function turboProjectItemSourceKey(itemId: string): string {
@@ -621,9 +619,11 @@ export class TurboProjectReconcileService {
       const key = keyByItemId.get(item.id);
       const child = key ? childByKey.get(key) : undefined;
       if (child?.status === WorkflowExecutionStatus.COMPLETED) {
-        const output = await this.findOutputIngredient(
+        const output = await findWorkflowRunOutputIngredient(
+          this.prisma,
           organizationId,
           child.id,
+          OUTPUT_CATEGORIES,
         );
         outcomes.push(
           output
@@ -658,53 +658,6 @@ export class TurboProjectReconcileService {
       }
     }
     return outcomes;
-  }
-
-  /**
-   * The child run's output: an ingredient id its nodes return (last node
-   * first, tenant-validated), else the newest media ingredient linked to the
-   * run. Ids win so a node that returns its final output (e.g. a stitched
-   * video) is never shadowed by an earlier intermediate clip.
-   */
-  private async findOutputIngredient(
-    organizationId: string,
-    childExecutionId: string,
-  ): Promise<OutputIngredient | null> {
-    const nodeResults = await this.prisma.workflowExecutionNodeResult.findMany({
-      orderBy: { completedAt: 'asc' },
-      select: { output: true },
-      where: { executionId: childExecutionId, organizationId },
-    });
-    const candidateIds = readWorkflowOutputIngredientIds(
-      nodeResults.map((nodeResult) => nodeResult.output),
-    );
-    if (candidateIds.length > 0) {
-      const candidates = await this.prisma.ingredient.findMany({
-        select: { category: true, id: true },
-        where: scopedWhere(organizationId, {
-          category: { in: OUTPUT_CATEGORIES },
-          id: { in: candidateIds },
-        }),
-      });
-      const candidatesById = new Map(
-        candidates.map((candidate) => [candidate.id, candidate]),
-      );
-      for (const id of candidateIds) {
-        const candidate = candidatesById.get(id);
-        if (candidate) {
-          return candidate;
-        }
-      }
-    }
-
-    return this.prisma.ingredient.findFirst({
-      orderBy: { createdAt: 'desc' },
-      select: { category: true, id: true },
-      where: scopedWhere(organizationId, {
-        category: { in: OUTPUT_CATEGORIES },
-        workflowExecutionId: childExecutionId,
-      }),
-    });
   }
 
   /**

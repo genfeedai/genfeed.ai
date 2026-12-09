@@ -684,6 +684,7 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
     findAll: vi.fn(),
     findOne: vi.fn(),
   };
+  const batchService = { readBatchResults: vi.fn() };
   const ctx = {
     organizationId: 'org-1',
     userId: 'user-1',
@@ -693,15 +694,41 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
 
   beforeEach(() => {
     vi.clearAllMocks();
+    batchService.readBatchResults.mockResolvedValue(null);
     handler = new AgentWorkflowToolExecuteService(
       {} as never,
       {} as never,
       {} as never,
       workflowExecutionsService as never,
       {} as never,
-      {} as never,
+      batchService as never,
       {} as never,
     );
+  });
+
+  it('adds each item of a run over a list, in the order the list was given', async () => {
+    const batch = {
+      batchId: 'batch-1',
+      doneCount: 2,
+      failedCount: 1,
+      itemCount: 3,
+      items: [
+        { index: 0, outputAssetId: 'video-a', status: 'completed' },
+        { error: 'Provider refused', index: 1, status: 'failed' },
+        { index: 2, status: 'running' },
+      ],
+      status: 'RUNNING',
+    };
+    workflowExecutionsService.findOne.mockResolvedValue({ id: 'batch-1' });
+    batchService.readBatchResults.mockResolvedValue(batch);
+
+    const result = await handler.getWorkflowRun({ runId: 'batch-1' }, ctx);
+
+    expect(batchService.readBatchResults).toHaveBeenCalledWith(
+      'org-1',
+      'batch-1',
+    );
+    expect(result.data).toEqual({ batch, run: { id: 'batch-1' } });
   });
 
   it('lists workflow runs scoped to the caller organization, converting offset to page', async () => {

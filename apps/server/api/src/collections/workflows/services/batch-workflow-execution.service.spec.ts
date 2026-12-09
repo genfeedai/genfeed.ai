@@ -1,4 +1,5 @@
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
+import type { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import type { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import type { WorkflowInputAssetResolverService } from '@api/collections/workflows/services/workflow-input-asset-resolver.service';
 import type { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
@@ -100,6 +101,7 @@ function setup() {
     runner as unknown as SystemWorkflowRunnerService,
     resolver as unknown as WorkflowInputAssetResolverService,
     admissionPlan as unknown as WorkflowGenerationAdmissionPlanService,
+    {} as unknown as BatchWorkflowResultsService,
   );
   return { admissionPlan, queued, registered, resolver, service };
 }
