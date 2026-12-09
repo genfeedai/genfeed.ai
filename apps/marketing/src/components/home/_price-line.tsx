@@ -45,7 +45,6 @@ export default function HomePriceLine({
       )}{' '}
       <Button
         asChild
-        className="font-semibold underline"
         size={ButtonSize.INLINE}
         textTransform="none"
         variant={ButtonVariant.LINK}

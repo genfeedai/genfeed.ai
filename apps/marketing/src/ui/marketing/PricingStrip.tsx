@@ -131,7 +131,7 @@ export default function PricingStrip({
         <GridFrameCell className="py-3 text-center" padding="none">
           <Button
             asChild
-            className="text-xs font-semibold uppercase tracking-label"
+            textTransform="uppercase"
             variant={ButtonVariant.LINK}
             withWrapper={false}
           >

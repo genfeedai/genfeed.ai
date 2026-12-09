@@ -1,5 +1,5 @@
 import { getAppSignUpUrl } from '@data/app-links';
-import { CardPadding } from '@genfeedai/contracts';
+import { CardGap, CardPadding } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
 import PricingStrip from '@ui/marketing/PricingStrip';
@@ -112,7 +112,8 @@ export default function HireAgentsContent() {
         {/* Highlight Card */}
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
           <Card
-            bodyClassName="flex flex-col items-center gap-8 sm:p-8 md:flex-row"
+            bodyClassName="items-center md:flex-row"
+            gap={CardGap.LG}
             padding={CardPadding.XL}
           >
             <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary">

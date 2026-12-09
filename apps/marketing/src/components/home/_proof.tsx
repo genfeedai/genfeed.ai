@@ -72,7 +72,6 @@ function ProofPost({ post }: { post: HomeProofPost }): React.ReactElement {
         ) : null}
         <Button
           asChild
-          className="text-sm font-semibold underline"
           size={ButtonSize.INLINE}
           textTransform="none"
           variant={ButtonVariant.LINK}

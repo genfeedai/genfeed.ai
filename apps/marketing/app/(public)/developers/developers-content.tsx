@@ -23,6 +23,7 @@ import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper
 import CommandBlock from '@public/agent-clients/agent-client-command-block';
 import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
 import {
   GridFrame,
   GridFrameCell,
@@ -94,10 +95,10 @@ function FinishedOutput(): React.ReactElement | null {
                   'You approve it in Genfeed. schedule_release runs only when you ask.',
                 ],
               ].map(([call, detail], index) => (
-                <li className="flex gap-4" key={call}>
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border text-sm font-semibold tabular-nums text-muted-foreground">
+                <li className="flex items-start gap-4" key={call}>
+                  <Badge isMono shape="pill" variant="outline">
                     {index + 1}
-                  </span>
+                  </Badge>
                   <span className="flex flex-col">
                     <span className="font-semibold text-foreground">
                       {call}

@@ -75,7 +75,7 @@ export default function HomeAsks({
                 </Text>
                 <Button
                   asChild
-                  className="mt-4 text-sm font-semibold underline"
+                  className="mt-4"
                   size={ButtonSize.INLINE}
                   textTransform="none"
                   variant={ButtonVariant.LINK}

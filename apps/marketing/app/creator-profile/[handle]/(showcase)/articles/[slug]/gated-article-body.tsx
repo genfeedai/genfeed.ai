@@ -1,12 +1,13 @@
 'use client';
 
 import { getSupportCreatorHref } from '@data/app-links';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, CardGap, CardPadding } from '@genfeedai/contracts';
 import { creatorArticlePath } from '@genfeedai/contracts/constants';
 import type {
   ArticleAccessView,
   GatedArticleBodyProps,
 } from '@props/content/public-article.props';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { Text } from '@ui/typography/text';
 import { LockKeyhole } from 'lucide-react';
@@ -88,9 +89,12 @@ export default function GatedArticleBody({
         resource={null}
       />
       {full ? null : (
-        <aside
+        <Card
           aria-label="Paid article"
-          className="mt-8 flex flex-col gap-4 rounded-xl border border-border bg-card p-6"
+          as="aside"
+          className="mt-8"
+          gap={CardGap.LG}
+          padding={CardPadding.XL}
         >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <LockKeyhole className="size-4" aria-hidden="true" />
@@ -102,7 +106,7 @@ export default function GatedArticleBody({
           <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
             <a href={getSupportCreatorHref(handle, articleId)}>Keep reading</a>
           </Button>
-        </aside>
+        </Card>
       )}
     </>
   );

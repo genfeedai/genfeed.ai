@@ -59,7 +59,7 @@ function AskMock({
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-4">
-      <div className="rounded-md border border-border bg-tertiary px-3 py-2.5">
+      <div className="border-y border-border py-2.5">
         <Text size="sm">{copy.prompt}</Text>
       </div>
       <Text color="muted" size="sm">

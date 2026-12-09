@@ -192,7 +192,7 @@ export default function FAQContent({
 
         {/* Mobile CTA - only visible on mobile */}
         <section className="lg:hidden w-full pb-20 px-8">
-          <Card className="text-center" padding={CardPadding.XL}>
+          <Card isCentered padding={CardPadding.XL}>
             <div className="flex items-center justify-center gap-3 mb-4">
               <div className="flex size-10 items-center justify-center rounded-md border border-border bg-tertiary">
                 <MessageSquare className="size-5 text-foreground" />

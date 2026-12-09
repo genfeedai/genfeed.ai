@@ -33,7 +33,6 @@ export default function HomeFaq({
           </Heading>
           <Button
             asChild
-            className="text-sm font-semibold underline"
             size={ButtonSize.INLINE}
             textTransform="none"
             variant={ButtonVariant.LINK}

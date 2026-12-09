@@ -1,9 +1,8 @@
 import { getAppSignUpUrl, SIGN_UP_LABEL, SIGN_UP_OFFER } from '@data/app-links';
 import { BOOKING_HREF, BOOKING_PAGE_SLUG } from '@data/booking.data';
 import { getLandingRelatedLinks } from '@data/related-links.data';
-import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { ServiceLandingActionsProps } from '@props/website/service-landing.props';
-import Card from '@ui/card/Card';
 import {
   GridFrame,
   GridFrameCell,
@@ -171,65 +170,64 @@ export default function ServiceLandingPage({
           showFooter={false}
         >
           <WebSection maxWidth="md" className="pt-0">
-            <Card
-              bodyClassName="grid gap-8 sm:p-8 md:grid-cols-[1.4fr_0.8fr] md:p-12"
-              padding={CardPadding.XL}
-            >
-              <div>
-                <Text as="p" className="mb-6" variant="lede">
-                  {config.intro}
-                </Text>
+            <GridFrame>
+              <GridFrameRow className="md:grid-cols-[1.4fr_0.8fr]">
+                <GridFrameCell padding="lg">
+                  <Text as="p" className="mb-6" variant="lede">
+                    {config.intro}
+                  </Text>
 
-                <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                  <span className="border border-border px-3 py-2 text-muted-foreground">
-                    {config.isAgentFirst
-                      ? SIGN_UP_OFFER
-                      : isBookingPage
-                        ? 'Contract per customer'
-                        : 'Self-serve, pay when you publish'}
-                  </span>
-                  <span className="border border-border px-3 py-2 text-muted-foreground">
-                    {config.priceLabel ??
-                      (config.isAgentFirst
-                        ? 'Use the agent you already have'
-                        : 'Custom, scoped on a call')}
-                  </span>
-                  {config.priceNote ? (
-                    <span className="border border-border px-3 py-2">
-                      {config.priceNote}
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+                    <span className="border border-border px-3 py-2 text-muted-foreground">
+                      {config.isAgentFirst
+                        ? SIGN_UP_OFFER
+                        : isBookingPage
+                          ? 'Contract per customer'
+                          : 'Self-serve, pay when you publish'}
                     </span>
-                  ) : null}
-                  <span className="border border-border px-3 py-2">
-                    {config.priceCtaHint ??
-                      (config.isAgentFirst
-                        ? 'Approve before publishing'
-                        : 'Book a call to scope it')}
-                  </span>
-                </div>
-              </div>
+                    <span className="border border-border px-3 py-2 text-muted-foreground">
+                      {config.priceLabel ??
+                        (config.isAgentFirst
+                          ? 'Use the agent you already have'
+                          : 'Custom, scoped on a call')}
+                    </span>
+                    {config.priceNote ? (
+                      <span className="border border-border px-3 py-2">
+                        {config.priceNote}
+                      </span>
+                    ) : null}
+                    <span className="border border-border px-3 py-2">
+                      {config.priceCtaHint ??
+                        (config.isAgentFirst
+                          ? 'Approve before publishing'
+                          : 'Book a call to scope it')}
+                    </span>
+                  </div>
+                </GridFrameCell>
 
-              <div className="rounded-md border border-border bg-tertiary p-6">
-                <Text
-                  as="p"
-                  className="mb-4 flex items-center gap-2"
-                  variant="eyebrow"
-                >
-                  <CalendarRange className="size-4" />
-                  {config.fitLabel}
-                </Text>
-                <ul className="space-y-4">
-                  {config.fitSignals.map((signal) => (
-                    <li
-                      key={signal}
-                      className="flex gap-3 text-sm text-muted-foreground"
-                    >
-                      <BadgeCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                      <span>{signal}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Card>
+                <GridFrameCell className="bg-gray-100" padding="lg">
+                  <Text
+                    as="p"
+                    className="mb-4 flex items-center gap-2"
+                    variant="eyebrow"
+                  >
+                    <CalendarRange className="size-4" />
+                    {config.fitLabel}
+                  </Text>
+                  <ul className="space-y-4">
+                    {config.fitSignals.map((signal) => (
+                      <li
+                        key={signal}
+                        className="flex gap-3 text-sm text-muted-foreground"
+                      >
+                        <BadgeCheck className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        <span>{signal}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </GridFrameCell>
+              </GridFrameRow>
+            </GridFrame>
           </WebSection>
 
           <WebSection maxWidth="xl" className="gsap-section">
