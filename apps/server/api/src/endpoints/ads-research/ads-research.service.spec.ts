@@ -557,6 +557,30 @@ describe('AdsResearchService', () => {
     expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
   });
 
+  it('refuses the credential of another organization and dispatches nothing', async () => {
+    const credentialId = testId('credential');
+    credentialsService.findOne.mockImplementation(
+      async (where: { id: string; organizationId: string }) =>
+        where.id === credentialId && where.organizationId === 'org-owner'
+          ? { accessToken: 'sealed-token' }
+          : null,
+    );
+
+    await expect(
+      service.generateAdPack('org-other', {
+        adAccountId: 'advertiser-1',
+        adId: 'ad-1',
+        credentialId,
+        platform: AdsPlatform.TIKTOK,
+        source: 'my_accounts',
+        userId: 'user-1',
+      }),
+    ).rejects.toThrow('was not found or is disconnected');
+
+    expect(adsGatewayService.getAdapter).not.toHaveBeenCalled();
+    expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
+  });
+
   it('serves connected TikTok ads through the platform-generic gateway adapter', async () => {
     const credentialId = testId('credential');
     credentialsService.findOne.mockResolvedValue({

@@ -506,6 +506,7 @@ export type DesktopLocalDelegationStatus =
   | 'working';
 
 export interface IDesktopLocalDelegationRecord {
+  brandId?: string | null;
   brief: string;
   childThreadId: string;
   completedAt: string | null;
@@ -520,9 +521,11 @@ export interface IDesktopLocalDelegationRecord {
   title: string;
   updatedAt: string;
   workflowSlug: string | null;
+  workspaceFolder?: string | null;
 }
 
 export interface IDesktopLocalDelegateTaskRequest {
+  brandId?: string | null;
   brief: string;
   childThreadId?: string;
   model?: string | null;
@@ -531,6 +534,7 @@ export interface IDesktopLocalDelegateTaskRequest {
   runtimeKey?: AgentExternalRuntimeKey;
   title: string;
   workflowSlug?: string | null;
+  workspaceFolder?: string | null;
 }
 
 export type DesktopCreativeDecisionKind =
@@ -979,12 +983,16 @@ export type DesktopEditingToolKey =
 export type DesktopEditingToolStatus = 'found' | 'missing' | 'too-old';
 
 export interface IDesktopEditingTool {
+  /** Verified capabilities reported by the binary (for example ffmpeg filters). */
+  capabilities?: string[];
   /** The one command that installs it. Desktop never runs it itself. */
   installCommand: string;
   key: DesktopEditingToolKey;
   label: string;
   /** Oldest version the Genfeed skills need; null when any version works. */
   minimumVersion: string | null;
+  /** Missing capabilities required by local finishing skills, if any. */
+  missingCapabilities?: string[];
   /** Where it was found; null when it is missing. */
   path: string | null;
   status: DesktopEditingToolStatus;

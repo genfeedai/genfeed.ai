@@ -114,7 +114,7 @@ export default function NewsletterSubscribeForm({
               'h-12 sm:h-10',
               state === 'error'
                 ? 'border-destructive'
-                : 'focus-within:border-foreground/50',
+                : 'focus-within:border-border-strong',
             )}
           >
             <Input

@@ -42,11 +42,15 @@
     }
   },
   "toolbar": {
+    "deleteClip": "Eliminar clip seleccionado",
+    "deleteClipTooltip": "Eliminar clip seleccionado (Supr)",
     "redo": "Rehacer",
     "redoTooltip": "Rehacer (Mayús+Cmd/Ctrl+Z)",
     "saveFailed": "Aún sin guardar. Reintentando",
     "saved": "Todos los cambios guardados",
     "saving": "Guardando…",
+    "splitClip": "Dividir clip en el cabezal",
+    "splitClipTooltip": "Dividir clip en el cabezal (Cmd/Ctrl+B)",
     "undo": "Deshacer",
     "undoTooltip": "Deshacer (Cmd/Ctrl+Z)",
     "unsaved": "Cambios sin guardar"

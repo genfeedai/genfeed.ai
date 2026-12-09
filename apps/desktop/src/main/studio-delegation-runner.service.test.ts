@@ -297,6 +297,23 @@ describe('StudioDelegationRunnerService end-to-end', () => {
     expect(controlPlane.getDelegation(second.taskId)?.status).toBe('cancelled');
     expect(processes[2].child.signalCode).toBe('SIGTERM');
 
+    // 4. Verify local_video_finisher fails fast when workspaceFolder is missing.
+    const missingFolder = controlPlane.delegateTask({
+      brandId: 'brand-1',
+      brief: 'Cut 5 vertical Shorts from episode.mp4',
+      parentThreadId: 'thread_cloud_1',
+      role: 'local_video_finisher',
+      runtimeKey: 'local/claude-cli',
+      title: 'Episode Shorts',
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(controlPlane.getDelegation(missingFolder.taskId)?.status).toBe(
+      'failed',
+    );
+    expect(controlPlane.getDelegation(missingFolder.taskId)?.summary).toContain(
+      'requires an approved workspaceFolder',
+    );
+
     // Cleanly close lead process.
     processes[0].exit(0);
   });

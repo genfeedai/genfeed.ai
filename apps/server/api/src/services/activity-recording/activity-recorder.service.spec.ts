@@ -106,11 +106,11 @@ describe('ActivityRecorderService', () => {
 
     const activity = await recorder.record({
       ...base,
-      key: ActivityKey.IMAGE_GENERATED,
+      key: ActivityKey.MUSIC_GENERATED,
       value: 'ingredient-1',
     });
 
-    expect(activity.key).toBe(ActivityKey.IMAGE_GENERATED);
+    expect(activity.key).toBe(ActivityKey.MUSIC_GENERATED);
     expect(tx.activity.create).toHaveBeenCalledTimes(1);
     expect(events).toHaveLength(0);
     expect(deliveries).toHaveLength(0);
@@ -118,7 +118,7 @@ describe('ActivityRecorderService', () => {
       activities: [
         expect.objectContaining({
           id: 'activity-1',
-          key: ActivityKey.IMAGE_GENERATED,
+          key: ActivityKey.MUSIC_GENERATED,
           organizationId: 'org-1',
           userId: 'user-1',
         }),
@@ -384,6 +384,63 @@ describe('ActivityRecorderService', () => {
       { key: ActivityKey.IMAGE_FAILED, value: 'again' },
     );
     expect(unchanged.events).toHaveLength(0);
+  });
+
+  describe('a finished generation', () => {
+    const processing = (origin: ActionOrigin | undefined) => ({
+      action: ActivityKey.IMAGE_PROCESSING,
+      brandId: 'brand-1',
+      createdAt: new Date('2026-09-27T09:00:00.000Z'),
+      data: {
+        key: ActivityKey.IMAGE_PROCESSING,
+        value: '{}',
+        ...(origin ? { origin } : {}),
+      },
+      entityId: 'ingredient-1',
+      entityModel: 'Ingredient',
+      id: 'activity-9',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    });
+    const finish = (origin: ActionOrigin | undefined) => {
+      const harness = makeRecorder({ existingActivity: processing(origin) });
+      return harness.recorder
+        .update(
+          { id: 'activity-9', organizationId: 'org-1' },
+          { key: ActivityKey.IMAGE_GENERATED, value: '{}' },
+        )
+        .then(() => harness);
+    };
+
+    it.each([
+      ActionOrigin.MCP,
+      ActionOrigin.AGENT,
+      ActionOrigin.API,
+      ActionOrigin.CLI,
+    ])('tells the bell when it was started over %s', async (origin) => {
+      const { deliveries, events } = await finish(origin);
+      expect(events).toEqual([
+        expect.objectContaining({
+          activityId: 'activity-9',
+          deduplicationKey: `${ActivityKey.IMAGE_GENERATED}/activity-9`,
+        }),
+      ]);
+      expect(deliveries).toEqual([
+        expect.objectContaining({ channel: 'in_app', userId: 'user-1' }),
+      ]);
+    });
+
+    it.each([
+      ActionOrigin.UI,
+      ActionOrigin.WORKFLOW,
+      ActionOrigin.UNKNOWN,
+      undefined,
+    ])('stays silent when it was started from %s', async (origin) => {
+      const { deliveries, events, publisher } = await finish(origin);
+      expect(events).toHaveLength(0);
+      expect(deliveries).toHaveLength(0);
+      expect(publisher.publishInboxUpdate).not.toHaveBeenCalled();
+    });
   });
 
   it('returns null when the activity to update is missing', async () => {

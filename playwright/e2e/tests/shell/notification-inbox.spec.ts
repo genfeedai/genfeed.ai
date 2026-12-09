@@ -81,6 +81,30 @@ async function mockInbox(page: Page, label: string, slug: string) {
           },
           {
             type: 'notification-inbox',
+            id: 'picture',
+            attributes: {
+              topic: 'generation.status',
+              occurredAt: '2026-09-05T09:45:00Z',
+              readAt: '2026-09-05T09:50:00Z',
+              outcome: 'completed',
+              severity: 'success',
+              sourceHref: `/${slug}/~/workspace/activity`,
+              sourceLabel: null,
+              failure: null,
+              activity: {
+                id: 'activity-picture',
+                key: ActivityKey.IMAGE_GENERATED,
+                value: 'img-e2e-1',
+                source: 'image-generate',
+                brandId: null,
+                entityId: 'img-e2e-1',
+                entityModel: 'Ingredient',
+                createdAt: '2026-09-05T09:45:00Z',
+              },
+            },
+          },
+          {
+            type: 'notification-inbox',
             id: 'approval',
             attributes: {
               topic: 'approval.requests',
@@ -241,6 +265,16 @@ for (const fixture of [
         .filter({ hasText: fixture.label }),
     ).toBeVisible();
     await expect(page.getByText('Unread', { exact: true })).toHaveCount(0);
+    // A finished generation shows its picture and opens the Library, not the
+    // Activity page.
+    const pictureRow = page
+      .getByTestId('notification-inbox-row')
+      .filter({ hasText: 'Ready in your Library.' });
+    await expect(pictureRow.locator('img')).toHaveAttribute('src', /img-e2e-1/);
+    await expect(pictureRow.getByRole('link')).toHaveAttribute(
+      'href',
+      /\/~\/library\/assets$/,
+    );
     // A tool approval alert opens the approvals queue on that approval, not
     // the Activity page, and says what the tool would do.
     const approvalLink = page

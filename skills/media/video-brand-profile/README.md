@@ -1,7 +1,7 @@
 # Video Brand Profile
 
 <!-- generated:start (bun run skills:generate; edit SKILL.md, not this block) -->
-Define and apply a reusable video brand profile: signature placement, caption font and position, thumbnail rules and export sizes
+Define and apply a Channel Video Profile V2 (per-format safe zones, signatures, captions, audio mastering, ASR dictionary, approval gates) aligned with Genfeed Brand OS
 
 ## Installation
 

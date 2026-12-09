@@ -182,6 +182,9 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/calendar',
     '/chatgpt',
     '/chatgpt/:channel',
+    '/christmas',
+    '/christmas/photos/:token',
+    '/christmas/thanks',
     '/claude',
     '/claude/:channel',
     '/claude-code',
@@ -221,6 +224,9 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/locales/:locale',
     '/locales/:locale/:client',
     '/locales/:locale/agent',
+    '/locales/:locale/christmas',
+    '/locales/:locale/christmas/photos/:token',
+    '/locales/:locale/christmas/thanks',
     '/locales/:locale/faq',
     '/locales/:locale/features',
     '/locales/:locale/pricing',
@@ -270,6 +276,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     // Served at /@:handle/* through a next.config rewrite: an `@` folder is a
     // parallel-route slot, so the pages live under this internal segment.
     '/creator-profile/:handle',
+    '/creator-profile/:handle/analytics',
     '/creator-profile/:handle/articles',
     '/creator-profile/:handle/articles/:slug',
     '/creator-profile/:handle/articles/:slug/preview',

@@ -1,0 +1,218 @@
+{
+  "key": "release-x-post",
+  "label": "Release X Post",
+  "category": "launch",
+  "description": "Turn a release's patch notes into a short X post that ends with the link to the full notes. Saves it as a draft on the brand's X account and never publishes or schedules it.",
+  "icon": "twitter",
+  "inputVariables": [
+    {
+      "key": "tag",
+      "label": "Release Tag",
+      "description": "Release tag, for example v0.3.16.",
+      "required": true,
+      "type": "text",
+      "defaultValue": ""
+    },
+    {
+      "key": "changelogUrl",
+      "label": "Changelog Link",
+      "description": "Public link to the full release notes.",
+      "required": true,
+      "type": "text",
+      "defaultValue": ""
+    },
+    {
+      "key": "notes",
+      "label": "Release Notes",
+      "description": "The patch notes for the release.",
+      "required": true,
+      "type": "text",
+      "defaultValue": ""
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "description": "Brand the draft is saved on. Set its id as the default when you install the workflow.",
+      "required": false,
+      "type": "text",
+      "defaultValue": ""
+    }
+  ],
+  "nodes": [
+    {
+      "id": "workflow-input-tag",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "data": {
+        "label": "Release Tag",
+        "config": {
+          "inputName": "tag",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-changelogUrl",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "data": {
+        "label": "Changelog Link",
+        "config": {
+          "inputName": "changelogUrl",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-notes",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "data": {
+        "label": "Release Notes",
+        "config": {
+          "inputName": "notes",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "workflow-input-brandId",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "data": {
+        "label": "Brand",
+        "config": {
+          "inputName": "brandId",
+          "inputType": "text",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "prompt-constructor",
+      "type": "genfeedAction",
+      "position": {
+        "x": 360,
+        "y": 170
+      },
+      "data": {
+        "label": "Build Post Prompt",
+        "inputVariableKeys": [
+          "tag",
+          "changelogUrl",
+          "notes"
+        ],
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write one X post for the Genfeed brand account about release {{tag}}. Patch notes:\n\n{{notes}}\n\nLead with the single change a user would care about most, then at most two more, each on its own line. Keep the text before the link under 230 characters. End with the link on its own last line, exactly: {{changelogUrl}}\n\nRules: write for X. Positive, plain voice. One sentence per line. No hashtags, no emoji, no quotation marks, no exclamation marks. Never write that the post is AI-generated or mention a disclaimer. Never write 'excited to announce', 'thrilled' or 'game-changer'. Do not put a brand or persona name in a title. Return only the post text.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "llm-post",
+      "type": "genfeedAction",
+      "position": {
+        "x": 720,
+        "y": 170
+      },
+      "data": {
+        "label": "Write X Post",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 600,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.5
+          }
+        }
+      }
+    },
+    {
+      "id": "publish-draft",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1080,
+        "y": 170
+      },
+      "data": {
+        "label": "Save X Draft",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "publish",
+          "parameters": {
+            "platforms": [
+              "twitter"
+            ],
+            "schedule": {
+              "type": "immediate"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "workflow-output-post",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1440,
+        "y": 170
+      },
+      "data": {
+        "label": "Post Draft Output",
+        "inputVariableKeys": [],
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "postDraft"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-prompt-to-llm",
+      "source": "prompt-constructor",
+      "target": "llm-post",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "edge-llm-to-publish",
+      "source": "llm-post",
+      "sourceHandle": "text",
+      "target": "publish-draft",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "edge-brand-to-publish",
+      "source": "workflow-input-brandId",
+      "target": "publish-draft",
+      "targetHandle": "brand"
+    },
+    {
+      "id": "edge-publish-to-output",
+      "source": "publish-draft",
+      "target": "workflow-output-post",
+      "targetHandle": "value"
+    }
+  ]
+}

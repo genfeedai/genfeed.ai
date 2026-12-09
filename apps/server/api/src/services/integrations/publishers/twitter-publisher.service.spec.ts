@@ -35,14 +35,27 @@ import type {
   PublishContext,
 } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { TwitterPublisherService } from '@api/services/integrations/publishers/twitter-publisher.service';
-import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import {
+  TwitterArticleMediaScopeError,
+  TwitterService,
+} from '@api/services/integrations/twitter/services/twitter.service';
 import {
   CredentialPlatform,
   PostCategory,
   PostStatus,
+  PublishErrorKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import type { ChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
+import {
+  type ChannelTargetSettings,
+  X_ARTICLE_COVER_IMAGE_URL_SETTING_KEY,
+  X_ARTICLE_INVALID_CONTENT_CODE,
+  X_ARTICLE_PREMIUM_REQUIRED_CODE,
+  X_ARTICLE_SAVE_AS_DRAFT_SETTING_KEY,
+  X_ARTICLE_SCOPE_MISSING_CODE,
+  X_POST_FORMAT_ARTICLE,
+  X_POST_FORMAT_SETTING_KEY,
+} from '@genfeedai/contracts/api-types/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -230,6 +243,9 @@ describe('TwitterPublisherService', () => {
           provide: TwitterService,
           useValue: {
             buildTweetUrl: vi.fn(),
+            createArticleDraft: vi.fn(),
+            publishArticle: vi.fn(),
+            uploadArticleImage: vi.fn(),
             uploadMedia: vi.fn(),
           },
         },
@@ -1393,6 +1409,261 @@ describe('TwitterPublisherService', () => {
           postId: context.postId,
         }),
       );
+    });
+  });
+
+  describe('native X Articles publishing', () => {
+    const mockArticlePost = {
+      id: mockPostId,
+      brandId: mockBrandId,
+      category: PostCategory.TEXT,
+      description:
+        '<h2>Why Native X Articles Win</h2><p>Read <strong>carefully</strong> and see <img src="https://cdn.example.com/inline.png" alt="Diagram" />.</p>',
+      ingredients: [],
+      isDeleted: false,
+      label: 'Why Native X Articles Win',
+      organizationId: mockOrganizationId,
+      status: PostStatus.DRAFT,
+      userId: mockUserId,
+    } as unknown as PostEntity;
+
+    const articleSettings: ChannelTargetSettings = {
+      [X_ARTICLE_COVER_IMAGE_URL_SETTING_KEY]:
+        'https://cdn.example.com/cover.png',
+      [X_POST_FORMAT_SETTING_KEY]: X_POST_FORMAT_ARTICLE,
+    };
+
+    it('uploads cover and inline images, persists article draft ID before publish, and returns live seed post URL', async () => {
+      const callOrder: string[] = [];
+      twitterService.uploadArticleImage
+        .mockImplementationOnce(async () => {
+          callOrder.push('upload-cover');
+          return 'media-cover-1';
+        })
+        .mockImplementationOnce(async () => {
+          callOrder.push('upload-inline');
+          return 'media-inline-1';
+        });
+      twitterService.createArticleDraft.mockImplementation(async () => {
+        callOrder.push('create-draft');
+        return { id: '189000123456', title: 'Why Native X Articles Win' };
+      });
+      postsService.patch.mockImplementation(async () => {
+        callOrder.push('persist-draft-id');
+        return {} as never;
+      });
+      twitterService.publishArticle.mockImplementation(async () => {
+        callOrder.push('publish-article');
+        return { postId: '1999888777666' };
+      });
+      twitterService.buildTweetUrl.mockReturnValue(
+        'https://x.com/testuser/status/1999888777666',
+      );
+
+      const result = await service.publish(
+        createPublishContext(mockArticlePost, articleSettings),
+      );
+
+      expect(callOrder).toEqual([
+        'upload-cover',
+        'upload-inline',
+        'create-draft',
+        'persist-draft-id',
+        'publish-article',
+      ]);
+      expect(twitterService.createArticleDraft).toHaveBeenCalledWith(
+        mockOrganizationId,
+        mockBrandId,
+        expect.objectContaining({
+          cover_media: {
+            media_category: 'tweet_image',
+            media_id: 'media-cover-1',
+          },
+          title: 'Why Native X Articles Win',
+        }),
+        mockCredentialId,
+      );
+      expect(postsService.patch).toHaveBeenCalledWith(mockPostId, {
+        externalShortcode: '189000123456',
+      });
+      expect(twitterService.publishArticle).toHaveBeenCalledWith(
+        mockOrganizationId,
+        mockBrandId,
+        '189000123456',
+        mockCredentialId,
+      );
+      expect(result).toEqual({
+        executionState: TargetExecutionState.PUBLISHED,
+        externalId: '1999888777666',
+        externalShortcode: '189000123456',
+        platform: CredentialPlatform.TWITTER,
+        success: true,
+        url: 'https://x.com/testuser/status/1999888777666',
+      });
+    });
+
+    it('reuses persisted externalShortcode draft ID on retry without creating a duplicate draft', async () => {
+      const retryPost = {
+        ...mockArticlePost,
+        externalShortcode: '189000123456',
+      } as unknown as PostEntity;
+      twitterService.publishArticle.mockResolvedValue({
+        postId: '1999888777999',
+      });
+      twitterService.buildTweetUrl.mockReturnValue(
+        'https://x.com/testuser/status/1999888777999',
+      );
+
+      const result = await service.publish(
+        createPublishContext(retryPost, articleSettings),
+      );
+
+      expect(twitterService.uploadArticleImage).not.toHaveBeenCalled();
+      expect(twitterService.createArticleDraft).not.toHaveBeenCalled();
+      expect(twitterService.publishArticle).toHaveBeenCalledWith(
+        mockOrganizationId,
+        mockBrandId,
+        '189000123456',
+        mockCredentialId,
+      );
+      expect(result).toMatchObject({
+        externalId: '1999888777999',
+        externalShortcode: '189000123456',
+        success: true,
+      });
+    });
+
+    it('creates a fresh draft once if a reused draft ID returns 404 from X', async () => {
+      const retryPost = {
+        ...mockArticlePost,
+        description: '<p>Plain article body</p>',
+        externalShortcode: '189000123456',
+      } as unknown as PostEntity;
+      twitterService.publishArticle
+        .mockRejectedValueOnce({ code: 404, message: 'Not Found' })
+        .mockResolvedValueOnce({ postId: '1999888778000' });
+      twitterService.createArticleDraft.mockResolvedValue({
+        id: '189000999999',
+        title: 'Why Native X Articles Win',
+      });
+      twitterService.buildTweetUrl.mockReturnValue(
+        'https://x.com/testuser/status/1999888778000',
+      );
+
+      const result = await service.publish(
+        createPublishContext(retryPost, {
+          [X_POST_FORMAT_SETTING_KEY]: X_POST_FORMAT_ARTICLE,
+        }),
+      );
+
+      expect(twitterService.createArticleDraft).toHaveBeenCalledTimes(1);
+      expect(twitterService.publishArticle).toHaveBeenCalledTimes(2);
+      expect(result).toMatchObject({
+        externalId: '1999888778000',
+        externalShortcode: '189000999999',
+        success: true,
+      });
+    });
+
+    it('creates an X Article draft without publishing when saveAsDraft is true', async () => {
+      twitterService.createArticleDraft.mockResolvedValue({
+        id: '189000555555',
+        title: 'Why Native X Articles Win',
+      });
+
+      const result = await service.publish(
+        createPublishContext(
+          {
+            ...mockArticlePost,
+            description: '<p>Draft body</p>',
+          } as unknown as PostEntity,
+          {
+            [X_ARTICLE_SAVE_AS_DRAFT_SETTING_KEY]: true,
+            [X_POST_FORMAT_SETTING_KEY]: X_POST_FORMAT_ARTICLE,
+          },
+        ),
+      );
+
+      expect(twitterService.publishArticle).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        externalId: '189000555555',
+        externalShortcode: '189000555555',
+        isProviderDraft: true,
+        success: true,
+      });
+    });
+
+    it('maps X Premium 403 errors to x_article_premium_required', async () => {
+      twitterService.createArticleDraft.mockRejectedValue({
+        code: 403,
+        data: { detail: 'X Premium subscription required to create Articles.' },
+        message: 'Request failed with code 403',
+      });
+
+      const result = await service.publish(
+        createPublishContext(
+          {
+            ...mockArticlePost,
+            description: '<p>Body</p>',
+          } as unknown as PostEntity,
+          { [X_POST_FORMAT_SETTING_KEY]: X_POST_FORMAT_ARTICLE },
+        ),
+      );
+
+      expect(result).toMatchObject({
+        errorCode: X_ARTICLE_PREMIUM_REQUIRED_CODE,
+        errorKind: PublishErrorKind.CONTENT_REJECTED,
+        success: false,
+      });
+    });
+
+    it('maps missing media.write scope errors to x_article_scope_missing', async () => {
+      twitterService.uploadArticleImage.mockRejectedValue(
+        new TwitterArticleMediaScopeError(),
+      );
+
+      const result = await service.publish(
+        createPublishContext(mockArticlePost, articleSettings),
+      );
+
+      expect(result).toMatchObject({
+        errorCode: X_ARTICLE_SCOPE_MISSING_CODE,
+        errorKind: PublishErrorKind.CHANNEL_DISCONNECTED,
+        success: false,
+      });
+    });
+
+    it('maps X 400 schema errors to x_article_invalid_content', async () => {
+      twitterService.createArticleDraft.mockRejectedValue({
+        code: 400,
+        data: { detail: 'Invalid content_state block range' },
+        message: 'Request failed with code 400',
+      });
+
+      const result = await service.publish(
+        createPublishContext(
+          {
+            ...mockArticlePost,
+            description: '<p>Body</p>',
+          } as unknown as PostEntity,
+          { [X_POST_FORMAT_SETTING_KEY]: X_POST_FORMAT_ARTICLE },
+        ),
+      );
+
+      expect(result).toMatchObject({
+        errorCode: X_ARTICLE_INVALID_CONTENT_CODE,
+        errorKind: PublishErrorKind.CONTENT_REJECTED,
+        success: false,
+      });
+    });
+
+    it('refuses timeline verification for X Articles so unconfirmed publishes never double-post', async () => {
+      await expect(
+        service.verifyPublished(
+          createPublishContext(mockArticlePost, articleSettings),
+          new Date(),
+        ),
+      ).rejects.toThrow('X Articles');
     });
   });
 });

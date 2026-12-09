@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { normalizeActionOrigin } from '@api/action-origin/action-origin.context';
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
 import {
   buildActivityMutation,
@@ -291,6 +292,14 @@ async function raiseAlert(
   alert: ActivityAlertOptions | undefined,
   logger: RecordingLogger | undefined,
 ): Promise<RecordingCommit> {
+  // A policy can limit itself to some origins: an event the person watched
+  // happen in the app needs no alert.
+  if (
+    policy.origins &&
+    !policy.origins.includes(normalizeActionOrigin(activity.origin))
+  ) {
+    return emptyCommit();
+  }
   const organizationId = activity.organizationId;
   const deduplicationKey = alert?.deduplicationKey ?? `${key}/${activity.id}`;
   const occurredAt = alert?.occurredAt ?? activity.createdAt ?? new Date();

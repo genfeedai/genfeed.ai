@@ -8,6 +8,7 @@ import type {
   IBrandOsPreviewRequest,
   IPaginatedResponse,
   IPlatformFlags,
+  IPublicBrandAnalytics,
   IPublicBrandReach,
   IPublicNewsletterArchive,
   IPublicNewsletterIssue,
@@ -201,6 +202,17 @@ export class PublicService extends HTTPBaseService {
       .get<{
         data?: IPublicBrandReach | null;
       }>(`brands/${encodeURIComponent(brandId)}/reach`)
+      .then((res) => res.data?.data ?? null);
+  }
+
+  /** The creator's reach by platform, or null when the brand is not public or hides it. */
+  public async findPublicAnalytics(
+    brandId: string,
+  ): Promise<IPublicBrandAnalytics | null> {
+    return await this.instance
+      .get<{
+        data?: IPublicBrandAnalytics | null;
+      }>(`brands/${encodeURIComponent(brandId)}/analytics`)
       .then((res) => res.data?.data ?? null);
   }
 

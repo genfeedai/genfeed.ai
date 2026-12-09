@@ -1130,6 +1130,7 @@ describe('AgentToolExecutorService', () => {
         { getWorkflow: vi.fn(), runWorkflow: vi.fn() } as never,
         { readBatchResults: vi.fn().mockResolvedValue(null) } as never,
         { get: vi.fn().mockResolvedValue(undefined) } as never,
+        { read: vi.fn().mockResolvedValue(null) } as never,
       ),
       passThroughScheduleAuthority as never,
     );
@@ -6600,6 +6601,7 @@ describe('AgentToolExecutorService', () => {
           { runAuthenticated: vi.fn() } as never,
           {} as never,
           { get: vi.fn().mockResolvedValue(undefined) } as never,
+          { read: vi.fn().mockResolvedValue(null) } as never,
         ),
         passThroughScheduleAuthority as never,
       ),

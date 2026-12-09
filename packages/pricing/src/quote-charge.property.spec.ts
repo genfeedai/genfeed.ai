@@ -35,7 +35,12 @@ import { resolveVariantSelectors } from './reviewed-rates/variant-selectors';
  * billing service makes when a provider result arrives.
  */
 
-const QUOTED_AT = '2026-12-08T23:00:00Z';
+const QUOTED_AT = new Date(
+  Math.max(
+    Date.parse('2026-12-08T23:00:00Z'),
+    ...REVIEWED_RATE_SHEET_ENTRIES.map((entry) => Date.parse(entry.verifiedAt)),
+  ) + 60_000,
+).toISOString();
 const MARGIN_MULTIPLIER = 3.33;
 const EVIDENCE_HASH = 'a'.repeat(64);
 

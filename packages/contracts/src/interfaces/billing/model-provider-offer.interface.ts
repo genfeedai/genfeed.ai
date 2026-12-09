@@ -65,6 +65,19 @@ export interface PublicModelProviderOffer {
   verifiedAt: string | null;
 }
 
+export interface PublicModelSampleOutput {
+  category: 'IMAGE' | 'VIDEO';
+  cdnUrl: string | null;
+  createdAt: string;
+  duration: number | null;
+  height: number | null;
+  id: string;
+  modelKey: string;
+  prompt: string | null;
+  thumbnailUrl?: string | null;
+  width: number | null;
+}
+
 export interface PublicModelDetail {
   aspectRatios: string[];
   capabilities: string[];
@@ -94,6 +107,7 @@ export interface PublicModelDetail {
   providers: PublicModelProviderOffer[];
   qualityTier?: string;
   recommendedFor: string[];
+  sampleOutputs?: PublicModelSampleOutput[];
   slug: string;
   speedTier?: string;
   supportsFeatures: string[];

@@ -1,4 +1,11 @@
 import type { RelatedLink } from '@data/related-links.data';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import Link from 'next/link';
 
 export interface RelatedLinksProps {
@@ -26,22 +33,25 @@ export default function RelatedLinks({
       aria-label={title}
       className={`mx-auto w-full max-w-6xl px-6 pb-20 ${className ?? ''}`}
     >
-      <h2 className="mb-6 text-2xl font-semibold">{title}</h2>
-      <ul className="grid grid-cols-1 gap-px bg-foreground/10 sm:grid-cols-2 lg:grid-cols-3">
-        {links.map((link) => (
-          <li key={link.href} className="bg-background">
-            <Link
-              className="block h-full p-5 transition-colors hover:bg-foreground/5"
-              href={link.href}
-            >
-              <span className="block font-semibold">{link.label}</span>
-              <span className="mt-1 block text-sm text-foreground/60">
-                {link.description}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <Heading as="h2" className="mb-6" size="2xl">
+        {title}
+      </Heading>
+      <GridFrame>
+        <GridFrameRow as="ul" columns={3}>
+          {links.map((link) => (
+            <GridFrameCell as="li" isInteractive key={link.href} padding="none">
+              <Link className="block h-full p-5" href={link.href}>
+                <Text as="span" className="block" weight="semibold">
+                  {link.label}
+                </Text>
+                <Text as="span" className="mt-1 block" color="muted" size="sm">
+                  {link.description}
+                </Text>
+              </Link>
+            </GridFrameCell>
+          ))}
+        </GridFrameRow>
+      </GridFrame>
     </nav>
   );
 }

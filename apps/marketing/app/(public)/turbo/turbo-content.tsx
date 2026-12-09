@@ -1,6 +1,11 @@
 import { ButtonSize } from '@genfeedai/contracts';
 import { EnvironmentService } from '@services/core/environment.service';
 import PricingStrip from '@ui/marketing/PricingStrip';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
@@ -90,81 +95,76 @@ export default function TurboContent() {
         title="Your brand in, on-brand content out"
       >
         <section className="gsap-section max-w-6xl mx-auto pb-16 px-6">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-8 text-foreground"
-          >
+          <Heading as="h2" className="mb-8" size="2xl">
             How it works
           </Heading>
-          <div className="gsap-grid grid grid-cols-1 gap-1.5 md:grid-cols-2">
-            {STEPS.map((step) => (
-              <div
-                key={step.title}
-                className="gsap-card gen-card-spotlight p-8"
-              >
-                <Heading as="h3" className="font-semibold mb-2 text-foreground">
-                  {step.title}
-                </Heading>
-                <Text className="text-sm text-foreground/70">
-                  {step.description}
-                </Text>
-              </div>
-            ))}
-          </div>
+          <GridFrame>
+            <GridFrameRow as="ol" className="gsap-grid" columns={2}>
+              {STEPS.map((step) => (
+                <GridFrameCell
+                  as="li"
+                  className="gsap-card"
+                  key={step.title}
+                  padding="lg"
+                >
+                  <Heading as="h3" className="mb-2" size="lg">
+                    {step.title}
+                  </Heading>
+                  <Text as="p" color="muted" size="sm">
+                    {step.description}
+                  </Text>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
         </section>
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-2 text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             Nothing posts without you
           </Heading>
-          <Text className="text-foreground/70">
+          <Text as="p" color="muted">
             Every draft waits for your approval. Reject one and tell us why; we
             keep your reason with it.
           </Text>
         </section>
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-2 text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             Learns from what you approve
           </Heading>
-          <Text className="text-foreground/70">
+          <Text as="p" color="muted">
             Drafts you approve become examples for your next batches, and once
             you have published posts, the ones that perform guide them too.
           </Text>
         </section>
         <section className="max-w-4xl mx-auto pb-16 px-6">
-          <div className="border border-[var(--gen-accent-border)] bg-[var(--gen-accent-bg)] p-6 sm:p-12 text-center">
-            <PricingStrip className="mb-6" />
-            <div className="flex flex-row items-center flex-wrap gap-4 justify-center">
-              <TurboSignupButton />
-            </div>
-          </div>
+          <GridFrame>
+            <GridFrameRow>
+              <GridFrameCell className="flex flex-col items-center gap-6 text-center sm:p-12">
+                <PricingStrip />
+                <div className="flex flex-row flex-wrap items-center justify-center gap-4">
+                  <TurboSignupButton />
+                </div>
+              </GridFrameCell>
+            </GridFrameRow>
+          </GridFrame>
         </section>
         <section className="gsap-section max-w-6xl mx-auto pb-16 px-6">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-8 text-foreground"
-          >
+          <Heading as="h2" className="mb-8" size="2xl">
             Frequently asked questions
           </Heading>
           <FaqGrid items={FAQS} />
         </section>
         <section className="max-w-4xl mx-auto pb-16 px-6">
-          <div className="gen-card-spotlight p-6 sm:p-12 text-center">
-            <Heading
-              as="h2"
-              className="text-2xl font-semibold mb-6 text-foreground"
-            >
-              Ready when you are
-            </Heading>
-            <div className="flex justify-center">
-              <TurboSignupButton />
-            </div>
-          </div>
+          <GridFrame>
+            <GridFrameRow>
+              <GridFrameCell className="flex flex-col items-center gap-6 text-center sm:p-12">
+                <Heading as="h2" size="2xl">
+                  Ready when you are
+                </Heading>
+                <TurboSignupButton />
+              </GridFrameCell>
+            </GridFrameRow>
+          </GridFrame>
         </section>
       </PageLayout>
     </MarketingEntrance>

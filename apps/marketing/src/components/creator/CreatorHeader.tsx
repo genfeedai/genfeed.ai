@@ -1,7 +1,14 @@
-import { GENFEED_BRAND_HANDLE } from '@genfeedai/contracts/constants';
+import { ButtonVariant } from '@genfeedai/contracts';
+import {
+  creatorAnalyticsPath,
+  GENFEED_BRAND_HANDLE,
+} from '@genfeedai/contracts/constants';
 import type { CreatorHeaderProps } from '@props/content/creator.props';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
+import { buttonVariants } from '@ui/primitives/button.variants';
 import ProfileSubscribe from '@web-components/profile/ProfileSubscribe';
+import { BarChart3 } from 'lucide-react';
+import Link from 'next/link';
 import CopyLinkButton from './CopyLinkButton';
 import CreatorAccounts from './CreatorAccounts';
 import CreatorReach from './CreatorReach';
@@ -13,17 +20,20 @@ const ACTION_CLASS =
 
 /**
  * Who the creator is and how to follow them, on one centered column: the
- * picture, the name, the bio and what the posts reached, then the actions as
- * full-width buttons, Subscribe first, then Support and one button per
- * connected account. Copy link sits in the top corner over the banner.
+ * picture, the name, the bio and what the posts reached, then the actions:
+ * Subscribe first, then Support and Analytics side by side, then the
+ * connected accounts as logo buttons, up to three to a row. Copy link sits in
+ * the top corner over the banner.
  */
 export default function CreatorHeader({
   brand,
   handle,
+  hasAnalytics = false,
   profileUrl,
   reach = null,
 }: CreatorHeaderProps): React.ReactElement {
   const label = brand.label?.trim() || `@${handle}`;
+  const isSupportShown = handle !== GENFEED_BRAND_HANDLE;
 
   return (
     <header className="relative flex flex-col items-center gap-3 text-center">
@@ -61,14 +71,32 @@ export default function CreatorHeader({
           layout="compact"
           source="profile"
         />
-        {handle === GENFEED_BRAND_HANDLE ? null : (
-          <SupportCreatorButton
-            className={ACTION_CLASS}
-            handle={handle}
-            label="Support"
-            logoUrl={brand.logoUrl}
-          />
-        )}
+        {isSupportShown || hasAnalytics ? (
+          <div
+            className={`grid gap-3 ${isSupportShown && hasAnalytics ? 'grid-cols-2' : 'grid-cols-1'}`}
+          >
+            {isSupportShown ? (
+              <SupportCreatorButton
+                className={ACTION_CLASS}
+                handle={handle}
+                label="Support"
+                logoUrl={brand.logoUrl}
+              />
+            ) : null}
+            {hasAnalytics ? (
+              <Link
+                className={buttonVariants({
+                  className: `${ACTION_CLASS} gap-2`,
+                  variant: ButtonVariant.SECONDARY,
+                })}
+                href={creatorAnalyticsPath(handle)}
+              >
+                <BarChart3 aria-hidden="true" className="size-4" />
+                Analytics
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
         <CreatorAccounts brand={brand} handle={handle} />
       </div>
       <ViewTracker id={brand.id} target="profile" />

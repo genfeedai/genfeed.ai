@@ -89,6 +89,47 @@ describe('Heading', () => {
     });
   });
 
+  describe('marketing display sizes', () => {
+    it('renders display as h1 with the hero scale', () => {
+      render(<Heading size="display">Hero</Heading>);
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading).toHaveTextContent('Hero');
+      expect(heading).toHaveClass(
+        'text-4xl',
+        'sm:text-6xl',
+        'lg:text-7xl',
+        'leading-[1.02]',
+        'tracking-tight',
+        'text-balance',
+        'font-semibold',
+      );
+    });
+
+    it('renders section as h2 with the section scale', () => {
+      render(<Heading size="section">Section</Heading>);
+      const heading = screen.getByRole('heading', { level: 2 });
+      expect(heading).toHaveTextContent('Section');
+      expect(heading).toHaveClass(
+        'text-3xl',
+        'sm:text-4xl',
+        'lg:text-5xl',
+        'leading-[1.08]',
+        'tracking-tight',
+        'text-balance',
+        'font-semibold',
+      );
+    });
+
+    it('lets `as` override the display element', () => {
+      render(
+        <Heading as="h2" size="display">
+          Hero
+        </Heading>,
+      );
+      expect(screen.getByText('Hero').tagName).toBe('H2');
+    });
+  });
+
   describe('`as` prop override', () => {
     it('can override element with `as` prop', () => {
       render(

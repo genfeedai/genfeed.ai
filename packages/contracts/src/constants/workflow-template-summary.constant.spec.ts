@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WORKFLOW_CATALOG_DATA } from './workflow-catalog.generated';
 import {
   estimateWorkflowTemplateCredits,
+  searchWorkflowTemplates,
   summarizeWorkflowTemplate,
 } from './workflow-template-summary.constant';
 
@@ -128,5 +129,45 @@ describe('estimateWorkflowTemplateCredits', () => {
         () => 1,
       ),
     ).toEqual({ credits: 0, status: 'free', unpricedNodeIds: [] });
+  });
+});
+
+describe('searchWorkflowTemplates', () => {
+  const read = (workflow: (typeof WORKFLOW_CATALOG_DATA)[number]) => ({
+    category: workflow.category,
+    description: workflow.description,
+    key: workflow.key,
+    name: workflow.label,
+  });
+  const search = (query: string | undefined) =>
+    searchWorkflowTemplates(WORKFLOW_CATALOG_DATA, query, read).map(
+      (workflow) => workflow.key,
+    );
+
+  it('finds the thumbnail workflow from "youtube thumbnail", ahead of the other thumbnail workflows', () => {
+    const keys = search('youtube thumbnail');
+
+    expect(keys[0]).toBe('youtube-thumbnail-script');
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'youtube-livestream-thumbnail',
+        'youtube-recap-thumbnail',
+      ]),
+    );
+  });
+
+  it('needs every word of the query to match', () => {
+    expect(search('youtube thumbnail xylophone')).toEqual([]);
+  });
+
+  it('ignores case and punctuation', () => {
+    expect(search('  YouTube, Thumbnail! ')[0]).toBe(
+      'youtube-thumbnail-script',
+    );
+  });
+
+  it('keeps the whole catalog for an empty query', () => {
+    expect(search(undefined)).toHaveLength(WORKFLOW_CATALOG_DATA.length);
+    expect(search('   ')).toHaveLength(WORKFLOW_CATALOG_DATA.length);
   });
 });

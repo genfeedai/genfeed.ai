@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { ModelCategory, RouterPriority } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import type { IModel } from '@genfeedai/contracts/interfaces';
 import type {
   GenerationSetup,
   GenerationSetupValues,
@@ -218,6 +219,21 @@ describe('GenerationSetupOutputMenu — music controls', () => {
     });
 
     expect(fields.showDuration).toBe(false);
+  });
+
+  it('offers the ratios on the selected model row, without provider modes', () => {
+    const fields = resolveGenerationSetupOutputFields({
+      capabilities: { ...MUSIC_CAPABILITIES, hasAspectRatio: true },
+      models: [
+        {
+          aspectRatios: ['match_input_image', '21:9', '16:9', '9:16'],
+          key: 'acme/new-image',
+        } as IModel,
+      ],
+      setup: buildSetup({ modelKey: 'acme/new-image', type: 'image' }),
+    });
+
+    expect(fields.ratios).toEqual(['21:9', '16:9', '9:16']);
   });
 
   it('shows no Duration chip for an image setup', () => {

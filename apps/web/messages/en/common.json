@@ -182,7 +182,14 @@
       "publish": "Brand OS export published",
       "revoke": "Brand OS export revoked"
     },
-    "view": "View"
+    "view": "View",
+    "generationReady": {
+      "imageTitle": "{count, plural, one {Image ready} other {# images ready}}",
+      "videoTitle": "{count, plural, one {Video ready} other {# videos ready}}",
+      "startedOverMcp": "Started over MCP",
+      "open": "Open",
+      "dismiss": "Dismiss"
+    }
   },
   "leaderboard": {
     "posts": "Posts"
@@ -3144,6 +3151,7 @@
   },
   "notificationInbox": {
     "descriptions": {
+      "generation": "Ready in your Library.",
       "completed": "The run finished and its results are ready to review.",
       "failed": "The run could not finish. Review its details for the cause.",
       "socialReply": "New replies to your posts are ready to review in Messages.",
@@ -3534,7 +3542,8 @@
         "nodes": "{count, plural, one {# step} other {# steps}}",
         "scheduled": "Scheduled"
       }
-    }
+    },
+    "libraryBadge": "{count, plural, one {# new result in the Library} other {# new results in the Library}}"
   },
   "navigationProgress": {
     "loading": "Loading page"
@@ -3545,9 +3554,9 @@
   },
   "longFormDelivery": {
     "title": "Delivery",
-    "articleIntro": "Publish this article to a blog you connected. Genfeed records the live link here.",
+    "articleIntro": "Publish or schedule this article to a connected blog or X account. Genfeed records the live link here.",
     "newsletterIntro": "Send this issue through a Beehiiv publication you connected. Genfeed records the live link here.",
-    "noArticleAccounts": "No Ghost, WordPress, Medium or Dev.to account is connected to this brand. Connect one, or copy the article and publish it yourself.",
+    "noArticleAccounts": "No Ghost, WordPress, Medium, Dev.to or X account is connected to this brand. Connect one, or copy the article and publish it yourself.",
     "noNewsletterAccounts": "No Beehiiv publication is connected to this brand. Connect one, or copy the issue and send it yourself.",
     "connectAccounts": "Connect Account",
     "copyHtml": "Copy HTML",
@@ -3560,6 +3569,12 @@
     "publishConfirmMessage": "This publishes the saved article on {account} and marks it published in your workspace.",
     "publishQueued": "Publishing to {account}. The live link appears here when it is ready.",
     "publishFailed": "Could not publish to {account}.",
+    "schedule": "Schedule",
+    "scheduleAtOptional": "Schedule publish time (optional)",
+    "scheduleTo": "Schedule to {account}",
+    "scheduleConfirmTitle": "Schedule for {account}",
+    "scheduleConfirmMessage": "This schedules the saved article to publish on {account} at the chosen time.",
+    "scheduleQueued": "Scheduled for {account}. The live link appears here after it publishes.",
     "account": "Beehiiv publication",
     "mode": "Delivery",
     "modeSend": "Send now",

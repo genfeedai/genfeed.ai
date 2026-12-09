@@ -345,15 +345,11 @@ export default function ArticleDetail({
               ? undefined
               : { isSaving: isSavingAccess, onSave: handleSaveAccess }
           }
-          delivery={
-            isXArticle
-              ? undefined
-              : {
-                  isSavingExternalUrl,
-                  onDelivered: handleArticleDelivered,
-                  onSaveExternalUrl: handleSaveExternalUrl,
-                }
-          }
+          delivery={{
+            isSavingExternalUrl,
+            onDelivered: handleArticleDelivered,
+            onSaveExternalUrl: handleSaveExternalUrl,
+          }}
         />
       </div>
     </div>

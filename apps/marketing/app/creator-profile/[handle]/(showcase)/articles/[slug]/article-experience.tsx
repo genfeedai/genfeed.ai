@@ -5,6 +5,8 @@ import { buildAgentPromptHref } from '@genfeedai/utils/url/desktop-loop-url.util
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
 import { Slider } from '@ui/primitives/slider';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import { ArrowUpRight, RotateCcw, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { hasArticleExperience } from './article-experience-slugs';
@@ -164,10 +166,10 @@ function EffectPreview({
   const preview = getPreviewStyle(effect.kind, intensity, isApplied);
 
   return (
-    <figure className="m-0 overflow-hidden border border-foreground/10 bg-background">
+    <figure className="m-0 overflow-hidden border border-border bg-background">
       <div
         aria-label={`${effect.label} ${isApplied ? 'applied' : 'before'} preview`}
-        className="relative aspect-video overflow-hidden bg-gradient-to-b from-foreground/20 via-foreground/10 to-background"
+        className="relative aspect-video overflow-hidden bg-gradient-to-b from-gray-400 via-gray-300 to-background"
         role="img"
         style={{ filter: preview.sceneFilter }}
       >
@@ -178,16 +180,16 @@ function EffectPreview({
             transform: `translateX(${preview.backgroundTranslate}%) scale(${preview.backgroundScale})`,
           }}
         >
-          <div className="absolute left-[12%] top-[16%] size-20 rounded-full bg-foreground/10 md:size-28" />
+          <div className="absolute left-[12%] top-[16%] size-20 rounded-full bg-gray-300 md:size-28" />
           <div
-            className="absolute inset-x-[-10%] bottom-[22%] h-[48%] bg-foreground/20"
+            className="absolute inset-x-[-10%] bottom-[22%] h-[48%] bg-gray-400"
             style={{
               clipPath:
                 'polygon(0 82%, 18% 38%, 34% 72%, 53% 20%, 72% 68%, 88% 34%, 100% 78%, 100% 100%, 0 100%)',
             }}
           />
-          <div className="absolute inset-x-0 bottom-0 h-[28%] bg-foreground/20" />
-          <div className="absolute right-[15%] top-[30%] h-24 w-10 bg-foreground/10 md:h-32 md:w-14" />
+          <div className="absolute inset-x-0 bottom-0 h-[28%] bg-gray-400" />
+          <div className="absolute right-[15%] top-[30%] h-24 w-10 bg-gray-300 md:h-32 md:w-14" />
         </div>
 
         <div
@@ -197,8 +199,8 @@ function EffectPreview({
             transform: `translateX(calc(-50% + ${preview.foregroundTranslate}%)) scale(${preview.foregroundScale})`,
           }}
         >
-          <div className="mx-auto size-10 rounded-full bg-foreground/90 md:size-14" />
-          <div className="mx-auto h-[72%] w-full rounded-t-full bg-foreground/80" />
+          <div className="mx-auto size-10 rounded-full bg-gray-1000 md:size-14" />
+          <div className="mx-auto h-[72%] w-full rounded-t-full bg-gray-900" />
         </div>
 
         <div
@@ -220,11 +222,15 @@ function EffectPreview({
           }}
         />
 
-        <div className="absolute left-3 top-3 bg-background/80 px-2 py-1 text-2xs font-medium uppercase tracking-label text-foreground/70 backdrop-blur-sm">
+        <Text
+          as="div"
+          className="absolute left-3 top-3 bg-background/80 px-2 py-1 backdrop-blur-sm"
+          variant="eyebrow"
+        >
           {isApplied ? effect.label : 'Before'}
-        </div>
+        </Text>
       </div>
-      <figcaption className="border-t border-foreground/10 px-4 py-3 text-sm text-foreground/60">
+      <figcaption className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
         A simplified preview isolates the visual principle. Real output also
         depends on the source, model, duration, and shot composition.
       </figcaption>
@@ -249,27 +255,34 @@ function FilmmakingEffectLab(): React.ReactElement {
   return (
     <section
       aria-labelledby="filmmaking-effect-lab-title"
-      className="mb-8 border-y border-foreground/10 bg-foreground/5 py-6 md:px-6"
+      className="mb-8 border-y border-border bg-card py-6 md:px-6"
     >
       <div className="mb-5 flex items-start gap-3 px-4 md:px-0">
-        <div className="mt-0.5 bg-foreground/10 p-2 text-foreground">
+        <div className="mt-0.5 bg-tertiary p-2 text-foreground">
           <Sparkles className="size-4" aria-hidden="true" />
         </div>
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-label text-foreground/50">
+          <Text as="p" className="mb-1" variant="eyebrow">
             Interactive filmmaking lexicon
-          </p>
-          <h2
-            className="text-xl font-semibold text-foreground md:text-2xl"
+          </Text>
+          <Heading
+            as="h2"
+            className="md:text-2xl"
             id="filmmaking-effect-lab-title"
+            size="xl"
           >
             See the effect, then apply it
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-foreground/70">
+          </Heading>
+          <Text
+            as="p"
+            className="mt-2 max-w-2xl leading-6"
+            color="muted"
+            size="sm"
+          >
             Select a term, change its strength, and compare the untreated frame
             with the effect. The handoff opens Genfeed with a production-ready
             starting prompt.
-          </p>
+          </Text>
         </div>
       </div>
 
@@ -288,7 +301,7 @@ function FilmmakingEffectLab(): React.ReactElement {
             {FILMMAKING_EFFECTS.map((effect) => (
               <Button
                 aria-pressed={selectedKind === effect.kind}
-                className="justify-start border border-foreground/10 px-3 py-2 text-left text-sm text-foreground/60 transition-colors hover:bg-foreground/10 hover:text-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground"
+                className="justify-start border border-border px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground aria-pressed:bg-gray-300 aria-pressed:text-foreground"
                 key={effect.kind}
                 onClick={() => {
                   setSelectedKind(effect.kind);
@@ -304,16 +317,16 @@ function FilmmakingEffectLab(): React.ReactElement {
           </fieldset>
 
           <div aria-live="polite">
-            <h3 className="text-base font-semibold text-foreground">
+            <Heading as="h3" size="md">
               {selectedEffect.label}
-            </h3>
-            <p className="mt-1 text-sm leading-6 text-foreground/70">
+            </Heading>
+            <Text as="p" className="mt-1 leading-6" color="muted" size="sm">
               {selectedEffect.description}
-            </p>
+            </Text>
           </div>
 
           <div>
-            <div className="mb-2 flex items-center justify-between text-xs text-foreground/60">
+            <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
               <span>{selectedEffect.controlLabel}</span>
               <span>{intensity}%</span>
             </div>

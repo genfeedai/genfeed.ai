@@ -1,3 +1,5 @@
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import type { ReactNode } from 'react';
 
 export interface PosterHeroPageProps {
@@ -49,20 +51,14 @@ export default function PosterHeroPage({
             ].join(' ')}
           >
             <div className="max-w-2xl">
-              <h1
-                className={
-                  compact
-                    ? 'text-4xl font-semibold leading-[1.05] tracking-[-0.02em] text-foreground sm:text-5xl'
-                    : 'text-4xl font-semibold leading-[1.0] tracking-[-0.02em] text-foreground sm:text-5xl md:text-6xl lg:text-[3.5rem]'
-                }
-              >
+              <Heading as="h1" size={compact ? 'section' : 'display'}>
                 {title}
-              </h1>
+              </Heading>
 
               {description ? (
-                <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--gen-accent-text)] sm:text-lg">
+                <Text as="p" className="mt-6 max-w-xl" variant="lede">
                   {description}
-                </p>
+                </Text>
               ) : null}
 
               {heroActions ? (

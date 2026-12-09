@@ -30,6 +30,10 @@ export {
 export { DEFAULT_STRIPE_PRICES } from './twins/stripe/default-catalog.js';
 export { createStripeTwin, STRIPE_HOSTS } from './twins/stripe/index.js';
 export {
+  createTurnstileTwin,
+  TURNSTILE_HOSTS,
+} from './twins/turnstile/index.js';
+export {
   createVoyagerTwin,
   VOYAGER_HOSTS,
 } from './twins/voyager/index.js';

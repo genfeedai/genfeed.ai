@@ -7,6 +7,7 @@ import {
 import type { GenerationSetupOutputFieldsInput } from '@/features/studio/props/generation-setup.props';
 
 export const GENERATION_SETUP_AUTO_ASPECT_RATIO = 'auto';
+const ASPECT_RATIO_VALUE = /^\d+(\.\d+)?:\d+$/;
 
 /**
  * Which output fields apply to a setup, and the lists they offer. The Aspect
@@ -57,7 +58,15 @@ export function resolveGenerationSetupOutputFields({
         referenceCount > 0 ||
         !inputControls.isAutoAspectReferenceRequired),
   );
-  const ratios = modelRatios ?? GENERATION_SETUP_ASPECT_RATIO_OPTIONS;
+  // A model's own ratios (curated, or read from its provider schema on
+  // approval) come before the shared list.
+  // Values such as `match_input_image` are provider modes, not ratios.
+  const rowRatioValues = (selectedModel?.aspectRatios ?? []).filter((value) =>
+    ASPECT_RATIO_VALUE.test(value),
+  );
+  const rowRatios = rowRatioValues.length > 0 ? rowRatioValues : undefined;
+  const ratios =
+    modelRatios ?? rowRatios ?? GENERATION_SETUP_ASPECT_RATIO_OPTIONS;
 
   return {
     durationOptions,

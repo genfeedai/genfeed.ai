@@ -1,5 +1,7 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { PLAN_COPY } from '@genfeedai/pricing';
+import { WindowFrame } from '@ui/primitives/window-frame';
+import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
 import {
   CtaSection,
@@ -88,64 +90,46 @@ export default function CloudContent() {
 
         {/* Dashboard Preview */}
         <WebSection maxWidth="lg" bg="subtle">
-          <div className="border border-foreground/5 overflow-hidden">
-            {/* Browser chrome */}
-            <div className="bg-foreground/5 px-4 py-3 border-b border-foreground/5">
-              <div className="flex items-center gap-2">
-                <div className="flex gap-1.5">
-                  <div className="size-3 rounded-full bg-foreground/20" />
-                  <div className="size-3 rounded-full bg-foreground/20" />
-                  <div className="size-3 rounded-full bg-foreground/20" />
+          <WindowFrame bodyClassName="aspect-[16/9]" label="app.genfeed.ai">
+            <div className="absolute inset-0 grid grid-cols-3 gap-2 p-6">
+              {[
+                {
+                  alt: 'Cloud content - fashion',
+                  src: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&q=80&fit=crop',
+                },
+                {
+                  alt: 'Cloud content - video',
+                  src: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=400&q=80&fit=crop',
+                },
+                {
+                  alt: 'Cloud content - creative',
+                  src: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80&fit=crop',
+                },
+              ].map((img) => (
+                <div
+                  className="relative overflow-hidden rounded-md"
+                  key={img.alt}
+                >
+                  <Image
+                    alt={img.alt}
+                    className="object-cover outline-media"
+                    fill
+                    sizes="(max-width: 768px) 33vw, 25vw"
+                    src={img.src}
+                  />
                 </div>
-                <div className="flex-1 mx-4">
-                  <div className="bg-foreground/5 border border-foreground/5 px-3 py-1.5 text-xs text-foreground/60 text-center font-mono">
-                    app.genfeed.ai
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
-            {/* Dashboard content */}
-            <div className="relative aspect-[16/9]">
-              <div className="absolute inset-0 bg-gradient-to-br from-foreground/5 via-transparent to-foreground/5" />
-              <div className="absolute inset-0 p-6">
-                <div className="grid grid-cols-3 gap-1.5 h-full">
-                  {[
-                    {
-                      alt: 'Cloud content - fashion',
-                      src: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&q=80&fit=crop',
-                    },
-                    {
-                      alt: 'Cloud content - video',
-                      src: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=400&q=80&fit=crop',
-                    },
-                    {
-                      alt: 'Cloud content - creative',
-                      src: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=400&q=80&fit=crop',
-                    },
-                  ].map((img) => (
-                    <div key={img.alt} className="relative overflow-hidden">
-                      <Image
-                        src={img.src}
-                        alt={img.alt}
-                        fill
-                        sizes="(max-width: 768px) 33vw, 25vw"
-                        className="object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
+          </WindowFrame>
         </WebSection>
 
         {/* Who is it for */}
         <WebSection maxWidth="xl" className="gsap-section">
           <div className="text-center mb-16">
-            <p className="text-foreground/60 max-w-xl mx-auto">
+            <Text as="p" className="mx-auto max-w-xl" variant="lede">
               Built for agencies, marketing teams, and operators managing
               multiple brands or organizations
-            </p>
+            </Text>
           </div>
 
           <NeuralGrid columns={3}>

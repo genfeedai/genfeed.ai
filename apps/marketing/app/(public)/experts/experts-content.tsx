@@ -1,6 +1,12 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
@@ -162,137 +168,128 @@ export default function ExpertsContent() {
       >
         {/* Six-step path */}
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-2 text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             The six-step path
           </Heading>
-          <Text as="p" className="text-foreground/70 mb-8">
+          <Text as="p" className="mb-8" color="muted">
             One workflow, from your first interview to a running weekly
             operation.
           </Text>
-          <div className="gen-card-spotlight">
-            {PATH_STEPS.map((item, index) => (
-              <div
-                key={item.step}
-                className={`flex items-start gap-5 p-6 ${index > 0 ? 'border-t border-foreground/5' : ''}`}
-              >
-                <div className="shrink-0 size-8 flex items-center justify-center bg-foreground/10 text-sm font-semibold text-foreground/50">
-                  {item.step}
-                </div>
-                <div>
-                  <Heading
-                    as="h3"
-                    className="font-semibold mb-1 text-foreground"
-                  >
-                    {item.title}
-                  </Heading>
-                  <Text className="text-sm text-foreground/60">
-                    {item.description}
-                  </Text>
-                </div>
-              </div>
-            ))}
-          </div>
+          <GridFrame>
+            <GridFrameRow as="ol" columns={1}>
+              {PATH_STEPS.map((item) => (
+                <GridFrameCell
+                  as="li"
+                  className="flex items-start gap-5"
+                  key={item.step}
+                >
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary text-sm font-semibold tabular-nums text-muted-foreground">
+                    {item.step}
+                  </div>
+                  <div>
+                    <Heading as="h3" className="mb-1" size="lg">
+                      {item.title}
+                    </Heading>
+                    <Text as="p" color="muted" size="sm">
+                      {item.description}
+                    </Text>
+                  </div>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
         {/* Positioning scorecard breakdown */}
         <section className="gsap-section max-w-6xl mx-auto pb-16 px-6">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-2 text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             The positioning scorecard
           </Heading>
-          <Text as="p" className="text-foreground/70 mb-8">
+          <Text as="p" className="mb-8" color="muted">
             Step 04 scores your profile against six dimensions before Genfeed
             drafts anything.
           </Text>
-          <div className="gsap-grid grid grid-cols-1 gap-1.5 md:grid-cols-3">
-            {SCORECARD_DIMENSIONS.map((dimension) => (
-              <div
-                key={dimension.title}
-                className="gsap-card gen-card-spotlight p-6"
-              >
-                <Heading as="h3" className="font-semibold mb-2 text-foreground">
-                  {dimension.title}
-                </Heading>
-                <Text className="text-sm text-foreground/60">
-                  {dimension.description}
-                </Text>
-              </div>
-            ))}
-          </div>
+          <GridFrame>
+            <GridFrameRow className="gsap-grid" columns={3}>
+              {SCORECARD_DIMENSIONS.map((dimension) => (
+                <GridFrameCell
+                  as="article"
+                  className="gsap-card"
+                  key={dimension.title}
+                >
+                  <Heading as="h3" className="mb-2" size="lg">
+                    {dimension.title}
+                  </Heading>
+                  <Text as="p" color="muted" size="sm">
+                    {dimension.description}
+                  </Text>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
         {/* Before / after — illustrative example, not a customer testimonial */}
         <section className="gsap-section max-w-6xl mx-auto pb-16 px-6">
-          <Heading
-            as="h2"
-            className="text-2xl font-semibold mb-2 text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             Grounded in your corpus, not a prompt
           </Heading>
-          <Text as="p" className="text-foreground/70 mb-2">
+          <Text as="p" className="mb-8" color="muted">
             An illustrative example — not a real customer post — of the
             difference between a prompt with no source and a post pulled from an
             expert&apos;s own material.
           </Text>
-          <div className="grid grid-cols-1 gap-px bg-foreground/10 md:grid-cols-2">
-            <div className="bg-background p-8">
-              <div className="mb-4 flex items-center gap-2">
-                <X className="size-4 text-destructive" />
-                <Text className="text-sm font-semibold text-foreground">
-                  Generic AI post
+          <GridFrame>
+            <GridFrameRow columns={2}>
+              <GridFrameCell padding="lg">
+                <div className="mb-4 flex items-center gap-2">
+                  <X className="size-4 text-destructive" />
+                  <Text size="sm" weight="semibold">
+                    Generic AI post
+                  </Text>
+                </div>
+                <Text as="p" className="leading-6" color="muted" size="sm">
+                  &ldquo;Consistency is everything. The best founders show up
+                  every day and share value with their audience.&rdquo;
                 </Text>
-              </div>
-              <Text className="text-sm leading-6 text-foreground/70">
-                &ldquo;Consistency is everything. The best founders show up
-                every day and share value with their audience.&rdquo;
-              </Text>
-            </div>
-            <div className="bg-background p-8">
-              <div className="mb-4 flex items-center gap-2">
-                <Check className="size-4 text-success" />
-                <Text className="text-sm font-semibold text-foreground">
-                  Grounded in your corpus
+              </GridFrameCell>
+              <GridFrameCell padding="lg">
+                <div className="mb-4 flex items-center gap-2">
+                  <Check className="size-4 text-success" />
+                  <Text size="sm" weight="semibold">
+                    Grounded in your corpus
+                  </Text>
+                </div>
+                <Text as="p" className="leading-6" color="muted" size="sm">
+                  &ldquo;I used to think consistency meant posting daily. Then I
+                  watched three clients burn out chasing a schedule instead of a
+                  point of view. The founders who compound aren&apos;t the ones
+                  who post the most — they&apos;re the ones whose last ten posts
+                  you&apos;d recognize as theirs blindfolded.&rdquo;
                 </Text>
-              </div>
-              <Text className="text-sm leading-6 text-foreground/70">
-                &ldquo;I used to think consistency meant posting daily. Then I
-                watched three clients burn out chasing a schedule instead of a
-                point of view. The founders who compound aren&apos;t the ones
-                who post the most — they&apos;re the ones whose last ten posts
-                you&apos;d recognize as theirs blindfolded.&rdquo;
-              </Text>
-              <div className="mt-4 flex items-center gap-2 border-t border-foreground/10 pt-4">
-                <Quote className="size-3.5 shrink-0 text-foreground/50" />
-                <Text className="text-xs font-medium text-foreground/60">
-                  Source: your 2024 keynote transcript
-                </Text>
-              </div>
-            </div>
-          </div>
+                <div className="mt-4 flex items-center gap-2 border-t border-border pt-4">
+                  <Quote className="size-3.5 shrink-0 text-muted-foreground" />
+                  <Text color="muted" size="xs" weight="medium">
+                    Source: your 2024 keynote transcript
+                  </Text>
+                </div>
+              </GridFrameCell>
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
         {/* Approval gate — no autonomous publishing claim */}
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
-          <div className="gen-card-spotlight p-8">
+          <Card padding={CardPadding.XL}>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-              <div className="flex-shrink-0">
-                <div className="flex size-12 items-center justify-center border border-[var(--gen-accent-border)] bg-[var(--gen-accent-bg)]">
-                  <ShieldCheck className="size-5 text-[color:hsl(var(--gen-accent))]" />
-                </div>
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-tertiary">
+                <ShieldCheck className="size-5 text-foreground" />
               </div>
               <div className="flex flex-col gap-2">
-                <Heading
-                  as="h2"
-                  className="text-xl font-semibold text-foreground"
-                >
+                <Heading as="h2" size="xl">
                   Nothing publishes without your approval
                 </Heading>
-                <Text as="p" className="text-sm text-foreground/70">
+                <Text as="p" color="muted" size="sm">
                   Publish approval is on by default for every expert account.
                   Genfeed drafts the positioning scorecard and the first content
                   system from your corpus and interview; you review and approve
@@ -302,44 +299,52 @@ export default function ExpertsContent() {
                 </Text>
               </div>
             </div>
-          </div>
+          </Card>
         </section>
 
         {/* Final CTA */}
         <section className="max-w-4xl mx-auto pb-16 px-6">
-          <div className="gen-card-spotlight p-6 sm:p-12 text-center">
-            <Heading
-              as="h2"
-              className="text-2xl font-semibold mb-2 text-foreground"
-            >
-              Build your Brand OS
-            </Heading>
-            <Text as="p" className="text-foreground/70 mb-6 max-w-lg mx-auto">
-              Start with the positioning interview. Your corpus, your scorecard,
-              and your first reviewable content plan follow from there.
-            </Text>
-            <div className="flex flex-row items-center flex-wrap gap-4 justify-center">
-              <ButtonTracked
-                asChild
-                size={ButtonSize.PUBLIC}
-                trackingData={{ action: 'build_brand_os' }}
-                trackingName="experts_cta_click"
-              >
-                <a href={signUpHref} rel="noopener noreferrer" target="_blank">
-                  Build your Brand OS
-                </a>
-              </ButtonTracked>
-              <ButtonTracked
-                asChild
-                size={ButtonSize.PUBLIC}
-                trackingData={{ action: 'self_host' }}
-                trackingName="experts_cta_click"
-                variant={ButtonVariant.SECONDARY}
-              >
-                <Link href="/self-hosted">Self-host Genfeed</Link>
-              </ButtonTracked>
-            </div>
-          </div>
+          <GridFrame>
+            <GridFrameRow>
+              <GridFrameCell className="flex flex-col items-center gap-6 text-center sm:p-12">
+                <div>
+                  <Heading as="h2" className="mb-2" size="2xl">
+                    Build your Brand OS
+                  </Heading>
+                  <Text as="p" className="mx-auto max-w-lg" color="muted">
+                    Start with the positioning interview. Your corpus, your
+                    scorecard, and your first reviewable content plan follow
+                    from there.
+                  </Text>
+                </div>
+                <div className="flex flex-row flex-wrap items-center justify-center gap-4">
+                  <ButtonTracked
+                    asChild
+                    size={ButtonSize.PUBLIC}
+                    trackingData={{ action: 'build_brand_os' }}
+                    trackingName="experts_cta_click"
+                  >
+                    <a
+                      href={signUpHref}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      Build your Brand OS
+                    </a>
+                  </ButtonTracked>
+                  <ButtonTracked
+                    asChild
+                    size={ButtonSize.PUBLIC}
+                    trackingData={{ action: 'self_host' }}
+                    trackingName="experts_cta_click"
+                    variant={ButtonVariant.SECONDARY}
+                  >
+                    <Link href="/self-hosted">Self-host Genfeed</Link>
+                  </ButtonTracked>
+                </div>
+              </GridFrameCell>
+            </GridFrameRow>
+          </GridFrame>
         </section>
         <RelatedLinks
           links={getStandaloneRelatedLinks('/experts')}

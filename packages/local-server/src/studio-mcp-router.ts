@@ -1,4 +1,7 @@
-import { isAgentExternalRuntimeKey } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import {
+  AGENT_EXTERNAL_RUNTIME_KEYS,
+  isAgentExternalRuntimeKey,
+} from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCreativeDecisionKind,
@@ -8,6 +11,7 @@ import type {
   IDesktopLocalDelegationRecord,
 } from '@genfeedai/contracts/desktop';
 import {
+  getContentSpecialist,
   isContentSpecialistRole,
   listContentSpecialists,
 } from './content-specialist-roster';
@@ -26,8 +30,10 @@ export interface StudioMcpHost {
 }
 
 export interface StudioMcpCallerContext {
+  readonly brandId?: string | null;
   readonly threadId: string;
   readonly turnId: string;
+  readonly workspaceFolder?: string | null;
 }
 
 const STUDIO_MCP_PROTOCOL_VERSION = '2025-03-26';
@@ -49,6 +55,7 @@ const STUDIO_MCP_TOOLS = [
     inputSchema: {
       additionalProperties: false,
       properties: {
+        brandId: { type: 'string' },
         brief: {
           description: 'Self-contained creative brief for the specialist.',
           type: 'string',
@@ -70,6 +77,7 @@ const STUDIO_MCP_TOOLS = [
         runtimeKey: { type: 'string' },
         title: { type: 'string' },
         workflowSlug: { type: 'string' },
+        workspaceFolder: { type: 'string' },
       },
       required: ['role', 'title', 'brief'],
       type: 'object',
@@ -222,7 +230,23 @@ function executeToolCall(
     const runtimeKey = isAgentExternalRuntimeKey(args.runtimeKey)
       ? args.runtimeKey
       : undefined;
+    const brandId =
+      typeof args.brandId === 'string' && args.brandId.trim()
+        ? args.brandId.trim()
+        : (caller.brandId ?? undefined);
+    const specialist = getContentSpecialist(args.role);
+    const effectiveRuntimeKey = runtimeKey ?? specialist.defaultRuntimeKey;
+    const canInheritWorkspace =
+      specialist.requiresWorkspaceFolder ||
+      effectiveRuntimeKey === AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI;
+    const workspaceFolder =
+      typeof args.workspaceFolder === 'string' && args.workspaceFolder.trim()
+        ? args.workspaceFolder.trim()
+        : canInheritWorkspace
+          ? (caller.workspaceFolder ?? undefined)
+          : undefined;
     const record = host.delegateTask({
+      ...(brandId ? { brandId } : {}),
       brief,
       ...(typeof args.model === 'string' && args.model.trim()
         ? { model: args.model.trim() }
@@ -234,6 +258,7 @@ function executeToolCall(
       ...(typeof args.workflowSlug === 'string' && args.workflowSlug.trim()
         ? { workflowSlug: args.workflowSlug.trim() }
         : {}),
+      ...(workspaceFolder ? { workspaceFolder } : {}),
     });
     return toolSuccess({ delegation: record });
   }

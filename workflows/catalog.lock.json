@@ -69,8 +69,20 @@
       "sha256": "68251b2280e89063de244930dd2efbcfc7266167053ad02c7cad6c4b1405a23a"
     },
     {
+      "path": "keyframe-camera-reel/workflow.json",
+      "sha256": "91e3bb17d1ccc39c01070dfe0985e8701a356c63602d5929e7c1ca68def4dd91"
+    },
+    {
+      "path": "keyframe-contact-sheet/workflow.json",
+      "sha256": "52d512fc961db6cbf81b4a4682d04b90bad6b267d07cc87d5af867af30870b2b"
+    },
+    {
       "path": "launch-kit/workflow.json",
       "sha256": "8e1120ff2bc51731a4a5ec76ac084df2dad507b340796414fea20bef9b2b21d4"
+    },
+    {
+      "path": "local-footage-to-reel/workflow.json",
+      "sha256": "221422a0b8aa9d8ee8cd54fabb2ba9f9c952f5361a6b86de735deca759a4581b"
     },
     {
       "path": "localize-existing-ad/workflow.json",
@@ -85,8 +97,16 @@
       "sha256": "605089eb509802de59f544c0a671af3c0d7b8f382d58c0555bc3cd2ef9f94201"
     },
     {
+      "path": "provider-integration-post/workflow.json",
+      "sha256": "590677d61a7687273b80b1e4a2d0e716c49ec1952a4f72088f843a25529403b0"
+    },
+    {
       "path": "release-loop/workflow.json",
       "sha256": "1d9894151dd8ff94e5b26f0a856306ec97c235872d1cd1790d7fbf2839181430"
+    },
+    {
+      "path": "release-x-post/workflow.json",
+      "sha256": "eedd7ba4b5df2052887335617073152e279f1200751846b95e731755ba0006b8"
     },
     {
       "path": "scheduled-video-creation/workflow.json",
@@ -134,11 +154,15 @@
     },
     {
       "path": "youtube-thumbnail-script/workflow.json",
-      "sha256": "2abce1595315a5ef486079b21d3825468c5f937a66bd63d93b02955229d2d2eb"
+      "sha256": "71c78e25b5e3282bb49c3b187695d3a161d477c952fc6244324f887976e60cde"
+    },
+    {
+      "path": "youtube-thumbnail-variations/workflow.json",
+      "sha256": "ad32c93edece2bf5edf16416d05a399757d6ec7649cf47d46f180be9a9e5f2bf"
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "c007f9fe964d51ace04e11f6fa3c86fe2e64ab81",
-  "sourceCommittedAt": "2026-12-04T23:09:56.000Z",
+  "sourceCommit": "0f590ca15cb040577910279d9d389b6dc029355e",
+  "sourceCommittedAt": "2026-12-09T17:14:56.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

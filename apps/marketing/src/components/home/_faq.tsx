@@ -1,9 +1,11 @@
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@ui/primitives/accordion';
+import { Button } from '@ui/primitives/button';
 import { Heading } from '@ui/typography/heading';
 import { getHomeCopy, getHomeFaqItems } from '@website-src/i18n/copy/home';
 import {
@@ -23,24 +25,21 @@ export default function HomeFaq({
   const items = getHomeFaqItems(locale);
 
   return (
-    <section
-      id="faq"
-      className="gen-section-spacing border-b border-foreground/5"
-    >
+    <section className="gen-section-spacing border-b border-border" id="faq">
       <div className="container mx-auto grid gap-10 px-6 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1fr)] lg:gap-20">
-        <div className="flex flex-col gap-5" data-reveal="up">
-          <Heading
-            as="h2"
-            className="text-4xl font-semibold leading-tight tracking-[-0.02em] sm:text-5xl"
-          >
+        <div className="flex flex-col items-start gap-5" data-reveal="up">
+          <Heading as="h2" size="section">
             {copy.faq.title}
           </Heading>
-          <Link
-            className="text-sm font-semibold text-foreground/80 underline underline-offset-4 transition-colors hover:text-foreground"
-            href={localizeHref('/faq', locale)}
+          <Button
+            asChild
+            size={ButtonSize.INLINE}
+            textTransform="none"
+            variant={ButtonVariant.LINK}
+            withWrapper={false}
           >
-            {copy.faq.readAll}
-          </Link>
+            <Link href={localizeHref('/faq', locale)}>{copy.faq.readAll}</Link>
+          </Button>
         </div>
 
         <Accordion collapsible data-reveal="up" type="single">

@@ -3,6 +3,7 @@
 import { ButtonVariant, DesktopOs } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { NeuralGridItem } from '@web-components/content/NeuralGrid';
 import { Apple } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
@@ -90,11 +91,11 @@ export default function DesktopMacDownloadCard({
       icon={Apple}
       title="macOS"
       padding="lg"
-      className={cn(
-        activeOs === DesktopOs.MAC_OS && 'bg-[var(--gen-accent-bg)]',
-      )}
+      className={cn(activeOs === DesktopOs.MAC_OS && 'bg-card')}
     >
-      <p className="mt-2 text-sm text-foreground/70">{requirement}</p>
+      <Text as="p" className="mt-2" color="muted" size="sm">
+        {requirement}
+      </Text>
 
       <div className="mt-6">
         <Button asChild variant={ButtonVariant.SECONDARY}>
@@ -109,12 +110,12 @@ export default function DesktopMacDownloadCard({
         The cask is pushed to the tap by the same release job that
         publishes the disk image, so it only exists once a build does.
       */}
-      <p className="mt-4 text-xs text-foreground/50">
+      <Text as="p" className="mt-4" color="muted" size="xs">
         Prefer Homebrew?{' '}
-        <span className="font-mono text-foreground/80">
+        <span className="font-mono text-foreground">
           brew install --cask genfeedai/tap/genfeed
         </span>
-      </p>
+      </Text>
     </NeuralGridItem>
   );
 }

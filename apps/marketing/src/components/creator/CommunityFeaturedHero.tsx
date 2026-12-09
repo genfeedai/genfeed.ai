@@ -23,6 +23,8 @@ import {
   LazyMasonryVideo,
 } from '@ui/lazy/masonry/LazyMasonry';
 import { Button } from '@ui/primitives/button';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import { useGalleryViews } from '@web-hooks/ui/use-gallery-views';
 import { Play, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -55,7 +57,7 @@ export default function CommunityFeaturedHero({
   return (
     <section
       aria-labelledby="community-featured"
-      className="grid gap-6 border border-foreground/10 bg-foreground/5 p-4 md:grid-cols-2 md:items-center md:p-6"
+      className="grid gap-6 border border-border bg-card p-4 md:grid-cols-2 md:items-center md:p-6"
     >
       <div className="min-w-0" data-gallery-id={media.id} ref={observe}>
         {isVideo ? (
@@ -75,12 +77,14 @@ export default function CommunityFeaturedHero({
         )}
       </div>
       <div className="space-y-4">
-        <p className="text-sm font-medium uppercase tracking-label text-foreground/50">
+        <Text as="p" size="sm" variant="eyebrow">
           Featured {kind}
-        </p>
-        <h2
-          className="text-2xl font-semibold tracking-tight text-foreground"
+        </Text>
+        <Heading
+          as="h2"
+          className="tracking-tight"
           id="community-featured"
+          size="2xl"
         >
           Made by{' '}
           <Link
@@ -89,9 +93,9 @@ export default function CommunityFeaturedHero({
           >
             @{handle}
           </Link>
-        </h2>
+        </Heading>
         {modelKey && modelLabel ? (
-          <p className="text-sm text-foreground/70">
+          <Text as="p" color="muted" size="sm">
             Generated with{' '}
             <Link
               className="font-medium text-foreground hover:text-primary"
@@ -99,7 +103,7 @@ export default function CommunityFeaturedHero({
             >
               {modelLabel}
             </Link>
-          </p>
+          </Text>
         ) : null}
         <div className="flex flex-wrap gap-3">
           <Button

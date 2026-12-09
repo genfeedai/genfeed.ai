@@ -127,6 +127,120 @@ export const FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA = {
   required: ['prompt'],
 };
 
+/**
+ * fal's FLUX.1 [schnell] text-to-image input (api.fal.ai OpenAPI, read
+ * 2026-12-09).
+ */
+export const FAL_FLUX_SCHNELL_INPUT_SCHEMA = {
+  $id: 'fal-flux-schnell',
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    prompt: { type: 'string', minLength: 1 },
+    image_size: {
+      type: 'string',
+      enum: [
+        'square_hd',
+        'square',
+        'portrait_4_3',
+        'portrait_16_9',
+        'landscape_4_3',
+        'landscape_16_9',
+      ],
+      default: 'landscape_4_3',
+    },
+    num_inference_steps: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 12,
+      default: 4,
+    },
+    seed: { type: 'integer' },
+    num_images: { type: 'integer', minimum: 1, maximum: 4, default: 1 },
+    output_format: { type: 'string', enum: ['jpeg', 'png'], default: 'jpeg' },
+    enable_safety_checker: { type: 'boolean', default: true },
+  },
+  required: ['prompt'],
+};
+
+/**
+ * fal's FLUX.2 Klein 4B text-to-image input (api.fal.ai OpenAPI, read
+ * 2026-12-09).
+ */
+export const FAL_FLUX_2_KLEIN_4B_INPUT_SCHEMA = {
+  $id: 'fal-flux-2-klein-4b',
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    prompt: { type: 'string', minLength: 1 },
+    image_size: {
+      type: 'string',
+      enum: [
+        'square_hd',
+        'square',
+        'portrait_4_3',
+        'portrait_16_9',
+        'landscape_4_3',
+        'landscape_16_9',
+      ],
+      default: 'landscape_4_3',
+    },
+    num_inference_steps: {
+      type: 'integer',
+      minimum: 1,
+      maximum: 8,
+      default: 4,
+    },
+    seed: { type: 'integer' },
+    num_images: { type: 'integer', minimum: 1, maximum: 4, default: 1 },
+    output_format: {
+      type: 'string',
+      enum: ['jpeg', 'png', 'webp'],
+      default: 'png',
+    },
+    enable_safety_checker: { type: 'boolean', default: true },
+  },
+  required: ['prompt'],
+};
+
+/**
+ * fal's MiniMax Hailuo 2.3 Fast standard image-to-video input (api.fal.ai
+ * OpenAPI, read 2026-12-09).
+ */
+export const FAL_HAILUO_23_FAST_INPUT_SCHEMA = {
+  $id: 'fal-hailuo-2-3-fast-i2v',
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    prompt: { type: 'string', minLength: 1, maxLength: 2000 },
+    image_url: { type: 'string', format: 'uri' },
+    duration: { type: 'string', enum: ['6', '10'], default: '6' },
+    prompt_optimizer: { type: 'boolean', default: true },
+    enable_safety_checker: { type: 'boolean', default: true },
+  },
+  required: ['prompt', 'image_url'],
+};
+
+/**
+ * fal's Sync Lipsync 2 input (api.fal.ai OpenAPI, read 2026-12-09).
+ */
+export const FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA = {
+  $id: 'fal-sync-lipsync-v2',
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    video_url: { type: 'string', format: 'uri' },
+    audio_url: { type: 'string', format: 'uri' },
+    sync_mode: {
+      type: 'string',
+      enum: ['cut_off', 'loop', 'bounce', 'silence', 'remap'],
+      default: 'cut_off',
+    },
+    enable_safety_checker: { type: 'boolean', default: true },
+  },
+  required: ['video_url', 'audio_url'],
+};
+
 const PROVIDER_REGISTRATIONS = [
   {
     category: 'video',
@@ -190,6 +304,42 @@ const PROVIDER_REGISTRATIONS = [
     label: 'HappyWan reference to video · fal',
     schemaFamily: 'video-reference-v1',
     schema: FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+  },
+  {
+    category: 'image',
+    provider: 'fal',
+    key: 'fal-ai/flux/schnell',
+    endpoint: 'fal-ai/flux/schnell',
+    label: 'FLUX Schnell · fal',
+    schemaFamily: 'image-text-v1',
+    schema: FAL_FLUX_SCHNELL_INPUT_SCHEMA,
+  },
+  {
+    category: 'image',
+    provider: 'fal',
+    key: 'fal-ai/flux-2/klein/4b',
+    endpoint: 'fal-ai/flux-2/klein/4b',
+    label: 'FLUX.2 Klein 4B · fal',
+    schemaFamily: 'image-text-v1',
+    schema: FAL_FLUX_2_KLEIN_4B_INPUT_SCHEMA,
+  },
+  {
+    category: 'video',
+    provider: 'fal',
+    key: 'fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video',
+    endpoint: 'fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video',
+    label: 'Hailuo 2.3 Fast · fal',
+    schemaFamily: 'video-image-v1',
+    schema: FAL_HAILUO_23_FAST_INPUT_SCHEMA,
+  },
+  {
+    category: 'video-edit',
+    provider: 'fal',
+    key: 'fal-ai/sync-lipsync/v2',
+    endpoint: 'fal-ai/sync-lipsync/v2',
+    label: 'Lipsync 2 · fal',
+    schemaFamily: 'video-lipsync-v1',
+    schema: FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA,
   },
 ] as const;
 

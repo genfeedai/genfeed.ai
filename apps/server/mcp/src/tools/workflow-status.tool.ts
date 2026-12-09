@@ -53,7 +53,11 @@ export async function handleWorkflowStatusTool(
       };
     }
     case 'get_workflow_templates': {
-      const templates = await client.listWorkflowTemplates();
+      const query =
+        typeof args.query === 'string' && args.query.trim()
+          ? args.query.trim()
+          : undefined;
+      const templates = await client.listWorkflowTemplates(query);
 
       return {
         structuredContent: { data: templates },
@@ -62,7 +66,9 @@ export async function handleWorkflowStatusTool(
             text:
               templates.length > 0
                 ? `Available Workflow Templates:\n\n${templates.map(describeTemplate).join('\n\n')}`
-                : 'No workflow templates available.',
+                : query
+                  ? `No catalog workflow matches "${query}". Generate it directly.`
+                  : 'No workflow templates available.',
             type: 'text' as const,
           },
         ],

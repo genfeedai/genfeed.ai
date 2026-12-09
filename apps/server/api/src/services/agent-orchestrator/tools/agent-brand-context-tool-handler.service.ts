@@ -273,11 +273,16 @@ export class AgentBrandContextToolHandler {
       this.brandsService.findOneSelect(
         { id: brandId, isDeleted: false, organizationId },
         {
+          backgroundColor: true,
           endCardAssetId: true,
           endCardDurationSeconds: true,
+          fontFamily: true,
           isEndCardEnabled: true,
           isLutEnabled: true,
+          label: true,
           lutFileName: true,
+          primaryColor: true,
+          secondaryColor: true,
           watermarkInsetXRatio: true,
           watermarkInsetYRatio: true,
           watermarkLightLogoId: true,
@@ -290,16 +295,41 @@ export class AgentBrandContextToolHandler {
         },
       ),
     ]);
+    const rules =
+      approved?.content.video ??
+      approved?.content.generationRules?.video ??
+      null;
+    const finishing = brand ? buildBrandVideoFinishing(brand) : null;
     return {
       approval: approved ? 'approved' : 'none',
-      finishing: brand ? buildBrandVideoFinishing(brand) : null,
+      finishing,
       ...(brand ? { finishingScope: BRAND_VIDEO_FINISHING_SCOPE } : {}),
+      profile: {
+        approvalGates: rules?.approvalGates ?? {
+          plan: true,
+          privateUpload: true,
+          sample: true,
+          thumbnails: true,
+        },
+        asrDictionary: rules?.asrDictionary ?? [],
+        audio: rules?.audio ?? null,
+        brand: { id: brandId, label: brand?.label ?? null },
+        captions: rules?.captions ?? null,
+        colors: {
+          background: brand?.backgroundColor ?? null,
+          primary: brand?.primaryColor ?? null,
+          secondary: brand?.secondaryColor ?? null,
+        },
+        finishing,
+        fontFamily: brand?.fontFamily ?? null,
+        formats: rules?.formats ?? null,
+        revisionId: approved?.id ?? null,
+        revisionVersion: approved?.version ?? null,
+        schemaVersion: 2,
+      },
       revisionId: approved?.id,
       revisionVersion: approved?.version,
-      rules:
-        approved?.content.video ??
-        approved?.content.generationRules?.video ??
-        null,
+      rules,
     };
   }
 

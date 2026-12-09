@@ -2,6 +2,7 @@
 
 import type { TerminalDemoProps } from '@props/website/terminal-demo.props';
 import { StatusDot } from '@ui/primitives/status-dot';
+import { WindowFrame } from '@ui/primitives/window-frame';
 import { useEffect, useState } from 'react';
 
 export default function TerminalDemo({
@@ -23,29 +24,14 @@ export default function TerminalDemo({
   }, [currentLine, isTyping]);
 
   return (
-    <div
-      className={
-        'overflow-hidden border border-foreground/10 bg-black/40' /* design-system-allow-content-color -- terminal content */
-      }
-    >
-      <div className="flex items-center gap-2 px-4 py-3 bg-foreground/5 border-b border-foreground/10">
-        <div className="flex gap-2">
-          <div className="size-3 rounded-full bg-foreground/20" />
-          <div className="size-3 rounded-full bg-foreground/20" />
-          <div className="size-3 rounded-full bg-foreground/20" />
-        </div>
-        <div className="flex-1 text-center text-xs text-foreground/40 font-mono">
-          terminal
-        </div>
-      </div>
-
+    <WindowFrame label="terminal">
       <div className="p-6 font-mono text-sm space-y-1.5 min-h-card">
         {lines.slice(0, currentLine).map((line) => (
           <div key={line.command} className="flex flex-wrap gap-2">
             {line.prompt && (
-              <span className="text-foreground/40">{line.prompt}</span>
+              <span className="text-muted-foreground">{line.prompt}</span>
             )}
-            {line.prompt && <span className="text-foreground/40">$</span>}
+            {line.prompt && <span className="text-muted-foreground">$</span>}
             <span
               className={
                 line.command.startsWith('#')
@@ -53,8 +39,8 @@ export default function TerminalDemo({
                   : line.command.startsWith('✓')
                     ? 'text-success/40'
                     : line.command.startsWith('...')
-                      ? 'text-foreground/40'
-                      : 'text-foreground/80'
+                      ? 'text-muted-foreground'
+                      : 'text-foreground'
               }
             >
               {line.command}
@@ -63,16 +49,16 @@ export default function TerminalDemo({
         ))}
         {isTyping && (
           <div className="flex items-center gap-2">
-            <span className="text-foreground/40">
+            <span className="text-muted-foreground">
               {lines[currentLine]?.prompt || ''}
             </span>
             {lines[currentLine]?.prompt && (
-              <span className="text-foreground/40">$</span>
+              <span className="text-muted-foreground">$</span>
             )}
             <StatusDot isPulsing shape="caret" tone="muted" />
           </div>
         )}
       </div>
-    </div>
+    </WindowFrame>
   );
 }

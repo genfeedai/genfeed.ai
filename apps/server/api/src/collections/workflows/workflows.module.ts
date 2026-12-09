@@ -106,6 +106,7 @@ import { WorkflowNodeContinuationCoordinatorService } from '@api/collections/wor
 import { WorkflowPostGenerationService } from '@api/collections/workflows/services/workflow-post-generation.service';
 import { WorkflowReviewGateFeedbackService } from '@api/collections/workflows/services/workflow-review-gate-feedback.service';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
+import { WorkflowRunVariationsService } from '@api/collections/workflows/services/workflow-run-variations.service';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { WorkflowSocialExecutorRegistrarService } from '@api/collections/workflows/services/workflow-social-executor-registrar.service';
 import { WorkflowTemplateSeederService } from '@api/collections/workflows/services/workflow-template-seeder.service';
@@ -169,6 +170,7 @@ import { Module } from '@nestjs/common';
   exports: [
     AgentEventRunService,
     BatchWorkflowExecutionService,
+    WorkflowRunVariationsService,
     SYSTEM_WORKFLOW_CATALOG,
     SYSTEM_WORKFLOW_RUNNER,
     WORKFLOW_ENGINE_ADAPTER,
@@ -275,6 +277,7 @@ import { Module } from '@nestjs/common';
     SocialAdapterFactory,
     BatchWorkflowExecutionService,
     BatchWorkflowResultsService,
+    WorkflowRunVariationsService,
     WorkflowInputAssetResolverService,
     WorkflowTemplateSummaryService,
     WorkflowEngineExecutorHelperService,

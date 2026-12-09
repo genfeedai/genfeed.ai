@@ -38,6 +38,8 @@ export const modelAttributes = createEntityAttributes([
   'draftModelKeys',
   'durations',
   'durationsByResolution',
+  'resolutions',
+  'defaultResolution',
   'defaultDuration',
   'hasEndFrame',
   'hasInterpolation',

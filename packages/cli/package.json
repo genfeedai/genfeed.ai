@@ -74,5 +74,5 @@
     "type-check": "bun run ../../scripts/architecture/check-typecheck-prerequisites.ts && bun check --no-script"
   },
   "type": "module",
-  "version": "0.7.6"
+  "version": "0.8.1"
 }

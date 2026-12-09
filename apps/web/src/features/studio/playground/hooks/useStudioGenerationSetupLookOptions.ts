@@ -1,5 +1,6 @@
 'use client';
 
+import type { IModel } from '@genfeedai/contracts/interfaces';
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -85,6 +86,7 @@ function getPromptTemplateOptions(
 export function useStudioGenerationSetupLookOptions(
   type: StudioPlaygroundType,
   modelKey: string,
+  model?: Pick<IModel, 'defaultResolution' | 'key' | 'resolutions'>,
 ): GenerationSetupLookOptions {
   const { capabilities } = getStudioPlaygroundTypeConfig(type);
   const translate = useTranslations('agent.generationSetup');
@@ -96,7 +98,7 @@ export function useStudioGenerationSetupLookOptions(
       return {};
     }
 
-    const resolutionOptions = getStudioResolutions(type, modelKey).map(
+    const resolutionOptions = getStudioResolutions(type, modelKey, model).map(
       (option) => ({ key: option.value, label: option.label }),
     );
 
@@ -125,6 +127,7 @@ export function useStudioGenerationSetupLookOptions(
     cameras,
     lenses,
     lightings,
+    model,
     modelKey,
     moods,
     scenes,

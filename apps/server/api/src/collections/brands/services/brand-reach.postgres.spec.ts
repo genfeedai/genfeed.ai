@@ -62,6 +62,13 @@ describe.skipIf(!connectionString)(
       );
     }
 
+    /** Which network each seeded credential belongs to. */
+    const CREDENTIAL_PLATFORM: Record<string, string> = {
+      'c-ig': 'INSTAGRAM',
+      'c-yt': 'YOUTUBE',
+      'c-x': 'TWITTER',
+    };
+
     function audience(row: {
       brandId?: string;
       credentialId: string;
@@ -72,10 +79,11 @@ describe.skipIf(!connectionString)(
       subscribers?: number | null;
     }) {
       return pool.query(
-        `INSERT INTO "${schema}"."account_analytics_snapshots" ("id","credentialId","organizationId","brandId","date","followers","subscribers","isDeleted") VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        `INSERT INTO "${schema}"."account_analytics_snapshots" ("id","credentialId","platform","organizationId","brandId","date","followers","subscribers","isDeleted") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [
           randomUUID(),
           row.credentialId,
+          CREDENTIAL_PLATFORM[row.credentialId] ?? 'INSTAGRAM',
           row.organizationId ?? 'org-1',
           row.brandId ?? 'brand-1',
           row.date,
@@ -109,7 +117,7 @@ describe.skipIf(!connectionString)(
         `CREATE TABLE "${schema}"."credentials" ("id" text PRIMARY KEY, "brandId" text, "isDeleted" boolean NOT NULL DEFAULT false, "isConnected" boolean NOT NULL DEFAULT false)`,
       );
       await pool.query(
-        `CREATE TABLE "${schema}"."account_analytics_snapshots" ("id" text PRIMARY KEY, "credentialId" text NOT NULL, "organizationId" text NOT NULL, "brandId" text NOT NULL, "date" timestamp(3) NOT NULL, "followers" integer, "subscribers" integer, "isDeleted" boolean NOT NULL DEFAULT false)`,
+        `CREATE TABLE "${schema}"."account_analytics_snapshots" ("id" text PRIMARY KEY, "credentialId" text NOT NULL, "platform" text NOT NULL, "organizationId" text NOT NULL, "brandId" text NOT NULL, "date" timestamp(3) NOT NULL, "followers" integer, "subscribers" integer, "isDeleted" boolean NOT NULL DEFAULT false)`,
       );
       await pool.query(
         `INSERT INTO "${schema}"."credentials" ("id","brandId","isDeleted","isConnected") VALUES ('c-ig','brand-1',false,true),('c-yt','brand-1',false,true),('c-x','brand-1',false,true),('c-off','brand-1',false,false),('c-gone','brand-1',true,true),('c-moved','brand-2',false,true)`,
@@ -134,7 +142,6 @@ describe.skipIf(!connectionString)(
       expect(await service.findForBrand('brand-1', 'org-1')).toEqual({
         engagements: 0,
         followers: null,
-        impressions: null,
         views: 0,
       });
     });
@@ -168,7 +175,7 @@ describe.skipIf(!connectionString)(
         saves: 5,
         impressions: 1000,
       });
-      // The same post cross-posted to tiktok adds its own total, without impressions.
+      // The same post cross-posted to tiktok adds its own total, which has no impressions to compare.
       await snapshot({
         date: '2026-11-03',
         platform: 'TIKTOK',
@@ -190,8 +197,9 @@ describe.skipIf(!connectionString)(
         // 10+2+3+5 + 40 + 1
         engagements: 61,
         followers: null,
-        impressions: 1200,
-        views: 1050,
+        // The larger of views and impressions per post and platform:
+        // 1000 + 700 + 200.
+        views: 1900,
       });
     });
 
@@ -229,8 +237,9 @@ describe.skipIf(!connectionString)(
       expect(await service.findForBrand('brand-1', 'org-1')).toEqual({
         engagements: 61,
         followers: null,
-        impressions: 1200,
-        views: 1050,
+        // The larger of views and impressions per post and platform:
+        // 1000 + 700 + 200.
+        views: 1900,
       });
     });
 
@@ -313,6 +322,60 @@ describe.skipIf(!connectionString)(
 
       expect(await service.findForBrand('brand-1', 'org-1')).toMatchObject({
         followers: 1250,
+      });
+    });
+
+    describe('findAnalyticsForBrand', () => {
+      beforeEach(async () => {
+        await pool.query(
+          `DELETE FROM "${schema}"."account_analytics_snapshots"`,
+        );
+      });
+
+      it('splits views, engagements, posts and audience by platform, most viewed first', async () => {
+        await seedAudience();
+
+        const analytics = await service.findAnalyticsForBrand(
+          'brand-1',
+          'org-1',
+        );
+
+        // The totals are the ones findForBrand answers.
+        expect(analytics.totals).toEqual(
+          await service.findForBrand('brand-1', 'org-1'),
+        );
+        // Instagram: p1 1000 (larger of 300 and 1000) + p2 200, 20 + 1 engagements.
+        // TikTok: p1 700, 40 engagements. TikTok has no connected account here.
+        expect(analytics.platforms).toEqual([
+          {
+            engagements: 21,
+            followers: 1000,
+            platform: 'instagram',
+            posts: 2,
+            views: 1200,
+          },
+          {
+            engagements: 40,
+            followers: null,
+            platform: 'tiktok',
+            posts: 1,
+            views: 700,
+          },
+          {
+            engagements: 0,
+            followers: 200,
+            platform: 'twitter',
+            posts: 0,
+            views: 0,
+          },
+          {
+            engagements: 0,
+            followers: 50,
+            platform: 'youtube',
+            posts: 0,
+            views: 0,
+          },
+        ]);
       });
     });
   },

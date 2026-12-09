@@ -37,6 +37,10 @@ import type {
   EditorSaveWrite,
 } from '@/props/studio/editor-save.props';
 import type { EditorPreviewRef } from './EditorPreview';
+import {
+  createEditorKeyDownHandler,
+  useEditorClipOperations,
+} from './useEditorClipOperations';
 
 const DEFAULT_FPS = 30;
 /** Quiet period after the last edit before it is saved. */
@@ -745,6 +749,22 @@ export function useEditorPageContent(projectId: string) {
     }));
   }, []);
 
+  const handleSelectClipOnly = useCallback((clipId: string | null) => {
+    setState((prev) => ({ ...prev, selectedClipId: clipId }));
+  }, []);
+
+  const { canDeleteClip, canSplitClip, handleDeleteClip, handleSplitClip } =
+    useEditorClipOperations({
+      currentFrame: state.currentFrame,
+      defaultFps: DEFAULT_FPS,
+      isReadOnly,
+      onSelectClip: handleSelectClipOnly,
+      project: state.project,
+      selectedClipId: state.selectedClipId,
+      selectedTrackId: state.selectedTrackId,
+      updateProject,
+    });
+
   // An explicit save (button or Cmd/Ctrl+S) writes now instead of after the
   // quiet period and reports the outcome.
   const handleSave = useCallback(async () => {
@@ -861,90 +881,37 @@ export function useEditorPageContent(projectId: string) {
   // Keyboard shortcuts
   // use-effect-audit: ignore subscribes to browser events
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore when typing in inputs
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.tagName === 'SELECT' ||
-        target.isContentEditable
-      ) {
-        return;
-      }
-
-      switch (e.key) {
-        case ' ':
-          e.preventDefault();
-          handlePlayPause();
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          if (e.shiftKey) {
-            handleSeek(Math.max(0, state.currentFrame - 10));
-          } else {
-            handleStepBack();
-          }
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          if (e.shiftKey) {
-            handleSeek(
-              Math.min(
-                (state.project?.totalDurationFrames ?? 1) - 1,
-                state.currentFrame + 10,
-              ),
-            );
-          } else {
-            handleStepForward();
-          }
-          break;
-        case 'Home':
-          e.preventDefault();
-          handleSeekStart();
-          break;
-        case 'End':
-          e.preventDefault();
-          handleSeekEnd();
-          break;
-        case 's':
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            handleSave();
-          }
-          break;
-        case 'z':
-        case 'Z':
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            if (e.shiftKey) {
-              handleRedo();
-            } else {
-              handleUndo();
-            }
-          }
-          break;
-        case 'y':
-          if (e.ctrlKey && !e.metaKey) {
-            e.preventDefault();
-            handleRedo();
-          }
-          break;
-      }
-    };
-
+    const handleKeyDown = createEditorKeyDownHandler({
+      canDeleteClip,
+      currentFrame: state.currentFrame,
+      onDeleteClip: handleDeleteClip,
+      onPlayPause: handlePlayPause,
+      onRedo: handleRedo,
+      onSave: handleSave,
+      onSeek: handleSeek,
+      onSeekEnd: handleSeekEnd,
+      onSeekStart: handleSeekStart,
+      onSplitClip: handleSplitClip,
+      onStepBack: handleStepBack,
+      onStepForward: handleStepForward,
+      onUndo: handleUndo,
+      totalDurationFrames: state.project?.totalDurationFrames ?? 1,
+    });
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    canDeleteClip,
+    handleDeleteClip,
     handlePlayPause,
+    handleRedo,
+    handleSave,
+    handleSeek,
+    handleSeekEnd,
+    handleSeekStart,
+    handleSplitClip,
     handleStepBack,
     handleStepForward,
-    handleSeekStart,
-    handleSeekEnd,
-    handleSeek,
-    handleSave,
     handleUndo,
-    handleRedo,
     state.currentFrame,
     state.project?.totalDurationFrames,
   ]);
@@ -954,8 +921,12 @@ export function useEditorPageContent(projectId: string) {
     isReadOnly,
     canUndo,
     canRedo,
+    canSplitClip,
+    canDeleteClip,
     handleUndo,
     handleRedo,
+    handleSplitClip,
+    handleDeleteClip,
     previewRef,
     handlePlayPause,
     handleSeek,

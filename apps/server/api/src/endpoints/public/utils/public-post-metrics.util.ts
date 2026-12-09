@@ -115,3 +115,40 @@ export function withPostMetrics<T extends PostWithAnalyticsScope>(
   const metrics = post.id ? metricsByPostId.get(post.id) : undefined;
   return metrics ? { ...post, ...metrics } : post;
 }
+
+/**
+ * A post group's totals: the numbers of every post of the group added up. The
+ * engagement rate is each post's rate weighted by its views, so a post nobody
+ * saw does not pull it down. A group none of whose posts has a measured row
+ * has no totals, so it shows no counts instead of zeros.
+ */
+export function combineGroupMetrics(
+  memberIds: readonly string[],
+  metricsByPostId: ReadonlyMap<string, PublicPostMetrics>,
+): PublicPostMetrics | undefined {
+  const measured = memberIds.flatMap((id) => {
+    const metrics = metricsByPostId.get(id);
+    return metrics ? [metrics] : [];
+  });
+  if (measured.length === 0) {
+    return undefined;
+  }
+  const sum = (field: keyof Omit<PublicPostMetrics, 'avgEngagementRate'>) =>
+    measured.reduce((total, metrics) => total + metrics[field], 0);
+  const totalViews = sum('totalViews');
+  const weightedRate = measured.reduce(
+    (total, metrics) => total + metrics.avgEngagementRate * metrics.totalViews,
+    0,
+  );
+  return {
+    avgEngagementRate:
+      totalViews > 0
+        ? weightedRate / totalViews
+        : (measured[0]?.avgEngagementRate ?? 0),
+    totalComments: sum('totalComments'),
+    totalLikes: sum('totalLikes'),
+    totalSaves: sum('totalSaves'),
+    totalShares: sum('totalShares'),
+    totalViews,
+  };
+}

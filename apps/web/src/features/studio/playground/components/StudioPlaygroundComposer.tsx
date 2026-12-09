@@ -202,6 +202,7 @@ export default function StudioPlaygroundComposer({
     capabilities,
     inputControls,
     modelKey: settings.modelKey,
+    models,
     prompt,
     type,
   });

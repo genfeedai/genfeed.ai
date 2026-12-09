@@ -137,8 +137,10 @@ describe('Desktop product landing', () => {
     container.innerHTML = renderToString(tree);
     document.body.append(container);
 
-    // Server HTML uses the OS-neutral fallback (no macOS accent class).
-    expect(container.innerHTML).not.toContain('bg-[var(--gen-accent-bg)]');
+    // Server HTML uses the OS-neutral fallback (no macOS highlight surface).
+    expect(container.firstElementChild?.classList.contains('bg-card')).toBe(
+      false,
+    );
 
     const onRecoverableError = vi.fn();
     let root!: ReturnType<typeof hydrateRoot>;
@@ -147,7 +149,9 @@ describe('Desktop product landing', () => {
     });
 
     expect(onRecoverableError).not.toHaveBeenCalled();
-    expect(container.innerHTML).toContain('bg-[var(--gen-accent-bg)]');
+    expect(container.firstElementChild?.classList.contains('bg-card')).toBe(
+      true,
+    );
 
     await act(async () => root.unmount());
   });

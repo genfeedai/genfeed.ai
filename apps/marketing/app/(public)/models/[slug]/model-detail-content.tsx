@@ -87,7 +87,7 @@ export default function ModelDetailContent({
           </>
         }
         heroVisual={
-          <div className="flex w-full max-w-md flex-col items-start gap-4 border-l border-foreground/10 pl-7 sm:pl-10 lg:ml-auto">
+          <div className="flex w-full max-w-md flex-col items-start gap-4 border-l border-border pl-7 sm:pl-10 lg:ml-auto">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{titleCase(model.category)}</Badge>
               {model.qualityTier ? (
@@ -97,11 +97,11 @@ export default function ModelDetailContent({
               ) : null}
               {model.isDefault ? <Badge>Default</Badge> : null}
             </div>
-            <Text className="block break-all font-mono text-xs text-foreground/60">
+            <Text className="block break-all font-mono text-xs text-muted-foreground">
               {model.key}
             </Text>
             <Link
-              className="inline-flex items-center gap-2 text-sm font-medium text-foreground/80 underline-offset-4 hover:text-foreground hover:underline"
+              className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               href="/models"
             >
               <ArrowLeft className="size-4" />

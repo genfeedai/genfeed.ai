@@ -29,6 +29,7 @@ export interface TrackRowProps {
   zoom: number;
   isReadOnly: boolean;
   selectedClipId: string | null;
+  onTrackUpdate: (updates: Partial<IEditorTrack>) => void;
   onClipSelect: (clipId: string) => void;
   onClipMove: (clipId: string, newStartFrame: number) => void;
   onClipResize: (

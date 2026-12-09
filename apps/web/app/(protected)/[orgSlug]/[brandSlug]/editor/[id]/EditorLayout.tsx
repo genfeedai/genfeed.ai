@@ -17,6 +17,8 @@ export default function EditorLayout({
   saveStatus,
   canUndo,
   canRedo,
+  canSplitClip,
+  canDeleteClip,
   isRendering,
   isReadOnly,
   hasSaveConflict,
@@ -33,6 +35,8 @@ export default function EditorLayout({
   onFormatChange,
   onAddVideoTrack,
   onAddAudioTrack,
+  onSplitClip,
+  onDeleteClip,
   onSave,
   onUndo,
   onRedo,
@@ -63,6 +67,8 @@ export default function EditorLayout({
         saveStatus={saveStatus}
         canUndo={canUndo}
         canRedo={canRedo}
+        canSplitClip={canSplitClip}
+        canDeleteClip={canDeleteClip}
         isRendering={isRendering}
         isReadOnly={isReadOnly}
         onPlayPause={onPlayPause}
@@ -74,6 +80,8 @@ export default function EditorLayout({
         onFormatChange={onFormatChange}
         onAddVideoTrack={onAddVideoTrack}
         onAddAudioTrack={onAddAudioTrack}
+        onSplitClip={onSplitClip}
+        onDeleteClip={onDeleteClip}
         onSave={onSave}
         onUndo={onUndo}
         onRedo={onRedo}

@@ -31,6 +31,7 @@ import {
   buildWorkflowVisibilityWhere,
   EXCLUDE_SYSTEM_WORKFLOW,
 } from '@api/collections/workflows/utils/workflow-list-where.util';
+import { buildWorkflowListingDownloadData } from '@api/collections/workflows/utils/workflow-listing-download-data.util';
 import { PLATFORM_SEED_INVALIDATING_PATCH_FIELDS } from '@api/collections/workflows/utils/workflow-platform-seed.util';
 import {
   resolveScheduleInitiatingActor,
@@ -834,12 +835,7 @@ export class WorkflowsService extends BaseService<
               workflow.description ||
               workflow.label ||
               'A workflow published from the builder',
-            downloadData: {
-              edges,
-              name: workflow.label,
-              nodes,
-              version: 1,
-            },
+            downloadData: buildWorkflowListingDownloadData(workflow),
             previewData: {
               connections: edges.length,
               nodes: nodes.length,

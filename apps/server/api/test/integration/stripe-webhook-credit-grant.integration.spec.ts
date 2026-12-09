@@ -77,6 +77,7 @@ import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/hand
 import { StripeWebhookBillingService } from '@api/endpoints/webhooks/stripe/stripe-webhook-billing.service';
 import { StripeWebhookController } from '@api/endpoints/webhooks/stripe/webhooks.stripe.controller';
 import { StripeWebhookService } from '@api/endpoints/webhooks/stripe/webhooks.stripe.service';
+import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import {
@@ -310,6 +311,10 @@ describe('Stripe webhook subscription credit grant (#1398 real-backend E2E)', ()
           useFactory: buildCreditGrantServiceStub,
         },
         StripeWebhookService,
+        {
+          provide: EventFulfilmentService,
+          useValue: { handleCheckoutCompleted: vi.fn() },
+        },
         StripeInvoiceWebhookHandler,
         StripeSubscriptionCreditReconcilerService,
         StripeWebhookSupportService,

@@ -1,5 +1,7 @@
 import { CardGap, CardPadding } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import PageLayout from '@web-components/PageLayout';
 import { Cpu, FileText, Scissors, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
@@ -20,11 +22,13 @@ export default function ToolsContent(): React.ReactElement {
           >
             <Cpu aria-hidden="true" className="size-5" />
             <div>
-              <h2 className="text-xl font-semibold">AI model selector</h2>
-              <p className="mt-2 text-sm leading-6 text-foreground/70">
+              <Heading as="h2" size="xl">
+                AI model selector
+              </Heading>
+              <Text as="p" className="mt-2 leading-6" color="muted" size="sm">
                 Find AI models for images, video, writing, voice, and music.
                 Compare live catalog matches instantly. No signup or API key.
-              </p>
+              </Text>
             </div>
             <Link
               className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
@@ -38,17 +42,17 @@ export default function ToolsContent(): React.ReactElement {
             padding={CardPadding.XL}
             className="flex flex-col"
           >
-            <div className="flex size-11 items-center justify-center bg-foreground/5">
+            <div className="flex size-11 items-center justify-center bg-gray-100">
               <FileText aria-hidden="true" className="size-5" />
             </div>
             <div>
-              <h2 className="text-xl font-semibold">
+              <Heading as="h2" size="xl">
                 YouTube to long-form text
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-foreground/70">
+              </Heading>
+              <Text as="p" className="mt-2 leading-6" color="muted" size="sm">
                 Turn one video into a standard article, LinkedIn article, X
                 article, or newsletter.
-              </p>
+              </Text>
             </div>
             <Link
               className="text-sm font-semibold text-primary hover:underline"
@@ -62,17 +66,17 @@ export default function ToolsContent(): React.ReactElement {
             padding={CardPadding.XL}
             className="flex flex-col"
           >
-            <div className="flex size-11 items-center justify-center bg-foreground/5">
+            <div className="flex size-11 items-center justify-center bg-gray-100">
               <Scissors aria-hidden="true" className="size-5" />
             </div>
             <div>
-              <h2 className="text-xl font-semibold">
+              <Heading as="h2" size="xl">
                 YouTube transcript to clips
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-foreground/70">
+              </Heading>
+              <Text as="p" className="mt-2 leading-6" color="muted" size="sm">
                 Extract a timestamped transcript, find three short-form clip
                 opportunities, and render one preview free.
-              </p>
+              </Text>
             </div>
             <Link
               className="text-sm font-semibold text-primary hover:underline"
@@ -86,15 +90,17 @@ export default function ToolsContent(): React.ReactElement {
             padding={CardPadding.XL}
             className="flex flex-col"
           >
-            <div className="flex size-11 items-center justify-center bg-foreground/5">
+            <div className="flex size-11 items-center justify-center bg-gray-100">
               <TrendingUp aria-hidden="true" className="size-5" />
             </div>
             <div>
-              <h2 className="text-xl font-semibold">YouTube outlier finder</h2>
-              <p className="mt-2 text-sm leading-6 text-foreground/70">
+              <Heading as="h2" size="xl">
+                YouTube outlier finder
+              </Heading>
+              <Text as="p" className="mt-2 leading-6" color="muted" size="sm">
                 Paste a channel and see the videos that got 3x or more of its
                 usual views.
-              </p>
+              </Text>
             </div>
             <Link
               className="text-sm font-semibold text-primary hover:underline"

@@ -303,6 +303,140 @@ describe('LongFormDeliveriesService', () => {
       expect(postGroupsService.publishNow).not.toHaveBeenCalled();
       expect(articlesService.update).not.toHaveBeenCalled();
     });
+
+    it('delivers an article to a connected X account with postFormat article and coverImageUrl', async () => {
+      prisma.article.findFirst.mockResolvedValue(
+        makeArticle({
+          coverImageUrl: 'https://cdn.example.com/x-cover.png',
+        }),
+      );
+      prisma.credential.findFirst.mockResolvedValue({
+        id: 'x-cred-1',
+        platform: 'TWITTER',
+      });
+
+      await service.deliverArticle(ctx, 'article-1', {
+        credentialId: 'x-cred-1',
+      });
+
+      expect(postGroupsService.create).toHaveBeenCalledWith(
+        'org-1',
+        'user-1',
+        expect.objectContaining({
+          status: ReleaseStatus.DRAFT,
+          targets: [
+            {
+              credentialId: 'x-cred-1',
+              platform: 'twitter',
+              settings: {
+                coverImageUrl: 'https://cdn.example.com/x-cover.png',
+                postFormat: 'article',
+              },
+            },
+          ],
+          title: 'Launch notes',
+        }),
+        undefined,
+        { source: 'article', sourceArticleId: 'article-1' },
+      );
+      expect(postGroupsService.publishNow).toHaveBeenCalledWith(
+        'org-1',
+        'user-1',
+        'release-1',
+      );
+      expect(articlesService.update).toHaveBeenCalledWith(
+        'article-1',
+        { status: ArticleStatus.PUBLISHED },
+        'user-1',
+        'org-1',
+        'brand-1',
+      );
+    });
+
+    it('schedules an X Article for a future timestamp without publishing immediately', async () => {
+      const scheduledDate = new Date(Date.now() + 86_400_000).toISOString();
+      prisma.credential.findFirst.mockResolvedValue({
+        id: 'x-cred-1',
+        platform: 'TWITTER',
+      });
+      postGroupsService.create.mockResolvedValue({
+        id: 'release-1',
+        status: ReleaseStatus.SCHEDULED,
+      });
+
+      const release = await service.deliverArticle(ctx, 'article-1', {
+        credentialId: 'x-cred-1',
+        mode: 'schedule',
+        scheduledDate,
+      });
+
+      expect(postGroupsService.create).toHaveBeenCalledWith(
+        'org-1',
+        'user-1',
+        expect.objectContaining({
+          scheduledDate,
+          status: ReleaseStatus.SCHEDULED,
+          targets: [
+            {
+              credentialId: 'x-cred-1',
+              platform: 'twitter',
+              settings: { postFormat: 'article' },
+            },
+          ],
+        }),
+        undefined,
+        { source: 'article', sourceArticleId: 'article-1' },
+      );
+      expect(postGroupsService.publishNow).not.toHaveBeenCalled();
+      expect(articlesService.update).not.toHaveBeenCalled();
+      expect(release.status).toBe(ReleaseStatus.SCHEDULED);
+    });
+
+    it('creates an X Article provider draft when mode is draft', async () => {
+      prisma.credential.findFirst.mockResolvedValue({
+        id: 'x-cred-1',
+        platform: 'TWITTER',
+      });
+
+      await service.deliverArticle(ctx, 'article-1', {
+        credentialId: 'x-cred-1',
+        mode: 'draft',
+      });
+
+      expect(postGroupsService.create).toHaveBeenCalledWith(
+        'org-1',
+        'user-1',
+        expect.objectContaining({
+          targets: [
+            {
+              credentialId: 'x-cred-1',
+              platform: 'twitter',
+              settings: { postFormat: 'article', saveAsDraft: true },
+            },
+          ],
+        }),
+        undefined,
+        expect.anything(),
+      );
+      expect(postGroupsService.publishNow).toHaveBeenCalled();
+      expect(articlesService.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects scheduling an article in the past', async () => {
+      prisma.credential.findFirst.mockResolvedValue({
+        id: 'x-cred-1',
+        platform: 'TWITTER',
+      });
+
+      await expect(
+        service.deliverArticle(ctx, 'article-1', {
+          credentialId: 'x-cred-1',
+          mode: 'schedule',
+          scheduledDate: '2020-01-01T00:00:00.000Z',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(postGroupsService.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('deliverNewsletter', () => {

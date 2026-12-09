@@ -6,13 +6,14 @@ import type { ModelBenchmarkSummary } from '@public/models/[slug]/model-benchmar
 import ModelPricingExplorer, {
   ModelPriceHistorySection,
 } from '@public/models/[slug]/model-pricing-explorer';
+import ModelSampleOutputsSection from '@public/models/[slug]/model-sample-outputs';
 import {
   SegmentedControl,
   type SegmentedControlOption,
 } from '@ui/primitives/segmented-control';
 import { useMemo, useState } from 'react';
 
-type ModelSectionTab = 'pricing' | 'benchmark' | 'history' | 'specs';
+type ModelSectionTab = 'pricing' | 'outputs' | 'history' | 'specs';
 
 interface ModelDetailTabsProps {
   benchmark?: ModelBenchmarkSummary | null;
@@ -34,18 +35,26 @@ export default function ModelDetailTabs({
   const ratiosLabel =
     model.aspectRatios.length > 0 ? model.aspectRatios.join(' · ') : '-';
 
+  const sampleOutputs = useMemo(
+    () =>
+      (model.sampleOutputs ?? []).filter(
+        (item) => typeof item.cdnUrl === 'string' && item.cdnUrl.length > 0,
+      ),
+    [model.sampleOutputs],
+  );
+  const hasOutputsTab = Boolean(benchmark) || sampleOutputs.length > 0;
+  const totalOutputsCount =
+    (benchmark?.comparisons.length ?? 0) + sampleOutputs.length;
+
   const options = useMemo<SegmentedControlOption<ModelSectionTab>[]>(() => {
     const items: SegmentedControlOption<ModelSectionTab>[] = [
       { label: 'Pricing & providers', value: 'pricing' },
     ];
-    if (benchmark) {
+    if (hasOutputsTab) {
       items.push({
-        badge:
-          benchmark.comparisons.length > 0
-            ? String(benchmark.comparisons.length)
-            : undefined,
-        label: 'Benchmark',
-        value: 'benchmark',
+        badge: totalOutputsCount > 0 ? String(totalOutputsCount) : undefined,
+        label: 'Outputs',
+        value: 'outputs',
       });
     }
     if (model.priceHistory.length > 0) {
@@ -57,7 +66,7 @@ export default function ModelDetailTabs({
     }
     items.push({ label: 'Specs', value: 'specs' });
     return items;
-  }, [benchmark, model.priceHistory.length]);
+  }, [hasOutputsTab, model.priceHistory.length, totalOutputsCount]);
 
   const resolvedTab: ModelSectionTab = options.some(
     (option) => option.value === activeTab,
@@ -80,8 +89,21 @@ export default function ModelDetailTabs({
         <ModelPricingExplorer model={model} />
       ) : null}
 
-      {resolvedTab === 'benchmark' && benchmark ? (
-        <ModelBenchmarkComparisonSection benchmark={benchmark} model={model} />
+      {resolvedTab === 'outputs' ? (
+        <div className="space-y-10">
+          {benchmark ? (
+            <ModelBenchmarkComparisonSection
+              benchmark={benchmark}
+              model={model}
+            />
+          ) : null}
+          {sampleOutputs.length > 0 ? (
+            <ModelSampleOutputsSection
+              modelLabel={model.label}
+              outputs={sampleOutputs}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       {resolvedTab === 'history' ? (

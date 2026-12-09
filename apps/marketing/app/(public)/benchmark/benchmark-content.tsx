@@ -28,13 +28,13 @@ const STATE_COPY: Record<string, string> = {
   open: 'Open',
 };
 
-const LABEL_CLASS = 'text-sm font-medium text-foreground/60';
+const LABEL_CLASS = 'text-sm font-medium text-muted-foreground';
 
 function SeasonSignal({ data }: BenchmarkContentProps) {
   const runnableTasks = data?.tasks.filter((task) => !task.isDraft).length ?? 0;
 
   return (
-    <div className="w-full max-w-xl border-l border-foreground/10 pl-7 sm:pl-10">
+    <div className="w-full max-w-xl border-l border-border pl-7 sm:pl-10">
       <Text className={LABEL_CLASS}>
         {data ? STATE_COPY[data.season.state] : 'Season'}
       </Text>
@@ -49,19 +49,19 @@ function SeasonSignal({ data }: BenchmarkContentProps) {
               <Text className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl">
                 {item.value}
               </Text>
-              <Text className="mt-3 text-sm text-foreground/70">
+              <Text className="mt-3 text-sm text-muted-foreground">
                 {item.label}
               </Text>
             </div>
           ))}
         </div>
       ) : (
-        <div className="mt-6 flex items-center gap-3 text-foreground/70">
+        <div className="mt-6 flex items-center gap-3 text-muted-foreground">
           <RefreshCw className="size-5" />
           <Text>Bench data unavailable</Text>
         </div>
       )}
-      <Text className="mt-7 max-w-md text-sm leading-6 text-foreground/60">
+      <Text className="mt-7 max-w-md text-sm leading-6 text-muted-foreground">
         Read from the public bench repository. Nothing on this page is
         maintained by hand.
       </Text>
@@ -71,12 +71,9 @@ function SeasonSignal({ data }: BenchmarkContentProps) {
 
 function TaskCard({ task }: { task: BenchmarkTask }) {
   return (
-    <div className="border-t border-foreground/10 py-10">
+    <div className="border-t border-border py-10">
       <div className="flex flex-wrap items-center gap-3">
-        <Heading
-          as="h3"
-          className="text-2xl font-semibold tracking-[-0.02em] text-foreground"
-        >
+        <Heading as="h3" className="tracking-[-0.02em]" size="2xl">
           {task.title}
         </Heading>
         <Badge variant="secondary">{task.medium}</Badge>
@@ -86,16 +83,16 @@ function TaskCard({ task }: { task: BenchmarkTask }) {
           </Badge>
         ) : null}
       </div>
-      <Text className="mt-4 max-w-2xl text-base leading-7 text-foreground/70">
+      <Text className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
         {task.rationale}
       </Text>
-      <Text className="mt-6 text-sm font-medium text-foreground/70">
+      <Text className="mt-6 text-sm font-medium text-muted-foreground">
         The prompt, in full
       </Text>
-      <Text className="mt-3 max-w-2xl whitespace-pre-line border-l border-foreground/20 pl-5 font-mono text-sm leading-6 text-foreground/70">
+      <Text className="mt-3 max-w-2xl whitespace-pre-line border-l border-border-strong pl-5 font-mono text-sm leading-6 text-muted-foreground">
         {task.prompt}
       </Text>
-      <Text className="mt-5 text-sm text-foreground/70">
+      <Text className="mt-5 text-sm text-muted-foreground">
         {task.outputSpec.count}{' '}
         {task.outputSpec.count === 1 ? 'output' : 'outputs'} ·{' '}
         {task.outputSpec.aspectRatio}
@@ -157,14 +154,11 @@ export default function BenchmarkContent({
       >
         {data === null ? (
           <section className="container mx-auto px-6 pb-16 md:pb-32">
-            <div className="max-w-3xl border-y border-foreground/10 py-16">
-              <Heading
-                as="h2"
-                className="text-4xl font-semibold tracking-[-0.02em] text-foreground"
-              >
+            <div className="max-w-3xl border-y border-border py-16">
+              <Heading as="h2" size="section">
                 The bench could not be read.
               </Heading>
-              <Text className="mt-5 max-w-xl text-base leading-7 text-foreground/70">
+              <Text className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
                 This page never substitutes a cached or hand-written ladder. The
                 data lives in the public repository and will render again when
                 it can be reached.
@@ -179,16 +173,13 @@ export default function BenchmarkContent({
             />
 
             <section className="mb-20">
-              <div className="mb-4 flex flex-col justify-between gap-6 border-b border-foreground/10 pb-10 sm:flex-row sm:items-end">
+              <div className="mb-4 flex flex-col justify-between gap-6 border-b border-border pb-10 sm:flex-row sm:items-end">
                 <div>
-                  <Heading
-                    as="h2"
-                    className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl"
-                  >
+                  <Heading as="h2" size="section">
                     What we ask models to make
                   </Heading>
                 </div>
-                <Text className="max-w-md text-sm leading-6 text-foreground/60">
+                <Text className="max-w-md text-sm leading-6 text-muted-foreground">
                   Chosen for where models differ in work people get paid for,
                   not where they demo well. Every prompt is public — there is no
                   hidden set.
@@ -201,18 +192,15 @@ export default function BenchmarkContent({
 
             {draftTasks.length > 0 ? (
               <section className="mb-20">
-                <div className="mb-4 flex flex-col justify-between gap-6 border-b border-foreground/10 pb-10 sm:flex-row sm:items-end">
+                <div className="mb-4 flex flex-col justify-between gap-6 border-b border-border pb-10 sm:flex-row sm:items-end">
                   <div>
-                    <Heading
-                      as="h2"
-                      className="text-4xl font-semibold tracking-[-0.02em] text-foreground sm:text-5xl"
-                    >
+                    <Heading as="h2" size="section">
                       {hasImageDrafts
                         ? 'Drafts, not yet running'
                         : 'Video, not yet running'}
                     </Heading>
                   </div>
-                  <Text className="max-w-md text-sm leading-6 text-foreground/60">
+                  <Text className="max-w-md text-sm leading-6 text-muted-foreground">
                     Published now so the tasks are fixed in public before anyone
                     knows which model they will favour. The harness refuses to
                     draw a draft into a match.
@@ -224,14 +212,11 @@ export default function BenchmarkContent({
               </section>
             ) : null}
 
-            <section className="border-t border-foreground/10 pt-16">
-              <Heading
-                as="h2"
-                className="max-w-2xl text-3xl font-semibold tracking-[-0.02em] text-foreground"
-              >
+            <section className="border-t border-border pt-16">
+              <Heading as="h2" className="max-w-2xl" size="section">
                 Genfeed is entered as a contestant, not as the scoreboard
               </Heading>
-              <Text className="mt-5 max-w-xl text-base leading-7 text-foreground/70">
+              <Text className="mt-5 max-w-xl text-base leading-7 text-muted-foreground">
                 One route runs through Genfeed's brief compiler; the rest are
                 raw provider routes, including the same model the compiled route
                 wraps. If the compile step makes a task worse, the ladder says
@@ -240,12 +225,12 @@ export default function BenchmarkContent({
               <div className="mt-8 flex flex-wrap gap-3">
                 {activeContestants.map((contestant) => (
                   <span
-                    className="rounded-full border border-foreground/10 px-4 py-2 text-sm text-foreground/70"
+                    className="rounded-full border border-border px-4 py-2 text-sm text-muted-foreground"
                     key={contestant.id}
                   >
                     {contestant.label}
                     {contestant.isCompiled ? (
-                      <span className="ml-2 text-xs text-foreground/60">
+                      <span className="ml-2 text-xs text-muted-foreground">
                         Genfeed
                       </span>
                     ) : null}

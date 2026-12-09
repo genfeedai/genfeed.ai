@@ -1,5 +1,6 @@
 import { AGENT_PROMPTS } from '@data/agent-prompts.data';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { Button } from '@ui/primitives/button';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
@@ -28,19 +29,16 @@ export default function HomeAsks({
 
   return (
     <section
+      className="gen-section-spacing-lg border-b border-border"
       id="asks"
-      className="gen-section-spacing-lg border-b border-foreground/5"
     >
       <div className="container mx-auto px-6">
         <div className="mb-16 grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(320px,0.55fr)] lg:items-end">
           <div className="flex flex-col gap-4" data-reveal="up">
-            <Heading
-              as="h2"
-              className="max-w-3xl text-5xl font-semibold leading-tight tracking-[-0.02em] sm:text-6xl"
-            >
+            <Heading as="h2" className="max-w-3xl" size="section">
               {copy.asks.title}
             </Heading>
-            <Text className="max-w-2xl text-base leading-7 gen-text-muted">
+            <Text className="max-w-2xl" variant="lede">
               {copy.asks.body}
             </Text>
           </div>
@@ -58,35 +56,35 @@ export default function HomeAsks({
           </div>
         </div>
 
-        <ul className="grid grid-cols-1 gap-x-12 border-t border-foreground/5 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-x-12 border-t border-border sm:grid-cols-2">
           {AGENT_PROMPTS.map((basePrompt, index) => {
             const prompt = { ...basePrompt, ...copy.asks.prompts[index] };
             return (
               <li
                 key={basePrompt.ask}
-                className="border-b border-foreground/5 py-8"
+                className="border-b border-border py-8"
                 data-reveal="up"
               >
-                <Heading
-                  as="h3"
-                  className="text-xl font-semibold tracking-[-0.02em] text-foreground"
-                >
+                <Heading as="h3" size="xl">
                   &ldquo;{prompt.ask}&rdquo;
                 </Heading>
                 {/* `Text` is a span by default, so the result needs to be a
                   block or the destination link wraps onto the same line. */}
-                <Text
-                  as="p"
-                  className="mt-3 text-sm leading-6 text-foreground/80"
-                >
+                <Text as="p" className="mt-3 leading-6" color="muted" size="sm">
                   {prompt.result}
                 </Text>
-                <Link
-                  className="mt-4 inline-flex text-sm font-semibold text-foreground/80 underline underline-offset-4 transition-colors hover:text-foreground"
-                  href={localizeHref(prompt.href, locale)}
+                <Button
+                  asChild
+                  className="mt-4"
+                  size={ButtonSize.INLINE}
+                  textTransform="none"
+                  variant={ButtonVariant.LINK}
+                  withWrapper={false}
                 >
-                  {prompt.hrefLabel}
-                </Link>
+                  <Link href={localizeHref(prompt.href, locale)}>
+                    {prompt.hrefLabel}
+                  </Link>
+                </Button>
               </li>
             );
           })}

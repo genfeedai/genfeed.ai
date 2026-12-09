@@ -32,6 +32,7 @@ import { ModelSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   Body,
+  ConflictException,
   Controller,
   Get,
   Param,
@@ -441,6 +442,7 @@ export class ModelsController extends BaseCRUDController<
     let data: ModelDocument | null;
     switch (reviewStatus) {
       case 'approved':
+        await this.assertProviderNotRetired(modelId);
         data = await this.modelsService.approveRegistryModel(
           modelId,
           updates,
@@ -467,5 +469,14 @@ export class ModelsController extends BaseCRUDController<
       ModelSerializer,
       data,
     );
+  }
+
+  /** A model of a retired provider is approved only after the provider is restored. */
+  private async assertProviderNotRetired(modelId: string): Promise<void> {
+    const model = await this.modelsService.findOne({ id: modelId });
+    if (model && (await this.modelsService.isProviderRetired(model.provider)))
+      throw new ConflictException(
+        `${model.provider} is retired. Restore the provider before approving its models.`,
+      );
   }
 }

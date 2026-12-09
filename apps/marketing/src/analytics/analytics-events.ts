@@ -18,6 +18,14 @@ export const WEBSITE_ANALYTICS_EVENTS = {
   CALL_BOOKED: 'call_booked',
   CONNECT_AGENT: 'connect_agent',
   CTA_CLICK: 'cta_click',
+  EVENT_CHECKOUT_STARTED: 'event_checkout_started',
+  EVENT_DISCOVER_CLICKED: 'event_discover_clicked',
+  EVENT_DOWNLOAD_CLICKED: 'event_download_clicked',
+  EVENT_MORE_LOOKS_CLICKED: 'event_more_looks_clicked',
+  EVENT_PAGE_VIEWED: 'event_page_viewed',
+  EVENT_PHOTO_UPLOADED: 'event_photo_uploaded',
+  EVENT_PHOTOS_VIEWED: 'event_photos_viewed',
+  EVENT_SHARE_CLICKED: 'event_share_clicked',
   START_SIGNUP: 'start_signup',
   YOUTUBE_CLIPPER_ANALYSIS_COMPLETED: 'youtube_clipper_analysis_completed',
   YOUTUBE_CLIPPER_AUTH_HANDOFF: 'youtube_clipper_auth_handoff',
@@ -50,7 +58,25 @@ export type WebsiteCtaPayload = Record<
   boolean | number | string | undefined
 >;
 
+/**
+ * The seasonal event pages (genfeed.ai/christmas). Only code-authored slugs
+ * and counts: never an email, a photo, a token or a look the visitor typed.
+ */
+export interface EventPageAnalyticsProperties {
+  readonly slug: 'christmas';
+  readonly lookCount?: number;
+  readonly surface?: 'flow' | 'landing' | 'photos' | 'thanks';
+}
+
 export interface WebsiteAnalyticsEventProperties {
+  [WEBSITE_ANALYTICS_EVENTS.EVENT_CHECKOUT_STARTED]: EventPageAnalyticsProperties;
+  [WEBSITE_ANALYTICS_EVENTS.EVENT_DISCOVER_CLICKED]: EventPageAnalyticsProperties;
+  [WEBSITE_ANALYTICS_EVENTS.EVENT_DOWNLOAD_CLICKED]: EventPageAnalyticsProperties;
+  [WEBSITE_ANALYTICS_EVENTS.EVENT_MORE_LOOKS_CLICKED]: EventPageAnalyticsProperties;
+  [WEBSITE_ANALYTICS_EVENTS.EVENT_PAGE_VIEWED]: EventPageAnalyticsProperties;
+  [WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED]: EventPageAnalyticsProperties;
+  [WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTOS_VIEWED]: EventPageAnalyticsProperties;
+  [WEBSITE_ANALYTICS_EVENTS.EVENT_SHARE_CLICKED]: EventPageAnalyticsProperties;
   [WEBSITE_ANALYTICS_EVENTS.ARTICLE_CTA_CLICKED]: {
     readonly articleSlug: string;
     readonly skillSlug: string;

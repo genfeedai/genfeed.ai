@@ -175,6 +175,7 @@ describe('ModelsController', () => {
             clearOtherDefaults: vi.fn().mockResolvedValue(undefined),
             create: vi.fn(),
             approveRegistryModel: vi.fn(),
+            isProviderRetired: vi.fn().mockResolvedValue(false),
             getProviderContracts: vi.fn(),
             findAll: vi.fn(),
             prisma: {},
@@ -848,6 +849,21 @@ describe('ModelsController', () => {
         mockSuperAdminUser.id,
       );
       expect(result).toEqual({ data: approvedModel });
+    });
+
+    it('refuses to approve a model of a retired provider', async () => {
+      const id = testId('model');
+      modelsService.findOne.mockResolvedValue(
+        createModelDocumentFixture({ id, provider: ModelProvider.FAL }),
+      );
+      modelsService.isProviderRetired.mockResolvedValue(true);
+
+      await expect(
+        controller.patch(mockSuperAdminRequest, mockSuperAdminUser, id, {
+          reviewStatus: 'approved',
+        }),
+      ).rejects.toThrow('fal is retired');
+      expect(modelsService.approveRegistryModel.mock.calls).toEqual([]);
     });
 
     it('should reject a discovered model without deleting it', async () => {

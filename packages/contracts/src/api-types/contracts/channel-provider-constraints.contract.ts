@@ -10,6 +10,7 @@ import {
   validateInstagramAudioSettings,
   validateInstagramTrialReelSetting,
 } from './instagram-publishing.contract';
+import { validateXArticleTargetSettings } from './x-article-publishing.contract';
 import { validateXQuotedPost } from './x-quote-post.contract';
 
 /** The parts of a validated target that provider rules read. */
@@ -29,6 +30,11 @@ export function validateProviderConstraints(
   const quotedIssue = validateXQuotedPost(platform, input.settings);
   if (quotedIssue) {
     return [quotedIssue];
+  }
+
+  const xArticleIssues = validateXArticleTargetSettings(input, platform);
+  if (xArticleIssues.length > 0) {
+    return xArticleIssues;
   }
 
   if (platform === CredentialPlatform.INSTAGRAM) {

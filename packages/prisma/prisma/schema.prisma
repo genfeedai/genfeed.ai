@@ -5059,6 +5059,11 @@ model Model {
   capabilities          String[] @default([])
   durations             Int[]    @default([])
   draftModelKeys        String[] @default([])
+  /// Seed-owned fields an operator changed; the deploy sync leaves them alone.
+  operatorOverriddenFields String[] @default([])
+  /// Resolution choices offered for the model, from its provider schema or the catalog.
+  resolutions           String[] @default([])
+  defaultResolution     String?
   recommendedFor        String[] @default([])
   supportsFeatures      String[] @default([])
   defaultAspectRatio    String?
@@ -8475,6 +8480,100 @@ model SkillReceipt {
   @@map("skill_receipts")
 }
 
+/// A paid event page order (genfeed.ai/<slug>): one photo in, a set of looks
+/// out, bought once with no account. Not scoped to an organization: the buyer
+/// has none until they claim the photos. The private link token is derived
+/// from the order id and a server secret; only its hash is stored.
+model EventOrder {
+  id                  String   @id @default(cuid())
+  slug                String
+  email               String
+  locale              String   @default("en")
+  status              String   @default("pending")
+  lookKeys            String[] @default([])
+  amountCents         Int      @default(0)
+  currency            String   @default("usd")
+  sourceKey           String
+  tokenHash           String   @unique
+  expiresAt           DateTime
+  attribution         Json     @default("{}")
+  costCents           Int      @default(0)
+  claimedUserId       String?
+  /// When the buyer asked to open the photos in Genfeed; the emailed magic link
+  /// they follow signs them in, and the session imports the photos.
+  claimRequestedAt    DateTime?
+  paidAt              DateTime?
+  readyAt             DateTime?
+  deliveryEmailSentAt DateTime?
+  lastLinkEmailAt     DateTime?
+  isDeleted           Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  checkouts EventOrderCheckout[]
+  images    EventOrderImage[]
+
+  @@index([email, slug, isDeleted])
+  @@index([status, isDeleted])
+  @@map("event_orders")
+}
+
+/// One Stripe Checkout session of an order: the first purchase, or looks
+/// added later from the private page.
+model EventOrderCheckout {
+  id              String     @id @default(cuid())
+  orderId         String
+  order           EventOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  stripeSessionId String?    @unique
+  lookKeys        String[]   @default([])
+  amountCents     Int        @default(0)
+  status          String     @default("open")
+  paidAt          DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([orderId, status])
+  @@map("event_order_checkouts")
+}
+
+/// One generated photo of an order. A row is claimed (pending to running)
+/// before the provider call, so two requests never generate the same photo.
+model EventOrderImage {
+  id           String     @id @default(cuid())
+  orderId      String
+  order        EventOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  lookKey      String
+  position     Int
+  status       String     @default("pending")
+  attempts     Int        @default(0)
+  predictionId String?
+  storageKey   String?
+  width        Int?
+  height       Int?
+  costCents    Int        @default(0)
+  error        String?
+  startedAt    DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([orderId, lookKey, position])
+  @@index([orderId, status])
+  @@map("event_order_images")
+}
+
+/// A photo uploaded on an event page before payment. It becomes an order's
+/// source photo at checkout; an upload older than a day is no longer usable.
+model EventUpload {
+  id          String    @id @default(cuid())
+  storageKey  String
+  contentType String
+  sizeBytes   Int
+  createdAt   DateTime  @default(now())
+
+  @@index([createdAt])
+  @@map("event_uploads")
+}
+
 model Template {
   id             String        @id @default(cuid())
   organizationId String?
@@ -11012,6 +11111,9 @@ model ModelProviderOffer {
 model ProviderRoutingSetting {
   provider String @id
   isActive Boolean @default(true)
+  /// Set when an operator retires the provider: its platform models are
+  /// retired, and Fetch now, approval and its watcher refuse it.
+  retiredAt DateTime?
   updatedAt DateTime @updatedAt
   @@map("provider_routing_settings")
 }

@@ -16,6 +16,7 @@ import {
   isTwitterRateLimitError,
   isTwitterScopeOrTierError,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import type { ArticleCreateDraftRequest } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type { ChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
 import type { ITwitterSearchResult } from '@genfeedai/contracts/interfaces';
@@ -34,7 +35,11 @@ import {
   type TwitterInboxTweet,
   type TwitterMentionsPage,
 } from './twitter-inbox.service';
-import { TwitterPublishingService } from './twitter-publishing.service';
+import {
+  type CreateXArticleDraftResult,
+  type PublishXArticleResult,
+  TwitterPublishingService,
+} from './twitter-publishing.service';
 import {
   TwitterReadService,
   type TwitterResolvedUser,
@@ -55,7 +60,12 @@ export type {
   TwitterInboxTweet,
   TwitterMentionsPage,
 } from './twitter-inbox.service';
-export { resolveTwitterReplySettings } from './twitter-publishing.service';
+export {
+  type CreateXArticleDraftResult,
+  type PublishXArticleResult,
+  resolveTwitterReplySettings,
+  TwitterArticleMediaScopeError,
+} from './twitter-publishing.service';
 
 const LEADING_AT_SIGN_PATTERN = /^@/;
 
@@ -880,6 +890,60 @@ export class TwitterService {
       organizationId,
       brandId,
       tweetId,
+      credentialId,
+    );
+  }
+
+  /**
+   * Upload an image to X with `media_category: 'tweet_image'` for an X Article
+   * cover or inline image entity.
+   */
+  public async uploadArticleImage(
+    organizationId: string,
+    brandId: string,
+    imageUrl: string,
+    credentialId?: string,
+    mediaSource: TwitterMediaSource = 'external',
+  ): Promise<string> {
+    return this.publishingService.uploadArticleImage(
+      organizationId,
+      brandId,
+      imageUrl,
+      credentialId,
+      mediaSource,
+    );
+  }
+
+  /**
+   * Create a native X Article draft (`POST /2/articles/draft`).
+   */
+  public async createArticleDraft(
+    organizationId: string,
+    brandId: string,
+    payload: ArticleCreateDraftRequest,
+    credentialId?: string,
+  ): Promise<CreateXArticleDraftResult> {
+    return this.publishingService.createArticleDraft(
+      organizationId,
+      brandId,
+      payload,
+      credentialId,
+    );
+  }
+
+  /**
+   * Publish a draft X Article (`POST /2/articles/{article_id}/publish`).
+   */
+  public async publishArticle(
+    organizationId: string,
+    brandId: string,
+    articleId: string,
+    credentialId?: string,
+  ): Promise<PublishXArticleResult> {
+    return this.publishingService.publishArticle(
+      organizationId,
+      brandId,
+      articleId,
       credentialId,
     );
   }

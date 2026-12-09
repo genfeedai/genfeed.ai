@@ -9,6 +9,8 @@ import {
   YoutubeIcon,
 } from '@genfeedai/helpers/ui/icons/brands';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import NewsletterSubscribeForm from '@web-components/newsletter/NewsletterSubscribeForm';
 import { getChromeCopy } from '@website-src/i18n/copy/chrome';
 import {
@@ -112,9 +114,15 @@ export default function SiteFooter({
               width={20}
             />
 
-            <p className="mb-8 max-w-sm text-sm font-medium leading-6 text-muted-foreground">
+            <Text
+              as="p"
+              className="mb-8 max-w-sm leading-6"
+              color="muted"
+              size="sm"
+              weight="medium"
+            >
               {brandTagline ?? copy.tagline}
-            </p>
+            </Text>
 
             <div className="flex gap-1">
               {socialLinks.map((social) => (
@@ -126,7 +134,7 @@ export default function SiteFooter({
                   className="group rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   aria-label={social.label}
                 >
-                  <div className="flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors group-hover:bg-foreground/5 group-hover:text-foreground">
+                  <div className="flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors group-hover:bg-hover group-hover:text-foreground">
                     <social.icon className="size-4" />
                   </div>
                 </Link>
@@ -142,9 +150,9 @@ export default function SiteFooter({
           <div className="grid grid-cols-1 gap-x-8 gap-y-8 sm:grid-cols-3 sm:gap-y-10 lg:grid-cols-5">
             {sections.map((section) => (
               <div key={section.title}>
-                <h3 className="mb-2 text-xs font-semibold text-foreground sm:mb-4">
+                <Heading as="h3" className="mb-2 text-xs sm:mb-4" size="sm">
                   {section.title}
-                </h3>
+                </Heading>
                 <ul className="text-sm text-muted-foreground sm:space-y-3">
                   {section.links.map((link) => (
                     <li key={link.href}>
@@ -182,9 +190,9 @@ export default function SiteFooter({
 
         {/* Bottom Bar — on phones the legal links stack above the copyright */}
         <div className="flex flex-col-reverse items-start gap-4 border-t border-border py-6 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between">
-          <p>
+          <Text as="p" color="muted" size="xs">
             &copy; {new Date().getFullYear()} GENFEED.AI. {copy.copyright}
-          </p>
+          </Text>
 
           <div className="flex flex-col md:flex-row md:gap-6">
             <Link

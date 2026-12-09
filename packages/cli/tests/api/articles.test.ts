@@ -1,6 +1,6 @@
 import { PersistedArticleStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { generateArticle, getArticle } from '@/api/articles';
+import { deliverArticle, generateArticle, getArticle } from '@/api/articles';
 
 const mockApiKey = vi.fn<[], string | undefined>();
 const mockApiUrl = vi.fn<[], string>();
@@ -199,6 +199,41 @@ describe('api/articles', () => {
       mockFetch.mockRejectedValue(new Error('Not found'));
 
       await expect(getArticle('invalid')).rejects.toThrow('Not found');
+    });
+  });
+
+  describe('deliverArticle', () => {
+    it('posts to /articles/:id/deliveries with schedule mode and flattens the release', async () => {
+      mockFetch.mockResolvedValue({
+        data: {
+          attributes: {
+            scheduledAt: '2027-01-15T14:30:00.000Z',
+            status: 'scheduled',
+            title: 'X Article Launch',
+          },
+          id: 'release-x-1',
+          type: 'release-groups',
+        },
+      });
+
+      const release = await deliverArticle('art-x', {
+        credentialId: 'cred-x-1',
+        mode: 'schedule',
+        scheduledDate: '2027-01-15T14:30:00.000Z',
+      });
+
+      expect(mockFetch).toHaveBeenCalledWith('/articles/art-x/deliveries', {
+        body: {
+          credentialId: 'cred-x-1',
+          mode: 'schedule',
+          scheduledDate: '2027-01-15T14:30:00.000Z',
+        },
+        method: 'POST',
+      });
+      expect(release).toMatchObject({
+        id: 'release-x-1',
+        status: 'scheduled',
+      });
     });
   });
 });

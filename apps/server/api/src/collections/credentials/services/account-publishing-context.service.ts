@@ -229,12 +229,12 @@ export class AccountPublishingContextService {
     if (platform === CredentialPlatform.TWITTER) {
       if (surface === 'x-article') {
         return {
-          maxCharacters: 25_000,
+          maxCharacters: 100_000,
           notes: [
-            'X Articles are copy/export only in Genfeed.',
-            'Do not create a schedulable post record for this format.',
+            'X Articles publish and schedule directly to X via X API v2 (requires X Premium on the connected account).',
+            'Rich article copy/export remains available as a fallback.',
           ],
-          supportsDirectPublishing: false,
+          supportsDirectPublishing: true,
           supportsRichArticleCopy: true,
           supportsThreads: true,
           usesWeightedCharacters: false,
@@ -266,10 +266,6 @@ export class AccountPublishingContextService {
     platform: CredentialPlatform,
     surface: ContentSurface,
   ): Publishability {
-    if (platform === CredentialPlatform.TWITTER && surface === 'x-article') {
-      return 'copy_only';
-    }
-
     // A newsletter issue delivers to a connected Beehiiv publication (#6753);
     // on every other account it stays copy-out.
     if (surface === 'newsletter') {

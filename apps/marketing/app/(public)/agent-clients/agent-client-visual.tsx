@@ -1,4 +1,6 @@
 import type { AgentClientVisualProps } from '@props/agent-client.props';
+import { WindowFrame } from '@ui/primitives/window-frame';
+import { Text } from '@ui/typography/text';
 import AgentClientLogo from '@web-components/content/AgentClientLogo';
 import { getAgentClientsCopy } from '@website-src/i18n/copy/agent-clients';
 import { DEFAULT_MARKETING_LOCALE } from '@website-src/i18n/locale-codes';
@@ -13,40 +15,43 @@ export default function AgentClientVisual({
   const { visual } = getAgentClientsCopy(locale);
 
   return (
-    <figure className="w-full max-w-2xl overflow-hidden rounded-2xl border border-foreground/10 bg-card">
-      <div className="flex items-center justify-between gap-4 border-b border-foreground/10 px-5 py-4 text-sm text-foreground/80">
-        <span className="flex items-center gap-3 font-semibold text-foreground">
-          <AgentClientLogo client={client} />
+    <WindowFrame
+      className="w-full max-w-2xl"
+      isMonument
+      label={
+        <span className="flex items-center gap-2">
+          <AgentClientLogo className="size-4" client={client} />
           {client.name}
-          <ArrowRight aria-hidden className="size-4 text-foreground/50" />
+          <ArrowRight aria-hidden className="size-3.5" />
           Genfeed
         </span>
-        <span className="text-xs">{visual.preview}</span>
-      </div>
+      }
+      trailing={<Text variant="meta">{visual.preview}</Text>}
+    >
       <div className="relative aspect-[3/2]">
         <Image
           alt={visual.alt}
-          className="object-cover object-left-top"
+          className="object-cover object-left-top outline-media"
           fill
           preload
           sizes="(min-width: 1024px) 55vw, 100vw"
           src="/products/agent.webp"
         />
       </div>
-      <figcaption className="grid grid-cols-3 gap-3 border-t border-foreground/10 px-5 py-4 text-xs leading-5 text-foreground/80">
+      <div className="grid grid-cols-3 gap-3 border-t border-border px-5 py-4 text-xs leading-5 text-muted-foreground">
         <span className="flex items-center gap-2">
-          <ImageIcon aria-hidden className="size-4 shrink-0" />
+          <ImageIcon aria-hidden className="size-4 shrink-0 text-foreground" />
           {visual.brandContext}
         </span>
         <span className="flex items-center gap-2">
-          <Video aria-hidden className="size-4 shrink-0" />
+          <Video aria-hidden className="size-4 shrink-0 text-foreground" />
           {visual.creativeTools}
         </span>
         <span className="flex items-center gap-2">
-          <Check aria-hidden className="size-4 shrink-0" />
+          <Check aria-hidden className="size-4 shrink-0 text-foreground" />
           {channelName ?? visual.workspace}
         </span>
-      </figcaption>
-    </figure>
+      </div>
+    </WindowFrame>
   );
 }

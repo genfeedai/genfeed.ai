@@ -4,14 +4,17 @@ import type { IDesktopCliAgentMcpOutput } from '@genfeedai/contracts/desktop';
 const LOOPBACK_TOKEN_PREFIX = 'gfl_';
 
 export interface McpGatewayTurnBindingInput {
+  brandId?: string | null;
   onOutputs?: (outputs: IDesktopCliAgentMcpOutput[]) => void;
   threadId: string;
   turnId: string;
   upstreamEndpoint: string;
   upstreamToken: string;
+  workspaceFolder?: string | null;
 }
 
 export interface McpGatewayTurnBinding {
+  readonly brandId: string | null;
   readonly createdAt: string;
   readonly onOutputs?: (outputs: IDesktopCliAgentMcpOutput[]) => void;
   readonly threadId: string;
@@ -19,6 +22,7 @@ export interface McpGatewayTurnBinding {
   readonly turnToken: string;
   readonly upstreamEndpoint: string;
   readonly upstreamToken: string;
+  readonly workspaceFolder: string | null;
 }
 
 export interface McpGatewayTurnHandle {
@@ -52,6 +56,7 @@ export class McpGatewayRegistry {
   bindTurn(input: McpGatewayTurnBindingInput): McpGatewayTurnBinding {
     const turnToken = `${LOOPBACK_TOKEN_PREFIX}${crypto.randomBytes(24).toString('base64url')}`;
     const binding: McpGatewayTurnBinding = {
+      brandId: input.brandId ?? null,
       createdAt: this.now().toISOString(),
       ...(input.onOutputs ? { onOutputs: input.onOutputs } : {}),
       threadId: input.threadId,
@@ -59,6 +64,7 @@ export class McpGatewayRegistry {
       turnToken,
       upstreamEndpoint: input.upstreamEndpoint,
       upstreamToken: input.upstreamToken,
+      workspaceFolder: input.workspaceFolder ?? null,
     };
     this.bindingsByTurnId.set(input.turnId, binding);
     return binding;

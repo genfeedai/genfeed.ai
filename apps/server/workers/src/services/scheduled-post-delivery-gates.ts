@@ -24,9 +24,10 @@ import {
   type Platform,
 } from '@genfeedai/contracts';
 import {
+  isXArticleTargetSettings,
   resolveChannelTargetSettings,
   validateChannelTargetSettings,
-} from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
+} from '@genfeedai/contracts/api-types/contracts';
 import {
   PUBLISHING_PAYMENT_REQUIRED_CODE,
   publishingPaymentMessage,
@@ -321,6 +322,9 @@ export class ScheduledPostDeliveryGates {
     url: string,
   ): Promise<PreparedPostDelivery> {
     const { context } = prepared;
+    if (isXArticleTargetSettings(prepared.platform, context.settings)) {
+      return prepared;
+    }
     try {
       const description = await this.linkShortener.shortenPostLinks({
         description: context.post.description,

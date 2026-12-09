@@ -3,6 +3,7 @@ import {
   sendPostHogCapture,
 } from '@api/services/analytics/posthog-capture.util';
 import {
+  EVENT_PAID_EVENT,
   FIRST_SUCCESSFUL_GENERATION_EVENT,
   FIRST_SUCCESSFUL_PUBLISH_EVENT,
   GENERATION_COMPLETED_EVENT,
@@ -25,6 +26,7 @@ import * as Sentry from '@sentry/nestjs';
  * user-derived text into a log or Sentry report.
  */
 type ServerFunnelEventName =
+  | typeof EVENT_PAID_EVENT
   | typeof ONBOARDING_BRAND_SCANNED_EVENT
   | typeof ONBOARDING_COMPLETED_EVENT
   | typeof ONBOARDING_DRAFTS_GENERATED_EVENT

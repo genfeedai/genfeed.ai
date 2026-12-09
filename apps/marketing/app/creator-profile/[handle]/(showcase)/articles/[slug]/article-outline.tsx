@@ -1,6 +1,7 @@
 'use client';
 
 import type { ArticleOutlineProps } from '@props/content/public-article.props';
+import { Text } from '@ui/typography/text';
 import { useEffect, useState } from 'react';
 
 /**
@@ -67,10 +68,10 @@ export default function ArticleOutline({
 
   return (
     <nav aria-label="On this page" className="space-y-3 text-sm">
-      <p className="text-xs font-medium uppercase tracking-label text-foreground/50">
+      <Text as="p" variant="eyebrow">
         On this page
-      </p>
-      <ol className="space-y-2 border-l border-foreground/10">
+      </Text>
+      <ol className="space-y-2 border-l border-border">
         {sections.map((section) => {
           const isActive = section.id === activeId;
           return (
@@ -83,7 +84,7 @@ export default function ArticleOutline({
                 className={
                   isActive
                     ? 'block font-medium text-foreground'
-                    : 'block text-foreground/60 hover:text-foreground'
+                    : 'block text-muted-foreground hover:text-foreground'
                 }
                 href={`#${section.id}`}
               >

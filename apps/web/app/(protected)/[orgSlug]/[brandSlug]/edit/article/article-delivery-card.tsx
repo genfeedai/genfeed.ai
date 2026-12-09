@@ -17,6 +17,8 @@ import Card from '@ui/card/Card';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { getConnectedAccountText } from '@ui/display/connected-account/connected-account.util';
 import { Button } from '@ui/primitives/button';
+import { Input } from '@ui/primitives/input';
+import { Label } from '@ui/primitives/label';
 import { Clipboard, PlugZap } from 'lucide-react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -29,7 +31,7 @@ import { useSourceDeliveries } from '../long-form-delivery/use-source-deliveries
 const HTML_TAGS_PATTERN = /<[^>]*>/g;
 
 /**
- * Article → connected Ghost / WordPress / Medium / Dev.to account. With no
+ * Article → connected Ghost / WordPress / Medium / Dev.to / X account. With no
  * account connected, the article stays workspace-only and can be copied out.
  */
 export default function ArticleDeliveryCard({
@@ -47,6 +49,7 @@ export default function ArticleDeliveryCard({
   const [deliveringCredentialId, setDeliveringCredentialId] = useState<
     string | null
   >(null);
+  const [scheduledAt, setScheduledAt] = useState('');
   const clipboardService = useMemo(() => ClipboardService.getInstance(), []);
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
@@ -85,16 +88,47 @@ export default function ArticleDeliveryCard({
       ? null
       : translate('addContentFirst');
 
+  const isScheduledMode = scheduledAt.trim().length > 0;
+
   const deliver = useCallback(
     async (credential: ICredential) => {
       const account = getConnectedAccountText(
         toConnectedAccount(credential),
       ).primary;
+      const parsedScheduledDate = isScheduledMode
+        ? new Date(scheduledAt)
+        : undefined;
+      if (
+        isScheduledMode &&
+        (!parsedScheduledDate ||
+          Number.isNaN(parsedScheduledDate.getTime()) ||
+          parsedScheduledDate <= new Date())
+      ) {
+        notificationsService.error(translate('scheduleRequired'));
+        return;
+      }
+
       setDeliveringCredentialId(credential.id);
       try {
         const service = await getArticlesService();
-        await service.deliver(article.id, { credentialId: credential.id });
-        notificationsService.success(translate('publishQueued', { account }));
+        await service.deliver(
+          article.id,
+          parsedScheduledDate
+            ? {
+                credentialId: credential.id,
+                mode: 'schedule',
+                scheduledDate: parsedScheduledDate.toISOString(),
+              }
+            : { credentialId: credential.id },
+        );
+        notificationsService.success(
+          parsedScheduledDate
+            ? translate('scheduleQueued', { account })
+            : translate('publishQueued', { account }),
+        );
+        if (parsedScheduledDate) {
+          setScheduledAt('');
+        }
         onDelivered();
         void reload();
       } catch (error) {
@@ -107,9 +141,11 @@ export default function ArticleDeliveryCard({
     [
       article.id,
       getArticlesService,
+      isScheduledMode,
       notificationsService,
       onDelivered,
       reload,
+      scheduledAt,
       translate,
     ],
   );
@@ -128,43 +164,70 @@ export default function ArticleDeliveryCard({
       </div>
 
       {accounts.length > 0 ? (
-        <div className="space-y-2">
-          {accounts.map((credential) => {
-            const connectedAccount = toConnectedAccount(credential);
-            const account = getConnectedAccountText(connectedAccount).primary;
-            return (
-              <Button
-                key={credential.id}
-                ariaLabel={translate('publishTo', { account })}
-                label={translate('publish')}
-                variant={ButtonVariant.SECONDARY}
-                size={ButtonSize.SM}
-                className="w-full justify-start"
-                icon={
-                  <ConnectedAccountAvatar
-                    account={connectedAccount}
-                    size="xs"
-                  />
-                }
-                isLoading={deliveringCredentialId === credential.id}
-                isDisabled={
-                  Boolean(blockedReason) || deliveringCredentialId !== null
-                }
-                onClick={() =>
-                  openConfirm({
-                    cancelLabel: 'Cancel',
-                    confirmLabel: translate('publish'),
-                    label: translate('publishConfirmTitle', { account }),
-                    message: translate('publishConfirmMessage', { account }),
-                    onConfirm: () => deliver(credential),
-                  })
-                }
-              />
-            );
-          })}
-          {blockedReason ? (
-            <p className="text-xs text-foreground/60">{blockedReason}</p>
-          ) : null}
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="article-delivery-schedule-at">
+              {translate('scheduleAtOptional')}
+            </Label>
+            <Input
+              id="article-delivery-schedule-at"
+              type="datetime-local"
+              value={scheduledAt}
+              onChange={(event) => setScheduledAt(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            {accounts.map((credential) => {
+              const connectedAccount = toConnectedAccount(credential);
+              const account = getConnectedAccountText(connectedAccount).primary;
+              return (
+                <Button
+                  key={credential.id}
+                  ariaLabel={
+                    isScheduledMode
+                      ? translate('scheduleTo', { account })
+                      : translate('publishTo', { account })
+                  }
+                  label={
+                    isScheduledMode
+                      ? translate('schedule')
+                      : translate('publish')
+                  }
+                  variant={ButtonVariant.SECONDARY}
+                  size={ButtonSize.SM}
+                  className="w-full justify-start"
+                  icon={
+                    <ConnectedAccountAvatar
+                      account={connectedAccount}
+                      size="xs"
+                    />
+                  }
+                  isLoading={deliveringCredentialId === credential.id}
+                  isDisabled={
+                    Boolean(blockedReason) || deliveringCredentialId !== null
+                  }
+                  onClick={() =>
+                    openConfirm({
+                      cancelLabel: 'Cancel',
+                      confirmLabel: isScheduledMode
+                        ? translate('schedule')
+                        : translate('publish'),
+                      label: isScheduledMode
+                        ? translate('scheduleConfirmTitle', { account })
+                        : translate('publishConfirmTitle', { account }),
+                      message: isScheduledMode
+                        ? translate('scheduleConfirmMessage', { account })
+                        : translate('publishConfirmMessage', { account }),
+                      onConfirm: () => deliver(credential),
+                    })
+                  }
+                />
+              );
+            })}
+            {blockedReason ? (
+              <p className="text-xs text-foreground/60">{blockedReason}</p>
+            ) : null}
+          </div>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">

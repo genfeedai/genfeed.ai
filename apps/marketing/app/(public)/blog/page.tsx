@@ -7,6 +7,8 @@ import {
 } from '@genfeedai/contracts/constants';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import { Button } from '@ui/primitives/button';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import CreatorArticleGrid from '@web-components/creator/CreatorArticleGrid';
 import HomeFooter from '@web-components/home/_footer';
 import type { Metadata } from 'next';
@@ -68,11 +70,17 @@ export default async function BlogPage(): Promise<React.ReactElement> {
       <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-12 sm:px-6">
         <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-3xl">
-            <h1 className="mb-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            <Heading
+              as="h1"
+              className="mb-3 tracking-tight sm:text-4xl"
+              size="3xl"
+            >
               Genfeed blog
-            </h1>
-            <p className="text-base text-foreground/70">{BLOG_DESCRIPTION}</p>
-            <p className="mt-3 text-sm text-foreground/60">
+            </Heading>
+            <Text as="p" color="muted" size="base">
+              {BLOG_DESCRIPTION}
+            </Text>
+            <Text as="p" className="mt-3" color="muted" size="sm">
               Every article is also on the{' '}
               <Link
                 className="underline underline-offset-4"
@@ -81,7 +89,7 @@ export default async function BlogPage(): Promise<React.ReactElement> {
                 Genfeed profile
               </Link>
               , where you can follow what we publish.
-            </p>
+            </Text>
           </div>
           <Button asChild withWrapper={false}>
             <a href={getAppSignUpUrl()}>{SIGN_UP_LABEL}</a>
@@ -96,7 +104,7 @@ export default async function BlogPage(): Promise<React.ReactElement> {
             />
           </section>
         ) : (
-          <p className="text-foreground/70">
+          <Text as="p" color="muted">
             Nothing is published here yet. Read what the community publishes in{' '}
             <Link
               className="underline underline-offset-4"
@@ -105,7 +113,7 @@ export default async function BlogPage(): Promise<React.ReactElement> {
               community articles
             </Link>
             .
-          </p>
+          </Text>
         )}
       </div>
       <HomeFooter />

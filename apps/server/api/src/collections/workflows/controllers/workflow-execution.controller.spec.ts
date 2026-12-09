@@ -4,6 +4,7 @@ import { WorkflowExecutionController } from '@api/collections/workflows/controll
 import { WorkflowExecutionAuthorizationService } from '@api/collections/workflows/services/workflow-execution-authorization.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
+import { WorkflowRunVariationsService } from '@api/collections/workflows/services/workflow-run-variations.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -47,6 +48,8 @@ describe('WorkflowExecutionController', () => {
     findOne: vi.fn(),
   };
 
+  const mockRunVariations = { read: vi.fn() };
+
   const mockWorkflowExecutionAuthorizationService = {
     authorize: vi.fn().mockResolvedValue(undefined),
   };
@@ -79,6 +82,7 @@ describe('WorkflowExecutionController', () => {
           provide: WorkflowExecutionsService,
           useValue: mockWorkflowExecutionsService,
         },
+        { provide: WorkflowRunVariationsService, useValue: mockRunVariations },
         { provide: LoggerService, useValue: mockLoggerService },
       ],
     })
@@ -253,6 +257,60 @@ describe('WorkflowExecutionController', () => {
         mockUser.organizationId,
         { inputValues: { visualAngle: 'low angle' } },
       );
+    });
+  });
+
+  describe('getRunVariations', () => {
+    const runId = testId('run');
+    const variations = {
+      available: 3,
+      runId,
+      status: 'COMPLETED',
+      variations: [
+        { assetId: 'img-1', status: 'completed', variationIndex: 1 },
+        { status: 'skipped', variationIndex: 2 },
+        { status: 'skipped', variationIndex: 3 },
+      ],
+    };
+
+    it('returns each variation of the run for the caller organization', async () => {
+      mockWorkflowExecutionsService.findOne.mockResolvedValue({ id: runId });
+      mockRunVariations.read.mockResolvedValue(variations);
+
+      const result = await controller.getRunVariations(
+        workflowId,
+        runId,
+        mockUser,
+      );
+
+      expect(mockWorkflowExecutionsService.findOne).toHaveBeenCalledWith({
+        id: runId,
+        organizationId: mockUser.organizationId,
+        workflowId,
+      });
+      expect(mockRunVariations.read).toHaveBeenCalledWith(
+        mockUser.organizationId,
+        runId,
+      );
+      expect(result).toEqual({ data: variations });
+    });
+
+    it("answers not found when the run is not the caller organization's", async () => {
+      mockWorkflowExecutionsService.findOne.mockResolvedValue(null);
+
+      await expect(
+        controller.getRunVariations(workflowId, runId, mockUser),
+      ).rejects.toThrow('not found');
+      expect(mockRunVariations.read).not.toHaveBeenCalled();
+    });
+
+    it('answers not found when the workflow declares no variations', async () => {
+      mockWorkflowExecutionsService.findOne.mockResolvedValue({ id: runId });
+      mockRunVariations.read.mockResolvedValue(null);
+
+      await expect(
+        controller.getRunVariations(workflowId, runId, mockUser),
+      ).rejects.toThrow('not found');
     });
   });
 

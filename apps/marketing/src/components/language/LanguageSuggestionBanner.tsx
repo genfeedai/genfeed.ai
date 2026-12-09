@@ -2,6 +2,7 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import type { LanguageSuggestionCopy } from '@website-src/i18n/copy/language';
 import { X } from 'lucide-react';
 import Link from 'next/link';
@@ -30,10 +31,12 @@ export default function LanguageSuggestionBanner({
   return (
     <section
       aria-label={copy.message}
-      className="fixed inset-x-4 top-24 z-40 mx-auto flex max-w-xl items-center justify-between gap-4 border border-foreground/10 bg-background px-4 py-3 shadow-lg"
+      className="fixed inset-x-4 top-24 z-40 mx-auto flex max-w-xl items-center justify-between gap-4 border border-border bg-background px-4 py-3 shadow-lg"
       lang={locale}
     >
-      <p className="text-sm text-foreground/80">{copy.message}</p>
+      <Text as="p" size="sm">
+        {copy.message}
+      </Text>
       <div className="flex shrink-0 items-center gap-2">
         <Link
           className="text-xs font-semibold uppercase tracking-label text-foreground underline underline-offset-4"

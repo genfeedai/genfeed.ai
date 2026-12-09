@@ -1,3 +1,4 @@
+import type { BrandVideoRulesV1 } from '@genfeedai/contracts/api-types/contracts/brand-video-rules.contract';
 import type { ICaptionBurnStyle } from '@genfeedai/contracts/interfaces';
 
 /** The `style` presets of the `effect-captions` node, as burn-in styles. */
@@ -94,4 +95,78 @@ export function buildCaptionBurnStyleFromConfig(
       : {}),
     ...(textCase === 'upper' || textCase === 'as-is' ? { textCase } : {}),
   };
+}
+
+export interface BrandCaptionBurnDefaults {
+  fontFamily?: string | null;
+  primaryColor?: string | null;
+}
+
+/**
+ * Applies a brand's approved `BrandVideoRulesV1` caption identity (plus
+ * optional 9:16 vertical format overrides) onto a base `ICaptionBurnStyle`.
+ * Explicit caller overrides win; missing brand rules are a clean no-op (#8691).
+ */
+export function applyBrandVideoCaptionRules(
+  baseStyle: ICaptionBurnStyle,
+  videoRules: BrandVideoRulesV1 | null | undefined,
+  defaults: BrandCaptionBurnDefaults = {},
+  videoFormat: 'vertical_9x16' | 'landscape_16x9' = 'vertical_9x16',
+): ICaptionBurnStyle {
+  const formatCaptions = videoRules?.formats?.[videoFormat]?.captions;
+  const globalCaptions = videoRules?.captions;
+  const style = formatCaptions?.style ?? globalCaptions?.style;
+  if (style === 'none') {
+    return baseStyle;
+  }
+
+  const next: ICaptionBurnStyle = { ...baseStyle };
+
+  const fontFamily =
+    formatCaptions?.fontFamily ?? defaults.fontFamily ?? undefined;
+  if (!next.fontFamily && fontFamily) {
+    next.fontFamily = fontFamily;
+  }
+
+  const maxWords =
+    formatCaptions?.maxWordsPerLine ?? globalCaptions?.maxWordsPerLine;
+  if (next.maxWordsPerGroup === undefined && maxWords !== undefined) {
+    next.maxWordsPerGroup = maxWords;
+  }
+
+  const position = globalCaptions?.position;
+  if (!next.position && position) {
+    next.position = position === 'middle' ? 'center' : position;
+  }
+
+  if (
+    next.bottomAnchorRatio === undefined &&
+    formatCaptions?.yRatio !== undefined
+  ) {
+    next.bottomAnchorRatio = formatCaptions.yRatio;
+  }
+
+  const highlightColor =
+    formatCaptions?.highlightColor ??
+    globalCaptions?.highlightColor ??
+    defaults.primaryColor ??
+    undefined;
+  if (
+    !next.activeWordColor &&
+    highlightColor &&
+    (style === 'karaoke' || style === 'bold_word')
+  ) {
+    next.activeWordColor = highlightColor;
+  }
+
+  if (!next.textCase && (style === 'karaoke' || style === 'bold_word')) {
+    next.textCase = 'upper';
+  }
+
+  if (!next.backgroundColor && style === 'boxed') {
+    next.backgroundColor = '#0D0D0D';
+    next.backgroundOpacity ??= 0.85;
+  }
+
+  return next;
 }

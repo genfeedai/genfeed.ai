@@ -1,5 +1,7 @@
 import { useCases } from '@data/use-cases.data';
 import Card from '@ui/card/Card';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import MarketingEntrance from '@web-components/MarketingEntrance';
 import PageLayout from '@web-components/PageLayout';
 import Link from 'next/link';
@@ -17,13 +19,15 @@ export default function UseCasesHubContent() {
               <Card key={useCase.slug} className="flex flex-col gsap-card">
                 {/* PageLayout owns the page H1; card titles are the first
                     level below it, so they must be H2 and not skip a level. */}
-                <h2 className="text-lg font-semibold">{useCase.subtitle}</h2>
-                <p className="text-sm gen-text-muted mt-1">
+                <Heading as="h2" size="lg">
+                  {useCase.subtitle}
+                </Heading>
+                <Text as="p" className="mt-1" color="muted" size="sm">
                   {useCase.headline}
-                </p>
-                <p className="text-sm gen-text-muted mt-3">
+                </Text>
+                <Text as="p" className="mt-3" color="muted" size="sm">
                   {useCase.audience}
-                </p>
+                </Text>
                 <div className="mt-auto pt-4">
                   <Link
                     href={`/use-cases/${useCase.slug}`}

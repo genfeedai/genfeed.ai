@@ -26,6 +26,7 @@ import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/hand
 import { StripeWebhookBillingService } from '@api/endpoints/webhooks/stripe/stripe-webhook-billing.service';
 import { StripeWebhookController } from '@api/endpoints/webhooks/stripe/webhooks.stripe.controller';
 import { StripeWebhookService } from '@api/endpoints/webhooks/stripe/webhooks.stripe.service';
+import { EventsModule } from '@api/events/events.module';
 import { StripeModule } from '@api/services/integrations/stripe/stripe.module';
 import { LifecycleEmailsModule } from '@api/services/lifecycle-emails/lifecycle-emails.module';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
@@ -47,6 +48,7 @@ const BaseModule = createServiceModule(StripeWebhookService, {
     CommonModule,
     CreditsModule,
     CustomersModule,
+    EventsModule,
     LifecycleEmailsModule,
     NotificationsModule,
     OrganizationSettingsModule,

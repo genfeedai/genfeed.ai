@@ -6,6 +6,11 @@ import {
 import { getProductRelatedLinks } from '@data/related-links.data';
 import PricingStrip from '@ui/marketing/PricingStrip';
 import { Badge } from '@ui/primitives/badge';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import AgentFirstActions from '@web-components/buttons/agent-first-actions/AgentFirstActions';
@@ -29,14 +34,11 @@ function SectionHeading({
   title: string;
 }) {
   return (
-    <div className="mb-10 max-w-2xl">
-      <Text className="text-xs font-semibold uppercase tracking-label text-foreground/60">
+    <div className="mb-10 flex max-w-2xl flex-col gap-4">
+      <Text as="p" variant="eyebrow">
         {eyebrow}
       </Text>
-      <Heading
-        as="h2"
-        className="mt-4 text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl"
-      >
+      <Heading as="h2" size="section">
         {title}
       </Heading>
     </div>
@@ -72,29 +74,26 @@ export default function AppProductContent({ product }: AppProductContentProps) {
         title={`Genfeed ${product.name}`}
       >
         <section className="gsap-section mx-auto max-w-6xl px-6 pb-24">
-          <div className="grid gap-12 border-y border-foreground/10 py-14 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-24 lg:py-20">
-            <div>
-              <Text className="text-xs font-semibold uppercase tracking-label text-foreground/60">
+          <div className="grid gap-12 border-y border-border py-14 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-24 lg:py-20">
+            <div className="flex flex-col gap-5">
+              <Text as="p" variant="eyebrow">
                 What it is
               </Text>
-              <Heading
-                as="h2"
-                className="mt-5 text-4xl font-semibold leading-[1.05] tracking-[-0.02em] text-foreground sm:text-5xl"
-              >
+              <Heading as="h2" size="section">
                 What is {product.name}?
               </Heading>
             </div>
             <div className="flex flex-col gap-8">
-              <Text className="max-w-xl text-base leading-7 text-foreground/80">
+              <Text as="p" className="max-w-xl leading-7" size="base">
                 {product.definition}
               </Text>
               <ul className="flex flex-col gap-3">
                 {product.highlights.map((highlight) => (
                   <li
-                    className="flex items-start gap-3 text-sm text-foreground/80"
+                    className="flex items-start gap-3 text-sm text-foreground"
                     key={highlight}
                   >
-                    <Check className="mt-0.5 size-4 shrink-0 text-[color:hsl(var(--gen-accent))]" />
+                    <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                     {highlight}
                   </li>
                 ))}
@@ -114,21 +113,25 @@ export default function AppProductContent({ product }: AppProductContentProps) {
 
         <section className="gsap-section mx-auto max-w-6xl px-6 pb-24">
           <SectionHeading eyebrow="How it works" title="From idea to result" />
-          <ol className="gsap-grid grid grid-cols-1 border-t border-foreground/10 md:grid-cols-2 lg:grid-cols-4">
-            {product.steps.map((step) => (
-              <li
-                className="gsap-card border-b border-foreground/10 py-8 md:px-6 md:first:pl-0 lg:border-b-0 lg:border-r lg:last:border-r-0 lg:last:pr-0"
-                key={step.title}
-              >
-                <Heading as="h3" className="font-semibold text-foreground">
-                  {step.title}
-                </Heading>
-                <Text className="mt-2 text-sm leading-6 text-foreground/70">
-                  {step.description}
-                </Text>
-              </li>
-            ))}
-          </ol>
+          <GridFrame>
+            <GridFrameRow as="ol" className="gsap-grid" columns={4}>
+              {product.steps.map((step) => (
+                <GridFrameCell as="li" className="gsap-card" key={step.title}>
+                  <Heading as="h3" size="md">
+                    {step.title}
+                  </Heading>
+                  <Text
+                    as="p"
+                    className="mt-2 leading-6"
+                    color="muted"
+                    size="sm"
+                  >
+                    {step.description}
+                  </Text>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
         <section className="gsap-section mx-auto max-w-6xl px-6 pb-24">
@@ -136,21 +139,29 @@ export default function AppProductContent({ product }: AppProductContentProps) {
             eyebrow="Use cases"
             title={`What teams use ${product.name} for`}
           />
-          <div className="gsap-grid grid grid-cols-1 border-t border-foreground/10 md:grid-cols-3">
-            {product.useCases.map((useCase) => (
-              <div
-                className="gsap-card border-b border-foreground/10 py-8 md:border-r md:px-8 md:first:pl-0 md:last:border-r-0 md:last:pr-0"
-                key={useCase.title}
-              >
-                <Heading as="h3" className="font-semibold text-foreground">
-                  {useCase.title}
-                </Heading>
-                <Text className="mt-3 text-sm leading-6 text-foreground/70">
-                  {useCase.description}
-                </Text>
-              </div>
-            ))}
-          </div>
+          <GridFrame>
+            <GridFrameRow className="gsap-grid" columns={3}>
+              {product.useCases.map((useCase) => (
+                <GridFrameCell
+                  as="article"
+                  className="gsap-card"
+                  key={useCase.title}
+                >
+                  <Heading as="h3" size="md">
+                    {useCase.title}
+                  </Heading>
+                  <Text
+                    as="p"
+                    className="mt-3 leading-6"
+                    color="muted"
+                    size="sm"
+                  >
+                    {useCase.description}
+                  </Text>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
         <section className="gsap-section mx-auto max-w-6xl px-6 pb-24">
@@ -158,21 +169,30 @@ export default function AppProductContent({ product }: AppProductContentProps) {
             eyebrow="Outputs"
             title={`What ${product.name} produces`}
           />
-          <div className="gsap-grid grid grid-cols-1 gap-px bg-foreground/10 md:grid-cols-2 lg:grid-cols-3">
-            {product.outputs.map((output) => (
-              <div
-                className="gsap-card bg-background p-6 sm:p-8"
-                key={output.title}
-              >
-                <Heading as="h3" className="font-semibold text-foreground">
-                  {output.title}
-                </Heading>
-                <Text className="mt-3 text-sm leading-6 text-foreground/70">
-                  {output.description}
-                </Text>
-              </div>
-            ))}
-          </div>
+          <GridFrame>
+            <GridFrameRow className="gsap-grid" columns={3}>
+              {product.outputs.map((output) => (
+                <GridFrameCell
+                  as="article"
+                  className="gsap-card"
+                  key={output.title}
+                  padding="lg"
+                >
+                  <Heading as="h3" size="md">
+                    {output.title}
+                  </Heading>
+                  <Text
+                    as="p"
+                    className="mt-3 leading-6"
+                    color="muted"
+                    size="sm"
+                  >
+                    {output.description}
+                  </Text>
+                </GridFrameCell>
+              ))}
+            </GridFrameRow>
+          </GridFrame>
         </section>
 
         <section className="gsap-section mx-auto max-w-4xl px-6 pb-24">
@@ -180,7 +200,12 @@ export default function AppProductContent({ product }: AppProductContentProps) {
             eyebrow="Access and pricing"
             title="Pay when you publish"
           />
-          <Text className="mb-8 max-w-xl text-base leading-7 text-foreground/70">
+          <Text
+            as="p"
+            className="mb-8 max-w-xl leading-7"
+            color="muted"
+            size="base"
+          >
             {APP_PRODUCT_ACCESS_LABELS[product.access]}. You try it on your
             brand first, publishing starts with a plan or credits, and the open
             source Community build is free to self-host.
@@ -199,26 +224,43 @@ export default function AppProductContent({ product }: AppProductContentProps) {
         {related.length > 0 ? (
           <section className="gsap-section mx-auto max-w-6xl px-6 pb-24">
             <SectionHeading eyebrow="Keep going" title="Works with" />
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              {related.map((item) => (
-                <Link
-                  className="group flex flex-col rounded-lg border border-foreground/10 p-6 transition-colors hover:border-foreground/20"
-                  href={`/products/${item.slug}`}
-                  key={item.slug}
-                >
-                  <Heading as="h3" className="font-semibold text-foreground">
-                    {item.name}
-                  </Heading>
-                  <Text className="mt-2 text-sm leading-6 text-foreground/70">
-                    {item.tagline}
-                  </Text>
-                  <span className="mt-auto inline-flex items-center gap-2 pt-4 text-sm font-semibold text-foreground">
-                    Learn more
-                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-                  </span>
-                </Link>
-              ))}
-            </div>
+            <GridFrame>
+              <GridFrameRow columns={3}>
+                {related.map((item) => (
+                  <GridFrameCell
+                    as="article"
+                    isInteractive
+                    key={item.slug}
+                    padding="none"
+                  >
+                    <Link
+                      className="group flex h-full flex-col p-6"
+                      href={`/products/${item.slug}`}
+                    >
+                      <Heading as="h3" size="md">
+                        {item.name}
+                      </Heading>
+                      <Text
+                        as="p"
+                        className="mt-2 leading-6"
+                        color="muted"
+                        size="sm"
+                      >
+                        {item.tagline}
+                      </Text>
+                      <Text
+                        className="mt-auto inline-flex items-center gap-2 pt-4"
+                        size="sm"
+                        weight="semibold"
+                      >
+                        Learn more
+                        <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                      </Text>
+                    </Link>
+                  </GridFrameCell>
+                ))}
+              </GridFrameRow>
+            </GridFrame>
             <Link
               className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-foreground underline underline-offset-4"
               href="/products"
@@ -235,20 +277,28 @@ export default function AppProductContent({ product }: AppProductContentProps) {
         />
 
         <section className="mx-auto max-w-4xl px-6 pb-16">
-          <div className="border border-[var(--gen-accent-border)] bg-[var(--gen-accent-bg)] p-6 text-center sm:p-12">
-            <Heading
-              as="h2"
-              className="mb-2 text-2xl font-semibold text-foreground"
-            >
-              Try {product.name}
-            </Heading>
-            <Text as="p" className="mx-auto mb-6 max-w-lg text-foreground/70">
-              {product.tagline}.
-            </Text>
-            <div className="flex flex-row flex-wrap items-center justify-center gap-4">
-              <AgentFirstActions trackingName={`product_${product.slug}_cta`} />
-            </div>
-          </div>
+          <GridFrame>
+            <GridFrameRow>
+              <GridFrameCell
+                className="flex flex-col items-center gap-6 text-center sm:p-12"
+                padding="md"
+              >
+                <div className="flex flex-col gap-2">
+                  <Heading as="h2" size="2xl">
+                    Try {product.name}
+                  </Heading>
+                  <Text as="p" className="mx-auto max-w-lg" color="muted">
+                    {product.tagline}.
+                  </Text>
+                </div>
+                <div className="flex flex-row flex-wrap items-center justify-center gap-4">
+                  <AgentFirstActions
+                    trackingName={`product_${product.slug}_cta`}
+                  />
+                </div>
+              </GridFrameCell>
+            </GridFrameRow>
+          </GridFrame>
         </section>
       </PageLayout>
     </MarketingEntrance>

@@ -99,3 +99,33 @@ export async function getArticle(id: string): Promise<Article> {
   const response = await get<JsonApiDocument>(`/articles/${id}`);
   return flattenSingle<Article>(response);
 }
+
+export type ArticleDeliveryMode = 'publish' | 'draft' | 'schedule';
+
+export interface DeliverArticleRequest {
+  credentialId: string;
+  mode?: ArticleDeliveryMode;
+  scheduledDate?: string;
+}
+
+export interface DeliveredArticleRelease {
+  id: string;
+  status: string;
+  title?: string;
+  scheduledAt?: string;
+}
+
+/**
+ * Deliver or schedule an article (including an `x-article`) to a connected X,
+ * Ghost, WordPress, Medium, or Dev.to account via `POST /articles/:id/deliveries`.
+ */
+export async function deliverArticle(
+  articleId: string,
+  request: DeliverArticleRequest
+): Promise<DeliveredArticleRelease> {
+  const response = await post<JsonApiDocument>(
+    `/articles/${encodeURIComponent(articleId)}/deliveries`,
+    request
+  );
+  return flattenSingle<DeliveredArticleRelease>(response);
+}

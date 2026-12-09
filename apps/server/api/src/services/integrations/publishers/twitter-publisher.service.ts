@@ -4,6 +4,7 @@ import { PostsService } from '@api/collections/posts/services/posts.service';
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import type {
   MediaInfo,
+  PostValidationResult,
   PublishContext,
   PublishResult,
   ThreadChild,
@@ -22,6 +23,7 @@ import { parseTwitterVerificationPage } from '@api/services/integrations/publish
 import { mapXFailure } from '@api/services/integrations/publishers/social-publish-error.mappers';
 import {
   resolveTwitterReplySettings,
+  TwitterArticleMediaScopeError,
   TwitterService,
 } from '@api/services/integrations/twitter/services/twitter.service';
 import { downloadTwitterMedia } from '@api/services/integrations/twitter/services/twitter-media-download.util';
@@ -31,7 +33,13 @@ import {
   isTwitterPostNotFound,
   isTwitterRateLimitResponse,
   isTwitterScopeOrTierError,
+  readTwitterHttpStatus,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import {
+  convertToXArticleDraft,
+  extractArticleImageUrls,
+  XArticleValidationError,
+} from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
   requireRelationId,
@@ -43,6 +51,17 @@ import {
   PublishErrorKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import {
+  isXArticleTargetSettings,
+  readChannelSettingBoolean,
+  readChannelSettingString,
+  X_ARTICLE_COVER_IMAGE_URL_SETTING_KEY,
+  X_ARTICLE_INVALID_CONTENT_CODE,
+  X_ARTICLE_MAX_LENGTH,
+  X_ARTICLE_PREMIUM_REQUIRED_CODE,
+  X_ARTICLE_SAVE_AS_DRAFT_SETTING_KEY,
+  X_ARTICLE_SCOPE_MISSING_CODE,
+} from '@genfeedai/contracts/api-types/contracts';
 import {
   X_QUOTE_REFUSED_CODE,
   X_QUOTED_POST_UNAVAILABLE_CODE,
@@ -77,6 +96,32 @@ type TwitterQuoteOptions = {
   quote_tweet_id?: string;
   reply_settings?: string;
 };
+
+const X_NUMERIC_ID_PATTERN = /^[0-9]{1,19}$/;
+const X_ARTICLE_DRAFT_COMPOSER_URL = 'https://x.com/compose/articles';
+const X_ARTICLE_SCOPE_ERROR_PATTERN =
+  /scope|oauth|tweet\.write|media\.write|client-forbidden|not-authorized-for-resource|not permitted|missing permissions?/i;
+const X_ARTICLE_PREMIUM_ERROR_PATTERN =
+  /premium|subscription|blue|not eligible|eligibility|verified|upgrade|articles?.*(?:feature|plan|tier|access)/i;
+const X_ARTICLE_ALREADY_PUBLISHED_PATTERN = /already published|duplicate/i;
+
+function isXArticlePost(context: PublishContext): boolean {
+  return (
+    context.post.category === PostCategory.ARTICLE ||
+    isXArticleTargetSettings(CredentialPlatform.TWITTER, context.settings)
+  );
+}
+
+function readPersistedXArticleDraftId(
+  post: PublishContext['post'],
+): string | undefined {
+  const value = post.externalShortcode?.trim();
+  return value && X_NUMERIC_ID_PATTERN.test(value) ? value : undefined;
+}
+
+function isTwitterDraftNotFoundError(error: unknown): boolean {
+  return readTwitterHttpStatus(error) === 404 || isTwitterPostNotFound(error);
+}
 
 function requireThreadChildId(child: ThreadChild): string | undefined {
   return typeof child.id === 'string' && child.id.length > 0
@@ -122,10 +167,61 @@ export class TwitterPublisherService extends BasePublisherService {
   /**
    * Publish a post to Twitter
    */
+  override validatePost(
+    context: PublishContext,
+    mediaInfo: MediaInfo,
+  ): PostValidationResult {
+    if (!isXArticlePost(context)) {
+      return super.validatePost(context, mediaInfo);
+    }
+
+    const title = context.post.label?.trim() ?? '';
+    if (!title) {
+      return {
+        error: 'X Article requires a non-empty title.',
+        errorCode: X_ARTICLE_INVALID_CONTENT_CODE,
+        valid: false,
+      };
+    }
+
+    const body = context.post.description?.trim() ?? '';
+    if (!body) {
+      return {
+        error: 'X Article requires non-empty body content.',
+        errorCode: X_ARTICLE_INVALID_CONTENT_CODE,
+        valid: false,
+      };
+    }
+
+    if (body.length > X_ARTICLE_MAX_LENGTH) {
+      return {
+        error: `X Article content is ${body.length} characters; the limit is ${X_ARTICLE_MAX_LENGTH} characters.`,
+        errorCode: 'caption_too_long',
+        valid: false,
+      };
+    }
+
+    if (mediaInfo.hasIngredients && !mediaInfo.isImagePost) {
+      return {
+        error:
+          'X Articles support image cover media only; video attachments are not supported.',
+        errorCode: X_ARTICLE_INVALID_CONTENT_CODE,
+        valid: false,
+      };
+    }
+
+    return { valid: true };
+  }
+
   async verifyPublished(
     context: PublishContext,
     attemptStartedAt: Date,
   ): Promise<PublishResult | null> {
+    if (isXArticlePost(context)) {
+      throw new Error(
+        'Provider verification is not supported for X Articles via timeline text matching',
+      );
+    }
     const externalId = await verifyTextPublish(
       context,
       attemptStartedAt,
@@ -199,6 +295,10 @@ export class TwitterPublisherService extends BasePublisherService {
     }
 
     try {
+      if (isXArticlePost(context)) {
+        return await this.publishArticle(context, mediaInfo);
+      }
+
       let externalId: string | null = null;
 
       // Handle TEXT-only posts
@@ -219,6 +319,22 @@ export class TwitterPublisherService extends BasePublisherService {
       const postUrl = this.buildPostUrl(externalId, credential);
       return this.createSuccessResult(externalId, this.platform, postUrl);
     } catch (error: unknown) {
+      if (isXArticlePost(context)) {
+        const articleFailure = this.explainArticleFailure(error);
+        if (articleFailure) {
+          this.logger.error(`${url} X Article was not published`, {
+            code: articleFailure.code,
+            errorKind: articleFailure.errorKind,
+            postId: context.postId,
+          });
+          return this.createFailedResult(
+            this.platform,
+            articleFailure.message,
+            articleFailure.code,
+            articleFailure.errorKind,
+          );
+        }
+      }
       const quoteFailure = await this.explainQuoteFailure(context, error);
       if (quoteFailure) {
         this.logger.error(`${url} quote post was not published`, {
@@ -285,6 +401,256 @@ export class TwitterPublisherService extends BasePublisherService {
       return {
         code: X_QUOTE_REFUSED_CODE,
         message: `X refused this quote post. X documents quote posts as available only on Enterprise API plans. X said: ${describeTwitterPublishError(error)}`,
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Publish a native X Article via X API v2 (`POST /2/articles/draft` followed
+   * by `POST /2/articles/{article_id}/publish`).
+   *
+   * Retry safety: the created `article_id` is persisted on
+   * `Post.externalShortcode` (a non-material provider field) before invoking
+   * `/publish`. If `/publish` fails transiently and the scheduler retries, the
+   * stored `article_id` is reused directly instead of creating a duplicate
+   * draft.
+   */
+  private async publishArticle(
+    context: PublishContext,
+    mediaInfo: MediaInfo,
+  ): Promise<PublishResult> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    const { organizationId, brandId, credential, post } = context;
+    const isSaveAsDraft =
+      context.isDraft === true ||
+      readChannelSettingBoolean(
+        context.settings,
+        X_ARTICLE_SAVE_AS_DRAFT_SETTING_KEY,
+      ) === true;
+
+    const existingDraftId = readPersistedXArticleDraftId(post);
+    let draftId = existingDraftId;
+
+    if (!draftId) {
+      draftId = await this.createAndPersistArticleDraft(context, mediaInfo);
+    } else {
+      this.logger.log(`${url} reusing persisted X Article draft on retry`, {
+        articleId: draftId,
+        postId: context.postId,
+      });
+    }
+
+    if (isSaveAsDraft) {
+      return {
+        ...this.createSuccessResult(
+          draftId,
+          this.platform,
+          X_ARTICLE_DRAFT_COMPOSER_URL,
+          draftId,
+        ),
+        isProviderDraft: true,
+      };
+    }
+
+    let published: { postId: string };
+    try {
+      published = await this.twitterService.publishArticle(
+        organizationId,
+        brandId,
+        draftId,
+        credential.id,
+      );
+    } catch (error: unknown) {
+      // If a reused draft ID no longer exists on X (expired/deleted), create a
+      // fresh draft once and publish it.
+      if (existingDraftId && isTwitterDraftNotFoundError(error)) {
+        this.logger.warn(
+          `${url} persisted X Article draft not found on X; creating a fresh draft`,
+          {
+            articleId: existingDraftId,
+            postId: context.postId,
+          },
+        );
+        draftId = await this.createAndPersistArticleDraft(context, mediaInfo);
+        published = await this.twitterService.publishArticle(
+          organizationId,
+          brandId,
+          draftId,
+          credential.id,
+        );
+      } else {
+        throw error;
+      }
+    }
+
+    if (!published.postId) {
+      return withErrorKind(
+        this.createFailedResult(
+          this.platform,
+          'Failed to get published X post ID for article',
+        ),
+        PublishErrorKind.OUTCOME_UNKNOWN,
+      );
+    }
+
+    const postUrl = this.buildPostUrl(published.postId, credential);
+    return this.createSuccessResult(
+      published.postId,
+      this.platform,
+      postUrl,
+      draftId,
+    );
+  }
+
+  private async createAndPersistArticleDraft(
+    context: PublishContext,
+    mediaInfo: MediaInfo,
+  ): Promise<string> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    const { organizationId, brandId, credential, post } = context;
+
+    const explicitCoverUrl = readChannelSettingString(
+      context.settings,
+      X_ARTICLE_COVER_IMAGE_URL_SETTING_KEY,
+    )?.trim();
+    const ingredientCoverUrl =
+      mediaInfo.hasIngredients && mediaInfo.isImagePost
+        ? mediaInfo.mediaUrls[0]
+        : undefined;
+    const coverImageUrl = explicitCoverUrl || ingredientCoverUrl;
+
+    let coverMediaId: string | undefined;
+    if (coverImageUrl) {
+      coverMediaId = await this.twitterService.uploadArticleImage(
+        organizationId,
+        brandId,
+        coverImageUrl,
+        credential.id,
+        explicitCoverUrl ? 'external' : 'publisher',
+      );
+    }
+
+    const inlineUrls = extractArticleImageUrls(post.description);
+    const inlineMediaIds = new Map<string, string>();
+    for (const imageUrl of inlineUrls) {
+      const mediaId = await this.twitterService.uploadArticleImage(
+        organizationId,
+        brandId,
+        imageUrl,
+        credential.id,
+        'external',
+      );
+      inlineMediaIds.set(imageUrl, mediaId);
+    }
+
+    const draftRequest = convertToXArticleDraft({
+      content: post.description,
+      coverMediaId,
+      inlineMediaIds,
+      title: post.label?.trim() || 'Untitled',
+    });
+
+    const draft = await this.twitterService.createArticleDraft(
+      organizationId,
+      brandId,
+      draftRequest,
+      credential.id,
+    );
+
+    try {
+      await this.postsService.patch(context.postId, {
+        externalShortcode: draft.id,
+      });
+    } catch (patchError: unknown) {
+      this.logger.warn(
+        `${url} failed to persist X Article draft ID before publish`,
+        {
+          articleId: draft.id,
+          error: (patchError as Error)?.message,
+          postId: context.postId,
+        },
+      );
+    }
+
+    return draft.id;
+  }
+
+  /**
+   * Map deterministic X Article failures (invalid schema, missing OAuth scope,
+   * X Premium requirement, duplicate publish) to actionable machine codes.
+   * Transient, rate-limit, credits-depleted, and 401 errors return `null` so
+   * `toPublishError(error, mapXFailure)` handles them on the standard path.
+   */
+  private explainArticleFailure(error: unknown): {
+    code: string;
+    errorKind: PublishErrorKind;
+    message: string;
+  } | null {
+    if (error instanceof XArticleValidationError) {
+      return {
+        code: X_ARTICLE_INVALID_CONTENT_CODE,
+        errorKind: PublishErrorKind.CONTENT_REJECTED,
+        message: error.message,
+      };
+    }
+
+    if (error instanceof TwitterArticleMediaScopeError) {
+      return {
+        code: X_ARTICLE_SCOPE_MISSING_CODE,
+        errorKind: PublishErrorKind.CHANNEL_DISCONNECTED,
+        message: error.message,
+      };
+    }
+
+    if (
+      isTwitterRateLimitResponse(error) ||
+      isTwitterCreditsDepletedError(error)
+    ) {
+      return null;
+    }
+
+    const status = readTwitterHttpStatus(error);
+    const described = describeTwitterPublishError(error);
+
+    if (status === 400) {
+      return {
+        code: X_ARTICLE_INVALID_CONTENT_CODE,
+        errorKind: PublishErrorKind.CONTENT_REJECTED,
+        message: `X rejected this article payload. X said: ${described}`,
+      };
+    }
+
+    if (status === 403 || isTwitterScopeOrTierError(error)) {
+      if (X_ARTICLE_ALREADY_PUBLISHED_PATTERN.test(described)) {
+        return {
+          code: DUPLICATE_CONTENT_PROVIDER_CODE,
+          errorKind: PublishErrorKind.CONTENT_REJECTED,
+          message: described,
+        };
+      }
+
+      if (X_ARTICLE_PREMIUM_ERROR_PATTERN.test(described)) {
+        return {
+          code: X_ARTICLE_PREMIUM_REQUIRED_CODE,
+          errorKind: PublishErrorKind.CONTENT_REJECTED,
+          message: `Publishing native X Articles requires an X Premium subscription on the connected X account. X said: ${described}`,
+        };
+      }
+
+      if (X_ARTICLE_SCOPE_ERROR_PATTERN.test(described)) {
+        return {
+          code: X_ARTICLE_SCOPE_MISSING_CODE,
+          errorKind: PublishErrorKind.CHANNEL_DISCONNECTED,
+          message: `Reconnect this X account with full publishing and media permissions (tweet.write, media.write) to publish X Articles. X said: ${described}`,
+        };
+      }
+
+      return {
+        code: X_ARTICLE_PREMIUM_REQUIRED_CODE,
+        errorKind: PublishErrorKind.CONTENT_REJECTED,
+        message: `X refused to publish this X Article. Verify the connected account has X Premium and reconnect X if permissions changed. X said: ${described}`,
       };
     }
 

@@ -249,20 +249,13 @@ function EvidencePreview({ draft }: { draft: IBrandKitDraft }) {
   ]);
 
   return (
-    <div className="grid gap-px bg-foreground/10 lg:grid-cols-[1.15fr_0.85fr]">
-      <section
-        className="bg-background p-5 sm:p-6"
-        aria-labelledby={evidenceHeadingId}
-      >
+    <div className="grid divide-y divide-border border-t border-border lg:grid-cols-[1.15fr_0.85fr] lg:divide-x lg:divide-y-0">
+      <section className="p-5 sm:p-6" aria-labelledby={evidenceHeadingId}>
         <div className="flex flex-col gap-1">
-          <Heading
-            as="h4"
-            className="text-lg font-semibold"
-            id={evidenceHeadingId}
-          >
+          <Heading as="h4" id={evidenceHeadingId} size="lg">
             Evidence ledger
           </Heading>
-          <Text className="text-sm leading-6 text-foreground/60">
+          <Text className="text-sm leading-6 text-muted-foreground">
             Every recommendation declares what it knows and how well it knows
             it.
           </Text>
@@ -279,10 +272,10 @@ function EvidencePreview({ draft }: { draft: IBrandKitDraft }) {
                   <EvidenceLabel kind={item.kind} />
                 </DefinitionTerm>
                 <DefinitionDetail className="flex flex-col gap-1">
-                  <Text className="text-sm leading-6 text-foreground/80">
+                  <Text className="text-sm leading-6 text-foreground">
                     {item.detail}
                   </Text>
-                  <Text className="font-mono text-2xs uppercase text-foreground/60">
+                  <Text className="font-mono text-2xs uppercase text-muted-foreground">
                     {formatConfidence(item.confidence)}
                   </Text>
                 </DefinitionDetail>
@@ -290,26 +283,19 @@ function EvidencePreview({ draft }: { draft: IBrandKitDraft }) {
             ))}
           </DefinitionList>
         ) : (
-          <Text className="mt-5 text-sm text-foreground/60">
+          <Text className="mt-5 text-sm text-muted-foreground">
             No supported recommendation was inferred from this source.
           </Text>
         )}
       </section>
 
-      <div className="grid gap-px bg-foreground/10">
-        <section
-          className="bg-background p-5 sm:p-6"
-          aria-labelledby={sourcesHeadingId}
-        >
-          <Heading
-            as="h4"
-            className="text-base font-semibold"
-            id={sourcesHeadingId}
-          >
+      <div className="divide-y divide-border">
+        <section className="p-5 sm:p-6" aria-labelledby={sourcesHeadingId}>
+          <Heading as="h4" id={sourcesHeadingId} size="md">
             Source rows
           </Heading>
           {sourceRows.length > 0 ? (
-            <ul className="mt-4 divide-y divide-foreground/10">
+            <ul className="mt-4 divide-y divide-border">
               {sourceRows.map((source) => (
                 <li className="py-3 first:pt-0 last:pb-0" key={source.href}>
                   <Link
@@ -321,7 +307,7 @@ function EvidencePreview({ draft }: { draft: IBrandKitDraft }) {
                     <span className="text-xs font-semibold text-foreground group-hover:underline">
                       {source.label}
                     </span>
-                    <span className="text-xs leading-5 text-foreground/60">
+                    <span className="text-xs leading-5 text-muted-foreground">
                       {source.detail}
                     </span>
                   </Link>
@@ -329,21 +315,14 @@ function EvidencePreview({ draft }: { draft: IBrandKitDraft }) {
               ))}
             </ul>
           ) : (
-            <Text className="mt-4 text-xs leading-5 text-foreground/60">
+            <Text className="mt-4 text-xs leading-5 text-muted-foreground">
               No source receipt was available.
             </Text>
           )}
         </section>
 
-        <section
-          className="bg-background p-5 sm:p-6"
-          aria-labelledby={diagnosticsHeadingId}
-        >
-          <Heading
-            as="h4"
-            className="text-base font-semibold"
-            id={diagnosticsHeadingId}
-          >
+        <section className="p-5 sm:p-6" aria-labelledby={diagnosticsHeadingId}>
+          <Heading as="h4" id={diagnosticsHeadingId} size="md">
             Diagnostics
           </Heading>
           {diagnostics.length > 0 ? (
@@ -362,10 +341,10 @@ function EvidencePreview({ draft }: { draft: IBrandKitDraft }) {
                     />
                   )}
                   <div className="flex flex-col gap-0.5">
-                    <Text className="text-2xs font-semibold uppercase tracking-label text-foreground/60">
+                    <Text className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
                       {diagnostic.severity}
                     </Text>
-                    <Text className="text-xs leading-5 text-foreground/70">
+                    <Text className="text-xs leading-5 text-muted-foreground">
                       {diagnostic.message}
                     </Text>
                   </div>
@@ -373,7 +352,7 @@ function EvidencePreview({ draft }: { draft: IBrandKitDraft }) {
               ))}
             </ul>
           ) : (
-            <Text className="mt-4 text-xs leading-5 text-foreground/60">
+            <Text className="mt-4 text-xs leading-5 text-muted-foreground">
               No additional diagnostics.
             </Text>
           )}
@@ -407,28 +386,24 @@ export function BrandOSPreviewState({
       <div className="flex flex-col gap-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-foreground/5 shadow-border">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-gray-100 shadow-border">
               {/* ui-guard-allow:loading-spinner -- scan glyph rotates while scanning */}
               <Icon
                 aria-hidden="true"
                 className={`size-5 ${definition.toneClassName} ${state === 'scanning' ? 'animate-spin motion-reduce:animate-none' : ''}`}
               />
             </span>
-            <Heading
-              as="h3"
-              className="self-center text-lg font-semibold"
-              id={headingId}
-            >
+            <Heading as="h3" className="self-center" id={headingId} size="lg">
               {definition.label}
             </Heading>
           </div>
         </div>
 
         <div className="grid gap-2">
-          <Text className="text-sm leading-6 text-foreground/70">
+          <Text className="text-sm leading-6 text-muted-foreground">
             {definition.description}
           </Text>
-          <Text className="text-xs font-medium leading-5 text-foreground/90">
+          <Text className="text-xs font-medium leading-5 text-foreground">
             Next: {definition.action}
           </Text>
         </div>

@@ -23,6 +23,12 @@ import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper
 import CommandBlock from '@public/agent-clients/agent-client-command-block';
 import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
+import {
+  GridFrame,
+  GridFrameCell,
+  GridFrameRow,
+} from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
@@ -50,10 +56,10 @@ function FinishedOutput(): React.ReactElement | null {
 
   return (
     <section className={SECTION}>
-      <Heading as="h2" className="mb-2 text-2xl font-semibold text-foreground">
+      <Heading as="h2" className="mb-2" size="2xl">
         What one call sequence makes
       </Heading>
-      <Text as="p" className="mb-8 max-w-3xl text-foreground/70">
+      <Text as="p" className="mb-8 max-w-3xl" color="muted">
         A brief becomes a finished vertical clip and a draft post. The clip
         comes from <code>generate_media</code>, the post from{' '}
         <code>save_post</code>, and both wait in your review queue.
@@ -89,20 +95,22 @@ function FinishedOutput(): React.ReactElement | null {
                   'You approve it in Genfeed. schedule_release runs only when you ask.',
                 ],
               ].map(([call, detail], index) => (
-                <li className="flex gap-4" key={call}>
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-foreground/10 text-sm font-semibold text-foreground/70">
+                <li className="flex items-start gap-4" key={call}>
+                  <Badge isMono shape="pill" variant="outline">
                     {index + 1}
-                  </span>
+                  </Badge>
                   <span className="flex flex-col">
                     <span className="font-semibold text-foreground">
                       {call}
                     </span>
-                    <span className="text-sm text-foreground/70">{detail}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {detail}
+                    </span>
                   </span>
                 </li>
               ))}
             </ol>
-            <Text as="p" className="text-xs text-foreground/50">
+            <Text as="p" size="xs" color="muted">
               Example clip from Genfeed&rsquo;s own video pipeline, the one
               these calls use.
             </Text>
@@ -133,26 +141,26 @@ function Costs(): React.ReactElement {
 
   return (
     <section className={SECTION} id="cost">
-      <Heading as="h2" className="mb-2 text-2xl font-semibold text-foreground">
+      <Heading as="h2" className="mb-2" size="2xl">
         What it costs a builder
       </Heading>
-      <Text as="p" className="mb-8 max-w-3xl text-foreground/70">
+      <Text as="p" className="mb-8 max-w-3xl" color="muted">
         On the hosted API you pay in credits for what you generate. Drafting,
         scheduling and reading analytics generate nothing. Self-hosted, there is
         no platform fee: you pay your own infrastructure and model providers.
       </Text>
       <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
         <Card padding={CardPadding.LG}>
-          <Heading as="h3" className="mb-4 font-semibold text-foreground">
+          <Heading as="h3" className="mb-4" size="md">
             Per generation
           </Heading>
           <dl className="flex flex-col gap-3">
             {rows.map((row) => (
               <div
-                className="flex items-baseline justify-between gap-4 border-b border-foreground/10 pb-3 last:border-0 last:pb-0"
+                className="flex items-baseline justify-between gap-4 border-b border-border pb-3 last:border-0 last:pb-0"
                 key={row.label}
               >
-                <dt className="text-sm text-foreground/70">{row.label}</dt>
+                <dt className="text-sm text-muted-foreground">{row.label}</dt>
                 <dd className="text-sm font-semibold text-foreground">
                   {row.cost}
                 </dd>
@@ -162,10 +170,10 @@ function Costs(): React.ReactElement {
         </Card>
         <Card padding={CardPadding.LG}>
           <div className="flex flex-col gap-3">
-            <Heading as="h3" className="font-semibold text-foreground">
+            <Heading as="h3" size="md">
               Pay as you go
             </Heading>
-            <Text as="p" className="text-sm text-foreground/70">
+            <Text as="p" size="sm" color="muted">
               {ONBOARDING_SIGNUP_GIFT_CREDITS} credits when you sign up. Credit
               packs start at {formatPrice(creditPackPrice(smallestPack))}, with
               no subscription.
@@ -229,13 +237,10 @@ export default function DevelopersContent(): React.ReactElement {
         <FinishedOutput />
 
         <section className={SECTION}>
-          <Heading
-            as="h2"
-            className="mb-2 text-2xl font-semibold text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             What you can call
           </Heading>
-          <Text as="p" className="mb-8 max-w-3xl text-foreground/70">
+          <Text as="p" className="mb-8 max-w-3xl" color="muted">
             Nine groups, each with the MCP tool, the CLI command and the page in
             the docs that covers it.
           </Text>
@@ -243,13 +248,13 @@ export default function DevelopersContent(): React.ReactElement {
             {CALL_GROUPS.map((group) => (
               <Card padding={CardPadding.MD} key={group.title}>
                 <div className="flex flex-col gap-3">
-                  <Heading as="h3" className="font-semibold text-foreground">
+                  <Heading as="h3" size="md">
                     {group.title}
                   </Heading>
-                  <Text as="p" className="text-sm text-foreground/70">
+                  <Text as="p" size="sm" color="muted">
                     {group.description}
                   </Text>
-                  <Text as="p" className="mt-auto text-xs text-foreground/60">
+                  <Text as="p" className="mt-auto" size="xs" color="muted">
                     <code>{group.mcp}</code>
                     {group.cli ? (
                       <>
@@ -273,22 +278,19 @@ export default function DevelopersContent(): React.ReactElement {
         </section>
 
         <section className={SECTION}>
-          <Heading
-            as="h2"
-            className="mb-2 text-2xl font-semibold text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             Limits, stated plainly
           </Heading>
-          <Text as="p" className="mb-8 max-w-3xl text-foreground/70">
+          <Text as="p" className="mb-8 max-w-3xl" color="muted">
             What works today, and what does not.
           </Text>
           <div className="grid grid-cols-1 gap-1.5 md:grid-cols-3">
             <Card padding={CardPadding.LG}>
               <div className="flex flex-col gap-3">
-                <Heading as="h3" className="font-semibold text-foreground">
+                <Heading as="h3" size="md">
                   Media depends on the client
                 </Heading>
-                <Text as="p" className="text-sm text-foreground/70">
+                <Text as="p" size="sm" color="muted">
                   Claude uses the content connector: drafts, scheduling and
                   analytics. Clients on the standard MCP connector can also
                   generate media. The REST API and the CLI generate media with
@@ -301,14 +303,14 @@ export default function DevelopersContent(): React.ReactElement {
             </Card>
             <Card padding={CardPadding.LG}>
               <div className="flex flex-col gap-3">
-                <Heading as="h3" className="font-semibold text-foreground">
+                <Heading as="h3" size="md">
                   Channels that publish
                 </Heading>
                 <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
                   {channels.map((channel) => (
                     <li key={channel.slug}>
                       <Link
-                        className="text-foreground/70 hover:text-foreground"
+                        className="text-muted-foreground hover:text-foreground"
                         href={`/integrations/${channel.slug}`}
                       >
                         {channel.name}
@@ -316,17 +318,17 @@ export default function DevelopersContent(): React.ReactElement {
                     </li>
                   ))}
                 </ul>
-                <Text as="p" className="text-sm text-foreground/70">
+                <Text as="p" size="sm" color="muted">
                   Connect the account in Genfeed first.
                 </Text>
               </div>
             </Card>
             <Card padding={CardPadding.LG}>
               <div className="flex flex-col gap-3">
-                <Heading as="h3" className="font-semibold text-foreground">
+                <Heading as="h3" size="md">
                   Nothing posts without approval
                 </Heading>
-                <Text as="p" className="text-sm text-foreground/70">
+                <Text as="p" size="sm" color="muted">
                   By default every draft waits for you. The MCP key preset
                   leaves out direct publishing, and on REST a key can be limited
                   to drafts. Auto-publish is a setting you switch on per
@@ -346,13 +348,10 @@ export default function DevelopersContent(): React.ReactElement {
         </section>
 
         <section className={SECTION} id="open-source">
-          <Heading
-            as="h2"
-            className="mb-2 text-2xl font-semibold text-foreground"
-          >
+          <Heading as="h2" className="mb-2" size="2xl">
             Open source, and yours to run
           </Heading>
-          <Text as="p" className="mb-8 max-w-3xl text-foreground/70">
+          <Text as="p" className="mb-8 max-w-3xl" color="muted">
             The API, the MCP server, the CLI and the workflow engine are in one
             AGPL-3.0 repository. One command installs the stack on your own
             infrastructure. Add your provider keys and point your agent at your
@@ -398,13 +397,10 @@ export default function DevelopersContent(): React.ReactElement {
         <section className={SECTION}>
           <Card padding={CardPadding.LG}>
             <div className="flex flex-col gap-3">
-              <Heading
-                as="h2"
-                className="text-xl font-semibold text-foreground"
-              >
+              <Heading as="h2" size="xl">
                 Use an agent and write no code?
               </Heading>
-              <Text as="p" className="text-foreground/70">
+              <Text as="p" color="muted">
                 This page is for people who call Genfeed from their own code. To
                 brief Claude, ChatGPT, Codex or Cursor in plain language,
                 connect the agent instead.
@@ -417,68 +413,66 @@ export default function DevelopersContent(): React.ReactElement {
         </section>
 
         <section className="gsap-section mx-auto max-w-4xl px-6 pb-16">
-          <Heading
-            as="h2"
-            className="mb-8 text-center text-2xl font-semibold text-foreground"
-          >
+          <Heading as="h2" className="mb-8 text-center" size="2xl">
             Questions developers ask
           </Heading>
           <FaqGrid items={[...DEVELOPERS_FAQ]} />
         </section>
 
         <section className="mx-auto max-w-4xl px-6 pb-16">
-          <div className="gen-card-spotlight p-6 text-center sm:p-12">
-            <Heading
-              as="h2"
-              className="mb-2 text-2xl font-semibold text-foreground"
-            >
-              Make the first call
-            </Heading>
-            <Text as="p" className="mx-auto mb-6 max-w-lg text-foreground/70">
-              Create a key, send one draft, and review it in Genfeed. The full
-              reference is in{' '}
-              <a
-                className={LINK}
-                href={DOCS_ORIGIN}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                the docs
-              </a>
-              .
-            </Text>
-            <div className="flex flex-wrap items-center justify-center gap-4">
-              <ButtonTracked
-                asChild
-                size={ButtonSize.PUBLIC}
-                trackingData={{ action: 'start' }}
-                trackingName="developers_cta_click"
-              >
-                <Link
-                  href={getAppSignUpUrl()}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  Start creating
-                </Link>
-              </ButtonTracked>
-              <ButtonTracked
-                asChild
-                size={ButtonSize.PUBLIC}
-                trackingData={{ action: 'api_docs' }}
-                trackingName="developers_cta_click"
-                variant={ButtonVariant.SECONDARY}
-              >
-                <Link
-                  href={DOCS_API_URL}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  API overview
-                </Link>
-              </ButtonTracked>
-            </div>
-          </div>
+          <GridFrame>
+            <GridFrameRow columns={1}>
+              <GridFrameCell className="text-center sm:p-12">
+                <Heading as="h2" className="mb-2" size="2xl">
+                  Make the first call
+                </Heading>
+                <Text as="p" className="mx-auto mb-6 max-w-lg" color="muted">
+                  Create a key, send one draft, and review it in Genfeed. The
+                  full reference is in{' '}
+                  <a
+                    className={LINK}
+                    href={DOCS_ORIGIN}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    the docs
+                  </a>
+                  .
+                </Text>
+                <div className="flex flex-wrap items-center justify-center gap-4">
+                  <ButtonTracked
+                    asChild
+                    size={ButtonSize.PUBLIC}
+                    trackingData={{ action: 'start' }}
+                    trackingName="developers_cta_click"
+                  >
+                    <Link
+                      href={getAppSignUpUrl()}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      Start creating
+                    </Link>
+                  </ButtonTracked>
+                  <ButtonTracked
+                    asChild
+                    size={ButtonSize.PUBLIC}
+                    trackingData={{ action: 'api_docs' }}
+                    trackingName="developers_cta_click"
+                    variant={ButtonVariant.SECONDARY}
+                  >
+                    <Link
+                      href={DOCS_API_URL}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      API overview
+                    </Link>
+                  </ButtonTracked>
+                </div>
+              </GridFrameCell>
+            </GridFrameRow>
+          </GridFrame>
         </section>
       </PageLayout>
     </MarketingEntrance>

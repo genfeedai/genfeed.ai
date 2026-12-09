@@ -5,12 +5,17 @@ import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { useOptionalUser } from '@genfeedai/contexts/user/user-context/user-context';
 import { PlatformRole } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useMemo } from 'react';
 import { AppRail } from '@/components/shell/app-rail/AppRail';
 import RailAccount from '@/components/shell/app-rail/RailAccount';
+import {
+  clearUnseenGenerations,
+  useUnseenGenerationCount,
+} from '@/components/shell/generation-unseen.store';
 import { useRailPreferencesContext } from '@/components/shell/rail-preferences.provider';
 import { resolveShellScope } from '@/components/shell/shell-scope';
 import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps';
@@ -69,6 +74,13 @@ function AppProtectedRailContent({
       selectedBrand,
     });
   const workspaceCount = useWorkspaceInboxCount();
+  const unseenGenerations = useUnseenGenerationCount();
+  const isLibraryAssetsOpen = Boolean(
+    pathname?.includes(APP_ROUTES.LIBRARY.ASSETS),
+  );
+  // The dot is hidden while the assets are on screen; opening the Library from
+  // the rail (or the toast's Open button) is what clears it for good.
+  const libraryCount = isLibraryAssetsOpen ? 0 : unseenGenerations;
   const translateRail = useTranslations('common.appRail');
   const translateMessages = useTranslations('common.messages');
   // The Messages item opens the brand in the URL, else the org-wide inbox:
@@ -122,6 +134,14 @@ function AppProtectedRailContent({
     [currentHref, searchParams],
   );
 
+  const handleNavigationEvent = useCallback(
+    (event: Parameters<typeof captureAppRailNavigation>[0]) => {
+      if (event.to_app === 'library') clearUnseenGenerations();
+      captureAppRailNavigation(event);
+    },
+    [],
+  );
+
   const { flags: platformFlags } = useFeatureFlagContext();
   const showAdmin = isAdminChrome || isSuperAdmin || isAdminInBrowser;
   // The admin rail is a different surface; only the app rail is remembered.
@@ -171,7 +191,7 @@ function AppProtectedRailContent({
   return (
     <AppRail
       surface={onNavigate ? 'drawer' : 'desktop'}
-      onNavigationEvent={captureAppRailNavigation}
+      onNavigationEvent={handleNavigationEvent}
       onReorderEvent={captureAppRailReorder}
       footer={<RailAccount />}
       badges={{
@@ -179,6 +199,11 @@ function AppProtectedRailContent({
           count: workspaceCount,
           kind: 'dot',
           label: translateRail('workspaceBadge', { count: workspaceCount }),
+        },
+        library: {
+          count: libraryCount,
+          kind: 'dot',
+          label: translateRail('libraryBadge', { count: libraryCount }),
         },
         messages: {
           count: messagesUnreadCount,

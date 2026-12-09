@@ -142,6 +142,12 @@ export interface VideoProcessingParams {
   lutStorageKey?: string; // Brand .cube colour LUT applied to the merged video, before the end card
   isBeatSyncEnabled?: boolean; // Trim clips so every cut lands on a beat of the music
   beatSyncCutStrategy?: BeatSyncCutStrategy;
+  /** Two-pass EBU R128 loudness normalization (default -14 LUFS / -1.5 dBTP) (#9995). */
+  isLoudnormEnabled?: boolean;
+  loudnessTargetLufs?: number;
+  loudnessTruePeakDbtp?: number;
+  loudnessLra?: number;
+  isVoiceChainEnabled?: boolean;
 
   // Caption params
   captionContent?: string;

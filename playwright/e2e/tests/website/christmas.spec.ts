@@ -1,0 +1,201 @@
+import { expect, type Page, test } from '@playwright/test';
+
+/**
+ * The Christmas event pages: upload flow, thank-you page and the private
+ * photos page. The events API is mocked: this checks the pages, not Stripe or
+ * the image generation behind them.
+ */
+const IMAGE =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+const order = (overrides: Record<string, unknown> = {}) => ({
+  emailMasked: 'b***@example.com',
+  expiresAt: '2027-01-08T00:00:00.000Z',
+  looks: [
+    {
+      images: [1, 2, 3].map((n) => ({
+        height: 1,
+        url: `${IMAGE}#${n}`,
+        width: 1,
+      })),
+      key: 'christmas-card',
+      label: 'Christmas card',
+    },
+  ],
+  photoCount: 3,
+  slug: 'christmas',
+  status: 'ready',
+  ...overrides,
+});
+
+async function mockEventsApi(
+  page: Page,
+  routes: {
+    checkoutUrl?: string;
+    order?: object | 404;
+    session?: object;
+  } = {},
+) {
+  await page.route('**/public/events/uploads', (route) =>
+    route.fulfill({ json: { uploadId: 'up-1' }, status: 201 }),
+  );
+  await page.route('**/public/events/christmas/checkout', (route) =>
+    route.fulfill({
+      json: { url: routes.checkoutUrl ?? '/christmas/thanks?session_id=cs_1' },
+    }),
+  );
+  await page.route('**/public/events/checkout-sessions/*', (route) =>
+    route.fulfill({
+      json: routes.session ?? {
+        emailMasked: 'b***@example.com',
+        status: 'ready',
+      },
+    }),
+  );
+  await page.route('**/public/events/orders/resend', (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  await page.route('**/public/events/orders/*', (route) =>
+    routes.order === 404
+      ? route.fulfill({ status: 404 })
+      : route.fulfill({ json: routes.order ?? order() }),
+  );
+}
+
+test.describe('Website Christmas page', () => {
+  test('sells one photo turned into Christmas without overflowing a phone', async ({
+    page,
+  }) => {
+    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Your photo, Christmas ready',
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        name: 'Turn your photo into Christmas in one tap',
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('One-time payment. No subscription, no account.'),
+    ).toBeVisible();
+    // The page ships no horizontal scroll on a phone.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('takes a photo and looks through checkout to the thank-you page', async ({
+    page,
+  }) => {
+    await mockEventsApi(page);
+    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+
+    await expect(async () => {
+      await page
+        .getByRole('button', { name: 'Make my photos' })
+        .first()
+        .click();
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1500 });
+    }).toPass();
+    await page.getByTestId('christmas-photo-input').setInputFiles({
+      buffer: Buffer.from(
+        'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        'base64',
+      ),
+      mimeType: 'image/png',
+      name: 'me.png',
+    });
+    await page.getByRole('button', { name: 'Pick my looks' }).click();
+    await page.getByRole('button', { name: /Continue/ }).click();
+    await page.getByLabel('Email for your photos').fill('buyer@example.com');
+    await page.getByRole('button', { name: /^Pay / }).click();
+
+    await expect(page).toHaveURL(/\/christmas\/thanks\?session_id=cs_1/);
+    await expect(
+      page.getByRole('heading', { name: 'Your photos are ready' }),
+    ).toBeVisible();
+    await expect(page.getByText('b***@example.com').first()).toBeVisible();
+  });
+
+  test('keeps the photos page private and puts "Add more looks" first', async ({
+    page,
+  }) => {
+    await mockEventsApi(page);
+    await page.goto('/christmas/photos/tok_123', {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(
+      page.getByRole('heading', { name: 'Your Christmas photos' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('img', { name: 'Christmas card 1' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Add more looks' }).first(),
+    ).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      /noindex/,
+    );
+    const discover = page
+      .getByRole('link', { name: 'Discover Genfeed' })
+      .last();
+    await expect(discover).toHaveAttribute(
+      'href',
+      /utm_source=event-christmas/,
+    );
+  });
+
+  test('says the link has ended for an unknown order', async ({ page }) => {
+    await mockEventsApi(page, { order: 404 });
+    await page.goto('/christmas/photos/nope', {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(
+      page.getByRole('heading', { name: 'This link has ended' }),
+    ).toBeVisible();
+  });
+
+  test('sends the link again without saying whether an order exists', async ({
+    page,
+  }) => {
+    await mockEventsApi(page);
+    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+
+    // The click can land before the page has hydrated: retry until it opens.
+    await expect(async () => {
+      await page
+        .getByRole('button', { name: 'Already bought? Get your link again' })
+        .click();
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1500 });
+    }).toPass();
+    await page.getByLabel('Email').fill('buyer@example.com');
+    await page.getByRole('button', { name: 'Send my link' }).click();
+
+    await expect(
+      page.getByText('If we find a purchase, the link is on its way.'),
+    ).toBeVisible();
+  });
+
+  test('speaks French, German and Spanish on their own URLs', async ({
+    page,
+  }) => {
+    for (const [path, heading] of [
+      ['/fr/christmas', 'Votre photo, prête pour Noël'],
+      ['/de/christmas', 'Dein Foto, bereit für Weihnachten'],
+      ['/es/christmas', 'Tu foto, lista para Navidad'],
+    ] as const) {
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      await expect(
+        page.getByRole('heading', { level: 1, name: heading }),
+      ).toBeVisible();
+    }
+  });
+});

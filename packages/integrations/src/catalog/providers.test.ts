@@ -47,6 +47,11 @@ describe('integration provider catalog', () => {
     expect(
       unipile ? providerSupportsCapability(unipile, 'send_email') : false,
     ).toBe(true);
+
+    const twitter = getIntegrationProviderDefinition('twitter');
+    expect(twitter?.oauth?.scopes).toEqual(
+      expect.arrayContaining(['tweet.write', 'media.write']),
+    );
   });
 
   it('routes providers by capability with optional preference', () => {

@@ -1,5 +1,7 @@
 import { competitors } from '@data/competitors.data';
 import Card from '@ui/card/Card';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import MarketingEntrance from '@web-components/MarketingEntrance';
 import PageLayout from '@web-components/PageLayout';
 import Link from 'next/link';
@@ -15,13 +17,15 @@ export default function VsHubContent() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 gsap-grid">
             {competitors.map((competitor) => (
               <Card key={competitor.slug} className="flex flex-col gsap-card">
-                <h3 className="text-lg font-semibold">{competitor.name}</h3>
-                <p className="text-sm gen-text-muted mt-1">
+                <Heading as="h3" size="lg">
+                  {competitor.name}
+                </Heading>
+                <Text as="p" className="mt-1" color="muted" size="sm">
                   {competitor.tagline}
-                </p>
-                <p className="text-sm gen-text-muted mt-3">
+                </Text>
+                <Text as="p" className="mt-3" color="muted" size="sm">
                   {competitor.pricing}
-                </p>
+                </Text>
                 <div className="mt-auto pt-4">
                   <Link
                     href={`/vs/${competitor.slug}`}

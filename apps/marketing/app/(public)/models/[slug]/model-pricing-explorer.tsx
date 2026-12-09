@@ -26,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from '@ui/primitives/table';
+import { Heading } from '@ui/typography/heading';
 import { useMemo, useState } from 'react';
 
 const TRAILING_ZERO_PATTERN = /0$/;
@@ -267,12 +268,12 @@ export default function ModelPricingExplorer({
   return (
     <div className="space-y-8">
       {/* Controls row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-foreground/10 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex flex-wrap items-center gap-4">
           {variantOptions.length > 0 ? (
             <div className="inline-flex items-center gap-2.5">
               <Label
-                className="text-xs font-normal text-foreground/70"
+                className="text-xs font-normal text-muted-foreground"
                 htmlFor="model-pricing-tier"
               >
                 Tier
@@ -298,7 +299,7 @@ export default function ModelPricingExplorer({
               </Select>
             </div>
           ) : null}
-          <span className="text-xs text-foreground/60">
+          <span className="text-xs text-muted-foreground">
             {activeRows.length} active{' '}
             {activeRows.length === 1 ? 'offer' : 'offers'}
             {promoOffer ? ' · 1 active promotion' : ''}
@@ -307,7 +308,7 @@ export default function ModelPricingExplorer({
 
         <div className="inline-flex items-center gap-2.5">
           <Label
-            className="text-xs font-normal text-foreground/70"
+            className="text-xs font-normal text-muted-foreground"
             htmlFor="model-pricing-range"
           >
             Range
@@ -336,8 +337,8 @@ export default function ModelPricingExplorer({
 
       {/* 4 flat summary stat cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
-          <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
+        <div className="rounded-lg border border-border bg-gray-100 p-4">
+          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
             Best provider rate
           </div>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
@@ -345,15 +346,15 @@ export default function ModelPricingExplorer({
               ? `${formatUsd(lowestEffective)}/${primaryUnitShort}`
               : '-'}
           </div>
-          <div className="mt-1 text-xs text-foreground/60">
+          <div className="mt-1 text-xs text-muted-foreground">
             {cheapestRow
               ? `${providerLabel(cheapestRow.offer.provider)}${promoOffer?.id === cheapestRow.offer.id ? ' promo active' : ' · lowest verified'}`
               : 'Verified provider rate'}
           </div>
         </div>
 
-        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
-          <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
+        <div className="rounded-lg border border-border bg-gray-100 p-4">
+          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
             Provider spread
           </div>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
@@ -363,7 +364,7 @@ export default function ModelPricingExplorer({
                 : `${formatUsd(lowestEffective)}/${primaryUnitShort}`
               : '-'}
           </div>
-          <div className="mt-1 text-xs text-foreground/60">
+          <div className="mt-1 text-xs text-muted-foreground">
             {spreadSavingsPct > 0 && cheapestRow
               ? `Save ${spreadSavingsPct}% via ${providerLabel(cheapestRow.offer.provider)}`
               : new Set(activeRows.map((row) => row.offer.provider)).size > 1
@@ -372,14 +373,14 @@ export default function ModelPricingExplorer({
           </div>
         </div>
 
-        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
-          <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
+        <div className="rounded-lg border border-border bg-gray-100 p-4">
+          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
             Live providers
           </div>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-foreground">
             {new Set(activeRows.map((row) => row.offer.provider)).size}
           </div>
-          <div className="mt-1 text-xs text-foreground/60">
+          <div className="mt-1 text-xs text-muted-foreground">
             {[
               ...new Set(
                 activeRows.map((row) => providerLabel(row.offer.provider)),
@@ -388,8 +389,8 @@ export default function ModelPricingExplorer({
           </div>
         </div>
 
-        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
-          <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
+        <div className="rounded-lg border border-border bg-gray-100 p-4">
+          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
             Promo &amp; sync status
           </div>
           <div className="mt-1.5 text-2xl font-semibold text-foreground">
@@ -397,7 +398,7 @@ export default function ModelPricingExplorer({
               ? `-${Math.round(promoOffer.promoDiscountPct ?? 0)}%`
               : 'Verified'}
           </div>
-          <div className="mt-1 text-xs text-foreground/60">
+          <div className="mt-1 text-xs text-muted-foreground">
             {promoOffer?.promoEndsAt
               ? `Ends ${formatDateShort(promoOffer.promoEndsAt)}`
               : `${model.priceHistory.length} recorded ${model.priceHistory.length === 1 ? 'snapshot' : 'snapshots'}`}
@@ -408,16 +409,16 @@ export default function ModelPricingExplorer({
       {/* Price Variation Chart */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold text-foreground">
+          <Heading as="h2" size="md">
             Price variation
-          </h2>
-          <span className="text-xs text-foreground/60">
+          </Heading>
+          <span className="text-xs text-muted-foreground">
             USD per {primaryUnitShort} · Verified provider rates
           </span>
         </div>
 
-        <div className="rounded-lg border border-foreground/10 bg-foreground/5 p-4">
-          <div className="mb-4 flex flex-wrap gap-4 text-xs text-foreground/70">
+        <div className="rounded-lg border border-border bg-gray-100 p-4">
+          <div className="mb-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
             {chartData.providerKeys.map((provider, index) => (
               <span className="inline-flex items-center gap-2" key={provider}>
                 <span
@@ -443,7 +444,7 @@ export default function ModelPricingExplorer({
               <div className="relative h-[184px] w-14 shrink-0">
                 {yTicks.map((tick) => (
                   <span
-                    className="absolute right-0 -translate-y-1/2 text-2xs tabular-nums text-foreground/60"
+                    className="absolute right-0 -translate-y-1/2 text-2xs tabular-nums text-muted-foreground"
                     key={tick.step}
                     style={{ top: `${tick.pct}%` }}
                   >
@@ -456,7 +457,7 @@ export default function ModelPricingExplorer({
               <div className="relative h-[184px] flex-1">
                 {yTicks.map((tick) => (
                   <div
-                    className="pointer-events-none absolute inset-x-0 border-t border-foreground/10"
+                    className="pointer-events-none absolute inset-x-0 border-t border-border"
                     key={tick.step}
                     style={{ top: `${tick.pct}%` }}
                   />
@@ -514,7 +515,7 @@ export default function ModelPricingExplorer({
                 {hoveredBucket ? (
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 border-l border-foreground/20"
+                    className="pointer-events-none absolute inset-y-0 border-l border-border-strong"
                     style={{
                       left: `${xPct(chartData.dates.indexOf(hoveredBucket))}%`,
                     }}
@@ -567,7 +568,7 @@ export default function ModelPricingExplorer({
                 ) : null}
 
                 {hoveredBucket ? (
-                  <output className="pointer-events-none absolute right-2 top-2 block rounded-md border border-foreground/10 bg-background/90 px-3 py-2 text-xs shadow-sm">
+                  <output className="pointer-events-none absolute right-2 top-2 block rounded-md border border-border bg-background/90 px-3 py-2 text-xs shadow-sm">
                     <div className="font-semibold text-foreground">
                       {hoveredBucket.label}
                       {hoveredBucket.isPromo ? ' · Promo' : ''}
@@ -578,7 +579,7 @@ export default function ModelPricingExplorer({
                           className="mt-0.5 flex justify-between gap-4 tabular-nums"
                           key={provider}
                         >
-                          <span className="text-foreground/60">
+                          <span className="text-muted-foreground">
                             {providerLabel(provider)}
                           </span>
                           <span className="font-medium text-foreground">
@@ -598,7 +599,7 @@ export default function ModelPricingExplorer({
                 <div className="relative h-full w-full">
                   {chartData.dates.map((bucket, index) => (
                     <span
-                      className="absolute -translate-x-1/2 whitespace-nowrap text-2xs tabular-nums text-foreground/60"
+                      className="absolute -translate-x-1/2 whitespace-nowrap text-2xs tabular-nums text-muted-foreground"
                       key={bucket.date}
                       style={{ left: `${xPct(index)}%` }}
                     >
@@ -615,10 +616,10 @@ export default function ModelPricingExplorer({
       {/* Providers serving this model */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold text-foreground">
+          <Heading as="h2" size="md">
             Providers serving this model
-          </h2>
-          <span className="text-xs text-foreground/60">
+          </Heading>
+          <span className="text-xs text-muted-foreground">
             Cheapest compatible verified offer wins · Automatic failover
           </span>
         </div>
@@ -635,7 +636,7 @@ export default function ModelPricingExplorer({
           />
         ) : null}
 
-        <div className="overflow-hidden rounded-lg border border-foreground/10">
+        <div className="overflow-hidden rounded-lg border border-border">
           <Table size="md">
             <TableHeader>
               <TableRow>
@@ -730,15 +731,15 @@ export function ModelPriceHistorySection({ model }: ModelPricingExplorerProps) {
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold text-foreground">
+        <Heading as="h2" size="md">
           Detected price &amp; promotion history
-        </h2>
-        <span className="text-xs text-foreground/60">
+        </Heading>
+        <span className="text-xs text-muted-foreground">
           Recorded from scheduled provider contract syncs
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-foreground/10">
+      <div className="overflow-hidden rounded-lg border border-border">
         <Table size="md">
           <TableHeader>
             <TableRow>
@@ -807,24 +808,24 @@ function ProviderInspectorCard({
   unitShort: string;
 }) {
   return (
-    <div className="grid gap-4 rounded-lg border border-foreground/10 bg-foreground/5 p-4 sm:grid-cols-3">
+    <div className="grid gap-4 rounded-lg border border-border bg-gray-100 p-4 sm:grid-cols-3">
       <div>
-        <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
+        <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
           Selected provider
         </div>
         <div className="mt-1 text-sm font-medium text-foreground">
           {providerLabel(offer.provider)}
         </div>
-        <div className="mt-0.5 font-mono text-xs text-foreground/60">
+        <div className="mt-0.5 font-mono text-xs text-muted-foreground">
           {offer.endpoint}
         </div>
       </div>
 
       <div>
-        <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
+        <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
           Verified tiers
         </div>
-        <div className="mt-1 text-xs text-foreground/80">
+        <div className="mt-1 text-xs text-foreground">
           {offer.rates.length > 0
             ? offer.rates
                 .slice(0, 4)
@@ -838,10 +839,10 @@ function ProviderInspectorCard({
       </div>
 
       <div>
-        <div className="text-2xs font-medium uppercase tracking-label text-foreground/60">
+        <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
           Verification &amp; source
         </div>
-        <div className="mt-1 text-xs text-foreground/80">
+        <div className="mt-1 text-xs text-foreground">
           {offer.verifiedAt
             ? `Verified ${formatDateShort(offer.verifiedAt)}`
             : '-'}

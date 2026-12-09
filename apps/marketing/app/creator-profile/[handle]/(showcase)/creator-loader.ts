@@ -7,6 +7,7 @@ import {
 import type {
   IImage,
   IPaginatedResponse,
+  IPublicBrandAnalytics,
   IPublicBrandReach,
   IVideo,
 } from '@genfeedai/contracts/interfaces';
@@ -39,6 +40,8 @@ const CREATOR_GALLERY_MAX_PAGES = 5;
 export interface CreatorProfileData {
   brand: Brand;
   counts: CreatorTabCounts;
+  /** True when the creator's public Analytics page can be shown. */
+  hasAnalytics: boolean;
   /** Lifetime totals; null when the API has none or could not answer. */
   reach: IPublicBrandReach | null;
 }
@@ -96,6 +99,17 @@ export const getPublicReach = cache(
   async (brandId: string): Promise<IPublicBrandReach | null> => {
     try {
       return await PublicService.getInstance().findPublicReach(brandId);
+    } catch {
+      return null;
+    }
+  },
+);
+
+/** The creator's reach by platform, or null when the brand has Public analytics off. */
+export const getPublicAnalytics = cache(
+  async (brandId: string): Promise<IPublicBrandAnalytics | null> => {
+    try {
+      return await PublicService.getInstance().findPublicAnalytics(brandId);
     } catch {
       return null;
     }
@@ -339,12 +353,13 @@ export const getCreatorProfileData = cache(
       return null;
     }
 
-    const [counts, reach] = await Promise.all([
+    const [counts, reach, analytics] = await Promise.all([
       getCreatorCounts(brand.id),
       getPublicReach(brand.id),
+      getPublicAnalytics(brand.id),
     ]);
 
-    return { brand, counts, reach };
+    return { brand, counts, hasAnalytics: analytics !== null, reach };
   },
 );
 

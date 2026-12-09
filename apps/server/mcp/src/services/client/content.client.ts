@@ -5,6 +5,10 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
+  IArticleDeliveryRequest,
+  IReleaseGroup,
+} from '@genfeedai/contracts/interfaces';
+import type {
   ArticleDraftInput,
   ArticlePreviewLink,
   ArticleUpdateInput,
@@ -260,6 +264,23 @@ export class ContentClient {
         return reviewedArticleResponse(response.data.data);
       },
       this.base.failWithDetail('Failed to publish article'),
+    );
+  }
+
+  deliverArticle(
+    articleId: string,
+    payload: IArticleDeliveryRequest,
+  ): Promise<IReleaseGroup> {
+    return this.base.request(
+      'delivering article to connected account',
+      async (http) => {
+        const response = await http.post(
+          `/articles/${encodeURIComponent(articleId)}/deliveries`,
+          payload,
+        );
+        return this.base.unwrapObject<IReleaseGroup>(response);
+      },
+      this.base.failWithDetail('Failed to deliver article'),
     );
   }
 

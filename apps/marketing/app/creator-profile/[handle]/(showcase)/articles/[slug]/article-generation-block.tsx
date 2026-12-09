@@ -6,6 +6,7 @@ import { buildUntrustedAgentPromptHref } from '@genfeedai/utils/url/desktop-loop
 import type { ArticleGenerationBlockProps } from '@props/content/public-article.props';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
+import { Text } from '@ui/typography/text';
 import { copyText } from '@web-components/creator/copy-text';
 import { Check, Copy, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -42,39 +43,41 @@ export default function ArticleGenerationBlock({
   };
 
   return (
-    <figure className="not-prose my-10 border border-foreground/10 bg-foreground/5">
+    <figure className="not-prose my-10 border border-border bg-card">
       <div className="space-y-3 p-4 md:p-5">
-        <p className="text-sm font-semibold text-foreground">
+        <Text as="p" size="sm" weight="semibold">
           <span>{generation.label}</span>
           {generation.modelKey && generation.modelLabel ? (
             <>
               {' · '}
               <Link
-                className="font-medium text-foreground/70 hover:text-primary"
+                className="font-medium text-muted-foreground hover:text-primary"
                 href={modelCatalogHref(generation.modelKey)}
               >
                 {generation.modelLabel}
               </Link>
             </>
           ) : null}
-        </p>
+        </Text>
         {generation.description ? (
-          <p className="text-sm text-foreground/70">
+          <Text as="p" color="muted" size="sm">
             <span className="font-medium text-foreground">What it does: </span>
             {generation.description}
-          </p>
+          </Text>
         ) : null}
         {generation.prompt ? (
           <div className="space-y-2">
-            <p
+            <Text
+              as="p"
               className={
                 isPromptOpen
-                  ? 'whitespace-pre-line font-mono text-xs leading-5 text-foreground/80'
-                  : 'line-clamp-3 whitespace-pre-line font-mono text-xs leading-5 text-foreground/80'
+                  ? 'whitespace-pre-line font-mono leading-5'
+                  : 'line-clamp-3 whitespace-pre-line font-mono leading-5'
               }
+              size="xs"
             >
               {generation.prompt}
-            </p>
+            </Text>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant={ButtonVariant.GHOST}

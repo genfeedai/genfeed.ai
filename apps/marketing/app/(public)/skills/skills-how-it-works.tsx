@@ -1,4 +1,6 @@
 import { HOW_IT_WORKS } from '@public/skills/_data';
+import { Heading } from '@ui/typography/heading';
+import { Text } from '@ui/typography/text';
 import {
   NeuralGrid,
   NeuralGridItem,
@@ -9,14 +11,16 @@ export default function SkillsHowItWorks(): React.ReactElement {
   return (
     <WebSection maxWidth="lg" bg="bordered" className="gsap-section">
       <div className="text-center mb-16">
-        <div className="text-foreground/50 text-xs font-semibold uppercase tracking-label mb-6">
+        <Text as="div" className="mb-6" variant="eyebrow">
           How it works
-        </div>
-        <h2 className="text-5xl font-semibold mb-6">Install, learn, create</h2>
-        <p className="text-foreground/70 max-w-xl mx-auto">
+        </Text>
+        <Heading as="h2" className="mb-6" size="section">
+          Install, learn, create
+        </Heading>
+        <Text as="p" className="mx-auto max-w-xl" variant="lede">
           Skills are knowledge packages your agent absorbs, not plugins you
           configure.
-        </p>
+        </Text>
       </div>
 
       <NeuralGrid columns={4} className="gsap-grid">

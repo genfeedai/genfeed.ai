@@ -386,11 +386,23 @@ export class WorkflowClient {
         );
         // A run over a list also reports each item, so a client can tell how
         // many are done while it runs.
-        if (typeof inputValues.itemInputKey !== 'string') return run;
-        const batch = await http.get(
-          `/workflow-executions/${encodeURIComponent(runId)}/batch-results`,
-        );
-        return { ...run, batch: batch.data?.data };
+        if (typeof inputValues.itemInputKey === 'string') {
+          const batch = await http.get(
+            `/workflow-executions/${encodeURIComponent(runId)}/batch-results`,
+          );
+          return { ...run, batch: batch.data?.data };
+        }
+        // A run of a workflow with variation branches reports each branch with
+        // its Library asset id; a workflow without them answers 404.
+        if (!run.workflowId) return run;
+        const variations = await http
+          .get(
+            `/workflows/${encodeURIComponent(run.workflowId)}/executions/${encodeURIComponent(runId)}/variations`,
+          )
+          .catch(() => undefined);
+        return variations?.data?.data
+          ? { ...run, variations: variations.data.data }
+          : run;
       },
       this.base.failWithDetail('Failed to get workflow run'),
     );
@@ -450,13 +462,18 @@ export class WorkflowClient {
     );
   }
 
-  listWorkflowTemplates(): Promise<WorkflowTemplate[]> {
-    this.base.logger.debug('Listing workflow templates');
+  /** The catalog, or the workflows that match a deliverable such as "youtube thumbnail". */
+  listWorkflowTemplates(query?: string): Promise<WorkflowTemplate[]> {
+    this.base.logger.debug('Listing workflow templates', { query });
 
     return this.base.request(
       'listing workflow templates',
       async (http) => {
-        const response = await http.get('/workflows/template-summaries');
+        const response = query
+          ? await http.get('/workflows/template-summaries', {
+              params: { query },
+            })
+          : await http.get('/workflows/template-summaries');
 
         return asArray(response.data?.data).map(mapWorkflowTemplate);
       },

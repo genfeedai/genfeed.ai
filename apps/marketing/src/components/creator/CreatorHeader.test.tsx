@@ -67,11 +67,11 @@ describe('CreatorHeader', () => {
 
   it('shows the creator reach under the bio, and nothing without data', () => {
     const { rerender } = renderHeader({
-      reach: { engagements: 48210, impressions: 1204880, views: 386420 },
+      reach: { engagements: 48210, followers: 12400, views: 386420 },
     });
 
     expect(screen.getByTestId('creator-reach')).toHaveTextContent(
-      /386K\s*views.*1\.2M\s*impressions.*48K\s*engagements/,
+      /12K\s*followers.*386K\s*views.*48K\s*engagements/,
     );
 
     rerender(
@@ -84,5 +84,37 @@ describe('CreatorHeader', () => {
     );
 
     expect(screen.queryByTestId('creator-reach')).toBeNull();
+  });
+
+  it('puts Analytics next to Support, in the same pill size, when the creator shows their numbers', () => {
+    renderHeader({
+      hasAnalytics: true,
+      reach: { engagements: 1, followers: 1, views: 1 },
+    });
+
+    const analytics = screen.getByRole('link', { name: 'Analytics' });
+    expect(analytics.getAttribute('href')).toBe('/@shayla/analytics');
+    expect(Array.from(analytics.classList)).toEqual(
+      expect.arrayContaining(['h-14', 'w-full', 'rounded-full']),
+    );
+    expect(screen.getByRole('button', { name: 'Support' }).parentElement).toBe(
+      analytics.parentElement,
+    );
+  });
+
+  it('has no Analytics button for a creator who turned Public analytics off', () => {
+    renderHeader({ hasAnalytics: false, reach: null });
+
+    expect(screen.queryByRole('link', { name: 'Analytics' })).toBeNull();
+  });
+
+  it('has no Analytics button while the analytics page cannot be served, even with reach to show', () => {
+    renderHeader({
+      hasAnalytics: false,
+      reach: { engagements: 1, followers: 1, views: 1 },
+    });
+
+    expect(screen.getByTestId('creator-reach')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Analytics' })).toBeNull();
   });
 });

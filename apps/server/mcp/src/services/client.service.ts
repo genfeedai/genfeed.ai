@@ -4,6 +4,7 @@ import { storyboardRunCapabilitiesSchema } from '@genfeedai/contracts/api-types/
 import type {
   AgentToolResult,
   AgentUntrustedContentGateResult,
+  IArticleDeliveryRequest,
   IPublishingProviderReadiness,
   IReleaseGroup,
   OrganizationOption,
@@ -372,6 +373,13 @@ export class ClientService {
     return this.content.publishArticle(articleId, brandId);
   }
 
+  deliverArticle(
+    articleId: string,
+    payload: IArticleDeliveryRequest,
+  ): Promise<IReleaseGroup> {
+    return this.content.deliverArticle(articleId, payload);
+  }
+
   deletePost(params: {
     brandId?: string;
     deleteMedia?: boolean;
@@ -670,8 +678,8 @@ export class ClientService {
     return this.workflows.getWorkflowRun(runId);
   }
 
-  listWorkflowTemplates(): Promise<WorkflowTemplate[]> {
-    return this.workflows.listWorkflowTemplates();
+  listWorkflowTemplates(query?: string): Promise<WorkflowTemplate[]> {
+    return this.workflows.listWorkflowTemplates(query);
   }
 
   listSystemWorkflowCatalog(

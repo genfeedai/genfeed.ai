@@ -1200,7 +1200,8 @@
         "nodes": "{count, plural, one {# Schritt} other {# Schritte}}",
         "scheduled": "Geplant"
       }
-    }
+    },
+    "libraryBadge": "{count, plural, one {# neues Ergebnis in der Bibliothek} other {# neue Ergebnisse in der Bibliothek}}"
   },
   "apps": {
     "title": "Apps",
@@ -1566,7 +1567,14 @@
       "publish": "Brand-OS-Export veröffentlicht",
       "revoke": "Brand-OS-Export widerrufen"
     },
-    "view": "Anzeigen"
+    "view": "Anzeigen",
+    "generationReady": {
+      "imageTitle": "{count, plural, one {Bild fertig} other {# Bilder fertig}}",
+      "videoTitle": "{count, plural, one {Video fertig} other {# Videos fertig}}",
+      "startedOverMcp": "Über MCP gestartet",
+      "open": "Öffnen",
+      "dismiss": "Schließen"
+    }
   },
   "leaderboard": {
     "posts": "Beiträge"
@@ -3589,6 +3597,7 @@
   },
   "notificationInbox": {
     "descriptions": {
+      "generation": "Bereit in Ihrer Bibliothek.",
       "completed": "Der Lauf ist beendet und die Ergebnisse sind bereit zur Prüfung.",
       "failed": "Der Lauf konnte nicht beendet werden. Die Ursache finden Sie in den Details.",
       "socialReply": "Neue Antworten auf Ihre Beiträge sind in den Nachrichten zur Prüfung bereit.",
@@ -3661,9 +3670,9 @@
   },
   "longFormDelivery": {
     "title": "Zustellung",
-    "articleIntro": "Veröffentlichen Sie diesen Artikel in einem verbundenen Blog. Genfeed erfasst hier den Live-Link.",
+    "articleIntro": "Veröffentlichen oder planen Sie diesen Artikel für einen verbundenen Blog oder ein X-Konto. Genfeed erfasst hier den Live-Link.",
     "newsletterIntro": "Versenden Sie diese Ausgabe über eine verbundene Beehiiv-Publikation. Genfeed erfasst hier den Live-Link.",
-    "noArticleAccounts": "Mit dieser Marke ist kein Ghost-, WordPress-, Medium- oder Dev.to-Konto verbunden. Verbinden Sie eines oder kopieren Sie den Artikel und veröffentlichen Sie ihn selbst.",
+    "noArticleAccounts": "Mit dieser Marke ist kein Ghost-, WordPress-, Medium-, Dev.to- oder X-Konto verbunden. Verbinden Sie eines oder kopieren Sie den Artikel und veröffentlichen Sie ihn selbst.",
     "noNewsletterAccounts": "Mit dieser Marke ist keine Beehiiv-Publikation verbunden. Verbinden Sie eine oder kopieren Sie die Ausgabe und senden Sie sie selbst.",
     "connectAccounts": "Konto verbinden",
     "copyHtml": "HTML kopieren",
@@ -3676,6 +3685,12 @@
     "publishConfirmMessage": "Dadurch wird der gespeicherte Artikel auf {account} veröffentlicht und in Ihrem Arbeitsbereich als veröffentlicht markiert.",
     "publishQueued": "Veröffentlichung auf {account} läuft. Der Live-Link erscheint hier, sobald er bereit ist.",
     "publishFailed": "Die Veröffentlichung auf {account} war nicht möglich.",
+    "schedule": "Planen",
+    "scheduleAtOptional": "Veröffentlichungszeit planen (optional)",
+    "scheduleTo": "Für {account} planen",
+    "scheduleConfirmTitle": "Für {account} planen",
+    "scheduleConfirmMessage": "Dadurch wird der gespeicherte Artikel zur gewählten Zeit für {account} geplant.",
+    "scheduleQueued": "Für {account} geplant. Der Live-Link erscheint hier nach der Veröffentlichung.",
     "account": "Beehiiv-Publikation",
     "mode": "Zustellung",
     "modeSend": "Jetzt senden",

@@ -1,6 +1,7 @@
 import { type BestList, getBestListEntries } from '@data/best-lists.data';
 import { getBestListRelatedLinks } from '@data/related-links.data';
 import Card from '@ui/card/Card';
+import { Text } from '@ui/typography/text';
 import ButtonRequestAccess from '@web-components/buttons/request-access/button-request-access/ButtonRequestAccess';
 import RelatedLinks from '@web-components/content/RelatedLinks';
 import PageLayout from '@web-components/PageLayout';
@@ -12,12 +13,14 @@ export default function BestListContent({ list }: { list: BestList }) {
   return (
     <PageLayout title={list.heading} description={list.description}>
       <section className="max-w-4xl mx-auto py-20">
-        <p className="text-xl text-muted-foreground">{list.intro}</p>
-        <p className="text-sm gen-text-muted mt-4">
+        <Text as="p" color="muted" size="xl">
+          {list.intro}
+        </Text>
+        <Text as="p" className="mt-4" color="muted" size="sm">
           Published by Genfeed, so Genfeed is listed first. Each other entry
           links to our side-by-side comparison. Check each vendor's site for
           current pricing and features.
-        </p>
+        </Text>
       </section>
 
       <section className="max-w-4xl mx-auto pb-12">
@@ -36,10 +39,12 @@ export default function BestListContent({ list }: { list: BestList }) {
         <ol className="space-y-6">
           <li>
             <Card label="1. Genfeed">
-              <p className="text-sm">{list.genfeedSummary}</p>
-              <p className="text-sm mt-3">
+              <Text as="p" size="sm">
+                {list.genfeedSummary}
+              </Text>
+              <Text as="p" className="mt-3" size="sm">
                 <strong>Pick it when:</strong> {list.genfeedBestFor}
-              </p>
+              </Text>
               <div className="mt-4">
                 <ButtonRequestAccess />
               </div>
@@ -48,11 +53,13 @@ export default function BestListContent({ list }: { list: BestList }) {
           {entries.map(({ competitor, position }) => (
             <li key={competitor.slug}>
               <Card label={`${position}. ${competitor.name}`}>
-                <p className="text-sm">{competitor.tagline}.</p>
-                <p className="text-sm mt-3">
+                <Text as="p" size="sm">
+                  {competitor.tagline}.
+                </Text>
+                <Text as="p" className="mt-3" size="sm">
                   <strong>Pick it when:</strong>{' '}
                   {competitor.whenToUseCompetitor}.
-                </p>
+                </Text>
                 <Link
                   href={`/vs/${competitor.slug}`}
                   className="text-sm font-semibold text-primary hover:underline mt-3 inline-block"
@@ -64,7 +71,9 @@ export default function BestListContent({ list }: { list: BestList }) {
           ))}
         </ol>
         {list.notCompared ? (
-          <p className="text-sm gen-text-muted mt-6">{list.notCompared}</p>
+          <Text as="p" className="mt-6" color="muted" size="sm">
+            {list.notCompared}
+          </Text>
         ) : null}
       </section>
 
