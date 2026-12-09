@@ -1,3 +1,4 @@
+import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import type {
   FalRequestEnqueued,
   FalRequestRef,
@@ -11,6 +12,9 @@ import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
+
+/** Our wait for a fal request ran out; the request itself may still be running. */
+class FalWaitTimeoutError extends Error {}
 
 export interface FalImageResult {
   url: string;
@@ -188,17 +192,32 @@ export class FalService {
       } else {
         this.ensureConfigured();
         onProviderSubmissionStarted?.();
-        const enqueued = this.trackEnqueue(modelId, onRequestEnqueued);
-        const result = await this.withSubscribeTimeout(
-          modelId,
-          fal.subscribe(modelId, {
-            input,
-            logs: false,
-            ...(enqueued.onEnqueue ? { onEnqueue: enqueued.onEnqueue } : {}),
-          }),
-        );
-        await enqueued.settled();
-        data = result.data as FalResponseData;
+        let enqueuedRef: FalRequestRef | undefined;
+        const enqueued = this.trackEnqueue(modelId, (ref) => {
+          enqueuedRef = ref;
+          return onRequestEnqueued?.(ref);
+        });
+        try {
+          const result = await this.withSubscribeTimeout(
+            modelId,
+            fal.subscribe(modelId, {
+              input,
+              logs: false,
+              ...(enqueued.onEnqueue ? { onEnqueue: enqueued.onEnqueue } : {}),
+            }),
+          );
+          await enqueued.settled();
+          data = result.data as FalResponseData;
+        } catch (error: unknown) {
+          if (!enqueuedRef || !(error instanceof FalWaitTimeoutError)) {
+            throw error;
+          }
+          data = await this.settleTimedOutRequest(
+            enqueuedRef,
+            this.configService.get('FAL_API_KEY') as string,
+            error,
+          );
+        }
       }
 
       const video = data.video ?? data.videos?.[0] ?? (data.url ? data : null);
@@ -362,7 +381,11 @@ export class FalService {
       );
     } catch (error: unknown) {
       if (error instanceof PollTimeoutException) {
-        throw new Error('fal.ai request timed out');
+        return this.settleTimedOutRequest(
+          { endpoint: modelId, requestId },
+          apiKey,
+          new Error('fal.ai request timed out'),
+        );
       }
       throw error;
     }
@@ -378,6 +401,68 @@ export class FalService {
     return resultRes.data;
   }
 
+  /**
+   * Our wait for a request ran out, which says nothing about the request.
+   * Ask fal what became of it so the caller is not left guessing:
+   * - finished: use the output, or fail it for good when fal reports an error;
+   * - still queued: cancel it, and fail it for good when fal removed it;
+   * - still running: ask it to stop, but fal may still finish and bill it, so
+   *   the original timeout stands and the caller keeps the funding held.
+   * Any lookup that fails also leaves the original timeout in place.
+   */
+  private async settleTimedOutRequest(
+    ref: FalRequestRef,
+    apiKey: string,
+    timeoutError: Error,
+  ): Promise<FalResponseData> {
+    const base = `https://queue.fal.run/${ref.endpoint}/requests/${ref.requestId}`;
+    const headers = { Authorization: `Key ${apiKey}` };
+    try {
+      const status = (
+        await firstValueFrom(
+          this.httpService.get(`${base}/status`, { headers }),
+        )
+      ).data as { status?: string; error?: string; error_type?: string };
+      if (status?.status === 'COMPLETED') {
+        if (status.error) {
+          throw new FalRequestFailedError(
+            ref.endpoint,
+            ref.requestId,
+            `failed: ${status.error}`,
+          );
+        }
+        return (await firstValueFrom(this.httpService.get(base, { headers })))
+          .data as FalResponseData;
+      }
+      const cancel = await firstValueFrom(
+        this.httpService.put(`${base}/cancel`, undefined, {
+          headers,
+          validateStatus: () => true,
+        }),
+      );
+      // 200: removed from the queue and never runs. 202: it is running and may
+      // still complete. 400: it finished while we asked.
+      if (cancel.status === 200 && status?.status === 'IN_QUEUE') {
+        throw new FalRequestFailedError(
+          ref.endpoint,
+          ref.requestId,
+          'was removed from the queue before it ran',
+        );
+      }
+    } catch (error: unknown) {
+      if (error instanceof FalRequestFailedError) throw error;
+      this.loggerService.warn(
+        `${this.logContext} could not settle a timed out request`,
+        {
+          endpoint: ref.endpoint,
+          error: (error as Error)?.message,
+          requestId: ref.requestId,
+        },
+      );
+    }
+    throw timeoutError;
+  }
+
   private async withSubscribeTimeout<T>(
     modelId: string,
     operation: Promise<T>,
@@ -389,7 +474,7 @@ export class FalService {
         new Promise<never>((_resolve, reject) => {
           timeoutId = setTimeout(() => {
             reject(
-              new Error(
+              new FalWaitTimeoutError(
                 `fal.ai subscribe timed out after ${FalService.SUBSCRIBE_TIMEOUT_MS}ms for model ${modelId}`,
               ),
             );

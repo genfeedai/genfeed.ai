@@ -1,6 +1,7 @@
 import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
 import {
   ReplicatePredictionFailedError,
@@ -1297,6 +1298,63 @@ describe('VideoGenerationExecutionService', () => {
         async (params) => {
           params.onProviderSubmissionStarted();
           throw new ReplicatePredictionFailedError('pred-1', 'failed');
+        },
+      );
+
+      const thrown: unknown = await state.service
+        .execute(
+          buildContext({
+            pendingIngredientIds: ['ingredient-1'],
+            request: {
+              creditsConfig: {
+                modelQuote: quote.snapshot,
+                amount: quote.snapshot.credits,
+                settlement: 'completion',
+                reservationId: 'hold-1',
+              },
+            } as never,
+          }),
+        )
+        .catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(HttpException);
+      expect((thrown as HttpException).getResponse()).toEqual(
+        expect.objectContaining({ title: 'Provider failed the render' }),
+      );
+      expect(state.videosService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'ingredient-1', status: 'PROCESSING' }),
+        expect.objectContaining({
+          status: 'FAILED',
+          isGenerationFailureConfirmed: true,
+        }),
+      );
+      expect(
+        state.generationBilling.releaseOutput,
+      ).toHaveBeenCalledExactlyOnceWith('ingredient-1', 'org-1');
+    });
+
+    it('fails the output and releases its credits when fal reports the request failed or removes it from the queue', async () => {
+      const state = createHarness();
+      const quote = quoteModelBillablePricing(
+        billableProfile(),
+        {
+          modelKey: 'test/model',
+          provider: 'replicate',
+          outputs: 1,
+          requests: 1,
+        },
+        1,
+        '2026-09-30T00:00:00.000Z',
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          params.onProviderSubmissionStarted();
+          throw new FalRequestFailedError(
+            'fal-ai/happy-wan',
+            'req-1',
+            'failed: out of memory',
+          );
         },
       );
 

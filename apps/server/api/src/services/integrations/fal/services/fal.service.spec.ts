@@ -4,6 +4,7 @@ import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
+import { FalRequestFailedError } from '../errors/fal-request-failed.error';
 
 const falConfig = vi.fn();
 const falSubscribe = vi.fn();
@@ -30,7 +31,8 @@ function createHarness(apiKey: string | null = 'env-key') {
   } as unknown as LoggerService;
   const get = vi.fn();
   const post = vi.fn();
-  const httpService = { get, post } as unknown as HttpService;
+  const put = vi.fn();
+  const httpService = { get, post, put } as unknown as HttpService;
   const poll = vi.fn().mockResolvedValue({
     attempts: 1,
     elapsedMs: 1,
@@ -43,6 +45,7 @@ function createHarness(apiKey: string | null = 'env-key') {
     loggerService,
     poll,
     post,
+    put,
     service: new FalService(
       configService,
       loggerService,
@@ -529,5 +532,102 @@ describe('FalService request tracking and cancel', () => {
     await expect(
       unconfigured.cancelRequest({ endpoint: 'fal-ai/flux', requestId: 'r' }),
     ).resolves.toBe(false);
+  });
+});
+
+describe('FalService generateVideo when the wait for fal runs out', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /** A subscribe that enqueues a request, then never answers. */
+  async function runStuckVideo(
+    harness: ReturnType<typeof createHarness>,
+  ): Promise<unknown> {
+    vi.useFakeTimers();
+    try {
+      falSubscribe.mockImplementation(
+        (_model: string, options: { onEnqueue?: (id: string) => void }) => {
+          options.onEnqueue?.('req-1');
+          return new Promise(() => {});
+        },
+      );
+      const settled = harness.service
+        .generateVideo('fal-ai/happy-wan', {})
+        .then(
+          (value) => value,
+          (error: unknown) => error,
+        );
+      await vi.advanceTimersByTimeAsync(240_000);
+      return await settled;
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it('fails the request for good when fal reports it failed', async () => {
+    const harness = createHarness();
+    harness.get.mockReturnValue(
+      of({ data: { error: 'out of memory', status: 'COMPLETED' } }),
+    );
+
+    const thrown = await runStuckVideo(harness);
+
+    expect(thrown).toBeInstanceOf(FalRequestFailedError);
+    expect((thrown as Error).message).toContain('out of memory');
+    expect(harness.put).not.toHaveBeenCalled();
+  });
+
+  it('uses the output of a request that finished while we gave up', async () => {
+    const harness = createHarness();
+    harness.get
+      .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+      .mockReturnValueOnce(
+        of({ data: { video: { url: 'https://fal.media/late.mp4' } } }),
+      );
+
+    await expect(runStuckVideo(harness)).resolves.toMatchObject({
+      url: 'https://fal.media/late.mp4',
+    });
+  });
+
+  it('fails the request for good when fal removes it from the queue', async () => {
+    const harness = createHarness();
+    harness.get.mockReturnValue(of({ data: { status: 'IN_QUEUE' } }));
+    harness.put.mockReturnValue(of({ data: { status: 'OK' }, status: 200 }));
+
+    const thrown = await runStuckVideo(harness);
+
+    expect(thrown).toBeInstanceOf(FalRequestFailedError);
+    expect(harness.put).toHaveBeenCalledWith(
+      'https://queue.fal.run/fal-ai/happy-wan/requests/req-1/cancel',
+      undefined,
+      expect.objectContaining({ headers: { Authorization: 'Key env-key' } }),
+    );
+  });
+
+  it('keeps the timeout while fal may still finish the request', async () => {
+    const harness = createHarness();
+    harness.get.mockReturnValue(of({ data: { status: 'IN_PROGRESS' } }));
+    harness.put.mockReturnValue(
+      of({ data: { status: 'CANCELLATION_REQUESTED' }, status: 202 }),
+    );
+
+    const thrown = await runStuckVideo(harness);
+
+    expect(thrown).not.toBeInstanceOf(FalRequestFailedError);
+    expect((thrown as Error).message).toMatch(/timed out after 240000ms/);
+  });
+
+  it('keeps the timeout when fal cannot be asked', async () => {
+    const harness = createHarness();
+    harness.get.mockImplementation(() => {
+      throw new Error('network down');
+    });
+
+    const thrown = await runStuckVideo(harness);
+
+    expect(thrown).not.toBeInstanceOf(FalRequestFailedError);
+    expect((thrown as Error).message).toMatch(/timed out after 240000ms/);
   });
 });

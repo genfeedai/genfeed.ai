@@ -14,7 +14,10 @@ import type {
   VideoGenerationProviderResult,
   VideoGenerationSaveDocumentsResult,
 } from '@api/collections/videos/services/video-generation.types';
-import { toVideoDispatchException } from '@api/collections/videos/services/video-generation-dispatch-error.util';
+import {
+  isKnownVideoDispatchFailure,
+  toVideoDispatchException,
+} from '@api/collections/videos/services/video-generation-dispatch-error.util';
 import { emptyStyleToNull } from '@api/collections/videos/services/video-generation-model.util';
 import {
   resolveVideoOutputPlacement,
@@ -32,7 +35,6 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
 import { isCinemaStudioModel } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
-import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import {
   resolveMediaGenerationReceiptBrand,
   resolveMediaGenerationReceiptPrompts,
@@ -116,12 +118,12 @@ export class VideoGenerationExecutionService {
       const startedAttempts = attempts.filter((attempt) => attempt.started);
       if (startedAttempts.length === 0) return false;
       return startedAttempts.some(
-        (attempt) => !isReplicateSubmissionRejected(attempt.error),
+        (attempt) => !isKnownVideoDispatchFailure(attempt.error),
       );
     }
     return Boolean(
       this.submissionStarted.get(context)?.has(ingredientId) &&
-        !isReplicateSubmissionRejected(fallbackError),
+        !isKnownVideoDispatchFailure(fallbackError),
     );
   }
 
