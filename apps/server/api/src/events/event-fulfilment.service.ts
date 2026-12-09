@@ -113,6 +113,7 @@ export class EventFulfilmentService {
     return this.prisma.$transaction(async (tx) => {
       const now = new Date();
       // tenant-scope-ignore: event orders belong to no organization; the checkout is addressed by its own id and Stripe session id.
+      // sql-risk-audit: ignore bulk-write-tenant-review -- Atomic claim of one checkout row by its own id and `open` status; event orders have no organization.
       const claimed = await tx.eventOrderCheckout.updateMany({
         data: { paidAt: now, status: 'paid' },
         where: {
@@ -169,6 +170,7 @@ export class EventFulfilmentService {
   /** A photo that ran out of attempts, or timed out on its last one, is failed. */
   private async failExhaustedImages(orderId: string): Promise<void> {
     const cutoff = new Date(Date.now() - STALE_RUNNING_MS);
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Fails this order's own stale `running` images by order id; event orders have no organization.
     await this.prisma.eventOrderImage.updateMany({
       data: { error: 'Generation timed out', status: 'failed' },
       where: {
@@ -187,6 +189,7 @@ export class EventFulfilmentService {
    */
   private async claimImages(orderId: string): Promise<EventOrderImage[]> {
     const cutoff = new Date(Date.now() - STALE_RUNNING_MS);
+    // sql-risk-audit: ignore unbounded-read -- Bounded by one order's images: a few looks times three photos.
     const open = await this.prisma.eventOrderImage.findMany({
       orderBy: [{ lookKey: 'asc' }, { position: 'asc' }],
       where: {
@@ -200,6 +203,7 @@ export class EventFulfilmentService {
 
     const claimed: EventOrderImage[] = [];
     for (const image of open) {
+      // sql-risk-audit: ignore bulk-write-tenant-review -- Atomic claim of one image row by its own id and `pending` status; event orders have no organization.
       const result = await this.prisma.eventOrderImage.updateMany({
         data: {
           attempts: { increment: 1 },
@@ -332,6 +336,7 @@ export class EventFulfilmentService {
     const status = ready > 0 ? 'ready' : 'failed';
 
     // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Atomic status flip of one order by its own id from `generating`; event orders have no organization.
     const flipped = await this.prisma.eventOrder.updateMany({
       data: { readyAt: new Date(), status },
       where: {
