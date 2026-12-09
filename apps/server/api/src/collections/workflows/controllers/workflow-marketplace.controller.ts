@@ -76,6 +76,7 @@ export class WorkflowMarketplaceController {
    * What an agent reads before a run: each catalog workflow's inputs, outputs
    * and the price of one run, without the graph.
    */
+  @TenantReadPolicy('selected')
   @Get('template-summaries')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTemplateSummaries(
@@ -89,6 +90,7 @@ export class WorkflowMarketplaceController {
   }
 
   /** One catalog workflow by its key, without creating a copy. */
+  @TenantReadPolicy('selected')
   @Get('template-summaries/:templateKey')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTemplateSummary(
