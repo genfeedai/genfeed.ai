@@ -1,4 +1,8 @@
 import { McpToolInputError } from '@genfeedai/actions';
+import {
+  ARTICLE_DELIVERY_MODES,
+  type ArticleDeliveryMode,
+} from '@genfeedai/contracts/constants';
 import type { ClientService } from '@mcp/services/client.service';
 import type { ArticleResponse } from '@mcp/shared/interfaces/article.interface';
 import { formatListResult } from '@mcp/shared/utils/format-list-result.util';
@@ -206,6 +210,65 @@ export async function handleContentTool(
     }
     case 'publish_article': {
       const articleId = requireArticleString(args, 'articleId', 160);
+      const credentialId =
+        args.credentialId === undefined
+          ? undefined
+          : requireArticleString(args, 'credentialId', 160);
+      const rawMode =
+        args.mode === undefined
+          ? undefined
+          : requireArticleString(args, 'mode', 32);
+      if (
+        rawMode !== undefined &&
+        !(ARTICLE_DELIVERY_MODES as readonly string[]).includes(rawMode)
+      ) {
+        throw new McpToolInputError(
+          `mode must be one of: ${ARTICLE_DELIVERY_MODES.join(', ')}`,
+          'mode',
+        );
+      }
+      const mode = rawMode as ArticleDeliveryMode | undefined;
+      const scheduledDate =
+        args.scheduledDate === undefined
+          ? undefined
+          : requireArticleString(args, 'scheduledDate', 64);
+
+      if (credentialId) {
+        if (mode === 'schedule' && !scheduledDate) {
+          throw new McpToolInputError(
+            'scheduledDate is required when mode is schedule',
+            'scheduledDate',
+          );
+        }
+        const release = await client.deliverArticle(articleId, {
+          credentialId,
+          ...(mode ? { mode } : {}),
+          ...(scheduledDate ? { scheduledDate } : {}),
+        });
+        const actionLabel =
+          mode === 'schedule'
+            ? `scheduled for ${scheduledDate}`
+            : mode === 'draft'
+              ? 'saved as a provider draft'
+              : 'queued for delivery';
+        return {
+          structuredContent: { data: release },
+          content: [
+            {
+              type: 'text' as const,
+              text: `Article delivery ${actionLabel} (release ${release.id}, status ${release.status}).`,
+            },
+          ],
+        };
+      }
+
+      if (mode !== undefined || scheduledDate !== undefined) {
+        throw new McpToolInputError(
+          'mode and scheduledDate require credentialId to deliver or schedule an article to a connected account',
+          'credentialId',
+        );
+      }
+
       const article = await client.publishArticle(
         articleId,
         readOptionalBrandId(args),

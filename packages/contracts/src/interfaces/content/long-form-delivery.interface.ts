@@ -1,8 +1,15 @@
-import type { NewsletterDeliveryMode } from '../../constants/long-form-delivery.constant';
+import type {
+  ArticleDeliveryMode,
+  NewsletterDeliveryMode,
+} from '../../constants/long-form-delivery.constant';
 
-/** Publish an Article to a connected Ghost, WordPress, Medium or Dev.to account. */
+/** Publish, save as draft, or schedule an Article to a connected Ghost, WordPress, Medium, Dev.to or X account. */
 export interface IArticleDeliveryRequest {
   credentialId: string;
+  /** Defaults to `publish` when omitted. */
+  mode?: ArticleDeliveryMode;
+  /** ISO publish time; required when `mode` is `schedule`. */
+  scheduledDate?: string;
 }
 
 /** Deliver a Newsletter to a connected Beehiiv publication. */

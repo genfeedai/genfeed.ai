@@ -1,7 +1,12 @@
 import {
+  downloadTwitterImage,
   downloadTwitterMedia,
   type TwitterMediaSource,
 } from '@api/services/integrations/twitter/services/twitter-media-download.util';
+import {
+  type ArticleCreateDraftRequest,
+  validateXArticleDraftRequest,
+} from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
   type ChannelTargetSettings,
@@ -43,7 +48,61 @@ type ResolveTwitterCredential = (
   organizationId: string,
   brandId: string,
   credentialId?: string,
-) => Promise<{ accessToken?: string | null }>;
+) => Promise<{
+  accessToken?: string | null;
+  grantedScopes?: readonly string[] | null;
+  grantedScopesCapturedAt?: Date | string | null;
+}>;
+
+export interface CreateXArticleDraftResult {
+  id: string;
+  title: string;
+}
+
+export interface PublishXArticleResult {
+  postId: string;
+}
+
+interface XArticleDraftApiResponse {
+  data?: {
+    id?: string;
+    title?: string;
+  };
+}
+
+interface XArticlePublishApiResponse {
+  data?: {
+    post_id?: string;
+  };
+}
+
+const X_ARTICLE_ID_PATTERN = /^[0-9]{1,19}$/;
+
+/**
+ * Thrown before calling X's media upload endpoint when a connected OAuth 2.0
+ * account has captured scopes that do not include `media.write` (or `media`).
+ */
+export class TwitterArticleMediaScopeError extends Error {
+  constructor(
+    message = 'Reconnect this X account to grant media upload permission (media.write) for X Article cover and inline images.',
+  ) {
+    super(message);
+    this.name = 'TwitterArticleMediaScopeError';
+  }
+}
+
+function assertMediaUploadScope(credential: {
+  grantedScopes?: readonly string[] | null;
+  grantedScopesCapturedAt?: Date | string | null;
+}): void {
+  if (credential.grantedScopesCapturedAt == null) {
+    return;
+  }
+  const scopes = credential.grantedScopes ?? [];
+  if (!scopes.includes('media.write') && !scopes.includes('media')) {
+    throw new TwitterArticleMediaScopeError();
+  }
+}
 
 function requireAccessToken(value: string | null | undefined): string {
   if (!value) {
@@ -234,6 +293,134 @@ export class TwitterPublishingService {
         tweetId,
       });
       return { deleted: result.data.deleted === true, tweetId };
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Upload an image to X with `media_category: 'tweet_image'` for use as an X
+   * Article cover image or inline image entity.
+   */
+  @Traced()
+  async uploadArticleImage(
+    organizationId: string,
+    brandId: string,
+    imageUrl: string,
+    credentialId?: string,
+    mediaSource: TwitterMediaSource = 'external',
+  ): Promise<string> {
+    const url = `TwitterService ${CallerUtil.getCallerName()}`;
+
+    try {
+      const credential = await this.resolveCredential(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      assertMediaUploadScope(credential);
+      const accessToken = EncryptionUtil.decrypt(
+        requireAccessToken(credential.accessToken),
+      );
+      const userClient = new TwitterApi(accessToken);
+      const { buffer, mediaType } = await downloadTwitterImage(
+        imageUrl,
+        this.configuredMediaUrl,
+        mediaSource,
+      );
+      const mediaId = await userClient.v2.uploadMedia(buffer, {
+        media_category: 'tweet_image',
+        media_type: mediaType,
+      });
+      this.loggerService.log(`${url} success`, { mediaId, mediaType });
+      return mediaId;
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a native X Article draft (`POST /2/articles/draft`). Validates the
+   * DraftJS `content_state` against X's OpenAPI schema before sending.
+   */
+  @Traced()
+  async createArticleDraft(
+    organizationId: string,
+    brandId: string,
+    payload: ArticleCreateDraftRequest,
+    credentialId?: string,
+  ): Promise<CreateXArticleDraftResult> {
+    const url = `TwitterService ${CallerUtil.getCallerName()}`;
+
+    try {
+      const validated = validateXArticleDraftRequest(payload);
+      const credential = await this.resolveCredential(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      const accessToken = EncryptionUtil.decrypt(
+        requireAccessToken(credential.accessToken),
+      );
+      const userClient = new TwitterApi(accessToken);
+      const response = await userClient.v2.post<XArticleDraftApiResponse>(
+        'articles/draft',
+        validated,
+      );
+      const id = response?.data?.id;
+      const title = response?.data?.title ?? validated.title;
+      if (!id) {
+        throw new Error('X API did not return a draft article ID');
+      }
+      this.loggerService.log(`${url} success`, { articleId: id });
+      return { id, title };
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Publish an existing X Article draft (`POST /2/articles/{article_id}/publish`).
+   * Returns the published seed post ID (`post_id`).
+   */
+  @Traced()
+  async publishArticle(
+    organizationId: string,
+    brandId: string,
+    articleId: string,
+    credentialId?: string,
+  ): Promise<PublishXArticleResult> {
+    const url = `TwitterService ${CallerUtil.getCallerName()}`;
+
+    try {
+      const trimmedId = articleId.trim();
+      if (!X_ARTICLE_ID_PATTERN.test(trimmedId)) {
+        throw new Error(`Invalid X article ID: ${articleId}`);
+      }
+      const credential = await this.resolveCredential(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      const accessToken = EncryptionUtil.decrypt(
+        requireAccessToken(credential.accessToken),
+      );
+      const userClient = new TwitterApi(accessToken);
+      const response = await userClient.v2.post<XArticlePublishApiResponse>(
+        `articles/${encodeURIComponent(trimmedId)}/publish`,
+      );
+      const postId = response?.data?.post_id;
+      if (!postId) {
+        throw new Error('X API did not return a published post ID for article');
+      }
+      this.loggerService.log(`${url} success`, {
+        articleId: trimmedId,
+        postId,
+      });
+      return { postId };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;

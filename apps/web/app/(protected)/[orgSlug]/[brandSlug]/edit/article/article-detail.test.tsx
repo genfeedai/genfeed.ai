@@ -399,6 +399,42 @@ describe('ArticleDetail', () => {
     );
   });
 
+  it('renders the delivery card alongside X Article assets for x-article drafts', () => {
+    useArticleDetailMock.mockReturnValue({
+      ...defaultArticleDetailState(),
+      article: {
+        category: 'x-article',
+        id: 'article-x-1',
+        label: 'Direct X Article Publishing',
+        summary: 'Publish straight to X Articles.',
+        xArticleMetadata: {
+          estimatedReadTime: 4,
+          sections: [
+            {
+              content: '<p>Section body</p>',
+              heading: 'Intro',
+              id: 'section-1',
+              order: 1,
+            },
+          ],
+          wordCount: 900,
+        },
+      },
+      form: {
+        category: 'x-article',
+        content: '<p>Section body</p>',
+        label: 'Direct X Article Publishing',
+        status: 'draft',
+        summary: 'Publish straight to X Articles.',
+        tags: '',
+      },
+    });
+
+    render(<ArticleDetail articleId="article-x-1" credentialId="cred-1" />);
+
+    expect(screen.getByText('Delivery')).toBeInTheDocument();
+  });
+
   it('forwards article SEO scoring from the sidebar', () => {
     const handleScoreSeo = vi.fn();
     useArticleDetailMock.mockReturnValue({

@@ -8,13 +8,17 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
-import { assertApiKeyPublishingScope } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
+import {
+  assertApiKeyPublishingScope,
+  type PublishingCapability,
+} from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
 import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { ApiKeyScope } from '@genfeedai/contracts';
+import type { ArticleDeliveryMode } from '@genfeedai/contracts/constants';
 import {
   ChannelTargetSerializer,
   ReleaseGroupSerializer,
@@ -23,9 +27,16 @@ import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+const CAPABILITY_BY_MODE = {
+  draft: 'draft',
+  publish: 'publish',
+  schedule: 'schedule',
+} as const satisfies Record<ArticleDeliveryMode, PublishingCapability>;
+
 /**
- * Article → connected Ghost / WordPress / Medium / Dev.to account (#6753,
- * #6764). Each delivery is a one-target scheduler release linked to the article.
+ * Article → connected Ghost / WordPress / Medium / Dev.to / X account (#6753,
+ * #6764, #12653). Each delivery is a one-target scheduler release linked to the
+ * article.
  */
 @AutoSwagger()
 @ApiTags('Articles')
@@ -64,7 +75,11 @@ export class ArticleDeliveriesController {
   }
 
   @Post(':articleId/deliveries')
-  @RequiredScopes(ApiKeyScope.POSTS_PUBLISH)
+  @RequiredScopes(
+    ApiKeyScope.POSTS_DRAFT,
+    ApiKeyScope.POSTS_SCHEDULE,
+    ApiKeyScope.POSTS_PUBLISH,
+  )
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async create(
     @Req() request: Request,
@@ -72,7 +87,10 @@ export class ArticleDeliveriesController {
     @Param('articleId') articleId: string,
     @Body() dto: CreateArticleDeliveryDto,
   ) {
-    assertApiKeyPublishingScope(user, 'publish');
+    assertApiKeyPublishingScope(
+      user,
+      CAPABILITY_BY_MODE[dto.mode ?? 'publish'],
+    );
     const release = await this.longFormDeliveriesService.deliverArticle(
       {
         ...extractRequestContext(user),

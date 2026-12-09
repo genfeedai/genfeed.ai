@@ -44,6 +44,11 @@ import {
   TIKTOK_PRIVACY_OPTIONS,
   validateTikTokPublishingSettings,
 } from './tiktok-publishing.contract';
+import {
+  isXArticleTargetSettings,
+  X_ARTICLE_MAX_LENGTH,
+  X_ARTICLE_PUBLISHING_SETTINGS,
+} from './x-article-publishing.contract';
 import { X_QUOTED_POST_SETTING } from './x-quote-post.contract';
 import { YOUTUBE_AI_GENERATED_SETTING } from './youtube-publishing.contract';
 
@@ -564,6 +569,7 @@ const channelCapabilities = [
         type: 'select',
       },
       X_QUOTED_POST_SETTING,
+      ...X_ARTICLE_PUBLISHING_SETTINGS,
     ],
     status: 'supported',
   },
@@ -1041,8 +1047,21 @@ export function validateChannelTargetSettings(
     warnings.push(statusIssue);
   }
 
-  errors.push(...validateCaption(parsedInput.data, capability));
-  warnings.push(...collectCaptionWarnings(parsedInput.data, capability));
+  const captionCapability = isXArticleTargetSettings(
+    capability.platform,
+    parsedInput.data.settings,
+  )
+    ? {
+        ...capability,
+        caption: {
+          maxLength: X_ARTICLE_MAX_LENGTH,
+          required: true,
+        },
+      }
+    : capability;
+
+  errors.push(...validateCaption(parsedInput.data, captionCapability));
+  warnings.push(...collectCaptionWarnings(parsedInput.data, captionCapability));
   errors.push(...validateMedia(parsedInput.data, capability));
   errors.push(...validatePublishMode(parsedInput.data, capability));
   errors.push(...validateSettings(parsedInput.data, capability));

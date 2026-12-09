@@ -457,7 +457,7 @@ describe('AccountPublishingContextService', () => {
     expect(beehiivContext.publishability).toBe('publishable');
   });
 
-  it('marks X Articles as copy-only rich-copy surfaces', async () => {
+  it('marks X Articles as directly publishable while keeping rich-copy fallback', async () => {
     const context = await service.resolve({
       brandId,
       credentialId,
@@ -465,8 +465,8 @@ describe('AccountPublishingContextService', () => {
       surface: 'x-article',
     });
 
-    expect(context.publishability).toBe('copy_only');
-    expect(context.constraints.supportsDirectPublishing).toBe(false);
+    expect(context.publishability).toBe('publishable');
+    expect(context.constraints.supportsDirectPublishing).toBe(true);
     expect(context.constraints.supportsRichArticleCopy).toBe(true);
   });
 });

@@ -1,0 +1,219 @@
+const mockUploadMedia = vi.fn();
+const mockPost = vi.fn();
+const mockTweet = vi.fn();
+
+vi.mock('twitter-api-v2', () => ({
+  TwitterApi: vi.fn(function TwitterApiMock() {
+    return {
+      v2: {
+        post: mockPost,
+        tweet: mockTweet,
+        uploadMedia: mockUploadMedia,
+      },
+    };
+  }),
+}));
+
+vi.mock('@libs/utils/encryption/encryption.util', () => ({
+  EncryptionUtil: { decrypt: vi.fn((val: string) => `decrypted-${val}`) },
+}));
+
+vi.mock(
+  '@api/services/integrations/twitter/services/twitter-media-download.util',
+  () => ({
+    downloadTwitterImage: vi.fn(),
+    downloadTwitterMedia: vi.fn(),
+  }),
+);
+
+import { downloadTwitterImage } from '@api/services/integrations/twitter/services/twitter-media-download.util';
+import {
+  TwitterArticleMediaScopeError,
+  TwitterPublishingService,
+} from '@api/services/integrations/twitter/services/twitter-publishing.service';
+import { XArticleValidationError } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
+import type { LoggerService } from '@libs/logger/logger.service';
+
+describe('TwitterPublishingService (X Articles)', () => {
+  let service: TwitterPublishingService;
+  let resolveCredential: ReturnType<
+    typeof vi.fn<
+      (
+        organizationId: string,
+        brandId: string,
+        credentialId?: string,
+      ) => Promise<{
+        accessToken?: string | null;
+        grantedScopes?: readonly string[] | null;
+        grantedScopesCapturedAt?: Date | string | null;
+      }>
+    >
+  >;
+  let logger: {
+    error: ReturnType<typeof vi.fn>;
+    log: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    logger = { error: vi.fn(), log: vi.fn() };
+    resolveCredential = vi.fn(async () => ({
+      accessToken: 'enc-token',
+      grantedScopes: ['tweet.read', 'tweet.write', 'media.write'],
+      grantedScopesCapturedAt: new Date('2026-12-01T00:00:00.000Z'),
+    }));
+    service = new TwitterPublishingService(
+      'https://api.test/ingredients',
+      logger as unknown as LoggerService,
+      resolveCredential,
+    );
+  });
+
+  describe('uploadArticleImage', () => {
+    it('downloads and uploads an image with media_category tweet_image', async () => {
+      const buffer = Buffer.from('png-bytes');
+      vi.mocked(downloadTwitterImage).mockResolvedValue({
+        buffer,
+        mediaType: 'image/png',
+      });
+      mockUploadMedia.mockResolvedValue('media-999');
+
+      const mediaId = await service.uploadArticleImage(
+        'org-1',
+        'brand-1',
+        'https://cdn.example.com/cover.png',
+        'cred-1',
+      );
+
+      expect(mediaId).toBe('media-999');
+      expect(mockUploadMedia).toHaveBeenCalledWith(buffer, {
+        media_category: 'tweet_image',
+        media_type: 'image/png',
+      });
+    });
+
+    it('throws TwitterArticleMediaScopeError when captured OAuth scopes lack media.write', async () => {
+      resolveCredential.mockResolvedValue({
+        accessToken: 'enc-token',
+        grantedScopes: ['tweet.read', 'tweet.write', 'users.read'],
+        grantedScopesCapturedAt: new Date('2026-12-01T00:00:00.000Z'),
+      });
+
+      await expect(
+        service.uploadArticleImage(
+          'org-1',
+          'brand-1',
+          'https://cdn.example.com/cover.png',
+          'cred-1',
+        ),
+      ).rejects.toThrow(TwitterArticleMediaScopeError);
+      expect(downloadTwitterImage).not.toHaveBeenCalled();
+      expect(mockUploadMedia).not.toHaveBeenCalled();
+    });
+
+    it('allows upload when grantedScopesCapturedAt is null (legacy credential)', async () => {
+      resolveCredential.mockResolvedValue({
+        accessToken: 'enc-token',
+        grantedScopes: [],
+        grantedScopesCapturedAt: null,
+      });
+      vi.mocked(downloadTwitterImage).mockResolvedValue({
+        buffer: Buffer.from('jpg-bytes'),
+        mediaType: 'image/jpeg',
+      });
+      mockUploadMedia.mockResolvedValue('media-legacy');
+
+      await expect(
+        service.uploadArticleImage(
+          'org-1',
+          'brand-1',
+          'https://cdn.example.com/cover.jpg',
+          'cred-1',
+        ),
+      ).resolves.toBe('media-legacy');
+    });
+  });
+
+  describe('createArticleDraft', () => {
+    it('validates and posts to articles/draft', async () => {
+      mockPost.mockResolvedValue({
+        data: { id: '189000111', title: 'My X Article' },
+      });
+
+      const result = await service.createArticleDraft(
+        'org-1',
+        'brand-1',
+        {
+          content_state: {
+            blocks: [{ text: 'Hello X Articles.', type: 'unstyled' }],
+            entities: [],
+          },
+          cover_media: {
+            media_category: 'tweet_image',
+            media_id: 'media-1',
+          },
+          title: 'My X Article',
+        },
+        'cred-1',
+      );
+
+      expect(result).toEqual({ id: '189000111', title: 'My X Article' });
+      expect(mockPost).toHaveBeenCalledWith('articles/draft', {
+        content_state: {
+          blocks: [{ text: 'Hello X Articles.', type: 'unstyled' }],
+          entities: [],
+        },
+        cover_media: {
+          media_category: 'tweet_image',
+          media_id: 'media-1',
+        },
+        title: 'My X Article',
+      });
+    });
+
+    it('rejects invalid payloads before calling X', async () => {
+      await expect(
+        service.createArticleDraft(
+          'org-1',
+          'brand-1',
+          {
+            content_state: { blocks: [], entities: [] },
+            title: 'Empty',
+          },
+          'cred-1',
+        ),
+      ).rejects.toThrow(XArticleValidationError);
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('publishArticle', () => {
+    it('posts to articles/{article_id}/publish and returns postId', async () => {
+      mockPost.mockResolvedValue({
+        data: { post_id: '1999888777' },
+      });
+
+      const result = await service.publishArticle(
+        'org-1',
+        'brand-1',
+        '189000111',
+        'cred-1',
+      );
+
+      expect(result).toEqual({ postId: '1999888777' });
+      expect(mockPost).toHaveBeenCalledWith('articles/189000111/publish');
+    });
+
+    it('rejects non-numeric article IDs before calling X', async () => {
+      await expect(
+        service.publishArticle(
+          'org-1',
+          'brand-1',
+          'bad-id/../../tweets',
+          'cred-1',
+        ),
+      ).rejects.toThrow('Invalid X article ID');
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+  });
+});
