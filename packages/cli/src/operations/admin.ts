@@ -712,6 +712,29 @@ export async function approveModel(modelId: string): Promise<void> {
   });
 }
 
+export interface ProviderRetirement {
+  categoriesLosingDefault: string[];
+  isDryRun: boolean;
+  models: { category: string; id: string; isDefault: boolean; key: string }[];
+  provider: string;
+  retiredAt: string | null;
+}
+
+/** Retire a provider and its platform models; `isDryRun` only lists them. */
+export function retireProvider(provider: string, isDryRun: boolean): Promise<ProviderRetirement> {
+  return adminPost<ProviderRetirement>(
+    `/admin/model-pricing/providers/${encodeURIComponent(provider)}/retire`,
+    { isDryRun }
+  );
+}
+
+/** Undo a provider retirement; its models come back one approval at a time. */
+export async function restoreProvider(provider: string): Promise<void> {
+  await adminPost<{ provider: string }>(
+    `/admin/model-pricing/providers/${encodeURIComponent(provider)}/restore`
+  );
+}
+
 export async function retireModel(modelId: string): Promise<void> {
   await adminPatch<JsonApiDocument>(`/models/${encodeURIComponent(modelId)}`, {
     lifecycle: 'RETIRED',

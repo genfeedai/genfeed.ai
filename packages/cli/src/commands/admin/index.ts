@@ -46,7 +46,9 @@ import {
   readPublishPipeline,
   readSystemBrand,
   readTrainingsReport,
+  restoreProvider,
   retireModel,
+  retireProvider,
   seedArticles,
   seedTemplates,
   seedWorkflows,
@@ -351,6 +353,35 @@ async function runModelApprove(modelId: string, options: { yes?: boolean }): Pro
 
   await approveModel(row.id);
   print(formatSuccess(`Approved ${row.key}`));
+}
+
+async function runProviderRetire(provider: string, options: { yes?: boolean }): Promise<void> {
+  const result = await retireProvider(provider, !options.yes);
+  print(formatHeader(`Retire ${provider}: ${result.models.length} models\n`));
+  for (const model of result.models) {
+    print(
+      `  ${model.key} ${chalk.dim(`(${model.category}${model.isDefault ? ', default' : ''})`)}`
+    );
+  }
+  for (const category of result.categoriesLosingDefault) {
+    print(formatWarning(`  ${category} loses its default model; pick another one`));
+  }
+  print(
+    chalk.dim(
+      '  Routing to the provider stops, Fetch now, approval and its watcher refuse it, and organization defaults that name its models fall back to the registry default.'
+    )
+  );
+  if (!options.yes) {
+    print(chalk.dim('\nDry run. Re-run with --yes to retire the provider.'));
+    return;
+  }
+  print(formatSuccess(`Retired ${provider} and ${result.models.length} models`));
+}
+
+async function runProviderRestore(provider: string): Promise<void> {
+  await restoreProvider(provider);
+  print(formatSuccess(`Restored ${provider}`));
+  print(chalk.dim('Its models stay retired until each is approved again.'));
 }
 
 async function runPricingFix(models: string[], options: { yes?: boolean }): Promise<void> {
@@ -818,6 +849,36 @@ function createModelsCommand(): Command {
         .action(async (modelId: string, options: { yes?: boolean }) => {
           try {
             await runModelRetire(modelId, options);
+          } catch (error) {
+            handleError(error);
+          }
+        })
+    );
+}
+
+function createProvidersCommand(): Command {
+  return new Command('providers')
+    .description('Retire or restore a whole provider')
+    .addCommand(
+      new Command('retire')
+        .description('Retire a provider and its models (dry run unless --yes)')
+        .argument('<provider>', 'Provider name, such as voyager or fal')
+        .option('--yes', 'Retire instead of previewing')
+        .action(async (provider: string, options: { yes?: boolean }) => {
+          try {
+            await runProviderRetire(provider, options);
+          } catch (error) {
+            handleError(error);
+          }
+        })
+    )
+    .addCommand(
+      new Command('restore')
+        .description('Restore a retired provider; its models come back one approval at a time')
+        .argument('<provider>', 'Provider name')
+        .action(async (provider: string) => {
+          try {
+            await runProviderRestore(provider);
           } catch (error) {
             handleError(error);
           }
@@ -1340,6 +1401,7 @@ export const adminCommand = new Command('admin')
   )
   .addCommand(createPricingCommand())
   .addCommand(createModelsCommand())
+  .addCommand(createProvidersCommand())
   .addCommand(createSeedCommand())
   .addCommand(createBrandCommand())
   .addCommand(createCreditsCommand())

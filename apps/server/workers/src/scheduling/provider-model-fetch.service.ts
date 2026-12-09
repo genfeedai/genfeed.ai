@@ -70,6 +70,11 @@ export class ProviderModelFetchService {
         ? ModelProvider.REPLICATE
         : ModelProvider.FAL;
     try {
+      const setting = await this.prisma.providerRoutingSetting.findUnique({
+        select: { retiredAt: true },
+        where: { provider: job.provider },
+      });
+      if (setting?.retiredAt) throw new Error('provider_retired');
       const observation = await collectProviderModel(
         { category: job.category, endpoint: job.endpoint, provider },
         {

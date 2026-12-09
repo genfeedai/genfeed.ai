@@ -956,4 +956,17 @@ export class ModelsService extends BaseService<
 
     return models.map((model) => projectRegistryModelDocument(model));
   }
+
+  /**
+   * True when an operator retired the provider (`retiredAt` on its routing
+   * setting): its models stay retired and none is approved until it is
+   * restored.
+   */
+  async isProviderRetired(provider: string): Promise<boolean> {
+    const setting = await this.prisma.providerRoutingSetting.findUnique({
+      select: { retiredAt: true },
+      where: { provider },
+    });
+    return Boolean(setting?.retiredAt);
+  }
 }

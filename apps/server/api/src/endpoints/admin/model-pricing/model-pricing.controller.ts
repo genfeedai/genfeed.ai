@@ -2,6 +2,7 @@ import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
 import { AdminModelPricingService } from '@api/endpoints/admin/model-pricing/model-pricing.service';
 import { ProviderPriceSyncService } from '@api/endpoints/admin/model-pricing/provider-price-sync.service';
+import { ProviderRetirementService } from '@api/endpoints/admin/model-pricing/provider-retirement.service';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -15,6 +16,7 @@ import { ModelPricingReportSerializer } from '@genfeedai/serializers';
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   HttpCode,
@@ -28,6 +30,7 @@ import type { Request } from 'express';
 import { z } from 'zod';
 
 const APPROVE_RATES_PATH_PATTERN = /\/[^/]+\/approve-rates$/;
+const PROVIDER_NAME_PATTERN = /^[a-z0-9-]+$/;
 const PROVIDER_ENDPOINT_PATTERN = /^[\w-]+(?:\/[\w-][\w.-]*)+$/;
 
 const modelIdSchema = z.string().trim().min(1).max(200);
@@ -47,6 +50,13 @@ const fetchBodySchema = z
     provider: z.enum(PROVIDER_MODEL_FETCH_PROVIDERS),
   })
   .strict();
+const retireBodySchema = z.object({ isDryRun: z.boolean() }).strict();
+const providerSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(PROVIDER_NAME_PATTERN);
 const syncBodySchema = z
   .object({ provider: z.enum(['all', ...syncProviders]).default('all') })
   .strict();
@@ -57,6 +67,7 @@ export class AdminModelPricingController {
   constructor(
     private readonly pricing: AdminModelPricingService,
     private readonly priceSync: ProviderPriceSyncService,
+    private readonly retirement: ProviderRetirementService,
   ) {}
 
   @Get()
@@ -107,7 +118,43 @@ export class AdminModelPricingController {
       throw new BadRequestException(
         `provider (${PROVIDER_MODEL_FETCH_PROVIDERS.join(', ')}), endpoint (owner/name) and category are required`,
       );
+    if (await this.retirement.isRetired(parsed.data.provider))
+      throw new ConflictException(
+        `${parsed.data.provider} is retired. Restore it before fetching its models.`,
+      );
     return this.priceSync.enqueueModelFetch(parsed.data);
+  }
+
+  /**
+   * Retire a provider: its platform models are retired with it and routing to
+   * it stops. `isDryRun` lists the models and the categories that lose their
+   * default without changing anything.
+   */
+  @Post('providers/:provider/retire')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @HttpCode(200)
+  @RateLimit({ limit: 5, scope: 'user', windowMs: 60_000 })
+  async retireProvider(
+    @Param('provider') provider: string,
+    @Body() body: unknown, // body-validation-audit: ignore - parsed with a zod schema in this handler
+  ) {
+    const parsedProvider = providerSchema.safeParse(provider);
+    const parsed = retireBodySchema.safeParse(body ?? {});
+    if (!parsedProvider.success || !parsed.success)
+      throw new BadRequestException('isDryRun (true or false) is required');
+    return this.retirement.retire(parsedProvider.data, parsed.data.isDryRun);
+  }
+
+  /** Undo a provider retirement; its models come back one approval at a time. */
+  @Post('providers/:provider/restore')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @HttpCode(200)
+  @RateLimit({ limit: 5, scope: 'user', windowMs: 60_000 })
+  async restoreProvider(@Param('provider') provider: string) {
+    const parsedProvider = providerSchema.safeParse(provider);
+    if (!parsedProvider.success)
+      throw new BadRequestException('Invalid provider');
+    return this.retirement.restore(parsedProvider.data);
   }
 
   /**

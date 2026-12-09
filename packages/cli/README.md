@@ -437,6 +437,9 @@ genfeed admin models approve <model>            # preview approving it with its 
 genfeed admin models approve <model> --yes      # approve it; every organization gets it unless turned off
 genfeed admin models retire <model>             # preview retiring a model its provider removed
 genfeed admin models retire <model> --yes       # retire it (the row stays, no successor)
+genfeed admin providers retire <provider>       # preview retiring a provider and every platform model it serves
+genfeed admin providers retire <provider> --yes # retire it; Fetch now, approval and its watcher refuse it
+genfeed admin providers restore <provider>      # undo; its models come back one approval at a time
 genfeed admin seed articles --owner-email you@x.com --brand-slug genfeed   # dry run
 genfeed admin seed articles --owner-email you@x.com --brand-slug genfeed --yes
 genfeed admin seed templates [--yes]                                      # platform (system) templates

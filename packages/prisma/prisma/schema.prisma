@@ -11010,6 +11010,9 @@ model ModelProviderOffer {
 model ProviderRoutingSetting {
   provider String @id
   isActive Boolean @default(true)
+  /// Set when an operator retires the provider: its platform models are
+  /// retired, and Fetch now, approval and its watcher refuse it.
+  retiredAt DateTime?
   updatedAt DateTime @updatedAt
   @@map("provider_routing_settings")
 }

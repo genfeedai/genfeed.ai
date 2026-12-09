@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `genfeed admin models fetch <provider> <endpoint> --category <category>` lists a provider model now as a pending model, and `genfeed admin models approve <model>` approves it with its provider schema and rates.
+- `genfeed admin providers retire <provider>` retires a provider and its models (dry run unless `--yes`); `genfeed admin providers restore <provider>` undoes it.
 - The `gf` agent shell prints a card the agent returns (what worked, brief, versions) as a short readable block.
 - `genfeed admin operator-key create|list|revoke` mints, lists and revokes read-only operator keys for headless agents on the admin MCP.
 - An Ink terminal workspace now opens for interactive `gf` sessions, with persistent agent threads,

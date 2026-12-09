@@ -34,7 +34,9 @@ import {
   readOrganizationsReport,
   readPublishPipeline,
   readTrainingsReport,
+  restoreProvider,
   retireModel,
+  retireProvider,
   revokeOperatorKey,
   scanOrganizationBrand,
   seedArticles,
@@ -354,6 +356,21 @@ describe('operations/admin', () => {
 
       await expect(fetchProviderModel(input)).resolves.toEqual({ jobId: 'job-1' });
       expect(adminPost.mock.calls).toEqual([['/admin/model-pricing/fetch', input]]);
+    });
+
+    it('retires a provider as a dry run or for real, and restores it', async () => {
+      adminPost.mockReset();
+      adminPost.mockResolvedValue({ models: [] });
+
+      await retireProvider('voyager', true);
+      await retireProvider('voyager', false);
+      await restoreProvider('voyager');
+
+      expect(adminPost.mock.calls).toEqual([
+        ['/admin/model-pricing/providers/voyager/retire', { isDryRun: true }],
+        ['/admin/model-pricing/providers/voyager/retire', { isDryRun: false }],
+        ['/admin/model-pricing/providers/voyager/restore'],
+      ]);
     });
 
     it('approves a model through the registry review', async () => {

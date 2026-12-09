@@ -7,11 +7,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const logger = { log: () => undefined, warn: () => undefined };
 
-function service(keys: Record<string, string> = {}) {
+function service(
+  keys: Record<string, string> = {},
+  retiredProviders: string[] = [],
+) {
+  const prisma = {
+    providerRoutingSetting: {
+      findUnique: async ({ where }: { where: { provider: string } }) =>
+        retiredProviders.includes(where.provider)
+          ? { retiredAt: new Date('2026-12-09T00:00:00Z') }
+          : null,
+    },
+  };
   return new ProviderModelFetchService(
     { get: (key: string) => keys[key] } as never,
     logger as never,
-    {} as never,
+    prisma as never,
   );
 }
 
@@ -86,5 +97,19 @@ describe('ProviderModelFetchService', () => {
 
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toBe('provider_http_404');
+  });
+
+  it('refuses a retired provider before any request', async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetcher);
+
+    await expect(
+      service({ REPLICATE_KEY: 'key' }, ['replicate']).fetchModel({
+        category: 'video',
+        endpoint: 'acme/brand-new-video',
+        provider: 'replicate',
+      }),
+    ).rejects.toThrow('provider_retired');
+    expect(fetcher.mock.calls).toEqual([]);
   });
 });

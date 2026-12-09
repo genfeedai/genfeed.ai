@@ -5,6 +5,7 @@ import { AdminModelDetailController } from '@api/endpoints/admin/model-pricing/m
 import { AdminModelPricingController } from '@api/endpoints/admin/model-pricing/model-pricing.controller';
 import { AdminModelPricingService } from '@api/endpoints/admin/model-pricing/model-pricing.service';
 import { ProviderPriceSyncService } from '@api/endpoints/admin/model-pricing/provider-price-sync.service';
+import { ProviderRetirementService } from '@api/endpoints/admin/model-pricing/provider-retirement.service';
 import { PrismaModule } from '@api/shared/modules/prisma/prisma.module';
 import { PLATFORM_SCHEDULE_QUEUE } from '@genfeedai/contracts/queue';
 import { BullModule } from '@nestjs/bullmq';
@@ -22,6 +23,7 @@ import { Module } from '@nestjs/common';
     SuperAdminGuard,
     AdminModelPricingService,
     ProviderPriceSyncService,
+    ProviderRetirementService,
   ],
 })
 export class AdminModelPricingModule {}

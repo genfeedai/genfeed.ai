@@ -7422,7 +7422,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     },
   },
   ProviderRoutingSetting: {
-    allFields: ['isActive', 'provider', 'updatedAt'],
+    allFields: ['isActive', 'provider', 'retiredAt', 'updatedAt'],
     listFields: [],
     enumFields: {},
     relationIdFields: {},
