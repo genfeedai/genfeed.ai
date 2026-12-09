@@ -1,3 +1,4 @@
+import { MembersModule } from '@api/collections/members/members.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
@@ -15,6 +16,7 @@ import { Module } from '@nestjs/common';
   controllers: [AdminModelPricingController, AdminModelDetailController],
   imports: [
     PrismaModule,
+    MembersModule,
     ModelsModule,
     BullModule.registerQueue({ name: PLATFORM_SCHEDULE_QUEUE }),
   ],

@@ -3,7 +3,9 @@ import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard
 import { AdminModelPricingService } from '@api/endpoints/admin/model-pricing/model-pricing.service';
 import { ProviderPriceSyncService } from '@api/endpoints/admin/model-pricing/provider-price-sync.service';
 import { ProviderRetirementService } from '@api/endpoints/admin/model-pricing/provider-retirement.service';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope, ModelCategory } from '@genfeedai/contracts';
@@ -62,7 +64,7 @@ const syncBodySchema = z
   .strict();
 
 @Controller('admin/model-pricing')
-@UseGuards(IpWhitelistGuard, SuperAdminGuard)
+@UseGuards(IpWhitelistGuard, SuperAdminGuard, RolesGuard)
 export class AdminModelPricingController {
   constructor(
     private readonly pricing: AdminModelPricingService,
@@ -108,6 +110,7 @@ export class AdminModelPricingController {
    * (`PATCH /models/:id` with `reviewStatus: approved`).
    */
   @Post('fetch')
+  @RolesDecorator('superadmin')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(202)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
@@ -131,6 +134,7 @@ export class AdminModelPricingController {
    * default without changing anything.
    */
   @Post('providers/:provider/retire')
+  @RolesDecorator('superadmin')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)
   @RateLimit({ limit: 5, scope: 'user', windowMs: 60_000 })
@@ -147,6 +151,7 @@ export class AdminModelPricingController {
 
   /** Undo a provider retirement; its models come back one approval at a time. */
   @Post('providers/:provider/restore')
+  @RolesDecorator('superadmin')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)
   @RateLimit({ limit: 5, scope: 'user', windowMs: 60_000 })

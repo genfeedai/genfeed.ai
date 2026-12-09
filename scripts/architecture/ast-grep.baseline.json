@@ -30,7 +30,6 @@
     "apps/server/api/src/services/router/router.controller.ts": 1,
     "apps/server/api/src/services/skill-executor/handlers/image-generation.handler.ts": 7,
     "apps/server/mcp/src/services/client/media.client.ts": 1,
-    "apps/server/workers/src/maintenance/provider-model-import.ts": 11,
     "apps/server/workers/src/services/fal-seedance-pricing.util.ts": 6,
     "packages/contracts/src/api-types/contracts/generation-brief-compiler.contract.ts": 1,
     "packages/contracts/src/api-types/contracts/video-generation-brief-compiler.contract.ts": 1,

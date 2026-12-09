@@ -5,7 +5,7 @@ import { platformTenantProof } from '@libs/prisma/platform-scope';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-export interface ProviderRetirementModel {
+interface ProviderRetirementModel {
   category: string;
   id: string;
   isDefault: boolean;
@@ -52,6 +52,7 @@ export class ProviderRetirementService {
           organizationId: null,
           provider,
         };
+        // sql-risk-audit: ignore unbounded-read -- one provider's platform catalog (organizationId null), a few hundred rows at most; every row is retired, so all are listed.
         const models = await transaction.model.findMany({
           orderBy: { key: 'asc' },
           select: { category: true, id: true, isDefault: true, key: true },
@@ -80,6 +81,7 @@ export class ProviderRetirementService {
           update: { isActive: false, retiredAt },
           where: { provider },
         });
+        // sql-risk-audit: ignore bulk-write-tenant-review -- superadmin provider retirement writes platform rows only (organizationId null) of the ids listed above; no organization's own model is touched.
         await transaction.model.updateMany({
           data: {
             isActive: false,

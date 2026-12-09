@@ -4,6 +4,7 @@ import { AdminModelPricingController } from '@api/endpoints/admin/model-pricing/
 import type { AdminModelPricingService } from '@api/endpoints/admin/model-pricing/model-pricing.service';
 import type { ProviderPriceSyncService } from '@api/endpoints/admin/model-pricing/provider-price-sync.service';
 import type { ProviderRetirementService } from '@api/endpoints/admin/model-pricing/provider-retirement.service';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ModelSerializer } from '@genfeedai/serializers';
 import type { Request } from 'express';
 import { describe, expect, it } from 'vitest';
@@ -109,7 +110,7 @@ describe('private operator pricing boundary', () => {
   it('requires platform admin and IP allowlist guards', () => {
     expect(
       Reflect.getMetadata('__guards__', AdminModelPricingController),
-    ).toEqual([IpWhitelistGuard, SuperAdminGuard]);
+    ).toEqual([IpWhitelistGuard, SuperAdminGuard, RolesGuard]);
   });
 
   it('serializes source and snapshot metadata without widening the ordinary model serializer', async () => {
