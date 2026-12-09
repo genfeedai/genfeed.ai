@@ -4891,4 +4891,60 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/reference-to-video',
     verifiedAt: '2026-12-08T08:50:00.000Z',
   },
+  {
+    endpoint: 'fal-ai/flux-2/klein/4b',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.009,
+        when: {},
+        isPerOutput: true,
+        roundUnitsTo: 1,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/flux-2/klein/4b',
+    verifiedAt: '2026-12-09T00:00:00.000Z',
+  },
+  {
+    endpoint: 'fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.19,
+        when: {
+          duration: 6,
+        },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.32,
+        when: {
+          duration: 10,
+        },
+      },
+    ],
+    sourceUrl:
+      'https://fal.ai/models/fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video',
+    verifiedAt: '2026-12-09T00:00:00.000Z',
+  },
+  {
+    endpoint: 'fal-ai/sync-lipsync/v2',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: {},
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/sync-lipsync/v2',
+    verifiedAt: '2026-12-09T00:00:00.000Z',
+  },
 ];

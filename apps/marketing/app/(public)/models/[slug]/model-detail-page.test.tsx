@@ -178,6 +178,20 @@ const HAPPYWAN_DETAIL: PublicModelDetail = {
   ],
   qualityTier: 'high',
   recommendedFor: ['video'],
+  sampleOutputs: [
+    {
+      category: 'VIDEO',
+      cdnUrl: 'https://cdn.genfeed.test/ingredients/happywan-demo.mp4',
+      createdAt: '2026-12-08T12:00:00Z',
+      duration: 5,
+      height: 1080,
+      id: 'sample-1',
+      modelKey: 'alibaba/happywan',
+      prompt: 'Cinematic tracking shot of a neon-lit rain alley in Tokyo',
+      thumbnailUrl: 'https://cdn.genfeed.test/ingredients/happywan-demo.webp',
+      width: 1920,
+    },
+  ],
   slug: 'alibaba-happywan',
   speedTier: 'medium',
   supportsFeatures: [],
@@ -259,6 +273,15 @@ describe('/models/[slug] page', () => {
 
     // Section tabs keep the page focused instead of one long scroll
     expect(screen.queryByText('Capabilities & specifications')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Outputs/i }));
+    expect(
+      screen.getByRole('heading', { name: 'Public generated outputs' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Cinematic tracking shot of a neon-lit rain alley in Tokyo',
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: /Price history/i }));
     expect(
       screen.getByRole('heading', {

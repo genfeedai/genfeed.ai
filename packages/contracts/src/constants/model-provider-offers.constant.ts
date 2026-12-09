@@ -114,4 +114,36 @@ export const MODEL_PROVIDER_ASSOCIATIONS = [
     provider: 'fal',
     endpoint: 'alibaba/happy-wan/reference-to-video',
   },
+  // FLUX.1 [schnell] on fal: reviewed against fal's live OpenAPI and
+  // fal.ai/models/fal-ai/flux/schnell ($0.003/MP, 2026-12-09).
+  {
+    modelKey: 'black-forest-labs/flux-schnell',
+    executionModelKey: 'fal-ai/flux/schnell',
+    provider: 'fal',
+    endpoint: 'fal-ai/flux/schnell',
+  },
+  // FLUX.2 Klein 4B on fal: reviewed against fal's live OpenAPI and
+  // fal.ai/models/fal-ai/flux-2/klein/4b ($0.009/MP, 2026-12-09).
+  {
+    modelKey: 'black-forest-labs/flux-2-klein-4b',
+    executionModelKey: 'fal-ai/flux-2/klein/4b',
+    provider: 'fal',
+    endpoint: 'fal-ai/flux-2/klein/4b',
+  },
+  // MiniMax Hailuo 2.3 Fast (768p image-to-video) on fal: reviewed against
+  // fal's live OpenAPI and model page ($0.19 for 6s, $0.32 for 10s, 2026-12-09).
+  {
+    modelKey: 'minimax/hailuo-2.3-fast',
+    executionModelKey: 'fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video',
+    provider: 'fal',
+    endpoint: 'fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video',
+  },
+  // Sync Lipsync 2 on fal: reviewed against fal's live OpenAPI and model page
+  // ($3.00/min = $0.05/s, matching Replicate, 2026-12-09).
+  {
+    modelKey: 'sync/lipsync-2',
+    executionModelKey: 'fal-ai/sync-lipsync/v2',
+    provider: 'fal',
+    endpoint: 'fal-ai/sync-lipsync/v2',
+  },
 ] as const;

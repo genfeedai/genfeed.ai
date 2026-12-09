@@ -6,8 +6,16 @@ import {
 } from '@api/collections/models/utils/model-price-history.util';
 import { withoutUnpriceableModels } from '@api/collections/models/utils/model-pricing-attention.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  AssetScope,
+  IngredientCategory,
+  IngredientStatus,
+} from '@genfeedai/contracts';
 import { modelSlugFromKey } from '@genfeedai/contracts/constants';
-import type { PublicModelDetail } from '@genfeedai/contracts/interfaces';
+import type {
+  PublicModelDetail,
+  PublicModelSampleOutput,
+} from '@genfeedai/contracts/interfaces';
 import {
   getRuntimeMarginMultiplier,
   resolveLiveModelCreditPricing,
@@ -17,6 +25,94 @@ import { traced } from '@libs/tracing/traced';
 const PUBLIC_CATALOG_MODEL_LIMIT = 500;
 const PROVIDER_ROUTING_SETTINGS_LIMIT = 100;
 const PRICE_OBSERVATION_HISTORY_LIMIT = 180;
+const PUBLIC_SAMPLE_OUTPUTS_LIMIT = 12;
+
+const VISUAL_MODEL_CATEGORIES = new Set([
+  'image',
+  'image-edit',
+  'video',
+  'video-edit',
+]);
+
+async function findPublicSampleOutputs(
+  prisma: PrismaService,
+  category: string,
+  modelKeys: readonly string[],
+  fallbackModelKey: string,
+): Promise<PublicModelSampleOutput[]> {
+  if (
+    !VISUAL_MODEL_CATEGORIES.has(category.toLowerCase()) ||
+    !prisma.ingredient?.findMany ||
+    modelKeys.length === 0
+  ) {
+    return [];
+  }
+
+  // tenant-scope-ignore: strictly scoped to AssetScope.PUBLIC, GENERATED, non-deleted visual outputs
+  const rows = await prisma.ingredient.findMany({
+    include: {
+      metadata: {
+        select: {
+          duration: true,
+          height: true,
+          model: true,
+          width: true,
+        },
+      },
+      prompt: {
+        select: {
+          original: true,
+        },
+      },
+    },
+    orderBy: [{ isHighlighted: 'desc' }, { createdAt: 'desc' }],
+    take: PUBLIC_SAMPLE_OUTPUTS_LIMIT,
+    where: {
+      category: {
+        in: [IngredientCategory.IMAGE, IngredientCategory.VIDEO],
+      },
+      isDeleted: false,
+      OR: [
+        { modelUsed: { in: [...modelKeys] } },
+        { metadata: { is: { model: { in: [...modelKeys] } } } },
+      ],
+      s3Key: { not: null },
+      scope: AssetScope.PUBLIC,
+      status: IngredientStatus.GENERATED,
+    },
+  });
+
+  const outputs: PublicModelSampleOutput[] = [];
+  for (const row of rows) {
+    if (
+      row.category !== IngredientCategory.IMAGE &&
+      row.category !== IngredientCategory.VIDEO
+    ) {
+      continue;
+    }
+    const cdnUrl =
+      'cdnUrl' in row && typeof row.cdnUrl === 'string' ? row.cdnUrl : null;
+    const thumbnailUrl =
+      'thumbnailUrl' in row && typeof row.thumbnailUrl === 'string'
+        ? row.thumbnailUrl
+        : null;
+    const rawPrompt = row.generationPrompt ?? row.prompt?.original ?? null;
+    const prompt = rawPrompt?.trim() ? rawPrompt.trim() : null;
+    outputs.push({
+      category: row.category,
+      cdnUrl,
+      createdAt: row.createdAt.toISOString(),
+      duration: row.metadata?.duration ?? null,
+      height: row.metadata?.height ?? null,
+      id: row.id,
+      modelKey: row.modelUsed ?? row.metadata?.model ?? fallbackModelKey,
+      prompt,
+      thumbnailUrl,
+      width: row.metadata?.width ?? null,
+    });
+  }
+  return outputs;
+}
 
 /**
  * Look up a single public platform model by slug or key, assembling its live
@@ -116,6 +212,21 @@ export const findPublicModelDetailBySlug = traced(
       sources,
       normalizedObservations,
     );
+    const sourceKeys = [
+      ...new Set([
+        model.key,
+        ...sources.map((offer) => offer.executionModel.key),
+        ...sources
+          .map((offer) => offer.executionModel.endpoint)
+          .filter((endpoint): endpoint is string => Boolean(endpoint)),
+      ]),
+    ];
+    const sampleOutputs = await findPublicSampleOutputs(
+      prisma,
+      model.category,
+      sourceKeys,
+      model.key,
+    );
     const liveCredits = resolveLiveModelCreditPricing(model);
 
     return {
@@ -153,6 +264,7 @@ export const findPublicModelDetailBySlug = traced(
       providers,
       ...(model.qualityTier ? { qualityTier: model.qualityTier } : {}),
       recommendedFor: model.recommendedFor,
+      sampleOutputs,
       slug: modelSlugFromKey(model.key),
       ...(model.speedTier ? { speedTier: model.speedTier } : {}),
       supportsFeatures: model.supportsFeatures,

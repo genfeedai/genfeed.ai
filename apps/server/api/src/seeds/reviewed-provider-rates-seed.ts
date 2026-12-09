@@ -7,9 +7,13 @@ import { FAL_REALTIME_SCHEMA_FIXTURES } from '@api/seeds/fixtures/fal-realtime-r
 import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
 import { TRELLIS_SCHEMA_FIXTURES } from '@api/seeds/fixtures/trellis-rate-schemas';
 import {
+  FAL_FLUX_2_KLEIN_4B_INPUT_SCHEMA,
+  FAL_FLUX_SCHNELL_INPUT_SCHEMA,
+  FAL_HAILUO_23_FAST_INPUT_SCHEMA,
   FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
+  FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
 import {
@@ -63,6 +67,34 @@ const FAL_VIDEO_OUTPUT = {
   required: ['video', 'duration'],
 };
 
+const FAL_IMAGE_OUTPUT = {
+  type: 'object',
+  properties: {
+    images: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { url: { type: 'string', format: 'uri' } },
+        required: ['url'],
+      },
+    },
+  },
+  required: ['images'],
+};
+
+function falImageFixture(
+  schemaFamily: string,
+  input: Prisma.InputJsonObject,
+): SchemaFixture {
+  return {
+    schemaFamily,
+    openapi: {
+      openapi: '3.1.0',
+      components: { schemas: { Input: input, Output: FAL_IMAGE_OUTPUT } },
+    },
+  };
+}
+
 function falVideoFixture(
   schemaFamily: string,
   input: Prisma.InputJsonObject,
@@ -97,6 +129,22 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
   'alibaba/happy-wan/reference-to-video': falVideoFixture(
     'video-reference-v1',
     FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
+  ),
+  'fal-ai/flux/schnell': falImageFixture(
+    'image-text-v1',
+    FAL_FLUX_SCHNELL_INPUT_SCHEMA,
+  ),
+  'fal-ai/flux-2/klein/4b': falImageFixture(
+    'image-text-v1',
+    FAL_FLUX_2_KLEIN_4B_INPUT_SCHEMA,
+  ),
+  'fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video': falVideoFixture(
+    'video-image-v1',
+    FAL_HAILUO_23_FAST_INPUT_SCHEMA,
+  ),
+  'fal-ai/sync-lipsync/v2': falVideoFixture(
+    'video-lipsync-v1',
+    FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA,
   ),
   'black-forest-labs/flux-3-image': {
     openapi: flux3Openapi,
