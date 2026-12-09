@@ -42,7 +42,7 @@ describe('MCP server instructions', () => {
   });
 
   it('sends the agent to a catalog workflow before one-off generation', () => {
-    expect(MCP_SERVER_INSTRUCTIONS).toContain('call find_workflows first');
+    expect(MCP_SERVER_INSTRUCTIONS).toContain('find_workflows(action=templates)');
     expect(MCP_SERVER_INSTRUCTIONS).toContain('variations: 1');
     expect(MCP_SERVER_INSTRUCTIONS).toContain('Library asset id');
   });
