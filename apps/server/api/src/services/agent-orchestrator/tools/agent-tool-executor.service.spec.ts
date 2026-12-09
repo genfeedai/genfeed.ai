@@ -1128,7 +1128,7 @@ describe('AgentToolExecutorService', () => {
         workflowSchedulerService as never,
         workflowExecutionsService as never,
         { getWorkflow: vi.fn(), runWorkflow: vi.fn() } as never,
-        {} as never,
+        { readBatchResults: vi.fn().mockResolvedValue(null) } as never,
         { get: vi.fn().mockResolvedValue(undefined) } as never,
       ),
       passThroughScheduleAuthority as never,
