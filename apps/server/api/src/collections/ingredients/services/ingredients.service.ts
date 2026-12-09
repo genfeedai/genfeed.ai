@@ -865,7 +865,11 @@ export class IngredientsService extends BaseService<
         }),
       }),
       this.prisma.ingredient.count({
-        where: scopedWhere(organizationId, { ...filters, isDeleted: true }),
+        where: scopedWhere(organizationId, {
+          ...filters,
+          isDeleted: true,
+          storagePurgedAt: null,
+        }),
       }),
     ]);
 

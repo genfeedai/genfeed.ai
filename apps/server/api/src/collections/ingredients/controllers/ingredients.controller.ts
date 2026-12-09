@@ -211,6 +211,8 @@ export class IngredientsController {
         // only honours an explicit value it can see there, and would otherwise
         // prepend `isDeleted: false` and make the Trash place always empty.
         isDeleted: QueryDefaultsUtil.getIsDeletedDefault(query.isDeleted),
+        // A purged tombstone (files deleted after 30 days in Trash) is not shown.
+        storagePurgedAt: null,
         AND: [
           ...(isAllOrganizations
             ? []
