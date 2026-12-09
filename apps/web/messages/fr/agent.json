@@ -338,7 +338,6 @@
     "useSet": "Utiliser le groupe"
   },
   "postSidebarSchedule": {
-    "approveAndSchedule": "Approuver et programmer",
     "chooseDateTime": "Choisissez une date et une heure",
     "connectChannel": "Connectez un canal pour publier",
     "connectChannelAction": "Connecter un canal",

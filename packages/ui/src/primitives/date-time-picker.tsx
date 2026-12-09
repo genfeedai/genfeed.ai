@@ -233,22 +233,18 @@ export default function DateTimePicker({
               className="w-full"
               disabled={isDisabled || !selectedDate}
             >
-              {/* The trigger clamps its direct span to one line, which turns it
-                  into a vertical box: the flex row goes one level down. */}
-              <span className="min-w-0">
-                <span className="flex min-w-0 items-center gap-2">
-                  <Clock
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground"
-                  />
-                  <SelectValue placeholder={translate('selectTime')}>
-                    {(state) =>
-                      state.placeholder
-                        ? translate('selectTime')
-                        : (selectedTimeLabel ?? state.label)
-                    }
-                  </SelectValue>
-                </span>
+              <span className="flex min-w-0 items-center gap-2">
+                <Clock
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+                <SelectValue placeholder={translate('selectTime')}>
+                  {(state) =>
+                    state.placeholder
+                      ? translate('selectTime')
+                      : (selectedTimeLabel ?? state.label)
+                  }
+                </SelectValue>
               </span>
             </SelectTrigger>
             <SelectContent>

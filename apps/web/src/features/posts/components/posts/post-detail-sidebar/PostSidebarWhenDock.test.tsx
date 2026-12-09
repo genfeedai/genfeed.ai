@@ -1,4 +1,4 @@
-import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -79,48 +79,6 @@ describe('PostSidebarWhenDock', () => {
     expect(screen.getByRole('button', { name: 'Schedule' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
     expect(onScheduleSave).toHaveBeenCalledTimes(1);
-  });
-
-  it('lets a member approve a paused post without changing its time', () => {
-    const onScheduleSave = vi.fn();
-    const pausedPost = {
-      ...post,
-      targetExecutionState: TargetExecutionState.PAUSED,
-    } as unknown as IPost;
-
-    render(
-      <PostSidebarWhenDock
-        {...baseProps}
-        onPublishNow={undefined}
-        onScheduleSave={onScheduleSave}
-        post={pausedPost}
-        scheduleDraft="2026-12-08T15:00:00.000Z"
-      />,
-    );
-
-    expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
-    const approve = screen.getByRole('button', { name: 'Approve and schedule' });
-    expect(approve).toBeEnabled();
-    fireEvent.click(approve);
-    expect(onScheduleSave).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps Schedule disabled for an unchanged scheduled post', () => {
-    render(
-      <PostSidebarWhenDock
-        {...baseProps}
-        onPublishNow={undefined}
-        post={
-          {
-            ...post,
-            targetExecutionState: TargetExecutionState.SCHEDULED,
-          } as unknown as IPost
-        }
-        scheduleDraft="2026-12-08T15:00:00.000Z"
-      />,
-    );
-
-    expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled();
   });
 
   it('blocks Publish now and asks to connect a channel when none is connected', () => {

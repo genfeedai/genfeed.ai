@@ -343,7 +343,6 @@ export default function PostDetailSidebar({
         post={post}
         credential={credential}
         isPublished={isPublished}
-        isAccountShown={!preview}
       />
 
       {preview ? (

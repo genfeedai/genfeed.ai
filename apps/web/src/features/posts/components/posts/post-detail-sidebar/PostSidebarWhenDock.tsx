@@ -4,14 +4,12 @@ import {
   ButtonSize,
   ButtonVariant,
   CredentialPlatform,
-  TargetExecutionState,
 } from '@genfeedai/contracts';
 import { isTikTokInboxDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import { Button } from '@ui/primitives/button';
 import { ButtonGroup } from '@ui/primitives/button-group';
-import { Checkbox } from '@ui/primitives/checkbox';
 import FormDateTimePicker from '@ui/primitives/date-time-picker';
 import {
   DropdownMenu,
@@ -19,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -56,8 +55,16 @@ export default function PostSidebarWhenDock({
 }: PostSidebarWhenDockProps) {
   const translate = useTranslations('agent.postSidebarSchedule');
   const inspectorTranslate = useTranslations('ui.postDetailInspector');
-  // Scheduling is the default; the box turns it off and publishes right away.
-  const [isPublishNow, setIsPublishNow] = useState(false);
+  const [mode, setMode] = useState<PublishMode>(
+    scheduleDraft || !onPublishNow ? 'schedule' : 'now',
+  );
+  const [hasChosenMode, setHasChosenMode] = useState(false);
+
+  // An existing schedule can arrive after the first render; show it unless the
+  // user already picked a mode themselves.
+  if (scheduleDraft && !hasChosenMode && mode !== 'schedule') {
+    setMode('schedule');
+  }
 
   if (isTikTokInboxDelivered(post)) {
     return (
@@ -97,8 +104,7 @@ export default function PostSidebarWhenDock({
     );
   }
 
-  const activeMode: PublishMode =
-    onPublishNow && isPublishNow ? 'now' : 'schedule';
+  const activeMode: PublishMode = onPublishNow ? mode : 'schedule';
   const isTikTok = post.platform === CredentialPlatform.TIKTOK;
   const isTikTokBlocked = isTikTok && !isTikTokReady;
   const isChannelMissing = !isChannelConnected;
@@ -113,9 +119,6 @@ export default function PostSidebarWhenDock({
         : undefined;
   const isBlocked =
     isSavingSchedule || isPublishBlocked || isTikTokBlocked || isChannelMissing;
-  // A publish hold pauses a post that already has its time. A member saving it
-  // in the app is the review that clears the hold, so it needs no edit first.
-  const isPaused = post.targetExecutionState === TargetExecutionState.PAUSED;
 
   return (
     <div className={DOCK_CLASS_NAME} data-testid="post-when-dock">
@@ -136,45 +139,45 @@ export default function PostSidebarWhenDock({
         </p>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <FormDateTimePicker
-          value={scheduleDraft}
-          timezone={browserTimezone}
-          isDisabled={activeMode === 'now'}
-          onChange={(value: Date | null) =>
-            onScheduleChange(value ? value.toISOString() : '')
-          }
-        />
-        <p className="text-xs text-muted-foreground">
-          {translate('scheduledTime')} ·{' '}
-          {browserTimezone || translate('localTimezone')}
-        </p>
-      </div>
-
       {onPublishNow ? (
-        <Checkbox
-          isChecked={isPublishNow}
-          label={translate('publishNow')}
-          onCheckedChange={(checked) => setIsPublishNow(checked === true)}
+        <SegmentedControl
+          ariaLabel={translate('publishTiming')}
+          onValueChange={(mode) => {
+            setHasChosenMode(true);
+            setMode(mode);
+          }}
+          options={[
+            { label: translate('now'), value: 'now' },
+            { label: translate('schedule'), value: 'schedule' },
+          ]}
+          value={activeMode}
         />
       ) : null}
 
       {activeMode === 'schedule' ? (
+        <div className="flex flex-col gap-2">
+          <FormDateTimePicker
+            value={scheduleDraft}
+            timezone={browserTimezone}
+            onChange={(value: Date | null) =>
+              onScheduleChange(value ? value.toISOString() : '')
+            }
+          />
+          <p className="text-xs text-muted-foreground">
+            {translate('scheduledTime')} ·{' '}
+            {browserTimezone || translate('localTimezone')}
+          </p>
+        </div>
+      ) : null}
+
+      {activeMode === 'schedule' ? (
         <Button
-          label={
-            isSavingSchedule
-              ? translate('saving')
-              : isPaused
-                ? translate('approveAndSchedule')
-                : translate('schedule')
-          }
+          label={isSavingSchedule ? translate('saving') : translate('schedule')}
           variant={ButtonVariant.DEFAULT}
           className="w-full"
           withWrapper={false}
           isLoading={isSavingSchedule}
-          isDisabled={
-            (!isScheduleDirty && !isPaused) || !scheduleDraft || isBlocked
-          }
+          isDisabled={!isScheduleDirty || !scheduleDraft || isBlocked}
           onClick={onScheduleSave}
         />
       ) : onPublishViaTikTokApp ? (

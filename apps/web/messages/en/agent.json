@@ -338,7 +338,6 @@
     "useSet": "Use set"
   },
   "postSidebarSchedule": {
-    "approveAndSchedule": "Approve and schedule",
     "chooseDateTime": "Choose a date and time",
     "connectChannel": "Connect a channel to publish",
     "connectChannelAction": "Connect a channel",
