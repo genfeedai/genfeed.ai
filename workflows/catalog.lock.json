@@ -13,6 +13,10 @@
       "sha256": "4cd983f8ace5ce35fba6d7e8aaa194c54deaa6bf0c3d0fba1180e2fdc84c0b23"
     },
     {
+      "path": "carousel-brand-titles/workflow.json",
+      "sha256": "669a4dae2a14918a14b021b8844a95be710696cef3f6ac2258ed76b6d8c6b8a5"
+    },
+    {
       "path": "compose-video-scenes/workflow.json",
       "sha256": "2ad1733867184ae84d208ca5fba400b042fbeb7fb712e60a26dcd0f9db6ef7d8"
     },
@@ -89,6 +93,10 @@
       "sha256": "64ecf6f1ebba7e088b91206129fbb221657521f24fed71416bb3316fa5db9acf"
     },
     {
+      "path": "model-comparison/workflow.json",
+      "sha256": "9fecd3b213f4b4aa4971fbf3976c9cedf190c4d928c26e5340fc6cfe582da190"
+    },
+    {
       "path": "motivational-quote-image/workflow.json",
       "sha256": "341aa579a8308e2f2f7966a5b0c7f74fd0c3f90f32c3b0906882c3e1ddb0f50b"
     },
@@ -162,7 +170,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "f3a16babcf43551a4a448e72573b6b1c46bfdf2b",
-  "sourceCommittedAt": "2026-12-09T21:23:43.000Z",
+  "sourceCommit": "0a48ac59bbb39cb46dc4a8a407951171b9abc273",
+  "sourceCommittedAt": "2026-12-09T21:43:37.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

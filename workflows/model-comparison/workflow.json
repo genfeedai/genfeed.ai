@@ -1,0 +1,680 @@
+{
+  "key": "model-comparison",
+  "label": "Model Comparison",
+  "category": "generation",
+  "description": "Run the same three shot prompts through two video models and get one 9:16 video that shows them stacked, the first model on top and the second below, each with its name on it, three shots in a row. Use it to see which model handles a prompt better before spending on a full piece. The two models are set on the clip nodes, and the run record lists the credits each node spent.",
+  "icon": "film",
+  "version": 1,
+  "changeSummary": "Two models, same prompts, stacked in one video with labels.",
+  "inputVariables": [
+    {
+      "key": "shot1",
+      "label": "Shot 1",
+      "description": "The prompt for shot 1. Both models get exactly this text.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "shot2",
+      "label": "Shot 2",
+      "description": "The prompt for shot 2.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "shot3",
+      "label": "Shot 3",
+      "description": "The prompt for shot 3.",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "labelA",
+      "label": "Label A",
+      "description": "Name shown on the top clip. Keep it in step with the model set on the A nodes.",
+      "type": "text",
+      "required": false,
+      "defaultValue": "Kling 4.0"
+    },
+    {
+      "key": "labelB",
+      "label": "Label B",
+      "description": "Name shown on the bottom clip. Keep it in step with the model set on the B nodes.",
+      "type": "text",
+      "required": false,
+      "defaultValue": "Seedance 2.5"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-shot1",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 40
+      },
+      "data": {
+        "label": "Shot 1",
+        "config": {
+          "inputName": "shot1",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-shot2",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "data": {
+        "label": "Shot 2",
+        "config": {
+          "inputName": "shot2",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-shot3",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 320
+      },
+      "data": {
+        "label": "Shot 3",
+        "config": {
+          "inputName": "shot3",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-labelA",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 460
+      },
+      "data": {
+        "label": "Label A",
+        "config": {
+          "inputName": "labelA",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Kling 4.0"
+        }
+      }
+    },
+    {
+      "id": "input-labelB",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "data": {
+        "label": "Label B",
+        "config": {
+          "inputName": "labelB",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Seedance 2.5"
+        }
+      }
+    },
+    {
+      "id": "clip-a-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 400,
+        "y": 40
+      },
+      "data": {
+        "label": "Shot 1 Clip A",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": false
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "label-a-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 780,
+        "y": 40
+      },
+      "data": {
+        "label": "Shot 1 Label A",
+        "config": {
+          "actionId": "effect-text-overlay",
+          "parameters": {
+            "position": "top",
+            "fontSize": 56,
+            "textColor": "#FFFFFF"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "clip-b-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 400,
+        "y": 230
+      },
+      "data": {
+        "label": "Shot 1 Clip B",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": false
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "label-b-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 780,
+        "y": 230
+      },
+      "data": {
+        "label": "Shot 1 Label B",
+        "config": {
+          "actionId": "effect-text-overlay",
+          "parameters": {
+            "position": "top",
+            "fontSize": 56,
+            "textColor": "#FFFFFF"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "split-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1160,
+        "y": 135
+      },
+      "data": {
+        "label": "Shot 1 Stacked",
+        "config": {
+          "actionId": "effect-split-screen",
+          "parameters": {
+            "layout": "vertical",
+            "width": 1080,
+            "height": 1920,
+            "audioFrom": "none"
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "clip-a-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 400,
+        "y": 460
+      },
+      "data": {
+        "label": "Shot 2 Clip A",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": false
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "label-a-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 780,
+        "y": 460
+      },
+      "data": {
+        "label": "Shot 2 Label A",
+        "config": {
+          "actionId": "effect-text-overlay",
+          "parameters": {
+            "position": "top",
+            "fontSize": 56,
+            "textColor": "#FFFFFF"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "clip-b-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 400,
+        "y": 650
+      },
+      "data": {
+        "label": "Shot 2 Clip B",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": false
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "label-b-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 780,
+        "y": 650
+      },
+      "data": {
+        "label": "Shot 2 Label B",
+        "config": {
+          "actionId": "effect-text-overlay",
+          "parameters": {
+            "position": "top",
+            "fontSize": 56,
+            "textColor": "#FFFFFF"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "split-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1160,
+        "y": 555
+      },
+      "data": {
+        "label": "Shot 2 Stacked",
+        "config": {
+          "actionId": "effect-split-screen",
+          "parameters": {
+            "layout": "vertical",
+            "width": 1080,
+            "height": 1920,
+            "audioFrom": "none"
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "clip-a-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 400,
+        "y": 880
+      },
+      "data": {
+        "label": "Shot 3 Clip A",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": false
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "label-a-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 780,
+        "y": 880
+      },
+      "data": {
+        "label": "Shot 3 Label A",
+        "config": {
+          "actionId": "effect-text-overlay",
+          "parameters": {
+            "position": "top",
+            "fontSize": 56,
+            "textColor": "#FFFFFF"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "clip-b-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 400,
+        "y": 1070
+      },
+      "data": {
+        "label": "Shot 3 Clip B",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "16:9",
+            "duration": 5,
+            "generate_audio": false
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "label-b-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 780,
+        "y": 1070
+      },
+      "data": {
+        "label": "Shot 3 Label B",
+        "config": {
+          "actionId": "effect-text-overlay",
+          "parameters": {
+            "position": "top",
+            "fontSize": 56,
+            "textColor": "#FFFFFF"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "split-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1160,
+        "y": 975
+      },
+      "data": {
+        "label": "Shot 3 Stacked",
+        "config": {
+          "actionId": "effect-split-screen",
+          "parameters": {
+            "layout": "vertical",
+            "width": 1080,
+            "height": 1920,
+            "audioFrom": "none"
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1560,
+        "y": 420
+      },
+      "data": {
+        "label": "Join Shots",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1940,
+        "y": 420
+      },
+      "data": {
+        "label": "Comparison Video",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-shot1-clip-a",
+      "source": "input-shot1",
+      "target": "clip-a-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-clip-a-1-label",
+      "source": "clip-a-1",
+      "target": "label-a-1",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-labelA-a-1",
+      "source": "input-labelA",
+      "target": "label-a-1",
+      "targetHandle": "text"
+    },
+    {
+      "id": "e-shot1-clip-b",
+      "source": "input-shot1",
+      "target": "clip-b-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-clip-b-1-label",
+      "source": "clip-b-1",
+      "target": "label-b-1",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-labelB-b-1",
+      "source": "input-labelB",
+      "target": "label-b-1",
+      "targetHandle": "text"
+    },
+    {
+      "id": "e-split-1-a",
+      "source": "label-a-1",
+      "target": "split-1",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-split-1-b",
+      "source": "label-b-1",
+      "target": "split-1",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-split-1-stitch",
+      "source": "split-1",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-1"
+    },
+    {
+      "id": "e-shot2-clip-a",
+      "source": "input-shot2",
+      "target": "clip-a-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-clip-a-2-label",
+      "source": "clip-a-2",
+      "target": "label-a-2",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-labelA-a-2",
+      "source": "input-labelA",
+      "target": "label-a-2",
+      "targetHandle": "text"
+    },
+    {
+      "id": "e-shot2-clip-b",
+      "source": "input-shot2",
+      "target": "clip-b-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-clip-b-2-label",
+      "source": "clip-b-2",
+      "target": "label-b-2",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-labelB-b-2",
+      "source": "input-labelB",
+      "target": "label-b-2",
+      "targetHandle": "text"
+    },
+    {
+      "id": "e-split-2-a",
+      "source": "label-a-2",
+      "target": "split-2",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-split-2-b",
+      "source": "label-b-2",
+      "target": "split-2",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-split-2-stitch",
+      "source": "split-2",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-2"
+    },
+    {
+      "id": "e-shot3-clip-a",
+      "source": "input-shot3",
+      "target": "clip-a-3",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-clip-a-3-label",
+      "source": "clip-a-3",
+      "target": "label-a-3",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-labelA-a-3",
+      "source": "input-labelA",
+      "target": "label-a-3",
+      "targetHandle": "text"
+    },
+    {
+      "id": "e-shot3-clip-b",
+      "source": "input-shot3",
+      "target": "clip-b-3",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-clip-b-3-label",
+      "source": "clip-b-3",
+      "target": "label-b-3",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-labelB-b-3",
+      "source": "input-labelB",
+      "target": "label-b-3",
+      "targetHandle": "text"
+    },
+    {
+      "id": "e-split-3-a",
+      "source": "label-a-3",
+      "target": "split-3",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-split-3-b",
+      "source": "label-b-3",
+      "target": "split-3",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "e-split-3-stitch",
+      "source": "split-3",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-3"
+    },
+    {
+      "id": "e-stitch-output",
+      "source": "stitch",
+      "target": "output-video",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    }
+  ]
+}
