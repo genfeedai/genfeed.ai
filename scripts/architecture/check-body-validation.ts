@@ -89,10 +89,6 @@ const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
     count: 2,
-    file: 'apps/server/api/src/collections/agent-threads/controllers/agent-threads.controller.ts',
-  },
-  {
-    count: 2,
     file: 'apps/server/api/src/collections/personas/controllers/personas-content.controller.ts',
   },
   {

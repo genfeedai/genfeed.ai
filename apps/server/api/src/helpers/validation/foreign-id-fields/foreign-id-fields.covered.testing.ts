@@ -12,6 +12,16 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // A memory of another organization cannot be pinned to a thread, and the
+      // bulk archive is scoped to the caller's organization and user, so a brand
+      // of another organization archives nothing.
+      fields: [
+        'BulkUpdateAgentThreadsDto.brandId',
+        'UpdateAgentThreadDto.memoryEntryIds',
+      ],
+      spec: 'collections/agent-threads/services/agent-threads.service.spec.ts',
+    },
+    {
       // A brand, campaign, message or content item of another organization is
       // refused and no memory is stored (AgentMemoriesService.createMemory).
       fields: [

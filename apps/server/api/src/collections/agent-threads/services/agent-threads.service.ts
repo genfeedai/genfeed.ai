@@ -7,6 +7,7 @@ import {
   AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY,
   toExternalToolCallMetadata,
 } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
+import { assertThreadMemoriesOwned } from '@api/collections/agent-threads/utils/assert-thread-memories-owned.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
@@ -238,7 +239,7 @@ export class AgentThreadsService extends BaseService<
     return result.count ?? 0;
   }
 
-  updateThreadMetadata(
+  async updateThreadMetadata(
     threadId: string,
     organizationId: string,
     payload: Partial<{
@@ -251,6 +252,11 @@ export class AgentThreadsService extends BaseService<
       memoryEntryIds: string[];
     }>,
   ): Promise<AgentRoomDocument> {
+    await assertThreadMemoriesOwned(
+      this.prisma,
+      organizationId,
+      payload.memoryEntryIds,
+    );
     return this.updateThreadFields(threadId, organizationId, payload);
   }
 
