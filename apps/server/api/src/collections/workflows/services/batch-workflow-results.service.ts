@@ -21,9 +21,9 @@ const OUTPUT_CATEGORIES = [
   IngredientCategory.AUDIO,
 ];
 
-export type BatchItemStatus = 'completed' | 'failed' | 'pending' | 'running';
+type ListItemStatus = 'completed' | 'failed' | 'pending' | 'running';
 
-export type BatchItemResult = {
+type ListItemResult = {
   error?: string;
   /** The child workflow run of this item, once it started. */
   executionId?: string;
@@ -31,17 +31,17 @@ export type BatchItemResult = {
   /** Library asset the item produced. */
   outputAssetId?: string;
   outputCategory?: string;
-  status: BatchItemStatus;
+  status: ListItemStatus;
 };
 
 export type BatchResults = {
-  batchId: string;
+  runId: string;
   /** Items finished, failed or not. */
   doneCount: number;
   failedCount: number;
   itemCount: number;
   /** In the order of the input list. */
-  items: BatchItemResult[];
+  items: ListItemResult[];
   status: string;
 };
 
@@ -54,11 +54,11 @@ export class BatchWorkflowResultsService {
   /** Null when the execution is not a run over a list. */
   async read(
     organizationId: string,
-    batchId: string,
+    runId: string,
   ): Promise<BatchResults | null> {
     const parent = await this.prisma.workflowExecution.findFirst({
       select: { error: true, id: true, result: true, status: true },
-      where: scopedWhere(organizationId, { id: batchId }),
+      where: scopedWhere(organizationId, { id: runId }),
     });
     if (!parent) return null;
 
@@ -75,6 +75,7 @@ export class BatchWorkflowResultsService {
         parentExecutionId: parent.id,
       }),
     );
+    // sql-risk-audit: ignore unbounded-read -- Bounded by `idempotencyKey in keys`: a list holds at most 100 items, one child run per key.
     const children = await this.prisma.workflowExecution.findMany({
       select: { error: true, id: true, idempotencyKey: true, status: true },
       where: scopedWhere(organizationId, { idempotencyKey: { in: keys } }),
@@ -84,7 +85,7 @@ export class BatchWorkflowResultsService {
     );
     const parentIsTerminal = isTerminalWorkflowExecutionStatus(parent.status);
 
-    const items: BatchItemResult[] = [];
+    const items: ListItemResult[] = [];
     for (const [index, key] of keys.entries()) {
       const child = childByKey.get(key);
       if (!child) {
@@ -130,7 +131,7 @@ export class BatchWorkflowResultsService {
 
     const failedCount = items.filter((item) => item.status === 'failed').length;
     return {
-      batchId: parent.id,
+      runId: parent.id,
       doneCount: items.filter(
         (item) => item.status === 'completed' || item.status === 'failed',
       ).length,

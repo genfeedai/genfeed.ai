@@ -278,7 +278,7 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
     expect(result).toEqual({
       creditsUsed: 0,
       data: {
-        batchId: 'batch-1',
+        runId: 'batch-1',
         itemCount: 3,
         status: 'queued',
         workflowId: 'wf-1',
@@ -708,7 +708,7 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
 
   it('adds each item of a run over a list, in the order the list was given', async () => {
     const batch = {
-      batchId: 'batch-1',
+      runId: 'batch-1',
       doneCount: 2,
       failedCount: 1,
       itemCount: 3,

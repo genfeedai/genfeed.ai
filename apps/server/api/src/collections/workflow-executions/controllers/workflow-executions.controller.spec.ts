@@ -295,7 +295,7 @@ describe('WorkflowExecutionsController', () => {
 
   describe('getBatchResults', () => {
     it('returns the per-item results of an execution the caller can read', async () => {
-      const batch = { batchId: 'exec-1', itemCount: 2, items: [] };
+      const batch = { runId: 'exec-1', itemCount: 2, items: [] };
       mockService.findOne.mockResolvedValue({ id: 'exec-1' });
       mockBatchResults.read.mockResolvedValue(batch);
 

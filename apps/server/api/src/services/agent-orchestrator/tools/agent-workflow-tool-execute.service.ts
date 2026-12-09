@@ -401,12 +401,12 @@ export class AgentWorkflowToolExecuteService {
           success: true,
         };
       }
-      const batchId =
+      const runId =
         await this.batchWorkflowExecutionService.startItemBatchExecution(batch);
       return {
         creditsUsed: 0,
         data: {
-          batchId,
+          runId,
           itemCount: batch.items.length,
           status: 'queued',
           workflowId,

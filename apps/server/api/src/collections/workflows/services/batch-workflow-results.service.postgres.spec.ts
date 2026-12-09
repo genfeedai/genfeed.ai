@@ -145,7 +145,7 @@ describe.skipIf(!connectionString)(
       const results = await service.read(orgId, parentId);
 
       expect(results).toEqual({
-        batchId: parentId,
+        runId: parentId,
         doneCount: 2,
         failedCount: 1,
         itemCount: 4,

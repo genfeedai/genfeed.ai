@@ -69,7 +69,7 @@ export interface WorkflowRunListParams {
 }
 
 /** One item of a run over a list. */
-export interface WorkflowBatchItem {
+interface WorkflowBatchItem {
   error?: string;
   executionId?: string;
   index: number;
@@ -79,8 +79,8 @@ export interface WorkflowBatchItem {
 }
 
 /** Where a run over a list stands, item by item, in the order the list was given. */
-export interface WorkflowBatchResults {
-  batchId: string;
+interface WorkflowBatchResults {
+  runId: string;
   doneCount: number;
   failedCount: number;
   itemCount: number;

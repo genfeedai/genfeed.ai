@@ -162,9 +162,9 @@ export class BatchWorkflowExecutionService implements OnModuleInit {
   /** Per-item status and output assets of a batch; null when the id is not a batch. */
   readBatchResults(
     organizationId: string,
-    batchId: string,
+    runId: string,
   ): Promise<BatchResults | null> {
-    return this.batchResults.read(organizationId, batchId);
+    return this.batchResults.read(organizationId, runId);
   }
 
   private async findPinnedWorkflow(workflowId: string, organizationId: string) {

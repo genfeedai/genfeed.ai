@@ -988,7 +988,7 @@ describe('ClientService (MCP)', () => {
 
     it('adds the per-item results when the run is a run over a list', async () => {
       const batch = {
-        batchId: 'run-2',
+        runId: 'run-2',
         doneCount: 1,
         failedCount: 0,
         itemCount: 3,

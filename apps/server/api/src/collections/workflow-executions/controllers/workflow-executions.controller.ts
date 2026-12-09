@@ -361,19 +361,13 @@ export class WorkflowExecutionsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/batch-results')
-  @ApiOperation({
-    summary:
-      'Get each item of a run over a list, in the order the list was given',
-  })
+  @ApiOperation({ summary: 'Get each item of a run over a list, in order' })
   @ApiParam({ description: 'Batch execution ID', name: 'id' })
   @ApiResponse({
     description: 'Per-item status and output assets',
     status: 200,
   })
-  @ApiResponse({
-    description: 'Execution is not a run over a list',
-    status: 404,
-  })
+  @ApiResponse({ description: 'Not a run over a list', status: 404 })
   async getBatchResults(
     @Req() req: Request,
     @CurrentUser() user: User,
