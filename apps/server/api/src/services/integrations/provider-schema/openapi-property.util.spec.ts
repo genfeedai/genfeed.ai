@@ -1,7 +1,9 @@
 import {
+  hasUnresolvedOpenapiRefs,
+  inlineOpenapiInputSchema,
   resolveOpenapiProperties,
   resolveOpenapiProperty,
-} from '@workers/services/openapi-property.util';
+} from '@api/services/integrations/provider-schema/openapi-property.util';
 
 const openapi = {
   components: {
@@ -66,6 +68,43 @@ describe('resolveOpenapiProperty', () => {
     ).toMatchObject({
       prompt: { type: 'string' },
       quality: { enum: ['low', 'medium', 'high'], type: 'string' },
+    });
+  });
+});
+
+describe('inlineOpenapiInputSchema', () => {
+  it('inlines enums behind allOf refs and drops the pointers', () => {
+    const input = {
+      properties: {
+        mode: {
+          allOf: [{ $ref: '#/components/schemas/mode' }],
+          default: 'pro',
+        },
+        prompt: { type: 'string' },
+        quality: {
+          anyOf: [{ $ref: '#/components/schemas/quality' }, { type: 'null' }],
+        },
+      },
+      type: 'object',
+    };
+    const inlined = inlineOpenapiInputSchema(input, openapi);
+    expect(inlined.properties).toEqual({
+      mode: {
+        default: 'pro',
+        enum: ['standard', 'pro'],
+        title: 'mode',
+        type: 'string',
+      },
+      prompt: { type: 'string' },
+      quality: { enum: ['low', 'medium', 'high'], type: 'string' },
+    });
+    expect(hasUnresolvedOpenapiRefs(inlined)).toBe(false);
+    expect(hasUnresolvedOpenapiRefs(input)).toBe(true);
+  });
+
+  it('leaves a schema without properties alone', () => {
+    expect(inlineOpenapiInputSchema({ type: 'object' }, openapi)).toEqual({
+      type: 'object',
     });
   });
 });

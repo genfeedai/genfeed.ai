@@ -7,8 +7,10 @@ import type {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addOrganizationMember,
+  approveModel,
   createOrganizationBrand,
   createWarmupAccount,
+  fetchProviderModel,
   filterPricingRows,
   findMissingDiscordChannels,
   findMissingExternalPacks,
@@ -32,7 +34,9 @@ import {
   readOrganizationsReport,
   readPublishPipeline,
   readTrainingsReport,
+  restoreProvider,
   retireModel,
+  retireProvider,
   revokeOperatorKey,
   scanOrganizationBrand,
   seedArticles,
@@ -339,6 +343,45 @@ describe('operations/admin', () => {
       expect(adminPatch).toHaveBeenCalledWith('/models/model%2Fwith%20space', {
         lifecycle: 'RETIRED',
       });
+    });
+
+    it('queues Fetch now for one provider endpoint', async () => {
+      adminPost.mockReset();
+      adminPost.mockResolvedValue({ jobId: 'job-1' });
+      const input = {
+        category: 'video',
+        endpoint: 'acme/new-video',
+        provider: 'replicate' as const,
+      };
+
+      await expect(fetchProviderModel(input)).resolves.toEqual({ jobId: 'job-1' });
+      expect(adminPost.mock.calls).toEqual([['/admin/model-pricing/fetch', input]]);
+    });
+
+    it('retires a provider as a dry run or for real, and restores it', async () => {
+      adminPost.mockReset();
+      adminPost.mockResolvedValue({ models: [] });
+
+      await retireProvider('voyager', true);
+      await retireProvider('voyager', false);
+      await restoreProvider('voyager');
+
+      expect(adminPost.mock.calls).toEqual([
+        ['/admin/model-pricing/providers/voyager/retire', { isDryRun: true }],
+        ['/admin/model-pricing/providers/voyager/retire', { isDryRun: false }],
+        ['/admin/model-pricing/providers/voyager/restore'],
+      ]);
+    });
+
+    it('approves a model through the registry review', async () => {
+      adminPatch.mockReset();
+      adminPatch.mockResolvedValue({});
+
+      await approveModel('acme/new-video');
+
+      expect(adminPatch.mock.calls).toEqual([
+        ['/models/acme%2Fnew-video', { reviewStatus: 'approved' }],
+      ]);
     });
 
     it('posts the article seed input as given', async () => {

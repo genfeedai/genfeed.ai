@@ -3,6 +3,8 @@ import {
   getDefaultVideoResolution,
   getVideoResolutionsByModel,
   hasResolutionOptions,
+  resolveModelDefaultResolution,
+  resolveModelResolutionOptions,
   videoModelResolutions,
 } from '@helpers/media/video-resolution/video-resolution.helper';
 import { describe, expect, it } from 'vitest';
@@ -142,5 +144,32 @@ describe('hasResolutionOptions', () => {
 
   it('returns false for an unknown model', () => {
     expect(hasResolutionOptions('no-such-model')).toBe(false);
+  });
+});
+
+describe('resolveModelResolutionOptions', () => {
+  it('offers the row resolutions of a model approved from the provider list', () => {
+    const row = {
+      defaultResolution: '1080p',
+      key: 'acme/new-video',
+      resolutions: ['480p', '720p', '1080p', '4k'],
+    };
+    expect(resolveModelResolutionOptions(row)).toEqual([
+      { label: '480p', value: '480p' },
+      { label: '720p', value: '720p' },
+      { label: '1080p', value: '1080p' },
+      { label: '4K', value: '4k' },
+    ]);
+    expect(resolveModelDefaultResolution(row)).toBe('1080p');
+  });
+
+  it('keeps the curated table for a curated model', () => {
+    const key = MODEL_KEYS.REPLICATE_MINIMAX_H3;
+    expect(
+      resolveModelResolutionOptions({ key, resolutions: ['1080p'] }),
+    ).toEqual(getVideoResolutionsByModel(key));
+    expect(resolveModelDefaultResolution({ key, resolutions: ['1080p'] })).toBe(
+      '2K',
+    );
   });
 });

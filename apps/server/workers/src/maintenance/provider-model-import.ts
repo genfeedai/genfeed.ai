@@ -11,7 +11,6 @@ import {
   type FalCandidateContract,
   prepareFalModelContract,
 } from '@workers/services/fal-model-contract.util';
-import { resolveOpenapiProperty } from '@workers/services/openapi-property.util';
 import {
   prepareReplicateModelContract,
   type ReplicateCandidateContract,
@@ -25,130 +24,13 @@ export interface ProviderModelImportTarget {
   provider: ModelProvider.REPLICATE | ModelProvider.FAL;
 }
 
-const replicateCandidates: readonly [string, ModelCategory][] = [
-  // Official provider catalog verified 2026-10-09. Include reviewed entries so
-  // an explicit import can refresh the complete family without changing approval.
-  ...[
-    '1-lite',
-    '1-pro',
-    '1-pro-fast',
-    '2.0',
-    '2.0-fast',
-    '2.0-mini',
-    '2.5',
-  ].map((version): [string, ModelCategory] => [
-    `bytedance/seedance-${version}`,
-    ModelCategory.VIDEO,
-  ]),
-  ['alibaba/wan-3', ModelCategory.VIDEO],
-  ['alibaba/happywan', ModelCategory.VIDEO],
-  ['alibaba/qwen-image-3', ModelCategory.IMAGE],
-  ['alibaba/qwen-image-3-pro', ModelCategory.IMAGE],
-  ['xai/grok-imagine-image-2', ModelCategory.IMAGE],
-  ['xai/grok-imagine-video-1.5', ModelCategory.VIDEO],
-  ['black-forest-labs/flux-3', ModelCategory.VIDEO],
-  ['google/gemini-omni-1.1', ModelCategory.VIDEO],
-  ['lightricks/ltx-2.5-fast', ModelCategory.VIDEO],
-];
-
-const falFamilies: readonly [string, ModelCategory, readonly string[]][] = [
-  ...[
-    'bytedance/seedance-2.0',
-    'bytedance/seedance-2.0/fast',
-    'bytedance/seedance-2.0/mini',
-    'bytedance/seedance-2.0/us',
-    'bytedance/seedance-2.5',
-    'bytedance/seedance-2.5/us',
-  ].map((family): [string, ModelCategory, readonly string[]] => [
-    family,
-    ModelCategory.VIDEO,
-    ['text-to-video', 'image-to-video', 'reference-to-video'],
-  ]),
-  ['bytedance/seedance-2.5', ModelCategory.VIDEO_EDIT, ['draft/complete']],
-  ...[
-    'fal-ai/bytedance/seedance/v1/pro',
-    'fal-ai/bytedance/seedance/v1/pro/fast',
-  ].map((family): [string, ModelCategory, readonly string[]] => [
-    family,
-    ModelCategory.VIDEO,
-    ['text-to-video', 'image-to-video'],
-  ]),
-  [
-    'alibaba/wan-3.0',
-    ModelCategory.VIDEO,
-    ['text-to-video', 'image-to-video', 'reference-to-video'],
-  ],
-  [
-    'alibaba/happy-wan',
-    ModelCategory.VIDEO,
-    ['text-to-video', 'image-to-video', 'reference-to-video'],
-  ],
-  ['alibaba/qwen-image-3', ModelCategory.IMAGE, ['text-to-image', 'edit']],
-  [
-    'xai/grok-imagine-image/v2.0',
-    ModelCategory.IMAGE,
-    ['text-to-image', 'edit'],
-  ],
-  [
-    'xai/grok-imagine-video/v1.5',
-    ModelCategory.VIDEO,
-    ['text-to-video', 'image-to-video', 'reference-to-video'],
-  ],
-  [
-    'google/gemini-omni-flash/v1.2',
-    ModelCategory.VIDEO,
-    ['text-to-video', 'image-to-video', 'reference-to-video', 'edit'],
-  ],
-  [
-    'blackforestlabs/flux-3',
-    ModelCategory.VIDEO,
-    [
-      'text-to-video',
-      'image-to-video',
-      'first-last-frame-to-video',
-      'keyframes-to-video',
-      'extend-video',
-      'text-to-video/draft',
-      'image-to-video/draft',
-      'first-last-frame-to-video/draft',
-      'keyframes-to-video/draft',
-      'extend-video/draft',
-      'draft-enhance',
-      'edit-video',
-    ],
-  ],
-  [
-    'alibaba/happy-horse/v1.1',
-    ModelCategory.VIDEO,
-    ['text-to-video', 'image-to-video'],
-  ],
-];
-
+/**
+ * The catalog models an import can refresh. A model the catalog does not
+ * list is fetched by its endpoint (`--model` with `--category`, or Fetch now
+ * from the admin API), so no hand-kept candidate list is needed.
+ */
 export function providerModelImportTargets(): ProviderModelImportTarget[] {
-  const targets: ProviderModelImportTarget[] = replicateCandidates.map(
-    ([endpoint, category]) => ({
-      category,
-      endpoint,
-      provider: ModelProvider.REPLICATE,
-    }),
-  );
-  for (const [family, category, tasks] of falFamilies) {
-    for (const task of tasks)
-      targets.push({
-        category:
-          task === 'draft-enhance'
-            ? ModelCategory.VIDEO_UPSCALE
-            : task === 'edit' ||
-                task === 'edit-video' ||
-                task.startsWith('extend-video')
-              ? category === ModelCategory.IMAGE
-                ? ModelCategory.IMAGE_EDIT
-                : ModelCategory.VIDEO_EDIT
-              : category,
-        endpoint: `${family}/${task}`,
-        provider: ModelProvider.FAL,
-      });
-  }
+  const targets: ProviderModelImportTarget[] = [];
   for (const model of UNIFIED_MODEL_CATALOG) {
     if (
       model.provider !== ModelProvider.REPLICATE &&
@@ -394,91 +276,4 @@ export async function collectFalImportMetadata(
     }
   }
   return models;
-}
-
-export function providerModelCapabilities(
-  schema: Record<string, unknown>,
-  openapi: Record<string, unknown> = {},
-) {
-  const properties = isRecord(schema.properties) ? schema.properties : {};
-  const property = (name: string) =>
-    resolveOpenapiProperty(
-      isRecord(properties[name]) ? properties[name] : {},
-      openapi,
-    );
-  const aspect = property('aspect_ratio');
-  const duration = property('duration');
-  const count = property('num_images');
-  const required = Array.isArray(schema.required) ? schema.required : [];
-  const referenceKeys = [
-    'image',
-    'image_url',
-    'images',
-    'image_urls',
-    'reference_images',
-    'reference_image_urls',
-    'start_image_url',
-    'first_frame_url',
-    'first_frame_image',
-  ];
-  const referenceArray = referenceKeys
-    .map(property)
-    .find((value) => value.type === 'array');
-  const hasEndFrame = [
-    'end_image_url',
-    'last_frame_image',
-    'last_frame',
-    'end_image',
-    'last_frame_url',
-  ].some((key) => key in properties);
-  const enumDurations = Array.isArray(duration.enum)
-    ? duration.enum
-        .map(Number)
-        .filter((value) => Number.isInteger(value) && value > 0)
-    : [];
-  const durations = enumDurations.length
-    ? enumDurations
-    : typeof duration.minimum === 'number' &&
-        typeof duration.maximum === 'number' &&
-        Number.isInteger(duration.minimum) &&
-        Number.isInteger(duration.maximum) &&
-        duration.minimum > 0 &&
-        duration.maximum - duration.minimum <= 60
-      ? Array.from(
-          { length: duration.maximum - duration.minimum + 1 },
-          (_, index) => Number(duration.minimum) + index,
-        )
-      : [];
-  const defaultDuration = Number(duration.default);
-  return {
-    aspectRatios: Array.isArray(aspect.enum)
-      ? aspect.enum.filter(
-          (value): value is string => typeof value === 'string',
-        )
-      : [],
-    ...(typeof aspect.default === 'string'
-      ? { defaultAspectRatio: aspect.default }
-      : {}),
-    ...(Number.isInteger(defaultDuration) && defaultDuration > 0
-      ? { defaultDuration }
-      : {}),
-    durations,
-    hasAudioToggle: ['generate_audio', 'audio'].some(
-      (key) => property(key).type === 'boolean',
-    ),
-    hasDurationEditing: 'duration' in properties,
-    hasEndFrame,
-    hasInterpolation: hasEndFrame,
-    hasResolutionOptions:
-      'resolution' in properties || 'image_size' in properties,
-    isReferencesMandatory: referenceKeys.some((key) => required.includes(key)),
-    ...(typeof referenceArray?.maxItems === 'number'
-      ? { maxReferences: referenceArray.maxItems }
-      : !referenceArray && referenceKeys.some((key) => key in properties)
-        ? { maxReferences: hasEndFrame ? 2 : 1 }
-        : {}),
-    ...(typeof count.maximum === 'number'
-      ? { maxOutputs: count.maximum, isBatchSupported: count.maximum > 1 }
-      : {}),
-  };
 }

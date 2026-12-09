@@ -1,4 +1,5 @@
 import { deriveRequiredSelectorKeys } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { resolveOpenapiProperties } from '@api/services/integrations/provider-schema/openapi-property.util';
 import {
   classifyReplicateSchemaFamily,
   extractReplicateEndpointSchemas,
@@ -17,7 +18,6 @@ import {
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { hashReplicateProviderContract } from '@libs/utils/provider-contract.util';
 import type { IReplicateModel } from '@workers/interfaces/model-discovery.interface';
-import { resolveOpenapiProperties } from '@workers/services/openapi-property.util';
 
 export interface ReplicateContractPricing {
   /** What the public model page said about billing (#6196). */

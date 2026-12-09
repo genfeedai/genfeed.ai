@@ -1,3 +1,4 @@
+import { providerModelCapabilities } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants';
 import type { PrismaClient } from '@genfeedai/prisma';
@@ -5,7 +6,6 @@ import type { IReplicateModel } from '@workers/interfaces/model-discovery.interf
 import {
   collectFalImportMetadata,
   collectProviderModel,
-  providerModelCapabilities,
   providerModelImportTargets,
 } from '@workers/maintenance/provider-model-import';
 import { parseProviderModelImportArgs } from '@workers/maintenance/provider-model-import.args';
@@ -98,65 +98,24 @@ function fakeFetch(...bodies: unknown[]) {
 }
 
 describe('provider import selection and parameters', () => {
-  it('includes every active Seedance endpoint, including already reviewed models', () => {
-    const targets = providerModelImportTargets();
-    for (const name of [
-      '1-lite',
-      '1-pro',
-      '1-pro-fast',
-      '2.0',
-      '2.0-fast',
-      '2.0-mini',
-      '2.5',
-    ]) {
-      expect(targets).toContainEqual({
-        category: ModelCategory.VIDEO,
-        endpoint: `bytedance/seedance-${name}`,
-        provider: ModelProvider.REPLICATE,
-      });
-    }
-    for (const family of [
-      'bytedance/seedance-2.0',
-      'bytedance/seedance-2.0/fast',
-      'bytedance/seedance-2.0/mini',
-      'bytedance/seedance-2.0/us',
-      'bytedance/seedance-2.5',
-      'bytedance/seedance-2.5/us',
-    ]) {
-      for (const task of [
-        'text-to-video',
-        'image-to-video',
-        'reference-to-video',
-      ]) {
-        expect(targets).toContainEqual({
-          category: ModelCategory.VIDEO,
-          endpoint: `${family}/${task}`,
-          provider: ModelProvider.FAL,
-        });
-      }
-    }
-    expect(targets).toContainEqual({
-      category: ModelCategory.VIDEO_EDIT,
-      endpoint: 'bytedance/seedance-2.5/draft/complete',
-      provider: ModelProvider.FAL,
-    });
-    for (const family of [
-      'fal-ai/bytedance/seedance/v1/pro',
-      'fal-ai/bytedance/seedance/v1/pro/fast',
-    ]) {
-      for (const task of ['text-to-video', 'image-to-video']) {
-        expect(targets).toContainEqual({
-          category: ModelCategory.VIDEO,
-          endpoint: `${family}/${task}`,
-          provider: ModelProvider.FAL,
-        });
-      }
-    }
-    expect(
-      targets.some((target) =>
-        target.endpoint.startsWith('fal-ai/bytedance/seedance/v1/lite/'),
+  it('lists only catalog models, with no hand-kept candidate endpoints', () => {
+    const catalogEndpoints = new Set(
+      UNIFIED_MODEL_CATALOG.map(
+        (model) =>
+          `${model.provider}:${(model.endpoint ?? model.key).split(':')[0]}`,
       ),
-    ).toBe(false);
+    );
+    const targets = providerModelImportTargets();
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets)
+      expect(
+        catalogEndpoints.has(`${target.provider}:${target.endpoint}`),
+        `${target.endpoint} is not in the catalog`,
+      ).toBe(true);
+    expect(
+      new Set(targets.map((target) => `${target.provider}:${target.endpoint}`))
+        .size,
+    ).toBe(targets.length);
   });
   it('can import a catalog model that already has a reviewed rate, such as Nano Banana 3', () => {
     const targets = providerModelImportTargets();
@@ -181,19 +140,6 @@ describe('provider import selection and parameters', () => {
         `${model.key} has no import target`,
       ).toBe(true);
     }
-  });
-  it('includes the verified task variants and keeps provider identities separate', () => {
-    const targets = providerModelImportTargets();
-    expect(targets).toContainEqual(replicate);
-    expect(targets).toContainEqual({
-      ...fal,
-      endpoint: 'blackforestlabs/flux-3/extend-video/draft',
-      category: ModelCategory.VIDEO_EDIT,
-    });
-    expect(
-      new Set(targets.map((target) => `${target.provider}:${target.endpoint}`))
-        .size,
-    ).toBe(targets.length);
   });
   it('resolves component enums and bounded duration values without changing raw schemas', () => {
     expect(providerModelCapabilities(input, openapi)).toMatchObject({
@@ -247,6 +193,42 @@ describe('provider import selection and parameters', () => {
         'other/genfeed',
       ),
     ).toThrow('database_target_mismatch');
+  });
+  it('takes an endpoint outside the catalog only with its provider and category', () => {
+    expect(
+      parseProviderModelImportArgs([
+        '--output',
+        '/tmp/report.json',
+        '--provider',
+        'replicate',
+        '--model',
+        'acme/new-video',
+        '--category',
+        'video',
+      ]).category,
+    ).toBe(ModelCategory.VIDEO);
+    expect(() =>
+      parseProviderModelImportArgs([
+        '--output',
+        '/tmp/report.json',
+        '--model',
+        'acme/new-video',
+        '--category',
+        'video',
+      ]),
+    ).toThrow('category_requires_one_provider_and_model');
+    expect(() =>
+      parseProviderModelImportArgs([
+        '--output',
+        '/tmp/report.json',
+        '--provider',
+        'fal',
+        '--model',
+        'acme/new-video',
+        '--category',
+        'not-a-category',
+      ]),
+    ).toThrow('invalid_import_category');
   });
 });
 

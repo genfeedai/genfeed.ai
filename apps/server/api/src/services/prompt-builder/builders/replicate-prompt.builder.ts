@@ -11,7 +11,7 @@ import type {
   ReplicateInput,
   TrainedModelInput,
 } from '@api/services/prompt-builder/interfaces/replicate-input.interface';
-import { ModelProvider } from '@genfeedai/contracts';
+import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
   calculateAspectRatio,
@@ -115,6 +115,16 @@ export class ReplicatePromptBuilder extends BasePromptBuilder {
 
     if (this.mediaBuilder.supportsModel(model)) {
       return this.mediaBuilder.buildPrompt(model, params, promptText);
+    }
+
+    // A video model approved from the provider list is in no builder's list;
+    // its category, read from the model row, routes it to the video builder
+    // so it gets a video request (duration, frames) and not an image one.
+    if (
+      params.modelCategory === ModelCategory.VIDEO &&
+      !this.imageBuilder.getSupportedModels().includes(model)
+    ) {
+      return this.videoBuilder.buildPrompt(model, params, promptText);
     }
 
     if (this.textBuilder.supportsModel(model)) {

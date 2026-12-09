@@ -777,6 +777,22 @@ describe('ReplicatePromptBuilder', () => {
     });
   });
 
+  describe('buildPrompt - video model approved from the provider list', () => {
+    it('builds a video request, not an image one, for a model in no builder list', () => {
+      const result = builder.buildPrompt(
+        'acme/brand-new-video',
+        {
+          duration: 8,
+          modelCategory: ModelCategory.VIDEO,
+          prompt: 'test',
+        },
+        'test',
+      );
+      expect(result).toMatchObject({ duration: 8, prompt: 'test' });
+      expect(result).not.toHaveProperty('output_format');
+    });
+  });
+
   describe('buildPrompt - Luma Reframe Video', () => {
     it('should build prompt for Luma Reframe Video', () => {
       const result = builder.buildPrompt(

@@ -58,3 +58,51 @@ export function resolveOpenapiProperties(
     ]),
   );
 }
+
+/**
+ * The input schema with every property resolved against its OpenAPI document,
+ * array `items` included. Replicate keeps enums behind `allOf` refs into
+ * `components.schemas`; a stored input schema that keeps those refs loses
+ * them, because the document they point into is not stored with it. Readers
+ * of the stored schema (request builders, the Studio) need the enums inline.
+ */
+export function inlineOpenapiInputSchema(
+  input: Record<string, unknown>,
+  openapi: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!isRecord(input.properties)) return input;
+  const properties = Object.fromEntries(
+    Object.entries(input.properties).map(([key, value]) => {
+      if (!isRecord(value)) return [key, value];
+      const resolved = withoutRefs(resolveOpenapiProperty(value, openapi));
+      const items = resolved.items;
+      return [
+        key,
+        isRecord(items)
+          ? {
+              ...resolved,
+              items: withoutRefs(resolveOpenapiProperty(items, openapi)),
+            }
+          : resolved,
+      ];
+    }),
+  );
+  return { ...input, properties };
+}
+
+/** A resolved property without the pointers its keys were merged from. */
+function withoutRefs(
+  property: Record<string, unknown>,
+): Record<string, unknown> {
+  const { $ref: _ref, allOf: _allOf, ...rest } = property;
+  if (typeof rest.type === 'string') {
+    const { anyOf: _anyOf, oneOf: _oneOf, ...typed } = rest;
+    return typed;
+  }
+  return rest;
+}
+
+/** Whether any input property still points at a `$ref` it cannot resolve alone. */
+export function hasUnresolvedOpenapiRefs(input: unknown): boolean {
+  return JSON.stringify(input ?? null).includes('"$ref"');
+}

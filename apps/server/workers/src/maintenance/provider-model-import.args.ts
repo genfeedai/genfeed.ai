@@ -1,6 +1,8 @@
-import { ModelProvider } from '@genfeedai/contracts';
+import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 
 export interface ProviderModelImportArgs {
+  /** With one `--provider` and one `--model`: import an endpoint the catalog does not list. */
+  category?: ModelCategory;
   databaseTarget?: string;
   endpoints: string[];
   live: boolean;
@@ -23,9 +25,13 @@ export function parseProviderModelImportArgs(
       continue;
     }
     if (
-      !['--output', '--provider', '--model', '--database-target'].includes(
-        flag ?? '',
-      )
+      ![
+        '--output',
+        '--provider',
+        '--model',
+        '--database-target',
+        '--category',
+      ].includes(flag ?? '')
     )
       throw new Error('unknown_import_argument');
     const value = argv[++i];
@@ -34,6 +40,11 @@ export function parseProviderModelImportArgs(
     if (flag === '--output') options.output = value;
     if (flag === '--model') options.endpoints.push(value);
     if (flag === '--database-target') options.databaseTarget = value;
+    if (flag === '--category') {
+      if (!(Object.values(ModelCategory) as string[]).includes(value))
+        throw new Error('invalid_import_category');
+      options.category = value as ModelCategory;
+    }
     if (flag === '--provider') {
       if (value !== ModelProvider.REPLICATE && value !== ModelProvider.FAL)
         throw new Error('invalid_import_provider');
@@ -41,6 +52,8 @@ export function parseProviderModelImportArgs(
     }
   }
   if (!options.output) throw new Error('import_requires_output_path');
+  if (options.category && (!options.provider || options.endpoints.length !== 1))
+    throw new Error('category_requires_one_provider_and_model');
   if (options.live && !options.databaseTarget)
     throw new Error('live_import_requires_explicit_database_target');
   if (!options.live && options.databaseTarget)

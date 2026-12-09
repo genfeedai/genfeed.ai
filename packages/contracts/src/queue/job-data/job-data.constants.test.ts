@@ -12,12 +12,17 @@ import {
   getProgressivePollDelayMs,
   PROGRESSIVE_POLL_DELAY_CURVE_MS,
 } from './progressive-poll-delay';
+import { PROVIDER_MODEL_FETCH_TASK } from './provider-model-fetch-job.interface';
 import {
   REPLICATE_POLL_DELAY_MS,
   REPLICATE_POLL_MAX_ATTEMPTS,
 } from './replicate-poll-job.interface';
 
 describe('job-data constants', () => {
+  it('keeps the provider model fetch task name, which the API and workers share over Redis', () => {
+    expect(PROVIDER_MODEL_FETCH_TASK).toBe('provider-model-fetch');
+  });
+
   it('steps polling delays from fast initial probes to the 15s steady-state cadence', () => {
     expect(PROGRESSIVE_POLL_DELAY_CURVE_MS).toEqual([
       3_000, 5_000, 10_000, 15_000,

@@ -34,6 +34,7 @@ export type ModelRetirementReport = {
 type ModelUpsertOutcome = 'created' | 'unchanged' | 'written';
 
 type ExistingModelRow = {
+  operatorOverriddenFields?: string[];
   aspectRatios: unknown;
   capabilities: unknown;
   category: unknown;
@@ -87,6 +88,7 @@ type ExistingModelRow = {
 };
 
 const EXISTING_MODEL_SELECT = {
+  operatorOverriddenFields: true,
   aspectRatios: true,
   capabilities: true,
   category: true,
@@ -472,8 +474,11 @@ export class ModelCatalogSeedService {
       select: EXISTING_MODEL_SELECT,
       where: { key: entry.key },
     })) as ExistingModelRow | null;
+    // Fields an operator edited on this row stay theirs: the sync stops
+    // writing them, so an approval or correction survives the next deploy.
+    const sharedForUpdate = withoutOperatorOverrides(shared, existingRow);
     const updateData: Prisma.ModelUpdateInput = {
-      ...shared,
+      ...sharedForUpdate,
       ...(entry.endpoint ? { endpoint: entry.endpoint } : {}),
       ...(this.isLifecyclePinnedByOperator(existingRow, entry)
         ? {}
@@ -539,7 +544,7 @@ export class ModelCatalogSeedService {
       }
       if (
         !hasOperatorFieldWrite &&
-        this.isSeedOwnedSnapshotMatch(existingRow, entry, shared)
+        this.isSeedOwnedSnapshotMatch(existingRow, entry, sharedForUpdate)
       ) {
         return 'unchanged';
       }
@@ -557,7 +562,7 @@ export class ModelCatalogSeedService {
   private isSeedOwnedSnapshotMatch(
     row: ExistingModelRow,
     entry: ModelCatalogSeedEntry,
-    shared: ReturnType<ModelCatalogSeedService['buildSharedFields']>,
+    shared: Partial<ReturnType<ModelCatalogSeedService['buildSharedFields']>>,
   ): boolean {
     if (row.isDeleted) return false;
     for (const [key, value] of Object.entries(shared)) {
@@ -594,6 +599,18 @@ export class ModelCatalogSeedService {
     }
     return true;
   }
+}
+
+/** The seed-owned fields minus those an operator overrode on the row. */
+function withoutOperatorOverrides<T extends Record<string, unknown>>(
+  shared: T,
+  row: ExistingModelRow | null,
+): Partial<T> {
+  const overridden = new Set(row?.operatorOverriddenFields ?? []);
+  if (overridden.size === 0) return shared;
+  return Object.fromEntries(
+    Object.entries(shared).filter(([key]) => !overridden.has(key)),
+  ) as Partial<T>;
 }
 
 function asNumber(value: unknown): number | undefined {

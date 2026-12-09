@@ -171,6 +171,40 @@ describe('ModelCatalogSeedService', () => {
     expect(prisma.model.upsert).not.toHaveBeenCalled();
   });
 
+  it('leaves fields an operator overrode alone and still syncs the rest', async () => {
+    const entry = UNIFIED_MODEL_CATALOG.find(
+      (candidate) =>
+        candidate.key === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+    );
+    if (!entry) throw new Error('Nano Banana 3 missing from the catalog');
+    prisma.model.findUnique.mockImplementation(
+      async ({ where }: { where: { key: string } }) =>
+        where.key === entry.key
+          ? {
+              ...entry,
+              draftModelKeys: entry.draftModelKeys ?? [],
+              endpoint: entry.endpoint ?? entry.key,
+              id: 'nb3',
+              isActive: entry.isActive,
+              isDefault: entry.isDefault ?? false,
+              isDeleted: false,
+              isDiscovered: false,
+              isPublic: entry.isPublic ?? true,
+              label: 'Nano Banana 3 (operator label)',
+              maxReferences: 14,
+              operatorOverriddenFields: ['label', 'maxReferences'],
+            }
+          : null,
+    );
+
+    await service.reconcileCatalog([{ ...entry, description: 'Fresh copy' }]);
+
+    const call = callForKey(entry.key);
+    expect(call?.update).toMatchObject({ description: 'Fresh copy' });
+    expect(call?.update).not.toHaveProperty('label');
+    expect(call?.update).not.toHaveProperty('maxReferences');
+  });
+
   it('never overwrites an existing price with an unpriced catalog entry', async () => {
     // `isFree` rows are also cost 0 but curated that way — pick a genuinely
     // unpriced one so this asserts the uncurated guard, not the free exception.

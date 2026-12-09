@@ -1,13 +1,15 @@
 # Fal model contract synchronization
 
 Genfeed synchronizes Fal model OpenAPI contracts and account-specific pricing
-from the workers service every Sunday at 07:00 UTC. The job uses the workers
+from the workers service every day at 07:00 UTC. The job uses the workers
 process `FAL_API_KEY`: Genfeed SaaS supplies its platform worker key; Community
 operators may configure their own key in the deployment environment.
 
 Synchronization refreshes only the Fal endpoints already in the model
 registry. Fal lists more than a thousand endpoints, so the job never drafts new
-ones; add a Fal model to the catalog first. Endpoints are requested ten at a
+ones. To list a new Fal model, run Fetch now for its endpoint
+(`genfeed admin models fetch fal <endpoint> --category <category>`), then approve
+it (`genfeed admin models approve <key>`). Endpoints are requested ten at a
 time, the most Fal accepts with OpenAPI expansion. An endpoint Fal cannot
 address by its exact id is recorded as `model_fetch_failed`.
 

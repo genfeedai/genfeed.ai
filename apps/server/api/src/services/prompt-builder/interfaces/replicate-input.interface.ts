@@ -570,6 +570,20 @@ export interface Veo31LiteInput extends BaseVideoInput {
   seed?: number;
 }
 
+/**
+ * A Replicate video model approved from the provider list, with no dedicated
+ * builder. Only fields its schema declares are sent; image fields vary by
+ * model, so they are added by name.
+ */
+export interface GenericVideoInput extends Record<string, unknown> {
+  prompt: string;
+  aspect_ratio?: string;
+  duration?: number;
+  negative_prompt?: string;
+  resolution?: string;
+  seed?: number;
+}
+
 export type ReplicateVideoInput =
   | Sora2Input
   | Sora2ProInput
@@ -601,7 +615,8 @@ export type ReplicateVideoInput =
   | Wan27T2VInput
   | Wan3Input
   | HappyWanInput
-  | Veo31LiteInput;
+  | Veo31LiteInput
+  | GenericVideoInput;
 
 /** DeepSeek R1 */
 export interface DeepSeekR1Input extends Record<string, unknown> {

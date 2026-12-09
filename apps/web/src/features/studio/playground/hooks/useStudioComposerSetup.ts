@@ -4,7 +4,7 @@ import {
   isFlux3ImageModel,
   isMaiImageEditModel,
 } from '@genfeedai/contracts/constants';
-import type { IStudioLook } from '@genfeedai/contracts/interfaces';
+import type { IModel, IStudioLook } from '@genfeedai/contracts/interfaces';
 import type {
   GenerationSetupFieldKey,
   GenerationSetupValues,
@@ -13,7 +13,10 @@ import type {
   StudioPlaygroundCapabilities,
   StudioPlaygroundType,
 } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
-import { getDefaultVideoResolution } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
+import {
+  getDefaultVideoResolution,
+  resolveModelDefaultResolution,
+} from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import {
   applyGenerationSetupPreset,
   applyGenerationSetupRecommendation,
@@ -46,6 +49,8 @@ interface UseStudioComposerSetupParams {
   capabilities: StudioPlaygroundCapabilities;
   inputControls: ReturnType<typeof useCrunInputControls>;
   modelKey: string;
+  /** The type's model rows: a model approved from the provider list carries its choices on its row. */
+  models: readonly IModel[];
   prompt: string;
   type: StudioPlaygroundType;
 }
@@ -59,6 +64,7 @@ export function useStudioComposerSetup({
   capabilities,
   inputControls,
   modelKey,
+  models,
   prompt,
   type,
 }: UseStudioComposerSetupParams) {
@@ -83,6 +89,7 @@ export function useStudioComposerSetup({
   const incumbentLookOptions = useStudioGenerationSetupLookOptions(
     type,
     modelKey,
+    models.find((model) => model.key === modelKey),
   );
   const lookOptions = inputControls
     ? {
@@ -152,15 +159,18 @@ export function useStudioComposerSetup({
         value !== '' &&
         value !== AUTO_MODEL_OPTION_VALUE
       ) {
+        const row = models.find((model) => model.key === value);
         setGenerationSetupField(
           scope,
           'resolution',
-          getDefaultVideoResolution(value) ?? '',
+          (row
+            ? resolveModelDefaultResolution(row)
+            : getDefaultVideoResolution(value)) ?? '',
           defaults,
         );
       }
     },
-    [defaults, scope, type],
+    [defaults, models, scope, type],
   );
 
   const handleResetField = useCallback(
