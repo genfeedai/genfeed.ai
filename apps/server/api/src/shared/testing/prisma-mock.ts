@@ -129,7 +129,7 @@ const mockPrismaNamespace = {
 
 /** Mirror the production JSON round-trip without importing the Prisma client. */
 export function mockToPrismaJson(value: unknown): unknown {
-  return JSON.parse(JSON.stringify(value ?? null));
+  return prismaTesting.toPrismaJson(value);
 }
 
 /**

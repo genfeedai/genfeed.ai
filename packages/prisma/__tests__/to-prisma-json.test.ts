@@ -40,4 +40,30 @@ describe('toPrismaJson', () => {
       lastClickAt: '2026-08-19T12:00:00.000Z',
     });
   });
+
+  it('strips PostgreSQL-illegal NUL bytes and unpaired surrogates while preserving valid emoji pairs', () => {
+    const loneHigh = String.fromCharCode(0xd83d);
+    const loneLow = String.fromCharCode(0xdd25);
+    const input = {
+      [`bad${'\u0000'}key${loneHigh}`]: `val${'\u0000'}ue`,
+      caption: `Hot take ${'🔥'} ${loneHigh} end ${loneLow} trail${loneHigh}`,
+      tags: [`ok${'\u0000'}`, `fire 🔥`],
+    };
+
+    expect(toPrismaJson(input)).toEqual({
+      badkey: 'value',
+      caption: 'Hot take 🔥  end  trail',
+      tags: ['ok', 'fire 🔥'],
+    });
+  });
+
+  it('preserves __proto__ as an own enumerable JSON property', () => {
+    const parsed: unknown = JSON.parse('{"__proto__":{"kept":1},"safe":2}');
+    const sanitized = toPrismaJson(parsed);
+
+    expect(JSON.stringify(sanitized)).toBe('{"__proto__":{"kept":1},"safe":2}');
+    expect(
+      Object.hasOwn(sanitized as Record<string, unknown>, '__proto__'),
+    ).toBe(true);
+  });
 });
