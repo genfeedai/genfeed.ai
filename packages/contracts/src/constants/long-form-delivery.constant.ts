@@ -1,16 +1,23 @@
 import { CredentialPlatform } from '..';
 
 /**
- * Connected accounts an Article delivers to (#6753, #6764). Each one publishes
- * through its scheduler publisher; genfeed.ai itself is never a customer
- * delivery target. Dev.to receives Markdown converted from the stored HTML.
+ * Connected accounts an Article delivers to (#6753, #6764, #12653). Each one
+ * publishes through its scheduler publisher; genfeed.ai itself is never a
+ * customer delivery target. Dev.to receives Markdown converted from the stored
+ * HTML; X receives native X Article DraftJS content_state via X API v2.
  */
 export const ARTICLE_DELIVERY_PLATFORMS = [
   CredentialPlatform.GHOST,
   CredentialPlatform.WORDPRESS,
   CredentialPlatform.MEDIUM,
   CredentialPlatform.DEV_TO,
+  CredentialPlatform.TWITTER,
 ] as const;
+
+/** How an Article delivers to a connected account: publish now, save as draft, or schedule. */
+export const ARTICLE_DELIVERY_MODES = ['publish', 'draft', 'schedule'] as const;
+
+export type ArticleDeliveryMode = (typeof ARTICLE_DELIVERY_MODES)[number];
 
 /**
  * Connected accounts a Newsletter delivers to. Sending to the brand's own

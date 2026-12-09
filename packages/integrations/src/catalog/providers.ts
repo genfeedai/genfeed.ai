@@ -131,7 +131,13 @@ export const INTEGRATION_PROVIDER_DEFINITIONS = [
     key: 'twitter',
     oauth: {
       authorizationUrl: 'https://twitter.com/i/oauth2/authorize',
-      scopes: ['tweet.read', 'tweet.write', 'users.read', 'offline.access'],
+      scopes: [
+        'tweet.read',
+        'tweet.write',
+        'users.read',
+        'media.write',
+        'offline.access',
+      ],
       tokenUrl: 'https://api.twitter.com/2/oauth2/token',
     },
     platform: CredentialPlatform.TWITTER,

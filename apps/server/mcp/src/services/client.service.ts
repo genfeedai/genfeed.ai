@@ -4,6 +4,7 @@ import { storyboardRunCapabilitiesSchema } from '@genfeedai/contracts/api-types/
 import type {
   AgentToolResult,
   AgentUntrustedContentGateResult,
+  IArticleDeliveryRequest,
   IPublishingProviderReadiness,
   IReleaseGroup,
   OrganizationOption,
@@ -370,6 +371,13 @@ export class ClientService {
     brandId?: string,
   ): Promise<ArticleResponse> {
     return this.content.publishArticle(articleId, brandId);
+  }
+
+  deliverArticle(
+    articleId: string,
+    payload: IArticleDeliveryRequest,
+  ): Promise<IReleaseGroup> {
+    return this.content.deliverArticle(articleId, payload);
   }
 
   deletePost(params: {

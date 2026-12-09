@@ -1,6 +1,7 @@
 import { checkbox, input } from '@inquirer/prompts';
 import { Command } from 'commander';
 import ora from 'ora';
+import { type ArticleDeliveryMode, deliverArticle } from '@/api/articles';
 import { get, post, requireAuth } from '@/api/client';
 import { flattenCollection, flattenSingle, type JsonApiDocument } from '@/api/json-api';
 import { formatSuccess, formatWarning, print } from '@/ui/theme';
@@ -38,13 +39,15 @@ function credentialLabel(credential: Credential): string {
 }
 
 export const publishCommand = new Command('publish')
-  .description('Publish content to social media platforms')
-  .argument('<ingredientId>', 'ID of the content to publish')
+  .description('Publish content or deliver/schedule an article to social media platforms')
+  .argument('<ingredientId>', 'ID of the content (or article ID with --article) to publish')
   .option('-p, --platforms <platforms>', 'Comma-separated platforms (twitter,instagram,linkedin)')
   .option('--credential <id>', 'Credential ID to publish with')
   .option('-c, --caption <caption>', 'Post caption')
   .option('--status <status>', 'Post status (scheduled or draft)', 'scheduled')
   .option('--scheduled-date <iso>', 'Scheduled date in ISO-8601 format')
+  .option('--article', 'Treat the ID as an article (including x-article) and deliver/schedule it')
+  .option('--mode <mode>', 'Article delivery mode: publish, draft, or schedule')
   .option('--json', 'Output as JSON')
   .action(async (ingredientId, options) => {
     try {
@@ -113,6 +116,86 @@ export const publishCommand = new Command('publish')
 
       if (selectedCredentials.length === 0) {
         print(formatWarning('No publish targets selected.'));
+        return;
+      }
+
+      if (options.article) {
+        const mode: ArticleDeliveryMode =
+          (options.mode as ArticleDeliveryMode | undefined) ??
+          (options.scheduledDate ? 'schedule' : 'publish');
+        if (!['publish', 'draft', 'schedule'].includes(mode)) {
+          throw new GenfeedError(
+            `Invalid --mode value: ${options.mode}`,
+            'Use publish, draft, or schedule.'
+          );
+        }
+        if (mode === 'schedule' && !options.scheduledDate) {
+          throw new GenfeedError('--scheduled-date is required when --mode is schedule.');
+        }
+
+        const deliverSpinner = ora(
+          `Delivering article to ${selectedCredentials.length} account(s)...`
+        ).start();
+        const deliveries: Array<{
+          credentialId: string;
+          platform: string;
+          releaseId: string;
+          status: string;
+        }> = [];
+        const failures: Array<{
+          credentialId: string;
+          error: string;
+          platform: string;
+        }> = [];
+
+        for (const credential of selectedCredentials) {
+          try {
+            const release = await deliverArticle(ingredientId, {
+              credentialId: credential.id,
+              mode,
+              ...(options.scheduledDate ? { scheduledDate: options.scheduledDate } : {}),
+            });
+            deliveries.push({
+              credentialId: credential.id,
+              platform: credential.platform ?? 'unknown',
+              releaseId: release.id,
+              status: release.status,
+            });
+          } catch (error) {
+            failures.push({
+              credentialId: credential.id,
+              error: error instanceof Error ? error.message : String(error),
+              platform: credential.platform ?? 'unknown',
+            });
+          }
+        }
+
+        deliverSpinner.stop();
+
+        if (options.json) {
+          print(JSON.stringify({ deliveries, failures }, null, 2));
+          return;
+        }
+
+        for (const delivery of deliveries) {
+          print(
+            formatSuccess(
+              `Queued article delivery release ${delivery.releaseId} (${delivery.status}) for ${delivery.platform} (${delivery.credentialId})`
+            )
+          );
+        }
+
+        for (const failure of failures) {
+          print(
+            formatWarning(
+              `Failed for ${failure.platform} (${failure.credentialId}): ${failure.error}`
+            )
+          );
+        }
+
+        if (deliveries.length === 0) {
+          throw new GenfeedError('Failed to deliver article to any selected target.');
+        }
         return;
       }
 

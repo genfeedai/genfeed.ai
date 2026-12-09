@@ -44,7 +44,10 @@ import {
   TIKTOK_PRIVACY_OPTIONS,
   validateTikTokPublishingSettings,
 } from './tiktok-publishing.contract';
-import { X_QUOTED_POST_SETTING } from './x-quote-post.contract';
+import {
+  resolveCaptionCapabilityForTarget,
+  X_TWITTER_CHANNEL_SETTINGS,
+} from './x-article-publishing.contract';
 import { YOUTUBE_AI_GENERATED_SETTING } from './youtube-publishing.contract';
 
 export {
@@ -551,20 +554,7 @@ const channelCapabilities = [
     },
     platform: CredentialPlatform.TWITTER,
     publishModes: ['draft', 'publish_now', 'scheduled'],
-    settings: [
-      {
-        defaultValue: 'everyone',
-        key: 'replyPolicy',
-        label: 'Who can reply',
-        options: [
-          { label: 'Everyone', value: 'everyone' },
-          { label: 'Mentioned accounts', value: 'mentioned' },
-          { label: 'Following', value: 'following' },
-        ],
-        type: 'select',
-      },
-      X_QUOTED_POST_SETTING,
-    ],
+    settings: X_TWITTER_CHANNEL_SETTINGS,
     status: 'supported',
   },
   {
@@ -1041,8 +1031,12 @@ export function validateChannelTargetSettings(
     warnings.push(statusIssue);
   }
 
-  errors.push(...validateCaption(parsedInput.data, capability));
-  warnings.push(...collectCaptionWarnings(parsedInput.data, capability));
+  const captionCapability = resolveCaptionCapabilityForTarget(
+    capability,
+    parsedInput.data.settings,
+  );
+  errors.push(...validateCaption(parsedInput.data, captionCapability));
+  warnings.push(...collectCaptionWarnings(parsedInput.data, captionCapability));
   errors.push(...validateMedia(parsedInput.data, capability));
   errors.push(...validatePublishMode(parsedInput.data, capability));
   errors.push(...validateSettings(parsedInput.data, capability));

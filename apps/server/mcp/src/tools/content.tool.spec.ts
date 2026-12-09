@@ -121,3 +121,48 @@ describe('article saves carry the brand check', () => {
     expect(result.content[0].text).not.toContain('Brand check');
   });
 });
+
+describe('publish_article delivery', () => {
+  it('delivers and schedules an article to a connected credential when credentialId is provided', async () => {
+    const deliverArticle = vi.fn().mockResolvedValue({
+      id: 'release-x-1',
+      status: 'scheduled',
+    });
+    const publishArticle = vi.fn();
+    const client = {
+      deliverArticle,
+      publishArticle,
+    } as unknown as ClientService;
+
+    const result = await handleContentTool(client, 'publish_article', {
+      articleId: 'article-1',
+      credentialId: 'cred-x-1',
+      mode: 'schedule',
+      scheduledDate: '2027-01-15T14:30:00.000Z',
+    });
+
+    expect(publishArticle).not.toHaveBeenCalled();
+    expect(deliverArticle).toHaveBeenCalledWith('article-1', {
+      credentialId: 'cred-x-1',
+      mode: 'schedule',
+      scheduledDate: '2027-01-15T14:30:00.000Z',
+    });
+    expect(result.content[0].text).toContain(
+      'scheduled for 2027-01-15T14:30:00.000Z',
+    );
+  });
+
+  it('rejects mode=schedule without scheduledDate', async () => {
+    const client = {
+      deliverArticle: vi.fn(),
+    } as unknown as ClientService;
+
+    await expect(
+      handleContentTool(client, 'publish_article', {
+        articleId: 'article-1',
+        credentialId: 'cred-x-1',
+        mode: 'schedule',
+      }),
+    ).rejects.toThrow('scheduledDate is required');
+  });
+});

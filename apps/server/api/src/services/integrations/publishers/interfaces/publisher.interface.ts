@@ -24,6 +24,7 @@ export interface ServerPublisherIngredientInput {
 export interface PublisherPostInput {
   category: PostCategory;
   description: string;
+  externalShortcode?: string | null;
   id: PublisherRecordId;
   ingredients: Array<ServerPublisherIngredientInput | string>;
   isShareToFeedSelected?: boolean;

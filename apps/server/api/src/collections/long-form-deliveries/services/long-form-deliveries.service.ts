@@ -18,9 +18,17 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ArticleStatus,
+  CredentialPlatform,
   fromPrismaCredentialPlatform,
   ReleaseStatus,
 } from '@genfeedai/contracts';
+import {
+  X_ARTICLE_COVER_IMAGE_URL_SETTING_KEY,
+  X_ARTICLE_SAVE_AS_DRAFT_SETTING_KEY,
+  X_POST_FORMAT_ARTICLE,
+  X_POST_FORMAT_SETTING_KEY,
+} from '@genfeedai/contracts/api-types/contracts';
+import { DEVTO_SAVE_AS_DRAFT_SETTING_KEY } from '@genfeedai/contracts/api-types/contracts/devto-publishing.contract';
 import {
   articleHandle,
   creatorArticlePath,
@@ -88,10 +96,12 @@ export class LongFormDeliveriesService {
   ) {}
 
   /**
-   * Publish an article to a connected Ghost, WordPress, Medium or Dev.to
-   * account and mark it published in the workspace. Access matches the article
-   * editor's publish path: the caller's brand, their own or an
-   * organization-scoped article, and the assigned-only brand rule.
+   * Deliver an article to a connected Ghost, WordPress, Medium, Dev.to or X
+   * account: publish immediately (and mark it published in the workspace),
+   * create a provider draft (X, Dev.to), or schedule for a future timestamp.
+   * Access matches the article editor's publish path: the caller's brand,
+   * their own or an organization-scoped article, and the assigned-only brand
+   * rule.
    */
   async deliverArticle(
     ctx: LongFormDeliveryContext,
@@ -104,6 +114,7 @@ export class LongFormDeliveriesService {
         brand: { select: { slug: true } },
         brandId: true,
         content: true,
+        coverImageUrl: true,
         id: true,
         label: true,
         slug: true,
@@ -129,13 +140,42 @@ export class LongFormDeliveriesService {
       );
     }
 
+    const mode = dto.mode ?? 'publish';
+    const scheduledDate =
+      mode === 'schedule'
+        ? this.parseFutureDate(
+            dto.scheduledDate,
+            'Choose a future publish time to schedule the article.',
+          )
+        : undefined;
+
     const platform = await this.resolveDeliveryPlatform(
       ctx.organizationId,
       article.brandId,
       dto.credentialId,
       isArticleDeliveryPlatform,
-      'a connected Ghost, WordPress, Medium or Dev.to account',
+      'a connected Ghost, WordPress, Medium, Dev.to or X account',
     );
+
+    const targetSettings = this.buildArticleDeliverySettings(
+      platform,
+      mode,
+      article.coverImageUrl,
+    );
+
+    const idempotencyKey =
+      mode === 'publish'
+        ? `article-delivery:${article.id}:${dto.credentialId}:${article.updatedAt.getTime()}`
+        : [
+            'article-delivery',
+            article.id,
+            dto.credentialId,
+            mode,
+            article.updatedAt.getTime(),
+            scheduledDate?.getTime(),
+          ]
+            .filter((part) => part !== undefined)
+            .join(':');
 
     const release = await this.queueRelease(ctx, {
       baseContent: isGatedContent(article)
@@ -143,15 +183,20 @@ export class LongFormDeliveriesService {
         : html,
       brandId: article.brandId,
       credentialId: dto.credentialId,
-      // One delivery per account and article revision: a retried click returns
-      // the release already queued instead of publishing twice.
-      idempotencyKey: `article-delivery:${article.id}:${dto.credentialId}:${article.updatedAt.getTime()}`,
+      // One delivery per account, mode and article revision: a retried click
+      // returns the release already queued instead of publishing twice.
+      idempotencyKey,
       platform,
       provenance: { source: 'article', sourceArticleId: article.id },
+      scheduledDate,
+      ...(targetSettings ? { settings: targetSettings } : {}),
       title: article.label.trim() || 'Untitled',
     });
 
-    if (!ArticleFilterUtil.isPublicArticleStatus(article.status)) {
+    if (
+      mode === 'publish' &&
+      !ArticleFilterUtil.isPublicArticleStatus(article.status)
+    ) {
       await this.articlesService.update(
         article.id,
         { status: ArticleStatus.PUBLISHED },
@@ -407,12 +452,40 @@ export class LongFormDeliveriesService {
     };
   }
 
-  private parseFutureDate(value: string | undefined): Date {
+  private buildArticleDeliverySettings(
+    platform: string,
+    mode: 'publish' | 'draft' | 'schedule',
+    coverImageUrl?: string | null,
+  ): Record<string, unknown> | undefined {
+    if (platform === CredentialPlatform.TWITTER) {
+      const normalizedCover = coverImageUrl?.trim();
+      return {
+        [X_POST_FORMAT_SETTING_KEY]: X_POST_FORMAT_ARTICLE,
+        ...(normalizedCover
+          ? { [X_ARTICLE_COVER_IMAGE_URL_SETTING_KEY]: normalizedCover }
+          : {}),
+        ...(mode === 'draft'
+          ? { [X_ARTICLE_SAVE_AS_DRAFT_SETTING_KEY]: true }
+          : {}),
+      };
+    }
+
+    if (platform === CredentialPlatform.DEV_TO && mode === 'draft') {
+      return {
+        [DEVTO_SAVE_AS_DRAFT_SETTING_KEY]: true,
+      };
+    }
+
+    return undefined;
+  }
+
+  private parseFutureDate(
+    value: string | undefined,
+    errorMessage = 'Choose a future send time to schedule the newsletter.',
+  ): Date {
     const date = value ? new Date(value) : undefined;
     if (!date || Number.isNaN(date.getTime()) || date <= new Date()) {
-      throw new BadRequestException(
-        'Choose a future send time to schedule the newsletter.',
-      );
+      throw new BadRequestException(errorMessage);
     }
     return date;
   }

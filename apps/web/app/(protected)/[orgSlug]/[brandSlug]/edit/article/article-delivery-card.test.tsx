@@ -112,6 +112,12 @@ describe('ArticleDeliveryCard', () => {
         platform: 'devto',
       },
       {
+        id: 'x-1',
+        isConnected: true,
+        label: 'Founder X',
+        platform: 'twitter',
+      },
+      {
         id: 'beehiiv-1',
         isConnected: true,
         label: 'Weekly',
@@ -131,6 +137,9 @@ describe('ArticleDeliveryCard', () => {
     ).toBeEnabled();
     expect(
       screen.getByRole('button', { name: 'Publish to Dev.to author' }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Publish to Founder X' }),
     ).toBeEnabled();
     expect(
       screen.queryByRole('button', { name: 'Publish to Weekly' }),
@@ -223,7 +232,7 @@ describe('ArticleDeliveryCard', () => {
 
     expect(
       screen.getByText(
-        /No Ghost, WordPress, Medium or Dev.to account is connected/,
+        /No Ghost, WordPress, Medium, Dev.to or X account is connected/,
       ),
     ).toBeInTheDocument();
     expect(
@@ -278,5 +287,37 @@ describe('ArticleDeliveryCard', () => {
     expect(onSaveExternalUrl).toHaveBeenCalledWith(
       'https://dev.to/acme/launch-notes',
     );
+  });
+
+  it('schedules an article to a connected X account when a future time is chosen', async () => {
+    credentialsMock.current = [
+      {
+        id: 'x-1',
+        isConnected: true,
+        label: 'Founder X',
+        platform: 'twitter',
+      },
+    ];
+    const { onDelivered } = renderCard();
+
+    const scheduleInput = screen.getByLabelText(
+      'Schedule publish time (optional)',
+    );
+    fireEvent.change(scheduleInput, {
+      target: { value: '2027-01-15T14:30' },
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Schedule to Founder X' }),
+    );
+    const { onConfirm } = openConfirmMock.mock.calls[0][0];
+    await onConfirm();
+
+    expect(deliverMock).toHaveBeenCalledWith('article-1', {
+      credentialId: 'x-1',
+      mode: 'schedule',
+      scheduledDate: new Date('2027-01-15T14:30').toISOString(),
+    });
+    expect(onDelivered).toHaveBeenCalled();
   });
 });

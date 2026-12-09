@@ -156,9 +156,9 @@ export const MCP_CONTENT_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Publish an owned reviewed article on the public website. Confirm with the person first: the first call publishes nothing, and after they agree in this conversation you repeat it with confirmed true. Review the article before requesting publication. Changes publication status without regenerating the body or replacing an existing publication date.',
+      'Publish an owned reviewed article on the public website, or deliver/schedule it to a connected X, Ghost, WordPress, Medium or Dev.to account when credentialId is passed. Confirm with the person first: the first call publishes nothing, and after they agree in this conversation you repeat it with confirmed true. Review the article before requesting publication. Without credentialId, changes website publication status without regenerating the body or replacing an existing publication date.',
     mcpDescription:
-      'Publish an owned reviewed article publicly. First call publishes nothing; after the person agrees in this conversation, repeat with confirmed true. Review before requesting publication. Changes status only; preserves body and existing publication date.',
+      'Publish an owned reviewed article publicly, or deliver/schedule it to a connected X, Ghost, WordPress, Medium or Dev.to account with credentialId (optional mode: publish, draft, schedule and scheduledDate). First call publishes nothing; after the person agrees in this conversation, repeat with confirmed true.',
     name: 'publish_article',
     requiredRole: 'user',
     parameters: {
@@ -168,9 +168,26 @@ export const MCP_CONTENT_TOOLS: SourceTool[] = [
         articleId: {
           type: 'string',
           minLength: 1,
-          description: 'Reviewed article ID to publish',
+          description: 'Reviewed article ID to publish or deliver',
         },
         brandId: ARTICLE_BRAND_ID_PROPERTY,
+        credentialId: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'Optional connected X, Ghost, WordPress, Medium or Dev.to credential ID to deliver or schedule the article to. Omit to publish on the public website.',
+        },
+        mode: {
+          type: 'string',
+          enum: ['publish', 'draft', 'schedule'],
+          description:
+            'Delivery mode when credentialId is passed: publish (default), draft (provider draft on X or Dev.to), or schedule (requires scheduledDate).',
+        },
+        scheduledDate: {
+          type: 'string',
+          description:
+            'ISO 8601 future timestamp when delivering with credentialId and mode=schedule.',
+        },
         confirmed: CONFIRMED_PROPERTY,
       },
     },
