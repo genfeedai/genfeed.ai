@@ -1,7 +1,6 @@
 import type { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
-import type { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import type { MembersService } from '@api/collections/members/services/members.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -32,7 +31,6 @@ function buildFakeDatabase(options: { cacheAvailable: boolean }) {
   const settings: Row[] = [];
   const organizationSettings: Row[] = [];
   const creditBalances = new Set<string>();
-  const signupGifts = new Set<string>();
   const billingAccounts = new Set<string>();
   const claims = new Map<string, string>();
   let sequence = 0;
@@ -111,12 +109,6 @@ function buildFakeDatabase(options: { cacheAvailable: boolean }) {
       },
       patch: vi.fn(),
     },
-    onboardingCreditGrantsService: {
-      grantSignupGift: async (organizationId: string) => {
-        await yieldTurn();
-        signupGifts.add(organizationId);
-      },
-    },
     organizationSettingsService: {
       ensureForOrganization: async (organizationId: string) => {
         await yieldTurn();
@@ -176,7 +168,6 @@ function buildFakeDatabase(options: { cacheAvailable: boolean }) {
       services.settingsService as unknown as SettingsService,
       services.billingAccountsService as unknown as BillingAccountsService,
       services.creditBalanceService as unknown as CreditBalanceService,
-      services.onboardingCreditGrantsService as unknown as OnboardingCreditGrantsService,
       cache as unknown as CacheService,
       {
         debug: vi.fn(),
@@ -197,7 +188,6 @@ function buildFakeDatabase(options: { cacheAvailable: boolean }) {
     organizationSettings,
     organizations,
     settings,
-    signupGifts,
   };
 }
 
@@ -242,7 +232,6 @@ describe('UserSetupService concurrent first-run setup', () => {
     expect(db.settings).toHaveLength(1);
     expect(db.organizationSettings).toHaveLength(1);
     expect(db.creditBalances.size).toBe(1);
-    expect(db.signupGifts.size).toBe(1);
     expect(db.billingAccounts.size).toBe(1);
     expect(new Set(results.map((r) => r.organization.id))).toEqual(
       new Set([db.organizations[0].id]),

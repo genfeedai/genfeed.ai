@@ -241,13 +241,6 @@ export type BetterAuthSessionCreatedEvent = Pick<
   'userId'
 >;
 
-/** Payload emitted after a user follows their email verification link. */
-export interface IBetterAuthEmailVerifiedEvent {
-  /** Client IP of the verification request, when it could be resolved. */
-  ipAddress?: string | null;
-  userId: string;
-}
-
 /**
  * Env values Better Auth reads through ConfigService. Cookie domain is env-only
  * — callers must not derive it from `BETTER_AUTH_URL` or the request hostname.
@@ -338,11 +331,6 @@ export interface ICreateBetterAuthOptions {
    * Phase 4).
    */
   onUserCreated?: (event: IBetterAuthUserCreatedEvent) => Promise<void>;
-  /**
-   * Invoked (and awaited) after a user's email is verified, so credits that
-   * were withheld from an unverified mailbox can be released.
-   */
-  onEmailVerified?: (event: IBetterAuthEmailVerifiedEvent) => Promise<void>;
   /** Retry a deferred signup gift after the session's trusted IP is persisted. */
   onSessionCreated?: (event: BetterAuthSessionCreatedEvent) => Promise<void>;
   /**

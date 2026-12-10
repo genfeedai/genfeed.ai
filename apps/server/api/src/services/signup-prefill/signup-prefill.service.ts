@@ -3,6 +3,7 @@ import type { BrandAgentConfig } from '@api/collections/brands/schemas/brand.sch
 import { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
 import { BrandPersistenceService } from '@api/collections/brands/services/brand-persistence.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import type { BrandSetupDto } from '@api/endpoints/onboarding/dto/brand-setup.dto';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -24,6 +25,7 @@ import {
 import { buildSignupHarnessProfile } from '@api/services/signup-prefill/utils/harness-seed.util';
 import { normalizeOnboardingUrl } from '@api/services/signup-prefill/utils/normalize-onboarding-url.util';
 import { toOnboardingScanSuggestions } from '@api/services/signup-prefill/utils/onboarding-scan-suggestions.util';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { getPersonalEmailDomainList } from '@api/shared/utils/email-class/email-class.util';
 import type {
   IBrandVoiceAnalysis,
@@ -136,6 +138,7 @@ export class SignupPrefillService {
     private readonly masterPromptGeneratorService: MasterPromptGeneratorService,
     private readonly harnessProfilesService: HarnessProfilesService,
     private readonly cacheService: CacheService,
+    private readonly prisma: PrismaService,
   ) {}
 
   /** Run the existing stages with an explicit source URL, never the signup marker shortcut. */
@@ -702,10 +705,14 @@ export class SignupPrefillService {
     }
 
     try {
+      // The paid trial reads the brand while the customer pays, so the first
+      // read costs the customer nothing: with no billing context nothing is
+      // held or charged. A paying organization is billed as before.
+      const isFreeRead = await readIsNeverPaid(this.prisma, organizationId);
       const brandVoice =
         await this.masterPromptGeneratorService.analyzeBrandVoice(
           scrapedData,
-          { organizationId, userId },
+          isFreeRead ? undefined : { organizationId, userId },
           { deadlineAt, onCreditsSettled },
         );
       if (isFallbackBrandVoice(brandVoice)) {

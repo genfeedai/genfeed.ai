@@ -15,7 +15,6 @@ import { BillingAccountsService } from '@api/collections/billing-accounts/servic
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
-import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import type { OrganizationSettingDocument } from '@api/collections/organization-settings/schemas/organization-setting.schema';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
@@ -77,7 +76,6 @@ export class UserSetupService {
     private readonly settingsService: SettingsService,
     private readonly billingAccountsService: BillingAccountsService,
     private readonly creditBalanceService: CreditBalanceService,
-    private readonly onboardingCreditGrantsService: OnboardingCreditGrantsService,
     private readonly cacheService: CacheService,
     private readonly logger: LoggerService,
   ) {}
@@ -217,11 +215,6 @@ export class UserSetupService {
       this.logger.log(
         `Created credit balance for organization ${organization.id}`,
         this.context,
-      );
-
-      await this.onboardingCreditGrantsService.grantSignupGift(
-        organization.id,
-        userId,
       );
 
       // Log success summary

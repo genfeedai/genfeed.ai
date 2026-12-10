@@ -235,7 +235,7 @@ describe('saveOnboardingAnswers', () => {
     );
   });
 
-  it('records skips without saving a value or granting credits, keeping earlier answers', async () => {
+  it('records skips without saving a value, keeping earlier answers and offering them to the paid-trial catch-up', async () => {
     const { handler, brandsService, onboardingCreditGrantsService } =
       createHandler({
         brand: {
@@ -269,13 +269,20 @@ describe('saveOnboardingAnswers', () => {
         },
       },
     );
+    // Rewards wait for the first payment, so an earlier answer is offered to
+    // the grant again; the ledger key makes an already paid one a no-op.
     expect(
       onboardingCreditGrantsService.grantOnboardingAnswerCredits,
-    ).not.toHaveBeenCalled();
+    ).toHaveBeenCalledWith(
+      CONTEXT.organizationId,
+      'brand-1',
+      ['goals'],
+      CONTEXT.userId,
+    );
     expect(result.data).toMatchObject({
       answeredFields: [],
       skippedFields: ['competitors'],
-      creditsEarned: 0,
+      creditsEarned: 5,
     });
   });
 

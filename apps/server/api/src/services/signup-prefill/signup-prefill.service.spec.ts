@@ -1,6 +1,7 @@
 import type { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
 import type { BrandPersistenceService } from '@api/collections/brands/services/brand-persistence.service';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
+import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
 import type { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
@@ -10,6 +11,7 @@ import {
   SignupPrefillService,
   type SignupPrefillState,
 } from '@api/services/signup-prefill/signup-prefill.service';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { getActionDefinition } from '@genfeedai/actions';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import type { LoggerService } from '@libs/logger/logger.service';
@@ -22,6 +24,9 @@ import {
 } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@api/collections/credits/services/free-trial-state.util', () => ({
+  readIsNeverPaid: vi.fn().mockResolvedValue(false),
+}));
 vi.mock('@libs/security/destination-guard', () => ({
   resolveSafeDestination: vi.fn().mockResolvedValue({}),
 }));
@@ -116,6 +121,7 @@ function createHarness(cache = createSharedClaims()) {
     generator as unknown as MasterPromptGeneratorService,
     harness as unknown as HarnessProfilesService,
     cache as unknown as CacheService,
+    {} as PrismaService,
   );
   const state: SignupPrefillState = {
     brandDomain: 'acme.example',
@@ -169,6 +175,19 @@ describe('SignupPrefillService workflow scrape boundary', () => {
       }),
       { organizationId: 'org-1', userId: 'user-1' },
       { deadlineAt: undefined, onCreditsSettled: expect.any(Function) },
+    );
+  });
+  it('reads the brand without a billing context for an organization that never paid', async () => {
+    vi.mocked(readIsNeverPaid).mockResolvedValueOnce(true);
+    const h = createHarness();
+    const output = await h.service.scrapePrefill(h.state);
+
+    await h.service.analyzePrefill(output);
+
+    expect(h.generator.analyzeBrandVoice).toHaveBeenCalledWith(
+      expect.anything(),
+      undefined,
+      expect.anything(),
     );
   });
   it('preserves JSON-safe scrape state through every downstream action', async () => {
