@@ -34,7 +34,7 @@ export interface StudioApiRouteContext {
   delegateTask: (
     input: IDesktopLocalDelegateTaskRequest,
   ) => IDesktopLocalDelegationRecord;
-  getStatus: () => IDesktopStudioStatus;
+  getStatus: () => IDesktopStudioStatus | null;
   listDecisions: (
     status?: DesktopCreativeDecisionStatus,
   ) => IDesktopCreativeDecisionItem[];
