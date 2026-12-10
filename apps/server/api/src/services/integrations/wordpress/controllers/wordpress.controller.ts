@@ -10,6 +10,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import { WordPressCreatePostDto } from '@api/services/integrations/wordpress/dto/wordpress-create-post.dto';
 import { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
 import { ApiKeyScope, CredentialPlatform } from '@genfeedai/contracts';
 import {
@@ -139,19 +140,7 @@ export class WordpressController {
 
   @Post('posts')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  async createPost(
-    @Body()
-    body: {
-      accessToken: string;
-      siteId: string;
-      title: string;
-      content: string;
-      status?: string;
-      categories?: string[];
-      tags?: string[];
-      featuredImage?: string;
-    },
-  ) {
+  async createPost(@Body() body: WordPressCreatePostDto) {
     this.loggerService.log('WordPress create post');
     const id = await this.wordpressService.createPost(
       body.accessToken,

@@ -13,6 +13,10 @@ import {
   classifyApiKeyConnectError,
   createApiKeyConnectException,
 } from '@api/services/integrations/_shared/api-key-connect-error.util';
+import {
+  GhostConnectDto,
+  GhostCreatePostDto,
+} from '@api/services/integrations/ghost/dto/ghost-publisher.dto';
 import { GhostService } from '@api/services/integrations/ghost/services/ghost.service';
 import {
   parseGhostConnectInput,
@@ -23,10 +27,6 @@ import {
   ApiKeyScope,
   CredentialPlatform,
 } from '@genfeedai/contracts';
-import type {
-  GhostConnectPayload,
-  GhostCreatePostPayload,
-} from '@genfeedai/contracts/interfaces';
 import { CredentialSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -54,7 +54,7 @@ export class GhostController {
   async connect(
     @Req() request: Request,
     @CurrentUser() user: User,
-    @Body() body: GhostConnectPayload,
+    @Body() body: GhostConnectDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -168,7 +168,7 @@ export class GhostController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async createPost(
     @CurrentUser() _user: User,
-    @Body() body: GhostCreatePostPayload,
+    @Body() body: GhostCreatePostDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 

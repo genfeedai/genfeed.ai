@@ -31,6 +31,16 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'agent-context/agent-scope-context.service.spec.ts',
     },
     {
+      // The brand is looked up inside the caller's organization before the
+      // key is used; a brand of another organization is refused.
+      fields: ['GhostConnectDto.brandId'],
+      spec: 'services/integrations/ghost/controllers/ghost.controller.spec.ts',
+    },
+    {
+      fields: ['BeehiivConnectDto.brandId'],
+      spec: 'services/integrations/beehiiv/controllers/beehiiv.controller.spec.ts',
+    },
+    {
       // The brand is looked up inside the caller's organization before a
       // Telegram group link is made or an account is verified and saved.
       fields: ['TelegramGroupConnectDto.brandId', 'TelegramVerifyDto.brandId'],
