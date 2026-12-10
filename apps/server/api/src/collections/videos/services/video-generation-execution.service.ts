@@ -492,6 +492,29 @@ export class VideoGenerationExecutionService {
     return `video-generation-${[...ingredientIds].sort().join('-')}`;
   }
 
+  /** A quote prices one reviewed contract; a changed contract needs a fresh quote. */
+  private assertRoutedOfferCurrent(
+    registration: {
+      endpoint?: string | null;
+      reviewedProviderContractVersion?: string | null;
+    },
+    target: { endpoint: string },
+    quoteRateVersion: string | undefined,
+  ): void {
+    const version =
+      'rateVersion' in target
+        ? (target as { rateVersion?: string }).rateVersion
+        : quoteRateVersion;
+    if (
+      registration.reviewedProviderContractVersion !== version ||
+      registration.endpoint !== target.endpoint
+    )
+      throw new HttpException(
+        'Provider contract changed. Request a fresh quote.',
+        HttpStatus.CONFLICT,
+      );
+  }
+
   private async dispatch(
     context: VideoGenerationContext,
     output?: number,
@@ -519,16 +542,7 @@ export class VideoGenerationExecutionService {
           target.provider,
           context.user.organizationId,
         );
-        const version =
-          'rateVersion' in target ? target.rateVersion : quote.rateVersion;
-        if (
-          registration.reviewedProviderContractVersion !== version ||
-          registration.endpoint !== target.endpoint
-        )
-          throw new HttpException(
-            'Provider contract changed. Request a fresh quote.',
-            HttpStatus.CONFLICT,
-          );
+        this.assertRoutedOfferCurrent(registration, target, quote.rateVersion);
         const input =
           target.executionModelKey === context.model
             ? nativeInput
