@@ -1,19 +1,87 @@
 'use client';
 
-import { type RefObject, useCallback, useEffect, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /** How much of a scene has to be on screen before it starts to play. */
 const VISIBLE_RATIO = 0.35;
 
-interface SceneLoop {
+interface SceneSnapshot {
+  readonly isPlaying: boolean;
+  readonly step: number;
+}
+
+interface SceneLoop extends SceneSnapshot {
   /** Moves to a step now, as a click on the scene's button does. */
   goTo: (step: number) => void;
-  /** True once the scene runs its loop; false for the finished picture. */
-  isPlaying: boolean;
-  /** The step the scene shows. */
-  step: number;
+  /** Goes on the scene's root element: it plays while that is on screen. */
+  sceneRef: (element: HTMLElement | null) => () => void;
+}
+
+/**
+ * The scene's clock, outside React: an IntersectionObserver starts and stops
+ * it, a timer moves it a step at a time, and React reads it through
+ * `useSyncExternalStore`, so no effect owns the observer or the timer.
+ */
+function createSceneStore(durations: readonly number[], restingStep: number) {
+  const stepCount = durations.length;
+  const resting: SceneSnapshot = { isPlaying: false, step: restingStep };
+  const listeners = new Set<() => void>();
+  let snapshot = resting;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function publish(next: SceneSnapshot): void {
+    snapshot = next;
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+
+  function schedule(): void {
+    clearTimeout(timer);
+    timer = undefined;
+    if (!snapshot.isPlaying) return;
+    timer = setTimeout(() => {
+      publish({ isPlaying: true, step: (snapshot.step + 1) % stepCount });
+      schedule();
+    }, durations[snapshot.step] ?? 0);
+  }
+
+  return {
+    attach(element: HTMLElement): () => void {
+      if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+        return () => undefined;
+      }
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry) return;
+          publish(
+            entry.isIntersecting ? { isPlaying: true, step: 0 } : resting,
+          );
+          schedule();
+        },
+        { threshold: VISIBLE_RATIO },
+      );
+      observer.observe(element);
+      return () => {
+        observer.disconnect();
+        clearTimeout(timer);
+        timer = undefined;
+      };
+    },
+    getServerSnapshot: (): SceneSnapshot => resting,
+    getSnapshot: (): SceneSnapshot => snapshot,
+    goTo(next: number): void {
+      const step = ((next % stepCount) + stepCount) % stepCount;
+      publish({ isPlaying: snapshot.isPlaying, step });
+      schedule();
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
 }
 
 /**
@@ -26,45 +94,20 @@ interface SceneLoop {
  * which calls `goTo`; the timer restarts from the step they moved to.
  */
 export function useSceneLoop(
-  sceneRef: RefObject<HTMLElement | null>,
   durations: readonly number[],
   restingStep: number,
 ): SceneLoop {
-  const [step, setStep] = useState(restingStep);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const stepCount = durations.length;
-
-  // use-effect-audit: ignore IntersectionObserver that plays the scene while visible
-  useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene || window.matchMedia(REDUCED_MOTION_QUERY).matches) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        setIsPlaying(entry.isIntersecting);
-        setStep(entry.isIntersecting ? 0 : restingStep);
-      },
-      { threshold: VISIBLE_RATIO },
-    );
-    observer.observe(scene);
-    return () => observer.disconnect();
-  }, [restingStep, sceneRef]);
-
-  // use-effect-audit: ignore timer that moves a playing scene to its next step
-  useEffect(() => {
-    if (!isPlaying) return;
-    const timer = window.setTimeout(
-      () => setStep((current) => (current + 1) % stepCount),
-      durations[step] ?? 0,
-    );
-    return () => window.clearTimeout(timer);
-  }, [durations, isPlaying, step, stepCount]);
-
-  const goTo = useCallback(
-    (next: number) => setStep(((next % stepCount) + stepCount) % stepCount),
-    [stepCount],
+  const [store] = useState(() => createSceneStore(durations, restingStep));
+  const { isPlaying, step } = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot,
+  );
+  const sceneRef = useCallback(
+    (element: HTMLElement | null) =>
+      element ? store.attach(element) : () => undefined,
+    [store],
   );
 
-  return { goTo, isPlaying, step };
+  return { goTo: store.goTo, isPlaying, sceneRef, step };
 }

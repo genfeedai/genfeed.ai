@@ -1,6 +1,5 @@
 'use client';
 
-import { useRef } from 'react';
 import { useSceneLoop } from './_scene-loop';
 
 /**
@@ -18,8 +17,7 @@ export default function HomeBriefScene({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const { isPlaying, step } = useSceneLoop(sceneRef, DURATIONS, RESTING_STEP);
+  const { isPlaying, sceneRef, step } = useSceneLoop(DURATIONS, RESTING_STEP);
 
   return (
     <div

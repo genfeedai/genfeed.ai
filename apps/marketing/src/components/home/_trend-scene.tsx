@@ -11,7 +11,6 @@ import { Text } from '@ui/typography/text';
 import type { HomeCopy } from '@website-src/i18n/copy/home-types';
 import { ArrowUpRight, Wand2 } from 'lucide-react';
 import Image from 'next/image';
-import { useRef } from 'react';
 import { useSceneLoop } from './_scene-loop';
 
 const WALL_SIZE_NOTE = '+240';
@@ -77,9 +76,7 @@ export default function HomeTrendScene({
   copy,
   tiles,
 }: HomeTrendSceneProps): React.ReactElement {
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const { goTo, isPlaying, step } = useSceneLoop(
-    sceneRef,
+  const { goTo, isPlaying, sceneRef, step } = useSceneLoop(
     DURATIONS,
     RESTING_STEP,
   );

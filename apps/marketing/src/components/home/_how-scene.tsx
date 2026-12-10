@@ -11,7 +11,6 @@ import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import AgentClientLogo from '@web-components/content/AgentClientLogo';
 import type { HomeCopy } from '@website-src/i18n/copy/home-types';
-import { useRef } from 'react';
 import { useSceneLoop } from './_scene-loop';
 
 const CONNECT_FAMILIES = AGENT_CLIENT_FAMILIES.slice(0, 4);
@@ -157,8 +156,7 @@ interface HomeHowSceneProps {
 export default function HomeHowScene({
   copy,
 }: HomeHowSceneProps): React.ReactElement {
-  const sceneRef = useRef<HTMLOListElement>(null);
-  const { isPlaying, step } = useSceneLoop(sceneRef, DURATIONS, RESTING_STEP);
+  const { isPlaying, sceneRef, step } = useSceneLoop(DURATIONS, RESTING_STEP);
   const phase = PHASES[step] ?? 'done';
   const card = activeCard(phase);
   const stepMocks: readonly React.ReactElement[] = [

@@ -10,7 +10,6 @@ import { Text } from '@ui/typography/text';
 import type { HomeCopy } from '@website-src/i18n/copy/home-types';
 import { CalendarClock, Send } from 'lucide-react';
 import Image from 'next/image';
-import { useRef } from 'react';
 import { useSceneLoop } from './_scene-loop';
 
 /** Every channel the post goes out on, in the order they go live. */
@@ -73,9 +72,7 @@ export default function HomePublishScene({
   image,
   post,
 }: HomePublishSceneProps): React.ReactElement {
-  const sceneRef = useRef<HTMLDivElement>(null);
-  const { goTo, isPlaying, step } = useSceneLoop(
-    sceneRef,
+  const { goTo, isPlaying, sceneRef, step } = useSceneLoop(
     DURATIONS,
     RESTING_STEP,
   );
