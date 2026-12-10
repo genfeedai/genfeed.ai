@@ -377,6 +377,27 @@ export class LocalRunStore {
       return;
     }
     const updatedAt = input.updatedAt ?? this.now().toISOString();
+    const existing = this.db
+      .prepare(
+        'SELECT active_runtime_key FROM local_thread_bindings WHERE thread_id = ?',
+      )
+      .get(input.threadId);
+    const previousRuntimeKey = isRecord(existing)
+      ? readNullableStringField(existing, 'active_runtime_key')
+      : null;
+    const isRuntimeChange =
+      input.activeRuntimeKey != null &&
+      previousRuntimeKey !== null &&
+      previousRuntimeKey !== input.activeRuntimeKey;
+    // A session id and model belong to one runtime. When the runtime changes,
+    // keep only values the caller supplied for the new runtime instead of
+    // silently inheriting the previous runtime's session/model.
+    const modelAssignment = isRuntimeChange
+      ? 'excluded.active_model'
+      : 'COALESCE(excluded.active_model, local_thread_bindings.active_model)';
+    const sessionAssignment = isRuntimeChange
+      ? 'excluded.active_session_id'
+      : 'COALESCE(excluded.active_session_id, local_thread_bindings.active_session_id)';
     this.db
       .prepare(`
         INSERT INTO local_thread_bindings (
@@ -385,8 +406,8 @@ export class LocalRunStore {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(thread_id) DO UPDATE SET
           active_runtime_key = COALESCE(excluded.active_runtime_key, local_thread_bindings.active_runtime_key),
-          active_model = COALESCE(excluded.active_model, local_thread_bindings.active_model),
-          active_session_id = COALESCE(excluded.active_session_id, local_thread_bindings.active_session_id),
+          active_model = ${modelAssignment},
+          active_session_id = ${sessionAssignment},
           parent_thread_id = COALESCE(excluded.parent_thread_id, local_thread_bindings.parent_thread_id),
           source_turn_id = COALESCE(excluded.source_turn_id, local_thread_bindings.source_turn_id),
           specialist_role = COALESCE(excluded.specialist_role, local_thread_bindings.specialist_role),
@@ -404,6 +425,39 @@ export class LocalRunStore {
       );
   }
 
+  /**
+   * A caller-supplied child thread id must be new (or already a child of the
+   * same parent). Reusing an id that belongs to another thread would let a
+   * fork/delegation rebind, and later read or cancel, an unrelated thread.
+   */
+  private assertChildThreadIdAvailable(
+    parentThreadId: string,
+    childThreadId: string,
+  ): void {
+    if (childThreadId === parentThreadId) {
+      throw new Error(
+        'A child thread id must differ from its parent thread id.',
+      );
+    }
+    const existing = this.db
+      .prepare(
+        'SELECT parent_thread_id FROM local_thread_bindings WHERE thread_id = ?',
+      )
+      .get(childThreadId);
+    if (!isRecord(existing)) {
+      return;
+    }
+    const existingParent = readNullableStringField(
+      existing,
+      'parent_thread_id',
+    );
+    if (existingParent !== parentThreadId) {
+      throw new Error(
+        `Child thread id ${childThreadId} is already bound to another thread.`,
+      );
+    }
+  }
+
   forkThread(
     input: IDesktopLocalThreadForkRequest,
   ): IDesktopLocalThreadForkRecord {
@@ -412,6 +466,7 @@ export class LocalRunStore {
     const childThreadId =
       input.childThreadId?.trim() ||
       `fork-thread-${crypto.randomBytes(8).toString('base64url')}`;
+    this.assertChildThreadIdAvailable(input.parentThreadId, childThreadId);
     const title = input.title?.trim() || 'Variation branch';
     const parentLineage = this.getThreadLineage(input.parentThreadId);
 
@@ -500,6 +555,7 @@ export class LocalRunStore {
     const childThreadId =
       input.childThreadId?.trim() ||
       `child-${input.role}-${crypto.randomBytes(6).toString('base64url')}`;
+    this.assertChildThreadIdAvailable(input.parentThreadId, childThreadId);
     const runtimeKey = input.runtimeKey ?? specialist.defaultRuntimeKey;
     const workflowSlug =
       input.workflowSlug !== undefined

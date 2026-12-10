@@ -157,6 +157,7 @@ function parseDecisionOptions(raw: unknown): IDesktopCreativeDecisionOption[] {
     return [];
   }
   const options: IDesktopCreativeDecisionOption[] = [];
+  const seenIds = new Set<string>();
   for (const entry of raw) {
     if (
       !isRecord(entry) ||
@@ -167,6 +168,12 @@ function parseDecisionOptions(raw: unknown): IDesktopCreativeDecisionOption[] {
     ) {
       continue;
     }
+    const optionId = entry.id.trim();
+    if (seenIds.has(optionId)) {
+      // Duplicate ids make an answer ambiguous; flag the whole request invalid.
+      return [];
+    }
+    seenIds.add(optionId);
     options.push({
       ...(typeof entry.description === 'string' && entry.description.trim()
         ? { description: entry.description.trim() }
@@ -242,7 +249,8 @@ function executeToolCall(
     const taskId = typeof args.taskId === 'string' ? args.taskId.trim() : '';
     if (taskId) {
       const delegation = host.getDelegation(taskId);
-      if (!delegation) {
+      // Only expose delegations owned by the calling parent thread.
+      if (!delegation || delegation.parentThreadId !== caller.threadId) {
         return toolError(`Delegated task "${taskId}" was not found.`);
       }
       return toolSuccess({ delegation });
@@ -257,6 +265,10 @@ function executeToolCall(
     if (!taskId) {
       return toolError('`taskId` is required.');
     }
+    const owned = host.getDelegation(taskId);
+    if (!owned || owned.parentThreadId !== caller.threadId) {
+      return toolError(`Delegated task "${taskId}" was not found.`);
+    }
     const cancelled = host.cancelDelegation(taskId);
     if (!cancelled) {
       return toolError(`Delegated task "${taskId}" was not found.`);
@@ -270,7 +282,7 @@ function executeToolCall(
     const options = parseDecisionOptions(args.options);
     if (!kind || !title || options.length === 0) {
       return toolError(
-        '`kind`, `title`, and at least one option are required.',
+        '`kind`, `title`, and at least one option with a unique `id` are required.',
       );
     }
     const decision = host.createDecision({
