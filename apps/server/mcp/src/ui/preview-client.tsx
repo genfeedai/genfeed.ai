@@ -18,6 +18,7 @@ import type {
 import type {
   BrandListProps,
   CardPreviewProps,
+  FollowUpState,
   ImagePreview,
   MediaPreviewProps,
   OrganizationSwitcherProps,
@@ -35,7 +36,12 @@ import {
   localDayKey,
   parseDay,
 } from '@mcp/ui/card-calendar';
-import { presentStatus, StatusText } from '@mcp/ui/card-parts';
+import {
+  FollowUpFeedback,
+  followUpLabel,
+  presentStatus,
+  StatusText,
+} from '@mcp/ui/card-parts';
 import {
   Description,
   IconAction,
@@ -69,6 +75,8 @@ import {
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Progress } from '@ui/primitives/progress';
 import { SelectField } from '@ui/primitives/select';
+import { Skeleton } from '@ui/primitives/skeleton';
+import Spinner from '@ui/primitives/spinner';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { BookOpen, ExternalLink, Maximize2, Music } from 'lucide-react';
@@ -77,6 +85,51 @@ import { NextIntlClientProvider } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { z } from 'zod';
+
+const persistedFollowUps = z
+  .array(
+    z.object({
+      cardId: z.string().max(200),
+      prompt: z.string().max(600),
+      label: z.string().max(40),
+      status: z.enum(['pending', 'accepted', 'unknown']),
+    }),
+  )
+  .max(24);
+
+function restoreFollowUps(): Map<string, FollowUpState> {
+  const parsed = persistedFollowUps.safeParse(
+    record(record(Reflect.get(window, 'openai')).widgetState).genfeedFollowUps,
+  );
+  return new Map(
+    parsed.success
+      ? parsed.data.map(({ cardId, ...state }) => [
+          cardId,
+          {
+            ...state,
+            status: state.status === 'pending' ? 'unknown' : state.status,
+          },
+        ])
+      : [],
+  );
+}
+
+function persistFollowUps(states: Map<string, FollowUpState>) {
+  const host = record(Reflect.get(window, 'openai'));
+  if (typeof host.setWidgetState !== 'function') return;
+  try {
+    host.setWidgetState({
+      ...record(host.widgetState),
+      genfeedFollowUps: [...states]
+        .filter(([, state]) => state.status !== 'failed')
+        .slice(-24)
+        .map(([cardId, state]) => ({ cardId, ...state })),
+    });
+  } catch {
+    // Widget persistence is optional; the live card still keeps its lock.
+  }
+}
 
 /** The connected account a row names; an avatar must come from a trusted origin. */
 function readAccount(
@@ -414,19 +467,14 @@ function BrandList({
 }
 function usePendingCard(item: McpCard, bridge: PreviewBridge) {
   const [current, setCurrent] = useState(item);
-  const [exhausted, setExhausted] = useState(false);
   // use-effect-audit: ignore polls the job status through the host bridge, aborting and clearing the timer on cleanup
   useEffect(() => {
     const abortController = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     setCurrent(item);
-    setExhausted(false);
-    function poll(next: McpCard, attempt: number) {
+    function poll(next: McpCard) {
       if (abortController.signal.aborted || !next.isPending) return;
-      if (!next.id || attempt >= 60) {
-        setExhausted(true);
-        return;
-      }
+      if (!next.id) return;
       timer = setTimeout(() => {
         bridge
           .request('tools/call', {
@@ -436,24 +484,32 @@ function usePendingCard(item: McpCard, bridge: PreviewBridge) {
           .then((result) => {
             if (abortController.signal.aborted) return;
             const fresh = readView(result)?.cards[0];
-            if (!fresh) return poll(next, attempt + 1);
-            const updated = { ...fresh, id: fresh.id || next.id };
+            if (!fresh) return poll(next);
+            const updated = {
+              ...fresh,
+              id: fresh.id || next.id,
+              title: next.title || fresh.title,
+              facts: next.facts ?? fresh.facts,
+              description: item.facts?.length
+                ? [item.description, fresh.description]
+                    .filter(Boolean)
+                    .join('\n')
+                : fresh.description,
+            };
             flushSync(() => setCurrent(updated));
             bridge.resize();
-            poll(updated, attempt + 1);
+            poll(updated);
           })
-          .catch(
-            () => abortController.signal.aborted || poll(next, attempt + 1),
-          );
+          .catch(() => abortController.signal.aborted || poll(next));
       }, 5000);
     }
-    poll(item, 0);
+    poll(item);
     return () => {
       abortController.abort();
       clearTimeout(timer);
     };
   }, [item, bridge]);
-  return { current, exhausted: exhausted || !current.id };
+  return { current, isUntrackable: !current.id };
 }
 function MediaPreview({
   item,
@@ -540,10 +596,11 @@ function CardPreview({
   openArticle,
   selectedId,
   resolvedApprovals,
+  followUpState,
   isActionPending = false,
   onAction,
 }: CardPreviewProps) {
-  const { current, exhausted } = usePendingCard(item, bridge);
+  const { current, isUntrackable } = usePendingCard(item, bridge);
   // The media error belongs to the tool result that raised it.
   const [failedItem, setFailedItem] = useState<McpCard | null>(null);
   const failed = failedItem === item;
@@ -580,6 +637,7 @@ function CardPreview({
         item={current}
         bridge={bridge}
         isActionPending={isActionPending}
+        followUpState={followUpState}
         isSelected={Boolean(selectedId) && current.id === selectedId}
         onAction={onAction}
         resolvedDecision={
@@ -750,7 +808,7 @@ function CardPreview({
   const headerControls = (
     <div className="flex h-5 items-center gap-1">
       {current.isPending ? (
-        <StatusText status="processing" />
+        <StatusText status={current.status || 'processing'} />
       ) : current.status &&
         !(isMedia && current.status.toLowerCase() === 'completed') ? (
         <StatusText status={current.status} />
@@ -805,20 +863,31 @@ function CardPreview({
       >
         {current.isPending ? (
           <div className="pending flex flex-col gap-3">
-            <Text size="xs" color="muted">
+            <Text
+              as="p"
+              role="status"
+              aria-live="polite"
+              size="xs"
+              color="muted"
+            >
               {current.stage || 'Generating'}
+              {current.progress !== undefined && (
+                <span className="ml-2 tabular-nums">{current.progress}%</span>
+              )}
             </Text>
-            {(!exhausted || current.progress !== undefined) && (
+            {(!isUntrackable || current.progress !== undefined) && (
               <Progress
-                isIndeterminate={current.progress === undefined && !exhausted}
+                isIndeterminate={
+                  current.progress === undefined && !isUntrackable
+                }
                 value={current.progress}
                 aria-label="Generation progress"
-                className={`bar ${current.progress === undefined && !exhausted ? 'indeterminate' : ''}`}
+                className={`bar ${current.progress === undefined && !isUntrackable ? 'indeterminate' : ''}`}
               />
             )}
             <Text as="p" size="sm" color="muted" className="notice">
-              {exhausted
-                ? 'Still generating. Ask for the job status again to see the result.'
+              {isUntrackable
+                ? 'Status unavailable. Ask your assistant to check this job.'
                 : 'This preview updates when the job finishes.'}
             </Text>
           </div>
@@ -876,6 +945,7 @@ function CardPreview({
           <FollowUpButtons
             actions={current.actions}
             isDisabled={Boolean(isActionPending)}
+            state={followUpState}
             onAction={onAction}
             title={title ?? ''}
           />
@@ -888,11 +958,13 @@ function CardPreview({
 function FollowUpButtons({
   actions,
   isDisabled,
+  state,
   onAction,
   title,
 }: {
   actions?: McpCardAction[];
   isDisabled: boolean;
+  state?: FollowUpState;
   onAction(action: McpCardAction): void;
   title: string;
 }) {
@@ -909,13 +981,15 @@ function FollowUpButtons({
           variant={ButtonVariant.SECONDARY}
           size={ButtonSize.SM}
           withWrapper={false}
-          isDisabled={isDisabled}
+          isDisabled={isDisabled || Boolean(state && state.status !== 'failed')}
+          aria-pressed={state?.prompt === action.prompt}
           ariaLabel={`${action.label} ${title}`}
           onClick={() => onAction(action)}
         >
-          {action.label}
+          {followUpLabel(action.label, state)}
         </Button>
       ))}
+      <FollowUpFeedback state={state} />
     </div>
   );
 }
@@ -970,6 +1044,8 @@ function OrganizationSwitcher({
   );
 }
 function Preview({ result, notice, bridge }: PreviewProps) {
+  const [followUps, setFollowUps] = useState(restoreFollowUps);
+  const followUpsRef = useRef(followUps);
   const [switched, setSwitched] = useState<McpCardView | undefined>();
   const [isSwitching, setIsSwitching] = useState(false);
   const [switchError, setSwitchError] = useState('');
@@ -1092,9 +1168,23 @@ function Preview({ result, notice, bridge }: PreviewProps) {
       });
   }
   /** The button speaks for the person: its prompt goes into the conversation. */
-  function sendFollowUp(action: Extract<McpCardAction, { kind: 'follow_up' }>) {
+  function sendFollowUp(
+    action: Extract<McpCardAction, { kind: 'follow_up' }>,
+    cardId: string,
+  ) {
     if (isSelectingRef.current) return;
+    const previous = followUpsRef.current.get(cardId);
+    if (previous && previous.status !== 'failed') return;
     isSelectingRef.current = true;
+    function update(status: FollowUpState['status']) {
+      const next = new Map(followUpsRef.current);
+      next.set(cardId, { status, prompt: action.prompt, label: action.label });
+      followUpsRef.current = next;
+      persistFollowUps(next);
+      setFollowUps(next);
+      bridge.resize();
+    }
+    update('pending');
     bridge
       .request('ui/message', {
         role: 'user',
@@ -1102,23 +1192,24 @@ function Preview({ result, notice, bridge }: PreviewProps) {
       })
       .then((result) => {
         if (record(result).isError) throw new Error('blocked');
+        update('accepted');
       })
-      .catch(() =>
-        bridge.notify(
-          `This client could not send the request. Tell your assistant: ${action.prompt}`,
-        ),
-      )
+      .catch((error: unknown) => {
+        const isUnknown =
+          error instanceof Error && error.name === 'HostResponseTimeout';
+        update(isUnknown ? 'unknown' : 'failed');
+      })
       .finally(() => {
         isSelectingRef.current = false;
       });
   }
-  function runAction(action: McpCardAction) {
+  function runAction(action: McpCardAction, cardId = '') {
     if (action.kind === 'resolve_approval') {
       resolveApproval(action);
       return;
     }
     if (action.kind === 'follow_up') {
-      sendFollowUp(action);
+      sendFollowUp(action, cardId);
       return;
     }
     // One selection message per click, however fast the clicks come.
@@ -1227,7 +1318,24 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             switcher={view.organizations}
           />
         )}
-        {emptyMessage ? (
+        {result === undefined && !view && !notice ? (
+          <Card data-testid="loading-card" aria-busy="true" gap={CardGap.SM}>
+            <div className="flex items-center gap-2">
+              <Spinner
+                size={ComponentSize.SM}
+                ariaLabel="Waiting for the tool result"
+              />
+              <Text as="p" role="status" size="sm">
+                Waiting for the tool result
+              </Text>
+            </div>
+            <Skeleton className="h-24 w-full" aria-hidden="true" />
+            <Text as="p" size="xs" color="muted">
+              The status and preview will appear here as soon as they are
+              available.
+            </Text>
+          </Card>
+        ) : emptyMessage ? (
           <EmptyState title={emptyMessage} />
         ) : (
           <Text
@@ -1353,8 +1461,9 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   openArticle={openArticle}
                   selectedId={selectedBrandId}
                   resolvedApprovals={resolvedApprovals}
+                  followUpState={followUps.get(item.id)}
                   isActionPending={Boolean(pendingBrandId)}
-                  onAction={runAction}
+                  onAction={(action) => runAction(action, item.id)}
                 />
               </CardBoundary>
             ))
@@ -1458,7 +1567,9 @@ export function mount(origins: readonly string[]) {
         const id = nextId++;
         const timer = setTimeout(() => {
           pending.delete(id);
-          reject(new Error('The host did not respond.'));
+          const error = new Error('The host did not respond.');
+          error.name = 'HostResponseTimeout';
+          reject(error);
         }, 10000);
         pending.set(id, { resolve, reject, timer });
         send({ id, method, params });
@@ -1540,7 +1651,7 @@ export function mount(origins: readonly string[]) {
       render();
     } else if (message.method === 'ui/notifications/tool-input') {
       if (latest === undefined) {
-        notice = 'Working on it…';
+        notice = '';
         render();
       }
     } else if (message.method === 'ui/notifications/tool-cancelled') {

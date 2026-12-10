@@ -13,7 +13,13 @@ import type {
   PreviewBridge,
   SummaryCardProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
-import { FactValue, MetricList, StatusText } from '@mcp/ui/card-parts';
+import {
+  FactValue,
+  FollowUpFeedback,
+  followUpLabel,
+  MetricList,
+  StatusText,
+} from '@mcp/ui/card-parts';
 import { record, safeUrl, trustedAvatarUrl } from '@mcp/ui/card-urls';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
@@ -207,6 +213,7 @@ export function SummaryCard({
   bridge,
   isActionPending,
   isSelected,
+  followUpState,
   onAction,
   resolvedDecision,
   when,
@@ -331,16 +338,28 @@ export function SummaryCard({
                       : ButtonVariant.DEFAULT
                   }
                   withWrapper={false}
-                  isDisabled={(isBrand && isSelected) || isActionPending}
+                  isDisabled={
+                    (isBrand && isSelected) ||
+                    isActionPending ||
+                    Boolean(followUpState && followUpState.status !== 'failed')
+                  }
+                  aria-pressed={
+                    action.kind === 'follow_up'
+                      ? followUpState?.prompt === action.prompt
+                      : undefined
+                  }
                   ariaLabel={`${action.label} ${item.title}`}
                   onClick={() => onAction(action)}
                 >
-                  {isBrand && isSelected ? 'Selected' : action.label}
+                  {isBrand && isSelected
+                    ? 'Selected'
+                    : followUpLabel(action.label, followUpState)}
                 </Button>
               );
             })}
           </div>
         ) : null}
+        <FollowUpFeedback state={followUpState} />
       </Card>
     </article>
   );

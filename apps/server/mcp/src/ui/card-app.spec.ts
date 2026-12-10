@@ -4,6 +4,24 @@ import { testId } from '@helpers/testing/test-id.helper';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
 
+function hostCalls(method: string) {
+  return vi
+    .mocked(window.parent.postMessage)
+    .mock.calls.map(
+      ([data]) => data as { id?: number; method?: string; params?: unknown },
+    )
+    .filter((data) => data.method === method);
+}
+
+function reply(id: number | undefined, outcome: unknown, isError = false) {
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      source: window.parent,
+      data: { jsonrpc: '2.0', id, [isError ? 'error' : 'result']: outcome },
+    }),
+  );
+}
+
 function message(
   method: string,
   params: unknown,
@@ -64,6 +82,142 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('shows a meaningful loading card immediately and while waiting for the tool result', () => {
+  expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  expect(document.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+  expect(document.body.textContent).toContain('Waiting for the tool result');
+  expect(document.body.textContent).not.toContain('%');
+  message('ui/notifications/tool-input', { arguments: { type: 'video' } });
+  expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  result('generate', {
+    id: 'job-loading',
+    category: 'VIDEO',
+    status: 'QUEUED',
+    stage: 'Waiting for a worker',
+  });
+  expect(document.body.textContent).toContain('Waiting for a worker');
+  expect(document.body.textContent).toContain('Queued');
+  expect(
+    document
+      .querySelector('[role="progressbar"]')
+      ?.hasAttribute('aria-valuenow'),
+  ).toBe(false);
+  expect(document.body.textContent).not.toContain('%');
+});
+
+describe('brief action feedback', () => {
+  function showBrief(id = 'brief-example') {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: buildCardView('propose_brief', {}, [
+          {
+            briefId: id,
+            brandRules: [],
+            id,
+            format: 'video',
+            hook: 'A hook',
+            scenes: [],
+            title: 'Brief',
+            type: 'brief_card',
+            versionCount: 1,
+          },
+        ]),
+      },
+    });
+  }
+  function buttons() {
+    return [
+      ...document.querySelectorAll<HTMLButtonElement>('.content-card button'),
+    ];
+  }
+
+  it('locks all choices immediately and after acceptance, including repeated result delivery', async () => {
+    showBrief();
+    buttons()[0]?.click();
+    buttons()[0]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(buttons().every((button) => button.disabled)).toBe(true);
+    expect(document.body.textContent).toContain('Sending');
+    reply(hostCalls('ui/message')[0]?.id, {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain('Accepted');
+    expect(buttons().every((button) => button.disabled)).toBe(true);
+    showBrief();
+    buttons()[0]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(buttons().every((button) => button.disabled)).toBe(true);
+    expect(hostCalls('ui/message')).toHaveLength(1);
+    showBrief('another-brief');
+    expect(buttons().every((button) => !button.disabled)).toBe(true);
+  });
+
+  it.each(['rpc', 'tool'])(
+    'offers an explicit retry only after a genuine %s refusal',
+    async (failure) => {
+      showBrief();
+      buttons()[0]?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      reply(
+        hostCalls('ui/message')[0]?.id,
+        failure === 'rpc'
+          ? { code: -32603, message: 'Refused' }
+          : { isError: true },
+        failure === 'rpc',
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+        'Request was not accepted',
+      );
+      expect(buttons()[0]?.textContent).toContain('Retry');
+      buttons()[0]?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(hostCalls('ui/message')).toHaveLength(2);
+      reply(hostCalls('ui/message')[1]?.id, {});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(document.body.textContent).toContain('Accepted');
+      expect(document.querySelector('[role="alert"]')).toBeNull();
+    },
+  );
+
+  it('keeps an unacknowledged request locked instead of offering a duplicate render', async () => {
+    showBrief();
+    buttons()[0]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(document.body.textContent).toContain('Check the conversation');
+    expect(buttons().every((button) => button.disabled)).toBe(true);
+    buttons()[0]?.click();
+    expect(hostCalls('ui/message')).toHaveLength(1);
+  });
+
+  it('restores accepted choices after the widget reloads when the host persists state', async () => {
+    let widgetState: unknown = { unrelated: 'keep' };
+    vi.stubGlobal('openai', {
+      get widgetState() {
+        return widgetState;
+      },
+      setWidgetState(value: unknown) {
+        widgetState = value;
+      },
+    });
+    showBrief();
+    buttons()[0]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    reply(hostCalls('ui/message')[0]?.id, {});
+    await vi.advanceTimersByTimeAsync(0);
+    message('ui/resource-teardown', {});
+    const script = cardResource().text.match(
+      /<script>([\s\S]*?)<\/script>/,
+    )?.[1];
+    if (!script) throw new Error('Missing widget script');
+    new Function(script)();
+    showBrief();
+    expect(document.body.textContent).toContain('Accepted');
+    expect(buttons().every((button) => button.disabled)).toBe(true);
+    expect(widgetState).toMatchObject({ unrelated: 'keep' });
+  });
 });
 
 it('initializes the standard bridge and accepts host theme', async () => {
@@ -303,7 +457,7 @@ it('keeps a visible fallback when an attached post image fails', async () => {
 it('does not promise automatic updates when a pending job has no ID', () => {
   result('generate', { kind: 'image', status: 'PROCESSING' });
   expect(document.querySelector('.pending .notice')?.textContent).toBe(
-    'Still generating. Ask for the job status again to see the result.',
+    'Status unavailable. Ask your assistant to check this job.',
   );
   expect(document.querySelector('.bar.indeterminate')).toBeNull();
 });
@@ -631,6 +785,54 @@ it('polls a pending job in the organization its card was created in', async () =
   });
 });
 
+it('shows backend stage and progress updates, then stops at failure without resubmitting', async () => {
+  result('generate', {
+    category: 'VIDEO',
+    id: 'job-failure',
+    status: 'QUEUED',
+  });
+  expect(document.body.textContent).not.toContain('%');
+  await vi.advanceTimersByTimeAsync(5000);
+  reply(hostCalls('tools/call').at(-1)?.id, {
+    structuredContent: {
+      genfeedCards: buildCardView('get_job_status', {
+        category: 'VIDEO',
+        id: 'job-failure',
+        status: 'PROCESSING',
+        stage: 'Rendering video',
+        progress: 42,
+      }),
+    },
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(document.body.textContent).toContain('Rendering video');
+  expect(document.body.textContent).toContain('42%');
+  expect(
+    document
+      .querySelector('[role="progressbar"]')
+      ?.getAttribute('aria-valuenow'),
+  ).toBe('42');
+  await vi.advanceTimersByTimeAsync(5000);
+  reply(hostCalls('tools/call').at(-1)?.id, {
+    structuredContent: {
+      genfeedCards: buildCardView('get_job_status', {
+        category: 'VIDEO',
+        id: 'job-failure',
+        status: 'FAILED',
+        message: 'Provider rejected the request',
+      }),
+    },
+  });
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(document.body.textContent).toContain('Failed');
+  expect(document.body.textContent).toContain('Provider rejected the request');
+  expect(document.querySelector('[role="progressbar"]')).toBeNull();
+  expect(hostCalls('tools/call').map((call) => call.params)).toEqual([
+    { name: 'get_job_status', arguments: { jobId: 'job-failure' } },
+    { name: 'get_job_status', arguments: { jobId: 'job-failure' } },
+  ]);
+});
+
 it('declares inline and fullscreen display modes at initialization', () => {
   expect(window.parent.postMessage).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -773,7 +975,7 @@ it('keeps keyboard focus inside the shared dialog and hides the background', asy
   ).toBeNull();
 });
 
-it('says when it stops polling a job that never finishes', async () => {
+it('keeps checking a slow job beyond five minutes until a terminal result arrives', async () => {
   result('generate', {
     category: 'VIDEO',
     id: 'job-slow',
@@ -796,11 +998,21 @@ it('says when it stops polling a job that never finishes', async () => {
     await Promise.resolve();
   }
   await vi.advanceTimersByTimeAsync(5000);
-
-  expect(document.querySelector('.pending .notice')?.textContent).toBe(
-    'Still generating. Ask for the job status again to see the result.',
-  );
+  expect(hostCalls('tools/call')).toHaveLength(61);
+  expect(document.querySelector('.bar.indeterminate')).not.toBeNull();
+  reply(hostCalls('tools/call').at(-1)?.id, {
+    structuredContent: {
+      genfeedCards: buildCardView('get_job_status', {
+        category: 'VIDEO',
+        id: 'job-slow',
+        status: 'FAILED',
+      }),
+    },
+  });
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(document.body.textContent).toContain('Failed');
   expect(document.querySelector('.bar.indeterminate')).toBeNull();
+  expect(hostCalls('tools/call')).toHaveLength(61);
 });
 
 it('marks the viewer-local current calendar day with a shared badge', () => {
@@ -1493,7 +1705,7 @@ describe('follow-ups on a finished result', () => {
     );
   });
 
-  it('falls back to a line the person can paste when the host refuses', async () => {
+  it('offers retry in place when the host refuses a follow-up', async () => {
     result('generate', image);
 
     followUpButtons()[1]?.click();
@@ -1514,8 +1726,77 @@ describe('follow-ups on a finished result', () => {
     );
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(document.querySelector('#notice')?.textContent).toContain(
-      'variations of this image (asset asset-1)',
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'Request was not accepted',
     );
+    expect(followUpButtons()[1]?.textContent).toBe('Retry make variations');
   });
+});
+
+it('plays ready versions inline and replaces a pending version without allowing early acceptance', async () => {
+  const view = buildCardView('show_versions', {}, [
+    {
+      type: 'versions_card',
+      id: 'versions-example-r1',
+      briefId: 'example',
+      rounds: 1,
+      title: 'Versions',
+      versions: [
+        {
+          assetId: 'ready-video',
+          assetKind: 'video',
+          id: 'v1',
+          label: 'Version 1',
+          round: 1,
+          status: 'ready',
+          url: 'https://cdn.genfeed.ai/version.mp4',
+        },
+        {
+          assetId: 'pending-image',
+          assetKind: 'image',
+          id: 'v2',
+          label: 'Version 2',
+          round: 1,
+          status: 'processing',
+        },
+      ],
+    },
+  ]);
+  message('ui/notifications/tool-result', {
+    structuredContent: { genfeedCards: view },
+  });
+  expect(document.querySelector('video')?.getAttribute('src')).toBe(
+    'https://cdn.genfeed.ai/version.mp4',
+  );
+  const pending = document.querySelectorAll('article.media-card')[1];
+  expect(pending?.textContent).toContain('Version 2');
+  expect(pending?.querySelector('[data-testid="follow-ups"]')).toBeNull();
+  expect(document.querySelectorAll('[data-testid="follow-ups"]')).toHaveLength(
+    1,
+  );
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(hostCalls('tools/call').at(-1)?.params).toEqual({
+    name: 'get_job_status',
+    arguments: { jobId: 'pending-image' },
+  });
+  reply(hostCalls('tools/call').at(-1)?.id, {
+    structuredContent: {
+      genfeedCards: buildCardView('get_job_status', {
+        id: 'pending-image',
+        category: 'IMAGE',
+        status: 'COMPLETED',
+        url: 'https://cdn.genfeed.ai/version.png',
+      }),
+    },
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(pending?.querySelector('h2')?.textContent).toContain('Version 2');
+  expect(pending?.querySelector('img')?.getAttribute('src')).toBe(
+    'https://cdn.genfeed.ai/version.png',
+  );
+  expect(
+    pending?.querySelector('[data-testid="follow-ups"]')?.textContent,
+  ).toContain('Use this');
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(hostCalls('tools/call')).toHaveLength(1);
 });

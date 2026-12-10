@@ -19,6 +19,11 @@ export interface PreviewProps {
   notice: string;
   bridge: PreviewBridge;
 }
+export interface FollowUpState {
+  status: 'pending' | 'accepted' | 'failed' | 'unknown';
+  prompt: string;
+  label: string;
+}
 export interface OrganizationSwitcherProps {
   error: string;
   isSwitching: boolean;
@@ -37,6 +42,7 @@ export interface CardPreviewProps {
   resolvedApprovals?: Readonly<Record<string, 'approve' | 'decline'>>;
   /** A selection is on its way to the host; card actions wait for it. */
   isActionPending?: boolean;
+  followUpState?: FollowUpState;
   onAction(action: McpCardAction): void;
 }
 export interface SummaryCardProps {
@@ -44,6 +50,7 @@ export interface SummaryCardProps {
   bridge: PreviewBridge;
   isActionPending: boolean;
   isSelected: boolean;
+  followUpState?: FollowUpState;
   onAction(action: McpCardAction): void;
   /** The decision taken on a queued approval from this view, once it went through. */
   resolvedDecision?: 'approve' | 'decline';
