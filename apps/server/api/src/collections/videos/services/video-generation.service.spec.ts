@@ -25,6 +25,7 @@ import {
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
+  MetadataExtension,
   ModelProvider,
 } from '@genfeedai/contracts';
 import {
@@ -254,6 +255,7 @@ describe('VideoGenerationService', () => {
       ingredientsEndpoint: REFERENCE_INGREDIENTS_ENDPOINT,
     };
     const filesClientService = {
+      copyInS3: vi.fn().mockResolvedValue(undefined),
       getPresignedDownloadUrlForObjectKey: vi
         .fn()
         .mockResolvedValue('https://media.example/synthetic-voice.mp3'),
@@ -514,6 +516,79 @@ describe('VideoGenerationService', () => {
     expect(enhancementService.enhance).toHaveBeenCalledWith(
       expect.objectContaining({ harness: false, brandMode: 'raw' }),
     );
+  });
+
+  describe('source-video edit', () => {
+    const KLING_FLASH = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+    const sourceRow = {
+      brandId: RESOLVED_BRAND,
+      category: IngredientCategory.VIDEO,
+      id: 'source',
+      isDeleted: false,
+      metadata: {
+        duration: 5,
+        extension: MetadataExtension.MP4,
+        height: 1280,
+        size: 1_000_000,
+        width: 720,
+      },
+      organizationId: ORG,
+      s3Key: 'video/source',
+      status: IngredientStatus.GENERATED,
+    };
+
+    it('refuses an edit on a model without the Kling edit contract before any output exists', async () => {
+      const { service, replicateService, sharedService } = createService();
+      await expect(
+        service.generateVideo(
+          buildUser(),
+          baseDto({ model: COMPILED_MODEL_MINIMAX, sourceVideoId: 'source' }),
+          buildRequest(),
+        ),
+      ).rejects.toThrow('Source-video editing requires Kling 4.0 or Flash');
+      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+    });
+
+    it('takes length and size from the owned clip and bills its seconds next to the output', async () => {
+      const {
+        creditsService,
+        ingredientsService,
+        modelRegistrationService,
+        replicateService,
+        service,
+      } = createService();
+      modelRegistrationService.validateModelForOrg.mockResolvedValue({
+        endpoint: KLING_FLASH,
+        provider: ModelProvider.REPLICATE,
+      });
+      ingredientsService.findOne.mockResolvedValue(sourceRow);
+      const ensureDeferredCredits = vi.spyOn(
+        creditsService,
+        'ensureDeferredCredits',
+      );
+
+      await service.generateVideo(
+        buildUser(),
+        baseDto({
+          duration: 12,
+          model: KLING_FLASH,
+          sourceVideoId: 'source',
+        }),
+        buildRequest(),
+      );
+
+      expect(ensureDeferredCredits.mock.calls[0]?.[0]).toMatchObject({
+        duration: 5,
+        height: 1280,
+        referenceUse: 'identity',
+        width: 720,
+      });
+      expect(ensureDeferredCredits.mock.calls[0]?.[5]).toEqual({
+        inputDuration: 5,
+      });
+      expect(replicateService.generateTextToVideo).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('blocks invalid ad dialogue before output creation or provider submission', async () => {

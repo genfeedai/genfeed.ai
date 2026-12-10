@@ -34,6 +34,7 @@ import {
 import { pickStructuredPromptDtoFields } from '@api/services/agent-orchestrator/tools/agent-media-structured-prompt.util';
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { ContentQualityScorerService } from '@api/services/content-quality/content-quality-scorer.service';
 import {
   IngredientCategory,
@@ -552,10 +553,7 @@ export class AgentMediaAssetGenerationService {
       requestedSkillSlugs: params.requestedSkillSlugs,
       resolution:
         typeof params.resolution === 'string' ? params.resolution : undefined,
-      sourceVideoId:
-        typeof params.sourceVideoId === 'string'
-          ? params.sourceVideoId
-          : undefined,
+      sourceVideoId: readOptionalString(params.sourceVideoId),
       videoReferences: readMediaReferenceStrings(params.videoReferences, 10),
     });
     const promptPreview = rawPrompt.substring(0, 80);

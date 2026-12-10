@@ -136,93 +136,13 @@ export class McpApprovalPricingService {
       !video && typeof rawOutputs === 'number' && Number.isFinite(rawOutputs)
         ? Math.min(8, Math.max(1, Math.round(rawOutputs)))
         : 1;
-    if (args.sourceVideoId !== undefined) {
-      if (
-        !video ||
-        typeof args.sourceVideoId !== 'string' ||
-        !args.sourceVideoId.trim() ||
-        isRouted ||
-        !requested ||
-        !context.brandId
-      )
-        return this.unavailable(
-          'Source-video edits require an owned Library video, brand and explicit Kling 4.0/Flash model.',
-        );
-      if (
-        args.imageUrl ||
-        args.audioUrl ||
-        args.characterHandles ||
-        context.attachmentUrls?.length
-      )
-        return this.unavailable(
-          'For a source-video edit, use owned Library image ids in references for identity; remove imageUrl, audioUrl, characterHandles and attachments.',
-        );
-      const readIds = (value: unknown): string[] => {
-        if (value === undefined) return [];
-        if (
-          !Array.isArray(value) ||
-          !value.every(
-            (id): id is string => typeof id === 'string' && id.length > 0,
-          )
-        )
-          throw new BadRequestException(
-            'References must be Library asset ids.',
-          );
-        return value;
-      };
-      const references = readIds(args.references);
-      const videoReferences = readIds(args.videoReferences);
-      const edit = await resolveSourceVideoEdit(this.ingredients, {
-        organizationId: context.organizationId,
-        brandId: context.brandId,
-        model: requested,
-        dto: {
-          sourceVideoId: args.sourceVideoId,
-          references,
-          videoReferences,
-          endFrame: this.string(args.endFrame),
-          isDraft: args.isDraft === true,
-        },
+    if (args.sourceVideoId !== undefined)
+      return this.quoteSourceVideoEdit(args, context, {
+        isRouted,
+        isVideo: video,
+        prompt,
+        requested,
       });
-      const compiled = runVideoGenerationBrief({
-        sourceVideo: edit.sourceVideo,
-        model: requested,
-        objective: prompt || 'Edit the source video',
-        surface: 'studio',
-        fidelityMode: 'off',
-        height: edit.sourceVideo.height,
-        width: edit.sourceVideo.width,
-        references: references.map((assetId) => ({
-          assetId,
-          role: 'character',
-        })),
-        videoReferenceIds: videoReferences,
-        resolution: this.string(args.resolution),
-      });
-      if (!compiled.dispatch)
-        return this.unavailable(
-          'Source-video edit compilation is unavailable.',
-        );
-      return this.estimate.estimateWithSnapshot({
-        organizationId: context.organizationId,
-        category: 'video',
-        modelKey: requested,
-        dimensions: {
-          width: edit.sourceVideo.width,
-          height: edit.sourceVideo.height,
-        },
-        duration: edit.sourceVideo.durationSeconds,
-        outputs: 1,
-        resolution:
-          typeof compiled.dispatch.resolution === 'string'
-            ? compiled.dispatch.resolution
-            : undefined,
-        preparedVideo: {
-          providerInput: compiled.dispatch,
-          inputDuration: edit.inputDuration,
-        },
-      });
-    }
     // A video tariff can bill reference media (duration, tokens), and its
     // quantities come only from trusted media resolution, so video requests
     // with any reference input stay unquotable. An image tariff bills the
@@ -269,6 +189,101 @@ export class McpApprovalPricingService {
         ? this.string(args.resolution)
         : (context.generationSettings?.resolution ??
           this.string(args.resolution)),
+    });
+  }
+
+  /** Prices an edit of an owned Library video; the edit's own media sets the billable quantities. */
+  private async quoteSourceVideoEdit(
+    args: Record<string, unknown>,
+    context: ToolExecutionContext,
+    request: {
+      isRouted: boolean;
+      isVideo: boolean;
+      prompt: string | undefined;
+      requested: string | undefined;
+    },
+  ): Promise<PreparedAgentGenerationQuote | null> {
+    const { isRouted, isVideo: video, prompt, requested } = request;
+    if (
+      !video ||
+      typeof args.sourceVideoId !== 'string' ||
+      !args.sourceVideoId.trim() ||
+      isRouted ||
+      !requested ||
+      !context.brandId
+    )
+      return this.unavailable(
+        'Source-video edits require an owned Library video, brand and explicit Kling 4.0/Flash model.',
+      );
+    if (
+      args.imageUrl ||
+      args.audioUrl ||
+      args.characterHandles ||
+      context.attachmentUrls?.length
+    )
+      return this.unavailable(
+        'For a source-video edit, use owned Library image ids in references for identity; remove imageUrl, audioUrl, characterHandles and attachments.',
+      );
+    const readIds = (value: unknown): string[] => {
+      if (value === undefined) return [];
+      if (
+        !Array.isArray(value) ||
+        !value.every(
+          (id): id is string => typeof id === 'string' && id.length > 0,
+        )
+      )
+        throw new BadRequestException('References must be Library asset ids.');
+      return value;
+    };
+    const references = readIds(args.references);
+    const videoReferences = readIds(args.videoReferences);
+    const edit = await resolveSourceVideoEdit(this.ingredients, {
+      organizationId: context.organizationId,
+      brandId: context.brandId,
+      model: requested,
+      dto: {
+        sourceVideoId: args.sourceVideoId,
+        references,
+        videoReferences,
+        endFrame: this.string(args.endFrame),
+        isDraft: args.isDraft === true,
+      },
+    });
+    const compiled = runVideoGenerationBrief({
+      sourceVideo: edit.sourceVideo,
+      model: requested,
+      objective: prompt || 'Edit the source video',
+      surface: 'studio',
+      fidelityMode: 'off',
+      height: edit.sourceVideo.height,
+      width: edit.sourceVideo.width,
+      references: references.map((assetId) => ({
+        assetId,
+        role: 'character',
+      })),
+      videoReferenceIds: videoReferences,
+      resolution: this.string(args.resolution),
+    });
+    if (!compiled.dispatch)
+      return this.unavailable('Source-video edit compilation is unavailable.');
+    return this.estimate.estimateWithSnapshot({
+      organizationId: context.organizationId,
+      category: 'video',
+      modelKey: requested,
+      dimensions: {
+        width: edit.sourceVideo.width,
+        height: edit.sourceVideo.height,
+      },
+      duration: edit.sourceVideo.durationSeconds,
+      outputs: 1,
+      resolution:
+        typeof compiled.dispatch.resolution === 'string'
+          ? compiled.dispatch.resolution
+          : undefined,
+      preparedVideo: {
+        providerInput: compiled.dispatch,
+        inputDuration: edit.inputDuration,
+      },
     });
   }
 

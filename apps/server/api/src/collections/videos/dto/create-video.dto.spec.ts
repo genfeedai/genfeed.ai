@@ -40,6 +40,17 @@ describe('CreateVideoDto', () => {
     ).rejects.toBeDefined();
   });
 
+  it('keeps an owned source video id through whitelist stripping and rejects a malformed one', async () => {
+    const kept = await resolvedRequest(new ValidationPipe(), {
+      sourceVideoId: entityId(7),
+    });
+    expect(kept.sourceVideoId).toBe(entityId(7));
+
+    await expect(
+      resolvedRequest(new ValidationPipe(), { sourceVideoId: 'not an id' }),
+    ).rejects.toBeDefined();
+  });
+
   it.each(['maskId', 'editMask'])(
     'rejects %s on a preset request before whitelist stripping',
     async (field) => {

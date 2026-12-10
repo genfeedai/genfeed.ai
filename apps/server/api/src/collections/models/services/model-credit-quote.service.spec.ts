@@ -91,6 +91,25 @@ describe('ModelCreditQuoteService', () => {
     });
     expect(quote.pricingProfile.costPerUnit).toBe(1.5);
   });
+  it('refuses a source-video edit that no reviewed input-plus-output tariff prices', async () => {
+    modelsService.findBillablePricingProfile.mockResolvedValue(
+      billableProfile({ pricingType: 'per-second', costPerUnit: 2 }),
+    );
+    await expect(
+      service.quoteSnapshotByKey('test/model', {
+        duration: 5,
+        outputs: 1,
+        providerInput: { base_video: 'https://example.test/source.mp4' },
+        requests: 1,
+      }),
+    ).rejects.toThrow(/input-plus-output tariff/);
+    const quote = await service.quoteSnapshotByKey('test/model', {
+      duration: 5,
+      outputs: 1,
+      requests: 1,
+    });
+    expect(quote.credits).toBeGreaterThan(0);
+  });
   it('freezes actual prepared duration and tariff selectors while excluding prompts and credentials', async () => {
     modelsService.findBillablePricingProfile.mockResolvedValue(
       billableProfile({

@@ -8,6 +8,7 @@ import {
   bindSeedanceVideoReferences,
   seedanceVideoReferenceLimit,
 } from '@api/collections/videos/services/seedance-reference-evidence.util';
+import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
@@ -55,6 +56,32 @@ export class VideoGenerationService {
     private readonly crun: CrunVideoGenerationService,
   ) {}
 
+  private assertSourceVideoModel(createVideoDto: CreateVideoDto): void {
+    if (
+      createVideoDto.sourceVideoId &&
+      !getProviderVideoInputLimits(createVideoDto.model ?? '')
+    )
+      throw new BadRequestException(
+        'Source-video editing requires Kling 4.0 or Flash on Replicate.',
+      );
+  }
+
+  private assertPreparedDispatchReferences(
+    context: Pick<
+      VideoGenerationContext,
+      'modelEndpoint' | 'nativeVideoReferences' | 'preparedFalDispatch'
+    >,
+  ): void {
+    if (
+      seedanceVideoReferenceLimit(context.modelEndpoint ?? '') &&
+      context.preparedFalDispatch?.input.video_urls !== undefined
+    )
+      assertPreparedSeedanceReferenceUrls(
+        context.nativeVideoReferences ?? [],
+        context.preparedFalDispatch.input.video_urls,
+      );
+  }
+
   async generateVideo(
     user: User,
     createVideoDto: CreateVideoDto,
@@ -64,13 +91,7 @@ export class VideoGenerationService {
     onCreditsPrepared?: () => Promise<void>,
     runReferences?: readonly GenerationBriefReference[],
   ): Promise<JsonApiSingleResponse> {
-    if (
-      createVideoDto.sourceVideoId &&
-      !getProviderVideoInputLimits(createVideoDto.model ?? '')
-    )
-      throw new BadRequestException(
-        'Source-video editing requires Kling 4.0 or Flash on Replicate.',
-      );
+    this.assertSourceVideoModel(createVideoDto);
     if (createVideoDto.model?.startsWith('crun/')) {
       if (createVideoDto.adPreset)
         throw new BadRequestException({
@@ -143,14 +164,7 @@ export class VideoGenerationService {
       try {
         await onPlaceholderCreated?.(context.ingredientData.id.toString());
         this.executionService.prepareProviderDispatch(context);
-        if (
-          seedanceVideoReferenceLimit(context.modelEndpoint ?? '') &&
-          context.preparedFalDispatch?.input.video_urls !== undefined
-        )
-          assertPreparedSeedanceReferenceUrls(
-            context.nativeVideoReferences ?? [],
-            context.preparedFalDispatch.input.video_urls,
-          );
+        this.assertPreparedDispatchReferences(context);
         const referenceEvidence = context.nativeVideoReferences?.length
           ? bindSeedanceVideoReferences(
               context.modelEndpoint ?? '',
