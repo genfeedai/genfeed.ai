@@ -85,6 +85,7 @@ export function withInterviewAnswerLock<T>(
           organizationId,
           interviewId,
         ]);
+        // sql-risk-audit: ignore raw-sql-review -- Takes a transaction-scoped advisory lock keyed by organization and interview; no table, tenant data or index is read.
         const [lock] = await transaction.$queryRaw<
           { isLocked: boolean }[]
         >`SELECT pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) AS "isLocked"`;
