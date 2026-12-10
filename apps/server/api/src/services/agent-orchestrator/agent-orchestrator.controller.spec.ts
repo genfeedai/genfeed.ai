@@ -8,6 +8,7 @@ import type { AgentModelAccessService } from '@api/services/agent-orchestrator/a
 import { AgentOrchestratorController } from '@api/services/agent-orchestrator/agent-orchestrator.controller';
 import type { AgentOrchestratorService } from '@api/services/agent-orchestrator/agent-orchestrator.service';
 import { AgentChatBodyDto } from '@api/services/agent-orchestrator/dto/agent-chat-body.dto';
+import { AgentType } from '@genfeedai/contracts';
 import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
 import type { LoggerService } from '@libs/logger/logger.service';
 
@@ -742,6 +743,42 @@ describe('AgentOrchestratorController', () => {
         expect.any(String),
       );
       expect(result).toEqual({ _id: 'goal-1', targetValue: 2000 });
+    });
+  });
+
+  describe('brand_interview agentType forwarding', () => {
+    it('forwards agentType brand_interview through createThreadTurnStream', async () => {
+      const user = {
+        id: 'authProvider_123',
+        brandId: 'brand-1',
+        organizationId: identity.organizationId,
+        userId: identity.metadataUserId,
+      } as unknown as User;
+      service.acceptChatStream.mockResolvedValue({
+        executionId: 'exec-1',
+        status: 'queued',
+        threadId: 'thread-1',
+      });
+
+      await controller.createThreadTurnStream(
+        'thread-1',
+        {
+          agentType: AgentType.BRAND_INTERVIEW,
+          brandId: 'brand-1',
+          clientRequestId: 'req-interview-1',
+          content: 'Start interview',
+        } as AgentChatBodyDto,
+        user,
+      );
+
+      expect(service.acceptChatStream).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agentType: AgentType.BRAND_INTERVIEW,
+          brandId: 'brand-1',
+          threadId: 'thread-1',
+        }),
+        expect.any(Object),
+      );
     });
   });
 });
