@@ -66,6 +66,16 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'services/integrations/telegram/controllers/telegram-group-connect.controller.spec.ts',
     },
     {
+      // The brand is looked up inside the caller's organization before a
+      // WhatsApp message or template is sent: a brand of another organization
+      // is refused and nothing is sent.
+      fields: [
+        'WhatsappSendMessageDto.brandId',
+        'WhatsappSendTemplateDto.brandId',
+      ],
+      spec: 'services/integrations/whatsapp/controllers/whatsapp.controller.spec.ts',
+    },
+    {
       // The ingredient is looked up inside the caller's organization: one of
       // another organization is not found and no card is sent.
       fields: ['DebugDiscordCardDto.ingredientId'],

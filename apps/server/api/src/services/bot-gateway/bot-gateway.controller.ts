@@ -45,7 +45,7 @@ export class BotGatewayController {
   @Post('discord')
   async handleDiscordInteraction(
     @Req() request: RawBodyRequest<Request>,
-    @Body() body: unknown,
+    @Body() body: unknown, // body-validation-audit: ignore - the Ed25519 signature over the raw body is verified before the adapter reads the interaction
     @Headers('x-signature-ed25519') signature: string,
     @Headers('x-signature-timestamp') timestamp: string,
   ): Promise<Record<string, unknown>> {
@@ -140,7 +140,7 @@ export class BotGatewayController {
   @Post('telegram')
   async handleTelegramEvent(
     @Req() request: RawBodyRequest<Request>,
-    @Body() body: Record<string, unknown>,
+    @Body() body: Record<string, unknown>, // body-validation-audit: ignore - the secret token header is verified before the adapter reads the update
     @Headers('x-telegram-bot-api-secret-token') secretToken: string,
   ): Promise<Record<string, unknown>> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -199,7 +199,7 @@ export class BotGatewayController {
   @Post('slack')
   async handleSlackEvent(
     @Req() request: RawBodyRequest<Request>,
-    @Body() body: Record<string, unknown>,
+    @Body() body: Record<string, unknown>, // body-validation-audit: ignore - the Slack signature is verified before the adapter reads the command; only the URL challenge is answered earlier
     @Headers('x-slack-signature') signature: string,
     @Headers('x-slack-request-timestamp') timestamp: string,
   ): Promise<Record<string, unknown>> {

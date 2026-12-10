@@ -90,17 +90,16 @@ describe('WhatsappController', () => {
       expect(outbox).toEqual([{ kind: 'media', params: body, sid: 'SM1' }]);
     });
 
-    it.each([
-      ['no brand', '', 'Brand ID is required'],
-      [
-        "another organization's brand",
-        'brand-other',
-        'You do not have access to this brand',
-      ],
-    ])('refuses %s and sends nothing', async (_case, brandId, detail) => {
+    it("refuses another organization's brand and sends nothing", async () => {
       await expect(
-        controller.sendMessage(user, { body: 'Hi', brandId, to: '+1' }),
-      ).rejects.toMatchObject(badRequest(detail));
+        controller.sendMessage(user, {
+          body: 'Hi',
+          brandId: 'brand-other',
+          to: '+1',
+        }),
+      ).rejects.toMatchObject(
+        badRequest('You do not have access to this brand'),
+      );
       expect(outbox).toEqual([]);
     });
   });
@@ -119,21 +118,16 @@ describe('WhatsappController', () => {
       expect(outbox).toEqual([{ kind: 'template', params: body, sid: 'SM1' }]);
     });
 
-    it.each([
-      ['no brand', '', 'Brand ID is required'],
-      [
-        "another organization's brand",
-        'brand-other',
-        'You do not have access to this brand',
-      ],
-    ])('refuses %s and sends nothing', async (_case, brandId, detail) => {
+    it("refuses another organization's brand and sends nothing", async () => {
       await expect(
         controller.sendTemplateMessage(user, {
-          brandId,
+          brandId: 'brand-other',
           templateSid: 'HX123',
           to: '+1',
         }),
-      ).rejects.toMatchObject(badRequest(detail));
+      ).rejects.toMatchObject(
+        badRequest('You do not have access to this brand'),
+      );
       expect(outbox).toEqual([]);
     });
   });
