@@ -8,6 +8,7 @@ import {
   serializeProviderCatalog,
   throwProviderCatalogError,
 } from '@api/services/integrations/_shared/serialize-provider-catalog';
+import { OpusProGenerateVideoDto } from '@api/services/integrations/opuspro/dto/opuspro-generate-video.dto';
 import { OpusProService } from '@api/services/integrations/opuspro/services/opuspro.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -55,11 +56,6 @@ type OpusProVideoStatusResponse = ProviderCatalogResponse<
     error?: string;
   }
 >;
-
-type GenerateVideoBody = {
-  templateId: string;
-  params?: Record<string, unknown>;
-};
 
 @AutoSwagger()
 @Controller('opuspro')
@@ -137,7 +133,7 @@ export class OpusProController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async generateVideo(
     @CurrentUser() user: User,
-    @Body() body: GenerateVideoBody,
+    @Body() body: OpusProGenerateVideoDto,
   ): Promise<OpusProGenerateResponse> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);

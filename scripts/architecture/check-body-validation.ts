@@ -101,18 +101,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   },
   {
     count: 2,
-    file: 'apps/server/api/src/services/integrations/facebook/controllers/facebook.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/instagram/controllers/instagram.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/opuspro/controllers/opuspro.controller.ts',
-  },
-  {
-    count: 2,
     file: 'apps/server/api/src/services/integrations/threads/controllers/threads-callback.controller.ts',
   },
   {
