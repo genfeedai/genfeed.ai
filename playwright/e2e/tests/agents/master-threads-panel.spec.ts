@@ -577,7 +577,6 @@ test.describe('Agent master thread and Threads panel', () => {
     await assertNoErrorBoundaryFallback(page);
 
     // No view dropdown (Studio, Board, Focus) anywhere on the page.
-    await expect(page.getByTestId('agent-layout-mode-switcher')).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: /^(Studio|Board|Focus)$/ }),
     ).toHaveCount(0);

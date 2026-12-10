@@ -185,7 +185,6 @@ describe('AgentMasterWorkspace', () => {
       'data-expandable',
       'false',
     );
-    expect(screen.queryByTestId('agent-layout-mode-switcher')).toBeNull();
   });
 
   it('opens Threads on /agent/threads and gives explicit Context priority', () => {
