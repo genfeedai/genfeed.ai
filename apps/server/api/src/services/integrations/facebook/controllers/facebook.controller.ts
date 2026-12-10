@@ -19,6 +19,10 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import {
+  FacebookCreatePostDto,
+  FacebookSchedulePostDto,
+} from '@api/services/integrations/facebook/dto/facebook-post.dto';
 import { SelectFacebookPagesDto } from '@api/services/integrations/facebook/dto/select-facebook-pages.dto';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { FacebookPageConnectionService } from '@api/services/integrations/facebook/services/facebook-page-connection.service';
@@ -285,14 +289,7 @@ export class FacebookController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async createPost(
     @CurrentUser() _user: User,
-    @Body()
-    body: {
-      pageId: string;
-      pageAccessToken: string;
-      message: string;
-      mediaUrl?: string;
-      mediaType?: 'image' | 'video';
-    },
+    @Body() body: FacebookCreatePostDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -331,15 +328,7 @@ export class FacebookController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async schedulePost(
     @CurrentUser() _user: User,
-    @Body()
-    body: {
-      pageId: string;
-      pageAccessToken: string;
-      message: string;
-      scheduledTime: string;
-      mediaUrl?: string;
-      mediaType?: 'image' | 'video';
-    },
+    @Body() body: FacebookSchedulePostDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
