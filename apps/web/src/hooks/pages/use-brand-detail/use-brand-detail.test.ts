@@ -919,6 +919,59 @@ describe('useBrandDetail', () => {
     });
   });
 
+  describe('a page with no organization or brand in its URL', () => {
+    afterEach(() => {
+      vi.mocked(useBrand).mockReturnValue({
+        brands: [],
+        refreshBrands: mockRefreshBrands,
+      } as unknown as ReturnType<typeof useBrand>);
+      vi.mocked(useParams).mockReturnValue({
+        orgSlug: 'acme',
+        slug: 'brand-1',
+      });
+      vi.mocked(usePathname).mockReturnValue('/settings/brands/brand-1');
+    });
+
+    function selectBrand(): void {
+      const selectedBrand = createBrand({ id: 'brand-1', slug: 'brand-1' });
+      vi.mocked(useBrand).mockReturnValue({
+        brands: [selectedBrand],
+        refreshBrands: vi.fn(),
+        selectedBrand,
+      } as unknown as ReturnType<typeof useBrand>);
+    }
+
+    it('reads the selected brand, so the Connectors modal opened over /settings/help has one', async () => {
+      selectBrand();
+      vi.mocked(useParams).mockReturnValue({});
+      vi.mocked(usePathname).mockReturnValue('/settings/help');
+
+      const { result } = renderHook(() => useBrandDetail(), {
+        wrapper: queryClientWrapper(),
+      });
+
+      await waitFor(() => {
+        expect(result.current.brand).not.toBeNull();
+      });
+
+      expect(result.current.hasBrandId).toBe(true);
+      expect(mockFindOne).toHaveBeenCalledWith('brand-1');
+    });
+
+    it('stays brandless on an organization page that names no brand', () => {
+      selectBrand();
+      vi.mocked(useParams).mockReturnValue({ orgSlug: 'acme' });
+      vi.mocked(usePathname).mockReturnValue('/acme/~/agent');
+
+      const { result } = renderHook(() => useBrandDetail(), {
+        wrapper: queryClientWrapper(),
+      });
+
+      expect(result.current.hasBrandId).toBe(false);
+      expect(mockFindOne).not.toHaveBeenCalled();
+    });
+  });
+
   it('registers an asset-status websocket subscription', async () => {
     renderHook(() => useBrandDetail(), { wrapper: queryClientWrapper() });
 
