@@ -1,10 +1,8 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AdOptimizationAuditLogsService } from '@api/collections/ad-optimization-audit-logs/services/ad-optimization-audit-logs.service';
-import type { AdOptimizationConfigDocument } from '@api/collections/ad-optimization-configs/schemas/ad-optimization-config.schema';
 import { AdOptimizationConfigsService } from '@api/collections/ad-optimization-configs/services/ad-optimization-configs.service';
 import type {
   AdOptimizationRecommendationDocument,
-  RecommendationReviewStatus,
   RecommendationStatus,
   RecommendationType,
 } from '@api/collections/ad-optimization-recommendations/schemas/ad-optimization-recommendation.schema';
@@ -19,6 +17,10 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
+import {
+  MetaAdsOptimizationConfigDto,
+  MetaAdsReviewRecommendationDto,
+} from '@api/services/integrations/meta-ads/dto/meta-ads-automation.dto';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
 import {
   ApiKeyScope,
@@ -90,7 +92,7 @@ export class MetaAdsOptimizationController {
   async updateRecommendation(
     @CurrentUser() user: User,
     @Param('id') id: string,
-    @Body() body: { status: RecommendationReviewStatus; reason?: string },
+    @Body() body: MetaAdsReviewRecommendationDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(
@@ -227,14 +229,14 @@ export class MetaAdsOptimizationController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async updateConfig(
     @CurrentUser() user: User,
-    @Body() body: Partial<AdOptimizationConfigDocument>,
+    @Body() body: MetaAdsOptimizationConfigDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
 
     const ctx = extractRequestContext(user);
 
-    return this.configsService.upsert(ctx.organizationId, body);
+    return this.configsService.upsert(ctx.organizationId, { ...body });
   }
 
   // Audit Logs
