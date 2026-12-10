@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
@@ -1702,7 +1703,7 @@ describe('approval card', () => {
 });
 
 describe('follow-up feedback on a summary card', () => {
-  const picks = {
+  const picks: AgentUiAction = {
     id: 'what-worked-feedback',
     items: [
       {

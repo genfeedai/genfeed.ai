@@ -742,13 +742,13 @@ describe('ToolRegistryService — agent result mapping', () => {
       type: 'video',
     });
 
-    expect(result.structuredContent?.genfeedCards?.cards[0]?.facts).toEqual(
-      expect.arrayContaining([
+    expect(result.structuredContent?.genfeedCards?.cards[0]).toMatchObject({
+      facts: expect.arrayContaining([
         { label: 'Model', value: 'Video model' },
         { label: 'Length', value: '8s' },
         { label: 'Aspect ratio', value: '9:16' },
       ]),
-    );
+    });
   });
 
   it('maps a failed agent tool result to an MCP error', async () => {
