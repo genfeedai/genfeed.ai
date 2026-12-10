@@ -89,6 +89,19 @@ export class PublicEventsController {
     return this.orders.view(token);
   }
 
+  /** A free retry of one photo that did not come out. */
+  @Post('orders/:token/images/:imageId/regenerate')
+  @SkipRoles()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', PRIVATE_NO_STORE)
+  @RateLimit({ limit: 20, scope: 'ip', windowMs: 10 * 60_000 })
+  async regenerate(
+    @Param('token') token: string,
+    @Param('imageId') imageId: string,
+  ): Promise<void> {
+    await this.orders.regenerate(token, imageId);
+  }
+
   @Post('orders/resend')
   @SkipRoles()
   @HttpCode(HttpStatus.NO_CONTENT)

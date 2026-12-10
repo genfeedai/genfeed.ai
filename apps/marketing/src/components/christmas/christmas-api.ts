@@ -35,7 +35,15 @@ export interface EventOrderImage {
   width: number;
 }
 
+/** A photo that did not come out; `canRegenerate` is whether a free retry is open for it. */
+export interface EventOrderFailedImage {
+  canRegenerate: boolean;
+  id: string;
+  kind: 'photo' | 'unknown';
+}
+
 export interface EventOrderLook {
+  failed: EventOrderFailedImage[];
   images: EventOrderImage[];
   key: string;
   label: string;
@@ -178,6 +186,17 @@ export function addEventLooks(
   return request<{ url: string }>(
     `orders/${encodeURIComponent(token)}/looks`,
     jsonInit('POST', { locale, lookKeys, photos }),
+  );
+}
+
+/** A free retry of one failed photo. Refused (409) once the retries are used or the photo itself was the problem. */
+export function regenerateEventPhoto(
+  token: string,
+  imageId: string,
+): Promise<void> {
+  return request<void>(
+    `orders/${encodeURIComponent(token)}/images/${encodeURIComponent(imageId)}/regenerate`,
+    { method: 'POST' },
   );
 }
 

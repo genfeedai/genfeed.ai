@@ -777,6 +777,57 @@ describe.skipIf(!connectionString)(
       expect(sentEmails).toHaveLength(0);
     });
 
+    it('lets the buyer retry a failed photo for free, up to twice, and never when the picture itself was refused', async () => {
+      generatorShouldFail = true;
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      const token = links.tokenFor(orderId);
+
+      const failedView = await orders.view(token);
+      const failed = failedView.looks[0].failed;
+      expect(failed).toHaveLength(3);
+      expect(failed.every((photo) => photo.canRegenerate)).toBe(true);
+      expect(failed[0].kind).toBe('unknown');
+
+      generatorShouldFail = false;
+      await orders.regenerate(token, failed[0].id);
+      await settle(orderId);
+
+      const afterOne = await orders.view(token);
+      expect(afterOne.status).toBe('ready');
+      expect(afterOne.looks[0].images).toHaveLength(1);
+      expect(afterOne.looks[0].failed).toHaveLength(2);
+      const retried = await prisma.eventOrderImage.findUniqueOrThrow({
+        where: { id: failed[0].id },
+      });
+      expect(retried).toMatchObject({ regenerations: 1, status: 'ready' });
+      // The first ready email tells the buyer the other photos can be retried.
+      const mail = sentEmails.find((message) =>
+        message.html?.includes('Try again'),
+      );
+      expect(mail).toBeDefined();
+
+      // A photo the provider refused is not offered, and the server refuses it too.
+      await prisma.eventOrderImage.update({
+        data: { failureKind: 'photo' },
+        where: { id: failed[1].id },
+      });
+      await expect(orders.regenerate(token, failed[1].id)).rejects.toThrow();
+      const refused = (await orders.view(token)).looks[0].failed.find(
+        (photo) => photo.id === failed[1].id,
+      );
+      expect(refused?.canRegenerate).toBe(false);
+
+      // After two free retries the third is refused.
+      await prisma.eventOrderImage.update({
+        data: { regenerations: 2 },
+        where: { id: failed[2].id },
+      });
+      await expect(orders.regenerate(token, failed[2].id)).rejects.toThrow();
+      // A ready photo cannot be "retried" either.
+      await expect(orders.regenerate(token, failed[0].id)).rejects.toThrow();
+    });
+
     it('waits and goes again when Replicate throttles a photo, so a low balance does not leave the order short', async () => {
       EventFulfilmentService.throttleWaitMs = 5;
       generatorThrottles = 2;

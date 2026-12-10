@@ -24,6 +24,7 @@ import {
   EventApiError,
   type EventOrderView,
   getEventOrder,
+  regenerateEventPhoto,
 } from './christmas-api';
 import { lookText } from './christmas-format';
 import ChristmasLegalLinks from './christmas-legal-links';
@@ -78,6 +79,7 @@ export default function ChristmasPhotos({
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isResendOpen, setIsResendOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const [retryingId, setRetryingId] = useState<string | null>(null);
 
   const shareUrl =
     typeof window === 'undefined' ? '' : window.location.href.split('#')[0];
@@ -93,6 +95,13 @@ export default function ChristmasPhotos({
       }));
     }) ?? [];
   const isWorking = order !== null && !isFinished(order);
+  const failedPhotos =
+    order?.looks.flatMap((look) =>
+      look.failed.map((photo) => ({
+        ...photo,
+        label: lookText(copy, { ...look, description: '' }).label || look.label,
+      })),
+    ) ?? [];
 
   function flash(message: string) {
     setNotice(message);
@@ -143,6 +152,19 @@ export default function ChristmasPhotos({
       surface: 'photos',
     });
     setIsAddOpen(true);
+  }
+
+  async function handleRetry(imageId: string) {
+    if (retryingId) return;
+    setRetryingId(imageId);
+    try {
+      await regenerateEventPhoto(token, imageId);
+      orderStore.refresh();
+    } catch {
+      setNotice(copy.photos.retryFailed);
+      setTimeout(() => setNotice(''), 4000);
+    }
+    setRetryingId(null);
   }
 
   if (loadState === 'gone' || loadState === 'error') {
@@ -255,10 +277,47 @@ export default function ChristmasPhotos({
         </div>
       ) : null}
 
-      {order?.status === 'failed' && viewerItems.length === 0 ? (
-        <p className="mt-8 text-sm text-foreground/70">
-          {copy.photos.failedLook}
-        </p>
+      {failedPhotos.length > 0 ? (
+        <Card
+          className="mt-8"
+          padding={CardPadding.LG}
+          variant={CardVariant.BORDERED}
+        >
+          <p className="font-semibold">{copy.photos.retryTitle}</p>
+          <p className="mt-1.5 text-sm text-foreground/70">
+            {copy.photos.retryBody}
+          </p>
+          <ul className="mt-4 space-y-4">
+            {failedPhotos.map((photo) => (
+              <li className="text-sm" key={photo.id}>
+                <p className="text-foreground/80">
+                  {fillCopy(copy.photos.retryItem, { look: photo.label })}
+                </p>
+                {photo.canRegenerate ? (
+                  <Button
+                    className="mt-2"
+                    disabled={retryingId !== null}
+                    onClick={() => void handleRetry(photo.id)}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.SECONDARY}
+                  >
+                    {retryingId === photo.id ? (
+                      <Spinner className="size-4" />
+                    ) : (
+                      copy.photos.retry
+                    )}
+                  </Button>
+                ) : (
+                  <p className="mt-1.5 text-foreground/60">
+                    {photo.kind === 'photo'
+                      ? copy.photos.retryBadPhoto
+                      : copy.photos.retryLimit}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
       ) : null}
 
       <ImageLightbox

@@ -12,6 +12,8 @@ export interface EventReadyEmailPhoto {
 
 export interface EventReadyEmailInput {
   copy: EventReadyEmailCopy;
+  /** True when a photo did not come out: the email says a free retry is waiting. */
+  hasFailedPhotos?: boolean;
   /** At most three; fewer when fewer photos came out. */
   photos: readonly EventReadyEmailPhoto[];
   url: string;
@@ -100,7 +102,7 @@ ${garland()}
 <tr><td style="font-family:${FONT};padding:28px 24px 8px;">
 <p style="color:${COLORS.gold};font-size:12px;font-weight:700;letter-spacing:0.16em;line-height:16px;margin:0 0 10px;text-transform:uppercase;">${escapeSystemEmailHtml(copy.kicker)}</p>
 <h1 style="color:${COLORS.text};font-size:26px;font-weight:700;line-height:32px;margin:0 0 12px;">${title}</h1>
-<p style="color:${COLORS.textSecondary};font-size:15px;line-height:24px;margin:0 0 22px;">${escapeSystemEmailHtml(copy.body)}</p>
+<p style="color:${COLORS.textSecondary};font-size:15px;line-height:24px;margin:0 0 22px;">${escapeSystemEmailHtml(copy.body)}</p>${input.hasFailedPhotos ? `\n<p style="color:${COLORS.gold};font-size:14px;line-height:22px;margin:-8px 0 22px;">${escapeSystemEmailHtml(copy.retryNote)}</p>` : ''}
 </td></tr>
 <tr><td style="padding:0 20px;">${photoRow(input.photos, url)}</td></tr>
 <tr><td align="center" style="font-family:${FONT};padding:0 24px 30px;">

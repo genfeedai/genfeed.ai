@@ -7,6 +7,7 @@ export interface EventReadyEmailCopy {
   footerNote: string;
   kicker: string;
   preheader: string;
+  retryNote: string;
   subject: string;
   title: string;
 }
@@ -28,6 +29,8 @@ export const EVENT_READY_EMAIL_COPY: Record<
     footerNote: 'Dieser Link ist privat. Behalte ihn für dich.',
     kicker: 'Frohe Weihnachten',
     preheader: 'Deine Weihnachtsfotos sind fertig.',
+    retryNote:
+      'Bei einem Foto hat es nicht geklappt. Öffne deinen Link und tippe auf „Nochmal versuchen“, das ist kostenlos.',
     subject: 'Deine Weihnachtsfotos sind fertig',
     title: 'Deine Weihnachtsfotos sind fertig',
   },
@@ -37,6 +40,8 @@ export const EVENT_READY_EMAIL_COPY: Record<
     footerNote: 'This link is private. Keep it to yourself.',
     kicker: 'Merry Christmas',
     preheader: 'Your Christmas photos are ready.',
+    retryNote:
+      'One photo did not come out. Open your link and tap Try again. It is free.',
     subject: 'Your Christmas photos are ready',
     title: 'Your Christmas photos are ready',
   },
@@ -46,6 +51,8 @@ export const EVENT_READY_EMAIL_COPY: Record<
     footerNote: 'Este enlace es privado. Guárdalo para ti.',
     kicker: 'Feliz Navidad',
     preheader: 'Tus fotos de Navidad están listas.',
+    retryNote:
+      'Una foto no salió bien. Abre tu enlace y toca Intentar de nuevo. Es gratis.',
     subject: 'Tus fotos de Navidad están listas',
     title: 'Tus fotos de Navidad están listas',
   },
@@ -55,6 +62,8 @@ export const EVENT_READY_EMAIL_COPY: Record<
     footerNote: 'Ce lien est privé. Gardez-le pour vous.',
     kicker: 'Joyeux Noël',
     preheader: 'Vos photos de Noël sont prêtes.',
+    retryNote:
+      "Une photo n'a pas fonctionné. Ouvrez votre lien et touchez Réessayer, c'est gratuit.",
     subject: 'Vos photos de Noël sont prêtes',
     title: 'Vos photos de Noël sont prêtes',
   },

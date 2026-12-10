@@ -13,6 +13,7 @@ const order = (overrides: Record<string, unknown> = {}) => ({
   expiresAt: '2027-01-08T00:00:00.000Z',
   looks: [
     {
+      failed: [],
       images: [1, 2, 3].map((n) => ({
         height: 1,
         url: `${IMAGE}#${n}`,
@@ -277,6 +278,40 @@ test.describe('Website Christmas page', () => {
       'href',
       '/terms',
     );
+  });
+
+  test('lets a buyer retry a failed photo for free from the photos page', async ({
+    page,
+  }) => {
+    await mockEventsApi(page, {
+      order: order({
+        looks: [
+          {
+            failed: [{ canRegenerate: true, id: 'img-1', kind: 'unknown' }],
+            images: [],
+            key: 'christmas-card',
+            label: 'Christmas card',
+          },
+        ],
+        photoCount: 0,
+        status: 'ready',
+      }),
+    });
+    let retried = '';
+    await page.route(
+      '**/public/events/orders/*/images/*/regenerate',
+      (route) => {
+        retried = route.request().url();
+        return route.fulfill({ status: 204 });
+      },
+    );
+    await page.goto('/christmas/photos/tok_123', {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(page.getByText('Not every photo came out')).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => retried).toContain('/images/img-1/regenerate');
   });
 
   test('says the link has ended for an unknown order', async ({ page }) => {

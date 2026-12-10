@@ -74,7 +74,6 @@ export interface ChristmasCopy {
     downloadSaved: string;
     expiredBody: string;
     expiredTitle: string;
-    failedLook: string;
     generating: string;
     generatingBody: string;
     heading: string;
@@ -82,6 +81,13 @@ export interface ChristmasCopy {
     lostLink: string;
     meta: string;
     onlyLink: string;
+    retry: string;
+    retryBadPhoto: string;
+    retryBody: string;
+    retryFailed: string;
+    retryItem: string;
+    retryLimit: string;
+    retryTitle: string;
     saveAll: string;
     share: string;
     shareNative: string;

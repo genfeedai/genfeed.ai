@@ -1,4 +1,5 @@
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
+import { classifyEventFailure } from '@api/events/event-failure-kind.util';
 import {
   EVENT_IMAGE_COST_CENTS,
   EventImageGeneratorService,
@@ -266,7 +267,11 @@ export class EventFulfilmentService {
     const cutoff = new Date(Date.now() - STALE_RUNNING_MS);
     // sql-risk-audit: ignore bulk-write-tenant-review -- Fails this order's own stale `running` images by order id; event orders have no organization.
     await this.prisma.eventOrderImage.updateMany({
-      data: { error: 'Generation timed out', status: 'failed' },
+      data: {
+        error: 'Generation timed out',
+        failureKind: 'unknown',
+        status: 'failed',
+      },
       where: {
         attempts: { gte: MAX_ATTEMPTS },
         orderId,
@@ -347,7 +352,11 @@ export class EventFulfilmentService {
         });
         if (attempts >= MAX_ATTEMPTS) {
           await this.prisma.eventOrderImage.update({
-            data: { error: message.slice(0, 500), status: 'failed' },
+            data: {
+              error: message.slice(0, 500),
+              failureKind: classifyEventFailure(message),
+              status: 'failed',
+            },
             where: { id: image.id },
           });
           return;
@@ -538,12 +547,16 @@ export class EventFulfilmentService {
     const paidCheckouts = await this.prisma.eventOrderCheckout.count({
       where: { orderId, status: 'paid' },
     });
+    const failedPhotos = await this.prisma.eventOrderImage.count({
+      where: { orderId, status: 'failed' },
+    });
     try {
       await this.deliveryEmail.send(
         'ready',
         order,
         `events/ready/${orderId}/${paidCheckouts}`,
         await this.emailPhotos(order),
+        failedPhotos > 0,
       );
       // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
       await this.prisma.eventOrder.update({

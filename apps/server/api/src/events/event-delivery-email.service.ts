@@ -45,6 +45,7 @@ export class EventDeliveryEmailService {
     order: EventDeliveryEmailOrder,
     idempotencyKey: string,
     photos: readonly EventReadyEmailPhoto[] = [],
+    hasFailedPhotos = false,
   ): Promise<void> {
     const locale = eventEmailLocale(order.locale);
     const url = this.links.photosUrl(order.slug, order.id, order.locale);
@@ -54,14 +55,22 @@ export class EventDeliveryEmailService {
       await this.notifications.deliverEmail({
         html: buildEventReadyEmailHtml({
           copy,
+          hasFailedPhotos,
           photos: photos.slice(0, EVENT_READY_EMAIL_MAX_PHOTOS),
           url,
         }),
         idempotencyKey,
         subject: copy.subject,
-        text: [copy.title, '', copy.body, '', url, '', copy.footerNote].join(
-          '\n',
-        ),
+        text: [
+          copy.title,
+          '',
+          copy.body,
+          ...(hasFailedPhotos ? ['', copy.retryNote] : []),
+          '',
+          url,
+          '',
+          copy.footerNote,
+        ].join('\n'),
         to: order.email,
       });
     } else {

@@ -111,8 +111,6 @@ export const CHRISTMAS_COPY_FR: ChristmasCopy = {
     expiredBody:
       'Ce lien est terminé. Créez un nouvel ensemble de photos quand vous voulez.',
     expiredTitle: 'Ce lien est terminé',
-    failedLook:
-      'Ce look n’a pas abouti. Nous vous écrirons dès qu’il sera prêt.',
     generating: 'Création de vos photos',
     generatingBody:
       'Cela prend une minute ou deux. La page se met à jour toute seule.',
@@ -122,6 +120,16 @@ export const CHRISTMAS_COPY_FR: ChristmasCopy = {
     lostLink: 'Lien perdu ? Nous le renvoyons à votre e-mail.',
     meta: '{photos} · disponibles jusqu’au {date}',
     onlyLink: 'Seules les personnes qui ont ce lien peuvent ouvrir cette page.',
+    retry: 'Réessayer',
+    retryBadPhoto:
+      'Ce style ne peut pas être créé à partir de votre photo. Passez une nouvelle commande avec une autre photo.',
+    retryBody: 'Réessayer est gratuit.',
+    retryFailed:
+      "Nous n'avons pas pu relancer la photo. Réessayez dans un instant.",
+    retryItem: "{look} : cette photo n'a pas fonctionné.",
+    retryLimit:
+      "Cela n'a de nouveau pas fonctionné. Écrivez à support@genfeed.ai et nous réglerons cela.",
+    retryTitle: "Toutes les photos n'ont pas fonctionné",
     saveAll: 'Enregistrer les photos',
     share: 'Partager',
     shareNative: 'Partager avec…',

@@ -7,11 +7,13 @@ import ChristmasPhotos from './christmas-photos';
 
 const getEventOrder = vi.fn();
 const addEventLooks = vi.fn();
+const regenerateEventPhoto = vi.fn();
 
 vi.mock('./christmas-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./christmas-api')>()),
   addEventLooks: (...args: unknown[]) => addEventLooks(...args),
   getEventOrder: (...args: unknown[]) => getEventOrder(...args),
+  regenerateEventPhoto: (...args: unknown[]) => regenerateEventPhoto(...args),
 }));
 
 vi.mock('@ui/layouts/lightbox/ImageLightbox', () => ({
@@ -37,11 +39,13 @@ const ready: EventOrderView = {
   expiresAt: '2027-01-08T00:00:00.000Z',
   looks: [
     {
+      failed: [],
       images: [image(1), image(2), image(3)],
       key: 'christmas-card',
       label: 'Christmas card',
     },
     {
+      failed: [],
       images: [image(4), image(5), image(6)],
       key: 'christmas-snow-globe',
       label: 'Snow globe',
@@ -68,6 +72,7 @@ function renderPage(locale: 'en' | 'de' = 'en') {
 describe('Christmas photos page', () => {
   beforeEach(() => {
     getEventOrder.mockReset().mockResolvedValue(ready);
+    regenerateEventPhoto.mockReset().mockResolvedValue(undefined);
     addEventLooks
       .mockReset()
       .mockResolvedValue({ url: 'https://checkout.example/more' });
@@ -139,6 +144,39 @@ describe('Christmas photos page', () => {
     expect(
       await screen.findByRole('heading', { name: copy.photos.expiredTitle }),
     ).toBeInTheDocument();
+  });
+
+  it('offers a free retry for a failed photo and says why when there is none', async () => {
+    const withFailures: EventOrderView = {
+      ...ready,
+      looks: [
+        {
+          ...ready.looks[0],
+          failed: [
+            { canRegenerate: true, id: 'img-1', kind: 'unknown' },
+            { canRegenerate: false, id: 'img-2', kind: 'photo' },
+            { canRegenerate: false, id: 'img-3', kind: 'unknown' },
+          ],
+        },
+        ready.looks[1],
+      ],
+    };
+    getEventOrder.mockResolvedValue(withFailures);
+    const copy = renderPage();
+
+    const retry = await screen.findByRole('button', {
+      name: copy.photos.retry,
+    });
+    expect(
+      screen.getAllByRole('button', { name: copy.photos.retry }),
+    ).toHaveLength(1);
+    expect(screen.getByText(copy.photos.retryBadPhoto)).toBeInTheDocument();
+    expect(screen.getByText(copy.photos.retryLimit)).toBeInTheDocument();
+
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(regenerateEventPhoto).toHaveBeenCalledWith('tok_123', 'img-1'),
+    );
   });
 
   it('has no Genfeed account card, and ends with Privacy and Terms links', async () => {
