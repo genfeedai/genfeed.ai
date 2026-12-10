@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class SubmitBrandInterviewAnswerDto {
   @ApiProperty({
@@ -22,4 +28,12 @@ export class SubmitBrandInterviewAnswerDto {
   @MinLength(1)
   @MaxLength(100)
   fieldKey?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Save a bounded onboarding answer. Preset fields accept only canonical choices.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isOnboarding?: boolean;
 }
