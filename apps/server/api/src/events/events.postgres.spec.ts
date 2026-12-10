@@ -431,6 +431,7 @@ describe.skipIf(!connectionString)(
         checkout.createCheckout('christmas', {
           email,
           lookKeys: ['christmas-nope'],
+          photos: 3,
           uploadId: await newUpload(),
         }),
       ).rejects.toThrow(/not available/);
