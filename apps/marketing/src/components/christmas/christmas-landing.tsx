@@ -5,6 +5,7 @@ import {
   CardVariant,
 } from '@genfeedai/contracts';
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import PublicShell from '@ui/shell/PublicShell';
@@ -12,14 +13,25 @@ import LandingTopbar from '@web-components/shell/topbars/LandingTopbar';
 import { countLabel, fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
-import Link from 'next/link';
 import ChristmasDiscoverLink from './christmas-discover-link';
+import { ChristmasBackdrop, ChristmasLights } from './christmas-festive';
 import { ChristmasFlowProvider } from './christmas-flow';
 import {
   OpenChristmasFlowButton,
   OpenChristmasResendButton,
 } from './christmas-flow-buttons';
-import { lookText, orderPrice } from './christmas-format';
+import {
+  formatPrice,
+  lookText,
+  MOST_POPULAR_PACK_PHOTOS,
+  packPrice,
+  packsFor,
+} from './christmas-format';
+import {
+  ChristmasGalleryProvider,
+  ChristmasLookTile,
+} from './christmas-gallery';
+import ChristmasLegalLinks from './christmas-legal-links';
 import ChristmasPageViewed from './christmas-page-viewed';
 import ChristmasTile from './christmas-tile';
 
@@ -34,6 +46,13 @@ export interface ChristmasLandingProps {
   locale: MarketingLocale;
 }
 
+/** Christmas photo behind the closing call to action. */
+const BAND_BACKGROUND_URL = cdnAsset('/assets/events/christmas-band.webp');
+/** The ordinary, natural "before" photo the Christmas looks are compared with. */
+const BEFORE_PHOTO_URL = cdnAsset('/assets/events/christmas-before.webp');
+const BAND_GRADIENT =
+  'linear-gradient(135deg, #6e0b1a, #c8102e 55%, #e9b949)'; /* design-system-allow-content-color -- Christmas campaign band */
+
 const SECTION = 'container mx-auto px-6 pb-16 md:pb-24';
 
 /**
@@ -47,81 +66,99 @@ export default function ChristmasLanding({
   isStandalone = false,
   locale,
 }: ChristmasLandingProps): React.ReactElement {
-  const photos = (looks: number) =>
-    countLabel(copy, 'photos', looks * config.photosPerLook, locale);
-  const lookCount = config.looks.length;
+  const photos = (count: number) => countLabel(copy, 'photos', count, locale);
   const [first, ...rest] = config.looks;
   const heroLooks = [first, rest[1], rest[2]].filter(
     (look): look is NonNullable<typeof look> => Boolean(look),
+  );
+
+  const galleryItems = config.looks.flatMap((look) =>
+    look.coverUrl
+      ? [
+          {
+            alt: lookText(copy, look).label,
+            lookKey: look.key,
+            src: look.coverUrl,
+          },
+        ]
+      : [],
   );
 
   const content = (
     <>
       <ChristmasPageViewed surface="landing" />
 
-      <section className="container mx-auto flex flex-col gap-10 px-6 pb-16 pt-4 md:flex-row md:items-center md:gap-14 md:pb-24 md:pt-10">
-        <div className="min-w-0 md:flex-1">
-          <p className="text-xs font-semibold uppercase tracking-label text-foreground/60">
-            {copy.hero.kicker}
-          </p>
-          <h1 className="mt-3 text-5xl font-semibold leading-none tracking-tight sm:text-6xl md:text-7xl">
-            {copy.hero.title}
-          </h1>
-          <p className="mt-5 max-w-md text-lg text-foreground/70">
-            {copy.hero.lead}
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-            <OpenChristmasFlowButton
-              className="w-full sm:w-auto"
-              data-landing-hero-cta
-              size={ButtonSize.PUBLIC}
+      <div className="relative isolate overflow-hidden">
+        <ChristmasBackdrop />
+        <ChristmasLights className="absolute inset-x-0 top-0" />
+        <section className="container mx-auto flex flex-col gap-10 px-6 pb-16 pt-12 md:flex-row md:items-center md:gap-14 md:pb-24 md:pt-16">
+          <div className="min-w-0 md:flex-1">
+            <p
+              className="text-xs font-semibold uppercase tracking-label text-[#f4b942]" /* design-system-allow-content-color -- Christmas gold */
             >
-              {copy.hero.cta}
-            </OpenChristmasFlowButton>
-            <p className="text-sm text-foreground/70">
-              {fillCopy(copy.hero.priceNote, {
-                price: orderPrice(config, 1),
-              })}
+              {copy.hero.kicker}
             </p>
+            <h1 className="mt-3 text-5xl font-semibold leading-none tracking-tight sm:text-6xl md:text-7xl">
+              {copy.hero.title}
+            </h1>
+            <p className="mt-5 max-w-md text-lg text-foreground/70">
+              {copy.hero.lead}
+            </p>
+            <div className="mt-7 flex flex-col items-start gap-3">
+              <OpenChristmasFlowButton
+                className="w-full sm:w-auto"
+                data-landing-hero-cta
+                size={ButtonSize.PUBLIC}
+              >
+                {copy.hero.cta}
+              </OpenChristmasFlowButton>
+              <p className="text-sm text-foreground/70">
+                {fillCopy(copy.hero.priceNote, {
+                  price: packPrice(config, 1, locale),
+                })}
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="grid min-w-0 grid-cols-2 gap-2.5 md:flex-1">
-          <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-card">
-            <ChristmasTile className="opacity-60 grayscale" />
-            <Badge
-              casing="normal"
-              className="absolute bottom-2.5 left-2.5"
-              shape="pill"
-              size="lg"
-              variant="overlay"
-            >
-              {copy.hero.yourPhoto}
-            </Badge>
+          <div className="grid min-w-0 grid-cols-2 gap-2.5 md:flex-1">
+            <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-card">
+              <ChristmasTile coverUrl={BEFORE_PHOTO_URL} />
+              <Badge
+                casing="normal"
+                className="absolute bottom-2.5 left-2.5"
+                shape="pill"
+                size="lg"
+                variant="overlay"
+              >
+                {copy.hero.yourPhoto}
+              </Badge>
+            </div>
+            {heroLooks.map((look) => (
+              <ChristmasTile
+                caption={lookText(copy, look).label}
+                coverUrl={look.coverUrl}
+                key={look.key}
+                lookKey={look.key}
+              />
+            ))}
           </div>
-          {heroLooks.map((look) => (
-            <ChristmasTile
-              caption={lookText(copy, look).label}
-              coverUrl={look.coverUrl}
-              key={look.key}
-              lookKey={look.key}
-            />
-          ))}
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section className={SECTION}>
         <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
           {copy.looks.title}
         </h2>
-        <p className="mt-2 text-base text-foreground/70">
-          {fillCopy(copy.looks.sub, { n: config.photosPerLook })}
-        </p>
+        <p className="mt-2 text-base text-foreground/70">{copy.looks.sub}</p>
         <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {config.looks.map((look) => {
             const text = lookText(copy, look);
             return (
               <li key={look.key}>
-                <ChristmasTile coverUrl={look.coverUrl} lookKey={look.key} />
+                <ChristmasLookTile
+                  coverUrl={look.coverUrl}
+                  label={text.label}
+                  lookKey={look.key}
+                />
                 <p className="mt-2 text-sm font-semibold">{text.label}</p>
                 <p className="text-xs text-foreground/60">{text.description}</p>
               </li>
@@ -142,13 +179,13 @@ export default function ChristmasLanding({
               padding={CardPadding.XL}
               variant={CardVariant.BORDERED}
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background">
+              <span
+                className="flex size-9 items-center justify-center rounded-full bg-[#c8102e] text-sm font-semibold text-white" /* design-system-allow-content-color -- Christmas red */
+              >
                 {index + 1}
               </span>
               <h3 className="mt-4 text-xl font-semibold">{step.title}</h3>
-              <p className="mt-1.5 text-foreground/70">
-                {fillCopy(step.body, { n: config.photosPerLook })}
-              </p>
+              <p className="mt-1.5 text-foreground/70">{step.body}</p>
             </Card>
           ))}
         </ol>
@@ -158,58 +195,48 @@ export default function ChristmasLanding({
         <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
           {copy.pricing.title}
         </h2>
-        <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-          {[
-            { count: 1, text: copy.pricing.oneLook },
-            { count: Math.min(3, lookCount), text: copy.pricing.someLooks },
-            { count: lookCount, text: copy.pricing.allLooks },
-          ].map((plan, index) => (
-            <Card
-              as="li"
-              isSelected={index === 1}
-              key={plan.text}
-              padding={CardPadding.XL}
-              variant={CardVariant.BORDERED}
-            >
-              <p className="text-4xl font-semibold tracking-[-0.02em]">
-                {orderPrice(config, plan.count)}
-              </p>
-              <p className="mt-2 text-foreground/70">
-                {fillCopy(plan.text, {
-                  n: plan.count,
-                  photos: photos(plan.count),
-                })}
-              </p>
-            </Card>
-          ))}
+        <ul className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+          {packsFor(config, locale).map((pack) => {
+            const isPopular = pack.photos === MOST_POPULAR_PACK_PHOTOS;
+            return (
+              <Card
+                as="li"
+                isSelected={isPopular}
+                key={pack.photos}
+                padding={CardPadding.MD}
+                variant={CardVariant.BORDERED}
+              >
+                <p className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
+                  {formatPrice(pack.cents, locale)}
+                </p>
+                <p className="mt-1 text-sm text-foreground/70">
+                  {photos(pack.photos)}
+                </p>
+                {isPopular ? (
+                  <Badge
+                    casing="normal"
+                    className="mt-2"
+                    shape="pill"
+                    size="sm"
+                    variant="overlay"
+                  >
+                    {copy.looksStep.popular}
+                  </Badge>
+                ) : null}
+              </Card>
+            );
+          })}
         </ul>
         <p className="mt-4 text-sm text-foreground/70">{copy.pricing.note}</p>
       </section>
 
-      <section className={SECTION}>
-        <Card padding={CardPadding.XL} variant={CardVariant.BORDERED}>
-          <p className="text-xs font-semibold uppercase tracking-label text-foreground/60">
-            {copy.genfeed.kicker}
-          </p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-            {copy.genfeed.title}
-          </h2>
-          <p className="mt-3 max-w-xl text-foreground/70">
-            {copy.genfeed.body}
-          </p>
-          <ChristmasDiscoverLink
-            className="mt-6 w-full sm:w-auto"
-            surface="landing"
-            variant={ButtonVariant.SECONDARY}
-          >
-            {copy.genfeed.cta}
-          </ChristmasDiscoverLink>
-        </Card>
-      </section>
-
       <section className="container mx-auto px-6 pb-16">
         <div
-          className="rounded-3xl bg-gradient-to-br from-[#6e0b1a] via-[#c8102e] to-[#e9b949] px-6 py-12 text-center text-white md:py-16" /* design-system-allow-content-color -- Christmas campaign band */
+          className="rounded-3xl bg-cover bg-center px-6 py-12 text-center text-white md:py-16" /* design-system-allow-content-color -- Christmas campaign band */
+          style={{
+            // The photo sits over the red and gold gradient, which stays while it loads.
+            backgroundImage: `url(${BAND_BACKGROUND_URL}), ${BAND_GRADIENT}`,
+          }}
         >
           <p className="text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
             {copy.band.titleLines[0]}
@@ -233,43 +260,49 @@ export default function ChristmasLanding({
         >
           {copy.footer.resend}
         </OpenChristmasResendButton>
-        <p className="flex items-center gap-5">
-          <Link className="hover:text-foreground" href="/privacy">
-            {copy.footer.privacy}
-          </Link>
-          <Link className="hover:text-foreground" href="/terms">
-            {copy.footer.terms}
-          </Link>
+        <p className="flex items-center gap-1.5 text-xs text-foreground/50">
+          {copy.genfeed.kicker}
+          <ChristmasDiscoverLink
+            size={ButtonSize.INLINE}
+            surface="landing"
+            textTransform="none"
+            variant={ButtonVariant.LINK}
+          >
+            {copy.genfeed.cta}
+          </ChristmasDiscoverLink>
         </p>
+        <ChristmasLegalLinks copy={copy} />
       </footer>
     </>
   );
 
   return (
     <ChristmasFlowProvider config={config} copy={copy} locale={locale}>
-      {isStandalone ? (
-        <PublicShell
-          topbar={
-            <LandingTopbar
-              ctaHref="/"
-              ctaLabel={copy.nav.cta}
-              hideActionWhileVisible="[data-landing-hero-cta]"
-              primaryAction={
-                <OpenChristmasFlowButton
-                  className="h-11 px-5 text-sm"
-                  size={ButtonSize.PUBLIC}
-                >
-                  {copy.nav.cta}
-                </OpenChristmasFlowButton>
-              }
-            />
-          }
-        >
-          {content}
-        </PublicShell>
-      ) : (
-        content
-      )}
+      <ChristmasGalleryProvider items={galleryItems}>
+        {isStandalone ? (
+          <PublicShell
+            topbar={
+              <LandingTopbar
+                ctaHref="/"
+                ctaLabel={copy.nav.cta}
+                hideActionWhileVisible="[data-landing-hero-cta]"
+                primaryAction={
+                  <OpenChristmasFlowButton
+                    className="h-11 px-5 text-sm"
+                    size={ButtonSize.PUBLIC}
+                  >
+                    {copy.nav.cta}
+                  </OpenChristmasFlowButton>
+                }
+              />
+            }
+          >
+            {content}
+          </PublicShell>
+        ) : (
+          content
+        )}
+      </ChristmasGalleryProvider>
     </ChristmasFlowProvider>
   );
 }

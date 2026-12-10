@@ -8,7 +8,8 @@
  *
  * Look keys never change: orders store them. The same looks exist as presets
  * in genfeedai/catalog (group `seasonal`) under the same keys.
- * Prices and the link lifetime are placeholders until Vincent decides them.
+ * Packs (1, 3 and 10 photos at $2.99, $4.99 and $7.99) were approved by Vincent on
+ * 2026-12-10; the link lifetime is still a placeholder.
  */
 
 export type EventSlug = 'christmas';
@@ -22,18 +23,23 @@ export interface EventLook {
   coverUrl?: string;
 }
 
+/** A pack of photos at one price: the buyer picks the looks, the photos are split across them. */
+export interface EventPack {
+  cents: number;
+  photos: number;
+}
+
+/** A currency an event sells in. Each has its own price points: euros are never a conversion of dollars. */
+export type EventCurrency = 'eur' | 'usd';
+
 export interface EventPagePricing {
-  currency: 'usd';
-  /** Price of the first look in an order. */
-  firstLookCents: number;
-  /** Price of every further look, in the same order or added later. */
-  extraLookCents: number;
+  /** Per currency, smallest pack first. */
+  prices: Record<EventCurrency, readonly EventPack[]>;
 }
 
 export interface EventPageConfig {
   slug: EventSlug;
   label: string;
-  photosPerLook: number;
   pricing: EventPagePricing;
   /** Days the private photo link works. */
   linkTtlDays: number;
@@ -44,8 +50,20 @@ export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
   christmas: {
     slug: 'christmas',
     label: 'Christmas',
-    photosPerLook: 3,
-    pricing: { currency: 'usd', firstLookCents: 500, extraLookCents: 200 },
+    pricing: {
+      prices: {
+        eur: [
+          { cents: 299, photos: 1 },
+          { cents: 499, photos: 3 },
+          { cents: 799, photos: 10 },
+        ],
+        usd: [
+          { cents: 299, photos: 1 },
+          { cents: 499, photos: 3 },
+          { cents: 799, photos: 10 },
+        ],
+      },
+    },
     linkTtlDays: 30,
     looks: [
       {
@@ -53,42 +71,42 @@ export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
         label: 'Christmas card',
         description: 'Red and gold studio portrait',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-card.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-card-3.webp',
       },
       {
         key: 'christmas-fireside',
         label: 'Cozy fireside',
         description: 'Warm light, knit blanket',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-fireside.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-fireside-3.webp',
       },
       {
         key: 'christmas-santa-hat-selfie',
         label: 'Santa hat selfie',
         description: 'Bright, playful, made to share',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-santa-hat-selfie.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-santa-hat-selfie-3.webp',
       },
       {
         key: 'christmas-snow-globe',
         label: 'Snow globe',
         description: 'You inside a winter scene',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-snow-globe.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-snow-globe-3.webp',
       },
       {
         key: 'christmas-ugly-sweater',
         label: 'Ugly sweater',
         description: 'The family chat favourite',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-ugly-sweater.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-ugly-sweater-3.webp',
       },
       {
         key: 'christmas-winter-walk',
         label: 'Winter walk',
         description: 'Snowy street at dusk',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-winter-walk.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-winter-walk-3.webp',
       },
     ],
   },
@@ -101,14 +119,53 @@ export function isEventSlug(value: string): value is EventSlug {
   return slugs.includes(value);
 }
 
-/** Total in cents for a set of looks: the first at full price, the rest at the extra price. */
-export function getEventOrderAmountCents(
+/** The pages in these languages sell in euros; every other page sells in dollars. */
+const EURO_LOCALES: readonly string[] = ['de', 'es', 'fr'];
+
+export function getEventCurrency(locale: string): EventCurrency {
+  return EURO_LOCALES.includes(locale) ? 'eur' : 'usd';
+}
+
+/** The packs sold in this currency, smallest first. */
+export function getEventPacks(
   config: EventPageConfig,
-  lookCount: number,
+  currency: EventCurrency,
+): readonly EventPack[] {
+  return config.pricing.prices[currency];
+}
+
+/** The pack with exactly this many photos, or undefined when the event does not sell one. */
+export function findEventPack(
+  config: EventPageConfig,
+  photos: number,
+  currency: EventCurrency,
+): EventPack | undefined {
+  return getEventPacks(config, currency).find((pack) => pack.photos === photos);
+}
+
+/** Most looks a pack can cover: one photo per look at least, and never more looks than the event has. */
+export function getEventPackMaxLooks(
+  config: EventPageConfig,
+  pack: EventPack,
 ): number {
-  if (lookCount <= 0) return 0;
-  return (
-    config.pricing.firstLookCents +
-    (lookCount - 1) * config.pricing.extraLookCents
-  );
+  return Math.min(pack.photos, config.looks.length);
+}
+
+/**
+ * Splits a pack's photos across the chosen looks as evenly as possible; the
+ * first looks take the extra photos. 10 photos over 6 looks is 2, 2, 2, 2, 1, 1.
+ */
+export function splitEventPhotos(
+  lookKeys: readonly string[],
+  photos: number,
+): Array<{ count: number; lookKey: string }> {
+  if (lookKeys.length === 0 || photos <= 0) {
+    return [];
+  }
+  const base = Math.floor(photos / lookKeys.length);
+  const extra = photos % lookKeys.length;
+  return lookKeys.map((lookKey, index) => ({
+    count: base + (index < extra ? 1 : 0),
+    lookKey,
+  }));
 }

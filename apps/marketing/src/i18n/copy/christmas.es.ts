@@ -6,7 +6,6 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
     titleLines: ['Tus fotos de Navidad', 'empiezan con una foto'],
   },
   checkout: {
-    emailError: 'Escribe tu correo para que podamos enviarte las fotos',
     emailLabel: 'Correo para tus fotos',
     emailPlaceholder: 'tu@ejemplo.com',
     failed: 'El pago no se inició. Inténtalo de nuevo.',
@@ -29,10 +28,8 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
     terms: 'Términos',
   },
   genfeed: {
-    body: 'Genfeed es el agente de contenido detrás de estas fotos. Crea imágenes, vídeos y publicaciones para tu marca y las publica por ti.',
     cta: 'Descubre Genfeed',
     kicker: 'Hecho con Genfeed',
-    title: 'Del brief al feed',
   },
   hero: {
     cta: 'Crear mis fotos',
@@ -45,7 +42,7 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
   how: {
     steps: [
       { body: 'Una foto nítida de ti', title: 'Sube una foto' },
-      { body: 'Cada look te da {n} fotos', title: 'Elige tus looks' },
+      { body: 'Elige tu pack y tus looks favoritos', title: 'Elige tus looks' },
       {
         body: 'Tu enlace privado llega por correo',
         title: 'Descarga y comparte',
@@ -80,14 +77,16 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
         label: 'Paseo de invierno',
       },
     },
-    sub: 'Cada look te da {n} fotos',
+    sub: 'Tus fotos se reparten entre los looks que elijas',
     title: 'Convierte tu foto en Navidad con un toque',
   },
   looksStep: {
     continue: 'Continuar',
     oneTime: 'Pago único',
-    sub: 'Cada look te da {n} fotos',
     title: 'Elige tus looks',
+    packTitle: '¿Cuántas fotos?',
+    pickUpTo: 'Elige hasta {n}. Repartimos tus fotos entre ellos.',
+    popular: 'La más elegida',
   },
   meta: {
     description:
@@ -99,29 +98,17 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
     addFailed: 'No pudimos iniciar el pago. Inténtalo de nuevo.',
     addMore: 'Añadir más looks',
     addMoreBody:
-      'Añade cualquier look por {price}. La misma foto, sin subir otra.',
+      'Compra otro pack para la misma foto. Sin subir nada de nuevo.',
     addMoreTitle: '¿Quieres más looks?',
     badge: 'Enlace privado',
-    claim: 'Abrir en Genfeed',
-    claimBody:
-      'Opcional. Abre tus fotos en una cuenta gratuita de Genfeed con una biblioteca. No se crea nada hasta que lo toques.',
-    claimFailed: 'No pudimos enviar el enlace. Inténtalo de nuevo.',
-    claimSentBody:
-      'Enviamos un enlace de un solo uso a {email}. Ábrelo y tus fotos estarán en tu Biblioteca de Genfeed.',
-    claimSentTitle: 'Revisa tu correo',
-    claimTitle: 'Guárdalas en Genfeed',
     copied: 'Enlace copiado',
     copyLink: 'Copiar enlace',
-    discoverBody:
-      'Crea imágenes, vídeos y publicaciones para tu marca y publícalos.',
     discoverCta: 'Descubre Genfeed',
-    discoverTitle: 'Crea más con Genfeed',
     download: 'Descargar todo',
     downloadSaved: 'Guardando tus fotos',
     expiredBody:
       'Este enlace ha terminado. Crea un nuevo conjunto de fotos cuando quieras.',
     expiredTitle: 'Este enlace ha terminado',
-    failedLook: 'Este look no se completó. Te escribiremos cuando esté listo.',
     generating: 'Creando tus fotos',
     generatingBody: 'Tarda uno o dos minutos. La página se actualiza sola.',
     heading: 'Tus fotos de Navidad',
@@ -130,7 +117,16 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
     lostLink: '¿Perdiste el enlace? Te lo enviamos otra vez a tu correo.',
     meta: '{photos} · disponibles hasta el {date}',
     onlyLink: 'Solo las personas con este enlace pueden abrir esta página.',
-    pickNone: 'Ya tienes todos los looks',
+    retry: 'Intentar de nuevo',
+    retryBadPhoto:
+      'Este estilo no se puede crear con tu foto. Haz un nuevo pedido con otra foto.',
+    retryBody: 'Volver a intentarlo es gratis.',
+    retryFailed:
+      'No pudimos iniciar el reintento. Inténtalo de nuevo en un momento.',
+    retryItem: '{look}: esta foto no salió bien.',
+    retryLimit:
+      'Volvió a fallar. Escribe a support@genfeed.ai y lo resolveremos.',
+    retryTitle: 'No todas las fotos salieron bien',
     saveAll: 'Guardar fotos',
     share: 'Compartir',
     shareNative: 'Compartir con…',
@@ -139,10 +135,7 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
     shareWhatsapp: 'WhatsApp',
   },
   pricing: {
-    allLooks: 'Los {n} looks, {photos}',
     note: 'Pago único. Sin suscripción, sin cuenta.',
-    oneLook: '1 look, {photos}',
-    someLooks: '{n} looks, {photos}',
     title: 'Paga una vez',
   },
   resend: {
@@ -156,22 +149,23 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
   thanks: {
     failed:
       'Algo salió mal al crear tus fotos. Te escribiremos en cuanto estén listas.',
-    body: 'Estamos creando tus fotos. El enlace llega a {email}.',
+    body: 'Míralas aparecer. También enviamos tu enlace privado a {email}.',
     heading: 'Revisa tu correo',
-    keepOpen:
-      'Quédate en esta página o ciérrala. Enviamos el enlace en ambos casos.',
     noSession: 'No encontramos este pago. Busca el enlace en tu correo.',
-    paid: 'Pago recibido',
-    readyBody: 'Tu enlace privado está listo. También lo enviamos a {email}.',
+    readyBody:
+      'Tus fotos están listas. También enviamos tu enlace privado a {email}.',
     readyHeading: 'Tus fotos están listas',
-    steps: ['Leyendo tu foto', 'Dando estilo a tus looks', 'Últimos retoques'],
     unknown: 'dirección ilegible',
+    makingHeading: 'Creando tus fotos',
+    progress: '{done} de {total} fotos listas',
+    failedPhoto: 'Esta no se completó. Te escribiremos.',
   },
   upload: {
     badType: 'Usa una foto JPEG, PNG o WebP.',
+    camera: 'Hacer una foto',
     change: 'Cambiar foto',
     choose: 'Elegir una foto',
-    chooseHint: 'Desde tu carrete o la cámara',
+    chooseHint: 'Desde tus fotos',
     failed: 'No pudimos subir esa foto. Prueba con otra.',
     next: 'Elegir mis looks',
     sub: 'Una foto nítida de ti funciona mejor',

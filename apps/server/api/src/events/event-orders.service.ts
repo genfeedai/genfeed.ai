@@ -4,6 +4,10 @@ import {
   maskEventEmail,
   normalizeEventEmail,
 } from '@api/events/event-email.util';
+import {
+  EVENT_MAX_REGENERATIONS,
+  type EventFailureKind,
+} from '@api/events/event-failure-kind.util';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { isEventOrderTokenShape } from '@api/events/event-order-token.util';
@@ -13,9 +17,16 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { EVENT_PAGES, isEventSlug } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 
 const RESEND_COOLDOWN_MS = 5 * 60_000;
+
+function toPhotoStatus(status: string): EventCheckoutPhoto['status'] {
+  if (status === 'ready' || status === 'running' || status === 'failed') {
+    return status;
+  }
+  return 'pending';
+}
 
 interface EventOrderViewImage {
   height: number | null;
@@ -23,7 +34,15 @@ interface EventOrderViewImage {
   width: number | null;
 }
 
+/** A photo that did not come out: `canRegenerate` says whether a free retry is open for it. */
+interface EventOrderViewFailedImage {
+  canRegenerate: boolean;
+  id: string;
+  kind: EventFailureKind;
+}
+
 interface EventOrderViewLook {
+  failed: EventOrderViewFailedImage[];
   images: EventOrderViewImage[];
   key: string;
   label: string;
@@ -31,13 +50,28 @@ interface EventOrderViewLook {
 }
 
 export interface EventOrderView {
-  availableLookKeys: string[];
   claimed: boolean;
   emailMasked: string;
   expiresAt: string;
   looks: EventOrderViewLook[];
   photoCount: number;
   slug: string;
+  status: string;
+}
+
+/** One photo of a checkout, for the live "making your photos" page. */
+interface EventCheckoutPhoto {
+  height: number | null;
+  lookKey: string;
+  position: number;
+  status: 'failed' | 'pending' | 'ready' | 'running';
+  url?: string;
+  width: number | null;
+}
+
+export interface EventCheckoutSessionView {
+  emailMasked: string;
+  photos: EventCheckoutPhoto[];
   status: string;
 }
 
@@ -112,7 +146,20 @@ export class EventOrdersService {
           width: row.width,
         })),
       );
+      const failed = rows
+        .filter((row) => row.status === 'failed')
+        .map((row) => {
+          const kind: EventFailureKind =
+            row.failureKind === 'photo' ? 'photo' : 'unknown';
+          return {
+            canRegenerate:
+              kind !== 'photo' && row.regenerations < EVENT_MAX_REGENERATIONS,
+            id: row.id,
+            kind,
+          };
+        });
       looks.push({
+        failed,
         images,
         key,
         label: look?.label ?? key,
@@ -121,9 +168,6 @@ export class EventOrdersService {
     }
 
     return {
-      availableLookKeys: config.looks
-        .map((look) => look.key)
-        .filter((key) => !order.lookKeys.includes(key)),
       claimed: order.claimedUserId !== null,
       emailMasked: maskEventEmail(order.email),
       expiresAt: order.expiresAt.toISOString(),
@@ -134,13 +178,73 @@ export class EventOrdersService {
     };
   }
 
-  /** Where a checkout stands, for the page the buyer lands on after paying. */
+  /**
+   * A free retry of one failed photo. Only a failed photo of this order, whose
+   * failure was not a refusal of the buyer's picture, and only
+   * `EVENT_MAX_REGENERATIONS` times. The order goes back to generating; the
+   * photo is made again from the same source photo and look.
+   */
+  async regenerate(token: string, imageId: string): Promise<void> {
+    const order = await this.findByToken(token);
+    const image = order.images.find((row) => row.id === imageId);
+    if (!image) {
+      throw new NotFoundException('Photo');
+    }
+    if (
+      image.status !== 'failed' ||
+      image.failureKind === 'photo' ||
+      image.regenerations >= EVENT_MAX_REGENERATIONS
+    ) {
+      throw new ConflictException('This photo cannot be retried.');
+    }
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Atomic reset of one failed image row by its own id and status; event orders have no organization.
+    const reset = await this.prisma.eventOrderImage.updateMany({
+      data: {
+        attempts: 0,
+        error: null,
+        failureKind: null,
+        predictionId: null,
+        regenerations: { increment: 1 },
+        startedAt: null,
+        status: 'pending',
+      },
+      where: {
+        id: image.id,
+        orderId: order.id,
+        regenerations: { lt: EVENT_MAX_REGENERATIONS },
+        status: 'failed',
+      },
+    });
+    if (reset.count === 0) {
+      throw new ConflictException('This photo cannot be retried.');
+    }
+    // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Reopens one order by its own id so generation picks the photo up; event orders have no organization.
+    await this.prisma.eventOrder.updateMany({
+      data: { readyAt: null, status: 'generating' },
+      where: { id: order.id, status: { in: ['ready', 'failed'] } },
+    });
+    this.fulfilment.advanceInBackground(order.id);
+  }
+
+  /**
+   * Where a checkout stands, for the page the buyer lands on after paying. It
+   * carries the photos of this checkout as they finish, so the page can show
+   * them appearing. The Stripe session id is the buyer's own secret, so it
+   * opens only the photos of the checkout it paid for, never the private link.
+   */
   async checkoutSessionStatus(
     sessionId: string,
-  ): Promise<{ emailMasked: string; status: string }> {
+  ): Promise<EventCheckoutSessionView> {
     // tenant-scope-ignore: the checkout belongs to an event order, which belongs to no organization.
     const checkout = await this.prisma.eventOrderCheckout.findUnique({
-      include: { order: true },
+      include: {
+        order: {
+          include: {
+            images: { orderBy: [{ lookKey: 'asc' }, { position: 'asc' }] },
+          },
+        },
+      },
       where: { stripeSessionId: sessionId },
     });
     if (!checkout || checkout.order.isDeleted) {
@@ -154,9 +258,31 @@ export class EventOrdersService {
     if (order.status === 'ready' && order.deliveryEmailSentAt === null) {
       this.fulfilment.retryReadyEmailInBackground(order.id);
     }
+    const isOpen = checkout.status === 'open';
+    const photos: EventCheckoutPhoto[] = isOpen
+      ? []
+      : await Promise.all(
+          order.images
+            .filter((image) => checkout.lookKeys.includes(image.lookKey))
+            .map(async (image) => ({
+              height: image.height,
+              lookKey: image.lookKey,
+              position: image.position,
+              status: toPhotoStatus(image.status),
+              url:
+                image.status === 'ready' && image.storageKey
+                  ? await this.filesClient.getPresignedDownloadUrlForObjectKey(
+                      image.storageKey,
+                      PHOTO_URL_SECONDS,
+                    )
+                  : undefined,
+              width: image.width,
+            })),
+        );
     return {
       emailMasked: maskEventEmail(order.email),
-      status: checkout.status === 'open' ? 'pending' : order.status,
+      photos,
+      status: isOpen ? 'pending' : order.status,
     };
   }
 

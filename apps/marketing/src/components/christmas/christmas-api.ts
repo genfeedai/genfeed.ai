@@ -35,7 +35,15 @@ export interface EventOrderImage {
   width: number;
 }
 
+/** A photo that did not come out; `canRegenerate` is whether a free retry is open for it. */
+export interface EventOrderFailedImage {
+  canRegenerate: boolean;
+  id: string;
+  kind: 'photo' | 'unknown';
+}
+
 export interface EventOrderLook {
+  failed: EventOrderFailedImage[];
   images: EventOrderImage[];
   key: string;
   label: string;
@@ -51,8 +59,19 @@ export interface EventOrderView {
   status: EventOrderStatus;
 }
 
+/** One photo of a checkout while it is made: the signed URL appears when it is ready. */
+export interface EventCheckoutPhoto {
+  height: number | null;
+  lookKey: string;
+  position: number;
+  status: 'failed' | 'pending' | 'ready' | 'running';
+  url?: string;
+  width: number | null;
+}
+
 export interface EventCheckoutSession {
   emailMasked?: string;
+  photos?: EventCheckoutPhoto[];
   status: EventOrderStatus;
 }
 
@@ -105,7 +124,11 @@ export async function fetchEventConfig(
     if (!response.ok) {
       return EVENT_PAGES[slug];
     }
-    return (await response.json()) as EventPageConfig;
+    const served = (await response.json()) as EventPageConfig;
+    // An API that has not shipped per-currency prices yet serves an older shape.
+    return served.pricing?.prices?.eur && served.pricing.prices.usd
+      ? served
+      : EVENT_PAGES[slug];
   } catch {
     return EVENT_PAGES[slug];
   }
@@ -131,6 +154,7 @@ export async function startEventCheckout(input: {
   email: string;
   locale: MarketingLocale;
   lookKeys: string[];
+  photos: number;
   slug: EventSlug;
   uploadId: string;
 }): Promise<{ url: string }> {
@@ -156,11 +180,23 @@ export function getEventOrder(token: string): Promise<EventOrderView> {
 export function addEventLooks(
   token: string,
   lookKeys: string[],
+  photos: number,
   locale: MarketingLocale,
 ): Promise<{ url: string }> {
   return request<{ url: string }>(
     `orders/${encodeURIComponent(token)}/looks`,
-    jsonInit('POST', { locale, lookKeys }),
+    jsonInit('POST', { locale, lookKeys, photos }),
+  );
+}
+
+/** A free retry of one failed photo. Refused (409) once the retries are used or the photo itself was the problem. */
+export function regenerateEventPhoto(
+  token: string,
+  imageId: string,
+): Promise<void> {
+  return request<void>(
+    `orders/${encodeURIComponent(token)}/images/${encodeURIComponent(imageId)}/regenerate`,
+    { method: 'POST' },
   );
 }
 
@@ -171,26 +207,4 @@ export function resendEventLink(input: {
   turnstileToken?: string;
 }): Promise<void> {
   return request<void>('orders/resend', jsonInit('POST', input));
-}
-
-/**
- * Asks for a one-time Genfeed sign-in link to be emailed to the paid address.
- * The link is never returned: the answer is only the masked address it went
- * to. Null while the route is not live (404).
- */
-export async function claimEventOrder(
-  token: string,
-): Promise<{ emailMasked: string } | null> {
-  try {
-    const result = await request<{ emailMasked?: string }>(
-      `orders/${encodeURIComponent(token)}/claim`,
-      { method: 'POST' },
-    );
-    return { emailMasked: result.emailMasked ?? '' };
-  } catch (error) {
-    if (error instanceof EventApiError && error.status === 404) {
-      return null;
-    }
-    throw error;
-  }
 }

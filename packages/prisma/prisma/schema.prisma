@@ -8526,6 +8526,8 @@ model EventOrderCheckout {
   order           EventOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   stripeSessionId String?    @unique
   lookKeys        String[]   @default([])
+  /// Photos in the pack this checkout buys, split across `lookKeys`.
+  photos          Int        @default(0)
   amountCents     Int        @default(0)
   status          String     @default("open")
   paidAt          DateTime?
@@ -8552,6 +8554,10 @@ model EventOrderImage {
   height       Int?
   costCents    Int        @default(0)
   error        String?
+  /// `photo` when the provider refused the buyer's photo, `unknown` for anything else.
+  failureKind  String?
+  /// Free retries the buyer used on this photo.
+  regenerations Int       @default(0)
   startedAt    DateTime?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt

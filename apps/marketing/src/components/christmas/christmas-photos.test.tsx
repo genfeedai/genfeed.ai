@@ -7,13 +7,25 @@ import ChristmasPhotos from './christmas-photos';
 
 const getEventOrder = vi.fn();
 const addEventLooks = vi.fn();
-const claimEventOrder = vi.fn();
+const regenerateEventPhoto = vi.fn();
 
 vi.mock('./christmas-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./christmas-api')>()),
   addEventLooks: (...args: unknown[]) => addEventLooks(...args),
-  claimEventOrder: (...args: unknown[]) => claimEventOrder(...args),
   getEventOrder: (...args: unknown[]) => getEventOrder(...args),
+  regenerateEventPhoto: (...args: unknown[]) => regenerateEventPhoto(...args),
+}));
+
+vi.mock('@ui/layouts/lightbox/ImageLightbox', () => ({
+  default: ({
+    index,
+    items,
+    open,
+  }: {
+    index: number;
+    items: Array<{ alt: string }>;
+    open: boolean;
+  }) => (open ? <div data-testid="viewer">{items[index]?.alt}</div> : null),
 }));
 
 const image = (n: number) => ({
@@ -27,11 +39,13 @@ const ready: EventOrderView = {
   expiresAt: '2027-01-08T00:00:00.000Z',
   looks: [
     {
+      failed: [],
       images: [image(1), image(2), image(3)],
       key: 'christmas-card',
       label: 'Christmas card',
     },
     {
+      failed: [],
       images: [image(4), image(5), image(6)],
       key: 'christmas-snow-globe',
       label: 'Snow globe',
@@ -58,10 +72,10 @@ function renderPage(locale: 'en' | 'de' = 'en') {
 describe('Christmas photos page', () => {
   beforeEach(() => {
     getEventOrder.mockReset().mockResolvedValue(ready);
+    regenerateEventPhoto.mockReset().mockResolvedValue(undefined);
     addEventLooks
       .mockReset()
       .mockResolvedValue({ url: 'https://checkout.example/more' });
-    claimEventOrder.mockReset().mockResolvedValue(null);
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: {
@@ -72,28 +86,40 @@ describe('Christmas photos page', () => {
     });
   });
 
-  it('shows the photos grouped by look under the private link', async () => {
+  it('shows every photo in one grid under the private link', async () => {
     const copy = renderPage();
 
     expect(
-      await screen.findByRole('heading', { name: 'Christmas card' }),
+      await screen.findByRole('button', { name: 'Christmas card 1' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Snow globe' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Snow globe 3' })).toBeVisible();
     expect(screen.getAllByRole('img')).toHaveLength(6);
+    expect(screen.queryByRole('heading', { name: 'Snow globe' })).toBeNull();
     expect(screen.getByText(copy.photos.badge)).toBeVisible();
     expect(getEventOrder).toHaveBeenCalledWith('tok_123');
   });
 
-  it('offers only the looks the order does not have, and sends the language to checkout', async () => {
+  it('opens a tapped photo full size, counting across looks', async () => {
+    renderPage();
+    expect(screen.queryByTestId('viewer')).not.toBeInTheDocument();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Snow globe 2' }),
+    );
+
+    expect(screen.getByTestId('viewer')).toHaveTextContent('Snow globe 2');
+  });
+
+  it('sells a further pack for any looks and sends the pack and the language to checkout', async () => {
     const copy = renderPage('de');
     fireEvent.click(
       await screen.findByRole('button', { name: copy.photos.addMore }),
     );
 
     const dialog = await screen.findByRole('dialog');
+    // Looks the order already has stay on offer: a pack can repeat them.
+    expect(dialog).toHaveTextContent('Weihnachtskarte');
     expect(dialog).toHaveTextContent('Am Kamin');
-    expect(dialog).not.toHaveTextContent('Weihnachtskarte');
-    expect(dialog).not.toHaveTextContent('Schneekugel');
 
     fireEvent.click(screen.getByRole('button', { name: /Am Kamin/ }));
     const buttons = screen.getAllByRole('button', {
@@ -105,6 +131,7 @@ describe('Christmas photos page', () => {
       expect(addEventLooks).toHaveBeenCalledWith(
         'tok_123',
         ['christmas-fireside'],
+        3,
         'de',
       ),
     );
@@ -119,45 +146,49 @@ describe('Christmas photos page', () => {
     ).toBeInTheDocument();
   });
 
-  it('says "Check your email" with the masked address after "Open in Genfeed"', async () => {
-    claimEventOrder.mockResolvedValue({ emailMasked: 'b***@example.com' });
+  it('offers a free retry for a failed photo and says why when there is none', async () => {
+    const withFailures: EventOrderView = {
+      ...ready,
+      looks: [
+        {
+          ...ready.looks[0],
+          failed: [
+            { canRegenerate: true, id: 'img-1', kind: 'unknown' },
+            { canRegenerate: false, id: 'img-2', kind: 'photo' },
+            { canRegenerate: false, id: 'img-3', kind: 'unknown' },
+          ],
+        },
+        ready.looks[1],
+      ],
+    };
+    getEventOrder.mockResolvedValue(withFailures);
     const copy = renderPage();
-    fireEvent.click(
-      await screen.findByRole('button', { name: copy.photos.claim }),
-    );
 
+    const retry = await screen.findByRole('button', {
+      name: copy.photos.retry,
+    });
     expect(
-      await screen.findByText(copy.photos.claimSentTitle),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('b***@example.com');
-    expect(window.location.assign).not.toHaveBeenCalled();
+      screen.getAllByRole('button', { name: copy.photos.retry }),
+    ).toHaveLength(1);
+    expect(screen.getByText(copy.photos.retryBadPhoto)).toBeInTheDocument();
+    expect(screen.getByText(copy.photos.retryLimit)).toBeInTheDocument();
+
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(regenerateEventPhoto).toHaveBeenCalledWith('tok_123', 'img-1'),
+    );
   });
 
-  it('says the link could not be sent and stays on the page when claiming fails', async () => {
-    claimEventOrder.mockRejectedValue(new Error('down'));
+  it('has no Genfeed account card, and ends with Privacy and Terms links', async () => {
     const copy = renderPage();
-    fireEvent.click(
-      await screen.findByRole('button', { name: copy.photos.claim }),
-    );
+    await screen.findByRole('button', { name: copy.photos.download });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      copy.photos.claimFailed,
-    );
-    expect(window.location.assign).not.toHaveBeenCalled();
-  });
-
-  it('sends "Open in Genfeed" to sign-up with the Christmas tags while claim is not live', async () => {
-    const copy = renderPage();
-    fireEvent.click(
-      await screen.findByRole('button', { name: copy.photos.claim }),
-    );
-
-    await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
-    const target = new URL(
-      (window.location.assign as ReturnType<typeof vi.fn>).mock
-        .calls[0]?.[0] as string,
-    );
-    expect(target.pathname).toContain('sign-up');
-    expect(target.searchParams.get('utm_source')).toBe('event-christmas');
+    expect(screen.queryByText(/keep them in genfeed/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: copy.footer.terms }),
+    ).toHaveAttribute('href', '/terms');
+    expect(
+      screen.getByRole('link', { name: copy.footer.privacy }),
+    ).toHaveAttribute('href', '/privacy');
   });
 });

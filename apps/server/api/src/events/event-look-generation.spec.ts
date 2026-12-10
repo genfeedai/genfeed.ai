@@ -18,7 +18,29 @@ describe('EVENT_LOOK_GENERATION', () => {
   it('asks every look to keep the face recognisable', () => {
     for (const looks of Object.values(EVENT_LOOK_GENERATION)) {
       for (const look of Object.values(looks)) {
-        expect(look.prompt).toContain('exactly recognisable');
+        expect(look.prompt).toContain(
+          'clearly recognisable as the same person',
+        );
+      }
+    }
+  });
+
+  it('asks every look for a happy smile and rules out a serious face', () => {
+    for (const looks of Object.values(EVENT_LOOK_GENERATION)) {
+      for (const look of Object.values(looks)) {
+        expect(look.prompt).toContain('big warm natural smile');
+        expect(look.negativePrompt).toContain('serious expression');
+      }
+    }
+  });
+
+  it('shoots every look as a natural iPhone photo, with a light flattering touch', () => {
+    for (const looks of Object.values(EVENT_LOOK_GENERATION)) {
+      for (const look of Object.values(looks)) {
+        expect(look.prompt).toContain('Shot on an iPhone, HD but natural');
+        expect(look.prompt).toContain('light flattering touch');
+        expect(look.prompt).not.toContain('nothing altered or beautified');
+        expect(look.negativePrompt).toContain('cgi look');
       }
     }
   });
