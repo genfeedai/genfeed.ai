@@ -4,6 +4,7 @@ import type {
   FactValueProps,
   FollowUpState,
   MetricListProps,
+  OrganizationSwitcherProps,
   StatusBadgeProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
@@ -11,6 +12,7 @@ import { Badge } from '@ui/primitives/badge';
 import { getBadgeStatus } from '@ui/primitives/badge.status';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
+import { SelectField } from '@ui/primitives/select';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
@@ -283,6 +285,57 @@ export function MetricList({ metrics }: MetricListProps) {
           })}
         </dl>
       ) : null}
+    </div>
+  );
+}
+
+export function OrganizationSwitcher({
+  error,
+  isSwitching,
+  onSwitch,
+  switcher,
+}: OrganizationSwitcherProps) {
+  const active = switcher.choices.find(
+    (choice) => choice.id === switcher.activeId,
+  );
+  return (
+    <div className="mb-3 space-y-1.5">
+      {switcher.canSwitch ? (
+        <SelectField
+          isDisabled={isSwitching}
+          isTextCaseKept
+          label="Organization"
+          name="mcp-organization"
+          value={switcher.activeId || undefined}
+          onChange={(event) => onSwitch(event.target.value)}
+        >
+          {switcher.choices.map((choice) => (
+            <option key={choice.id} value={choice.id}>
+              {choice.label}
+            </option>
+          ))}
+        </SelectField>
+      ) : (
+        <>
+          <Text size="xs" color="muted">
+            Organization
+          </Text>
+          <Text as="p" size="sm">
+            {active?.label || 'Not available'}
+          </Text>
+        </>
+      )}
+      {switcher.choices.length > 1 && !switcher.canSwitch && (
+        <Text size="xs" color="muted">
+          This connection is limited to one organization. Reconnect and choose
+          &ldquo;All organizations&rdquo; to move between them.
+        </Text>
+      )}
+      {error && (
+        <Text as="p" role="alert" size="xs" color="destructive">
+          {error}
+        </Text>
+      )}
     </div>
   );
 }

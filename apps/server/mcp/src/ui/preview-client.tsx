@@ -21,7 +21,6 @@ import type {
   FollowUpState,
   ImagePreview,
   MediaPreviewProps,
-  OrganizationSwitcherProps,
   PendingResponse,
   PreviewBridge,
   PreviewProps,
@@ -37,7 +36,12 @@ import {
   localDayKey,
   parseDay,
 } from '@mcp/ui/card-calendar';
-import { FollowUpButtons, presentStatus, StatusText } from '@mcp/ui/card-parts';
+import {
+  FollowUpButtons,
+  OrganizationSwitcher,
+  presentStatus,
+  StatusText,
+} from '@mcp/ui/card-parts';
 import {
   Description,
   IconAction,
@@ -71,7 +75,6 @@ import {
 } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Progress } from '@ui/primitives/progress';
-import { SelectField } from '@ui/primitives/select';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Spinner from '@ui/primitives/spinner';
 import { Heading } from '@ui/typography/heading';
@@ -1028,56 +1031,6 @@ function VersionReviewItem({
       }
       onAction={onAction}
     />
-  );
-}
-function OrganizationSwitcher({
-  error,
-  isSwitching,
-  onSwitch,
-  switcher,
-}: OrganizationSwitcherProps) {
-  const active = switcher.choices.find(
-    (choice) => choice.id === switcher.activeId,
-  );
-  return (
-    <div className="mb-3 space-y-1.5">
-      {switcher.canSwitch ? (
-        <SelectField
-          isDisabled={isSwitching}
-          isTextCaseKept
-          label="Organization"
-          name="mcp-organization"
-          value={switcher.activeId || undefined}
-          onChange={(event) => onSwitch(event.target.value)}
-        >
-          {switcher.choices.map((choice) => (
-            <option key={choice.id} value={choice.id}>
-              {choice.label}
-            </option>
-          ))}
-        </SelectField>
-      ) : (
-        <>
-          <Text size="xs" color="muted">
-            Organization
-          </Text>
-          <Text as="p" size="sm">
-            {active?.label || 'Not available'}
-          </Text>
-        </>
-      )}
-      {switcher.choices.length > 1 && !switcher.canSwitch && (
-        <Text size="xs" color="muted">
-          This connection is limited to one organization. Reconnect and choose
-          &ldquo;All organizations&rdquo; to move between them.
-        </Text>
-      )}
-      {error && (
-        <Text as="p" role="alert" size="xs" color="destructive">
-          {error}
-        </Text>
-      )}
-    </div>
   );
 }
 function Preview({ result, notice, bridge }: PreviewProps) {

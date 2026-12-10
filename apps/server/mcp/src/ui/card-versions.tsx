@@ -8,7 +8,14 @@ import type {
 import { FactValue, FollowUpButtons, StatusText } from '@mcp/ui/card-parts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import {
+  DefinitionDetail,
+  DefinitionList,
+  DefinitionRow,
+  DefinitionTerm,
+} from '@ui/primitives/definition-list';
 import { Progress } from '@ui/primitives/progress';
+import { Toggle } from '@ui/primitives/toggle';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { useCallback, useState } from 'react';
@@ -99,16 +106,16 @@ export function VersionSplit({
             </Text>
           ) : null}
           {facts.length > 0 ? (
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <DefinitionList variant="properties">
               {facts.map((fact) => (
-                <div key={fact.label} className="contents">
-                  <dt className="text-muted-foreground">{fact.label}</dt>
-                  <dd className="min-w-0 text-right">
+                <DefinitionRow key={fact.label}>
+                  <DefinitionTerm>{fact.label}</DefinitionTerm>
+                  <DefinitionDetail variant="value" className="min-w-0">
                     <FactValue fact={fact} />
-                  </dd>
-                </div>
+                  </DefinitionDetail>
+                </DefinitionRow>
               ))}
-            </dl>
+            </DefinitionList>
           ) : null}
           <div className="mt-auto">
             <FollowUpButtons
@@ -160,24 +167,19 @@ export function VersionsReview({
           {versions.map((version, index) => {
             const current = updates.get(version) ?? version;
             return (
-              <Button
+              <Toggle
                 key={version.id}
-                variant={
-                  version === selected
-                    ? ButtonVariant.DEFAULT
-                    : ButtonVariant.SECONDARY
-                }
-                size={ButtonSize.SM}
-                withWrapper={false}
-                aria-pressed={version === selected}
-                onClick={() => setSelectedIndex(index)}
+                variant="outline"
+                size="sm"
+                pressed={version === selected}
+                onPressedChange={() => setSelectedIndex(index)}
               >
                 {current.isPending
                   ? `${version.title} · Generating`
                   : FAILED_STATUSES.includes(current.status.toLowerCase())
                     ? `${version.title} · Failed`
                     : version.title}
-              </Button>
+              </Toggle>
             );
           })}
         </fieldset>
