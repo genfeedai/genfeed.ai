@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@anthropic-ai/sdk": "1.18.0",
+    "@anthropic-ai/sdk": "1.19.0",
     "@atproto-labs/fetch-node": "0.6.0",
     "@atproto/oauth-client-node": "0.5.25",
     "@better-auth/infra": "0.4.35",
@@ -74,7 +74,7 @@
     "mmdb-lib": "3.0.5",
     "multer": "2.5.0",
     "nanoid": "6.0.2",
-    "openai": "7.71.0",
+    "openai": "7.72.0",
     "p-limit": "7.3.3",
     "passport": "0.7.0",
     "passport-custom": "1.2.1",
