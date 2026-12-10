@@ -108,18 +108,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/services/integrations/instagram/controllers/instagram.controller.ts',
   },
   {
-    count: 2,
-    file: 'apps/server/api/src/services/integrations/meta-ads/controllers/meta-ads-bulk.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/services/integrations/meta-ads/controllers/meta-ads-optimization.controller.ts',
-  },
-  {
-    count: 7,
-    file: 'apps/server/api/src/services/integrations/meta-ads/controllers/meta-ads.controller.ts',
-  },
-  {
     count: 1,
     file: 'apps/server/api/src/services/integrations/opuspro/controllers/opuspro.controller.ts',
   },

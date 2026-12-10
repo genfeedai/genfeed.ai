@@ -90,6 +90,34 @@ describe('AdBulkUploadService', () => {
     expect(workflow.queue).not.toHaveBeenCalled();
   });
 
+  it('queues a job at the limit and refuses one over it', async () => {
+    const media = (count: number) =>
+      Array.from(
+        { length: count },
+        (_, index) => `https://img.com/${index}.jpg`,
+      );
+    const copies = (count: number) =>
+      Array.from({ length: count }, (_, index) => `Copy ${index}`);
+
+    await expect(
+      service.createBulkUpload({
+        ...validInput,
+        bodyCopies: copies(10),
+        headlines: copies(10),
+        images: media(10),
+      }),
+    ).resolves.toMatchObject({ jobId: 'bulk-job-1' });
+    await expect(
+      service.createBulkUpload({
+        ...validInput,
+        bodyCopies: copies(10),
+        headlines: copies(10),
+        images: media(11),
+      }),
+    ).rejects.toThrow(/at most 1000 ads/);
+    expect(workflow.queue).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['content-library', 'ai-generated'] as const)(
     'rejects %s until it has an explicit asset-resolution workflow',
     async (creativeSource) => {

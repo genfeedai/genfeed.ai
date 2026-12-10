@@ -13,14 +13,16 @@ import {
   resolveProviderCampaignStatus,
   resolveProviderPausedStatus,
 } from '@api/services/ads-gateway/ads-campaign-status.util';
-import type {
-  CreateAdParams,
-  CreateAdSetParams,
-  CreateCampaignParams,
-  MetaInsightsParams,
-  UpdateAdSetParams,
-  UpdateCampaignParams,
-} from '@api/services/integrations/meta-ads/interfaces/meta-ads.interface';
+import {
+  MetaAdsCreateAdDto,
+  MetaAdsCreateAdSetDto,
+  MetaAdsCreateCampaignDto,
+  MetaAdsUpdateAdSetDto,
+  MetaAdsUpdateCampaignDto,
+  MetaAdsUploadImageDto,
+  MetaAdsUploadVideoDto,
+} from '@api/services/integrations/meta-ads/dto/meta-ads-write.dto';
+import type { MetaInsightsParams } from '@api/services/integrations/meta-ads/interfaces/meta-ads.interface';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
 import {
   RateLimit,
@@ -229,7 +231,7 @@ export class MetaAdsController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async createCampaign(
     @CurrentUser() user: User,
-    @Body() body: { adAccountId: string } & CreateCampaignParams,
+    @Body() body: MetaAdsCreateCampaignDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -257,7 +259,7 @@ export class MetaAdsController {
   async updateCampaign(
     @CurrentUser() user: User,
     @Param('id') campaignId: string,
-    @Body() body: UpdateCampaignParams,
+    @Body() body: MetaAdsUpdateCampaignDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -279,7 +281,7 @@ export class MetaAdsController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async createAdSet(
     @CurrentUser() user: User,
-    @Body() body: { adAccountId: string } & CreateAdSetParams,
+    @Body() body: MetaAdsCreateAdSetDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -300,7 +302,7 @@ export class MetaAdsController {
   async updateAdSet(
     @CurrentUser() user: User,
     @Param('id') adSetId: string,
-    @Body() body: UpdateAdSetParams,
+    @Body() body: MetaAdsUpdateAdSetDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -313,10 +315,7 @@ export class MetaAdsController {
   @Post('ads')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
-  async createAd(
-    @CurrentUser() user: User,
-    @Body() body: { adAccountId: string } & CreateAdParams,
-  ) {
+  async createAd(@CurrentUser() user: User, @Body() body: MetaAdsCreateAdDto) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
 
@@ -360,7 +359,7 @@ export class MetaAdsController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async uploadAdImage(
     @CurrentUser() user: User,
-    @Body() body: { adAccountId: string; imageUrl: string },
+    @Body() body: MetaAdsUploadImageDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -379,7 +378,7 @@ export class MetaAdsController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async uploadAdVideo(
     @CurrentUser() user: User,
-    @Body() body: { adAccountId: string; videoUrl: string; title?: string },
+    @Body() body: MetaAdsUploadVideoDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);

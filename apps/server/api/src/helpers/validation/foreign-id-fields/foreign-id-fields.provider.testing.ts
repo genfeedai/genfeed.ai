@@ -36,10 +36,10 @@ export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
       'keys of the options an agent offered in an input request; they name no row',
   },
   {
-    onlyIn: /^AdsGateway[A-Za-z]*Dto$/,
-    pattern: /^(campaignId|adSetId|videoId)$/,
+    onlyIn: /^(AdsGateway|MetaAds)[A-Za-z]*Dto$/,
+    pattern: /^(campaignId|adSetId|videoId|pageId)$/,
     reason:
-      'the id of a campaign, ad set or video on the ad platform the gateway writes to; the credential that reaches it is checked against the organization',
+      'the id of a campaign, ad set, video or page on the ad platform the gateway writes to; the credential that reaches it is checked against the organization',
   },
   {
     pattern: /^(publicationId|boardId|siteId)$/,
