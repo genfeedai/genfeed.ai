@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
-import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentUiAction,
+  AgentVersionTile,
+} from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
@@ -1880,7 +1883,7 @@ describe('follow-ups on a finished result', () => {
 });
 
 describe('versions review', () => {
-  const versionsView = (versions: unknown[]) =>
+  const versionsView = (versions: AgentVersionTile[]) =>
     buildCardView('show_versions', {}, [
       {
         type: 'versions_card',
@@ -1899,7 +1902,7 @@ describe('versions review', () => {
     round: 1,
     status: 'ready',
     url: 'https://cdn.genfeed.ai/version.mp4',
-  };
+  } satisfies AgentVersionTile;
   const pending = {
     assetId: 'pending-image',
     assetKind: 'image',
@@ -1907,7 +1910,7 @@ describe('versions review', () => {
     label: 'Version 2',
     round: 1,
     status: 'processing',
-  };
+  } satisfies AgentVersionTile;
   const picker = () => [
     ...document.querySelectorAll<HTMLButtonElement>('fieldset button'),
   ];
