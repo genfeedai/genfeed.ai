@@ -232,9 +232,10 @@ export const CHROME_COPY_FR: ChromeCopy = {
       solutions: 'Solutions',
       useCases: 'Cas d’usage',
     },
-    nav: { blog: 'Blog', freeTools: 'Outils', pricing: 'Tarifs' },
+    nav: { pricing: 'Tarifs' },
     openGenfeed: 'Ouvrir Genfeed',
     openMenu: 'Ouvrir le menu',
+    seeAll: 'Tout voir',
     startCreating: 'Commencer',
   },
 };

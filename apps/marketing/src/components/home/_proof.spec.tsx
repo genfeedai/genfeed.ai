@@ -1,74 +1,165 @@
-import { render, screen, within } from '@testing-library/react';
+import type { HomeProofData } from '@data/home-proof.data';
+import { render, screen } from '@testing-library/react';
+import CreatorArticleTile from '@web-components/creator/CreatorArticleTile';
+import CreatorWallTile from '@web-components/creator/CreatorWallTile';
 import { HomeProofFallback, HomeProofView } from '@web-components/home/_proof';
-import type { ImgHTMLAttributes } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('next/image', () => ({
-  default: ({
-    alt,
-    src,
-  }: ImgHTMLAttributes<HTMLImageElement> & { unoptimized?: boolean }) => (
-    <span
-      aria-label={alt}
-      data-src={typeof src === 'string' ? src : undefined}
-      role="img"
-    />
-  ),
-}));
+const BRAND = {
+  id: 'brand-koro',
+  logoUrl: 'https://cdn.genfeed.ai/avatars/koro.png',
+  slug: 'koropompom',
+} as HomeProofData['brands'][number]['brand'];
 
-const POST = {
-  brandName: 'Koro',
-  caption: 'New hire at my desk',
-  id: 'post-one-aaaaaaaaaaaaaaaaaaaa',
-  label: 'Koro sofa day carousel',
-  platform: 'instagram',
-  publishedAt: '2026-11-26T19:15:36.248Z',
-  url: 'https://www.instagram.com/p/DgMtOipibiy',
-};
+function post(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    createdAt: '2026-11-26T19:15:36.248Z',
+    description: 'New hire at my desk',
+    id,
+    ingredients: [
+      {
+        category: 'image',
+        id: `${id}-picture`,
+        ingredientUrl: `https://cdn.genfeed.ai/${id}.png`,
+        status: 'generated',
+      },
+    ],
+    label: 'Koro sofa day carousel',
+    platform: 'instagram',
+    publishedAt: '2026-11-26T19:15:36.248Z',
+    ...overrides,
+  } as unknown as HomeProofData['brands'][number]['posts'][number];
+}
 
 const ARTICLE = {
-  coverImageUrl: 'https://cdn.genfeed.ai/assets/cards/articles/a.jpg',
+  category: 'guides',
+  coverImageUrl: undefined,
   id: 'article-1',
   label: 'The Content Abundance Era',
-  publishedAt: '2026-11-20T08:00:00.000Z',
-  url: '/@vincentshipsit/articles/the-content-abundance-era',
-};
+  readingTime: 6,
+  slug: 'the-content-abundance-era',
+} as unknown as HomeProofData['articles'][number];
+
+function data(overrides: Partial<HomeProofData> = {}): HomeProofData {
+  return {
+    articleHandle: 'vincentshipsit',
+    articles: [],
+    brands: [{ brand: BRAND, handle: 'koropompom', posts: [post('post-one')] }],
+    ...overrides,
+  };
+}
 
 describe('HomeProofView', () => {
-  it('opens each post on its platform and loads its picture through the proof route', () => {
-    render(<HomeProofView articles={[]} posts={[POST]} />);
+  it('draws a post with the profile tile, not a card of its own', () => {
+    const { container: homepage } = render(<HomeProofView {...data()} />);
+    const { container: profile } = render(
+      <CreatorWallTile
+        brand={BRAND}
+        handle="koropompom"
+        isMetricsHidden
+        post={post('post-one')}
+      />,
+    );
 
-    const list = screen.getByRole('list', {
-      name: 'Posts published with Genfeed',
-    });
-    const links = within(list).getAllByRole('link');
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', POST.url);
-      expect(link).toHaveAttribute('target', '_blank');
-      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
-    }
-    expect(
-      screen.getByRole('img', { name: /Koro: Koro sofa day carousel/ }),
-    ).toHaveAttribute('data-src', `/home-proof/${POST.id}`);
-    expect(screen.getByText('26 Nov 2026')).toBeInTheDocument();
+    expect(profile.firstElementChild?.outerHTML).toBeTruthy();
+    expect(homepage.innerHTML).toContain(
+      profile.firstElementChild?.outerHTML ?? 'missing',
+    );
   });
 
-  it('shows no view, like or follower number', () => {
-    render(<HomeProofView articles={[ARTICLE]} posts={[POST]} />);
+  it('leaves the likes, replies and reposts off the homepage wall', () => {
+    render(
+      <HomeProofView
+        {...data({
+          brands: [
+            {
+              brand: BRAND,
+              handle: 'koropompom',
+              posts: [post('post-one', { totalComments: 1, totalLikes: 4 })],
+            },
+          ],
+        })}
+      />,
+    );
 
-    expect(screen.queryByText(/\b(views?|likes?|followers?)\b/i)).toBeNull();
+    expect(screen.queryByText(/like/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/comment/)).not.toBeInTheDocument();
   });
 
-  it('lists the articles with links to their pages', () => {
-    render(<HomeProofView articles={[ARTICLE]} posts={[]} />);
+  it('draws an article with the profile article tile', () => {
+    const { container: homepage } = render(
+      <HomeProofView {...data({ articles: [ARTICLE] })} />,
+    );
+    const { container: profile } = render(
+      <CreatorArticleTile
+        article={ARTICLE}
+        handle="vincentshipsit"
+        isBylineVisible
+      />,
+    );
+
+    expect(homepage.innerHTML).toContain(
+      profile.firstElementChild?.outerHTML ?? 'missing',
+    );
+  });
+
+  it('links a post to its page and loads its picture from the profile rendition', () => {
+    const { container } = render(<HomeProofView {...data()} />);
 
     expect(
-      screen.getByRole('link', { name: /The Content Abundance Era/ }),
-    ).toHaveAttribute('href', ARTICLE.url);
+      screen
+        .getByRole('link', { name: 'Instagram: Koro sofa day carousel' })
+        .getAttribute('href'),
+    ).toBe('/@koropompom/posts/post-one');
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      '/@koropompom/posts/post-one/media/post-one-picture/640.webp',
+    );
+  });
+
+  it('shows who posted: the poster picture with the network on it, on the card', () => {
+    render(<HomeProofView {...data()} />);
+
+    expect(screen.getByText('@koropompom on Instagram')).toBeInTheDocument();
+  });
+
+  it('lays the tiles out on the profile grid, newest first, articles after', () => {
+    const { container } = render(
+      <HomeProofView
+        {...data({
+          articles: [ARTICLE],
+          brands: [
+            {
+              brand: BRAND,
+              handle: 'koropompom',
+              posts: [
+                post('older', { publishedAt: '2026-11-01T10:00:00.000Z' }),
+                post('newer', { publishedAt: '2026-11-20T10:00:00.000Z' }),
+              ],
+            },
+          ],
+        })}
+      />,
+    );
+
+    const links = Array.from(container.querySelectorAll('a')).map((link) =>
+      link.getAttribute('href'),
+    );
+    expect(links).toEqual([
+      '/@koropompom/posts/newer',
+      '/@koropompom/posts/older',
+      '/@vincentshipsit/articles/the-content-abundance-era',
+    ]);
+  });
+
+  it('puts no title, description or button under a card', () => {
+    render(<HomeProofView {...data()} />);
+
+    expect(screen.queryByText(/^Open on/)).toBeNull();
+    expect(screen.queryByText('Koro')).toBeNull();
   });
 
   it('renders nothing when there is nothing real to show', () => {
-    const { container } = render(<HomeProofView articles={[]} posts={[]} />);
+    const { container } = render(<HomeProofView {...data({ brands: [] })} />);
 
     expect(container).toBeEmptyDOMElement();
   });

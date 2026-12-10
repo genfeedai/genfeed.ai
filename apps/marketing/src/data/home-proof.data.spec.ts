@@ -1,192 +1,135 @@
 import {
   HOME_PROOF_BRANDS,
+  HOME_PROOF_POSTS_PER_BRAND,
   loadHomeProof,
-  parseProofArticles,
-  parseProofPosts,
-  toProofCaption,
+  newestProofPosts,
 } from '@data/home-proof.data';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const service = vi.hoisted(() => ({
+  findPublicArticlesPage: vi.fn(),
+  findPublicPostsPage: vi.fn(),
+  findPublicProfileBySlug: vi.fn(),
+}));
+
+vi.mock('@services/external/public.service', () => ({
+  PublicService: { getInstance: () => service },
+}));
 
 const SHAYLA = HOME_PROOF_BRANDS[0];
 const KORO = HOME_PROOF_BRANDS[1];
-const VINCENT = HOME_PROOF_BRANDS[2];
 
-function post(overrides: {
-  attributes?: Record<string, unknown>;
-  brandId?: string;
-  id?: string;
-}) {
-  return {
-    attributes: {
-      category: 'IMAGE',
-      description: 'A caption',
-      label: 'Airport day',
-      platform: 'instagram',
-      publishedAt: '2026-11-26T10:00:00.000Z',
-      url: 'https://www.instagram.com/p/abc',
-      ...overrides.attributes,
-    },
-    id: overrides.id ?? 'post-1',
-    relationships: { brand: { data: { id: overrides.brandId ?? SHAYLA.id } } },
-  };
+function page(items: unknown[]) {
+  return { items, totalPages: 1 };
 }
 
-function jsonResponse(data: unknown[]): Response {
-  return new Response(JSON.stringify({ data }), { status: 200 });
-}
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-describe('toProofCaption', () => {
-  it('drops hashtags and markup and cuts a long caption at a word', () => {
-    expect(
-      toProofCaption('<p>Day one at my desk</p> #buildinpublic #dogs'),
-    ).toBe('Day one at my desk');
-
-    const long = toProofCaption(`${'word '.repeat(60)}end`);
-    expect(long.endsWith('…')).toBe(true);
-    expect(long.length).toBeLessThanOrEqual(141);
-  });
-});
-
-describe('parseProofPosts', () => {
-  it('keeps picture posts of our own brands that have a live https link', () => {
-    const posts = parseProofPosts([
-      post({ id: 'ours' }),
-      post({ brandId: 'someone-elses-brand', id: 'theirs' }),
-      post({ attributes: { category: 'VIDEO' }, id: 'video' }),
-      post({ attributes: { url: 'http://insecure.example/p/1' }, id: 'http' }),
-      post({ attributes: { url: '' }, id: 'no-link' }),
-      post({ attributes: { publishedAt: '' }, id: 'unpublished' }),
-    ]);
-
-    expect(posts.map((item) => item.id)).toEqual(['ours']);
-    expect(posts[0]).toMatchObject({
-      brandName: 'Shayla Monroe',
-      platform: 'instagram',
-      url: 'https://www.instagram.com/p/abc',
-    });
-  });
-
-  it('carries no view or like count, because public posts hold none yet', () => {
-    const [first] = parseProofPosts([post({ id: 'ours' })]);
-
-    expect(Object.keys(first).sort()).toEqual([
-      'brandName',
-      'caption',
-      'id',
-      'label',
-      'platform',
-      'publishedAt',
-      'url',
-    ]);
-  });
-});
-
-describe('parseProofArticles', () => {
-  it('links each article to its page on our profile and keeps only a real cover', () => {
-    const articles = parseProofArticles([
-      {
-        attributes: {
-          coverImageUrl: 'https://cdn.genfeed.ai/assets/cards/a.jpg',
-          label: 'The Content Abundance Era',
-          publishedAt: '2026-11-20T08:00:00.000Z',
-          slug: 'the-content-abundance-era',
-        },
-        id: 'article-1',
-      },
-      {
-        attributes: {
-          coverImageUrl: 'not a url',
-          label: 'No cover',
-          publishedAt: '2026-11-19T08:00:00.000Z',
-          slug: 'no-cover',
-        },
-        id: 'article-2',
-      },
-      { attributes: { label: 'No slug', publishedAt: '2026-11-18' }, id: 'x' },
-    ]);
-
-    expect(articles).toEqual([
-      {
-        coverImageUrl: 'https://cdn.genfeed.ai/assets/cards/a.jpg',
-        id: 'article-1',
-        label: 'The Content Abundance Era',
-        publishedAt: '2026-11-20T08:00:00.000Z',
-        url: '/@vincentshipsit/articles/the-content-abundance-era',
-      },
-      {
-        coverImageUrl: null,
-        id: 'article-2',
-        label: 'No cover',
-        publishedAt: '2026-11-19T08:00:00.000Z',
-        url: '/@vincentshipsit/articles/no-cover',
-      },
-    ]);
-  });
+beforeEach(() => {
+  service.findPublicArticlesPage.mockReset().mockResolvedValue(page([]));
+  service.findPublicPostsPage.mockReset().mockResolvedValue(page([]));
+  service.findPublicProfileBySlug
+    .mockReset()
+    .mockImplementation(async (slug: string) => ({
+      id: `brand-${slug}`,
+      slug,
+    }));
 });
 
 describe('loadHomeProof', () => {
-  it('asks for each of our brands and lists the newest post first', async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes('/public/articles')) {
-        return jsonResponse([]);
-      }
-      if (url.includes(`brand=${SHAYLA.id}`)) {
-        return jsonResponse([
-          post({
-            attributes: { publishedAt: '2026-11-24T10:00:00.000Z' },
-            id: 'older',
-          }),
-        ]);
-      }
-      if (url.includes(`brand=${KORO.id}`)) {
-        return jsonResponse([
-          post({
-            attributes: { publishedAt: '2026-11-27T10:00:00.000Z' },
-            brandId: KORO.id,
-            id: 'newest',
-          }),
-        ]);
-      }
-      return jsonResponse([]);
-    });
-    vi.stubGlobal('fetch', fetchMock);
+  it('reads each of our brands the way the public profile does', async () => {
+    await loadHomeProof();
 
-    const { posts } = await loadHomeProof();
-
-    expect(posts.map((item) => item.id)).toEqual(['newest', 'older']);
-    const urls = fetchMock.mock.calls.map(([input]) => String(input));
-    for (const brand of HOME_PROOF_BRANDS) {
-      expect(
-        urls.some((url) => url.includes(`/public/posts?brand=${brand.id}`)),
-      ).toBe(true);
-    }
-    expect(
-      urls.some((url) => url.includes(`/public/articles?brand=${VINCENT.id}`)),
-    ).toBe(true);
-  });
-
-  it('answers nothing, not a made-up post, when the API fails', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new Error('network down');
+    expect(service.findPublicProfileBySlug).toHaveBeenCalledTimes(
+      HOME_PROOF_BRANDS.length,
+    );
+    expect(service.findPublicPostsPage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        brand: SHAYLA.id,
+        limit: HOME_PROOF_POSTS_PER_BRAND,
       }),
     );
-
-    await expect(loadHomeProof()).resolves.toEqual({ articles: [], posts: [] });
   });
 
-  it('answers nothing when the API returns an error status', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('{}', { status: 500 })),
+  it('never reads a brand that is not on our list', async () => {
+    await loadHomeProof();
+
+    const asked = service.findPublicPostsPage.mock.calls.map(
+      ([query]) => query.brand,
+    );
+    expect(asked.sort()).toEqual(HOME_PROOF_BRANDS.map((b) => b.id).sort());
+  });
+
+  it('leaves a brand out when it fails, and keeps the others', async () => {
+    service.findPublicPostsPage.mockImplementation(
+      async ({ brand }: { brand: string }) => {
+        if (brand === KORO.id) {
+          throw new Error('down');
+        }
+        return page([{ id: `post-${brand}` }]);
+      },
     );
 
-    await expect(loadHomeProof()).resolves.toEqual({ articles: [], posts: [] });
+    const { brands } = await loadHomeProof();
+
+    expect(brands.map((entry) => entry.handle).sort()).toEqual(
+      HOME_PROOF_BRANDS.filter((b) => b.id !== KORO.id)
+        .map((b) => b.slug)
+        .sort(),
+    );
+  });
+
+  it('returns empty lists when the API is down', async () => {
+    service.findPublicProfileBySlug.mockRejectedValue(new Error('down'));
+    service.findPublicArticlesPage.mockRejectedValue(new Error('down'));
+
+    await expect(loadHomeProof()).resolves.toMatchObject({
+      articles: [],
+      brands: [],
+    });
+  });
+
+  it('keeps no more posts per brand than the section shows', async () => {
+    service.findPublicPostsPage.mockResolvedValue(
+      page(Array.from({ length: 9 }, (_, i) => ({ id: `p${i}` }))),
+    );
+
+    const { brands } = await loadHomeProof();
+
+    for (const entry of brands) {
+      expect(entry.posts).toHaveLength(HOME_PROOF_POSTS_PER_BRAND);
+    }
+  });
+});
+
+describe('newestProofPosts', () => {
+  it('orders every brand’s posts together, newest first, with their brand', () => {
+    const brand = { id: 'b' } as never;
+    const sorted = newestProofPosts([
+      {
+        brand,
+        handle: 'a',
+        posts: [
+          { createdAt: '2026-11-01T00:00:00Z', id: 'old' },
+          { createdAt: '2026-11-03T00:00:00Z', id: 'newest' },
+        ] as never,
+      },
+      {
+        brand,
+        handle: 'b',
+        posts: [
+          {
+            createdAt: '2026-11-01T00:00:00Z',
+            id: 'x',
+            publishedAt: '2026-11-02T00:00:00Z',
+          },
+        ] as never,
+      },
+    ]);
+
+    expect(sorted.map((entry) => entry.post.id)).toEqual([
+      'newest',
+      'x',
+      'old',
+    ]);
+    expect(sorted[1].handle).toBe('b');
   });
 });

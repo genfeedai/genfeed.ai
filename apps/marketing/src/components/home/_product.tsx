@@ -5,6 +5,7 @@ import type {
   HomeBoardTextProps,
   HomeOutputAsset,
 } from '@props/website/home.props';
+import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { Badge } from '@ui/primitives/badge';
 import { buttonVariants } from '@ui/primitives/button.variants';
 import {
@@ -14,14 +15,19 @@ import {
 } from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import { localizeOutputAssets } from '@web-components/home/_assets';
+import {
+  HOME_AD_RATIOS,
+  localizeOutputAssets,
+} from '@web-components/home/_assets';
 import { getHomeCopy } from '@website-src/i18n/copy/home';
+import type { HomeCopy } from '@website-src/i18n/copy/home-types';
 import {
   DEFAULT_MARKETING_LOCALE,
   type MarketingLocale,
 } from '@website-src/i18n/locale-codes';
 import { Play } from 'lucide-react';
 import Image from 'next/image';
+import HomeBriefScene from './_brief-scene';
 
 /** The board draws the rail's own assets, so the two can never disagree. */
 function assetFor(
@@ -42,6 +48,28 @@ const WAVEFORM: readonly number[] = [
 const WAVEFORM_STEP = 10;
 const WAVEFORM_HEIGHT = 80;
 const WAVEFORM_MID = WAVEFORM_HEIGHT / 2;
+
+/**
+ * While the brief plays, each tile's content is hidden until its draft comes
+ * back, one after another in reading order. At rest every tile shows.
+ */
+const TILE_REVEAL_CLASS = [
+  '[&>li>*]:transition-opacity [&>li>*]:duration-500',
+  'group-data-[phase=out]/brief:[&>li>*]:opacity-0 group-data-[phase=out]/brief:[&>li>*]:duration-300',
+  'group-data-[phase=blank]/brief:[&>li>*]:opacity-0',
+  'group-data-[phase=ask]/brief:[&>li>*]:opacity-0',
+  'group-data-[phase=make]/brief:[&>li:nth-child(2)>*]:delay-150',
+  'group-data-[phase=make]/brief:[&>li:nth-child(3)>*]:delay-300',
+  'group-data-[phase=make]/brief:[&>li:nth-child(4)>*]:delay-[450ms]',
+  'group-data-[phase=make]/brief:[&>li:nth-child(5)>*]:delay-[600ms]',
+  'group-data-[phase=make]/brief:[&>li:nth-child(6)>*]:delay-[750ms]',
+  'group-data-[phase=make]/brief:[&>li:nth-child(7)>*]:delay-[900ms]',
+  'group-data-[phase=make]/brief:[&>li:nth-child(8)>*]:delay-[1050ms]',
+].join(' ');
+
+/** "Ready for review" shows once every draft is back. */
+const BADGE_REVEAL_CLASS =
+  'transition-opacity duration-300 group-data-[phase=out]/brief:opacity-0 group-data-[phase=blank]/brief:opacity-0 group-data-[phase=ask]/brief:opacity-0 group-data-[phase=make]/brief:opacity-0';
 
 /** One bento tile: a flat cell of the frame, never a card inside a card. */
 const TILE = 'relative overflow-hidden';
@@ -83,6 +111,142 @@ function PieceCaption({
         </Text>
       )}
     </div>
+  );
+}
+
+/** One draft post as the editor shows it: who writes it, where it goes, the words. */
+function PostDraft({
+  className,
+  handle,
+  name,
+  platform,
+  text,
+}: {
+  className?: string;
+  handle: string;
+  name: string;
+  platform: string;
+  text: string;
+}): React.ReactElement {
+  return (
+    <div
+      className={cn(
+        'grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-0.5',
+        className,
+      )}
+    >
+      <span className="row-span-2">
+        <ConnectedAccountAvatar
+          account={{ handle, name, platform }}
+          isDecorative
+          size="sm"
+        />
+      </span>
+      <span className="flex min-w-0 items-baseline gap-1.5">
+        <Text as="span" className="truncate" size="xs" weight="semibold">
+          {name}
+        </Text>
+        {/* A phone tile is too narrow for both: the name wins. */}
+        <Text
+          as="span"
+          className="hidden truncate sm:inline"
+          color="muted"
+          size="xs"
+        >
+          {handle}
+        </Text>
+      </span>
+      <Text as="p" className="line-clamp-3 leading-5 lg:line-clamp-2" size="sm">
+        {text}
+      </Text>
+    </div>
+  );
+}
+
+/**
+ * The ad in the three ratios an ad account takes, side by side. Each frame
+ * is as wide as its ratio needs at one shared height, so the three read as
+ * one ad cut three ways. The headline sits on the two that are big enough to
+ * hold it.
+ */
+function AdsPiece({
+  copy,
+}: {
+  copy: HomeCopy['product']['ads'];
+}): React.ReactElement {
+  const frame = 'relative overflow-hidden rounded-md bg-tertiary outline-media';
+  const headline = (
+    <>
+      <div
+        className={
+          'pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/80 to-transparent' /* design-system-allow-content-color -- legibility scrim over image */
+        }
+      />
+      <Text
+        as="p"
+        className={
+          'absolute inset-x-2 bottom-2 line-clamp-2 text-xs font-semibold leading-tight text-white' /* design-system-allow-content-color -- headline over ad image */
+        }
+      >
+        {copy.headline}
+      </Text>
+    </>
+  );
+
+  return (
+    <GridFrameCell
+      as="li"
+      className={cn(TILE, 'col-span-2 flex flex-col justify-between gap-4')}
+      data-reveal="scale"
+      padding="sm"
+    >
+      <span className="absolute right-3 top-3 z-10">
+        <Badge isMono variant="outline">
+          9:16 · 1:1 · 16:9
+        </Badge>
+      </span>
+      <div className="flex items-end gap-2 pt-7">
+        <div className={cn(frame, 'aspect-[9/16] h-24 sm:h-28 lg:h-36')}>
+          <Image
+            alt=""
+            className="object-cover"
+            fill
+            sizes="80px"
+            src={HOME_AD_RATIOS.portrait}
+          />
+        </div>
+        <div className={cn(frame, 'aspect-square h-24 sm:h-28 lg:h-36')}>
+          <Image
+            alt=""
+            className="object-cover"
+            fill
+            sizes="160px"
+            src={HOME_AD_RATIOS.square}
+          />
+          {headline}
+        </div>
+        <div className={cn(frame, 'hidden aspect-video h-28 sm:block lg:h-32')}>
+          <Image
+            alt=""
+            className="object-cover"
+            fill
+            sizes="280px"
+            src={HOME_AD_RATIOS.landscape}
+          />
+          {headline}
+          <span className="absolute right-2 top-2">
+            <Badge casing="normal" variant="overlay">
+              {copy.cta}
+            </Badge>
+          </span>
+        </div>
+      </div>
+      <PieceCaption
+        destination={copy.destination}
+        isOverMedia={false}
+        label={copy.label}
+      />
+    </GridFrameCell>
   );
 }
 
@@ -153,9 +317,7 @@ function TextPiece({
       data-reveal="scale"
       padding="sm"
     >
-      <div aria-hidden="true" className="flex min-h-0 flex-col gap-2.5">
-        {children}
-      </div>
+      <div className="flex min-h-0 flex-col gap-2.5">{children}</div>
       <PieceCaption
         destination={destination}
         isOverMedia={false}
@@ -246,130 +408,163 @@ export default function HomeProduct({
           </Text>
         </div>
 
-        <GridFrame
-          className="mt-14"
-          data-reveal="up"
-          data-testid="home-product-workspace"
-          showCrosshairs
-        >
-          <GridFrameRow>
-            <GridFrameCell
-              className="flex flex-wrap items-center justify-between gap-3 bg-gray-100 px-5 py-4"
-              padding="none"
-            >
-              <div className="flex min-w-0 flex-col gap-1">
-                <Text as="p" variant="eyebrow">
-                  {product.youAsked}
-                </Text>
-                <Text as="p" size="sm">
-                  &ldquo;{product.request}&rdquo;
-                </Text>
-              </div>
-              <Badge casing="normal" variant="success">
-                {product.badge}
-              </Badge>
-            </GridFrameCell>
-          </GridFrameRow>
-
-          <GridFrameRow
-            as="ul"
-            className="grid-flow-dense auto-rows-[13rem] grid-cols-2 lg:auto-rows-[15rem] lg:grid-cols-4"
+        <HomeBriefScene>
+          <GridFrame
+            className="mt-14"
+            data-reveal="up"
+            data-testid="home-product-workspace"
+            showCrosshairs
           >
-            <MediaPiece
-              asset={assetFor(assets, 'Short-form video')}
-              className="row-span-2"
-              destination={product.video.destination}
-              detail="0:24"
-              isPlayable
-              label={product.video.label}
-            />
-
-            <TextPiece
-              destination={product.posts.destination}
-              label={product.posts.label}
-            >
-              <Badge
-                casing="normal"
-                className="self-start"
-                isMono
-                variant="outline"
+            <GridFrameRow>
+              <GridFrameCell
+                className="flex flex-wrap items-center justify-between gap-3 bg-gray-100 px-5 py-4"
+                padding="none"
               >
-                @genfeed
-              </Badge>
-              <Text as="p" className="line-clamp-4 leading-6" size="sm">
-                {product.posts.text}
-              </Text>
-            </TextPiece>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <Text as="p" variant="eyebrow">
+                    {product.youAsked}
+                  </Text>
+                  {/* Typed in while the brief plays. */}
+                  <Text
+                    as="p"
+                    className="max-w-[48ch] overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-[600ms] ease-linear group-data-[phase=out]/brief:opacity-0 group-data-[phase=out]/brief:duration-300 group-data-[phase=blank]/brief:max-w-0 group-data-[phase=blank]/brief:opacity-0 group-data-[phase=blank]/brief:duration-0"
+                    size="sm"
+                  >
+                    &ldquo;{product.request}&rdquo;
+                  </Text>
+                </div>
+                <span className={BADGE_REVEAL_CLASS}>
+                  <Badge casing="normal" variant="success">
+                    {product.badge}
+                  </Badge>
+                </span>
+              </GridFrameCell>
+            </GridFrameRow>
 
-            <MediaPiece
-              asset={assetFor(assets, 'Images')}
-              destination={product.images.destination}
-              detail="4:5"
-              label={product.images.label}
-            />
-
-            <MediaPiece
-              asset={assetFor(assets, 'Presenter video')}
-              className="row-span-2"
-              destination={product.presenter.destination}
-              detail="0:38"
-              isPlayable
-              label={product.presenter.label}
-            />
-
-            <TextPiece
-              destination={product.articles.destination}
-              label={product.articles.label}
+            <GridFrameRow
+              as="ul"
+              className={cn(
+                'grid-flow-dense auto-rows-[15rem] grid-cols-2 lg:auto-rows-[17rem] lg:grid-cols-4',
+                TILE_REVEAL_CLASS,
+              )}
             >
-              <div className="flex items-baseline gap-2 border-b border-border pb-3">
-                <Text className="font-mono" color="muted" size="sm">
-                  #
-                </Text>
+              <MediaPiece
+                asset={assetFor(assets, 'Short-form video')}
+                className="row-span-2"
+                destination={product.video.destination}
+                detail="0:24"
+                isPlayable
+                label={product.video.label}
+              />
+
+              <TextPiece
+                destination={product.posts.destination}
+                label={product.posts.label}
+              >
+                <PostDraft
+                  handle={product.posts.handle}
+                  name={product.posts.name}
+                  platform="twitter"
+                  text={product.posts.text}
+                />
+                <PostDraft
+                  className="hidden lg:grid"
+                  handle={product.posts.handle}
+                  name={product.posts.name}
+                  platform="linkedin"
+                  text={product.posts.professionalText}
+                />
+              </TextPiece>
+
+              <MediaPiece
+                asset={assetFor(assets, 'Images')}
+                destination={product.images.destination}
+                detail="4:5"
+                label={product.images.label}
+              />
+
+              <MediaPiece
+                asset={assetFor(assets, 'Presenter video')}
+                className="row-span-2"
+                destination={product.presenter.destination}
+                detail="0:38"
+                isPlayable
+                label={product.presenter.label}
+              />
+
+              <TextPiece
+                destination={product.articles.destination}
+                label={product.articles.label}
+              >
                 <Text
                   as="p"
-                  className="line-clamp-3 leading-snug"
+                  className="line-clamp-3 leading-snug lg:line-clamp-2 lg:text-lg"
                   size="base"
                   weight="semibold"
                 >
                   {product.articles.headline}
                 </Text>
-              </div>
-            </TextPiece>
-
-            <TextPiece
-              destination={product.newsletters.destination}
-              label={product.newsletters.label}
-            >
-              <div className="flex flex-col gap-1 border-b border-border pb-3">
-                <Text as="p" variant="eyebrow">
-                  {product.newsletters.subjectLabel}
+                <Text
+                  as="p"
+                  className="line-clamp-2 leading-5"
+                  color="muted"
+                  size="sm"
+                >
+                  {product.articles.dek}
                 </Text>
-                <Text as="p" size="sm" weight="semibold">
-                  {product.newsletters.subject}
+                <Text as="p" variant="meta">
+                  {product.articles.readTime}
                 </Text>
-              </div>
-            </TextPiece>
+              </TextPiece>
 
-            <MediaPiece
-              asset={assetFor(assets, 'Ads')}
-              className="col-span-2"
-              destination={product.ads.destination}
-              detail="9:16 · 1:1 · 16:9"
-              label={product.ads.label}
-            />
+              <TextPiece
+                destination={product.newsletters.destination}
+                label={product.newsletters.label}
+              >
+                <div className="flex flex-col gap-0.5 border-b border-border pb-2">
+                  <Text as="p" variant="eyebrow">
+                    {product.newsletters.subjectLabel}
+                  </Text>
+                  <Text as="p" size="base" weight="semibold">
+                    {product.newsletters.subject}
+                  </Text>
+                  <Text as="p" color="muted" size="xs">
+                    {product.newsletters.preview}
+                  </Text>
+                </div>
+                <Text
+                  as="p"
+                  className="line-clamp-2 leading-5 max-sm:hidden"
+                  size="sm"
+                >
+                  {product.newsletters.body}
+                </Text>
+                <span
+                  className={buttonVariants({
+                    className: 'pointer-events-none self-start',
+                    size: ButtonSize.SM,
+                    variant: ButtonVariant.DEFAULT,
+                  })}
+                >
+                  {product.newsletters.cta}
+                </span>
+              </TextPiece>
 
-            <TextPiece
-              className="col-span-2"
-              destination={product.voice.destination}
-              label={product.voice.label}
-            >
-              <Badge className="self-start" isMono variant="outline">
-                0:52
-              </Badge>
-              <Waveform />
-            </TextPiece>
-          </GridFrameRow>
-        </GridFrame>
+              <AdsPiece copy={product.ads} />
+
+              <TextPiece
+                className="col-span-2"
+                destination={product.voice.destination}
+                label={product.voice.label}
+              >
+                <Badge className="self-start" isMono variant="outline">
+                  0:52
+                </Badge>
+                <Waveform />
+              </TextPiece>
+            </GridFrameRow>
+          </GridFrame>
+        </HomeBriefScene>
       </div>
     </section>
   );

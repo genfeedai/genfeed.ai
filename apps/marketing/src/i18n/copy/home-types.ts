@@ -24,9 +24,31 @@ export interface HomeOutputCopy {
   title: string;
 }
 
-export interface HomeScreenCopy {
-  alt: string;
-  caption: string;
+/** The scheduling scene: one post, from draft to live on every channel. */
+export interface HomePublishSceneCopy {
+  /** The button that starts the scene over once the post is live. */
+  again: string;
+  /** The window's caption at each stage. */
+  captions: { draft: string; published: string; scheduled: string };
+  channels: string;
+  later: string;
+  now: string;
+  schedule: string;
+  /** The time picked, written out. */
+  scheduledFor: string;
+  states: {
+    draft: string;
+    published: string;
+    ready: string;
+    scheduled: string;
+  };
+  when: string;
+}
+
+/** One ad the trend-to-ad scene makes: its line and the trend it came from. */
+export interface HomeTrendAdCopy {
+  cta: string;
+  headline: string;
 }
 
 export interface HomeAskCopy {
@@ -88,10 +110,15 @@ export interface HomeCopy {
   loop: {
     body: string;
     eyebrow: string;
+    scene: HomePublishSceneCopy;
     steps: readonly [HomeStepCopy, HomeStepCopy, HomeStepCopy, HomeStepCopy];
     title: string;
   };
   market: {
+    /** The Ads window of the trend-to-ad scene: what the brand's own ads are called. */
+    adsCaption: string;
+    /** The three ads the scene makes from the three trends it picks, in order. */
+    ads: readonly [HomeTrendAdCopy, HomeTrendAdCopy, HomeTrendAdCopy];
     body: string;
     /** Takes the free scan limit, written in this language. */
     everyAccountBody: (freeScans: string) => string;
@@ -100,8 +127,20 @@ export interface HomeCopy {
     /** Takes the Pro and the Scale scan limits. */
     planBody: (proScans: string, scaleScans: string) => string;
     planTitle: string;
+    /** The small chip on an ad made from a trend. */
+    remixedChip: string;
+    /** Over the trend an ad was made from. */
+    remixedFrom: string;
+    /** The ads page's button back to the wall for the next trend. */
+    remixAnother: string;
+    /** The button that turns the picked trend into an ad. */
+    sendRemix: string;
     seePlans: string;
     title: string;
+    /** The caption of the Trends window. */
+    trendsCaption: string;
+    /** The label over the wall of trending videos. */
+    trendsLabel: string;
   };
   meta: {
     description: string;
@@ -121,8 +160,9 @@ export interface HomeCopy {
     text: (planPrice: string, packPrice: string) => string;
   };
   pricing: {
-    /** The small line over each of the four columns of the strip. */
+    /** The small line over each of the five columns of the strip. */
     subtitles: {
+      creator: string;
       enterprise: string;
       payg: string;
       pro: string;
@@ -132,14 +172,31 @@ export interface HomeCopy {
     viewAll: string;
   };
   product: {
-    ads: HomeBoardPieceCopy;
-    articles: HomeBoardPieceCopy & { headline: string };
+    ads: HomeBoardPieceCopy & { cta: string; headline: string };
+    articles: HomeBoardPieceCopy & {
+      dek: string;
+      headline: string;
+      readTime: string;
+    };
     badge: string;
     body: string;
     eyebrow: string;
     images: HomeBoardPieceCopy;
-    newsletters: HomeBoardPieceCopy & { subject: string; subjectLabel: string };
-    posts: HomeBoardPieceCopy & { text: string };
+    newsletters: HomeBoardPieceCopy & {
+      body: string;
+      cta: string;
+      preview: string;
+      subject: string;
+      subjectLabel: string;
+    };
+    posts: HomeBoardPieceCopy & {
+      /** The brand the drafts are written for, and its handle. */
+      handle: string;
+      name: string;
+      /** The second draft, written for LinkedIn. */
+      professionalText: string;
+      text: string;
+    };
     presenter: HomeBoardPieceCopy;
     request: string;
     title: string;
@@ -152,11 +209,5 @@ export interface HomeCopy {
     body: (modelCount: number, providerCount: number) => string;
     cta: string;
     title: string;
-  };
-  screens: {
-    ads: HomeScreenCopy;
-    postDraft: HomeScreenCopy;
-    postScheduled: HomeScreenCopy;
-    trends: HomeScreenCopy;
   };
 }

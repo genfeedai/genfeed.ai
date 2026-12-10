@@ -68,7 +68,7 @@ describe('the home page in French', () => {
     render(<HomePriceLine locale="fr" />);
 
     const line = screen.getByTestId('home-price-line');
-    expect(line).toHaveTextContent('Des offres dès $39 par mois');
+    expect(line).toHaveTextContent('Des offres dès $19 par mois');
     expect(
       within(line).getByRole('link', { name: 'Voir les tarifs' }),
     ).toHaveAttribute('href', '/fr/pricing');
