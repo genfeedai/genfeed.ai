@@ -327,15 +327,6 @@ export class PostGroupsController {
             id,
           );
           break;
-        case 'calendar-move':
-          data = await this.postGroupsService.moveCalendarPlacement(
-            organization,
-            user.id,
-            id,
-            body,
-            metadata,
-          );
-          break;
         case 'republish':
           data = await this.postGroupsService.republishAt(
             organization,
@@ -346,13 +337,7 @@ export class PostGroupsController {
           );
           break;
         default:
-          data = await this.postGroupsService.update(
-            organization,
-            user.id,
-            id,
-            body,
-            metadata,
-          );
+          throw new BadRequestException('Unknown release action.');
       }
       return serializeSingle(req, ReleaseGroupSerializer, data);
     }

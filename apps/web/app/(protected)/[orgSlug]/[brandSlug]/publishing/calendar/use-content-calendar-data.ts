@@ -132,6 +132,8 @@ export function useContentCalendarData({
       }
     },
     queryKey: releasesQueryKey,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
     service: createReleaseGroupsService,
   });
 

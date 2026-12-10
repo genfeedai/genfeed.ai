@@ -135,7 +135,7 @@ export interface IReleaseGroup extends IBaseEntity {
   campaignId?: string | null;
   /** Derived from the complete set of active top-level channel targets. */
   status: ReleaseStatus;
-  /** Release-level desired publish time (ISO 8601); targets may override. */
+  /** Earliest actual channel schedule (ISO 8601), derived from the post targets. */
   scheduledAt?: string | null;
   /** ISO 8601 timestamp the release reached a terminal published state. */
   publishedAt?: string | null;

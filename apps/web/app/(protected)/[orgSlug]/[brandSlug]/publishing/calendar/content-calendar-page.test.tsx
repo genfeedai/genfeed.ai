@@ -48,10 +48,7 @@ import type {
   CalendarEventDrop,
   CalendarViewKey,
 } from '@/props/components/calendar.props';
-import {
-  CALENDAR_DEFAULT_EVENT_COLOR,
-  CALENDAR_SLOT_EVENT_COLOR,
-} from './calendar-item-color.helper';
+import { CALENDAR_SLOT_EVENT_COLOR } from './calendar-item-color.helper';
 import ContentCalendarPage from './content-calendar-page';
 import '@testing-library/jest-dom/vitest';
 
@@ -98,7 +95,6 @@ const findArticlesMock = vi.fn();
 const findReleasesMock = vi.fn();
 const updateReleaseMock = vi.fn();
 const updateTargetMock = vi.fn();
-const moveCalendarPlacementMock = vi.fn();
 const republishAtMock = vi.fn();
 const pushMock = vi.fn();
 const setDateRangeMock = vi.fn();
@@ -114,7 +110,6 @@ const repurposeMock = vi.fn();
 const postsService = { repurpose: repurposeMock };
 const releaseGroupsService = {
   findAllPages: findReleasesMock,
-  moveCalendarPlacement: moveCalendarPlacementMock,
   republishAt: republishAtMock,
   update: updateReleaseMock,
   updateTarget: updateTargetMock,
@@ -1110,55 +1105,15 @@ describe('ContentCalendarPage', () => {
     });
 
     expect(
-      screen.getByRole('heading', { name: 'Move the card or publish again?' }),
+      screen.getByRole('heading', { name: 'Publish at the new time?' }),
     ).toBeInTheDocument();
     expect(updateReleaseMock).not.toHaveBeenCalled();
-    expect(moveCalendarPlacementMock).not.toHaveBeenCalled();
     expect(republishAtMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(revert).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('moves a published card without creating a second publish', async () => {
-    findReleasesMock.mockResolvedValue([
-      release({
-        status: ReleaseStatus.PUBLISHED,
-        targets: [target({ executionState: TargetExecutionState.PUBLISHED })],
-      }),
-    ]);
-    moveCalendarPlacementMock.mockResolvedValue(
-      release({
-        scheduledAt: '2026-12-13T10:00:00.000Z',
-        status: ReleaseStatus.PUBLISHED,
-      }),
-    );
-
-    await renderLoaded();
-
-    const revert = vi.fn();
-    const { items, onEventDrop } = latestCalendarProps();
-    act(() => {
-      onEventDrop({
-        item: items[0],
-        revert,
-        start: new Date('2026-12-13T10:00:00.000Z'),
-      });
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Move card only' }));
-
-    await waitFor(() => {
-      expect(moveCalendarPlacementMock).toHaveBeenCalledWith(
-        'release-1',
-        '2026-12-13T10:00:00.000Z',
-      );
-    });
-    expect(republishAtMock).not.toHaveBeenCalled();
-    expect(updateReleaseMock).not.toHaveBeenCalled();
-    expect(revert).not.toHaveBeenCalled();
   });
 
   it('republishes a published card as a new scheduled occurrence', async () => {
@@ -1196,7 +1151,6 @@ describe('ContentCalendarPage', () => {
         '2026-12-13T10:00:00.000Z',
       );
     });
-    expect(moveCalendarPlacementMock).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(
         latestCalendarProps().items.some((item) => item.id === 'release-2'),
@@ -1222,7 +1176,7 @@ describe('ContentCalendarPage', () => {
     });
 
     expect(
-      screen.getByRole('heading', { name: 'Move the card or publish again?' }),
+      screen.getByRole('heading', { name: 'Publish at the new time?' }),
     ).toBeInTheDocument();
     expect(updateReleaseMock).not.toHaveBeenCalled();
   });

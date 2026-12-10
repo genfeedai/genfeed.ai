@@ -19,10 +19,7 @@ import {
   mutationErrorMessage,
 } from '@/features/posts/release/release-mutation-runner';
 import { useReleasePendingActions } from '@/features/posts/release/use-release-pending-actions';
-import {
-  CALENDAR_MOVE_ACTION,
-  CALENDAR_REPUBLISH_ACTION,
-} from '@/features/posts/shared/calendar-republish-dialog';
+import { CALENDAR_REPUBLISH_ACTION } from '@/features/posts/shared/calendar-republish-dialog';
 import {
   isReleaseDragConfirmRequired,
   releaseTargets,
@@ -185,27 +182,6 @@ export function useCalendarReleaseActions({
   const handleCancelPendingDrop = useCallback(() => {
     clearPendingDrop(true);
   }, [clearPendingDrop]);
-
-  const handleCardOnlyDrop = useCallback(() => {
-    if (!pendingDrop) {
-      return;
-    }
-
-    const { release, revert, scheduledDate } = pendingDrop;
-    if (inFlightReleaseIds.has(release.id)) {
-      return;
-    }
-
-    void (async () => {
-      await runMutation(
-        CALENDAR_MOVE_ACTION,
-        release.id,
-        (service) => service.moveCalendarPlacement(release.id, scheduledDate),
-        revert,
-      );
-      setPendingDrop(null);
-    })();
-  }, [inFlightReleaseIds, pendingDrop, runMutation]);
 
   const handleRepublishDrop = useCallback(() => {
     if (!pendingDrop) {
@@ -393,7 +369,6 @@ export function useCalendarReleaseActions({
     setDrawerError,
     handleEventDrop,
     handleCancelPendingDrop,
-    handleCardOnlyDrop,
     handleRepublishDrop,
     handleChangeCampaign,
     handleRescheduleRelease,

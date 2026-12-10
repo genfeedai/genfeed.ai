@@ -100,14 +100,16 @@ describe('release list SQL', () => {
     );
   });
 
-  it('matches the schedule window on the release or any of its targets, inclusive', () => {
+  it('matches the schedule window on the posts, never the group default', () => {
     const start = new Date('2026-07-20T00:00:00.000Z');
     const end = new Date('2026-07-27T00:00:00.000Z');
     const { sql, values } = page({ endDate: end, startDate: start });
 
-    expect(sql).toContain('p."scheduledDate" >= ?::timestamp');
-    expect(sql).toContain('g."scheduledAt" <= ?::timestamp');
-    expect(sql).toContain('OR r."isInWindow"');
+    expect(sql).toContain(
+      'LEAST(p."scheduledDate", p."publishedAt") >= ?::timestamp',
+    );
+    expect(sql).not.toContain('g."scheduledAt"');
+    expect(sql).toContain('r."isInWindow" AS "isInWindow"');
     expect(values).toEqual(expect.arrayContaining([start, end]));
   });
 

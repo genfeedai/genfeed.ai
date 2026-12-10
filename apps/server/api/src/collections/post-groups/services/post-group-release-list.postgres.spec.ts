@@ -314,7 +314,7 @@ describe.skipIf(!connectionString)(
       });
     });
 
-    it('matches the schedule window on the release or any target, inclusive of both bounds', async () => {
+    it('matches the post schedule window and excludes stale group-only times', async () => {
       const startDate = new Date('2026-07-20T00:00:00.000Z');
       const endDate = new Date('2026-07-27T00:00:00.000Z');
       await inRolledBackTransaction(async (tx) => {
@@ -343,9 +343,50 @@ describe.skipIf(!connectionString)(
 
         expect((await listIdList(tx, { endDate, startDate })).sort()).toEqual([
           'group-edge',
-          'group-in',
           'legacy-in',
         ]);
+      });
+    });
+
+    it('ignores cancelled channel times while an active post has no schedule', async () => {
+      await inRolledBackTransaction(async (tx) => {
+        const at = new Date('2026-07-20T18:00:00Z');
+        await insertGroup(tx, { id: 'unscheduled-active', scheduledAt: at });
+        await insertPost(tx, {
+          groupId: 'unscheduled-active',
+          id: 'active',
+          scheduledDate: null,
+        });
+        await insertPost(tx, {
+          groupId: 'unscheduled-active',
+          id: 'cancelled',
+          scheduledDate: at,
+          state: TargetExecutionState.CANCELLED,
+        });
+        expect(await listIdList(tx, { startDate: at, endDate: at })).toEqual(
+          [],
+        );
+      });
+    });
+
+    it('moves a post between calendar windows when its schedule is updated alone', async () => {
+      await inRolledBackTransaction(async (tx) => {
+        const oldTime = new Date('2026-07-20T18:00:00Z');
+        const newTime = new Date('2026-07-22T18:50:00Z');
+        await insertGroup(tx, { id: 'moved', scheduledAt: oldTime });
+        await insertPost(tx, {
+          groupId: 'moved',
+          id: 'moved-post',
+          scheduledDate: oldTime,
+        });
+        const oldWindow = { startDate: oldTime, endDate: oldTime };
+        const newWindow = { startDate: newTime, endDate: newTime };
+        expect(await listIdList(tx, oldWindow)).toEqual(['moved']);
+        await tx.$executeRaw(
+          Prisma.sql`UPDATE "posts" SET "scheduledDate" = ${newTime} WHERE id = 'moved-post'`,
+        );
+        expect(await listIdList(tx, oldWindow)).toEqual([]);
+        expect(await listIdList(tx, newWindow)).toEqual(['moved']);
       });
     });
 

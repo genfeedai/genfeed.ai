@@ -411,8 +411,11 @@ export function usePostDetailState({
 
   // A refresh keeps the post on screen while it reads.
   const fetchPost = useCallback(async () => {
-    await refetchPost();
-  }, [refetchPost]);
+    await Promise.all([
+      refetchPost(),
+      queryClient.invalidateQueries({ queryKey: ['content-calendar'] }),
+    ]);
+  }, [queryClient, refetchPost]);
 
   // Sync view mode based on publication status
   if (post && isPostPublished(post) && viewMode !== 'preview') {
@@ -462,6 +465,7 @@ export function usePostDetailState({
           credential: updatedPost.credential ?? prevPost?.credential,
         }));
 
+        await queryClient.invalidateQueries({ queryKey: ['content-calendar'] });
         return updatedPost;
       } catch (updateError) {
         logger.error(`${url} failed`, updateError);
@@ -482,6 +486,7 @@ export function usePostDetailState({
       setPost,
       updateDescriptionRefs,
       updateLabelRefs,
+      queryClient,
     ],
   );
 
