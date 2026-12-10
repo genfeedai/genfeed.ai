@@ -53,6 +53,7 @@ export interface DispatchVideoGenerationParams {
 }
 
 type VideoGenerationProvider =
+  | 'beatapi'
   | 'fliq'
   | 'fal'
   | 'heygen'

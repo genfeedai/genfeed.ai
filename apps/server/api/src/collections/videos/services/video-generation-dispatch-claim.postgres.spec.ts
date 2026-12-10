@@ -354,6 +354,48 @@ describe('durable video dispatch ownership', () => {
     ).toBe(false);
   });
 
+  it('releases a claim that crashed before binding any output once its placeholder timed out', async () => {
+    const owner = context('crashed-before-post', 'crashed');
+    await output('crashed-before-post');
+    expect(await claims.claim(owner)).toBe(true);
+    // Fresh claim: the first output may still be dispatching.
+    expect(await claims.findReplay('org-1', 'crashed')).toEqual({
+      ingredientIds: ['crashed-before-post'],
+    });
+    await pool.query(
+      `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'crashed'`,
+    );
+    // Old claim, placeholder still processing: the timeout cron has not run.
+    expect(await claims.findReplay('org-1', 'crashed')).toEqual({
+      ingredientIds: ['crashed-before-post'],
+    });
+    // The cron marks the placeholder FAILED without any provider proof.
+    await pool.query(
+      `UPDATE "${schema}"."ingredients" SET "status" = 'FAILED' WHERE "id" = 'crashed-before-post'`,
+    );
+    expect(await claims.findReplay('org-1', 'crashed')).toBeNull();
+    expect(await claims.claim(context('crashed-retry', 'crashed'))).toBe(true);
+  });
+
+  it('keeps a timed-out claim once an output was bound for a provider POST', async () => {
+    const owner = context('bound-timeout', 'bound-timeout');
+    await output('bound-timeout');
+    expect(await claims.claim(owner)).toBe(true);
+    await claims.bindOutputs(owner, ['bound-timeout']);
+    await pool.query(
+      `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'bound-timeout'`,
+    );
+    await pool.query(
+      `UPDATE "${schema}"."ingredients" SET "status" = 'FAILED' WHERE "id" = 'bound-timeout'`,
+    );
+    expect(await claims.findReplay('org-1', 'bound-timeout')).toEqual({
+      ingredientIds: ['bound-timeout'],
+    });
+    expect(
+      await claims.claim(context('bound-duplicate', 'bound-timeout')),
+    ).toBe(false);
+  });
+
   it('does not reopen a batch when just one output has a confirmed failure', async () => {
     const owner = context('partial-root', 'partial');
     await output('partial-root', IngredientStatus.FAILED, true);

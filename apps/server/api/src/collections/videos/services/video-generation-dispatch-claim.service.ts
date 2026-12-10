@@ -14,7 +14,11 @@ import {
   MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
   MEDIA_GENERATION_WORKLOAD_TYPE,
 } from '@genfeedai/contracts/constants';
-import type { Ingredient, Prisma } from '@genfeedai/prisma';
+import type {
+  Ingredient,
+  Prisma,
+  VideoGenerationDispatch,
+} from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 
@@ -26,6 +30,13 @@ type DispatchContext = {
   user: Pick<VideoGenerationContext['user'], 'organizationId'>;
   ingredientData: Pick<VideoGenerationContext['ingredientData'], 'id'>;
 };
+
+/**
+ * The ingredient timeout cron fails a placeholder after 30 minutes without a
+ * provider job. A claim that never bound an output by then crashed before the
+ * first provider POST.
+ */
+const UNBOUND_CLAIM_RELEASE_AFTER_MS = 30 * 60 * 1000;
 
 export class VideoGenerationAlreadyClaimedError extends ConflictException {
   constructor() {
@@ -58,6 +69,15 @@ export class VideoGenerationDispatchClaimService {
       claim ? { id: { in: ids } } : { sourceActionId },
     );
     if (!claim && outputs.length === 0) return null;
+    if (
+      claim &&
+      this.isNeverDispatched(claim) &&
+      outputs.length > 0 &&
+      outputs.every((output) => output.status === IngredientStatus.FAILED)
+    ) {
+      await this.release(claim);
+      return null;
+    }
     const allOutputsPresent = claim
       ? outputs.length === ids.length && ids.length >= claim.expectedOutputs
       : outputs.length > 0;
@@ -71,20 +91,43 @@ export class VideoGenerationDispatchClaimService {
         ),
       );
       if (failures.every(Boolean)) {
-        if (claim)
-          await this.prisma.videoGenerationDispatch.updateMany({
-            where: {
-              organizationId: claim.organizationId,
-              sourceActionId,
-              ingredientId: claim.ingredientId,
-              state: 'active',
-            },
-            data: { state: 'failed' },
-          });
+        if (claim) await this.release(claim);
         return null;
       }
     }
     return { ingredientIds: claim ? ids : outputs.map((output) => output.id) };
+  }
+
+  /**
+   * `bindOutputs` is the first step of every dispatch and always appends at
+   * least one id after the claim's own, so a claim still holding only its
+   * own id never reached a provider POST. Fresh claims stay protected: a batch
+   * may still be creating its first outputs.
+   */
+  private isNeverDispatched(
+    claim: Pick<VideoGenerationDispatch, 'ingredientIds' | 'createdAt'>,
+  ): boolean {
+    return (
+      claim.ingredientIds.length <= 1 &&
+      Date.now() - claim.createdAt.getTime() >= UNBOUND_CLAIM_RELEASE_AFTER_MS
+    );
+  }
+
+  private async release(
+    claim: Pick<
+      VideoGenerationDispatch,
+      'organizationId' | 'sourceActionId' | 'ingredientId'
+    >,
+  ): Promise<void> {
+    await this.prisma.videoGenerationDispatch.updateMany({
+      where: {
+        organizationId: claim.organizationId,
+        sourceActionId: claim.sourceActionId,
+        ingredientId: claim.ingredientId,
+        state: 'active',
+      },
+      data: { state: 'failed' },
+    });
   }
 
   private async readOutputs(

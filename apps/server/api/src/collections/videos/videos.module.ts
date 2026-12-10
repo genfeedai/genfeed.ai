@@ -34,6 +34,7 @@ import { CrunVideoGenerationService } from '@api/collections/videos/services/cru
 import { CrunVideoInputService } from '@api/collections/videos/services/crun-video-input.service';
 import { CrunVideoPreviewQuoteService } from '@api/collections/videos/services/crun-video-preview-quote.service';
 import { LiveSessionCreditsService } from '@api/collections/videos/services/live-session-credits.service';
+import { BeatApiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/beatapi-video-generation-provider.adapter';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
@@ -64,6 +65,7 @@ import { ByokModule } from '@api/services/byok/byok.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { FileQueueModule } from '@api/services/files-microservice/queue/file-queue.module';
 import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt-enhancement.module';
+import { BeatApiModule } from '@api/services/integrations/beatapi/beatapi.module';
 import { CrunCoreModule } from '@api/services/integrations/crun/crun-core.module';
 import { ElevenLabsModule } from '@api/services/integrations/elevenlabs/elevenlabs.module';
 import { FalModule } from '@api/services/integrations/fal/fal.module';
@@ -111,6 +113,7 @@ import { Module } from '@nestjs/common';
   ],
   imports: [
     PollUntilModule,
+    BeatApiModule,
     FliqModule,
     VoyagerModule,
     BrandAccessModule,
@@ -159,6 +162,7 @@ import { Module } from '@nestjs/common';
     WhisperModule,
   ],
   providers: [
+    BeatApiVideoGenerationProviderAdapter,
     FliqVideoGenerationProviderAdapter,
     VoyagerVideoGenerationProviderAdapter,
     VideoExtensionExecutionService,

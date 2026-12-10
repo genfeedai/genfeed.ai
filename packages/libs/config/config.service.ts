@@ -7,6 +7,7 @@ import {
   BaseConfigService,
   // Base
   baseSchema,
+  beatapiSchema,
   betterAuthSchema,
   conditionalRequired,
   elevenlabsSchema,
@@ -181,6 +182,7 @@ const apiSchema = Joi.object({
   ...replicateSchema,
   ...falSchema,
   ...higgsfieldSchema,
+  ...beatapiSchema,
   ...fliqSchema,
   ...apifySchema,
   ...murekaSchema,

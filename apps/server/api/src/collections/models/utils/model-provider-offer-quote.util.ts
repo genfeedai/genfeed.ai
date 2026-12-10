@@ -63,6 +63,7 @@ export async function findModelProviderOfferQuote(
     const source = offer.executionModel;
     if (
       ![
+        ...(model.category === 'video' ? ['beatapi'] : []),
         'replicate',
         'fal',
         ...(model.category === 'video' || model.category === 'image'
@@ -98,6 +99,7 @@ export async function findModelProviderOfferQuote(
         ? input.providerInput
         : mapProviderOfferInput(source.providerInputSchema, input, {
             endpoint: source.endpoint,
+            provider: source.provider,
           });
     if (prepared === null) continue;
     const request = {

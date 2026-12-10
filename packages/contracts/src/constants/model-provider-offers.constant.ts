@@ -1,5 +1,35 @@
 /** Reviewed equivalence, never inferred from display labels. */
 export const MODEL_PROVIDER_ASSOCIATIONS = [
+  {
+    modelKey: 'bytedance/seedance-2.0',
+    executionModelKey: 'beatapi/seedance-2',
+    provider: 'beatapi',
+    endpoint: 'seedance-2',
+  },
+  {
+    modelKey: 'bytedance/seedance-2.0-fast',
+    executionModelKey: 'beatapi/seedance-2-fast',
+    provider: 'beatapi',
+    endpoint: 'seedance-2-fast',
+  },
+  {
+    modelKey: 'bytedance/seedance-2.0-mini',
+    executionModelKey: 'beatapi/seedance-2-mini',
+    provider: 'beatapi',
+    endpoint: 'seedance-2-mini',
+  },
+  {
+    modelKey: 'bytedance/seedance-2.5',
+    executionModelKey: 'beatapi/seedance-2.5',
+    provider: 'beatapi',
+    endpoint: 'seedance-2.5',
+  },
+  {
+    modelKey: 'minimax/h3',
+    executionModelKey: 'beatapi/minimax-h3',
+    provider: 'beatapi',
+    endpoint: 'minimax-h3',
+  },
   // Seedance 2.0, 2.0 Fast and 2.0 Mini on Fliq, reviewed against
   // letsfliq.com/docs and letsfliq.com/models (2026-12-07). Fliq's list prices
   // are 12 to 20% under Replicate's, so the cheapest-offer rule routes every

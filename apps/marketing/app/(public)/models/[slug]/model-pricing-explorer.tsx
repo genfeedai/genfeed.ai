@@ -66,6 +66,7 @@ function formatUsd(value: number | null | undefined): string {
 
 function providerLabel(provider: string): string {
   if (provider === 'fal') return 'fal.ai';
+  if (provider === 'beatapi') return 'BeatAPI';
   if (provider === 'fliq') return 'Fliq';
   if (provider === 'replicate') return 'Replicate';
   return provider
@@ -166,22 +167,28 @@ export default function ModelPricingExplorer({
   }, [model.providers, selectedVariant]);
 
   const activeRows = providerRows.filter((row) => row.offer.isActive);
-  const lowestEffective = activeRows.reduce<number | null>((min, row) => {
+  // Prices in different billing units (per output, per second) never compare.
+  const comparisonUnit = (
+    activeRows.find((row) => row.offer.isPrimary) ?? activeRows[0]
+  )?.unit;
+  const comparableRows = activeRows.filter(
+    (row) => row.unit === comparisonUnit,
+  );
+  const lowestEffective = comparableRows.reduce<number | null>((min, row) => {
     if (row.effectiveUsd === null) return min;
     return min === null ? row.effectiveUsd : Math.min(min, row.effectiveUsd);
   }, null);
-  const highestEffective = activeRows.reduce<number | null>((max, row) => {
+  const highestEffective = comparableRows.reduce<number | null>((max, row) => {
     if (row.effectiveUsd === null) return max;
     return max === null ? row.effectiveUsd : Math.max(max, row.effectiveUsd);
   }, null);
-  const cheapestRow = activeRows.reduce<(typeof activeRows)[number] | null>(
-    (best, row) => {
-      if (row.effectiveUsd === null) return best;
-      if (!best || best.effectiveUsd === null) return row;
-      return row.effectiveUsd < best.effectiveUsd ? row : best;
-    },
-    null,
-  );
+  const cheapestRow = comparableRows.reduce<
+    (typeof comparableRows)[number] | null
+  >((best, row) => {
+    if (row.effectiveUsd === null) return best;
+    if (!best || best.effectiveUsd === null) return row;
+    return row.effectiveUsd < best.effectiveUsd ? row : best;
+  }, null);
   const spreadSavingsPct =
     lowestEffective !== null &&
     highestEffective !== null &&

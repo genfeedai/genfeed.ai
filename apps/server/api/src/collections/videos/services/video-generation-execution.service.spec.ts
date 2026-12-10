@@ -3,6 +3,10 @@ import { videoDispatchClaimsFixture } from '@api/collections/videos/services/vid
 import { VideoGenerationAlreadyClaimedError } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import {
+  BeatApiConfirmedFailureError,
+  BeatApiSubmissionUncertainError,
+} from '@api/services/integrations/beatapi/beatapi.service';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
 import {
@@ -1301,6 +1305,84 @@ describe('VideoGenerationExecutionService', () => {
         expect(
           state.generationBilling.releaseOutput,
         ).toHaveBeenCalledExactlyOnceWith('ingredient-1', 'org-1');
+      },
+    );
+
+    it.each([
+      [
+        new BeatApiConfirmedFailureError('BeatAPI video generation failed'),
+        true,
+      ],
+      [new BeatApiSubmissionUncertainError(), false],
+    ] as const)(
+      'settles a started BeatAPI output according to its outcome (%s)',
+      async (error, confirmed) => {
+        const state = createHarness();
+        const target = {
+          offerId: 'beatapi-offer',
+          provider: 'beatapi',
+          executionModelKey: 'beatapi/seedance-2',
+          endpoint: 'seedance-2',
+          rateVersion: 'reviewed-v1',
+        };
+        state.metadataService.prisma.modelProviderOffer.findFirst.mockResolvedValue(
+          {
+            model: { pinnedProvider: null },
+            executionModel: {
+              provider: target.provider,
+              endpoint: target.endpoint,
+              reviewedProviderContractVersion: target.rateVersion,
+            },
+          },
+        );
+        const routedDispatch = {
+          ...target,
+          fallback: confirmed
+            ? undefined
+            : { ...target, offerId: 'fallback', provider: 'fal' },
+        };
+        state.providerDispatchService.dispatch.mockImplementation(
+          async (params) => {
+            params.onProviderSubmissionStarted();
+            throw error;
+          },
+        );
+        await expect(
+          state.service.execute(
+            buildContext({
+              model: target.executionModelKey,
+              pendingIngredientIds: ['ingredient-1'],
+              request: {
+                creditsConfig: { modelQuote: { routedDispatch } },
+              } as never,
+            }),
+          ),
+        ).rejects.toBe(error);
+        expect(state.providerDispatchService.dispatch).toHaveBeenCalledTimes(1);
+        if (confirmed) {
+          expect(state.videosService.patchAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+              id: 'ingredient-1',
+              status: 'PROCESSING',
+            }),
+            expect.objectContaining({
+              status: 'FAILED',
+              isGenerationFailureConfirmed: true,
+            }),
+          );
+          expect(
+            state.generationBilling.releaseOutput,
+          ).toHaveBeenCalledExactlyOnceWith('ingredient-1', 'org-1');
+          expect(
+            state.failedGenerationService.notifyFailedGeneration,
+          ).toHaveBeenCalledOnce();
+        } else {
+          expect(state.videosService.patchAll).not.toHaveBeenCalled();
+          expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
+          expect(
+            state.failedGenerationService.notifyFailedGeneration,
+          ).not.toHaveBeenCalled();
+        }
       },
     );
 
