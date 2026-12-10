@@ -94,16 +94,20 @@ export function trialExemptingGrantWhere(): Prisma.CreditTransactionWhereInput {
 }
 
 /**
- * A subscription Stripe created (any status, so a lapsed payer still counts as
- * having paid) or one that is active or trialing right now. A checkout that
- * was started and abandoned leaves an `INCOMPLETE` row with no Stripe id,
- * which is not a payment.
+ * A subscription Stripe created and whose first payment went through (any
+ * other status, so a lapsed payer still counts as having paid) or one that is
+ * active or trialing right now. A subscription that is still `INCOMPLETE` is
+ * waiting for its first payment, with or without a Stripe id, and is not a
+ * payment yet.
  */
 export function paidSubscriptionWhere(): Prisma.SubscriptionWhereInput {
   return {
     isDeleted: false,
     OR: [
-      { stripeSubscriptionId: { not: null } },
+      {
+        status: { not: SubscriptionStatus.INCOMPLETE },
+        stripeSubscriptionId: { not: null },
+      },
       {
         status: {
           in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING],
@@ -161,7 +165,7 @@ function trialSubjectSelect(organizationId: string) {
     user: {
       select: {
         userSubscription: {
-          select: { isDeleted: true, stripeSubscriptionId: true },
+          select: { isDeleted: true, status: true, stripeSubscriptionId: true },
         },
       },
     },
@@ -177,37 +181,39 @@ type TrialSubject = Prisma.OrganizationGetPayload<{
   select: ReturnType<typeof trialSubjectSelect>;
 }>;
 
+/** The user's own Stripe subscription, once its first payment has gone through. */
+function hasPaidUserSubscription(
+  userSubscription: TrialSubject['user']['userSubscription'],
+): boolean {
+  return Boolean(
+    userSubscription &&
+      !userSubscription.isDeleted &&
+      userSubscription.stripeSubscriptionId &&
+      userSubscription.status !== SubscriptionStatus.INCOMPLETE,
+  );
+}
+
 /**
  * A Stripe subscription on the organization, its user or its billing account.
  * Unlike a shared wallet, a warm-up workspace or an operator comp, which an
  * operator can undo, this exemption holds, so callers may cache it.
  */
 function hasSubscriptionExemption(organization: TrialSubject): boolean {
-  const userSubscription = organization.user.userSubscription;
   return (
     organization.subscriptions.length > 0 ||
-    Boolean(
-      userSubscription &&
-        !userSubscription.isDeleted &&
-        userSubscription.stripeSubscriptionId,
-    ) ||
+    hasPaidUserSubscription(organization.user.userSubscription) ||
     (organization.billingAccount?.subscriptions.length ?? 0) > 0
   );
 }
 
 function isExemptFromTrial(organization: TrialSubject): boolean {
   const account = organization.billingAccount;
-  const userSubscription = organization.user.userSubscription;
   return (
     organization.isProactiveOnboarding ||
     organization.warmupAccounts.length > 0 ||
     organization.subscriptions.length > 0 ||
     organization.creditTransactions.length > 0 ||
-    Boolean(
-      userSubscription &&
-        !userSubscription.isDeleted &&
-        userSubscription.stripeSubscriptionId,
-    ) ||
+    hasPaidUserSubscription(organization.user.userSubscription) ||
     Boolean(
       account &&
         (account.organizations.length > 0 ||
