@@ -117,7 +117,11 @@ describe('EventOrdersReportService', () => {
 
     expect(userFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { email: { in: ['a@example.test'] }, emailVerified: true },
+        where: {
+          email: { in: ['a@example.test'] },
+          emailVerified: true,
+          isDeleted: false,
+        },
       }),
     );
   });

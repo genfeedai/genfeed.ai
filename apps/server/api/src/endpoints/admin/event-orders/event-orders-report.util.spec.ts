@@ -18,6 +18,12 @@ describe('readEventAttribution', () => {
     ).toEqual({ fbclid: 'abc', utmCampaign: 'xmas-1' });
   });
 
+  it('keeps a landing URL the checkout stored in full', () => {
+    const landingUrl = `https://genfeed.ai/christmas?${'a'.repeat(600)}`;
+
+    expect(readEventAttribution({ landingUrl }).landingUrl).toBe(landingUrl);
+  });
+
   it('returns an empty object for anything that is not an object', () => {
     expect(readEventAttribution(null)).toEqual({});
     expect(readEventAttribution('x')).toEqual({});

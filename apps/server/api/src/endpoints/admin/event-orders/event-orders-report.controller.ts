@@ -1,6 +1,6 @@
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { EventOrdersQueryDto } from '@api/endpoints/admin/event-orders/dto/event-orders-query.dto';
 import { EventOrdersReportService } from '@api/endpoints/admin/event-orders/event-orders-report.service';
+import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { resolvePageWindow } from '@api/helpers/dto/pagination-query.dto';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -16,11 +16,15 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+/** The report is one resource; JSON:API needs it to carry an id. */
+const EVENT_ORDERS_REPORT_ID = 'event-orders-report';
+
 @ApiTags('Admin / Event orders')
 @Controller('admin/event-orders')
-// Super-admin only, no IP allowlist: the back-office service reads this from its
-// own API, whose address is not the operator's.
-@UseGuards(SuperAdminGuard)
+// The reviewed admin gate: platform super-admin from an address on
+// `ADMIN_ALLOWED_IPS`, like the organization credits route the back-office
+// service already calls.
+@UseGuards(AdminAccessGuard)
 export class EventOrdersReportController {
   constructor(private readonly reportService: EventOrdersReportService) {}
 
@@ -43,6 +47,9 @@ export class EventOrdersReportController {
       resolvePageWindow(query),
       { since, slug: query.slug },
     );
-    return serializeSingle(request, EventOrdersReportSerializer, report);
+    return serializeSingle(request, EventOrdersReportSerializer, {
+      ...report,
+      id: EVENT_ORDERS_REPORT_ID,
+    });
   }
 }

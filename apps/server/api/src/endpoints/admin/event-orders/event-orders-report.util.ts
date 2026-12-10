@@ -3,6 +3,9 @@ import type {
   IEventOrderAttribution,
 } from '@genfeedai/contracts/interfaces';
 
+/** The checkout accepts a landing URL of up to 1000 characters; keep what it stored. */
+const MAX_TAG_LENGTH = 1000;
+
 const ATTRIBUTION_KEYS = [
   'fbclid',
   'gclid',
@@ -29,7 +32,7 @@ export function readEventAttribution(value: unknown): IEventOrderAttribution {
   for (const key of ATTRIBUTION_KEYS) {
     const tag = source[key];
     if (typeof tag === 'string' && tag.length > 0) {
-      attribution[key] = tag.slice(0, 500);
+      attribution[key] = tag.slice(0, MAX_TAG_LENGTH);
     }
   }
 
