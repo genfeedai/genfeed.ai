@@ -1334,7 +1334,11 @@ describe('FirstDraftsOnboarding', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Tell us about your brand' }),
     );
-    expect(mocks.replace).toHaveBeenCalledWith('/onboarding/positioning');
+    expect(mocks.handleStepComplete).toHaveBeenCalledWith(
+      'brand',
+      undefined,
+      expect.any(Function),
+    );
     expect(mocks.renderInterview).not.toHaveBeenCalled();
   });
 

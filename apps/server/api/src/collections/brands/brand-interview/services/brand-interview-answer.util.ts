@@ -1,4 +1,5 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { createConcurrencyLimit } from '@api/shared/utils/create-concurrency-limit.util';
 import type {
   BrandInterviewAnswerValue,
   IBrandInterviewQuestion,
@@ -9,6 +10,9 @@ import {
   CATALOG_BY_FIELD_KEY,
   resolveInterviewFieldKeys,
 } from '../constants/brand-interview-question-catalog.constant';
+
+// A holder keeps one connection while canonical brand writes use another.
+const interviewAnswerLockHolders = createConcurrencyLimit(2);
 
 const ANSWER_SEPARATOR_PATTERN = /[\n,]+/;
 
@@ -73,23 +77,25 @@ export function withInterviewAnswerLock<T>(
   interviewId: string,
   save: () => Promise<T>,
 ): Promise<T> {
-  return prisma.$transaction(
-    async (transaction) => {
-      const key = JSON.stringify([
-        'brand-interview-answer',
-        organizationId,
-        interviewId,
-      ]);
-      const [lock] = await transaction.$queryRaw<
-        { isLocked: boolean }[]
-      >`SELECT pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) AS "isLocked"`;
-      if (!lock?.isLocked)
-        throw new ConflictException(
-          'Another interview answer is being saved. Please try again.',
-        );
-      return save();
-    },
-    { timeout: 15000 },
+  return interviewAnswerLockHolders(() =>
+    prisma.$transaction(
+      async (transaction) => {
+        const key = JSON.stringify([
+          'brand-interview-answer',
+          organizationId,
+          interviewId,
+        ]);
+        const [lock] = await transaction.$queryRaw<
+          { isLocked: boolean }[]
+        >`SELECT pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) AS "isLocked"`;
+        if (!lock?.isLocked)
+          throw new ConflictException(
+            'Another interview answer is being saved. Please try again.',
+          );
+        return save();
+      },
+      { timeout: 15000 },
+    ),
   );
 }
 

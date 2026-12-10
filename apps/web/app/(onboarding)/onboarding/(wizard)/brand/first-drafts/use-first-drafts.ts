@@ -915,7 +915,14 @@ export function useFirstDrafts(): FirstDraftsState {
     onVerdict,
     onSkipLink: () => {
       if (isExpertAccountType(getBrandOrganizationAccountType(selectedBrand))) {
-        replace(APP_ROUTES.ONBOARDING.POSITIONING);
+        void handleStepComplete(
+          'brand',
+          undefined,
+          () => liveScope.current === scopeKey,
+        ).catch((caught) => {
+          logger.error('Failed to continue Expert onboarding', caught);
+          if (liveScope.current === scopeKey) setError('continue');
+        });
         return;
       }
       controllerRef.current?.abort();
