@@ -1,13 +1,18 @@
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import type { McpCardAction } from '@mcp/shared/interfaces/mcp-app.interface';
 import type {
   FactValueProps,
   FollowUpState,
   MetricListProps,
+  OrganizationSwitcherProps,
   StatusBadgeProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Badge } from '@ui/primitives/badge';
 import { getBadgeStatus } from '@ui/primitives/badge.status';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
+import { Button } from '@ui/primitives/button';
+import { SelectField } from '@ui/primitives/select';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
@@ -38,6 +43,79 @@ export function FollowUpFeedback({ state }: { state?: FollowUpState }) {
             ? 'Request was not accepted. Retry the selected action or choose another.'
             : 'No confirmation received. Check the conversation before starting another request.'}
     </Text>
+  );
+}
+
+/** Costs credits, so it reads as a quiet link below the main choices. */
+const QUIET_FOLLOW_UP_LABELS: ReadonlySet<string> = new Set([
+  'Make variations',
+]);
+
+/**
+ * The buttons that continue the work from a finished result: the first is the
+ * one pick, the rest share equal-width rows, and the paid one is a quiet link.
+ */
+export function FollowUpButtons({
+  actions,
+  isDisabled,
+  state,
+  onAction,
+  title,
+}: {
+  actions?: McpCardAction[];
+  isDisabled: boolean;
+  state?: FollowUpState;
+  onAction(action: McpCardAction): void;
+  title: string;
+}) {
+  const followUps = (actions ?? []).filter(
+    (action): action is Extract<McpCardAction, { kind: 'follow_up' }> =>
+      action.kind === 'follow_up',
+  );
+  if (!followUps.length) return null;
+  const [primary, ...rest] = followUps;
+  const quiet = rest.filter((action) =>
+    QUIET_FOLLOW_UP_LABELS.has(action.label),
+  );
+  const choices = rest.filter(
+    (action) => !QUIET_FOLLOW_UP_LABELS.has(action.label),
+  );
+  const renderButton = (
+    action: Extract<McpCardAction, { kind: 'follow_up' }>,
+    variant: ButtonVariant,
+    className?: string,
+  ) => (
+    <Button
+      key={action.label}
+      variant={variant}
+      size={ButtonSize.SM}
+      className={className}
+      withWrapper={false}
+      isDisabled={isDisabled || Boolean(state && state.status !== 'failed')}
+      aria-pressed={state?.prompt === action.prompt}
+      ariaLabel={`${action.label} ${title}`}
+      onClick={() => onAction(action)}
+    >
+      {followUpLabel(action.label, state)}
+    </Button>
+  );
+  return (
+    <div className="flex flex-col gap-2" data-testid="follow-ups">
+      {primary && renderButton(primary, ButtonVariant.DEFAULT, 'w-full')}
+      {choices.length > 0 && (
+        <div className="grid grid-cols-2 gap-2">
+          {choices.map((action) =>
+            renderButton(action, ButtonVariant.SECONDARY, 'w-full'),
+          )}
+        </div>
+      )}
+      {quiet.length > 0 && (
+        <div className="flex justify-center">
+          {quiet.map((action) => renderButton(action, ButtonVariant.LINK))}
+        </div>
+      )}
+      <FollowUpFeedback state={state} />
+    </div>
   );
 }
 
@@ -207,6 +285,57 @@ export function MetricList({ metrics }: MetricListProps) {
           })}
         </dl>
       ) : null}
+    </div>
+  );
+}
+
+export function OrganizationSwitcher({
+  error,
+  isSwitching,
+  onSwitch,
+  switcher,
+}: OrganizationSwitcherProps) {
+  const active = switcher.choices.find(
+    (choice) => choice.id === switcher.activeId,
+  );
+  return (
+    <div className="mb-3 space-y-1.5">
+      {switcher.canSwitch ? (
+        <SelectField
+          isDisabled={isSwitching}
+          isTextCaseKept
+          label="Organization"
+          name="mcp-organization"
+          value={switcher.activeId || undefined}
+          onChange={(event) => onSwitch(event.target.value)}
+        >
+          {switcher.choices.map((choice) => (
+            <option key={choice.id} value={choice.id}>
+              {choice.label}
+            </option>
+          ))}
+        </SelectField>
+      ) : (
+        <>
+          <Text size="xs" color="muted">
+            Organization
+          </Text>
+          <Text as="p" size="sm">
+            {active?.label || 'Not available'}
+          </Text>
+        </>
+      )}
+      {switcher.choices.length > 1 && !switcher.canSwitch && (
+        <Text size="xs" color="muted">
+          This connection is limited to one organization. Reconnect and choose
+          &ldquo;All organizations&rdquo; to move between them.
+        </Text>
+      )}
+      {error && (
+        <Text as="p" role="alert" size="xs" color="destructive">
+          {error}
+        </Text>
+      )}
     </div>
   );
 }

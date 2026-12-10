@@ -202,6 +202,7 @@ export class AgentOrchestratorController {
       model: body.model,
       pageContext,
       agentMode: body.agentMode,
+      agentType: body.agentType,
       requestedSkillSlugs: body.requestedSkillSlugs,
       source: body.source,
       threadId: routeThreadId ?? body.threadId,

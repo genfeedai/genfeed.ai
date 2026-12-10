@@ -614,7 +614,9 @@ export function buildActionCardView(
   return {
     cards,
     isCountHidden: true,
-    layout: 'cards',
+    layout: actions.some((action) => action.type === 'versions_card')
+      ? 'versions'
+      : 'cards',
     title: hasProject ? 'Project' : (VIEW_TITLES[name] ?? words(name)),
     total: cards.length,
   };

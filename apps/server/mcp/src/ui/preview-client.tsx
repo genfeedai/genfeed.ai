@@ -21,10 +21,10 @@ import type {
   FollowUpState,
   ImagePreview,
   MediaPreviewProps,
-  OrganizationSwitcherProps,
   PendingResponse,
   PreviewBridge,
   PreviewProps,
+  VersionReviewItemProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import {
   CARD_APPROVAL_PROOF_ARGUMENT,
@@ -37,8 +37,8 @@ import {
   parseDay,
 } from '@mcp/ui/card-calendar';
 import {
-  FollowUpFeedback,
-  followUpLabel,
+  FollowUpButtons,
+  OrganizationSwitcher,
   presentStatus,
   StatusText,
 } from '@mcp/ui/card-parts';
@@ -55,6 +55,7 @@ import {
   text,
   trustedAvatarUrl,
 } from '@mcp/ui/card-urls';
+import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
@@ -74,7 +75,6 @@ import {
 } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Progress } from '@ui/primitives/progress';
-import { SelectField } from '@ui/primitives/select';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Spinner from '@ui/primitives/spinner';
 import { Heading } from '@ui/typography/heading';
@@ -82,7 +82,7 @@ import { Text } from '@ui/typography/text';
 import { BookOpen, ExternalLink, Maximize2, Music } from 'lucide-react';
 import Image from 'next/image';
 import { NextIntlClientProvider } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { z } from 'zod';
@@ -364,9 +364,13 @@ function readView(result: unknown): McpCardView | undefined {
       typeof view.total === 'number' && Number.isFinite(view.total)
         ? Math.max(0, view.total)
         : view.cards.length,
-    layout: ['posts', 'media', 'calendar', 'organizations'].includes(
-      text(view.layout),
-    )
+    layout: [
+      'posts',
+      'media',
+      'calendar',
+      'organizations',
+      'versions',
+    ].includes(text(view.layout))
       ? (view.layout as McpCardView['layout'])
       : 'cards',
     calendar: {
@@ -465,7 +469,11 @@ function BrandList({
     </Card>
   );
 }
-function usePendingCard(item: McpCard, bridge: PreviewBridge) {
+function usePendingCard(
+  item: McpCard,
+  bridge: PreviewBridge,
+  onUpdate?: (current: McpCard) => void,
+) {
   const [current, setCurrent] = useState(item);
   // use-effect-audit: ignore polls the job status through the host bridge, aborting and clearing the timer on cleanup
   useEffect(() => {
@@ -496,7 +504,10 @@ function usePendingCard(item: McpCard, bridge: PreviewBridge) {
                     .join('\n')
                 : fresh.description,
             };
-            flushSync(() => setCurrent(updated));
+            flushSync(() => {
+              setCurrent(updated);
+              onUpdate?.(updated);
+            });
             bridge.resize();
             poll(updated);
           })
@@ -508,7 +519,7 @@ function usePendingCard(item: McpCard, bridge: PreviewBridge) {
       abortController.abort();
       clearTimeout(timer);
     };
-  }, [item, bridge]);
+  }, [item, bridge, onUpdate]);
   return { current, isUntrackable: !current.id };
 }
 function MediaPreview({
@@ -983,93 +994,43 @@ function CardPreview({
     </article>
   );
 }
-/** The buttons that continue the work from a finished result. */
-function FollowUpButtons({
-  actions,
-  isDisabled,
-  state,
+function VersionReviewItem({
+  item,
+  currentItem,
+  onUpdate,
+  bridge,
+  openImage,
+  followUpState,
+  isActionPending = false,
   onAction,
-  title,
-}: {
-  actions?: McpCardAction[];
-  isDisabled: boolean;
-  state?: FollowUpState;
-  onAction(action: McpCardAction): void;
-  title: string;
-}) {
-  const followUps = (actions ?? []).filter(
-    (action): action is Extract<McpCardAction, { kind: 'follow_up' }> =>
-      action.kind === 'follow_up',
+}: VersionReviewItemProps) {
+  const reportUpdate = useCallback(
+    (current: McpCard) => onUpdate(item, current),
+    [item, onUpdate],
   );
-  if (!followUps.length) return null;
+  const { current, isUntrackable } = usePendingCard(
+    currentItem,
+    bridge,
+    reportUpdate,
+  );
+  const [failedItem, setFailedItem] = useState<McpCard | null>(null);
   return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="follow-ups">
-      {followUps.map((action) => (
-        <Button
-          key={action.label}
-          variant={ButtonVariant.SECONDARY}
-          size={ButtonSize.SM}
-          withWrapper={false}
-          isDisabled={isDisabled || Boolean(state && state.status !== 'failed')}
-          aria-pressed={state?.prompt === action.prompt}
-          ariaLabel={`${action.label} ${title}`}
-          onClick={() => onAction(action)}
-        >
-          {followUpLabel(action.label, state)}
-        </Button>
-      ))}
-      <FollowUpFeedback state={state} />
-    </div>
-  );
-}
-function OrganizationSwitcher({
-  error,
-  isSwitching,
-  onSwitch,
-  switcher,
-}: OrganizationSwitcherProps) {
-  const active = switcher.choices.find(
-    (choice) => choice.id === switcher.activeId,
-  );
-  return (
-    <div className="mb-3 space-y-1.5">
-      {switcher.canSwitch ? (
-        <SelectField
-          isDisabled={isSwitching}
-          isTextCaseKept
-          label="Organization"
-          name="mcp-organization"
-          value={switcher.activeId || undefined}
-          onChange={(event) => onSwitch(event.target.value)}
-        >
-          {switcher.choices.map((choice) => (
-            <option key={choice.id} value={choice.id}>
-              {choice.label}
-            </option>
-          ))}
-        </SelectField>
-      ) : (
-        <>
-          <Text size="xs" color="muted">
-            Organization
-          </Text>
-          <Text as="p" size="sm">
-            {active?.label || 'Not available'}
-          </Text>
-        </>
-      )}
-      {switcher.choices.length > 1 && !switcher.canSwitch && (
-        <Text size="xs" color="muted">
-          This connection is limited to one organization. Reconnect and choose
-          &ldquo;All organizations&rdquo; to move between them.
-        </Text>
-      )}
-      {error && (
-        <Text as="p" role="alert" size="xs" color="destructive">
-          {error}
-        </Text>
-      )}
-    </div>
+    <VersionSplit
+      current={current}
+      followUpState={followUpState}
+      isActionPending={isActionPending}
+      hasMediaError={failedItem === item}
+      isUntrackable={isUntrackable}
+      media={
+        <MediaPreview
+          item={current}
+          bridge={bridge}
+          openImage={openImage}
+          onError={() => setFailedItem(item)}
+        />
+      }
+      onAction={onAction}
+    />
   );
 }
 function Preview({ result, notice, bridge }: PreviewProps) {
@@ -1292,6 +1253,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   // One card carries its own header, so the view's title would only nest it.
   const isSingleCard =
     view?.layout === 'media' ||
+    view?.layout === 'versions' ||
     (view !== undefined &&
       view.layout !== 'calendar' &&
       !view.organizations &&
@@ -1391,7 +1353,28 @@ function Preview({ result, notice, bridge }: PreviewProps) {
               : `${view?.layout === 'posts' ? 'posts' : ''} grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3`
           }
         >
-          {isBrandList ? (
+          {view?.layout === 'versions' ? (
+            <VersionsReview
+              cards={view.cards}
+              followUps={followUps}
+              isActionPending={Boolean(pendingBrandId)}
+              onAction={runAction}
+              renderVersion={(version, currentItem, onUpdate) => (
+                <VersionReviewItem
+                  key={version.id}
+                  item={version}
+                  currentItem={currentItem}
+                  onUpdate={onUpdate}
+                  bridge={bridge}
+                  openImage={openImage}
+                  openArticle={openArticle}
+                  followUpState={followUps.get(version.id)}
+                  isActionPending={Boolean(pendingBrandId)}
+                  onAction={(action) => runAction(action, version.id)}
+                />
+              )}
+            />
+          ) : isBrandList ? (
             <BrandList
               items={view?.cards ?? []}
               bridge={bridge}

@@ -475,7 +475,7 @@ describe('ContentPreviewCard', () => {
         'Use this',
         'Make variations',
         'Animate',
-        'Save as draft',
+        'Save draft',
         'Schedule',
       ]) {
         expect(screen.getByRole('button', { name: label })).toBeEnabled();

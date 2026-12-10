@@ -123,3 +123,29 @@ export interface FactValueProps {
 export interface MetricListProps {
   metrics: McpCardMetric[];
 }
+
+export interface VersionSplitProps
+  extends Pick<CardPreviewProps, 'followUpState' | 'onAction'> {
+  current: McpCard;
+  isActionPending: boolean;
+  /** The file itself would not load. */
+  hasMediaError: boolean;
+  isUntrackable: boolean;
+  /** The finished file, once there is one to show. */
+  media: ReactNode;
+}
+export interface VersionReviewItemProps extends CardPreviewProps {
+  currentItem: McpCard;
+  onUpdate(item: McpCard, current: McpCard): void;
+}
+export interface VersionsReviewProps {
+  cards: McpCard[];
+  followUps: ReadonlyMap<string, FollowUpState>;
+  isActionPending: boolean;
+  onAction(action: McpCardAction, cardId: string): void;
+  renderVersion(
+    item: McpCard,
+    current: McpCard,
+    onUpdate: VersionReviewItemProps['onUpdate'],
+  ): ReactNode;
+}

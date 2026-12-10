@@ -430,9 +430,15 @@ async function setupOnboardingApiMocks(
     if (state.isNeverPaid) state.hasPaid = true;
     await route.fulfill({
       body: JSON.stringify({
-        url: state.isNeverPaid
-          ? `${APP_ROUTES.ONBOARDING.BRAND}?checkout=success`
-          : '/onboarding/success',
+        data: {
+          type: 'stripe-url',
+          id: 'mock-checkout',
+          attributes: {
+            url: state.isNeverPaid
+              ? `${APP_ROUTES.ONBOARDING.BRAND}?checkout=success`
+              : '/onboarding/success',
+          },
+        },
       }),
       contentType: 'application/json',
       status: 200,
