@@ -1,4 +1,6 @@
 import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
+import { videoDispatchClaimsFixture } from '@api/collections/videos/services/video-generation-dispatch-claim.fixture';
+import { VideoGenerationAlreadyClaimedError } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import {
@@ -39,6 +41,27 @@ function buildContext(
 }
 
 describe('VideoGenerationExecutionService', () => {
+  it('leaves the winning concurrent request credit pool open', async () => {
+    const state = createHarness();
+    const pool = { isOpen: true };
+    state.generationBilling.releasePool.mockImplementation(async () => {
+      pool.isOpen = false;
+    });
+    const context = buildContext({
+      request: {} as never,
+      pendingIngredientIds: ['losing-output'],
+    });
+    await expect(
+      state.service.failPlaceholderBeforeDispatch(
+        context,
+        new VideoGenerationAlreadyClaimedError(),
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+    });
+    expect(pool.isOpen).toBe(true);
+  });
+
   function createHarness() {
     const activitiesService = {
       record: vi.fn().mockResolvedValue({ id: 'activity-1' }),
@@ -92,6 +115,7 @@ describe('VideoGenerationExecutionService', () => {
     };
     const higgsFieldPollQueueService = { schedule: vi.fn() };
     const voyagerPollQueueService = { schedule: vi.fn() };
+    const dispatchClaims = videoDispatchClaimsFixture();
     const service = new VideoGenerationExecutionService(
       activitiesService as never,
       failedGenerationService as never,
@@ -107,9 +131,11 @@ describe('VideoGenerationExecutionService', () => {
       mediaReceipts as never,
       higgsFieldPollQueueService as never,
       voyagerPollQueueService as never,
+      dispatchClaims as never,
     );
 
     return {
+      dispatchClaims,
       higgsFieldPollQueueService,
       mediaReceipts,
       generationBilling,
@@ -329,6 +355,10 @@ describe('VideoGenerationExecutionService', () => {
 
   it('closes unused admission when failure projection itself fails before dispatch', async () => {
     const state = createHarness();
+    let claimed = true;
+    state.dispatchClaims.releaseFailed.mockImplementation(async () => {
+      claimed = false;
+    });
     const projectionError = new Error('failure projection unavailable');
     state.failedGenerationService.handleFailedVideoGeneration.mockRejectedValue(
       projectionError,
@@ -349,6 +379,27 @@ describe('VideoGenerationExecutionService', () => {
       context.request,
     );
     expect(state.providerDispatchService.dispatch).not.toHaveBeenCalled();
+    expect(claimed).toBe(false);
+  });
+
+  it('releases an unsubmitted claim when execution failure projection fails', async () => {
+    const state = createHarness();
+    let claimed = true;
+    state.dispatchClaims.releaseFailed.mockImplementation(async () => {
+      claimed = false;
+    });
+    state.providerDispatchService.dispatch.mockRejectedValue(
+      new Error('preflight failed'),
+    );
+    state.failedGenerationService.handleFailedVideoGeneration.mockRejectedValue(
+      new Error('projection unavailable'),
+    );
+    await expect(
+      state.service.execute(
+        buildContext({ pendingIngredientIds: ['ingredient-1'] }),
+      ),
+    ).rejects.toThrow('projection unavailable');
+    expect(claimed).toBe(false);
   });
 
   it('does not close a request after an ambiguous provider submission', async () => {
@@ -971,6 +1022,10 @@ describe('VideoGenerationExecutionService', () => {
       'retains normal failure handling for a confirmed HTTP %s rejection',
       async (statusCode) => {
         const state = createHarness();
+        let claimed = true;
+        state.dispatchClaims.releaseFailed.mockImplementation(async () => {
+          claimed = false;
+        });
         const released: string[] = [];
         state.providerDispatchService.dispatch.mockImplementation(
           async (params) => {
@@ -997,6 +1052,7 @@ describe('VideoGenerationExecutionService', () => {
           ),
         ).rejects.toThrow('request rejected');
         expect(released).toEqual(['ingredient-1']);
+        expect(claimed).toBe(false);
       },
     );
 

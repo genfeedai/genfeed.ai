@@ -12,6 +12,7 @@ import { bindSeedanceVideoReferences } from '@api/collections/videos/services/se
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
+import { videoDispatchClaimsFixture } from '@api/collections/videos/services/video-generation-dispatch-claim.fixture';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { VideoGenerationPreparationService } from '@api/collections/videos/services/video-generation-preparation.service';
 import { VideoGenerationProviderDispatchService } from '@api/collections/videos/services/video-generation-provider-dispatch.service';
@@ -327,6 +328,7 @@ describe('VideoGenerationService', () => {
       } as never,
       { schedule: vi.fn() } as never,
       { schedule: vi.fn() } as never,
+      videoDispatchClaimsFixture() as never,
     );
     const completionService = new VideoGenerationCompletionService(
       bookmarksService as never,
@@ -341,6 +343,11 @@ describe('VideoGenerationService', () => {
     const crun = {
       generate: vi.fn().mockResolvedValue({ data: { id: 'crun-video' } }),
     };
+    const dispatchClaims = videoDispatchClaimsFixture();
+    dispatchClaims.findReplay.mockImplementation(async () => {
+      const existing = await videosService.findOne();
+      return existing ? { ingredientIds: [existing.id] } : null;
+    });
     const service = new VideoGenerationService(
       completionService,
       creditsService,
@@ -348,9 +355,11 @@ describe('VideoGenerationService', () => {
       preparationService,
       videosService as never,
       crun as never,
+      dispatchClaims as never,
     );
 
     return {
+      dispatchClaims,
       personas,
       crun,
       assetsService,
@@ -726,7 +735,7 @@ describe('VideoGenerationService', () => {
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
   });
 
-  it('re-dispatches a source-action placeholder that never reached a provider', async () => {
+  it('refuses an aged source action without provider acceptance without creating another billable job', async () => {
     const { klingAIService, service, sharedService, videosService } =
       createService();
     videosService.findOne.mockResolvedValue({
@@ -736,24 +745,88 @@ describe('VideoGenerationService', () => {
       status: IngredientStatus.PROCESSING,
     });
 
-    await service.generateVideo(
-      buildUser(),
-      baseDto({
-        sourceActionId: 'generation-card-orphaned',
-        waitForCompletion: false,
-      }),
-      buildRequest(),
-    );
-
-    expect(videosService.patch).toHaveBeenCalledWith('video-orphaned', {
-      generationError: 'Generation failed before provider submission',
-      status: IngredientStatus.FAILED,
+    await expect(
+      service.generateVideo(
+        buildUser(),
+        baseDto({
+          sourceActionId: 'generation-card-orphaned',
+          waitForCompletion: false,
+        }),
+        buildRequest(),
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
     });
-    expect(sharedService.createMediaDocuments).toHaveBeenCalled();
-    expect(klingAIService.queueGenerateTextToVideo).toHaveBeenCalled();
+    expect(videosService.patch).not.toHaveBeenCalled();
+    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+    expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
   });
 
-  it('reuses a fresh source-action placeholder while provider dispatch may still be in flight without closing its credit hold', async () => {
+  it.each([
+    { status: IngredientStatus.FAILED, isDeleted: false },
+    { status: IngredientStatus.PROCESSING, isDeleted: true },
+  ])(
+    'refuses an unresolved source action after its placeholder changes: %j',
+    async (asset) => {
+      const { service, sharedService, klingAIService, videosService } =
+        createService();
+      videosService.findOne.mockResolvedValue({
+        ...asset,
+        id: 'video-uncertain',
+        createdAt: new Date(Date.now() - 10 * 60 * 1000),
+        metadata: { externalId: null },
+        isGenerationFailureConfirmed: false,
+      });
+      await expect(
+        service.generateVideo(
+          buildUser(),
+          baseDto({
+            sourceActionId: 'generation-card-uncertain',
+            waitForCompletion: false,
+          }),
+          buildRequest(),
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+      });
+      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+      expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves the winning admission when a concurrent request loses its dispatch claim', async () => {
+    const { service, dispatchClaims, sharedService, klingAIService } =
+      createService();
+    dispatchClaims.claim.mockResolvedValue(false);
+    const request = buildRequest({
+      creditsConfig: {
+        reservationId: 'winning-hold',
+        settlement: 'completion',
+      },
+    });
+    await expect(
+      service.generateVideo(
+        buildUser(),
+        baseDto({
+          sourceActionId: 'concurrent-card',
+          waitForCompletion: false,
+        }),
+        request,
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+    });
+    expect(request).toMatchObject({
+      creditsConfig: {
+        reservationId: 'winning-hold',
+        isPoolReleaseDeferred: true,
+      },
+    });
+    expect(sharedService.createMediaDocuments).toHaveBeenCalled();
+    expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
+  });
+
+  it('keeps a fresh unresolved source-action credit hold open without claiming provider acceptance', async () => {
     const { klingAIService, service, sharedService, videosService } =
       createService();
     videosService.findOne.mockResolvedValue({
@@ -770,16 +843,18 @@ describe('VideoGenerationService', () => {
       },
     });
 
-    const response = await service.generateVideo(
-      buildUser(),
-      baseDto({
-        sourceActionId: 'generation-card-in-flight',
-        waitForCompletion: false,
-      }),
-      request,
-    );
-
-    expect(response).toMatchObject({ data: { id: 'video-in-flight' } });
+    await expect(
+      service.generateVideo(
+        buildUser(),
+        baseDto({
+          sourceActionId: 'generation-card-in-flight',
+          waitForCompletion: false,
+        }),
+        request,
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+    });
     expect(
       (
         request as unknown as {
@@ -1797,6 +1872,7 @@ describe('persisted video error identity', () => {
       preparation as never,
       {} as never,
       {} as never,
+      videoDispatchClaimsFixture() as never,
     );
     const error = await service
       .generateVideo({} as never, {} as never, {} as never)
@@ -1861,6 +1937,7 @@ describe('persisted video error identity', () => {
         preparation as never,
         {} as never,
         {} as never,
+        videoDispatchClaimsFixture() as never,
       );
       const error = await service
         .generateVideo({} as never, {} as never, {} as never)
@@ -1942,6 +2019,7 @@ describe('native reference proof at the manual dispatch boundary', () => {
         preparation as never,
         {} as never,
         {} as never,
+        videoDispatchClaimsFixture() as never,
       );
       const onCreditsPrepared = async () => {
         if (change === 'swapped-url')
@@ -2028,6 +2106,7 @@ describe('VideoGenerationService reference video seconds on MiniMax H3', () => {
       } as never,
       {} as never,
       {} as never,
+      videoDispatchClaimsFixture() as never,
     );
     await service.generateVideo({} as never, {} as never, {} as never);
     return credits.ensureDeferredCredits.mock.calls[0]?.[5];

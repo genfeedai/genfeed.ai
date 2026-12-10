@@ -9643,6 +9643,21 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     enumFields: {},
     relationIdFields: {},
   },
+  VideoGenerationDispatch: {
+    allFields: [
+      'createdAt',
+      'expectedOutputs',
+      'id',
+      'ingredientId',
+      'organizationId',
+      'sourceActionId',
+      'state',
+      'updatedAt',
+    ],
+    listFields: ['ingredientIds'],
+    enumFields: {},
+    relationIdFields: {},
+  },
   VisualProject: {
     allFields: [
       'brand',

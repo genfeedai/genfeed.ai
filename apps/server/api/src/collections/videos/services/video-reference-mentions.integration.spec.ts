@@ -24,6 +24,8 @@ import { VoyagerVideoGenerationProviderAdapter } from '@api/collections/videos/s
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
+import { videoDispatchClaimsFixture } from '@api/collections/videos/services/video-generation-dispatch-claim.fixture';
+import { VideoGenerationDispatchClaimService } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { VideoGenerationPreparationService } from '@api/collections/videos/services/video-generation-preparation.service';
 import { VideoGenerationProviderDispatchService } from '@api/collections/videos/services/video-generation-provider-dispatch.service';
@@ -242,6 +244,10 @@ async function fixture(preparedText: string) {
       VideoGenerationService,
       VideoGenerationPreparationService,
       VideoGenerationExecutionService,
+      {
+        provide: VideoGenerationDispatchClaimService,
+        useValue: videoDispatchClaimsFixture(),
+      },
       VideoGenerationProviderDispatchService,
       ReplicateVideoGenerationProviderAdapter,
       { provide: GenerationBillingService, useValue: billing },
