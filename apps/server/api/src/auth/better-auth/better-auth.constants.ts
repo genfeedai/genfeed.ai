@@ -27,11 +27,5 @@ export const BETTER_AUTH_RATE_LIMIT_LOG_SERVICE = 'BetterAuthRateLimitStore';
  */
 export const BETTER_AUTH_USER_CREATED_EVENT = 'better-auth.user.created';
 
-/**
- * Emitted (awaited via `emitAsync`) from `emailVerification.afterEmailVerification`
- * once a user follows their verification link.
- */
-export const BETTER_AUTH_EMAIL_VERIFIED_EVENT = 'better-auth.email.verified';
-
 /** Awaited after session persistence so deferred signup gifts can be IP-checked. */
 export const BETTER_AUTH_SESSION_CREATED_EVENT = 'better-auth.session.created';
