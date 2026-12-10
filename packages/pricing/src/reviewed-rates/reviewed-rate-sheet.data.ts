@@ -7,6 +7,121 @@ import type { ReviewedRateSheetEntry } from './reviewed-rate-sheet.types';
  * alerts when the provider's page stops matching it.
  */
 export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
+  // Seedance entries are full 8-second, 16:9 text-to-video quotes.
+  {
+    provider: 'beatapi',
+    endpoint: 'seedance-2',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.508965,
+        when: { resolution: '480p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 1.027311,
+        when: { resolution: '720p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 2.562695,
+        when: { resolution: '1080p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 5.225889,
+        when: { resolution: '4K' },
+      },
+    ],
+  },
+  {
+    provider: 'beatapi',
+    endpoint: 'seedance-2-fast',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.409385,
+        when: { resolution: '480p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.826316,
+        when: { resolution: '720p' },
+      },
+    ],
+  },
+  {
+    provider: 'beatapi',
+    endpoint: 'seedance-2-mini',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.135995,
+        when: { resolution: '480p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.28799,
+        when: { resolution: '720p' },
+      },
+    ],
+  },
+  {
+    provider: 'beatapi',
+    endpoint: 'seedance-2.5',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.774512,
+        when: { resolution: '480p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 1.5633,
+        when: { resolution: '720p' },
+      },
+    ],
+  },
+  {
+    provider: 'beatapi',
+    endpoint: 'minimax-h3',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.03,
+        when: { resolution: '768p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '2K' },
+        isPerOutput: true,
+      },
+    ],
+  },
   {
     // fliq model page (read 2026-12-07), per second without video input, at
     // the pay-as-you-go list price (plans are 10% and 20% off). fliq says its

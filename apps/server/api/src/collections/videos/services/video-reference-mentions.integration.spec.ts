@@ -13,6 +13,7 @@ import { PromptsService } from '@api/collections/prompts/services/prompts.servic
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import { CrunVideoGenerationService } from '@api/collections/videos/services/crun-video-generation.service';
+import { BeatApiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/beatapi-video-generation-provider.adapter';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
@@ -261,6 +262,10 @@ async function fixture(preparedText: string) {
       },
       {
         provide: HiggsFieldVideoGenerationProviderAdapter,
+        useValue: unavailableProvider,
+      },
+      {
+        provide: BeatApiVideoGenerationProviderAdapter,
         useValue: unavailableProvider,
       },
       {

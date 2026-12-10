@@ -1,4 +1,5 @@
 import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
+import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import {
   FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
@@ -260,7 +261,7 @@ describe('Kling v3 routing to fal', () => {
   });
 });
 
-describe('Seedance 2.0 routing to Fliq', () => {
+describe('reviewed video offers', () => {
   const FLIQ_FAST = 'dreamina-seedance-2-0-fast-260128';
   const FLIQ = 'dreamina-seedance-2-0-260128';
 
@@ -289,8 +290,9 @@ describe('Seedance 2.0 routing to Fliq', () => {
 
   function fixture(
     replicateEndpoint: string,
-    fliq: ReturnType<typeof reviewed>,
-    isFliqActive = true,
+    alternative: ReturnType<typeof reviewed>,
+    isActive = true,
+    others: ReturnType<typeof reviewed>[] = [],
   ) {
     const replicate = reviewed('replicate', 'replicate', replicateEndpoint);
     replicate.providerInputSchema = {
@@ -307,12 +309,14 @@ describe('Seedance 2.0 routing to Fliq', () => {
       required: ['prompt'],
       additionalProperties: false,
     } as typeof replicate.providerInputSchema;
-    const offers = [replicate, fliq].map((executionModel, priority) => ({
-      id: executionModel.id,
-      executionModel,
-      isActive: true,
-      priority,
-    }));
+    const offers = [replicate, alternative, ...others].map(
+      (executionModel, priority) => ({
+        id: executionModel.id,
+        executionModel,
+        isActive: true,
+        priority,
+      }),
+    );
     const prisma = {
       model: {
         findFirst: vi.fn().mockResolvedValue({
@@ -324,7 +328,9 @@ describe('Seedance 2.0 routing to Fliq', () => {
       providerRoutingSetting: {
         findMany: vi
           .fn()
-          .mockResolvedValue(isFliqActive ? [] : [{ provider: 'fliq' }]),
+          .mockResolvedValue(
+            isActive ? [] : [{ provider: alternative.provider }],
+          ),
       },
     } as unknown as PrismaService;
     return (providerInput: Record<string, unknown>) =>
@@ -333,6 +339,91 @@ describe('Seedance 2.0 routing to Fliq', () => {
         providerInput,
       });
   }
+
+  function beatApiOffer(endpoint: keyof typeof BEATAPI_VIDEO_INPUTS) {
+    return {
+      ...reviewed('beatapi', 'beatapi', endpoint),
+      providerInputSchema: BEATAPI_VIDEO_INPUTS[endpoint],
+    };
+  }
+
+  const beatApiFast = (active = true) =>
+    fixture(
+      'bytedance/seedance-2.0-fast',
+      beatApiOffer('seedance-2-fast'),
+      active,
+      [
+        {
+          ...reviewed('fliq', 'fliq', FLIQ_FAST),
+          providerInputSchema: FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
+        },
+      ],
+    );
+  const clip = {
+    prompt: 'Waves',
+    duration: 8,
+    resolution: '720p',
+    aspect_ratio: '16:9',
+  };
+
+  it('quotes the published eight-second output ahead of Fliq and retains Fliq as fallback', async () => {
+    const quote = await beatApiFast()(clip);
+    expect(quote?.routedDispatch).toMatchObject({
+      provider: 'beatapi',
+      fallback: { provider: 'fliq', providerCostUsd: 0.968 },
+    });
+    expect(quote?.preparedProviderInput).toEqual({
+      ...clip,
+      generate_audio: true,
+    });
+    expect((await beatApiFast(false)(clip))?.provider).toBe('fliq');
+  });
+
+  it.each([
+    { duration: 5 },
+    { aspect_ratio: '1:1' },
+    { seed: 3 },
+    { image: 'https://media.example.com/image.png' },
+    { reference_videos: ['https://media.example.com/source.mp4'] },
+  ])(
+    'leaves an unreviewed combination on an existing offer: %o',
+    async (overrides) => {
+      expect(
+        (await beatApiFast()({ ...clip, ...overrides }))?.provider,
+      ).not.toBe('beatapi');
+    },
+  );
+
+  it('requires explicit silent output for Mini and omits its unsupported audio field', async () => {
+    const quote = fixture(
+      'bytedance/seedance-2.0-mini',
+      beatApiOffer('seedance-2-mini'),
+    );
+    expect((await quote(clip))?.provider).toBe('replicate');
+    expect((await quote({ ...clip, generate_audio: true }))?.provider).toBe(
+      'replicate',
+    );
+    expect(
+      (await quote({ ...clip, generate_audio: false }))?.preparedProviderInput,
+    ).toEqual(clip);
+  });
+
+  it('translates the MiniMax ratio and resolution to the reviewed text offer', async () => {
+    const quote = fixture('minimax/h3', beatApiOffer('minimax-h3'));
+    const routed = await quote({
+      prompt: 'Waves',
+      duration: 5,
+      resolution: '768P',
+      ratio: '9:16',
+    });
+    expect(routed?.routedDispatch).toMatchObject({ provider: 'beatapi' });
+    expect(routed?.preparedProviderInput).toEqual({
+      prompt: 'Waves',
+      duration: 5,
+      resolution: '768p',
+      aspect_ratio: '9:16',
+    });
+  });
 
   const fast = (isActive = true) =>
     fixture(

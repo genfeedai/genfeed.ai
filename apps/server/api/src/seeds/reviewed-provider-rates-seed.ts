@@ -2,6 +2,7 @@ import {
   deriveRequiredSelectorKeys,
   parseContractReviewedPricing,
 } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { BEATAPI_SCHEMA_FIXTURES } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import { ELEVENLABS_SCHEMA_FIXTURES } from '@api/seeds/fixtures/elevenlabs-rate-schemas';
 import { FAL_REALTIME_SCHEMA_FIXTURES } from '@api/seeds/fixtures/fal-realtime-rate-schemas';
 import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
@@ -266,7 +267,10 @@ async function seedEntry(
       return false;
   }
 
-  const fixture = SCHEMA_FIXTURES[entry.endpoint];
+  const fixture =
+    entry.provider === 'beatapi'
+      ? BEATAPI_SCHEMA_FIXTURES[entry.endpoint]
+      : SCHEMA_FIXTURES[entry.endpoint];
   const hasSchema = !isEmptySchema(model.providerInputSchema);
   // A contract is never promoted without an output schema: take it from the
   // shipped fixture, else from the latest provider contract observed for this
@@ -466,6 +470,7 @@ export async function seedReviewedProviderRates(
   let written = 0;
   for (const entry of entries)
     if (
+      entry.provider === 'beatapi' ||
       entry.provider === 'fliq' ||
       entry.provider === ModelProvider.REPLICATE ||
       entry.provider === ModelProvider.FAL ||

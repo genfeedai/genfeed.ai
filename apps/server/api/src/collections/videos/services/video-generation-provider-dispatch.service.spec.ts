@@ -1,3 +1,4 @@
+import { BeatApiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/beatapi-video-generation-provider.adapter';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
@@ -12,6 +13,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('VideoGenerationProviderDispatchService', () => {
+  const beatApiService = { generateVideo: vi.fn() };
   const falService = {
     generateVideo: vi.fn(),
   };
@@ -39,6 +41,7 @@ describe('VideoGenerationProviderDispatchService', () => {
     ),
     new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
     new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
+    new BeatApiVideoGenerationProviderAdapter(beatApiService as never),
     new FliqVideoGenerationProviderAdapter({ generateVideo: vi.fn() } as never),
     new VoyagerVideoGenerationProviderAdapter({ submitJob: vi.fn() } as never),
   );
@@ -61,6 +64,33 @@ describe('VideoGenerationProviderDispatchService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('dispatches a reviewed BeatAPI offer with a platform credential and remote output', async () => {
+    const params = buildParams({
+      model: 'beatapi/seedance-2',
+      modelEndpoint: 'seedance-2',
+      modelProvider: 'beatapi',
+      imageUrl: undefined,
+      isRoutedOffer: true,
+    });
+    const url = 'https://media.example.com/clip.mp4';
+    beatApiService.generateVideo.mockResolvedValue(url);
+    await expect(service.dispatch(params)).resolves.toEqual({
+      completion: 'remote-output',
+      externalId: url,
+      provider: 'beatapi',
+    });
+    await expect(
+      service.dispatch({ ...params, apiKeyOverride: 'twin-only' }),
+    ).rejects.toThrow('credentials');
+    await expect(
+      service.dispatch({
+        ...params,
+        imageUrl: 'https://media.example.com/frame.png',
+      }),
+    ).rejects.toThrow('text-to-video');
+    expect(beatApiService.generateVideo).toHaveBeenCalledTimes(1);
   });
 
   it('routes KlingAI models with the existing queue payload', async () => {
