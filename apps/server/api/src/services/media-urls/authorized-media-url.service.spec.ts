@@ -1126,6 +1126,59 @@ describe('AuthorizedMediaUrlService signing metadata cache', () => {
     expect(prisma.ingredient.findMany).toHaveBeenCalledTimes(2);
   });
 
+  it('reports PENDING (not FAILED) for PROCESSING or PENDING ingredients without a stored key yet, and transitions to READY once stored', async () => {
+    const { service, prisma, logger } = await setup();
+    const processingId = testId('ingredient', 57);
+    const failedId = testId('ingredient', 58);
+
+    prisma.ingredient.findMany.mockResolvedValueOnce([
+      {
+        ...source,
+        category: 'VIDEO',
+        id: processingId,
+        s3Key: null,
+        status: 'PROCESSING',
+      },
+      {
+        ...source,
+        category: 'VIDEO',
+        id: failedId,
+        s3Key: null,
+        status: 'FAILED',
+      },
+    ]);
+    const first = await service.projectIngredients(scope, [
+      processingId,
+      failedId,
+    ]);
+    expect(first.find((p) => p.ingredientId === processingId)?.grant).toEqual({
+      expiresAt: null,
+      id: processingId,
+      purpose: 'preview',
+      state: 'PENDING',
+      url: null,
+    });
+    expect(first.find((p) => p.ingredientId === failedId)?.grant.state).toBe(
+      'FAILED',
+    );
+    expect(
+      logger.warn.mock.calls.filter(([, meta]) => meta?.id === processingId),
+    ).toEqual([]);
+
+    prisma.ingredient.findMany.mockResolvedValueOnce([
+      {
+        ...source,
+        category: 'VIDEO',
+        id: processingId,
+        s3Key: 'ingredients/videos/ready.mp4',
+        status: 'GENERATED',
+      },
+    ]);
+    const second = await service.projectIngredients(scope, [processingId]);
+    expect(second[0]?.grant.state).toBe('READY');
+    expect(second[0]?.grant.url).toContain('ready.mp4');
+  });
+
   it('still enforces brand gating on cached non-identity assets across different brands', async () => {
     const { service, prisma } = await setup();
     const brandA = testId('brand', 10);

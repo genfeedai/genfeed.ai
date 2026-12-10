@@ -2,8 +2,8 @@ import type { IngredientCategory } from '../..';
 
 /** Steady-state polling fallback delay for Replicate jobs when provider callbacks are unavailable. */
 export const REPLICATE_POLL_DELAY_MS = 15_000;
-/** 42 attempts along the progressive curve (3s, 5s, 10s, then 15s) preserves the 10-minute ceiling (603s). */
-export const REPLICATE_POLL_MAX_ATTEMPTS = 42;
+/** 82 attempts along the progressive curve (3s, 5s, 10s, then 15s) preserves a 20-minute ceiling (1203s) for long-running video models. */
+export const REPLICATE_POLL_MAX_ATTEMPTS = 82;
 
 export interface ReplicatePollJobData {
   attempt: number;

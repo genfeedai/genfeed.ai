@@ -17,6 +17,7 @@ import type {
 import {
   isKnownVideoDispatchFailure,
   toVideoDispatchException,
+  videoDispatchFailureReason,
 } from '@api/collections/videos/services/video-generation-dispatch-error.util';
 import { emptyStyleToNull } from '@api/collections/videos/services/video-generation-model.util';
 import {
@@ -817,9 +818,12 @@ export class VideoGenerationExecutionService {
             );
             return;
           }
+          const failureReason = videoDispatchFailureReason(
+            outputError ?? error,
+          );
           const claimed = await transitionIngredientStatus(this.videosService, {
             data: {
-              generationError: 'Generation failed before provider submission',
+              generationError: failureReason,
               isGenerationFailureConfirmed: true,
             },
             from: IngredientStatus.PROCESSING,
@@ -835,7 +839,7 @@ export class VideoGenerationExecutionService {
             userId: context.user.userId,
             websocketMethod: 'publishMediaFailed',
             websocketUrl: WebSocketPaths.video(pendingId),
-            websocketMessage: 'Generation failed before provider submission',
+            websocketMessage: failureReason,
           });
         }),
       );

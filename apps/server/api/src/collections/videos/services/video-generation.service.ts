@@ -119,9 +119,21 @@ export class VideoGenerationService {
             request,
           );
           await onCreditsPrepared?.();
+          // The original request owns the hold lifecycle for this sourceActionId.
+          // Defer pool release on this replay so CreditsInterceptor.settle()
+          // never closes or releases the in-flight job's reservation.
+          const creditsConfig = (
+            request as unknown as {
+              creditsConfig?: { isPoolReleaseDeferred?: boolean };
+            }
+          ).creditsConfig;
+          if (creditsConfig) {
+            creditsConfig.isPoolReleaseDeferred = true;
+          }
           return serializeSingle(request, VideoSerializer, accepted);
         }
         await this.videosService.patch(accepted.id, {
+          generationError: 'Generation failed before provider submission',
           status: IngredientStatus.FAILED,
         });
       }
