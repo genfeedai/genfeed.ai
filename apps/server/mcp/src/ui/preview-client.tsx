@@ -518,11 +518,16 @@ function MediaPreview({
   onError,
   isFill = false,
 }: MediaPreviewProps) {
+  const [loadedFrame, setLoadedFrame] = useState<{
+    src: string;
+    ratio: number;
+  } | null>(null);
   const src =
     mediaUrl(item.url, bridge.origins) ||
     (item.kind === 'image'
       ? mediaUrl(item.thumbnailUrl, bridge.origins)
       : undefined);
+  const aspectRatio = loadedFrame?.src === src ? loadedFrame?.ratio : undefined;
   if (!src) return null;
   if (item.kind === 'image')
     return (
@@ -554,28 +559,52 @@ function MediaPreview({
     );
   if (item.kind === 'video')
     return (
-      <VideoPlayer
-        onPlaybackError={onError}
-        src={src}
-        ariaLabel={item.title || 'Generated video'}
-        onLoad={bridge.resize}
-        mediaProps={{
-          onError,
-          poster: mediaUrl(item.thumbnailUrl, bridge.origins),
-        }}
-        config={{
-          controls: true,
-          muted: false,
-          loop: false,
-          playsInline: true,
-          autoPlay: false,
-          preload: 'metadata',
-        }}
-        className={isFill ? 'absolute inset-0 size-full' : 'max-w-full'}
-        mediaClassName={
-          isFill ? 'size-full object-cover' : 'max-h-96 object-contain'
+      <div
+        data-testid="media-frame"
+        className={
+          isFill ? 'absolute inset-0 size-full' : 'relative mx-auto w-full'
         }
-      />
+        style={
+          !isFill && aspectRatio
+            ? { aspectRatio, maxWidth: `${24 * aspectRatio}rem` }
+            : undefined
+        }
+      >
+        <VideoPlayer
+          onPlaybackError={onError}
+          src={src}
+          ariaLabel={item.title || 'Generated video'}
+          onLoad={bridge.resize}
+          mediaProps={{
+            onError,
+            poster: mediaUrl(item.thumbnailUrl, bridge.origins),
+            onLoadedMetadata: (event) => {
+              const video = event.currentTarget;
+              if (!isFill && video.videoWidth && video.videoHeight) {
+                setLoadedFrame({
+                  src,
+                  ratio: video.videoWidth / video.videoHeight,
+                });
+                bridge.resize();
+              }
+            },
+          }}
+          config={{
+            controls: true,
+            muted: false,
+            loop: false,
+            playsInline: true,
+            autoPlay: false,
+            preload: 'metadata',
+          }}
+          className={
+            isFill || aspectRatio ? 'absolute inset-0 size-full' : 'max-w-full'
+          }
+          mediaClassName={
+            isFill ? 'size-full object-cover' : 'size-full object-contain'
+          }
+        />
+      </div>
     );
   if (item.kind === 'audio')
     return (

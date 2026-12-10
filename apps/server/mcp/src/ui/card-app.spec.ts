@@ -302,6 +302,41 @@ it('renders image, video and audio controls using allowed origins', () => {
   expect(document.querySelector('button[aria-label^="Play "]')).not.toBeNull();
 });
 
+it.each([
+  [720, 1280],
+  [1920, 1080],
+  [1080, 1080],
+])(
+  'fits the video frame to its native %i × %i dimensions',
+  async (width, height) => {
+    result('generate', {
+      id: 'native-video',
+      category: 'VIDEO',
+      status: 'COMPLETED',
+      url: 'https://cdn.genfeed.ai/video.mp4',
+    });
+    const video = document.querySelector('video');
+    if (!video) throw new Error('Expected the generated video');
+    Object.defineProperty(video, 'videoWidth', {
+      configurable: true,
+      value: width,
+    });
+    Object.defineProperty(video, 'videoHeight', {
+      configurable: true,
+      value: height,
+    });
+    video.dispatchEvent(new Event('loadedmetadata', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    const frame = video.closest<HTMLElement>('[data-testid="media-frame"]');
+    const [numerator, denominator = '1'] =
+      frame?.style.aspectRatio.split('/') ?? [];
+    expect(Number(numerator) / Number(denominator)).toBeCloseTo(width / height);
+    expect(Number.parseFloat(frame?.style.maxWidth ?? '')).toBeCloseTo(
+      (24 * width) / height,
+    );
+  },
+);
+
 it('renders the account as named facts without exposing identifiers (#7179)', () => {
   result('get_account', {
     credits: { balance: 88 },
