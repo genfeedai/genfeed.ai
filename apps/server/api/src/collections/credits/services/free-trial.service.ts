@@ -26,7 +26,6 @@ import {
   resolveFreeTrialRolloutAt,
 } from '@genfeedai/contracts/constants';
 import type { IFreeTrialState } from '@genfeedai/contracts/interfaces/billing';
-import { SubscriptionStatus } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
@@ -196,7 +195,7 @@ export class FreeTrialService {
                       userSubscription: {
                         is: {
                           isDeleted: false,
-                          status: { not: SubscriptionStatus.INCOMPLETE },
+                          status: { not: 'INCOMPLETE' },
                           stripeSubscriptionId: { not: null },
                         },
                       },
