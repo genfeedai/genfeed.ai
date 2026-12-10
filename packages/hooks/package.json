@@ -12,7 +12,7 @@
     "gsap": "3.15.1",
     "@genfeedai/contracts": "workspace:*",
     "@genfeedai/pricing": "workspace:*",
-    "next-intl": "4.17.1"
+    "next-intl": "4.17.2"
   },
   "devDependencies": {
     "@genfeedai/tsconfig": "workspace:*",

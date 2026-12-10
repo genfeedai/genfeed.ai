@@ -2693,7 +2693,7 @@ test('combined workflow isolates metadata and image from source secrets and chec
   assert.equal(title.steps.length, 1);
   assert.equal(
     title.steps[0].uses,
-    'amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50',
+    'amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5',
   );
   assert.deepEqual(title.steps[0].env, {
     GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
