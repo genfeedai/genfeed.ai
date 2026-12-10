@@ -7,6 +7,7 @@ import {
   returnBadRequest,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { TelegramGroupConnectDto } from '@api/services/integrations/telegram/dto/telegram-connect.dto';
 import { TelegramGroupLinkService } from '@api/services/integrations/telegram/services/telegram-group-link.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { CredentialOAuthSerializer } from '@genfeedai/serializers';
@@ -34,15 +35,8 @@ export class TelegramGroupConnectController {
   async connect(
     @Req() request: Request,
     @CurrentUser() user: User,
-    @Body() body: { brandId: string },
+    @Body() body: TelegramGroupConnectDto,
   ) {
-    if (!body.brandId) {
-      return returnBadRequest({
-        detail: 'Brand ID is required',
-        title: 'Invalid payload',
-      });
-    }
-
     const brand = await this.brandsService.findOne({
       id: body.brandId,
       organizationId: user.organizationId,
