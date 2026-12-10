@@ -1,7 +1,6 @@
 import { EVENT_PAGES } from '@genfeedai/contracts/constants';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  claimEventOrder,
   EventApiError,
   fetchEventConfig,
   getEventOrder,
@@ -69,18 +68,5 @@ describe('Christmas events API client', () => {
       status: 404,
     });
     await expect(getEventOrder('t')).rejects.toBeInstanceOf(EventApiError);
-  });
-
-  it('reads a claim as the masked address the link was emailed to', async () => {
-    vi.stubGlobal('fetch', respond(404));
-    expect(await claimEventOrder('t')).toBeNull();
-
-    vi.stubGlobal('fetch', respond(200, { emailMasked: 'b***@example.com' }));
-    expect(await claimEventOrder('t')).toEqual({
-      emailMasked: 'b***@example.com',
-    });
-
-    vi.stubGlobal('fetch', respond(500));
-    await expect(claimEventOrder('t')).rejects.toBeInstanceOf(EventApiError);
   });
 });

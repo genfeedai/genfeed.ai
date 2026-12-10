@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { type ReactNode, useEffect, useState } from 'react';
 
 export interface LandingTopbarProps {
+  /** Classes for the bar's inner row, to line it up with a narrower page column. */
+  contentClassName?: string;
   /** Without a CTA (and no `primaryAction`) the bar is just the logo. */
   ctaHref?: string;
   ctaLabel?: string;
@@ -30,6 +32,7 @@ export interface LandingTopbarProps {
 }
 
 export default function LandingTopbar({
+  contentClassName = 'container mx-auto',
   ctaHref,
   ctaLabel,
   hideActionWhileVisible,
@@ -65,7 +68,9 @@ export default function LandingTopbar({
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-2xl">
-      <div className="container mx-auto flex h-20 items-center justify-between px-6">
+      <div
+        className={`${contentClassName} flex h-20 items-center justify-between px-6`}
+      >
         <TopbarLogo logoHref={logoHref} />
 
         <div

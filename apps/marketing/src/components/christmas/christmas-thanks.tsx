@@ -13,7 +13,7 @@ import {
   type EventCheckoutSession,
   getEventCheckoutSession,
 } from './christmas-api';
-import ChristmasDiscoverLink from './christmas-discover-link';
+import ChristmasLegalLinks from './christmas-legal-links';
 import ChristmasPageViewed from './christmas-page-viewed';
 import { createPollStore, usePollSnapshot } from './christmas-poll-store';
 import ChristmasResendDialog from './christmas-resend-dialog';
@@ -112,17 +112,6 @@ export default function ChristmasThanks({
         </>
       )}
 
-      <p className="mt-10 flex items-center gap-1.5 text-xs text-foreground/50">
-        {copy.genfeed.kicker}
-        <ChristmasDiscoverLink
-          size={ButtonSize.INLINE}
-          surface="thanks"
-          textTransform="none"
-          variant={ButtonVariant.LINK}
-        >
-          {copy.photos.discoverCta}
-        </ChristmasDiscoverLink>
-      </p>
       <Button
         className="mt-4"
         onClick={() => setIsResendOpen(true)}
@@ -132,6 +121,7 @@ export default function ChristmasThanks({
       >
         {copy.footer.resend}
       </Button>
+      <ChristmasLegalLinks className="mt-8" copy={copy} />
       <ChristmasResendDialog
         copy={copy}
         locale={locale}

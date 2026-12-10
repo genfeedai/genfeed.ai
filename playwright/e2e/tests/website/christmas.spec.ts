@@ -230,17 +230,19 @@ test.describe('Website Christmas page', () => {
     ).toBeVisible();
     await expect(page.getByText('1 of 3 photos ready')).toBeVisible();
     await expect(page.getByText('Payment received')).toHaveCount(0);
-    // The logo leads back to the Christmas page; Genfeed is only the footer line.
+    // The logo leads back to the Christmas page; the one way out to Genfeed is
+    // the top bar button, and the footer carries Privacy and Terms.
     await expect(page.getByRole('link', { name: /home$/ })).toHaveAttribute(
       'href',
       '/christmas',
     );
     await expect(
       page.locator('header').getByRole('link', { name: 'Discover Genfeed' }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole('link', { name: 'Discover Genfeed' }),
     ).toHaveAttribute('href', /utm_source=event-christmas/);
+    await expect(page.getByRole('link', { name: 'Terms' })).toHaveAttribute(
+      'href',
+      '/terms',
+    );
   });
 
   test('keeps the photos page private and puts "Add more looks" first', async ({
@@ -267,12 +269,13 @@ test.describe('Website Christmas page', () => {
       'content',
       /noindex/,
     );
-    const discover = page
-      .getByRole('link', { name: 'Discover Genfeed' })
-      .last();
-    await expect(discover).toHaveAttribute(
+    await expect(
+      page.locator('header').getByRole('link', { name: 'Discover Genfeed' }),
+    ).toHaveAttribute('href', /utm_source=event-christmas/);
+    await expect(page.getByText('Keep them in Genfeed')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Terms' })).toHaveAttribute(
       'href',
-      /utm_source=event-christmas/,
+      '/terms',
     );
   });
 

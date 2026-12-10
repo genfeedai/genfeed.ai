@@ -44,7 +44,11 @@ export default async function LocaleChristmasThanksPage({
   const copy = getChristmasCopy(locale);
 
   return (
-    <ChristmasPageFrame isStandalone={false}>
+    <ChristmasPageFrame
+      discoverLabel={copy.photos.discoverCta}
+      isStandalone={false}
+      surface="thanks"
+    >
       <ChristmasThanks copy={copy} locale={locale} sessionId={sessionId} />
     </ChristmasPageFrame>
   );

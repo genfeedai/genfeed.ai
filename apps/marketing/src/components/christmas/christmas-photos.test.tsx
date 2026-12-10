@@ -7,12 +7,10 @@ import ChristmasPhotos from './christmas-photos';
 
 const getEventOrder = vi.fn();
 const addEventLooks = vi.fn();
-const claimEventOrder = vi.fn();
 
 vi.mock('./christmas-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./christmas-api')>()),
   addEventLooks: (...args: unknown[]) => addEventLooks(...args),
-  claimEventOrder: (...args: unknown[]) => claimEventOrder(...args),
   getEventOrder: (...args: unknown[]) => getEventOrder(...args),
 }));
 
@@ -73,7 +71,6 @@ describe('Christmas photos page', () => {
     addEventLooks
       .mockReset()
       .mockResolvedValue({ url: 'https://checkout.example/more' });
-    claimEventOrder.mockReset().mockResolvedValue(null);
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: {
@@ -144,45 +141,16 @@ describe('Christmas photos page', () => {
     ).toBeInTheDocument();
   });
 
-  it('says "Check your email" with the masked address after "Open in Genfeed"', async () => {
-    claimEventOrder.mockResolvedValue({ emailMasked: 'b***@example.com' });
+  it('has no Genfeed account card, and ends with Privacy and Terms links', async () => {
     const copy = renderPage();
-    fireEvent.click(
-      await screen.findByRole('button', { name: copy.photos.claim }),
-    );
+    await screen.findByRole('button', { name: copy.photos.download });
 
+    expect(screen.queryByText(/keep them in genfeed/i)).not.toBeInTheDocument();
     expect(
-      await screen.findByText(copy.photos.claimSentTitle),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('b***@example.com');
-    expect(window.location.assign).not.toHaveBeenCalled();
-  });
-
-  it('says the link could not be sent and stays on the page when claiming fails', async () => {
-    claimEventOrder.mockRejectedValue(new Error('down'));
-    const copy = renderPage();
-    fireEvent.click(
-      await screen.findByRole('button', { name: copy.photos.claim }),
-    );
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      copy.photos.claimFailed,
-    );
-    expect(window.location.assign).not.toHaveBeenCalled();
-  });
-
-  it('sends "Open in Genfeed" to sign-up with the Christmas tags while claim is not live', async () => {
-    const copy = renderPage();
-    fireEvent.click(
-      await screen.findByRole('button', { name: copy.photos.claim }),
-    );
-
-    await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
-    const target = new URL(
-      (window.location.assign as ReturnType<typeof vi.fn>).mock
-        .calls[0]?.[0] as string,
-    );
-    expect(target.pathname).toContain('sign-up');
-    expect(target.searchParams.get('utm_source')).toBe('event-christmas');
+      screen.getByRole('link', { name: copy.footer.terms }),
+    ).toHaveAttribute('href', '/terms');
+    expect(
+      screen.getByRole('link', { name: copy.footer.privacy }),
+    ).toHaveAttribute('href', '/privacy');
   });
 });

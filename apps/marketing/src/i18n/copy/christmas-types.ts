@@ -67,12 +67,6 @@ export interface ChristmasCopy {
     addMoreTitle: string;
     addFailed: string;
     badge: string;
-    claim: string;
-    claimBody: string;
-    claimFailed: string;
-    claimSentBody: string;
-    claimSentTitle: string;
-    claimTitle: string;
     copied: string;
     copyLink: string;
     discoverCta: string;

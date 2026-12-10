@@ -21,14 +21,12 @@ import { Download, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import ChristmasAddLooksDialog from './christmas-add-looks-dialog';
 import {
-  claimEventOrder,
   EventApiError,
   type EventOrderView,
   getEventOrder,
 } from './christmas-api';
-import { genfeedSignUpUrl } from './christmas-attribution';
-import ChristmasDiscoverLink from './christmas-discover-link';
 import { lookText } from './christmas-format';
+import ChristmasLegalLinks from './christmas-legal-links';
 import ChristmasPageViewed from './christmas-page-viewed';
 import { createPollStore, usePollSnapshot } from './christmas-poll-store';
 import ChristmasResendDialog from './christmas-resend-dialog';
@@ -80,9 +78,6 @@ export default function ChristmasPhotos({
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isResendOpen, setIsResendOpen] = useState(false);
   const [notice, setNotice] = useState('');
-  const [isClaiming, setIsClaiming] = useState(false);
-  const [claimedEmail, setClaimedEmail] = useState<string | null>(null);
-  const [claimError, setClaimError] = useState('');
 
   const shareUrl =
     typeof window === 'undefined' ? '' : window.location.href.split('#')[0];
@@ -150,30 +145,9 @@ export default function ChristmasPhotos({
     setIsAddOpen(true);
   }
 
-  async function handleClaim() {
-    if (isClaiming) return;
-    setIsClaiming(true);
-    setClaimError('');
-    trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_DISCOVER_CLICKED, {
-      surface: 'photos',
-    });
-    try {
-      const claimed = await claimEventOrder(token);
-      if (claimed === null) {
-        // The claim route is not live yet: a plain sign-up is the way in.
-        window.location.assign(genfeedSignUpUrl('photos'));
-        return;
-      }
-      setClaimedEmail(claimed.emailMasked || copy.thanks.unknown);
-    } catch {
-      setClaimError(copy.photos.claimFailed);
-    }
-    setIsClaiming(false);
-  }
-
   if (loadState === 'gone' || loadState === 'error') {
     return (
-      <div className="container mx-auto max-w-xl px-6 pb-16 pt-4">
+      <div className="container mx-auto max-w-2xl px-6 pb-16 pt-4">
         <h1 className="text-4xl font-semibold leading-tight tracking-[-0.02em]">
           {loadState === 'gone'
             ? copy.photos.expiredTitle
@@ -316,46 +290,6 @@ export default function ChristmasPhotos({
             </Button>
           </Card>
 
-          <Card
-            className="mt-3"
-            padding={CardPadding.LG}
-            variant={CardVariant.BORDERED}
-          >
-            {claimedEmail === null ? (
-              <>
-                <p className="font-semibold">{copy.photos.claimTitle}</p>
-                <p className="mt-1.5 text-sm text-foreground/70">
-                  {copy.photos.claimBody}
-                </p>
-                {claimError ? (
-                  <p className="mt-3 text-sm text-destructive" role="alert">
-                    {claimError}
-                  </p>
-                ) : null}
-                <Button
-                  className="mt-4 w-full"
-                  disabled={isClaiming}
-                  onClick={() => void handleClaim()}
-                  size={ButtonSize.PUBLIC}
-                  variant={ButtonVariant.SECONDARY}
-                >
-                  {isClaiming ? (
-                    <Spinner className="size-4" />
-                  ) : (
-                    copy.photos.claim
-                  )}
-                </Button>
-              </>
-            ) : (
-              <div role="status">
-                <p className="font-semibold">{copy.photos.claimSentTitle}</p>
-                <p className="mt-1.5 text-sm text-foreground/70">
-                  {fillCopy(copy.photos.claimSentBody, { email: claimedEmail })}
-                </p>
-              </div>
-            )}
-          </Card>
-
           <div className="mt-6 text-xs text-foreground/60">
             <p>{copy.photos.onlyLink}</p>
             <Button
@@ -368,17 +302,10 @@ export default function ChristmasPhotos({
             </Button>
           </div>
 
-          <p className="mt-10 flex items-center justify-center gap-1.5 pb-24 text-xs text-foreground/50">
-            {copy.genfeed.kicker}
-            <ChristmasDiscoverLink
-              size={ButtonSize.INLINE}
-              surface="photos"
-              textTransform="none"
-              variant={ButtonVariant.LINK}
-            >
-              {copy.photos.discoverCta}
-            </ChristmasDiscoverLink>
-          </p>
+          <ChristmasLegalLinks
+            className="mt-10 justify-center pb-24"
+            copy={copy}
+          />
 
           <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background">
             <div className="mx-auto flex max-w-2xl gap-2.5 px-6 pb-4 pt-3">

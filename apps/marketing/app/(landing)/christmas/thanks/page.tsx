@@ -20,7 +20,11 @@ export default async function ChristmasThanksPage({
   const { session_id: sessionId } = await searchParams;
 
   return (
-    <ChristmasPageFrame isStandalone>
+    <ChristmasPageFrame
+      discoverLabel={copy.photos.discoverCta}
+      isStandalone
+      surface="thanks"
+    >
       <ChristmasThanks copy={copy} locale="en" sessionId={sessionId} />
     </ChristmasPageFrame>
   );

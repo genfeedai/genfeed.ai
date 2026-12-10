@@ -13,7 +13,6 @@ import LandingTopbar from '@web-components/shell/topbars/LandingTopbar';
 import { countLabel, fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
-import Link from 'next/link';
 import ChristmasDiscoverLink from './christmas-discover-link';
 import { ChristmasBackdrop, ChristmasLights } from './christmas-festive';
 import { ChristmasFlowProvider } from './christmas-flow';
@@ -32,6 +31,7 @@ import {
   ChristmasGalleryProvider,
   ChristmasLookTile,
 } from './christmas-gallery';
+import ChristmasLegalLinks from './christmas-legal-links';
 import ChristmasPageViewed from './christmas-page-viewed';
 import ChristmasTile from './christmas-tile';
 
@@ -269,14 +269,7 @@ export default function ChristmasLanding({
             {copy.genfeed.cta}
           </ChristmasDiscoverLink>
         </p>
-        <p className="flex items-center gap-5">
-          <Link className="hover:text-foreground" href="/privacy">
-            {copy.footer.privacy}
-          </Link>
-          <Link className="hover:text-foreground" href="/terms">
-            {copy.footer.terms}
-          </Link>
-        </p>
+        <ChristmasLegalLinks copy={copy} />
       </footer>
     </>
   );

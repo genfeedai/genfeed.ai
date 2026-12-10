@@ -101,14 +101,6 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
       'Compra otro pack para la misma foto. Sin subir nada de nuevo.',
     addMoreTitle: '¿Quieres más looks?',
     badge: 'Enlace privado',
-    claim: 'Abrir en Genfeed',
-    claimBody:
-      'Opcional. Abre tus fotos en una cuenta gratuita de Genfeed con una biblioteca. No se crea nada hasta que lo toques.',
-    claimFailed: 'No pudimos enviar el enlace. Inténtalo de nuevo.',
-    claimSentBody:
-      'Enviamos un enlace de un solo uso a {email}. Ábrelo y tus fotos estarán en tu Biblioteca de Genfeed.',
-    claimSentTitle: 'Revisa tu correo',
-    claimTitle: 'Guárdalas en Genfeed',
     copied: 'Enlace copiado',
     copyLink: 'Copiar enlace',
     discoverCta: 'Descubre Genfeed',
