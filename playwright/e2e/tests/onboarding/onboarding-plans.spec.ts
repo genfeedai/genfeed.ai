@@ -17,7 +17,7 @@ test.describe('Plan choice after onboarding', () => {
 
     await expect(
       page.getByRole('heading', {
-        name: 'Your first posts are ready. Pick how to start publishing.',
+        name: 'Pick how to start.',
       }),
     ).toBeVisible();
     const choice = page.getByRole('radiogroup', { name: 'Plan' });
