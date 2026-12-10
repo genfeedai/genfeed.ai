@@ -171,7 +171,7 @@ describe('TwitterAnalyticsService', () => {
       const result = await service.getMediaAnalyticsBatch(['t1'], 'token');
 
       expect(mockUserGet).toHaveBeenCalledWith('users/me', {
-        'user.fields': 'pinned_tweet_id',
+        'user.fields': 'pinned_tweet_id,public_metrics',
       });
       const learning = result.get('t1')?.learningMetrics;
       expect(learning?.isPaid).toBe(false);
@@ -211,6 +211,20 @@ describe('TwitterAnalyticsService', () => {
       const result = await service.getMediaAnalyticsBatch(['t1'], 'token');
 
       expect(result.get('t1')?.learningMetrics?.isPinned).toBe(false);
+    });
+
+    it('attaches authenticated account follower count from users/me for account snapshots', async () => {
+      mockUserClient([{ data: [tweet('t1', ownerMetrics)] }], {
+        data: {
+          id: 'me',
+          pinned_tweet_id: 'other',
+          public_metrics: { followers_count: 1420 },
+        },
+      });
+
+      const result = await service.getMediaAnalyticsBatch(['t1'], 'token');
+
+      expect(result.get('t1')?.followersCount).toBe(1420);
     });
 
     it('leaves pinned status unknown when the lookup fails', async () => {

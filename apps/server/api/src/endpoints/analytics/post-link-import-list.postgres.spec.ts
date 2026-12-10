@@ -37,7 +37,7 @@ describe.skipIf(!connectionString)(
       CREATE TEMP TABLE ingredients (id text, "organizationId" text, "isDeleted" boolean, category text);
       CREATE TEMP TABLE post_analytics (
         id text, "postId" text, "organizationId" text, "brandId" text, platform text, date timestamp,
-        "isDeleted" boolean DEFAULT false, "totalViews" integer, "totalLikes" integer,
+        "isDeleted" boolean DEFAULT false, "totalViews" integer, "impressions" integer, "totalLikes" integer,
         "totalComments" integer, "totalShares" integer, "totalSaves" integer, "engagementRate" double precision
       );
       INSERT INTO brands VALUES ('brand', 'org', false, 'My brand'), ('foreign-brand', 'foreign-org', false, 'Other brand');
@@ -46,7 +46,7 @@ describe.skipIf(!connectionString)(
         ('link-only', 'org', 'brand', 'linkedin', '2026-01-10', false, 'extension', 'LinkedIn article'),
         ('collected', 'org', 'brand', 'youtube', '2026-01-10', true, 'extension', 'YouTube import'),
         ('foreign', 'foreign-org', 'foreign-brand', 'twitter', '2026-01-10', true, 'extension', 'Other tenant');
-      INSERT INTO post_analytics VALUES ('metric', 'collected', 'org', 'brand', 'YOUTUBE', '2026-01-11', false, 100, 10, 2, 1, 0, 13);
+      INSERT INTO post_analytics VALUES ('metric', 'collected', 'org', 'brand', 'YOUTUBE', '2026-01-11', false, 100, NULL, 10, 2, 1, 0, 13);
     `);
       const module = await Test.createTestingModule({
         providers: [
