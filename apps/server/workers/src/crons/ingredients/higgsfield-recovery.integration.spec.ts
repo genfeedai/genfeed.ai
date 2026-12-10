@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { IngredientEntity } from '@api/collections/ingredients/entities/ingredient.entity';
 import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
+import { videoDispatchClaimsFixture } from '@api/collections/videos/services/video-generation-dispatch-claim.fixture';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import type { AggregatePaginateResult } from '@api/helpers/types/aggregate-paginate-result';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
@@ -175,6 +176,7 @@ async function recoveryHarness(
       } as never,
       pollQueue,
       {} as never,
+      videoDispatchClaimsFixture() as never,
     );
     await execution.execute({
       brand: { id: 'fixture-brand', organizationId: 'fixture-org' },

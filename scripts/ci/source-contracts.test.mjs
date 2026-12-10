@@ -250,7 +250,7 @@ test('retains all connected cases and their real fixture-owning API job', () => 
   assert.match(config, /include: \[.*'src\/\*\*\/\*\.spec\.ts'/);
   for (const [index, file] of CONNECTED_SOURCE_CONTRACT_FILES.entries()) {
     const source = readFileSync(path.join(root, file), 'utf8');
-    assert.equal(literalCaseCount(source, file), [17, 22, 10, 10][index]);
+    assert.equal(literalCaseCount(source, file), [17, 22, 10, 10, 17][index]);
     assert.doesNotMatch(
       source,
       /\b(?:it|describe)\.(?:skip|todo|only|skipIf|runIf)\b/,
@@ -260,7 +260,8 @@ test('retains all connected cases and their real fixture-owning API job', () => 
       assert.match(source, /throw new Error\([\s\S]*isolated test database/);
     } else {
       assert.match(source, /WORKFLOW_BILLING_TEST_DATABASE_URL/);
-      assert.match(source, /CRUN_TEST_REDIS_URL/);
+      if (!file.endsWith('video-generation-dispatch-claim.postgres.spec.ts'))
+        assert.match(source, /CRUN_TEST_REDIS_URL/);
       assert.match(source, /throw new Error\(\s*'Dedicated /);
     }
     assert.equal(config.includes(path.basename(file)), false);

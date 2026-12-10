@@ -1,6 +1,7 @@
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { BeatApiConfirmedFailureError } from '@api/services/integrations/beatapi/beatapi.service';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
+import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
 import {
   isReplicateSubmissionRejected,
   ReplicatePredictionFailedError,
@@ -18,6 +19,9 @@ export function isKnownVideoDispatchFailure(error: unknown): boolean {
   return (
     error instanceof BeatApiConfirmedFailureError ||
     error instanceof FalRequestFailedError ||
+    (error instanceof HiggsFieldProviderError &&
+      error.statusCode !== undefined &&
+      [400, 401, 403, 404, 422, 429].includes(error.statusCode)) ||
     isReplicateSubmissionRejected(error)
   );
 }
