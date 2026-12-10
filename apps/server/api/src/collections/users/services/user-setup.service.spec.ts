@@ -1,7 +1,6 @@
 import type { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
-import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -77,11 +76,6 @@ describe('UserSetupService', () => {
     ensureForOrganization: vi.fn(),
   };
 
-  const mockOnboardingCreditGrantsService = {
-    grantSignupGift: vi.fn(),
-    getOrganizationCreditsWithExpiration: vi.fn(),
-  };
-
   const mockCacheService = {
     acquireOwnedClaim: vi.fn().mockResolvedValue('claimed'),
     releaseOwnedClaim: vi.fn().mockResolvedValue(true),
@@ -104,7 +98,6 @@ describe('UserSetupService', () => {
       mockSettingsService as unknown as SettingsService,
       mockBillingAccountsService as unknown as BillingAccountsService,
       mockCreditBalanceService as unknown as CreditBalanceService,
-      mockOnboardingCreditGrantsService as unknown as OnboardingCreditGrantsService,
       mockCacheService as unknown as CacheService,
       mockLogger as unknown as LoggerService,
     );
@@ -146,15 +139,6 @@ describe('UserSetupService', () => {
       mockBillingAccountsService.ensureForOrganization.mockResolvedValue({
         id: 'ba_1',
       });
-      mockOnboardingCreditGrantsService.getOrganizationCreditsWithExpiration.mockResolvedValue(
-        {
-          credits: [],
-          total: 0,
-        },
-      );
-      mockOnboardingCreditGrantsService.grantSignupGift.mockResolvedValue(
-        undefined,
-      );
 
       mockMembersService.findOne.mockResolvedValue(null);
       mockRolesService.findOne.mockResolvedValue(mockRole);
@@ -308,12 +292,15 @@ describe('UserSetupService', () => {
       );
     });
 
-    it('should award signup gift credits for newly created organizations', async () => {
+    it('opens the credit balance at zero: a new organization gets no free credits', async () => {
       await service.initializeUserResources(userId);
 
-      expect(
-        mockOnboardingCreditGrantsService.grantSignupGift,
-      ).toHaveBeenCalledWith(orgId.toString(), userId);
+      expect(mockCreditBalanceService.getOrCreateBalance).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(Object.keys(mockCreditBalanceService)).toEqual([
+        'getOrCreateBalance',
+      ]);
     });
 
     it('should call settingsService.create once for user settings', async () => {
@@ -486,9 +473,6 @@ describe('UserSetupService', () => {
         await service.initializeUserResources(userId);
 
         expect(mockOrganizationsService.create).not.toHaveBeenCalled();
-        expect(
-          mockOnboardingCreditGrantsService.grantSignupGift,
-        ).toHaveBeenCalledWith(orgId.toString(), userId);
         expect(mockLogger.warn).toHaveBeenCalledWith(
           expect.stringContaining('Organization already exists'),
           expect.any(String),

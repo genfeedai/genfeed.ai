@@ -134,6 +134,10 @@ describe.skipIf(!connectionString)(
           OrganizationSettingsService.prototype.normalizeJourneyState,
         findOne: (where: { organizationId: string }) =>
           db.organizationSetting.findFirst({ where }),
+        findOneSelect: (
+          where: { organizationId: string },
+          select: Record<string, boolean>,
+        ) => db.organizationSetting.findFirst({ select, where }),
         patch: (id: string, data: { hasEverHadCredits: boolean }) =>
           db.organizationSetting.update({ where: { id }, data }),
       } as unknown as OrganizationSettingsService;
@@ -177,6 +181,9 @@ describe.skipIf(!connectionString)(
         logger,
       );
       vi.clearAllMocks();
+      // Rewards wait for the first payment; these orgs stand for paying ones
+      // unless a test restores the real check.
+      vi.spyOn(credits, 'isNeverPaid').mockResolvedValue(false);
     });
 
     afterEach(async () => {
@@ -231,66 +238,38 @@ describe.skipIf(!connectionString)(
       });
     }
 
-    it('grants only 25 credits when one user signs up concurrently in two owned organizations', async () => {
-      overlapFirstGrantAttempts();
-      await Promise.all(
-        organizationIds.map((id) => service.grantSignupGift(id, userId)),
-      );
-      const rows = await database().creditTransaction.findMany({
-        where: { organizationId: { in: organizationIds }, isDeleted: false },
-      });
-      const wallets = await database().creditBalance.findMany({
-        where: { organizationId: { in: organizationIds }, isDeleted: false },
-      });
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({
-        amount: 25,
-        source: 'onboarding-signup-gift',
-        actorUserId: userId,
-        referenceId: userId,
-      });
-      expect(wallets.reduce((sum, wallet) => sum + wallet.balance, 0)).toBe(25);
-      await Promise.all(
-        organizationIds.map((id) => service.grantSignupGift(id, userId)),
-      );
-      expect(
-        await database().creditTransaction.count({
-          where: { organizationId: { in: organizationIds }, isDeleted: false },
-        }),
-      ).toBe(1);
-    }, 30_000);
-
-    it('accepts concurrent signup retries for the same organization with one welcome grant', async () => {
-      overlapFirstGrantAttempts();
+    it('holds every reward until the organization has paid, then pays the held mission', async () => {
+      vi.mocked(credits.isNeverPaid).mockRestore();
       const org = organizationIds[0];
-      const outcomes = await Promise.allSettled([
-        service.grantSignupGift(org, userId),
-        service.grantSignupGift(org, userId),
-      ]);
-      expect(outcomes).toEqual([
-        { status: 'fulfilled', value: undefined },
-        { status: 'fulfilled', value: undefined },
-      ]);
-      const rows = await database().creditTransaction.findMany({
-        where: { organizationId: org, isDeleted: false },
-      });
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({
-        amount: 25,
-        source: 'onboarding-signup-gift',
-        actorUserId: userId,
-        idempotencyKey: `onboarding:welcome:${userId}`,
-        referenceId: userId,
-      });
+
+      await service.completeMissions(org, ['complete_company_info'], userId);
       expect(
-        await database().creditBalance.findFirstOrThrow({
-          where: { organizationId: org, isDeleted: false },
-        }),
-      ).toMatchObject({ balance: 25, heldAmount: 0 });
-      await service.grantSignupGift(org, userId);
+        await service.grantOnboardingAnswerCredits(org, 'brand-1', ['goals']),
+      ).toEqual([]);
       expect(
         await database().creditTransaction.count({
           where: { organizationId: org, isDeleted: false },
+        }),
+      ).toBe(0);
+
+      await database().creditTransaction.create({
+        data: {
+          amount: 1000,
+          balanceAfter: 1000,
+          category: CreditTransactionCategory.ADD,
+          organizationId: org,
+          source: 'credits-payg',
+        },
+      });
+      await service.completeMissions(org, [], userId);
+
+      expect(
+        await database().creditTransaction.count({
+          where: {
+            organizationId: org,
+            isDeleted: false,
+            source: 'onboarding-journey',
+          },
         }),
       ).toBe(1);
     }, 30_000);

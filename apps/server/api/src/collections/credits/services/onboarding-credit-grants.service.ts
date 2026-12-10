@@ -26,7 +26,6 @@ import type {
 import {
   type IOnboardingJourneyMissionState,
   ONBOARDING_ANSWER_REWARD_CREDITS,
-  ONBOARDING_SIGNUP_GIFT_CREDITS,
   ONBOARDING_TRIAL_CREDITS,
   type OnboardingJourneyMissionId,
 } from '@genfeedai/contracts/types';
@@ -37,7 +36,6 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 
 const REWARD_EXPIRY_MS = 365 * 24 * 60 * 60 * 1000;
-const WELCOME_CAMPAIGN = 'onboarding-signup-gift';
 const TRIAL_CAMPAIGN = 'onboarding-trial';
 const ANSWER_CAMPAIGN = 'onboarding-answer';
 const JOURNEY_CAMPAIGN = 'onboarding-journey';
@@ -90,92 +88,6 @@ export class OnboardingCreditGrantsService {
       userId,
       organizationId,
     );
-  }
-
-  async grantSignupGift(
-    organizationId: string,
-    userId: string,
-    options: GrantEligibilityOptions = {},
-  ): Promise<void> {
-    if (!usesMeteredCredits()) return;
-    const result = await this.runSerializable(async (tx) => {
-      const organization = await tx.organization.findFirst({
-        where: {
-          id: organizationId,
-          isDeleted: false,
-          userId,
-          isProactiveOnboarding: false,
-          warmupAccounts: { none: { isDeleted: false } },
-        },
-        select: { billingAccountId: true },
-      });
-      if (!organization) return null;
-      const idempotencyKey = `onboarding:welcome:${userId}`;
-      // tenant-scope-ignore: the welcome entitlement is user-scoped across owned organizations; historical ledger evidence survives spent/expired credit buckets.
-      const existing = await crossOrgUnsafe(
-        async () =>
-          // tenant-scope-ignore: the welcome entitlement is user-scoped across owned organizations; historical ledger evidence survives spent/expired credit buckets.
-          await tx.creditTransaction.findFirst({
-            where: {
-              category: CreditTransactionCategory.ADD,
-              isDeleted: false,
-              source: WELCOME_CAMPAIGN,
-              OR: [
-                { idempotencyKey },
-                { actorUserId: userId },
-                { organization: { userId } },
-              ],
-            },
-          }),
-      );
-      if (existing)
-        return existing.organizationId === organizationId
-          ? {
-              currentBalance: existing.balanceAfter ?? 0,
-              newBalance: existing.balanceAfter ?? 0,
-              wasApplied: false,
-            }
-          : null;
-      const eligibility = await this.signupGrantEligibility?.evaluate(tx, {
-        ipAddress: options.ipAddress,
-        source: WELCOME_CAMPAIGN,
-        userId,
-      });
-      if (eligibility && !eligibility.isEligible) return null;
-      return this.creditsUtilsService.addPromotionalCreditsInTransaction(
-        {
-          creditsToAdd: ONBOARDING_SIGNUP_GIFT_CREDITS,
-          description: 'Signup gift credits',
-          expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
-          organizationId,
-          source: WELCOME_CAMPAIGN,
-          options: {
-            actorUserId: userId,
-            billingAccountId: organization.billingAccountId ?? undefined,
-            idempotencyKey,
-            referenceId: userId,
-            referenceType: WELCOME_CAMPAIGN,
-            metadata: {
-              kind: 'promotional',
-              campaign: WELCOME_CAMPAIGN,
-              ...(eligibility?.isEligible && eligibility.emailKey
-                ? { emailKey: eligibility.emailKey }
-                : {}),
-              ...(eligibility?.isEligible && eligibility.ipKey
-                ? { ipKey: eligibility.ipKey }
-                : {}),
-            },
-          },
-        },
-        tx,
-      );
-    });
-    if (result)
-      await this.creditsUtilsService.publishCreditAddition(
-        organizationId,
-        ONBOARDING_SIGNUP_GIFT_CREDITS,
-        result,
-      );
   }
 
   /**
@@ -315,6 +227,10 @@ export class OnboardingCreditGrantsService {
     actorUserId?: string,
   ): Promise<IOnboardingJourneyMissionState[]> {
     const metered = usesMeteredCredits() && !isSelfHostedDeployment();
+    // Paid trial: a completed mission is paid by a later call once the
+    // organization has paid; an unpaid organization never holds credits.
+    const isRewardHeld =
+      metered && (await this.creditsUtilsService.isNeverPaid(organizationId));
     const outcome = await this.runSerializable(async (tx) => {
       const settings = await tx.organizationSetting.findFirst({
         where: { organizationId },
@@ -347,7 +263,8 @@ export class OnboardingCreditGrantsService {
           mission.rewardCredits = 0;
           continue;
         }
-        if (!mission.isCompleted || mission.rewardClaimed) continue;
+        if (!mission.isCompleted || mission.rewardClaimed || isRewardHeld)
+          continue;
         eligibility ??= await this.evaluateJourneyEligibility(
           tx,
           organizationId,
@@ -438,6 +355,10 @@ export class OnboardingCreditGrantsService {
       isSelfHostedDeployment()
     )
       return [];
+    // Paid trial: no account holds credits before its first payment. The
+    // answers stay saved, and the next answer after the payment pays every
+    // answered field still unpaid (the ledger key makes the rest a no-op).
+    if (await this.creditsUtilsService.isNeverPaid(organizationId)) return [];
     const additions = await this.runSerializable(async (tx) => {
       const paid: Array<{
         fieldId: OnboardingAnswerFieldId;

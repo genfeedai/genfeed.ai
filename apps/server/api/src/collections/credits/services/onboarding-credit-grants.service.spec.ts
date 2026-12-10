@@ -12,7 +12,6 @@ import type { IFreeTrialState } from '@genfeedai/contracts/interfaces/billing';
 import {
   type IOnboardingJourneyMissionState,
   ONBOARDING_JOURNEY_MISSIONS,
-  ONBOARDING_SIGNUP_GIFT_CREDITS,
   ONBOARDING_TRIAL_CREDITS,
 } from '@genfeedai/contracts/types';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -36,6 +35,7 @@ describe('OnboardingCreditGrantsService', () => {
   const sessionFindFirst = vi.fn();
   const countGrants = vi.fn();
   const effects = vi.fn();
+  const isNeverPaid = vi.fn<() => Promise<boolean>>();
   const trialState = vi.fn<() => Promise<IFreeTrialState>>();
   const logger = { log: vi.fn(), warn: vi.fn() };
   const grants = vi.fn(
@@ -100,6 +100,7 @@ describe('OnboardingCreditGrantsService', () => {
     } as OrganizationSettingsService,
     {
       addPromotionalCreditsInTransaction: grants,
+      isNeverPaid,
       publishCreditAddition: effects,
     } as unknown as CreditsUtilsService,
     { getState: trialState } as unknown as FreeTrialService,
@@ -114,6 +115,7 @@ describe('OnboardingCreditGrantsService', () => {
     revision = 0;
     ledger = [];
     failUpdate = false;
+    isNeverPaid.mockResolvedValue(false);
     historicalGift.mockResolvedValue(null);
     userFindFirst.mockResolvedValue({
       email: 'verified@example.com',
@@ -171,14 +173,6 @@ describe('OnboardingCreditGrantsService', () => {
     expect(balance).toBe(25);
     expect(ledger).toHaveLength(1);
     expect(effects).toHaveBeenCalledTimes(2);
-  });
-  it('keeps concurrent signup retries at a single 25-credit entitlement', async () => {
-    await Promise.all([
-      service.grantSignupGift('org', 'user'),
-      service.grantSignupGift('org', 'user'),
-    ]);
-    expect(balance).toBe(25);
-    expect(ledger).toHaveLength(1);
   });
   it('merges different concurrent missions from fresh state', async () => {
     await Promise.all([
@@ -298,41 +292,12 @@ describe('OnboardingCreditGrantsService', () => {
     await service.completeMissions('org', []);
     expect(grants).not.toHaveBeenCalled();
   });
-  it('preserves the 25 signup and 175 mission reward amounts', async () => {
-    await service.grantSignupGift('org', 'user');
-    expect(balance).toBe(25);
+  it('preserves the 175 mission reward amount', async () => {
     await service.completeMissions(
       'org',
       ONBOARDING_JOURNEY_MISSIONS.map((m) => m.id),
     );
-    expect(balance).toBe(200);
-  });
-  it('suppresses historical signup gifts even after all credits expired or were spent', async () => {
-    historicalGift.mockResolvedValue({ id: 'legacy', amount: 25 });
-    await service.grantSignupGift('org', 'user');
-    expect(grants).not.toHaveBeenCalled();
-    expect(historicalGift).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ source: 'onboarding-signup-gift' }),
-      }),
-    );
-  });
-  it('only recovers ordinary owner signup gifts', async () => {
-    findOrganization.mockResolvedValue(null);
-    await service.grantSignupGift('org', 'invited');
-    expect(grants).not.toHaveBeenCalled();
-    expect(findOrganization).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          userId: 'invited',
-          isProactiveOnboarding: false,
-          warmupAccounts: { none: { isDeleted: false } },
-        }),
-      }),
-    );
-    findOrganization.mockResolvedValue(organization);
-    await service.grantSignupGift('org', 'user');
-    expect(balance).toBe(25);
+    expect(balance).toBe(175);
   });
   describe('free-trial credits (card claim)', () => {
     it('grants 75 credits once per user across repeated and concurrent claims', async () => {
@@ -412,14 +377,12 @@ describe('OnboardingCreditGrantsService', () => {
       });
     });
 
-    it('stacks on the 25-credit signup gift and the per-answer rewards', async () => {
-      await service.grantSignupGift('org', 'user');
+    it('stacks on the per-answer rewards', async () => {
       await service.grantOnboardingAnswerCredits('org', 'brand-1', ['goals']);
       await service.claimTrialCredits('org', 'user');
 
-      expect(balance).toBe(ONBOARDING_SIGNUP_GIFT_CREDITS + 5 + 75);
+      expect(balance).toBe(5 + 75);
       expect(ledger).toEqual([
-        'onboarding:welcome:user',
         'onboarding:answer:brand-1:goals',
         'onboarding:trial:user',
       ]);
@@ -547,99 +510,11 @@ describe('OnboardingCreditGrantsService', () => {
   it('persists self-hosted completion without calling the metered implementation', async () => {
     vi.mocked(deployment.isSelfHostedDeployment).mockReturnValue(true);
     vi.mocked(deployment.usesMeteredCredits).mockReturnValue(false);
-    await service.grantSignupGift('org', 'user');
     await service.completeMissions('org', ['complete_company_info']);
     expect(
       missions.find((m) => m.id === 'complete_company_info')?.isCompleted,
     ).toBe(true);
     expect(grants).not.toHaveBeenCalled();
-  });
-  describe('deferred hosted signup gifts', () => {
-    const guarded = new OnboardingCreditGrantsService(
-      { runInTransaction: transaction } as unknown as TransactionUtil,
-      {} as OrganizationSettingsService,
-      {
-        addPromotionalCreditsInTransaction: grants,
-        publishCreditAddition: effects,
-      } as unknown as CreditsUtilsService,
-      { getState: trialState } as unknown as FreeTrialService,
-      logger as unknown as LoggerService,
-      undefined,
-      new SignupGrantEligibilityService(logger as unknown as LoggerService),
-    );
-
-    it('defers a verified OAuth gift without an IP and settles once after session creation, including concurrent retries', async () => {
-      await guarded.grantSignupGift('org', 'user');
-      expect(balance).toBe(0);
-      expect(grants).not.toHaveBeenCalled();
-
-      sessionFindFirst.mockResolvedValue({ ipAddress: '203.0.113.7' });
-      await Promise.all([
-        guarded.grantSignupGift('org', 'user'),
-        guarded.grantSignupGift('org', 'user'),
-      ]);
-      await guarded.grantSignupGift('org', 'user');
-
-      expect(balance).toBe(ONBOARDING_SIGNUP_GIFT_CREDITS);
-      expect(ledger).toEqual(['onboarding:welcome:user']);
-      expect(grants).toHaveBeenCalledWith(
-        expect.objectContaining({
-          options: expect.objectContaining({
-            metadata: expect.objectContaining({
-              emailKey: expect.stringMatching(/^[0-9a-f]{64}$/),
-              ipKey: expect.stringMatching(/^[0-9a-f]{64}$/),
-            }),
-          }),
-        }),
-        expect.anything(),
-      );
-      expect(JSON.stringify(grants.mock.calls)).not.toContain('203.0.113.7');
-    });
-
-    it('still withholds a session-backed gift from an unverified or previously rewarded canonical mailbox', async () => {
-      sessionFindFirst.mockResolvedValue({ ipAddress: '203.0.113.7' });
-      userFindFirst.mockResolvedValue({
-        email: 'verified@example.com',
-        emailVerified: false,
-      });
-      await guarded.grantSignupGift('org', 'user');
-      expect(balance).toBe(0);
-
-      userFindFirst.mockResolvedValue({
-        email: 'verified+alias@example.com',
-        emailVerified: true,
-      });
-      historicalGift
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 'other-account-gift' });
-      await guarded.grantSignupGift('org', 'user');
-      expect(grants).not.toHaveBeenCalled();
-    });
-
-    it('refuses a deferred gift at the durable daily IP limit', async () => {
-      await guarded.grantSignupGift('org', 'user');
-      sessionFindFirst.mockResolvedValue({ ipAddress: '203.0.113.7' });
-      countGrants.mockResolvedValue(5);
-      await guarded.grantSignupGift('org', 'user');
-      expect(balance).toBe(0);
-      expect(grants).not.toHaveBeenCalled();
-      expect(countGrants).toHaveBeenCalledWith({
-        where: expect.objectContaining({
-          source: 'onboarding-signup-gift',
-          metadata: {
-            path: ['ipKey'],
-            equals: expect.stringMatching(/^[0-9a-f]{64}$/),
-          },
-        }),
-      });
-    });
-
-    it('preserves the self-hosted exemption when there is no session IP', async () => {
-      vi.mocked(deployment.isSelfHostedDeployment).mockReturnValue(true);
-      await guarded.grantSignupGift('org', 'user');
-      expect(balance).toBe(ONBOARDING_SIGNUP_GIFT_CREDITS);
-      expect(userFindFirst).not.toHaveBeenCalled();
-    });
   });
   describe('free-credit eligibility', () => {
     const evaluate = vi.fn();
@@ -651,6 +526,7 @@ describe('OnboardingCreditGrantsService', () => {
       } as OrganizationSettingsService,
       {
         addPromotionalCreditsInTransaction: grants,
+        isNeverPaid,
         publishCreditAddition: effects,
       } as unknown as CreditsUtilsService,
       { getState: trialState } as unknown as FreeTrialService,
@@ -659,13 +535,12 @@ describe('OnboardingCreditGrantsService', () => {
       { evaluate } as unknown as SignupGrantEligibilityService,
     );
 
-    it('withholds the signup gift and the trial credits from an ineligible user', async () => {
+    it('withholds the trial credits from an ineligible user', async () => {
       evaluate.mockResolvedValue({
         isEligible: false,
         reason: 'email-unverified',
       });
 
-      await guarded.grantSignupGift('org', 'user');
       await expect(guarded.claimTrialCredits('org', 'user')).resolves.toBe(
         'not-eligible',
       );
@@ -674,7 +549,7 @@ describe('OnboardingCreditGrantsService', () => {
       expect(balance).toBe(0);
     });
 
-    it('records the mailbox, IP and card keys on each grant it pays', async () => {
+    it('records the mailbox, IP and card keys on the grant it pays', async () => {
       evaluate.mockResolvedValue({
         cardKey: 'card-key',
         emailKey: 'mailbox-key',
@@ -682,13 +557,8 @@ describe('OnboardingCreditGrantsService', () => {
         isEligible: true,
       });
 
-      await guarded.grantSignupGift('org', 'user');
       await guarded.claimTrialCredits('org', 'user', { cardKey: 'card-key' });
 
-      expect(evaluate).toHaveBeenCalledWith(expect.anything(), {
-        source: 'onboarding-signup-gift',
-        userId: 'user',
-      });
       expect(evaluate).toHaveBeenCalledWith(expect.anything(), {
         cardKey: 'card-key',
         isCardRequired: true,
@@ -704,10 +574,10 @@ describe('OnboardingCreditGrantsService', () => {
           },
         });
       }
-      expect(grants.mock.calls[1]?.[0].options).toMatchObject({
+      expect(grants.mock.calls[0]?.[0].options).toMatchObject({
         metadata: { cardKey: 'card-key' },
       });
-      expect(balance).toBe(100);
+      expect(balance).toBe(75);
     });
 
     describe('completeMissions', () => {
@@ -849,18 +719,84 @@ describe('OnboardingCreditGrantsService', () => {
         expect(balance).toBe(75);
       });
     });
+  });
+});
 
-    it('does not re-evaluate a user who already collected the grant', async () => {
-      historicalGift.mockResolvedValue({
-        balanceAfter: 25,
-        id: 'earlier',
-        organizationId: 'org',
-      });
+describe('OnboardingCreditGrantsService paid trial', () => {
+  const grants = vi.fn();
+  const isNeverPaid = vi.fn<() => Promise<boolean>>();
+  const transaction = vi.fn();
+  const service = new OnboardingCreditGrantsService(
+    { runInTransaction: transaction } as unknown as TransactionUtil,
+    {} as OrganizationSettingsService,
+    {
+      addPromotionalCreditsInTransaction: grants,
+      isNeverPaid,
+      publishCreditAddition: vi.fn(),
+    } as unknown as CreditsUtilsService,
+    {} as FreeTrialService,
+    { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+  );
 
-      await guarded.grantSignupGift('org', 'user');
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(deployment, 'isSelfHostedDeployment').mockReturnValue(false);
+    vi.spyOn(deployment, 'usesMeteredCredits').mockReturnValue(true);
+  });
+  afterEach(() => vi.restoreAllMocks());
 
-      expect(evaluate).not.toHaveBeenCalled();
-    });
+  it('pays no answer credits before the first payment', async () => {
+    isNeverPaid.mockResolvedValue(true);
+
+    await expect(
+      service.grantOnboardingAnswerCredits('org', 'brand-1', ['goals']),
+    ).resolves.toEqual([]);
+
+    expect(grants).not.toHaveBeenCalled();
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('holds a completed mission reward until the organization has paid', async () => {
+    isNeverPaid.mockResolvedValue(true);
+    const state = OrganizationSettingsService.prototype.normalizeJourneyState();
+    const update = vi.fn();
+    transaction.mockImplementation(
+      async (operation: (tx: PrismaTransactionClient) => Promise<unknown>) =>
+        operation({
+          organizationSetting: {
+            findFirst: async () => ({
+              id: 'settings',
+              onboardingJourneyMissions: state,
+            }),
+            update,
+          },
+        } as unknown as PrismaTransactionClient),
+    );
+    const held = new OnboardingCreditGrantsService(
+      { runInTransaction: transaction } as unknown as TransactionUtil,
+      {
+        normalizeJourneyState:
+          OrganizationSettingsService.prototype.normalizeJourneyState,
+      } as OrganizationSettingsService,
+      {
+        addPromotionalCreditsInTransaction: grants,
+        isNeverPaid,
+        publishCreditAddition: vi.fn(),
+      } as unknown as CreditsUtilsService,
+      {} as FreeTrialService,
+      { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    );
+
+    const result = await held.completeMissions('org', [
+      'complete_company_info',
+    ]);
+
+    expect(grants).not.toHaveBeenCalled();
+    const mission = result.find(
+      (entry) => entry.id === 'complete_company_info',
+    );
+    expect(mission?.isCompleted).toBe(true);
+    expect(mission?.rewardClaimed).toBe(false);
   });
 });
 

@@ -342,9 +342,17 @@ export class AgentOnboardingBrandSetupToolHandler {
       );
     // Answer credits are an onboarding reward only, so an in-flow answer
     // after onboarding never grants them.
+    // Rewards wait for the first payment, so every answered field is offered
+    // to the grant: the ledger key makes the ones already paid a no-op.
     const rewardedFields =
       saveMode === 'onboarding'
-        ? await this.grantAnswerCredits(ctx, brandId, answeredFields)
+        ? await this.grantAnswerCredits(
+            ctx,
+            brandId,
+            ONBOARDING_ANSWER_FIELD_IDS.filter(
+              (fieldId) => progress.fields[fieldId]?.status === 'answered',
+            ),
+          )
         : [];
     return {
       creditsUsed: 0,
