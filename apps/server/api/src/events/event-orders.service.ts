@@ -17,6 +17,13 @@ import { Injectable } from '@nestjs/common';
 
 const RESEND_COOLDOWN_MS = 5 * 60_000;
 
+function toPhotoStatus(status: string): EventCheckoutPhoto['status'] {
+  if (status === 'ready' || status === 'running' || status === 'failed') {
+    return status;
+  }
+  return 'pending';
+}
+
 interface EventOrderViewImage {
   height: number | null;
   url: string;
@@ -31,13 +38,28 @@ interface EventOrderViewLook {
 }
 
 export interface EventOrderView {
-  availableLookKeys: string[];
   claimed: boolean;
   emailMasked: string;
   expiresAt: string;
   looks: EventOrderViewLook[];
   photoCount: number;
   slug: string;
+  status: string;
+}
+
+/** One photo of a checkout, for the live "making your photos" page. */
+export interface EventCheckoutPhoto {
+  height: number | null;
+  lookKey: string;
+  position: number;
+  status: 'failed' | 'pending' | 'ready' | 'running';
+  url?: string;
+  width: number | null;
+}
+
+export interface EventCheckoutSessionView {
+  emailMasked: string;
+  photos: EventCheckoutPhoto[];
   status: string;
 }
 
@@ -121,9 +143,6 @@ export class EventOrdersService {
     }
 
     return {
-      availableLookKeys: config.looks
-        .map((look) => look.key)
-        .filter((key) => !order.lookKeys.includes(key)),
       claimed: order.claimedUserId !== null,
       emailMasked: maskEventEmail(order.email),
       expiresAt: order.expiresAt.toISOString(),
@@ -134,13 +153,24 @@ export class EventOrdersService {
     };
   }
 
-  /** Where a checkout stands, for the page the buyer lands on after paying. */
+  /**
+   * Where a checkout stands, for the page the buyer lands on after paying. It
+   * carries the photos of this checkout as they finish, so the page can show
+   * them appearing. The Stripe session id is the buyer's own secret, so it
+   * opens only the photos of the checkout it paid for, never the private link.
+   */
   async checkoutSessionStatus(
     sessionId: string,
-  ): Promise<{ emailMasked: string; status: string }> {
+  ): Promise<EventCheckoutSessionView> {
     // tenant-scope-ignore: the checkout belongs to an event order, which belongs to no organization.
     const checkout = await this.prisma.eventOrderCheckout.findUnique({
-      include: { order: true },
+      include: {
+        order: {
+          include: {
+            images: { orderBy: [{ lookKey: 'asc' }, { position: 'asc' }] },
+          },
+        },
+      },
       where: { stripeSessionId: sessionId },
     });
     if (!checkout || checkout.order.isDeleted) {
@@ -154,9 +184,31 @@ export class EventOrdersService {
     if (order.status === 'ready' && order.deliveryEmailSentAt === null) {
       this.fulfilment.retryReadyEmailInBackground(order.id);
     }
+    const isOpen = checkout.status === 'open';
+    const photos: EventCheckoutPhoto[] = isOpen
+      ? []
+      : await Promise.all(
+          order.images
+            .filter((image) => checkout.lookKeys.includes(image.lookKey))
+            .map(async (image) => ({
+              height: image.height,
+              lookKey: image.lookKey,
+              position: image.position,
+              status: toPhotoStatus(image.status),
+              url:
+                image.status === 'ready' && image.storageKey
+                  ? await this.filesClient.getPresignedDownloadUrlForObjectKey(
+                      image.storageKey,
+                      PHOTO_URL_SECONDS,
+                    )
+                  : undefined,
+              width: image.width,
+            })),
+        );
     return {
       emailMasked: maskEventEmail(order.email),
-      status: checkout.status === 'open' ? 'pending' : order.status,
+      photos,
+      status: isOpen ? 'pending' : order.status,
     };
   }
 

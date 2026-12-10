@@ -18,14 +18,17 @@ import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { useState } from 'react';
 import { addEventLooks } from './christmas-api';
-import { formatUsd } from './christmas-format';
+import {
+  MOST_POPULAR_PACK_PHOTOS,
+  maxLooksFor,
+  packPrice,
+} from './christmas-format';
 import ChristmasLookPicker from './christmas-look-picker';
+import ChristmasPackPicker from './christmas-pack-picker';
 
 export interface ChristmasAddLooksDialogProps {
   config: EventPageConfig;
   copy: ChristmasCopy;
-  /** Looks the order already has: not offered again. */
-  haveKeys: readonly string[];
   locale: MarketingLocale;
   onOpenChange: (open: boolean) => void;
   open: boolean;
@@ -36,20 +39,34 @@ export interface ChristmasAddLooksDialogProps {
 export default function ChristmasAddLooksDialog({
   config,
   copy,
-  haveKeys,
   locale,
   onOpenChange,
   open,
   token,
 }: ChristmasAddLooksDialogProps): React.ReactElement {
+  const [photos, setPhotos] = useState(
+    () =>
+      config.pricing.packs.find(
+        (pack) => pack.photos === MOST_POPULAR_PACK_PHOTOS,
+      )?.photos ??
+      config.pricing.packs[0]?.photos ??
+      1,
+  );
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [isPaying, setIsPaying] = useState(false);
-  const offered = config.looks.filter((look) => !haveKeys.includes(look.key));
-  const total = formatUsd(
-    // Added looks are all charged at the extra-look price.
-    selected.length * config.pricing.extraLookCents,
-  );
+  const maxLooks = maxLooksFor(config, photos);
+  const total = packPrice(config, photos);
+
+  /** A pack covers at most `maxLooks` looks: the newest picks stay. */
+  function chooseLooks(keys: string[]) {
+    setSelected(keys.length > maxLooks ? keys.slice(-maxLooks) : keys);
+  }
+
+  function choosePack(next: number) {
+    setPhotos(next);
+    setSelected((current) => current.slice(0, maxLooksFor(config, next)));
+  }
 
   async function handleAdd() {
     if (selected.length === 0 || isPaying) {
@@ -58,7 +75,7 @@ export default function ChristmasAddLooksDialog({
     setError('');
     setIsPaying(true);
     try {
-      const { url } = await addEventLooks(token, selected, locale);
+      const { url } = await addEventLooks(token, selected, photos, locale);
       if (!url) {
         throw new Error('Checkout URL missing');
       }
@@ -74,20 +91,29 @@ export default function ChristmasAddLooksDialog({
       <DialogContent className="max-h-dvh max-w-md" showCloseButton>
         <DialogHeader>
           <DialogTitle className="text-2xl">{copy.photos.addMore}</DialogTitle>
-          <DialogDescription>
-            {offered.length === 0
-              ? copy.photos.pickNone
-              : fillCopy(copy.photos.addMoreBody, {
-                  price: formatUsd(config.pricing.extraLookCents),
-                })}
-          </DialogDescription>
+          <DialogDescription>{copy.photos.addMoreBody}</DialogDescription>
         </DialogHeader>
         <DialogBody>
+          <p className="mb-2 text-sm font-semibold">
+            {copy.looksStep.packTitle}
+          </p>
+          <ChristmasPackPicker
+            config={config}
+            copy={copy}
+            locale={locale}
+            onChange={choosePack}
+            value={photos}
+          />
+          <p className="mb-2 mt-5 text-sm text-muted-foreground">
+            {fillCopy(copy.looksStep.pickUpTo, {
+              n: countLabel(copy, 'looks', maxLooks, locale),
+            })}
+          </p>
           <ChristmasLookPicker
             ariaLabel={copy.photos.addMore}
             copy={copy}
-            looks={offered}
-            onChange={setSelected}
+            looks={config.looks}
+            onChange={chooseLooks}
             selected={selected}
           />
         </DialogBody>
@@ -98,7 +124,7 @@ export default function ChristmasAddLooksDialog({
         ) : null}
         <DialogFooter className="sm:flex-col">
           <p className="text-sm text-muted-foreground">
-            {countLabel(copy, 'looks', selected.length, locale)}
+            {countLabel(copy, 'photos', photos, locale)}
             {' · '}
             {total}
           </p>

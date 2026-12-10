@@ -146,7 +146,6 @@ export class PublicEventsController {
       label: config.label,
       linkTtlDays: config.linkTtlDays,
       looks: config.looks,
-      photosPerLook: config.photosPerLook,
       pricing: config.pricing,
       slug: config.slug,
     };

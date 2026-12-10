@@ -29,10 +29,8 @@ export const CHRISTMAS_COPY_EN: ChristmasCopy = {
     terms: 'Terms',
   },
   genfeed: {
-    body: 'Genfeed is the content agent behind these photos. It makes images, video and posts for your brand and publishes them for you.',
     cta: 'Discover Genfeed',
     kicker: 'Made with Genfeed',
-    title: 'From brief to feed',
   },
   hero: {
     cta: 'Make my photos',
@@ -45,7 +43,10 @@ export const CHRISTMAS_COPY_EN: ChristmasCopy = {
   how: {
     steps: [
       { body: 'One clear photo of you', title: 'Upload a photo' },
-      { body: 'Each look gives you {n} photos', title: 'Pick your looks' },
+      {
+        body: 'Choose your pack and your favourite looks',
+        title: 'Pick your looks',
+      },
       {
         body: 'Your private link arrives by email',
         title: 'Download and share',
@@ -80,14 +81,16 @@ export const CHRISTMAS_COPY_EN: ChristmasCopy = {
         label: 'Winter walk',
       },
     },
-    sub: 'Each look gives you {n} photos',
+    sub: 'Your photos are split across the looks you pick',
     title: 'Turn your photo into Christmas in one tap',
   },
   looksStep: {
     continue: 'Continue',
     oneTime: 'One-time payment',
-    sub: 'Each look gives you {n} photos',
     title: 'Pick your looks',
+    packTitle: 'How many photos?',
+    pickUpTo: 'Pick up to {n}. We split your photos across them.',
+    popular: 'Most popular',
   },
   meta: {
     description:
@@ -98,7 +101,7 @@ export const CHRISTMAS_COPY_EN: ChristmasCopy = {
   photos: {
     addFailed: 'We could not start checkout. Try again.',
     addMore: 'Add more looks',
-    addMoreBody: 'Add any look for {price}. Same photo, no new upload.',
+    addMoreBody: 'Buy another pack for the same photo. No new upload.',
     addMoreTitle: 'Want more looks?',
     badge: 'Private link',
     claim: 'Open in Genfeed',
@@ -111,10 +114,7 @@ export const CHRISTMAS_COPY_EN: ChristmasCopy = {
     claimTitle: 'Keep them in Genfeed',
     copied: 'Link copied',
     copyLink: 'Copy link',
-    discoverBody:
-      'Make images, video and posts for your brand, then publish them.',
     discoverCta: 'Discover Genfeed',
-    discoverTitle: 'Make more with Genfeed',
     download: 'Download all',
     downloadSaved: 'Saving your photos',
     expiredBody: 'This link has ended. Make a new set of photos any time.',
@@ -127,7 +127,6 @@ export const CHRISTMAS_COPY_EN: ChristmasCopy = {
     lostLink: 'Lost the link? We send it again to your email.',
     meta: '{photos} · available until {date}',
     onlyLink: 'Only people with this link can open this page.',
-    pickNone: 'You have every look',
     saveAll: 'Save photos',
     share: 'Share',
     shareNative: 'Share with…',
@@ -136,10 +135,7 @@ export const CHRISTMAS_COPY_EN: ChristmasCopy = {
     shareWhatsapp: 'WhatsApp',
   },
   pricing: {
-    allLooks: 'All {n} looks, {photos}',
     note: 'One-time payment. No subscription, no account.',
-    oneLook: '1 look, {photos}',
-    someLooks: '{n} looks, {photos}',
     title: 'Pay once',
   },
   resend: {
@@ -153,25 +149,23 @@ export const CHRISTMAS_COPY_EN: ChristmasCopy = {
   thanks: {
     failed:
       'Something went wrong while making your photos. We will email you as soon as they are ready.',
-    body: 'We are making your photos. The link arrives at {email}.',
+    body: 'Watch them appear. We also email your private link to {email}.',
     heading: 'Check your email',
-    keepOpen: 'Stay on this page or close it. We email the link either way.',
     noSession: 'We could not find this payment. Check your email for the link.',
-    paid: 'Payment received',
-    readyBody: 'Your private link is ready. We also sent it to {email}.',
+    readyBody:
+      'Your photos are ready. We also sent your private link to {email}.',
     readyHeading: 'Your photos are ready',
-    steps: [
-      'Reading your photo',
-      'Styling your looks',
-      'Adding the finishing touches',
-    ],
     unknown: 'we could not read the address',
+    makingHeading: 'Making your photos',
+    progress: '{done} of {total} photos ready',
+    failedPhoto: 'This one did not finish. We will email you.',
   },
   upload: {
     badType: 'Use a JPEG, PNG or WebP photo.',
+    camera: 'Take a photo',
     change: 'Change photo',
     choose: 'Choose a photo',
-    chooseHint: 'From your camera roll or camera',
+    chooseHint: 'From your photos',
     failed: 'We could not upload that photo. Try another one.',
     next: 'Pick my looks',
     sub: 'One clear photo of you works best',

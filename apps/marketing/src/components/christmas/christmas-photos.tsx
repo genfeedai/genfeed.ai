@@ -9,6 +9,7 @@ import {
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
 import { ClipboardService } from '@services/core/clipboard.service';
 import Card from '@ui/card/Card';
+import ImageLightbox from '@ui/layouts/lightbox/ImageLightbox';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
@@ -26,7 +27,7 @@ import {
 } from './christmas-api';
 import { genfeedSignUpUrl } from './christmas-attribution';
 import ChristmasDiscoverLink from './christmas-discover-link';
-import { formatUsd, lookText } from './christmas-format';
+import { lookText } from './christmas-format';
 import ChristmasPageViewed from './christmas-page-viewed';
 import { createPollStore, usePollSnapshot } from './christmas-poll-store';
 import ChristmasResendDialog from './christmas-resend-dialog';
@@ -73,6 +74,7 @@ export default function ChristmasPhotos({
     [token],
   );
   const { data: order, status: loadState } = usePollSnapshot(orderStore);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isResendOpen, setIsResendOpen] = useState(false);
@@ -84,7 +86,16 @@ export default function ChristmasPhotos({
   const shareUrl =
     typeof window === 'undefined' ? '' : window.location.href.split('#')[0];
   const images = order?.looks.flatMap((look) => look.images) ?? [];
-  const haveKeys = order?.looks.map((look) => look.key) ?? [];
+  const viewerItems =
+    order?.looks.flatMap((look) => {
+      const label = lookText(copy, { ...look, description: '' }).label;
+      return look.images.map((image, index) => ({
+        alt: `${label || look.label} ${index + 1}`,
+        height: image.height,
+        src: image.url,
+        width: image.width,
+      }));
+    }) ?? [];
   const isWorking = order !== null && !isFinished(order);
 
   function flash(message: string) {
@@ -236,8 +247,11 @@ export default function ChristmasPhotos({
         </div>
       ) : null}
 
-      {order?.looks.map((look) => {
+      {order?.looks.map((look, lookIndex) => {
         const text = lookText(copy, { ...look, description: '' });
+        const firstIndex = order.looks
+          .slice(0, lookIndex)
+          .reduce((count, earlier) => count + earlier.images.length, 0);
         return (
           <section className="mt-8" key={look.key}>
             <h2 className="mb-2 text-base font-semibold">
@@ -250,16 +264,22 @@ export default function ChristmasPhotos({
                     className="overflow-hidden rounded-lg bg-card"
                     key={image.url}
                   >
-                    {/* Signed, short-lived URLs from the events API: not optimizable by the image loader. */}
-                    {/* biome-ignore lint/performance/noImgElement: signed URL */}
-                    <img
-                      alt={`${text.label || look.label} ${index + 1}`}
-                      className="aspect-[4/5] size-full object-cover"
-                      height={image.height}
-                      loading="lazy"
-                      src={image.url}
-                      width={image.width}
-                    />
+                    <button
+                      className="block size-full cursor-zoom-in"
+                      onClick={() => setViewerIndex(firstIndex + index)}
+                      type="button"
+                    >
+                      {/* Signed, short-lived URLs from the events API: not optimizable by the image loader. */}
+                      {/* biome-ignore lint/performance/noImgElement: signed URL */}
+                      <img
+                        alt={`${text.label || look.label} ${index + 1}`}
+                        className="aspect-[4/5] size-full object-cover"
+                        height={image.height}
+                        loading="lazy"
+                        src={image.url}
+                        width={image.width}
+                      />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -272,6 +292,14 @@ export default function ChristmasPhotos({
         );
       })}
 
+      <ImageLightbox
+        index={viewerIndex ?? 0}
+        items={viewerItems}
+        onClose={() => setViewerIndex(null)}
+        onIndexChange={setViewerIndex}
+        open={viewerIndex !== null}
+      />
+
       {order ? (
         <>
           <Card
@@ -282,9 +310,7 @@ export default function ChristmasPhotos({
           >
             <p className="font-semibold">{copy.photos.addMoreTitle}</p>
             <p className="mt-1.5 text-sm text-foreground/70">
-              {fillCopy(copy.photos.addMoreBody, {
-                price: formatUsd(config.pricing.extraLookCents),
-              })}
+              {copy.photos.addMoreBody}
             </p>
             <Button
               className="mt-4 w-full"
@@ -347,15 +373,17 @@ export default function ChristmasPhotos({
             </Button>
           </div>
 
-          <div className="mt-10 border-t border-border pt-8 text-center">
-            <p className="text-lg font-semibold">{copy.genfeed.kicker}</p>
-            <p className="mx-auto mb-4 mt-1.5 max-w-sm text-sm text-foreground/70">
-              {copy.photos.discoverBody}
-            </p>
-            <ChristmasDiscoverLink surface="photos">
+          <p className="mt-10 flex items-center justify-center gap-1.5 pb-24 text-xs text-foreground/50">
+            {copy.genfeed.kicker}
+            <ChristmasDiscoverLink
+              size={ButtonSize.INLINE}
+              surface="photos"
+              textTransform="none"
+              variant={ButtonVariant.LINK}
+            >
               {copy.photos.discoverCta}
             </ChristmasDiscoverLink>
-          </div>
+          </p>
 
           <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background">
             <div className="mx-auto flex max-w-2xl gap-2.5 px-6 pb-4 pt-3">
@@ -394,7 +422,6 @@ export default function ChristmasPhotos({
         <ChristmasAddLooksDialog
           config={config}
           copy={copy}
-          haveKeys={haveKeys}
           locale={locale}
           onOpenChange={setIsAddOpen}
           open={isAddOpen}

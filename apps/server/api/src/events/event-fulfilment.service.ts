@@ -3,9 +3,11 @@ import {
   EVENT_IMAGE_COST_CENTS,
   EventImageGeneratorService,
 } from '@api/events/event-image-generator.service';
+import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type { StripeCheckoutSession } from '@api/services/integrations/stripe/services/stripe.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { FileInputType } from '@genfeedai/contracts';
@@ -13,6 +15,7 @@ import {
   EVENT_PAGES,
   EVENT_PAID_EVENT,
   isEventSlug,
+  splitEventPhotos,
 } from '@genfeedai/contracts/constants';
 import type { EventOrderImage } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -23,6 +26,17 @@ const MAX_ATTEMPTS = 2;
 const STALE_RUNNING_MS = 8 * 60_000;
 const CONCURRENCY = 3;
 const DAY_MS = 24 * 60 * 60_000;
+/**
+ * Replicate answers 429 to an account with a low balance after one request
+ * (see `replicate-provider.error.ts`), so photos of one order throttle each
+ * other. A throttled photo waits and goes again; the waits do not count as
+ * attempts, up to this many.
+ */
+const MAX_THROTTLE_WAITS = 10;
+
+function isThrottled(error: unknown): boolean {
+  return error instanceof ReplicateProviderError && error.isRetryable;
+}
 
 /**
  * Turns a paid event checkout into photos. State lives in the database
@@ -33,6 +47,9 @@ const DAY_MS = 24 * 60 * 60_000;
 @Traced()
 @Injectable()
 export class EventFulfilmentService {
+  /** Seconds-long in production; a spec shortens it. */
+  static throttleWaitMs = 15_000;
+
   private readonly inFlight = new Set<string>();
 
   constructor(
@@ -40,6 +57,7 @@ export class EventFulfilmentService {
     private readonly filesClient: FilesClientService,
     private readonly generator: EventImageGeneratorService,
     private readonly deliveryEmail: EventDeliveryEmailService,
+    private readonly library: EventLibraryImportService,
     private readonly funnel: ServerFunnelCaptureService,
     private readonly loggerService: LoggerService,
   ) {}
@@ -211,12 +229,25 @@ export class EventFulfilmentService {
         },
         where: { id: orderId },
       });
+      // A pack's photos are split across its looks. A look bought again
+      // continues after the photos it already has.
+      const have = await tx.eventOrderImage.groupBy({
+        _count: { _all: true },
+        by: ['lookKey'],
+        where: { orderId },
+      });
+      const taken = new Map(have.map((row) => [row.lookKey, row._count._all]));
+      // A checkout made before packs existed (photos = 0) bought 3 per look.
+      const split =
+        checkout.photos > 0
+          ? splitEventPhotos(checkout.lookKeys, checkout.photos)
+          : checkout.lookKeys.map((lookKey) => ({ count: 3, lookKey }));
       await tx.eventOrderImage.createMany({
-        data: added.flatMap((lookKey) =>
-          Array.from({ length: config.photosPerLook }, (_, position) => ({
+        data: split.flatMap(({ count, lookKey }) =>
+          Array.from({ length: count }, (_, index) => ({
             lookKey,
             orderId,
-            position,
+            position: (taken.get(lookKey) ?? 0) + index,
           })),
         ),
         skipDuplicates: true,
@@ -289,12 +320,20 @@ export class EventFulfilmentService {
   ): Promise<void> {
     let attempts = image.attempts;
     let resumePredictionId = image.predictionId;
+    let throttleWaits = 0;
 
     while (true) {
       try {
         await this.generateOnce(order, image, resumePredictionId);
         return;
       } catch (error: unknown) {
+        if (isThrottled(error) && throttleWaits < MAX_THROTTLE_WAITS) {
+          throttleWaits += 1;
+          await new Promise((resolve) =>
+            setTimeout(resolve, EventFulfilmentService.throttleWaitMs),
+          );
+          continue;
+        }
         const message = error instanceof Error ? error.message : String(error);
         this.loggerService.warn('Event photo attempt failed', {
           attempts,
@@ -410,7 +449,29 @@ export class EventFulfilmentService {
       this.loggerService.error('Event order produced no photos', { orderId });
       return;
     }
+    const failed = await this.prisma.eventOrderImage.count({
+      where: { orderId, status: 'failed' },
+    });
+    if (failed > 0) {
+      // The buyer paid for every photo: this needs a retry or a refund.
+      this.loggerService.error('Event order is ready with failed photos', {
+        failed,
+        orderId,
+        ready,
+      });
+    }
     await this.sendReadyEmail(orderId);
+    await this.attachToExistingAccount(orderId);
+  }
+
+  /** A buyer whose address already has a Genfeed account finds the photos in its Library. */
+  private async attachToExistingAccount(orderId: string): Promise<void> {
+    try {
+      await this.library.attachReadyOrder(orderId);
+    } catch (error: unknown) {
+      // The private link keeps working; the next sign-in tries again.
+      this.loggerService.error('Event photo attach failed', error);
+    }
   }
 
   private async sendReadyEmail(orderId: string): Promise<void> {

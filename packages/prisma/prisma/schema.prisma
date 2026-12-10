@@ -8526,6 +8526,8 @@ model EventOrderCheckout {
   order           EventOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   stripeSessionId String?    @unique
   lookKeys        String[]   @default([])
+  /// Photos in the pack this checkout buys, split across `lookKeys`.
+  photos          Int        @default(0)
   amountCents     Int        @default(0)
   status          String     @default("open")
   paidAt          DateTime?

@@ -51,8 +51,19 @@ export interface EventOrderView {
   status: EventOrderStatus;
 }
 
+/** One photo of a checkout while it is made: the signed URL appears when it is ready. */
+export interface EventCheckoutPhoto {
+  height: number | null;
+  lookKey: string;
+  position: number;
+  status: 'failed' | 'pending' | 'ready' | 'running';
+  url?: string;
+  width: number | null;
+}
+
 export interface EventCheckoutSession {
   emailMasked?: string;
+  photos?: EventCheckoutPhoto[];
   status: EventOrderStatus;
 }
 
@@ -105,7 +116,9 @@ export async function fetchEventConfig(
     if (!response.ok) {
       return EVENT_PAGES[slug];
     }
-    return (await response.json()) as EventPageConfig;
+    const served = (await response.json()) as EventPageConfig;
+    // An API that has not shipped packs yet serves the old price shape.
+    return Array.isArray(served.pricing?.packs) ? served : EVENT_PAGES[slug];
   } catch {
     return EVENT_PAGES[slug];
   }
@@ -131,6 +144,7 @@ export async function startEventCheckout(input: {
   email: string;
   locale: MarketingLocale;
   lookKeys: string[];
+  photos: number;
   slug: EventSlug;
   uploadId: string;
 }): Promise<{ url: string }> {
@@ -156,11 +170,12 @@ export function getEventOrder(token: string): Promise<EventOrderView> {
 export function addEventLooks(
   token: string,
   lookKeys: string[],
+  photos: number,
   locale: MarketingLocale,
 ): Promise<{ url: string }> {
   return request<{ url: string }>(
     `orders/${encodeURIComponent(token)}/looks`,
-    jsonInit('POST', { locale, lookKeys }),
+    jsonInit('POST', { locale, lookKeys, photos }),
   );
 }
 

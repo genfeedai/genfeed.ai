@@ -15,6 +15,7 @@ export interface ChristmasDiscoverLinkProps {
   className?: string;
   size?: ButtonSize;
   surface: ChristmasSurface;
+  textTransform?: 'none' | 'uppercase';
   variant?: ButtonVariant;
 }
 
@@ -29,6 +30,7 @@ export default function ChristmasDiscoverLink({
   className,
   size = ButtonSize.PUBLIC,
   surface,
+  textTransform,
   variant = ButtonVariant.DEFAULT,
 }: ChristmasDiscoverLinkProps): React.ReactElement {
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
@@ -42,7 +44,13 @@ export default function ChristmasDiscoverLink({
   }
 
   return (
-    <Button asChild className={className} size={size} variant={variant}>
+    <Button
+      asChild
+      className={className}
+      size={size}
+      textTransform={textTransform}
+      variant={variant}
+    >
       <a href={discoverGenfeedUrl(surface)} onClick={handleClick}>
         {children}
       </a>

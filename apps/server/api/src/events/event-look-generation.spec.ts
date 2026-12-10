@@ -23,6 +23,15 @@ describe('EVENT_LOOK_GENERATION', () => {
     }
   });
 
+  it('asks every look for a joyful smile and rules out a serious face', () => {
+    for (const looks of Object.values(EVENT_LOOK_GENERATION)) {
+      for (const look of Object.values(looks)) {
+        expect(look.prompt).toContain('joyful smile');
+        expect(look.negativePrompt).toContain('serious expression');
+      }
+    }
+  });
+
   it('finds a configured look and returns nothing for an unknown key', () => {
     expect(findEventLookGeneration('christmas', 'christmas-card')?.model).toBe(
       MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,

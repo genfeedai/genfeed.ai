@@ -19,7 +19,7 @@ import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-event
 import { countLabel, fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
-import { ArrowLeft, Check, ImagePlus, X } from 'lucide-react';
+import { ArrowLeft, Camera, Check, ImagePlus, X } from 'lucide-react';
 import {
   type ChangeEvent,
   createContext,
@@ -36,13 +36,17 @@ import {
   uploadEventPhoto,
 } from './christmas-api';
 import { readEventAttribution } from './christmas-attribution';
+import { ChristmasLights } from './christmas-festive';
 import {
   EMAIL_PATTERN,
-  orderPrice,
+  MOST_POPULAR_PACK_PHOTOS,
+  maxLooksFor,
   PHOTO_MAX_BYTES,
   PHOTO_TYPES,
+  packPrice,
 } from './christmas-format';
 import ChristmasLookPicker from './christmas-look-picker';
+import ChristmasPackPicker from './christmas-pack-picker';
 import ChristmasResendDialog from './christmas-resend-dialog';
 import { trackChristmas } from './christmas-track';
 import { useEventTurnstile } from './use-event-turnstile';
@@ -93,13 +97,24 @@ export function ChristmasFlowProvider({
   const [uploadState, setUploadState] = useState<UploadState>('idle');
   const [uploadError, setUploadError] = useState('');
   const [uploadId, setUploadId] = useState<string | null>(null);
+  const [photos, setPhotos] = useState(
+    () =>
+      config.pricing.packs.find(
+        (pack) => pack.photos === MOST_POPULAR_PACK_PHOTOS,
+      )?.photos ??
+      config.pricing.packs[0]?.photos ??
+      1,
+  );
   const [selected, setSelected] = useState<string[]>(() =>
-    config.looks.slice(0, 3).map((look) => look.key),
+    config.looks
+      .slice(0, Math.min(MOST_POPULAR_PACK_PHOTOS, config.looks.length))
+      .map((look) => look.key),
   );
   const [email, setEmail] = useState('');
   const [checkoutError, setCheckoutError] = useState('');
   const [isPaying, setIsPaying] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const getTurnstileToken = useEventTurnstile();
 
   const actions = useMemo<ChristmasFlowActions>(
@@ -166,6 +181,7 @@ export function ChristmasFlowProvider({
         email: trimmed,
         locale,
         lookKeys: selected,
+        photos,
         slug: CHRISTMAS_SLUG,
         uploadId,
       });
@@ -174,6 +190,7 @@ export function ChristmasFlowProvider({
       }
       trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_CHECKOUT_STARTED, {
         lookCount: selected.length,
+        photos,
         surface: 'flow',
       });
       // Stays loading while the browser leaves for Stripe.
@@ -194,7 +211,18 @@ export function ChristmasFlowProvider({
     }
   }
 
-  const price = orderPrice(config, selected.length);
+  const price = packPrice(config, photos);
+  const maxLooks = maxLooksFor(config, photos);
+
+  /** A pack covers at most `maxLooks` looks: the newest picks stay. */
+  function chooseLooks(keys: string[]) {
+    setSelected(keys.length > maxLooks ? keys.slice(-maxLooks) : keys);
+  }
+
+  function choosePack(next: number) {
+    setPhotos(next);
+    setSelected((current) => current.slice(0, maxLooksFor(config, next)));
+  }
   const isUploading = uploadState === 'uploading';
 
   return (
@@ -205,6 +233,7 @@ export function ChristmasFlowProvider({
           className="h-dvh max-h-dvh max-w-none gap-0 rounded-none p-0 sm:h-[min(860px,94dvh)] sm:max-w-md sm:rounded-2xl"
           showCloseButton={false}
         >
+          <ChristmasLights className="shrink-0" />
           <div className="flex shrink-0 items-center gap-1 px-3 pt-3">
             <Button
               aria-label={copy.flow.back}
@@ -245,6 +274,17 @@ export function ChristmasFlowProvider({
                   tabIndex={-1}
                   type="file"
                 />
+                {/* `capture` opens the front camera on a phone; a computer shows its file picker. */}
+                <Input
+                  accept={PHOTO_TYPES.join(',')}
+                  capture="user"
+                  className="sr-only"
+                  data-testid="christmas-camera-input"
+                  inputRef={cameraInput}
+                  onChange={(event) => void handleFile(event)}
+                  tabIndex={-1}
+                  type="file"
+                />
                 {previewUrl ? (
                   <div className="relative mt-5 aspect-[4/5] max-h-80 w-full overflow-hidden rounded-xl bg-card">
                     {/* The visitor's own photo from this device: a blob URL, not an optimizable remote image. */}
@@ -276,21 +316,29 @@ export function ChristmasFlowProvider({
                     ) : null}
                   </div>
                 ) : (
-                  <div className="mt-5 aspect-[4/5] max-h-80 w-full rounded-xl border border-dashed border-border [&>div]:size-full">
+                  <div
+                    className="mt-5 flex aspect-[4/5] max-h-80 w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#c8102e]/70 bg-[#c8102e]/10 px-6" /* design-system-allow-content-color -- Christmas red */
+                  >
                     <Button
-                      className="size-full flex-col justify-center"
-                      onClick={() => fileInput.current?.click()}
-                      textTransform="none"
-                      variant={ButtonVariant.GHOST}
+                      className="w-full"
+                      onClick={() => cameraInput.current?.click()}
+                      size={ButtonSize.PUBLIC}
                     >
-                      <ImagePlus aria-hidden="true" className="size-9" />
-                      <span className="mt-1 text-base font-semibold">
-                        {copy.upload.choose}
-                      </span>
-                      <span className="text-sm font-normal text-muted-foreground">
-                        {copy.upload.chooseHint}
-                      </span>
+                      <Camera aria-hidden="true" className="size-5" />
+                      {copy.upload.camera}
                     </Button>
+                    <Button
+                      className="w-full"
+                      onClick={() => fileInput.current?.click()}
+                      size={ButtonSize.PUBLIC}
+                      variant={ButtonVariant.SECONDARY}
+                    >
+                      <ImagePlus aria-hidden="true" className="size-5" />
+                      {copy.upload.choose}
+                    </Button>
+                    <p className="text-sm text-muted-foreground">
+                      {copy.upload.chooseHint}
+                    </p>
                   </div>
                 )}
                 {uploadError ? (
@@ -330,16 +378,26 @@ export function ChristmasFlowProvider({
                   {copy.looksStep.title}
                 </DialogTitle>
                 <DialogDescription className="mt-1.5 text-base">
-                  {fillCopy(copy.looksStep.sub, {
-                    n: config.photosPerLook,
+                  {fillCopy(copy.looksStep.pickUpTo, {
+                    n: countLabel(copy, 'looks', maxLooks, locale),
                   })}
                 </DialogDescription>
-                <div className="mt-4">
+                <p className="mb-2 mt-5 text-sm font-semibold">
+                  {copy.looksStep.packTitle}
+                </p>
+                <ChristmasPackPicker
+                  config={config}
+                  copy={copy}
+                  locale={locale}
+                  onChange={choosePack}
+                  value={photos}
+                />
+                <div className="mt-5">
                   <ChristmasLookPicker
                     ariaLabel={copy.looksStep.title}
                     copy={copy}
                     looks={config.looks}
-                    onChange={setSelected}
+                    onChange={chooseLooks}
                     selected={selected}
                   />
                 </div>
@@ -347,13 +405,8 @@ export function ChristmasFlowProvider({
               <DialogFooter className="border-t border-border p-5 sm:flex-col">
                 <p className="flex justify-between text-sm text-muted-foreground">
                   <span>
-                    {countLabel(copy, 'looks', selected.length, locale)},{' '}
-                    {countLabel(
-                      copy,
-                      'photos',
-                      selected.length * config.photosPerLook,
-                      locale,
-                    )}
+                    {countLabel(copy, 'photos', photos, locale)},{' '}
+                    {countLabel(copy, 'looks', selected.length, locale)}
                   </span>
                   <span>{copy.looksStep.oneTime}</span>
                 </p>
@@ -389,13 +442,8 @@ export function ChristmasFlowProvider({
                     <span>{price}</span>
                   </p>
                   <p className="mt-1.5 text-sm text-muted-foreground">
-                    {countLabel(copy, 'looks', selected.length, locale)},{' '}
-                    {countLabel(
-                      copy,
-                      'photos',
-                      selected.length * config.photosPerLook,
-                      locale,
-                    )}
+                    {countLabel(copy, 'photos', photos, locale)},{' '}
+                    {countLabel(copy, 'looks', selected.length, locale)}
                   </p>
                 </div>
                 <div className="mt-5">

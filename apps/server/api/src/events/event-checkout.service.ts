@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { AddEventLooksDto } from '@api/events/dto/add-event-looks.dto';
 import type { CreateEventCheckoutDto } from '@api/events/dto/create-event-checkout.dto';
 import { normalizeEventEmail } from '@api/events/event-email.util';
@@ -11,9 +11,11 @@ import { StripeService } from '@api/services/integrations/stripe/services/stripe
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   EVENT_PAGES,
+  type EventPack,
   type EventPageConfig,
   type EventSlug,
-  getEventOrderAmountCents,
+  findEventPack,
+  getEventPackMaxLooks,
   isEventSlug,
 } from '@genfeedai/contracts/constants';
 import { toPrismaJson } from '@genfeedai/prisma';
@@ -25,6 +27,13 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+
+/** Stripe customers and products made for event orders are told apart by this metadata. */
+const EVENT_BUYER_CUSTOMER_TYPE = 'event-buyer';
+
+function eventProductId(slug: EventSlug): string {
+  return `event-${slug}-photos`;
+}
 
 const STRIPE_SECRET_KEY_PATTERN = /^[sr]k_(live|test)_/;
 
@@ -48,6 +57,24 @@ function resolveEventLookKeys(
     }
   }
   return keys;
+}
+
+/** The pack with this many photos, and the looks it may cover, or a refusal. */
+function resolveEventPack(
+  config: EventPageConfig,
+  photos: number,
+  lookKeys: readonly string[],
+): EventPack {
+  const pack = findEventPack(config, photos);
+  if (!pack) {
+    throw new BadRequestException('That pack is not available.');
+  }
+  if (lookKeys.length > getEventPackMaxLooks(config, pack)) {
+    throw new BadRequestException(
+      `A pack of ${pack.photos} covers at most ${getEventPackMaxLooks(config, pack)} looks.`,
+    );
+  }
+  return pack;
 }
 
 /** One-time Stripe Checkout for an event order, with no account behind it. */
@@ -77,14 +104,17 @@ export class EventCheckoutService {
 
     const email = normalizeEventEmail(dto.email);
     const orderId = randomUUID();
-    const amountCents = getEventOrderAmountCents(config, lookKeys.length);
+    const pack = resolveEventPack(config, dto.photos, lookKeys);
+    const amountCents = pack.cents;
     const now = Date.now();
 
     // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
     const order = await this.prisma.eventOrder.create({
       data: {
         attribution: toPrismaJson({ ...dto.attribution }),
-        checkouts: { create: { amountCents, lookKeys } },
+        checkouts: {
+          create: { amountCents, lookKeys, photos: pack.photos },
+        },
         currency: config.pricing.currency,
         email,
         expiresAt: new Date(now + config.linkTtlDays * 24 * 60 * 60_000),
@@ -105,8 +135,8 @@ export class EventCheckoutService {
       checkoutId: checkout.id,
       config,
       email,
-      lookCount: lookKeys.length,
       orderId,
+      photos: pack.photos,
       successUrl: this.links.pageUrl(
         config.slug,
         locale,
@@ -137,17 +167,12 @@ export class EventCheckoutService {
     }
 
     const config = resolveEventConfig(order.slug);
-    const lookKeys = resolveEventLookKeys(config, dto.lookKeys).filter(
-      (key) => !order.lookKeys.includes(key),
-    );
-    if (lookKeys.length === 0) {
-      throw new BadRequestException('Those looks are already in your order.');
-    }
-
-    const amountCents = lookKeys.length * config.pricing.extraLookCents;
+    const lookKeys = resolveEventLookKeys(config, dto.lookKeys);
+    const pack = resolveEventPack(config, dto.photos, lookKeys);
+    const amountCents = pack.cents;
     // tenant-scope-ignore: the checkout belongs to an event order, which belongs to no organization.
     const checkout = await this.prisma.eventOrderCheckout.create({
-      data: { amountCents, lookKeys, orderId: order.id },
+      data: { amountCents, lookKeys, orderId: order.id, photos: pack.photos },
     });
 
     const photosUrl = this.links.pageUrl(
@@ -161,8 +186,8 @@ export class EventCheckoutService {
       checkoutId: checkout.id,
       config,
       email: order.email,
-      lookCount: lookKeys.length,
       orderId: order.id,
+      photos: pack.photos,
       successUrl: `${photosUrl}?added=1`,
     });
     return { url };
@@ -174,28 +199,34 @@ export class EventCheckoutService {
     checkoutId: string;
     config: EventPageConfig;
     email: string;
-    lookCount: number;
     orderId: string;
+    photos: number;
     successUrl: string;
     utm?: CreateEventCheckoutDto['attribution'];
   }): Promise<string> {
     const { config } = input;
+    const customerId = await this.resolveCustomerId(input.email);
     const session = await this.stripeService.stripe.checkout.sessions.create({
       allow_promotion_codes: true,
       cancel_url: input.cancelUrl,
-      customer_email: input.email,
+      // One customer per buyer, so every purchase of an address sits on one
+      // record. Without one, Stripe makes a new guest customer each time.
+      ...(customerId
+        ? { customer: customerId }
+        : { customer_email: input.email }),
       line_items: [
         {
           price_data: {
             currency: config.pricing.currency,
-            product_data: {
-              name: `${config.label} photos: ${input.lookCount} ${input.lookCount === 1 ? 'look' : 'looks'}`,
-            },
+            product: await this.ensureProductId(config),
             unit_amount: input.amountCents,
           },
           quantity: 1,
         },
       ],
+      payment_intent_data: {
+        description: `${config.label} photos: ${input.photos} ${input.photos === 1 ? 'photo' : 'photos'}`,
+      },
       metadata: {
         checkoutId: input.checkoutId,
         orderId: input.orderId,
@@ -224,6 +255,80 @@ export class EventCheckoutService {
       sessionId: session.id,
     });
     return session.url;
+  }
+
+  /**
+   * The Stripe customer this buyer's purchases belong to: the user-level
+   * customer of a verified Genfeed account with this address, else the
+   * event-buyer customer for the address, made once. A lookup or create that
+   * fails never blocks checkout; Stripe then falls back to a guest customer.
+   */
+  private async resolveCustomerId(email: string): Promise<string | undefined> {
+    try {
+      // tenant-scope-ignore: users belong to no organization; the account is found by the verified buyer address.
+      const user = await this.prisma.user.findFirst({
+        select: { stripeCustomerId: true },
+        where: {
+          email: { equals: email, mode: 'insensitive' },
+          emailVerified: true,
+          stripeCustomerId: { not: null },
+        },
+      });
+      const { customers } = this.stripeService.stripe;
+      if (user?.stripeCustomerId) {
+        const existing = await customers
+          .retrieve(user.stripeCustomerId)
+          .catch(() => null);
+        if (existing && !existing.deleted) {
+          return user.stripeCustomerId;
+        }
+      }
+
+      const escaped = email.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+      const found = await customers.search({
+        limit: 1,
+        query: `email:'${escaped}' AND metadata['type']:'${EVENT_BUYER_CUSTOMER_TYPE}'`,
+      });
+      if (found.data[0]) {
+        return found.data[0].id;
+      }
+      const created = await customers.create(
+        { email, metadata: { type: EVENT_BUYER_CUSTOMER_TYPE } },
+        {
+          // Two checkouts started together must not make two customers.
+          idempotencyKey: `event-buyer-${createHash('sha256').update(email).digest('hex')}`,
+        },
+      );
+      return created.id;
+    } catch (error: unknown) {
+      this.loggerService.warn('Event buyer customer lookup failed', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return undefined;
+    }
+  }
+
+  /** One named catalog product per event, made on first use, so a checkout never mints a product of its own. */
+  private async ensureProductId(config: EventPageConfig): Promise<string> {
+    const id = eventProductId(config.slug);
+    const { products } = this.stripeService.stripe;
+    try {
+      await products.retrieve(id);
+    } catch {
+      try {
+        await products.create({
+          id,
+          metadata: { eventSlug: config.slug, type: 'event-pack' },
+          name: `${config.label} photos`,
+        });
+      } catch (error: unknown) {
+        // A second checkout may have made it a moment ago; anything else shows when the session is created.
+        this.loggerService.warn('Event product create failed', {
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    return id;
   }
 
   private assertStripeConfigured(): void {

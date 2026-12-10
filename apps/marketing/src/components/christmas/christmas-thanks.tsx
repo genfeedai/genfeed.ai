@@ -1,17 +1,12 @@
 'use client';
 
-import {
-  ButtonSize,
-  ButtonVariant,
-  CardPadding,
-  CardVariant,
-} from '@genfeedai/contracts';
-import Card from '@ui/card/Card';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { EVENT_PAGES } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
+import { Progress } from '@ui/primitives/progress';
 import { fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
-import { Check } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   EventApiError,
@@ -22,6 +17,7 @@ import ChristmasDiscoverLink from './christmas-discover-link';
 import ChristmasPageViewed from './christmas-page-viewed';
 import { createPollStore, usePollSnapshot } from './christmas-poll-store';
 import ChristmasResendDialog from './christmas-resend-dialog';
+import ChristmasReveal from './christmas-reveal';
 
 const POLL_MS = 3000;
 const MAX_POLLS = 100;
@@ -30,14 +26,6 @@ export interface ChristmasThanksProps {
   copy: ChristmasCopy;
   locale: MarketingLocale;
   sessionId?: string;
-}
-
-/** 0 reading, 1 styling, 2 finishing, 3 done. */
-function progressOf(session: EventCheckoutSession | null): number {
-  if (!session) return 0;
-  if (session.status === 'ready') return 3;
-  if (session.status === 'generating') return 1;
-  return 0;
 }
 
 /**
@@ -69,13 +57,14 @@ export default function ChristmasThanks({
   const isUnknown = !sessionId || status === 'gone';
   const [isResendOpen, setIsResendOpen] = useState(false);
 
-  const progress = progressOf(session);
   const isReady = session?.status === 'ready';
   const isFailed = session?.status === 'failed';
   const email = session?.emailMasked ?? copy.thanks.unknown;
+  const photos = session?.photos ?? [];
+  const doneCount = photos.filter((photo) => photo.status === 'ready').length;
 
   return (
-    <div className="container mx-auto max-w-xl px-6 pb-16 pt-4">
+    <div className="container mx-auto max-w-2xl px-6 pb-16 pt-4">
       <ChristmasPageViewed surface="thanks" />
       {isUnknown ? (
         <>
@@ -86,12 +75,8 @@ export default function ChristmasThanks({
         </>
       ) : (
         <>
-          <p className="flex items-center gap-2 text-sm font-semibold text-success">
-            <Check aria-hidden="true" className="size-4" />
-            {copy.thanks.paid}
-          </p>
-          <h1 className="mt-2 text-4xl font-semibold leading-tight tracking-[-0.02em]">
-            {isReady ? copy.thanks.readyHeading : copy.thanks.heading}
+          <h1 className="text-4xl font-semibold leading-tight tracking-[-0.02em]">
+            {isReady ? copy.thanks.readyHeading : copy.thanks.makingHeading}
           </h1>
           <p className="mt-3 text-foreground/70" role="status">
             {isFailed
@@ -100,60 +85,44 @@ export default function ChristmasThanks({
                   email,
                 })}
           </p>
+          {photos.length > 0 && !isFailed ? (
+            <div className="mt-5">
+              <Progress
+                aria-label={fillCopy(copy.thanks.progress, {
+                  done: doneCount,
+                  total: photos.length,
+                })}
+                value={Math.round((doneCount / photos.length) * 100)}
+              />
+              <p className="mt-2 text-sm text-foreground/60">
+                {fillCopy(copy.thanks.progress, {
+                  done: doneCount,
+                  total: photos.length,
+                })}
+              </p>
+            </div>
+          ) : null}
           {isFailed ? null : (
-            <ol className="mt-6 flex flex-col gap-3.5">
-              {copy.thanks.steps.map((label, index) => {
-                const isDone = index < progress;
-                const isActive = index === progress;
-                return (
-                  <li
-                    className={
-                      isDone || isActive
-                        ? 'flex items-center gap-3 text-foreground'
-                        : 'flex items-center gap-3 text-foreground/40'
-                    }
-                    key={label}
-                  >
-                    <span
-                      className={
-                        isDone
-                          ? 'flex size-6 items-center justify-center rounded-full bg-foreground text-background'
-                          : 'flex size-6 items-center justify-center rounded-full border border-foreground/40'
-                      }
-                    >
-                      {isDone ? (
-                        <Check aria-hidden="true" className="size-3.5" />
-                      ) : null}
-                    </span>
-                    {label}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-          {isReady ? null : (
-            <p className="mt-6 text-sm text-foreground/60">
-              {copy.thanks.keepOpen}
-            </p>
+            <ChristmasReveal
+              copy={copy}
+              looks={EVENT_PAGES.christmas.looks}
+              photos={photos}
+            />
           )}
         </>
       )}
 
-      <Card
-        className="mt-10"
-        padding={CardPadding.XL}
-        variant={CardVariant.BORDERED}
-      >
-        <h2 className="text-xl font-semibold">{copy.photos.discoverTitle}</h2>
-        <p className="mt-1.5 text-foreground/70">{copy.photos.discoverBody}</p>
+      <p className="mt-10 flex items-center gap-1.5 text-xs text-foreground/50">
+        {copy.genfeed.kicker}
         <ChristmasDiscoverLink
-          className="mt-4 w-full sm:w-auto"
+          size={ButtonSize.INLINE}
           surface="thanks"
-          variant={ButtonVariant.SECONDARY}
+          textTransform="none"
+          variant={ButtonVariant.LINK}
         >
           {copy.photos.discoverCta}
         </ChristmasDiscoverLink>
-      </Card>
+      </p>
       <Button
         className="mt-4"
         onClick={() => setIsResendOpen(true)}

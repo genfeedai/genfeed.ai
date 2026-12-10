@@ -6,22 +6,33 @@ import { EventClaimService } from '@api/events/event-claim.service';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import type { EventImageGeneratorService } from '@api/events/event-image-generator.service';
+import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventOrdersService } from '@api/events/event-orders.service';
 import { EventUploadsService } from '@api/events/event-uploads.service';
 import type { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type {
   StripeCheckoutSession,
   StripeService,
 } from '@api/services/integrations/stripe/services/stripe.service';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { AgentFailureReason } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
@@ -73,8 +84,34 @@ describe.skipIf(!connectionString)(
         url: 'https://checkout.stripe.test/pay',
       };
     });
+    const customersCreate = vi.fn(async (_params: unknown) => ({
+      id: `cus_event_${randomUUID()}`,
+    }));
+    let customerSearchHit: { id: string } | null = null;
+    const customersSearch = vi.fn(async (_params: unknown) => ({
+      data: customerSearchHit ? [customerSearchHit] : [],
+    }));
+    const productsRetrieve = vi.fn(async (id: string) => {
+      if (!knownProducts.has(id)) {
+        throw new Error('No such product');
+      }
+      return { id };
+    });
+    const knownProducts = new Set<string>();
+    const productsCreate = vi.fn(async (params: { id: string }) => {
+      knownProducts.add(params.id);
+      return { id: params.id };
+    });
     const stripe = {
-      stripe: { checkout: { sessions: { create: sessionsCreate } } },
+      stripe: {
+        checkout: { sessions: { create: sessionsCreate } },
+        customers: {
+          create: customersCreate,
+          retrieve: vi.fn(async (id: string) => ({ id })),
+          search: customersSearch,
+        },
+        products: { create: productsCreate, retrieve: productsRetrieve },
+      },
     } as unknown as StripeService;
 
     const deletedObjects: string[] = [];
@@ -93,6 +130,7 @@ describe.skipIf(!connectionString)(
     } as unknown as FilesClientService;
 
     let generatorShouldFail = false;
+    let generatorThrottles = 0;
     const generator = {
       generate: vi.fn(
         async (request: {
@@ -101,6 +139,14 @@ describe.skipIf(!connectionString)(
           await request.onSubmitted(`pred-${randomUUID()}`);
           if (generatorShouldFail) {
             throw new Error('provider refused the photo');
+          }
+          if (generatorThrottles > 0) {
+            generatorThrottles -= 1;
+            throw new ReplicateProviderError(
+              AgentFailureReason.RATE_LIMITED,
+              'Replicate throttled the request (rate limit or low credit).',
+              { isRetryable: true, statusCode: 429 },
+            );
           }
           return { data: Buffer.from('jpeg-bytes'), extension: 'jpg' };
         },
@@ -153,11 +199,20 @@ describe.skipIf(!connectionString)(
       notifications,
       logger,
     );
+    let setupIds = { brandId: '', organizationId: '' };
+    const userSetup = {
+      initializeUserResources: async () => ({
+        brand: { id: setupIds.brandId },
+        organization: { id: setupIds.organizationId },
+      }),
+    } as unknown as UserSetupService;
+    const library = new EventLibraryImportService(db, userSetup, logger);
     const fulfilment = new EventFulfilmentService(
       db,
       files,
       generator,
       deliveryEmail,
+      library,
       funnel,
       logger,
     );
@@ -180,21 +235,7 @@ describe.skipIf(!connectionString)(
         magicLinks.push(input);
       },
     } as unknown as BetterAuthService;
-    let setupIds = { brandId: '', organizationId: '' };
-    const userSetup = {
-      initializeUserResources: async () => ({
-        brand: { id: setupIds.brandId },
-        organization: { id: setupIds.organizationId },
-      }),
-    } as unknown as UserSetupService;
-    const claims = new EventClaimService(
-      db,
-      orders,
-      betterAuth,
-      userSetup,
-      config,
-      logger,
-    );
+    const claims = new EventClaimService(db, orders, betterAuth, config);
 
     async function newUpload(): Promise<string> {
       const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
@@ -206,12 +247,13 @@ describe.skipIf(!connectionString)(
     }
 
     /** Starts a checkout and returns the order id and the Stripe session it made. */
-    async function startCheckout(lookKeys: string[]) {
+    async function startCheckout(lookKeys: string[], photos = 3) {
       sessionsCreate.mockClear();
       await checkout.createCheckout('christmas', {
         attribution: { utmCampaign: 'xmas', utmSource: 'meta' },
         email,
         lookKeys,
+        photos,
         uploadId: await newUpload(),
       });
       const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
@@ -238,8 +280,8 @@ describe.skipIf(!connectionString)(
       } as unknown as StripeCheckoutSession;
     }
 
-    async function payFor(lookKeys: string[]) {
-      const { params, session } = await startCheckout(lookKeys);
+    async function payFor(lookKeys: string[], photos = 3) {
+      const { params, session } = await startCheckout(lookKeys, photos);
       await fulfilment.handleCheckoutCompleted(
         paidSession(
           session.id,
@@ -268,11 +310,68 @@ describe.skipIf(!connectionString)(
       );
     }
 
+    const accounts: Array<{ organizationId: string; userId: string }> = [];
+
+    /** A user with an organization and brand, as sign-up leaves them. */
+    async function createAccount(input: {
+      email?: string;
+      emailVerified: boolean;
+    }) {
+      const suffix = randomUUID().slice(0, 8);
+      const userId = `acct-user-${suffix}`;
+      const organizationId = `acct-org-${suffix}`;
+      const brandId = `acct-brand-${suffix}`;
+      await prisma.user.create({
+        data: {
+          email: input.email ?? email,
+          emailVerified: input.emailVerified,
+          handle: `acct-${suffix}`,
+          id: userId,
+        },
+      });
+      await prisma.organization.create({
+        data: {
+          id: organizationId,
+          label: 'Account fixture',
+          slug: `acct-${suffix}`,
+          userId,
+        },
+      });
+      await prisma.brand.create({
+        data: {
+          id: brandId,
+          label: 'Account fixture',
+          organizationId,
+          slug: `acct-${suffix}`,
+          userId,
+        },
+      });
+      setupIds = { brandId, organizationId };
+      accounts.push({ organizationId, userId });
+      return { brandId, organizationId, userId };
+    }
+
+    afterEach(async () => {
+      for (const account of accounts.splice(0)) {
+        await prisma.ingredient.deleteMany({
+          where: { organizationId: account.organizationId },
+        });
+        await prisma.brand.deleteMany({
+          where: { organizationId: account.organizationId },
+        });
+        await prisma.organization.deleteMany({
+          where: { id: account.organizationId },
+        });
+        await prisma.user.deleteMany({ where: { id: account.userId } });
+      }
+    });
+
     beforeEach(() => {
       sentEmails.length = 0;
       captured.length = 0;
       magicLinks.length = 0;
       generatorShouldFail = false;
+      generatorThrottles = 0;
     });
 
     afterAll(async () => {
@@ -284,7 +383,7 @@ describe.skipIf(!connectionString)(
     it('prices a checkout from the config and returns to the thanks page', async () => {
       const { params } = await startCheckout([LOOK_A, LOOK_B]);
 
-      expect(params.line_items[0].price_data.unit_amount).toBe(700);
+      expect(params.line_items[0].price_data.unit_amount).toBe(499);
       expect(params.metadata.type).toBe('event-pack');
       expect(params.success_url).toBe(
         'https://genfeed.test/christmas/thanks?session_id={CHECKOUT_SESSION_ID}',
@@ -303,6 +402,7 @@ describe.skipIf(!connectionString)(
         email,
         locale: 'fr',
         lookKeys: [LOOK_A],
+        photos: 3,
         uploadId: await newUpload(),
       });
       const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
@@ -325,6 +425,7 @@ describe.skipIf(!connectionString)(
         checkout.createCheckout('easter', {
           email,
           lookKeys: [LOOK_A],
+          photos: 3,
           uploadId: await newUpload(),
         }),
       ).rejects.toThrow();
@@ -332,6 +433,7 @@ describe.skipIf(!connectionString)(
         checkout.createCheckout('christmas', {
           email,
           lookKeys: [LOOK_A],
+          photos: 3,
           uploadId: 'does-not-exist',
         }),
       ).rejects.toThrow(/Upload your photo again/);
@@ -351,8 +453,8 @@ describe.skipIf(!connectionString)(
         where: { id: orderId },
       });
       expect(order.lookKeys.sort()).toEqual([LOOK_A, LOOK_B].sort());
-      expect(order.images).toHaveLength(6);
-      expect(order.amountCents).toBe(700);
+      expect(order.images).toHaveLength(3);
+      expect(order.amountCents).toBe(499);
       expect(order.paidAt).not.toBeNull();
       await settle(orderId);
     });
@@ -393,7 +495,7 @@ describe.skipIf(!connectionString)(
       expect(paid).toHaveLength(1);
       expect(paid[0].event).toBe('event_paid');
       expect(paid[0].properties).toMatchObject({
-        amountCents: 500,
+        amountCents: 499,
         event: 'christmas',
         looks: 1,
       });
@@ -455,6 +557,7 @@ describe.skipIf(!connectionString)(
         .createCheckout('christmas', {
           email: 'abandoned@example.com',
           lookKeys: [LOOK_A],
+          photos: 3,
           uploadId: await newUpload(),
         })
         .then((result) => ({ checkoutUrl: result.url }));
@@ -500,39 +603,13 @@ describe.skipIf(!connectionString)(
       await claims.requestClaim(token);
       expect(magicLinks).toHaveLength(1);
 
-      const suffix = randomUUID().slice(0, 8);
-      const userId = `claim-user-${suffix}`;
-      const organizationId = `claim-org-${suffix}`;
-      const brandId = `claim-brand-${suffix}`;
-      await prisma.user.create({
-        data: {
-          email: email.toUpperCase(),
-          emailVerified: false,
-          handle: `claim-${suffix}`,
-          id: userId,
-        },
+      const { brandId, organizationId, userId } = await createAccount({
+        email: email.toUpperCase(),
+        emailVerified: false,
       });
-      await prisma.organization.create({
-        data: {
-          id: organizationId,
-          label: 'Claim fixture',
-          slug: `claim-${suffix}`,
-          userId,
-        },
-      });
-      await prisma.brand.create({
-        data: {
-          id: brandId,
-          label: 'Claim fixture',
-          organizationId,
-          slug: `claim-${suffix}`,
-          userId,
-        },
-      });
-      setupIds = { brandId, organizationId };
 
       // An unverified address proves nothing, so nothing moves.
-      await claims.importForUser(userId);
+      await library.importForUser(userId);
       expect(
         (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
           .claimedUserId,
@@ -542,15 +619,15 @@ describe.skipIf(!connectionString)(
         data: { emailVerified: true },
         where: { id: userId },
       });
-      await claims.importForUser(userId);
-      await claims.importForUser(userId);
+      await library.importForUser(userId);
+      await library.importForUser(userId);
 
       const order = await prisma.eventOrder.findUniqueOrThrow({
         where: { id: orderId },
       });
       expect(order.claimedUserId).toBe(userId);
       const imported = await prisma.ingredient.findMany({
-        where: { organizationId },
+        where: { organizationId, s3Key: { contains: orderId } },
       });
       expect(imported).toHaveLength(3);
       expect(imported.every((row) => row.s3Key?.includes(orderId))).toBe(true);
@@ -558,21 +635,57 @@ describe.skipIf(!connectionString)(
       expect((await orders.view(token)).claimed).toBe(true);
     });
 
-    it('imports nothing for an order whose buyer never asked to open it in Genfeed', async () => {
+    it('puts the photos in the Library of an account that signs in later with the paid address, without a claim request', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      const account = await createAccount({ emailVerified: true });
+
+      await library.importForUser(account.userId);
+
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.claimedUserId).toBe(account.userId);
+      const imported = await prisma.ingredient.findMany({
+        where: {
+          organizationId: account.organizationId,
+          s3Key: { contains: orderId },
+        },
+      });
+      expect(imported).toHaveLength(3);
+    });
+
+    it('puts the photos straight into the Library when the paid address already has a verified account', async () => {
+      const account = await createAccount({ emailVerified: true });
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);
 
-      const suffix = randomUUID().slice(0, 8);
-      const userId = `noclaim-user-${suffix}`;
-      await prisma.user.create({
-        data: {
-          email,
-          emailVerified: true,
-          handle: `noclaim-${suffix}`,
-          id: userId,
+      await vi.waitFor(
+        async () => {
+          const order = await prisma.eventOrder.findUniqueOrThrow({
+            where: { id: orderId },
+          });
+          expect(order.claimedUserId).toBe(account.userId);
+        },
+        { interval: 25, timeout: 10_000 },
+      );
+      const imported = await prisma.ingredient.findMany({
+        where: {
+          organizationId: account.organizationId,
+          s3Key: { contains: orderId },
         },
       });
-      await claims.importForUser(userId);
+      expect(imported).toHaveLength(3);
+      expect(imported.every((row) => row.brandId === account.brandId)).toBe(
+        true,
+      );
+    });
+
+    it('leaves the photos on the private link when the account with that address is unverified', async () => {
+      const account = await createAccount({ emailVerified: false });
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      await library.importForUser(account.userId);
 
       expect(
         (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
@@ -590,7 +703,6 @@ describe.skipIf(!connectionString)(
       expect(view.looks).toHaveLength(1);
       expect(view.looks[0].images[0].url).toMatch(/^https:\/\/signed\.test\//);
       expect(view.emailMasked).toMatch(/^b\*\*\*@example\.com$/);
-      expect(view.availableLookKeys).not.toContain(LOOK_A);
       expect(JSON.stringify(view)).not.toContain(email);
 
       await expect(orders.view('x'.repeat(43))).rejects.toThrow();
@@ -619,6 +731,12 @@ describe.skipIf(!connectionString)(
       const status = await orders.checkoutSessionStatus(session.id);
       expect(status.status).toBe('ready');
       expect(JSON.stringify(status)).not.toContain(links.tokenFor(orderId));
+      // The page the buyer lands on shows each photo of this checkout as it finishes.
+      expect(status.photos).toHaveLength(3);
+      expect(status.photos.every((photo) => photo.status === 'ready')).toBe(
+        true,
+      );
+      expect(status.photos[0].url).toMatch(/^https:\/\/signed\.test\//);
       await expect(
         orders.checkoutSessionStatus('cs_unknown'),
       ).rejects.toThrow();
@@ -642,21 +760,40 @@ describe.skipIf(!connectionString)(
       expect(sentEmails).toHaveLength(0);
     });
 
-    it('adds looks to a paid order for the extra price and emails again when they are ready', async () => {
+    it('waits and goes again when Replicate throttles a photo, so a low balance does not leave the order short', async () => {
+      EventFulfilmentService.throttleWaitMs = 5;
+      generatorThrottles = 2;
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        include: { images: true },
+        where: { id: orderId },
+      });
+      expect(order.status).toBe('ready');
+      expect(order.images.every((image) => image.status === 'ready')).toBe(
+        true,
+      );
+      EventFulfilmentService.throttleWaitMs = 15_000;
+    });
+
+    it('adds a further pack to a paid order, continuing each look after its photos, and emails again when they are ready', async () => {
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);
       const token = links.tokenFor(orderId);
       sentEmails.length = 0;
 
       sessionsCreate.mockClear();
-      await checkout.addLooks(token, { lookKeys: [LOOK_A, LOOK_B, LOOK_C] });
+      await checkout.addLooks(token, {
+        lookKeys: [LOOK_A, LOOK_B, LOOK_C],
+        photos: 10,
+      });
       const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
         line_items: Array<{ price_data: { unit_amount: number } }>;
         metadata: Record<string, string>;
         success_url: string;
       };
-      // LOOK_A is already in the order, so two looks at $2.
-      expect(params.line_items[0].price_data.unit_amount).toBe(400);
+      expect(params.line_items[0].price_data.unit_amount).toBe(799);
       expect(params.success_url).toBe(
         `https://genfeed.test/christmas/photos/${token}?added=1`,
       );
@@ -664,7 +801,7 @@ describe.skipIf(!connectionString)(
         id: string;
       };
       await fulfilment.handleCheckoutCompleted(
-        paidSession(session.id, params.metadata, 400),
+        paidSession(session.id, params.metadata, 799),
       );
       await vi.waitFor(
         async () => {
@@ -682,15 +819,87 @@ describe.skipIf(!connectionString)(
         include: { images: true },
         where: { id: orderId },
       });
-      expect(order.status).toBe('ready');
       expect(order.lookKeys.sort()).toEqual([LOOK_A, LOOK_B, LOOK_C].sort());
-      expect(order.images).toHaveLength(9);
-      expect(order.amountCents).toBe(900);
+      // 3 from the first pack, then 10 split 4, 3, 3 across the three looks.
+      expect(order.images).toHaveLength(13);
+      const count = (lookKey: string) =>
+        order.images.filter((image) => image.lookKey === lookKey).length;
+      expect(count(LOOK_A)).toBe(7);
+      expect(count(LOOK_B)).toBe(3);
+      expect(count(LOOK_C)).toBe(3);
+      const positionsOfA = order.images
+        .filter((image) => image.lookKey === LOOK_A)
+        .map((image) => image.position)
+        .sort((x, y) => x - y);
+      expect(positionsOfA).toEqual([0, 1, 2, 3, 4, 5, 6]);
+      expect(order.amountCents).toBe(499 + 799);
       expect(sentEmails).toHaveLength(1);
 
       await expect(
-        checkout.addLooks(token, { lookKeys: [LOOK_A] }),
-      ).rejects.toThrow(/already in your order/);
+        checkout.addLooks(token, { lookKeys: [LOOK_A, LOOK_B], photos: 1 }),
+      ).rejects.toThrow(/covers at most/);
+      await expect(
+        checkout.addLooks(token, { lookKeys: [LOOK_A], photos: 7 }),
+      ).rejects.toThrow(/not available/);
+    });
+
+    it('sells only the packs the event offers and no more looks than photos', async () => {
+      await expect(
+        checkout.createCheckout('christmas', {
+          email,
+          lookKeys: [LOOK_A],
+          photos: 5,
+          uploadId: await newUpload(),
+        }),
+      ).rejects.toThrow(/not available/);
+      await expect(
+        checkout.createCheckout('christmas', {
+          email,
+          lookKeys: [LOOK_A, LOOK_B],
+          photos: 1,
+          uploadId: await newUpload(),
+        }),
+      ).rejects.toThrow(/covers at most/);
+    });
+
+    it('prices a single photo at $2.99 and a pack of ten at $7.99', async () => {
+      const single = await startCheckout([LOOK_A], 1);
+      expect(single.params.line_items[0].price_data.unit_amount).toBe(299);
+      const ten = await startCheckout([LOOK_A, LOOK_B, LOOK_C], 10);
+      expect(ten.params.line_items[0].price_data.unit_amount).toBe(799);
+    });
+
+    it('puts every purchase of an address on one named Stripe customer and one named product', async () => {
+      customersCreate.mockClear();
+      productsCreate.mockClear();
+      knownProducts.clear();
+      customerSearchHit = null;
+      const first = await startCheckout([LOOK_A], 1);
+      expect(customersCreate).toHaveBeenCalledTimes(1);
+      expect(first.params).toMatchObject({
+        customer: expect.stringMatching(/^cus_event_/),
+      });
+      expect(first.params).not.toHaveProperty('customer_email');
+      expect(
+        (
+          first.params.line_items[0] as unknown as {
+            price_data: { product: string };
+          }
+        ).price_data.product,
+      ).toBe('event-christmas-photos');
+      expect(productsCreate).toHaveBeenCalledTimes(1);
+      expect(productsCreate.mock.calls[0]?.[0]).toMatchObject({
+        id: 'event-christmas-photos',
+        name: 'Christmas photos',
+      });
+
+      // The next checkout finds the customer and the product instead of making new ones.
+      customerSearchHit = { id: 'cus_existing_buyer' };
+      const second = await startCheckout([LOOK_A], 1);
+      expect(customersCreate).toHaveBeenCalledTimes(1);
+      expect(productsCreate).toHaveBeenCalledTimes(1);
+      expect(second.params).toMatchObject({ customer: 'cus_existing_buyer' });
+      customerSearchHit = null;
     });
 
     it('emails the link again once per cooldown and says nothing about unknown buyers', async () => {

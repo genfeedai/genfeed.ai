@@ -1,7 +1,8 @@
 import {
   type EventLook,
   type EventPageConfig,
-  getEventOrderAmountCents,
+  findEventPack,
+  getEventPackMaxLooks,
 } from '@genfeedai/contracts/constants';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 
@@ -11,9 +12,19 @@ export function formatUsd(cents: number): string {
   return `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)}`;
 }
 
-/** What the order costs for `lookCount` looks, from the config the API served. */
-export function orderPrice(config: EventPageConfig, lookCount: number): string {
-  return formatUsd(getEventOrderAmountCents(config, lookCount));
+/** The pack most buyers are pointed to: it carries the "most popular" tag and is chosen first. */
+export const MOST_POPULAR_PACK_PHOTOS = 3;
+
+/** What a pack of `photos` costs, from the config the API served. */
+export function packPrice(config: EventPageConfig, photos: number): string {
+  const pack = findEventPack(config, photos);
+  return pack ? formatUsd(pack.cents) : '';
+}
+
+/** Most looks a pack of `photos` can cover. */
+export function maxLooksFor(config: EventPageConfig, photos: number): number {
+  const pack = findEventPack(config, photos);
+  return pack ? getEventPackMaxLooks(config, pack) : 1;
 }
 
 /** The look's name and line in the page language; a look this copy does not know keeps the API's English. */

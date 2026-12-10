@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   EVENT_PAGES,
-  getEventOrderAmountCents,
+  findEventPack,
+  getEventPackMaxLooks,
   isEventSlug,
+  splitEventPhotos,
 } from './event-pages.constant';
 
 describe('EVENT_PAGES', () => {
@@ -35,12 +37,37 @@ describe('EVENT_PAGES', () => {
     }
   });
 
-  it('prices the first look in full and each extra look at the extra price', () => {
+  it('sells packs of 1, 3 and 10 photos at $2.99, $4.99 and $7.99', () => {
     const config = EVENT_PAGES.christmas;
-    expect(getEventOrderAmountCents(config, 0)).toBe(0);
-    expect(getEventOrderAmountCents(config, 1)).toBe(500);
-    expect(getEventOrderAmountCents(config, 3)).toBe(900);
-    expect(getEventOrderAmountCents(config, 6)).toBe(1500);
+    expect(config.pricing.packs).toEqual([
+      { cents: 299, photos: 1 },
+      { cents: 499, photos: 3 },
+      { cents: 799, photos: 10 },
+    ]);
+    expect(findEventPack(config, 3)?.cents).toBe(499);
+    expect(findEventPack(config, 5)).toBeUndefined();
+  });
+
+  it('lets a pack cover as many looks as it has photos, up to every look', () => {
+    const config = EVENT_PAGES.christmas;
+    const max = (photos: number) => {
+      const pack = findEventPack(config, photos);
+      return pack ? getEventPackMaxLooks(config, pack) : 0;
+    };
+    expect(max(1)).toBe(1);
+    expect(max(3)).toBe(3);
+    expect(max(10)).toBe(6);
+  });
+
+  it('splits a pack across the chosen looks, the first looks taking the extra photos', () => {
+    expect(splitEventPhotos(['a', 'b', 'c'], 3).map((l) => l.count)).toEqual([
+      1, 1, 1,
+    ]);
+    expect(
+      splitEventPhotos(['a', 'b', 'c', 'd', 'e', 'f'], 10).map((l) => l.count),
+    ).toEqual([2, 2, 2, 2, 1, 1]);
+    expect(splitEventPhotos(['a'], 10)).toEqual([{ count: 10, lookKey: 'a' }]);
+    expect(splitEventPhotos([], 3)).toEqual([]);
   });
 
   it('recognises only configured slugs', () => {

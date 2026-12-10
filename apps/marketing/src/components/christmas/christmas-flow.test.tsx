@@ -59,6 +59,39 @@ describe('Christmas upload flow', () => {
     });
   });
 
+  it('offers a camera and a library choice that take images only', () => {
+    const copy = renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: copy.hero.cta }));
+
+    expect(
+      screen.getByRole('button', { name: copy.upload.camera }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: copy.upload.choose }),
+    ).toBeVisible();
+    for (const id of ['christmas-camera-input', 'christmas-photo-input']) {
+      expect(screen.getByTestId(id)).toHaveAttribute(
+        'accept',
+        'image/jpeg,image/png,image/webp',
+      );
+    }
+    expect(screen.getByTestId('christmas-camera-input')).toHaveAttribute(
+      'capture',
+      'user',
+    );
+  });
+
+  it('uploads a photo taken with the camera', async () => {
+    const copy = renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: copy.hero.cta }));
+    fireEvent.change(screen.getByTestId('christmas-camera-input'), {
+      target: {
+        files: [new File(['x'], 'cam.jpg', { type: 'image/jpeg' })],
+      },
+    });
+    await waitFor(() => expect(uploadEventPhoto).toHaveBeenCalledTimes(1));
+  });
+
   it('takes a photo, the looks and an email to Stripe Checkout, sending the ad tags and language', async () => {
     const copy = renderFlow('fr');
     fireEvent.click(screen.getByRole('button', { name: copy.hero.cta }));
@@ -71,16 +104,16 @@ describe('Christmas upload flow', () => {
     expect(uploadEventPhoto).toHaveBeenCalledTimes(1);
 
     fireEvent.click(next);
-    // The first three looks are picked: $5 + 2 x $2.
+    // The 3-photo pack is chosen first, with the first three looks: $4.99.
     const toCheckout = await screen.findByRole('button', {
-      name: new RegExp(`${copy.looksStep.continue}.*\\$9`),
+      name: new RegExp(`${copy.looksStep.continue}.*\\$4\\.99`),
     });
     fireEvent.click(toCheckout);
 
     fireEvent.change(await screen.findByLabelText(copy.checkout.emailLabel), {
       target: { value: ' buyer@example.com ' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /9/ }));
+    fireEvent.click(screen.getByRole('button', { name: /4\.99/ }));
 
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith('https://checkout.example/session'),
@@ -98,9 +131,44 @@ describe('Christmas upload flow', () => {
         'christmas-fireside',
         'christmas-santa-hat-selfie',
       ],
+      photos: 3,
       slug: 'christmas',
       uploadId: 'up-1',
     });
+  });
+
+  it('sells a pack of photos and lets it cover no more looks than it has photos', async () => {
+    const copy = renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: copy.hero.cta }));
+    choosePhoto(new File(['x'], 'me.png', { type: 'image/png' }));
+    const next = screen.getByRole('button', { name: copy.upload.next });
+    await waitFor(() => expect(next).toBeEnabled());
+    fireEvent.click(next);
+
+    const packs = await screen.findAllByRole('radio');
+    expect(packs.map((pack) => pack.textContent)).toEqual([
+      expect.stringContaining('1 photo'),
+      expect.stringContaining('3 photos'),
+      expect.stringContaining('10 photos'),
+    ]);
+    expect(screen.getByText(copy.looksStep.popular)).toBeVisible();
+
+    // One photo covers one look: the three picked looks drop to one.
+    fireEvent.click(packs[0] as HTMLElement);
+    expect(
+      await screen.findByRole('button', {
+        name: new RegExp(`${copy.looksStep.continue}.*\\$2\\.99`),
+      }),
+    ).toBeVisible();
+    expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1);
+
+    // Ten photos cover up to six looks, at $7.99.
+    fireEvent.click(packs[2] as HTMLElement);
+    expect(
+      await screen.findByRole('button', {
+        name: new RegExp(`${copy.looksStep.continue}.*\\$7\\.99`),
+      }),
+    ).toBeVisible();
   });
 
   it('refuses a file that is not a photo before uploading it', () => {
@@ -129,7 +197,7 @@ describe('Christmas upload flow', () => {
     fireEvent.change(await screen.findByLabelText(copy.checkout.emailLabel), {
       target: { value: 'not-an-email' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /5|9/ }));
+    fireEvent.click(screen.getByRole('button', { name: /4\.99/ }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       copy.checkout.emailError,

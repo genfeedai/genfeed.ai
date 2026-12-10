@@ -29,10 +29,8 @@ export const CHRISTMAS_COPY_DE: ChristmasCopy = {
     terms: 'Bedingungen',
   },
   genfeed: {
-    body: 'Genfeed ist der Content-Agent hinter diesen Fotos. Er erstellt Bilder, Videos und Posts für deine Marke und veröffentlicht sie für dich.',
     cta: 'Genfeed entdecken',
     kicker: 'Gemacht mit Genfeed',
-    title: 'Vom Briefing zum Feed',
   },
   hero: {
     cta: 'Meine Fotos erstellen',
@@ -46,7 +44,7 @@ export const CHRISTMAS_COPY_DE: ChristmasCopy = {
     steps: [
       { body: 'Ein klares Foto von dir', title: 'Foto hochladen' },
       {
-        body: 'Jeder Look liefert dir {n} Fotos',
+        body: 'Wähle dein Paket und deine Lieblingslooks',
         title: 'Looks auswählen',
       },
       {
@@ -83,14 +81,16 @@ export const CHRISTMAS_COPY_DE: ChristmasCopy = {
         label: 'Winterspaziergang',
       },
     },
-    sub: 'Jeder Look liefert dir {n} Fotos',
+    sub: 'Deine Fotos werden auf die gewählten Looks verteilt',
     title: 'Mach aus deinem Foto Weihnachten, mit einem Fingertipp',
   },
   looksStep: {
     continue: 'Weiter',
     oneTime: 'Einmalige Zahlung',
-    sub: 'Jeder Look liefert dir {n} Fotos',
     title: 'Looks auswählen',
+    packTitle: 'Wie viele Fotos?',
+    pickUpTo: 'Wähle bis zu {n}. Wir verteilen deine Fotos darauf.',
+    popular: 'Am beliebtesten',
   },
   meta: {
     description:
@@ -102,7 +102,7 @@ export const CHRISTMAS_COPY_DE: ChristmasCopy = {
     addFailed: 'Die Bezahlung konnte nicht starten. Versuch es noch einmal.',
     addMore: 'Weitere Looks hinzufügen',
     addMoreBody:
-      'Füge jeden Look für {price} hinzu. Dasselbe Foto, kein neuer Upload.',
+      'Hol dir ein weiteres Paket für dasselbe Foto. Ohne neuen Upload.',
     addMoreTitle: 'Mehr Looks gewünscht?',
     badge: 'Privater Link',
     claim: 'In Genfeed öffnen',
@@ -115,10 +115,7 @@ export const CHRISTMAS_COPY_DE: ChristmasCopy = {
     claimTitle: 'In Genfeed behalten',
     copied: 'Link kopiert',
     copyLink: 'Link kopieren',
-    discoverBody:
-      'Erstelle Bilder, Videos und Posts für deine Marke und veröffentliche sie.',
     discoverCta: 'Genfeed entdecken',
-    discoverTitle: 'Mach mehr mit Genfeed',
     download: 'Alle herunterladen',
     downloadSaved: 'Deine Fotos werden gespeichert',
     expiredBody:
@@ -135,7 +132,6 @@ export const CHRISTMAS_COPY_DE: ChristmasCopy = {
     lostLink: 'Link verloren? Wir schicken ihn noch einmal an deine E-Mail.',
     meta: '{photos} · verfügbar bis {date}',
     onlyLink: 'Nur Personen mit diesem Link können diese Seite öffnen.',
-    pickNone: 'Du hast alle Looks',
     saveAll: 'Fotos speichern',
     share: 'Teilen',
     shareNative: 'Teilen mit…',
@@ -144,10 +140,7 @@ export const CHRISTMAS_COPY_DE: ChristmasCopy = {
     shareWhatsapp: 'WhatsApp',
   },
   pricing: {
-    allLooks: 'Alle {n} Looks, {photos}',
     note: 'Einmalige Zahlung. Kein Abo, kein Konto.',
-    oneLook: '1 Look, {photos}',
-    someLooks: '{n} Looks, {photos}',
     title: 'Einmal bezahlen',
   },
   resend: {
@@ -161,28 +154,24 @@ export const CHRISTMAS_COPY_DE: ChristmasCopy = {
   thanks: {
     failed:
       'Beim Erstellen deiner Fotos ist etwas schiefgegangen. Wir schreiben dir, sobald sie fertig sind.',
-    body: 'Wir erstellen deine Fotos. Der Link kommt an {email}.',
+    body: 'Sieh zu, wie sie entstehen. Deinen privaten Link senden wir auch an {email}.',
     heading: 'Schau in dein Postfach',
-    keepOpen:
-      'Bleib auf dieser Seite oder schließ sie. Wir schicken den Link in jedem Fall.',
     noSession:
       'Wir haben diese Zahlung nicht gefunden. Such den Link in deinem Postfach.',
-    paid: 'Zahlung erhalten',
     readyBody:
-      'Dein privater Link ist bereit. Wir haben ihn auch an {email} geschickt.',
+      'Deine Fotos sind fertig. Den privaten Link haben wir auch an {email} gesendet.',
     readyHeading: 'Deine Fotos sind fertig',
-    steps: [
-      'Dein Foto wird gelesen',
-      'Deine Looks werden gestaltet',
-      'Letzter Feinschliff',
-    ],
     unknown: 'Adresse nicht lesbar',
+    makingHeading: 'Deine Fotos entstehen',
+    progress: '{done} von {total} Fotos fertig',
+    failedPhoto: 'Dieses Foto ist nicht fertig geworden. Wir schreiben dir.',
   },
   upload: {
     badType: 'Nutze ein Foto als JPEG, PNG oder WebP.',
+    camera: 'Foto aufnehmen',
     change: 'Foto ändern',
     choose: 'Foto auswählen',
-    chooseHint: 'Aus deiner Fotomediathek oder mit der Kamera',
+    chooseHint: 'Aus deinen Fotos',
     failed: 'Wir konnten dieses Foto nicht hochladen. Versuch ein anderes.',
     next: 'Meine Looks auswählen',
     sub: 'Ein klares Foto von dir funktioniert am besten',

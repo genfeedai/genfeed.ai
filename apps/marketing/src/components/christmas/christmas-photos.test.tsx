@@ -16,6 +16,18 @@ vi.mock('./christmas-api', async (importOriginal) => ({
   getEventOrder: (...args: unknown[]) => getEventOrder(...args),
 }));
 
+vi.mock('@ui/layouts/lightbox/ImageLightbox', () => ({
+  default: ({
+    index,
+    items,
+    open,
+  }: {
+    index: number;
+    items: Array<{ alt: string }>;
+    open: boolean;
+  }) => (open ? <div data-testid="viewer">{items[index]?.alt}</div> : null),
+}));
+
 const image = (n: number) => ({
   height: 1500,
   url: `https://img.example/${n}.jpg`,
@@ -84,16 +96,27 @@ describe('Christmas photos page', () => {
     expect(getEventOrder).toHaveBeenCalledWith('tok_123');
   });
 
-  it('offers only the looks the order does not have, and sends the language to checkout', async () => {
+  it('opens a tapped photo full size, counting across looks', async () => {
+    renderPage();
+    expect(screen.queryByTestId('viewer')).not.toBeInTheDocument();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Snow globe 2' }),
+    );
+
+    expect(screen.getByTestId('viewer')).toHaveTextContent('Snow globe 2');
+  });
+
+  it('sells a further pack for any looks and sends the pack and the language to checkout', async () => {
     const copy = renderPage('de');
     fireEvent.click(
       await screen.findByRole('button', { name: copy.photos.addMore }),
     );
 
     const dialog = await screen.findByRole('dialog');
+    // Looks the order already has stay on offer: a pack can repeat them.
+    expect(dialog).toHaveTextContent('Weihnachtskarte');
     expect(dialog).toHaveTextContent('Am Kamin');
-    expect(dialog).not.toHaveTextContent('Weihnachtskarte');
-    expect(dialog).not.toHaveTextContent('Schneekugel');
 
     fireEvent.click(screen.getByRole('button', { name: /Am Kamin/ }));
     const buttons = screen.getAllByRole('button', {
@@ -105,6 +128,7 @@ describe('Christmas photos page', () => {
       expect(addEventLooks).toHaveBeenCalledWith(
         'tok_123',
         ['christmas-fireside'],
+        3,
         'de',
       ),
     );

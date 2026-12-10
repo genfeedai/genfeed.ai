@@ -89,6 +89,67 @@ test.describe('Website Christmas page', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
+  test('looks like Christmas and keeps Genfeed to one quiet line', async ({
+    page,
+  }) => {
+    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+
+    await expect(page.locator('[data-christmas-lights]').first()).toBeVisible();
+    // No promo block: the old "From brief to feed" card is gone.
+    await expect(
+      page.getByRole('heading', { name: 'From brief to feed' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('link', { name: 'Discover Genfeed' }),
+    ).toHaveAttribute('href', /utm_source=event-christmas/);
+  });
+
+  test('opens an example photo full size and lets a visitor zoom in', async ({
+    page,
+  }) => {
+    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+
+    // The click can land before the page has hydrated: retry until it opens.
+    await expect(async () => {
+      await page
+        .getByRole('button', { name: 'Christmas card' })
+        .first()
+        .click();
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1500 });
+    }).toPass();
+    await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('offers a camera and a library choice that take photos only', async ({
+    page,
+  }) => {
+    await page.goto('/christmas', { waitUntil: 'domcontentloaded' });
+
+    await expect(async () => {
+      await page
+        .getByRole('button', { name: 'Make my photos' })
+        .first()
+        .click();
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1500 });
+    }).toPass();
+    await expect(
+      page.getByRole('button', { name: 'Take a photo' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Choose a photo' }),
+    ).toBeVisible();
+    await expect(page.getByTestId('christmas-camera-input')).toHaveAttribute(
+      'capture',
+      'user',
+    );
+    await expect(page.getByTestId('christmas-photo-input')).toHaveAttribute(
+      'accept',
+      'image/jpeg,image/png,image/webp',
+    );
+  });
+
   test('takes a photo and looks through checkout to the thank-you page', async ({
     page,
   }) => {
@@ -111,6 +172,9 @@ test.describe('Website Christmas page', () => {
       name: 'me.png',
     });
     await page.getByRole('button', { name: 'Pick my looks' }).click();
+    // The 3-photo pack is chosen first, at $4.99.
+    await expect(page.getByRole('radio', { name: /3 photos/ })).toBeChecked();
+    await expect(page.getByText('$4.99').first()).toBeVisible();
     await page.getByRole('button', { name: /Continue/ }).click();
     await page.getByLabel('Email for your photos').fill('buyer@example.com');
     await page.getByRole('button', { name: /^Pay / }).click();
@@ -120,6 +184,50 @@ test.describe('Website Christmas page', () => {
       page.getByRole('heading', { name: 'Your photos are ready' }),
     ).toBeVisible();
     await expect(page.getByText('b***@example.com').first()).toBeVisible();
+  });
+
+  test('shows the photos appearing on the thank-you page while they are made', async ({
+    page,
+  }) => {
+    await mockEventsApi(page, {
+      session: {
+        emailMasked: 'b***@example.com',
+        photos: [
+          {
+            height: 1,
+            lookKey: 'christmas-card',
+            position: 0,
+            status: 'ready',
+            url: `${IMAGE}#1`,
+            width: 1,
+          },
+          {
+            height: 1,
+            lookKey: 'christmas-card',
+            position: 1,
+            status: 'running',
+            width: 1,
+          },
+          {
+            height: 1,
+            lookKey: 'christmas-card',
+            position: 2,
+            status: 'pending',
+            width: 1,
+          },
+        ],
+        status: 'generating',
+      },
+    });
+    await page.goto('/christmas/thanks?session_id=cs_1', {
+      waitUntil: 'domcontentloaded',
+    });
+
+    await expect(
+      page.getByRole('heading', { name: 'Making your photos' }),
+    ).toBeVisible();
+    await expect(page.getByText('1 of 3 photos ready')).toBeVisible();
+    await expect(page.getByText('Payment received')).toHaveCount(0);
   });
 
   test('keeps the photos page private and puts "Add more looks" first', async ({
@@ -139,6 +247,9 @@ test.describe('Website Christmas page', () => {
     await expect(
       page.getByRole('button', { name: 'Add more looks' }).first(),
     ).toBeVisible();
+    await page.getByRole('img', { name: 'Christmas card 1' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
       'content',
       /noindex/,
