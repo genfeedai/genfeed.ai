@@ -60,7 +60,18 @@ export default function HomeMarket({
         <HomeTrendScene
           adImages={HOME_TREND_ADS}
           ads={copy.market.ads}
-          copy={copy.market}
+          // Only the strings the scene shows: the market copy also holds
+          // formatter functions, which a Server Component cannot hand to a
+          // Client Component (the static build fails on them).
+          copy={{
+            adsCaption: copy.market.adsCaption,
+            remixAnother: copy.market.remixAnother,
+            remixedChip: copy.market.remixedChip,
+            remixedFrom: copy.market.remixedFrom,
+            sendRemix: copy.market.sendRemix,
+            trendsCaption: copy.market.trendsCaption,
+            trendsLabel: copy.market.trendsLabel,
+          }}
           tiles={HOME_TREND_WALL}
         />
 
