@@ -88,6 +88,22 @@ describe('OpenAiLlmService', () => {
   });
 
   describe('chatCompletion', () => {
+    it('preserves image evidence on the native OpenAI route', async () => {
+      mockCreate.mockResolvedValue(makeOpenAIResponse());
+      const content = [
+        { type: 'text', text: 'Assess this image' },
+        {
+          type: 'image_url',
+          image_url: { url: 'https://cdn.example/evidence.jpg' },
+        },
+      ];
+      await service.chatCompletion(
+        makeParams({ messages: [{ role: 'user', content }] }),
+      );
+      expect(mockCreate.mock.calls[0][0].messages).toEqual([
+        { role: 'user', content },
+      ]);
+    });
     it('should return a well-formed response for a simple text completion', async () => {
       mockCreate.mockResolvedValue(makeOpenAIResponse('Hi there'));
 

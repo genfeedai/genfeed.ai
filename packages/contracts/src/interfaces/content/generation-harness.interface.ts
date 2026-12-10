@@ -120,11 +120,13 @@ export type GenerationJudgeCheckCode =
   | 'black_frames'
   | 'freeze'
   | 'borders'
+  | 'loudness'
   | 'end_frame';
 
 export interface GenerationJudgeCheck {
   code: GenerationJudgeCheckCode;
-  passed: boolean;
+  /** null means the check could not be assessed. */
+  passed: boolean | null;
   /** What was found, in a sentence a person can act on. */
   message: string;
   /** Where in the clip, in seconds, when the check points at a moment. */

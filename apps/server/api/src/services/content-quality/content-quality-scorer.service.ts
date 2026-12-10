@@ -29,7 +29,11 @@ import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
 export interface ContentQualityResult {
@@ -141,6 +145,12 @@ export class ContentQualityScorerService {
     );
 
     switch (contentType) {
+      case 'audio':
+      case 'voice':
+      case 'music':
+        throw new ServiceUnavailableException(
+          'Audio quality has not been assessed: an audio-capable judge is required',
+        );
       case 'image':
         return this.scoreImageContent(contentId, context, organizationId);
       case 'video':
@@ -174,13 +184,28 @@ export class ContentQualityScorerService {
       typeof context?.organizationId === 'string'
         ? context.organizationId
         : undefined;
-    const harnessContext = await this.resolveHarnessScoringContext(context);
-    const result = await this.scoreContent(
-      ingredientId,
-      contentType,
-      harnessContext,
-      organizationId,
-    );
+    let result: ContentQualityResult;
+    try {
+      const harnessContext = await this.resolveHarnessScoringContext({
+        ...context,
+        contentType,
+      });
+      result = await this.scoreContent(
+        ingredientId,
+        contentType,
+        harnessContext,
+        organizationId,
+      );
+    } catch (error: unknown) {
+      await this.ingredientsService?.patch(ingredientId, {
+        qualityFeedback: [
+          'Quality assessment unavailable. Retry or review the content.',
+        ],
+        qualityScore: null,
+        qualityStatus: QualityStatus.UNRATED,
+      });
+      throw error;
+    }
     const status = ContentQualityScorerService.resolveStatus(result.score);
 
     // Persist quality fields on the ingredient
@@ -458,10 +483,7 @@ export class ContentQualityScorerService {
   /**
    * One schema-enforced scoring call.
    *
-   * A provider outage or an answer that misses the rubric twice degrades to
-   * the neutral 5 rather than failing the ingredient — scoring is a
-   * fire-and-forget tag on the generation path, and `scoreAndTag` persists
-   * whatever comes back. The reason is logged either way.
+   * An unavailable judge leaves the content unrated; it never creates a score.
    */
   private async score(
     model: string,
@@ -487,7 +509,9 @@ export class ContentQualityScorerService {
       this.logger.error(
         `${this.constructorName} ${label} model call failed: ${errorMessage}`,
       );
-      return { feedback: ['Analysis failed'], score: 5, suggestions: [] };
+      throw new ServiceUnavailableException(
+        'Content quality assessment unavailable',
+      );
     }
   }
 
@@ -616,16 +640,9 @@ export class ContentQualityScorerService {
     };
   }
 
-  private buildErrorResult(
-    contentType: string,
-    error: string,
-  ): ContentQualityResult {
-    return {
-      category: 'poor',
-      contentType,
-      feedback: [error],
-      score: 0,
-      suggestions: ['Ensure content is accessible and properly uploaded'],
-    };
+  private buildErrorResult(contentType: string, error: string): never {
+    throw new ServiceUnavailableException(
+      `${contentType} quality assessment unavailable: ${error}`,
+    );
   }
 }

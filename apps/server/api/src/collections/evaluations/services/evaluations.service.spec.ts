@@ -126,6 +126,36 @@ describe('EvaluationsService review and comparison workflow', () => {
     );
   });
 
+  it('persists observed performance with its units and sync timestamp without invented prediction accuracy', async () => {
+    mocks.prisma.evaluation.findFirst.mockResolvedValue({
+      data: {
+        status: Status.COMPLETED,
+        scores: { engagement: { overall: 85 } },
+      },
+    });
+    mocks.prisma.evaluation.update.mockImplementation(async ({ data }) => ({
+      id: 'eval-1',
+      organizationId,
+      ...data,
+    }));
+    const result = await service.syncPostPublicationPerformance(
+      'eval-1',
+      organizationId,
+      { engagement: 0, engagementRate: 0.2 },
+    );
+    expect(result).toMatchObject({
+      data: {
+        actualPerformance: {
+          engagement: 0,
+          engagementRate: 0.2,
+          views: null,
+          accuracyScore: null,
+          syncedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        },
+      },
+    });
+  });
+
   describe('evaluateVideo organization scoping', () => {
     it('should scope the video lookup to the caller organization and 404 on a foreign video', async () => {
       mocks.videosService.findOne.mockResolvedValue(null);

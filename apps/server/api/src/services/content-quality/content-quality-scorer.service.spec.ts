@@ -42,7 +42,7 @@ function createMocks() {
 describe('content-quality scorer prompts', () => {
   // Digests of the prompt text as it stood in the service before the #5991
   // move. A prompt edit must change these deliberately, with calibration.
-  it('keeps every scoring prompt byte-identical to the pre-move text', () => {
+  it('pins the scoring rubric revisions', () => {
     const digest = (prompt: string) =>
       createHash('sha256').update(prompt).digest('hex');
 
@@ -54,7 +54,7 @@ describe('content-quality scorer prompts', () => {
     }).toEqual({
       image: 'a6bd1a2dfb3a910ce7f22292d9e4b6f1bfecde34770ed6191bb59d41f52b7742',
       text: 'f07384a942dc4d1e3f0e8a645daef0657e4ae5e8279b2ef127e6e021da54b200',
-      video: '39c697c230a96d8d56d800ab62940d812573d7207f0482abdd9457ff4f2df6ad',
+      video: '5826eb816febe27b76658514e7a2b02fdef339b852febd67af2903589799d8fa',
       vision:
         '75edf453cdf14910882234307876fd96bde286a7b703edbe2d0e031447ef2ea1',
     });
@@ -192,7 +192,7 @@ describe('ContentQualityScorerService', () => {
       );
     });
 
-    it('should not throw when ingredientsService is not available', async () => {
+    it('reports unavailable when the ingredient cannot be resolved', async () => {
       const serviceWithoutIngredients = new ContentQualityScorerService(
         mocks.logger as never,
         mocks.llmDispatcherService as never,
@@ -200,12 +200,9 @@ describe('ContentQualityScorerService', () => {
         undefined as never,
       );
 
-      const result = await serviceWithoutIngredients.scoreAndTag(
-        'ingredient-000',
-        'image',
-      );
-
-      expect(result.score).toBeDefined();
+      await expect(
+        serviceWithoutIngredients.scoreAndTag('ingredient-000', 'image'),
+      ).rejects.toThrow('assessment unavailable');
       expect(mocks.ingredientsService.patch).not.toHaveBeenCalled();
     });
   });
@@ -250,8 +247,7 @@ describe('ContentQualityScorerService', () => {
 
       await promise;
 
-      // Service handles errors internally with fallback score — no propagation
-      expect(errors).toHaveLength(0);
+      expect(errors).toHaveLength(1);
     });
   });
 
@@ -288,17 +284,23 @@ describe('ContentQualityScorerService', () => {
       expect(params.messages[0].content).not.toContain('valid JSON');
     });
 
-    it('scores neutral when the model misses the schema twice', async () => {
+    it('leaves content unrated when the model misses the schema twice', async () => {
       mocks.llmDispatcherService.completeStructured.mockRejectedValue(
         new LlmStructuredOutputError('content_quality_scoring', [
           { code: 'invalid_type', message: 'expected number', path: 'score' },
         ]),
       );
 
-      const result = await service.scoreAndTag('ingredient-bad', 'image');
-
-      expect(result.score).toBe(5);
-      expect(result.status).toBe(QualityStatus.NEEDS_REVIEW);
+      await expect(
+        service.scoreAndTag('ingredient-bad', 'image'),
+      ).rejects.toThrow();
+      expect(mocks.ingredientsService.patch).toHaveBeenCalledWith(
+        'ingredient-bad',
+        expect.objectContaining({
+          qualityScore: null,
+          qualityStatus: QualityStatus.UNRATED,
+        }),
+      );
       expect(mocks.logger.error).toHaveBeenCalled();
     });
     it('forwards the organization so BYOK keys resolve', async () => {
@@ -482,30 +484,19 @@ describe('ContentQualityScorerService video scoring', () => {
       new Error('provider down'),
     );
 
-    const result = await service.scoreContent(
-      'video-1',
-      'video',
-      undefined,
-      'org-1',
-    );
-
-    expect(result.feedback).toEqual(['Analysis failed']);
+    await expect(
+      service.scoreContent('video-1', 'video', undefined, 'org-1'),
+    ).rejects.toThrow('assessment unavailable');
     expect(cleanup).toHaveBeenCalledTimes(1);
   });
 
-  it('returns a zero score that says why when frames cannot be sampled', async () => {
+  it('does not score a video when frames cannot be sampled', async () => {
     const { mocks, sampler, service } = setup();
     sampler.sample.mockRejectedValue(new Error('files down'));
 
-    const result = await service.scoreContent(
-      'video-1',
-      'video',
-      undefined,
-      'org-1',
-    );
-
-    expect(result.score).toBe(0);
-    expect(result.feedback).toEqual(['Video frame sampling failed']);
+    await expect(
+      service.scoreContent('video-1', 'video', undefined, 'org-1'),
+    ).rejects.toThrow('Video frame sampling failed');
     expect(
       mocks.llmDispatcherService.completeStructured,
     ).not.toHaveBeenCalled();

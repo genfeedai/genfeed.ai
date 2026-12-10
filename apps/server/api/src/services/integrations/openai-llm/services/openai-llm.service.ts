@@ -12,6 +12,7 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import OpenAI from 'openai';
 import type {
+  ChatCompletionContentPart,
   ChatCompletionMessageParam,
   ChatCompletionTool,
 } from 'openai/resources/chat/completions';
@@ -99,7 +100,21 @@ export class OpenAiLlmService {
         };
       }
 
-      return { content: content || '', role: 'user' as const };
+      const userContent: string | ChatCompletionContentPart[] = Array.isArray(
+        msg.content,
+      )
+        ? msg.content.map((part): ChatCompletionContentPart => {
+            if (part.type === 'text' && typeof part.text === 'string')
+              return { type: 'text', text: part.text };
+            if (part.type === 'image_url' && part.image_url?.url)
+              return {
+                type: 'image_url',
+                image_url: { url: part.image_url.url },
+              };
+            throw new Error('Unsupported or invalid OpenAI content part');
+          })
+        : content || '';
+      return { content: userContent, role: 'user' as const };
     });
   }
 

@@ -65,6 +65,7 @@ export class GenerationJudgeService {
       organizationId,
       videoUrl,
       await this.endFrameUrl(organizationId, harness.requestedEndFrameId),
+      Boolean(harness.requestedEndFrameId),
     );
     await this.prisma.ingredient.updateMany({
       data: { generationHarness: toPrismaJson({ ...harness, judge: verdict }) },
@@ -93,6 +94,7 @@ export class GenerationJudgeService {
     organizationId: string,
     videoUrl: string,
     endFrameUrl: string | undefined,
+    isEndFrameRequired: boolean,
   ): Promise<GenerationJudgeVerdict> {
     const checkedAt = new Date().toISOString();
     try {
@@ -111,7 +113,11 @@ export class GenerationJudgeService {
         },
         inspection,
       });
-      return buildGenerationJudgeVerdict(inspection, report, checkedAt);
+      return buildGenerationJudgeVerdict(
+        { ...inspection, isEndFrameRequired },
+        report,
+        checkedAt,
+      );
     } catch (error: unknown) {
       this.logger.warn('Generation judge could not inspect the clip', {
         ...this.context,

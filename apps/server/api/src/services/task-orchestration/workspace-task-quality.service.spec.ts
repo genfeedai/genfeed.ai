@@ -1,104 +1,57 @@
-import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
-import { WorkspaceTaskQualityService } from '@api/services/task-orchestration/workspace-task-quality.service';
-import { LoggerService } from '@libs/logger/logger.service';
-import { Test, type TestingModule } from '@nestjs/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { WorkspaceTaskQualityService } from './workspace-task-quality.service';
 
-describe('WorkspaceTaskQualityService', () => {
-  const llmDispatcherService = {
-    chatCompletion: vi.fn(),
+const input = {
+  outputType: 'post',
+  request: 'Write a founder post',
+  summaries: ['A concrete founder story.'],
+};
+const valid = {
+  dimensions: [{ label: 'clarity', score: 0.9 }],
+  gate: 'pass',
+  score: 0.9,
+  suggestedFixes: [],
+};
+function setup(value: unknown, offline = false) {
+  const dispatcher = {
+    completeStructured: vi.fn(async (request) => {
+      if (offline) throw new Error('offline');
+      return request.schema.parse(value);
+    }),
   };
-
-  const loggerService = {
-    warn: vi.fn(),
-  };
-
-  const assessmentInput = {
-    outputType: 'post',
-    platforms: ['x'],
-    request:
-      'Write a founder post about why open source GTM needs quality gates.',
-    summaries: ['Open source GTM without quality gates just ships mediocrity.'],
-  };
-
-  let service: WorkspaceTaskQualityService;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        WorkspaceTaskQualityService,
-        { provide: LlmDispatcherService, useValue: llmDispatcherService },
-        { provide: LoggerService, useValue: loggerService },
-      ],
-    }).compile();
-
-    service = module.get(WorkspaceTaskQualityService);
-  });
-
-  it('returns the parsed LLM assessment when valid JSON is provided', async () => {
-    llmDispatcherService.chatCompletion.mockResolvedValue({
-      choices: [
-        {
-          message: {
-            content: JSON.stringify({
-              dimensions: [
-                {
-                  label: 'voice_match',
-                  notes: 'Sharp founder tone.',
-                  score: 0.91,
-                },
-                {
-                  label: 'hook_strength',
-                  notes: 'Strong opening claim.',
-                  score: 0.88,
-                },
-              ],
-              gate: 'pass',
-              score: 0.9,
-              suggestedFixes: ['Run a final human edit before publish.'],
-              summary: 'The draft is clear and high-signal.',
-              winnerSummary:
-                'The post opens with a contrarian claim and backs it with proof.',
-            }),
-          },
-        },
-      ],
-    });
-
-    const result = await service.assess(assessmentInput, 'org-1');
-
-    expect(result).toMatchObject({
-      gate: 'pass',
-      repairLoopUsed: false,
-      rubricVersion: 'founder-gtm-v1',
+  return new WorkspaceTaskQualityService(
+    dispatcher as never,
+    { warn: vi.fn() } as never,
+  );
+}
+describe('workspace quality evidence', () => {
+  it('records an evaluated result from a valid structured judgment', async () => {
+    expect(await setup(valid).assess(input, 'org')).toMatchObject({
+      assessmentState: 'evaluated',
       score: 0.9,
-      summary: 'The draft is clear and high-signal.',
-      winnerSummary:
-        'The post opens with a contrarian claim and backs it with proof.',
+      gate: 'pass',
     });
-    expect(result.dimensions).toHaveLength(2);
-    expect(llmDispatcherService.chatCompletion).toHaveBeenCalledOnce();
   });
-
-  it('falls back to heuristic scoring when the LLM response is invalid', async () => {
-    llmDispatcherService.chatCompletion.mockResolvedValue({
-      choices: [
-        {
-          message: {
-            content: 'not-json',
-          },
-        },
-      ],
+  it.each([
+    null,
+    {},
+    { ...valid, score: 'great' },
+    { ...valid, dimensions: [] },
+    { ...valid, score: 2 },
+  ])('does not fabricate quality from invalid evidence %j', async (value) => {
+    expect(await setup(value).assess(input, 'org')).toMatchObject({
+      assessmentState: 'unavailable',
+      score: null,
+      dimensions: [],
+      gate: 'needs_revision',
     });
-
-    const result = await service.assess(assessmentInput, 'org-1');
-
-    expect(result.rubricVersion).toBe('founder-gtm-v1');
-    expect(result.dimensions).toHaveLength(3);
-    expect(result.gate).toBe('needs_revision');
-    expect(result.summary).toContain('quality gate flagged');
-    expect(result.winnerSummary).toBe(assessmentInput.summaries[0]);
+  });
+  it('does not score long text highly when the judge is offline', async () => {
+    const result = await setup(null, true).assess(
+      { ...input, summaries: ['x'.repeat(5000)], platforms: ['x'] },
+      'org',
+    );
+    expect(result.score).toBeNull();
+    expect(result.summary).toContain('unavailable');
   });
 });

@@ -21,6 +21,7 @@ export interface GenerationJudgeInspection {
   decodeOk: boolean;
   detectLog: string;
   endFrameSsim?: number | null;
+  isEndFrameRequired?: boolean;
   probeJson: string;
 }
 
@@ -106,13 +107,51 @@ export function buildGenerationJudgeVerdict(
     reportCheck(report, 'DECODE_FAILED', 'decode', 'The clip decodes.'),
     reportCheck(report, 'BLACK_FRAMES', 'black_frames', 'No black frames.'),
     reportCheck(report, 'FREEZE_FRAMES', 'freeze', 'No frozen stretch.'),
-    bordersCheck(inspection),
-    endFrameCheck(inspection.endFrameSsim),
+    bordersCheck(inspection) ?? {
+      code: 'borders' as const,
+      passed: null,
+      message: 'Border detection unavailable.',
+    },
+    endFrameCheck(inspection.endFrameSsim) ??
+      (inspection.isEndFrameRequired
+        ? {
+            code: 'end_frame' as const,
+            passed: null,
+            message: 'Requested end-frame comparison unavailable.',
+          }
+        : undefined),
+    ...(report.streams.some((stream) => stream.codecType === 'audio')
+      ? [
+          {
+            code: 'loudness' as const,
+            passed:
+              report.loudnessLufs === null
+                ? null
+                : !report.failures.some(
+                    (failure) => failure.code === 'LOUDNESS_OFF_TARGET',
+                  ),
+            message:
+              report.loudnessLufs === null
+                ? 'Audio loudness measurement unavailable.'
+                : `Integrated loudness ${report.loudnessLufs} LUFS; target ${report.loudnessTargetLufs} LUFS.`,
+            ...(report.loudnessLufs === null
+              ? {}
+              : {
+                  score: report.loudnessLufs,
+                  threshold: report.loudnessTargetLufs,
+                }),
+          },
+        ]
+      : []),
   ].filter((check): check is GenerationJudgeCheck => check !== undefined);
   return {
     checkedAt,
     checks,
-    state: checks.every((check) => check.passed) ? 'passed' : 'failed',
+    state: checks.some((check) => check.passed === false)
+      ? 'failed'
+      : checks.some((check) => check.passed === null)
+        ? 'unavailable'
+        : 'passed',
     version: 1,
   };
 }

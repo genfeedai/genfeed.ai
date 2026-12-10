@@ -25,6 +25,7 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { z } from 'zod';
 
 const JSON_OBJECT_PATTERN = /\{[\s\S]*\}/;
 
@@ -56,28 +57,33 @@ interface EvaluationConfig {
   imageUrls?: string[];
 }
 
-interface EvaluationResponsePayload {
-  flags?: {
-    isFlagged?: boolean;
-    reasons?: string[];
-    severity?: string;
-  };
-  overallScore?: number;
-  scores?: {
-    brand?: { overall?: number };
-    engagement?: { overall?: number };
-    /**
-     * Raw, unvalidated persuasion object as returned by the evaluator.
-     * Normalized/validated by `normalizePersuasionScores` before it is
-     * allowed into the stored evaluation -- see `formatEvaluationResponse`.
-     */
-    persuasion?: unknown;
-    technical?: { overall?: number };
-  };
-  strengths?: string[];
-  suggestions?: string[];
-  weaknesses?: string[];
-}
+const evaluationDimensionSchema = z
+  .object({ overall: z.number().min(0).max(100) })
+  .loose();
+const evaluationResponsePayloadSchema = z.object({
+  overallScore: z.number().min(0).max(100),
+  scores: z
+    .object({
+      brand: evaluationDimensionSchema.optional(),
+      engagement: evaluationDimensionSchema.optional(),
+      technical: evaluationDimensionSchema.optional(),
+      persuasion: z.unknown().optional(),
+    })
+    .optional(),
+  flags: z
+    .object({
+      isFlagged: z.boolean().optional(),
+      reasons: z.array(z.string()).optional(),
+      severity: z.string().optional(),
+    })
+    .optional(),
+  strengths: z.array(z.string()).optional(),
+  suggestions: z.array(z.string()).optional(),
+  weaknesses: z.array(z.string()).optional(),
+});
+type EvaluationResponsePayload = z.infer<
+  typeof evaluationResponsePayloadSchema
+>;
 
 /**
  * The evaluation model reads images, not video, so a video is evaluated from
@@ -111,11 +117,7 @@ export class EvaluationsOperationsService {
   private toEvaluationResponsePayload(
     value: unknown,
   ): EvaluationResponsePayload {
-    if (!value || typeof value !== 'object') {
-      return {};
-    }
-
-    return value as EvaluationResponsePayload;
+    return evaluationResponsePayloadSchema.parse(value);
   }
 
   /**
@@ -384,14 +386,10 @@ Engagement: ${context.previousEvaluation.scores?.engagement?.overall || 'N/A'}
         reasons: [],
         severity: 'info',
       },
-      overallScore: response.overallScore || 0,
+      overallScore: response.overallScore,
       scores: response.scores
         ? { ...otherScores, ...(persuasion ? { persuasion } : {}) }
-        : {
-            brand: { overall: 0 },
-            engagement: { overall: 0 },
-            technical: { overall: 0 },
-          },
+        : {},
     };
   }
 }

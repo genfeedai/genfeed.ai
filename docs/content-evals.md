@@ -1,5 +1,26 @@
 # Content evals
 
+## Assessment availability
+
+An unavailable judge is not a low-quality artifact. The lightweight scorer
+throws when its provider, source or frame extraction is unavailable; tagging
+clears a stale score and leaves the ingredient `UNRATED`. Audio requests must
+use an audio-capable path and never reach an image-only judge. Workspace task
+assessments record `assessmentState: unavailable`, a null score and a request
+for review instead of estimating quality from text length.
+
+Still-frame video scores cover visible composition, branding and consistency
+at the sampled timestamps. They do not establish audio quality, lip sync,
+continuous motion, pacing or retention. Generation receipts report unavailable
+border/end-frame measurements explicitly and preserve measured loudness
+failures. An unavailable check cannot contribute to a passed verdict.
+
+Audience metrics retain their own units and missing values. An editorial
+engagement score has no calibrated mapping to observed engagement counts, so
+the performance projection does not compute prediction accuracy from their
+difference. Human calibration and controlled audience comparisons remain
+separate evidence requirements.
+
 `scripts/content-eval` measures generated content against the org and brand
 context it was generated with. It is separate from `scripts/agent-eval`, which
 checks agent task contracts and assesses no model quality.
