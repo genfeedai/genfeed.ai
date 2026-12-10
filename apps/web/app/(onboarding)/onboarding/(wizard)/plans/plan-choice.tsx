@@ -11,6 +11,7 @@ import {
   PAYG_CREDITS_PER_USD,
 } from '@genfeedai/pricing';
 import { EnvironmentService } from '@services/core/environment.service';
+import { Badge } from '@ui/primitives/badge';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
@@ -152,6 +153,7 @@ export function PlanChoiceTiles({
   choice,
   onChoiceChange,
   options,
+  pickedChoice,
 }: PlanChoiceTilesProps) {
   const translate = useTranslations('pages.onboarding.plans');
   return (
@@ -171,8 +173,13 @@ export function PlanChoiceTiles({
           testId={`onboarding-plan-${option.value}`}
           title={option.title}
           trailing={
-            <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-              {option.price}
+            <span className="flex shrink-0 items-center gap-2">
+              {option.value === pickedChoice && (
+                <Badge variant="outline">{translate('yourPick')}</Badge>
+              )}
+              <span className="text-sm font-semibold tabular-nums text-foreground">
+                {option.price}
+              </span>
             </span>
           }
           value={option.value}

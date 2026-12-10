@@ -124,7 +124,9 @@ test.describe('Output-first onboarding', () => {
   test('accepts brand context without a website', async ({
     personalEmailOnboardingPage: page,
   }) => {
-    await page.getByRole('button', { name: "I don't have a link yet" }).click();
+    await page
+      .getByRole('button', { name: 'Tell us about your brand' })
+      .click();
     await expect(page.getByText('Tell us what we missed')).toBeVisible();
   });
 

@@ -181,6 +181,7 @@ const UI_TEST_MESSAGES = {
       goTo: 'Go to {app}',
       opening: 'Opening app.',
       locked: '{app} — locked. Generate your first asset to unlock.',
+      onboardingLocked: 'Opens once you finish onboarding.',
       workspaceBadge:
         '{count, plural, one {# unread task needing attention} other {# unread tasks needing attention}}',
       agent: {

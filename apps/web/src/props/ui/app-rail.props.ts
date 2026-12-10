@@ -80,6 +80,11 @@ export interface AppRailProps {
   resolveNavigation?: (href: string) => AppRailNavigationTarget;
   /** Admin chrome: the rail lists admin categories instead of the app loop. */
   isAdminChrome?: boolean;
+  /**
+   * Onboarding: every app is off until the member finishes, and hovering one
+   * shows its preview saying so. The footer's own links decide for themselves.
+   */
+  isOnboarding?: boolean;
   /** Include platform-admin navigation for users with platform access. */
   showAdmin?: boolean;
   /**
@@ -159,6 +164,8 @@ export interface AppRailItemProps {
   badge?: AppRailBadge;
   href: string;
   isActive: boolean;
+  /** Onboarding: the item only shows its preview and never navigates. */
+  isDisabled?: boolean;
   isLocked: boolean;
   /** The hover preview carries the label, so the item needs no tooltip. */
   hasPreview?: boolean;
@@ -204,6 +211,8 @@ export interface UseAppRailPreviewOptions {
   apps: readonly AppRailPreviewApp[];
   /** Off while the rail is a drawer, in admin chrome or while dragging. */
   isEnabled: boolean;
+  /** Onboarding: the preview only says the app opens once onboarding is done. */
+  isOnboarding?: boolean;
   navRef: RefObject<HTMLElement | null>;
 }
 

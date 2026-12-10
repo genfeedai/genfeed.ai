@@ -2,8 +2,9 @@
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Kbd } from '@ui/primitives/kbd';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Lock } from 'lucide-react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import {
   type FocusEvent,
   type PointerEvent,
@@ -44,6 +45,8 @@ function findRailApp(target: EventTarget | null): HTMLElement | null {
 
 interface AppRailPreviewFlyoutProps {
   app: AppRailPreviewApp;
+  /** Onboarding: no content, no link; the app opens once onboarding is done. */
+  isOnboarding: boolean;
   left: number;
   onFocusEnter: () => void;
   onFocusLeave: () => void;
@@ -55,6 +58,7 @@ interface AppRailPreviewFlyoutProps {
 
 function AppRailPreviewFlyout({
   app,
+  isOnboarding,
   left,
   onFocusEnter,
   onFocusLeave,
@@ -65,7 +69,8 @@ function AppRailPreviewFlyout({
 }: AppRailPreviewFlyoutProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [clampedTop, setClampedTop] = useState(top);
-  const Body = APP_RAIL_PREVIEWS[app.id];
+  const t = useTranslations('common.appRail');
+  const Body = isOnboarding ? undefined : APP_RAIL_PREVIEWS[app.id];
 
   // Keep the whole preview on screen: slide up when it would run past the
   // bottom edge. The body grows as its data arrives, so the height is read
@@ -111,28 +116,50 @@ function AppRailPreviewFlyout({
       style={{ left, top: clampedTop }}
     >
       <div className="flex max-h-[30rem] flex-col">
-        <Link
-          className="flex items-center justify-between gap-3 border-b border-border/60 px-3 py-2.5 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
-          data-testid={`app-rail-preview-open-${app.id}`}
-          href={app.href}
-          onClick={onSelect}
-        >
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold">
-              {app.label}
+        {isOnboarding ? (
+          <div
+            className="flex flex-col gap-2 px-3 py-3"
+            data-testid={`app-rail-preview-onboarding-${app.id}`}
+          >
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">
+                {app.label}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {app.description}
+              </span>
             </span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {app.description}
+            <span className="flex items-center gap-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+              <Lock aria-hidden="true" className="size-3.5 shrink-0" />
+              {t('onboardingLocked')}
             </span>
-          </span>
-          <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
-            {app.shortcut ? <Kbd>{app.shortcut}</Kbd> : null}
-            <ArrowUpRight aria-hidden="true" className="size-3.5" />
-          </span>
-        </Link>
-        <div className="min-h-0 overflow-y-auto p-1.5" key={app.id}>
-          {Body ? <Body href={app.href} /> : null}
-        </div>
+          </div>
+        ) : (
+          <>
+            <Link
+              className="flex items-center justify-between gap-3 border-b border-border/60 px-3 py-2.5 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+              data-testid={`app-rail-preview-open-${app.id}`}
+              href={app.href}
+              onClick={onSelect}
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">
+                  {app.label}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {app.description}
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
+                {app.shortcut ? <Kbd>{app.shortcut}</Kbd> : null}
+                <ArrowUpRight aria-hidden="true" className="size-3.5" />
+              </span>
+            </Link>
+            <div className="min-h-0 overflow-y-auto p-1.5" key={app.id}>
+              {Body ? <Body href={app.href} /> : null}
+            </div>
+          </>
+        )}
       </div>
     </div>,
     document.body,
@@ -149,6 +176,7 @@ export function useAppRailPreview({
   activeAppId,
   apps,
   isEnabled,
+  isOnboarding = false,
   navRef,
 }: UseAppRailPreviewOptions): UseAppRailPreviewResult {
   const [position, setPosition] = useState<PreviewPosition | null>(null);
@@ -276,6 +304,7 @@ export function useAppRailPreview({
       app && position ? (
         <AppRailPreviewFlyout
           app={app}
+          isOnboarding={isOnboarding}
           left={position.left}
           onFocusEnter={() => window.clearTimeout(closeTimer.current)}
           onFocusLeave={scheduleClose}

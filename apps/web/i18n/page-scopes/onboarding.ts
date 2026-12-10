@@ -1,3 +1,4 @@
+import analytics from '../../messages/en/pages/analytics.json';
 import brandOsSettings from '../../messages/en/pages/brandOsSettings.json';
 import brandSocialMedia from '../../messages/en/pages/brandSocialMedia.json';
 import brandVideoKit from '../../messages/en/pages/brandVideoKit.json';
@@ -7,6 +8,12 @@ import onboarding from '../../messages/en/pages/onboarding.json';
 import platformFlags from '../../messages/en/pages/platformFlags.json';
 
 const messages = {
+  // The app rail's hover previews, which onboarding shows locked.
+  analytics: {
+    metricDefinitionLabel: analytics.metricDefinitionLabel,
+    metricDefinitions: analytics.metricDefinitions,
+    metricLabels: analytics.metricLabels,
+  },
   brandOsSettings,
   // The Connect account dialog the brand link step opens.
   brandSocialMedia: {

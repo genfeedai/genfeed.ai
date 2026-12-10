@@ -99,7 +99,7 @@ vi.mock('@services/core/environment.service', async (importOriginal) => {
         key === 'plans'
           ? { payg: 'price_payg' }
           : key === 'apps'
-            ? { website: 'https://genfeed.ai' }
+            ? { app: 'https://app.genfeed.ai', website: 'https://genfeed.ai' }
             : Reflect.get(target, key),
     }),
   };
@@ -245,6 +245,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mocks.replace }),
   useSearchParams: () => mocks.search,
 }));
+// The rail and its account menu have their own tests; here they only mark
+// where they sit.
+vi.mock('./onboarding-rail', () => ({
+  default: () => <aside data-testid="onboarding-rail" />,
+  OnboardingAccountMenu: () => <span data-testid="onboarding-account-menu" />,
+}));
 vi.mock('../../_expert/use-complete-onboarding.hook', () => ({
   readIsNeverPaid: () => Promise.resolve(mocks.isNeverPaid),
   useCompleteOnboarding: () => mocks.completeOnboarding,
@@ -324,6 +330,13 @@ async function startFromLink(link = 'acme.co', submit = 'Build my campaign') {
   });
   fireEvent.change(input, { target: { value: link } });
   fireEvent.click(screen.getByRole('button', { name: submit }));
+}
+
+/** A member who never paid starts on the agent picker; this stays in the app. */
+async function chooseGenfeedHere() {
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Right here in Genfeed' }),
+  );
 }
 
 async function goToChannels() {
@@ -483,6 +496,7 @@ describe('FirstDraftsOnboarding', () => {
     mocks.isNeverPaid = true;
     mocks.isMac = true;
     render(<FirstDraftsOnboarding />);
+    await chooseGenfeedHere();
     await screen.findByRole('textbox');
     for (const name of [
       'Start your trial',
@@ -684,6 +698,87 @@ describe('FirstDraftsOnboarding', () => {
     ).toBeDisabled();
   });
 
+  describe('agent first', () => {
+    it('starts a member who never paid on the agent picker with the $5 trial, and Right here opens the brand link', async () => {
+      mocks.isNeverPaid = true;
+      render(<FirstDraftsOnboarding />);
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Where do you do your work?',
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Start with a $5 trial, get $10 of credits'),
+      ).toBeInTheDocument();
+      const agents = screen.getByRole('list', { name: 'AI agents' });
+      for (const name of ['Claude', 'Codex', 'Grok'])
+        expect(
+          within(agents).getByRole('button', { name }),
+        ).toBeInTheDocument();
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Back' }),
+      ).not.toBeInTheDocument();
+
+      await chooseGenfeedHere();
+      expect(
+        await screen.findByRole('textbox', {
+          name: 'Website or social profile',
+        }),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Where do you do your work?',
+        }),
+      ).toBeInTheDocument();
+      expect(mocks.scanBrand).not.toHaveBeenCalled();
+    });
+
+    it("opens an agent's connect page whose prompt carries the MCP server URL", async () => {
+      mocks.isNeverPaid = true;
+      render(<FirstDraftsOnboarding />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Claude' }));
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Connect Genfeed to Claude',
+        }),
+      ).toBeInTheDocument();
+      const open = screen.getByRole('link', {
+        name: 'Copy prompt and open Claude',
+      });
+      expect(open).toHaveAttribute('href', 'https://claude.ai/new');
+      expect(open).toHaveAttribute('target', '_blank');
+      // The trial alert sits on the picker only.
+      expect(
+        screen.queryByText('Start with a $5 trial, get $10 of credits'),
+      ).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('onboarding-connect-prompt'));
+      const prompt = await screen.findByText(/Genfeed MCP server URL: /);
+      expect(prompt.textContent).toMatch(
+        /Genfeed MCP server URL: https?:\/\/\S+\/mcp\n/,
+      );
+      expect(prompt.textContent).toContain('send me the payment link');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Codex' }));
+      expect(
+        await screen.findByRole('button', { name: 'Copy prompt' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: /open Codex/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('never shows the picker to an organization that already paid', async () => {
+      render(<FirstDraftsOnboarding />);
+      expect(await screen.findByRole('textbox')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Where do you do your work?' }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   describe('paid trial', () => {
     const checkoutUrls = (checkout: string) =>
       `${window.location.origin}/onboarding/brand?checkout=${checkout}`;
@@ -691,6 +786,7 @@ describe('FirstDraftsOnboarding', () => {
     it('reads the link while the member picks how to pay, and shows and writes no posts before the payment', async () => {
       mocks.isNeverPaid = true;
       render(<FirstDraftsOnboarding />);
+      await chooseGenfeedHere();
       await startFromLink('acme.co', 'Continue');
       expect(
         await screen.findByRole('heading', { name: 'Start your trial' }),
@@ -724,6 +820,7 @@ describe('FirstDraftsOnboarding', () => {
         },
       });
       render(<FirstDraftsOnboarding />);
+      await chooseGenfeedHere();
       await startFromLink('acme.co', 'Continue');
       const title = await screen.findByRole('heading', {
         name: 'Start your trial',
@@ -734,7 +831,9 @@ describe('FirstDraftsOnboarding', () => {
       expect(
         screen.queryByText('Warm and plain-spoken'),
       ).not.toBeInTheDocument();
-      const pay = within(screen.getByRole('toolbar')).getByRole('button', {
+      const pay = within(
+        screen.getByRole('toolbar', { name: 'Onboarding actions' }),
+      ).getByRole('button', {
         name: 'Pay $5',
       });
       const lastPlan = screen.getByRole('radio', { name: /^Scale/ });
@@ -754,9 +853,15 @@ describe('FirstDraftsOnboarding', () => {
       mocks.isNeverPaid = true;
       localStorage.setItem(ONBOARDING_STORAGE_KEYS.selectedPlan, 'price_pro');
       render(<FirstDraftsOnboarding />);
+      await chooseGenfeedHere();
       await startFromLink('acme.co', 'Continue');
       await screen.findByRole('heading', { name: 'Start your trial' });
       expect(screen.getByRole('radio', { name: /^Pro/ })).toBeChecked();
+      expect(
+        within(screen.getByTestId('onboarding-plan-pro')).getByText(
+          'Your pick',
+        ),
+      ).toBeInTheDocument();
       expect(
         screen.getByRole('radio', { name: /Start with \$5/ }),
       ).not.toBeChecked();
@@ -765,6 +870,7 @@ describe('FirstDraftsOnboarding', () => {
     it('has no Skip until the payment: only Pay, and a way to sign out', async () => {
       mocks.isNeverPaid = true;
       render(<FirstDraftsOnboarding />);
+      await chooseGenfeedHere();
       await startFromLink('acme.co', 'Continue');
       await screen.findByRole('heading', { name: 'Start your trial' });
       expect(
@@ -773,10 +879,9 @@ describe('FirstDraftsOnboarding', () => {
       expect(
         screen.queryByRole('button', { name: 'Skip' }),
       ).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Sign out' })).toHaveAttribute(
-        'href',
-        '/logout',
-      );
+      // Sign out lives in the account menu: the rail's avatar, or the top
+      // bar's on a phone.
+      expect(screen.getByTestId('onboarding-account-menu')).toBeInTheDocument();
       expect(
         screen.queryByRole('button', { name: 'Continue' }),
       ).not.toBeInTheDocument();
@@ -788,6 +893,7 @@ describe('FirstDraftsOnboarding', () => {
     it('opens Checkout for the $5 start once the link has been read', async () => {
       mocks.isNeverPaid = true;
       render(<FirstDraftsOnboarding />);
+      await chooseGenfeedHere();
       await startFromLink('acme.co', 'Continue');
       await screen.findByRole('heading', { name: 'Start your trial' });
       fireEvent.click(screen.getByRole('button', { name: 'Pay $5' }));
@@ -806,6 +912,7 @@ describe('FirstDraftsOnboarding', () => {
     it('opens Checkout for a plan from the same tiles', async () => {
       mocks.isNeverPaid = true;
       render(<FirstDraftsOnboarding />);
+      await chooseGenfeedHere();
       await startFromLink('acme.co', 'Continue');
       await screen.findByRole('heading', { name: 'Start your trial' });
       fireEvent.click(screen.getByRole('radio', { name: /^Creator/ }));
@@ -829,6 +936,7 @@ describe('FirstDraftsOnboarding', () => {
         status: 'failed',
       });
       render(<FirstDraftsOnboarding />);
+      await chooseGenfeedHere();
       await startFromLink('acme.co', 'Continue');
       expect(
         await screen.findByText('Tell us what we missed'),
@@ -840,9 +948,10 @@ describe('FirstDraftsOnboarding', () => {
     it('goes to the trial from the answers when there is no link, and the payment writes from them', async () => {
       mocks.isNeverPaid = true;
       render(<FirstDraftsOnboarding />);
+      await chooseGenfeedHere();
       await screen.findByRole('textbox');
       fireEvent.click(
-        screen.getByRole('button', { name: "I don't have a link yet" }),
+        screen.getByRole('button', { name: 'Tell us about your brand' }),
       );
       fireEvent.change(
         await screen.findByRole('textbox', {
@@ -1217,7 +1326,9 @@ describe('FirstDraftsOnboarding', () => {
       campaign.compareDocumentPosition(firstPost) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    const next = within(screen.getByRole('toolbar')).getByRole('button', {
+    const next = within(
+      screen.getByRole('toolbar', { name: 'Onboarding actions' }),
+    ).getByRole('button', {
       name: 'Continue',
     });
     expect(

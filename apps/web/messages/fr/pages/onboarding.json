@@ -178,13 +178,14 @@
       "label": "Site web ou profil social",
       "placeholder": "votremarque.com ou un profil social",
       "submit": "Créer ma campagne",
-      "noWebsite": "Je n’ai pas encore de lien",
+      "noWebsite": "Parlez-nous de votre marque",
       "connect": {
         "open": "Connecter vos comptes",
         "another": "Connecter un autre compte",
         "connected": "{count, plural, one {# compte connecté.} other {# comptes connectés.}} Genfeed lit vos publications récentes pour apprendre votre ton et construire votre kit de marque."
       },
-      "continue": "Continuer"
+      "continue": "Continuer",
+      "noWebsitePrompt": "Pas encore de site ?"
     },
     "working": {
       "scanning": "Lecture de votre marque…",
@@ -310,7 +311,7 @@
       "continue": "Continuer",
       "finish": "Terminer",
       "skipStep": "Passer",
-      "signOut": "Se déconnecter"
+      "navigation": "Navigation de l'onboarding"
     },
     "skip": {
       "title": "Passer l’onboarding ?",
@@ -377,7 +378,37 @@
         "waiting": "EN ATTENTE",
         "composer": "Demandez à l'agent de créer quelque chose"
       }
-    }
+    },
+    "agents": {
+      "title": "Où travaillez-vous ?",
+      "description": "Genfeed fonctionne dans votre agent IA. Choisissez le vôtre pour le connecter.",
+      "listLabel": "Agents IA",
+      "trialTitle": "Commencez avec un essai à {pay}, recevez {value} de crédits",
+      "trialBody": "Genfeed a besoin de crédits pour créer quoi que ce soit. Votre agent vous envoie le lien de paiement une fois connecté.",
+      "hereTitle": "Directement ici dans Genfeed",
+      "hereDescription": "Ajoutez votre site et Genfeed crée vos premières publications."
+    },
+    "connect": {
+      "title": "Connecter Genfeed à {agent}",
+      "description": "{agent} demande l'accès à votre compte Genfeed. Une fois que vous l'approuvez, il peut configurer votre marque et créer vos premières publications.",
+      "seePrompt": "Voir le prompt",
+      "manual": "Le configurer à la main",
+      "promptGuideTitle": "Se connecter avec un prompt",
+      "openTitle": "Ouvrir {agent}",
+      "openBody": "Démarrez une nouvelle conversation dans {agent}.",
+      "openBodyGeneric": "Démarrez une nouvelle conversation dans votre agent.",
+      "pasteTitle": "Collez ce prompt",
+      "copyPrompt": "Copier le prompt",
+      "approveTitle": "Approuver l'accès",
+      "approveBody": "{agent} ouvre Genfeed dans votre navigateur. Connectez-vous, approuvez l'accès, puis revenez dans {agent}.",
+      "copyAndOpen": "Copier le prompt et ouvrir {agent}",
+      "copied": "Prompt copié. Collez-le dans une nouvelle conversation.",
+      "pasteHint": "Collez le prompt dans une nouvelle conversation {agent}, puis approuvez l'accès.",
+      "pasteHintGeneric": "Collez le prompt dans une nouvelle conversation et suivez les instructions.",
+      "useHere": "Utiliser Genfeed ici à la place"
+    },
+    "stepOf": "{current} sur {total}",
+    "railLabel": "Applications"
   },
   "plans": {
     "title": "Choisissez comment commencer.",
@@ -403,7 +434,8 @@
     "starterTitle": "Commencer avec 5 $",
     "starterDescription": "Payez {pay}, recevez {value} de crédits ({credits} crédits). Sans abonnement.",
     "starterPrice": "{price} une fois",
-    "pay": "Payer {price}"
+    "pay": "Payer {price}",
+    "yourPick": "Votre choix"
   },
   "success": {
     "welcome": "Bienvenue sur Genfeed !",

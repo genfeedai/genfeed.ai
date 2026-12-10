@@ -52,11 +52,21 @@ function resolveDisplayName(
   return emailAddress.split('@')[0] || 'User';
 }
 
+interface RailAccountProps {
+  isOnboarding?: boolean;
+}
+
+interface RailAccountAvatarProps {
+  side: 'bottom' | 'right';
+}
+
 interface RailLinkProps {
   /** A page to go to. Without it the icon is a button and `onClick` runs. */
   href?: string;
   icon: LucideIcon;
   isActive?: boolean;
+  /** Onboarding: the link shows but does nothing until onboarding is done. */
+  isDisabled?: boolean;
   label: string;
   onClick?: () => void;
   testId: string;
@@ -67,6 +77,7 @@ function RailLink({
   href,
   icon: Icon,
   isActive = false,
+  isDisabled = false,
   label,
   onClick,
   testId,
@@ -78,6 +89,32 @@ function RailLink({
     isActive ? 'bg-foreground/5 text-foreground' : 'text-foreground/50',
   );
   const icon = <Icon aria-hidden="true" className="size-4" />;
+  const translate = useTranslations('common.appRail');
+
+  if (isDisabled) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            ariaLabel={label}
+            aria-disabled="true"
+            className={cn(
+              className,
+              'cursor-not-allowed opacity-50 hover:bg-transparent',
+            )}
+            data-testid={testId}
+            variant={ButtonVariant.UNSTYLED}
+            withWrapper={false}
+          >
+            {icon}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={10}>
+          {translate('onboardingLockedLink', { label })}
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
 
   return (
     <Tooltip>
@@ -114,14 +151,43 @@ function RailLink({
 }
 
 /**
+ * The signed-in avatar and its account menu (credits, Sign out). The rail shows
+ * it at the bottom; the onboarding shows it in its top bar on a phone, where
+ * the rail is hidden.
+ */
+export function RailAccountAvatar({ side }: RailAccountAvatarProps) {
+  const { isSignedIn } = useAuthIdentity();
+  const { user } = useAuthUser();
+  if (!user || !isSignedIn) return null;
+
+  return (
+    <div className="flex size-8 items-center justify-center">
+      <UserDropdown
+        imageUrl={user.imageUrl}
+        side={side}
+        userName={resolveDisplayName(
+          user.fullName,
+          user.firstName,
+          user.lastName,
+          user.primaryEmailAddress?.emailAddress ?? '',
+        )}
+      />
+    </div>
+  );
+}
+
+/**
  * Bottom of the app rail, Codex-style: Apps, Connectors, Settings, Help and
  * the signed-in avatar. Apps is the page that lists every app the organization
  * has, shown once there is any beyond the dashboard. Connectors is where
  * everything a workspace connects lives (a brand's social accounts, agents, AI
  * providers, API keys, webhooks). The avatar opens
- * the account menu.
+ * the account menu. During onboarding every link shows but stays off; only the
+ * avatar menu (Sign out) works.
  */
-export default function RailAccount() {
+export default function RailAccount({
+  isOnboarding = false,
+}: RailAccountProps = {}) {
   const translate = useTranslations('common.appRail');
   const pathname = usePathname();
   const { brandSlug, orgHref, orgSlug } = useOrgUrl();
@@ -131,11 +197,7 @@ export default function RailAccount() {
   // Socials are a brand's own accounts: Connectors opens on them once a brand is
   // in scope, and on Agents at organization scope, where Socials has no section.
   const hasBrandScope = Boolean(brandSlug);
-  const { isSignedIn } = useAuthIdentity();
-  const { user } = useAuthUser();
   const isSettingsActive = SETTINGS_PATH_PATTERN.test(pathname ?? '');
-
-  const emailAddress = user?.primaryEmailAddress?.emailAddress ?? '';
 
   return (
     <div
@@ -144,6 +206,7 @@ export default function RailAccount() {
     >
       {orgSlug && hasAppsBeyondDashboard ? (
         <RailLink
+          isDisabled={isOnboarding}
           href={orgHref(APP_ROUTES.APPS.ROOT)}
           icon={Puzzle}
           isActive={isAppsActive}
@@ -152,6 +215,7 @@ export default function RailAccount() {
         />
       ) : null}
       <RailLink
+        isDisabled={isOnboarding}
         icon={Plug}
         isActive={connectors.section !== null}
         label={translate('connectors')}
@@ -160,6 +224,7 @@ export default function RailAccount() {
       />
       {orgSlug ? (
         <RailLink
+          isDisabled={isOnboarding}
           href={orgHref(APP_ROUTES.SETTINGS.GENERAL)}
           icon={Settings}
           isActive={isSettingsActive}
@@ -168,25 +233,13 @@ export default function RailAccount() {
         />
       ) : null}
       <RailLink
+        isDisabled={isOnboarding}
         href={APP_ROUTES.SETTINGS.HELP}
         icon={CircleQuestionMark}
         label={translate('help')}
         testId="app-rail-help"
       />
-      {user && isSignedIn ? (
-        <div className="flex size-8 items-center justify-center">
-          <UserDropdown
-            imageUrl={user.imageUrl}
-            side="right"
-            userName={resolveDisplayName(
-              user.fullName,
-              user.firstName,
-              user.lastName,
-              emailAddress,
-            )}
-          />
-        </div>
-      ) : null}
+      <RailAccountAvatar side="right" />
     </div>
   );
 }
