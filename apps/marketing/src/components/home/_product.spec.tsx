@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HomeProduct from './_product';
 
 vi.mock('next/image', () => ({
@@ -15,6 +15,34 @@ vi.mock('next/image', () => ({
     />
   ),
 }));
+
+/** The share of the scene that has to show before it plays. */
+const SCENE_THRESHOLD = 0.35;
+
+let notify: (isIntersecting: boolean) => void = () => undefined;
+
+function stubObserver(): void {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(
+        callback: IntersectionObserverCallback,
+        options?: IntersectionObserverInit,
+      ) {
+        if (options?.threshold === SCENE_THRESHOLD) {
+          notify = (isIntersecting) =>
+            callback(
+              [{ isIntersecting } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver,
+            );
+        }
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+}
 
 describe('HomeProduct', () => {
   it('says Genfeed covers all content, not only video', () => {
@@ -92,5 +120,45 @@ describe('HomeProduct', () => {
     ).toHaveLength(2);
     expect(screen.getByText('Shop now')).toBeInTheDocument();
     expect(screen.getByText('9:16 · 1:1 · 16:9')).toBeInTheDocument();
+  });
+
+  it('rests on the finished brief, with every draft on the board', () => {
+    render(<HomeProduct />);
+
+    const scene = screen.getByTestId('home-brief-scene');
+    expect(scene).toHaveAttribute('data-phase', 'done');
+    expect(scene).toHaveAttribute('data-state', 'static');
+  });
+
+  describe('when the brief plays', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      stubObserver();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('clears the board, types the ask, makes the drafts, then rests', () => {
+      render(<HomeProduct />);
+      const scene = screen.getByTestId('home-brief-scene');
+
+      act(() => notify(true));
+      expect(scene).toHaveAttribute('data-phase', 'blank');
+
+      act(() => vi.advanceTimersByTime(700));
+      expect(scene).toHaveAttribute('data-phase', 'ask');
+
+      act(() => vi.advanceTimersByTime(1500));
+      expect(scene).toHaveAttribute('data-phase', 'make');
+
+      act(() => vi.advanceTimersByTime(3400));
+      expect(scene).toHaveAttribute('data-phase', 'done');
+
+      act(() => notify(false));
+      expect(scene).toHaveAttribute('data-state', 'static');
+    });
   });
 });

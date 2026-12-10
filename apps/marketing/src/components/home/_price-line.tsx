@@ -2,7 +2,6 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   creditPackPrice,
   formatPrice,
-  getLaunchPrice,
   getPlanByTier,
   WEBSITE_CREDIT_PACKS,
 } from '@genfeedai/pricing';
@@ -29,13 +28,14 @@ export default function HomePriceLine({
   locale?: MarketingLocale;
 }): React.ReactElement {
   const { priceLine } = getHomeCopy(locale);
-  const planPrice = getLaunchPrice('pro') ?? getPlanByTier('pro').price ?? 0;
+  // The cheapest plan, so the line never says "from" a price above one we sell.
+  const planPrice = getPlanByTier('creator').price ?? 0;
   const smallestPack = WEBSITE_CREDIT_PACKS[0];
 
   return (
     <Text
       as="p"
-      className={`${className} text-center`}
+      className={`${className} text-center text-sm text-foreground/70`}
       data-testid="home-price-line"
       variant="meta"
     >

@@ -48,6 +48,12 @@ describe('WebsiteTopbar', () => {
     expect(
       screen.getByRole('button', { name: /connect agent/i }),
     ).toHaveAttribute('aria-haspopup', 'dialog');
+    // Connect is the primary action and shows the agents it works in.
+    expect(
+      within(screen.getByTestId('topbar-actions')).getByTestId(
+        'agent-logo-stack',
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/book a demo/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pricing' })).toHaveAttribute(
       'href',

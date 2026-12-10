@@ -260,8 +260,8 @@ export default function WebsiteTopbar({
     // Stacked, not side by side: the agent label is too wide for half a phone row.
     <div className="flex flex-col gap-3">
       <ConnectAgentButton
+        hasAgentLogos
         label={copy.connectAgent}
-        variant={ButtonVariant.SECONDARY}
         className="h-12 w-full whitespace-nowrap text-sm uppercase"
         trackingAction="connect_agent_mobile_menu"
         trackingName="topbar_cta_click"
@@ -344,26 +344,32 @@ export default function WebsiteTopbar({
             >
               <a
                 href={getAppLoginUrl()}
-                className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground lg:block"
+                className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground xl:block"
               >
                 {copy.logIn}
               </a>
-              <ConnectAgentButton
-                label={copy.connectAgent}
-                variant={ButtonVariant.SECONDARY}
-                className="hidden h-9 px-5 text-sm uppercase 2xl:inline-flex"
-                trackingAction="connect_agent_topbar"
-                trackingName="topbar_cta_click"
-              />
+              {/* Agents first: the bar's primary action is the one the
+                  homepage sells, with the agents it works in shown inside it.
+                  Creating in the app is the quieter second path, on wide
+                  screens only. */}
               <ButtonTracked
                 asChild
                 size={ButtonSize.PUBLIC}
-                className="h-11 px-5 text-sm uppercase lg:h-9"
+                variant={ButtonVariant.SECONDARY}
+                className="hidden h-9 px-5 text-sm uppercase 2xl:inline-flex"
                 trackingData={{ action: 'start_free_topbar' }}
                 trackingName="topbar_cta_click"
               >
                 <a href={getAppSignUpUrl()}>{copy.startCreating}</a>
               </ButtonTracked>
+              <ConnectAgentButton
+                hasAgentLogos
+                label={copy.connectAgent}
+                className="h-11 whitespace-nowrap px-4 text-sm uppercase xl:h-9"
+                logosClassName="hidden sm:flex"
+                trackingAction="connect_agent_topbar"
+                trackingName="topbar_cta_click"
+              />
             </div>
           ) : (
             <a
@@ -373,7 +379,7 @@ export default function WebsiteTopbar({
               {copy.app}
             </a>
           )}
-          <PageLanguageSwitcher className="hidden lg:block" />
+          <PageLanguageSwitcher className="hidden xl:block" />
         </div>
       }
     />
