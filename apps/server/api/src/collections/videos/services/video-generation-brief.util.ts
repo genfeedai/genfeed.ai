@@ -7,6 +7,7 @@ import { assertSeedanceReferenceVideoDuration } from '@api/collections/videos/se
 import type { ResolvedVideoGenerationRequest } from '@api/collections/videos/services/video-generation.types';
 import { buildVideoDirection } from '@api/collections/videos/services/video-generation-direction.util';
 import {
+  assertStoredFrameImageSize,
   resolveCompiledAudioReferences,
   resolveStoredVideoReference,
   type StoredVideoReferenceOptions,
@@ -142,6 +143,12 @@ function compileVideoGenerationBrief(params: {
   }
 }
 
+/** Frame fields whose size a provider with published limits checks. */
+const FRAME_IMAGE_ROLES: Readonly<Record<string, string>> = {
+  end_image: 'end frame',
+  start_image: 'start frame',
+};
+
 async function resolveCompiledDispatchReferenceUrls(
   deps: CompiledDispatchReferenceDeps,
   dispatch: Record<string, unknown>,
@@ -199,9 +206,20 @@ async function resolveCompiledDispatchReferenceUrls(
 
   const resolved: Record<string, unknown> = { ...dispatch };
 
+  const frameLimits = model ? getProviderVideoInputLimits(model) : undefined;
   for (const field of stringFields) {
     const value = dispatch[field];
     if (typeof value === 'string' && value.length > 0) {
+      const frameRole = FRAME_IMAGE_ROLES[field];
+      if (frameLimits && frameRole) {
+        await assertStoredFrameImageSize(
+          deps.ingredientsService,
+          value,
+          organizationId,
+          frameLimits,
+          frameRole,
+        );
+      }
       resolved[field] = await resolveUrl(value, field);
     }
   }
