@@ -6,6 +6,7 @@ import { BotMessageSquare, PanelRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import NotificationInboxToggle from '@/components/shell/NotificationInboxToggle';
 import PanelToggle from '@/components/shell/PanelToggle';
+import { useHasShellPagePanel } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 
 /**
  * Account chrome only: the toggles that open the right-hand side panel, one
@@ -27,6 +28,7 @@ export default function TopbarPanelToggles({
   const translateAgentDock = useTranslations('common.agentDock');
   const translateSidePanel = useTranslations('common.sidePanel');
   const panel = agentDock?.panel ?? null;
+  const hasPagePanel = useHasShellPagePanel();
 
   const isChatAvailable = agentDock?.isAvailable ?? false;
   const hasChat = Boolean(agentDock) && !isAdminChrome && isChatAvailable;
@@ -36,9 +38,11 @@ export default function TopbarPanelToggles({
       ? panel.activeView === 'agent' || panel.activeView === 'history'
       : (agentDock?.isOpen ?? false));
 
-  const isContextVisible = panel
-    ? panel.canShowContext
-    : Boolean(contextSidebar?.selection);
+  // A page with its own right column (the Agent) draws one toggle for it, and
+  // that column already holds Context.
+  const isContextVisible =
+    !hasPagePanel &&
+    (panel ? panel.canShowContext : Boolean(contextSidebar?.selection));
   const isContextPressed = panel
     ? panel.activeView === 'details'
     : Boolean(contextSidebar?.isOpen || contextSidebar?.isMobileOpen);
