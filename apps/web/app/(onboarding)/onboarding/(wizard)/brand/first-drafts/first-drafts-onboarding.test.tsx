@@ -16,6 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 import FirstDraftsOnboarding from './first-drafts-onboarding';
 
 const mocks = vi.hoisted(() => ({
@@ -610,6 +611,22 @@ describe('FirstDraftsOnboarding', () => {
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
   });
 
+  it('shows the colour platform logos and lists every channel in See all channels', async () => {
+    mocks.readDrafts.mockResolvedValue(savedRun());
+    render(<FirstDraftsOnboarding />);
+    await goToChannels();
+    expect(
+      screen.getByTestId('connect-card-instagram').querySelector('svg'),
+    ).toHaveClass('text-platform-instagram');
+    fireEvent.click(screen.getByRole('button', { name: 'See all channels' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('Every channel Genfeed connects to'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('Instagram')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Ghost')).not.toBeInTheDocument();
+  });
+
   it('connects through logo cards and Back returns to the drafts without scheduling', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     render(<FirstDraftsOnboarding />);
@@ -660,7 +677,7 @@ describe('FirstDraftsOnboarding', () => {
     const checkoutUrls = (checkout: string) =>
       `${window.location.origin}/onboarding/brand?checkout=${checkout}`;
 
-    it('reads the link while the member picks how to pay, and writes nothing before the payment', async () => {
+    it('reads the link while the member picks how to pay, and shows and writes no posts before the payment', async () => {
       mocks.isNeverPaid = true;
       render(<FirstDraftsOnboarding />);
       await startFromLink('acme.co', 'Continue');
@@ -680,9 +697,50 @@ describe('FirstDraftsOnboarding', () => {
         expect(screen.getByRole('radio', { name })).toBeInTheDocument();
       for (const platform of ['twitter', 'instagram', 'linkedin'])
         expect(
-          screen.getByTestId(`onboarding-slot-${platform}`),
-        ).toBeInTheDocument();
+          screen.queryByTestId(`onboarding-slot-${platform}`),
+        ).not.toBeInTheDocument();
       expect(mocks.generateDrafts).not.toHaveBeenCalled();
+    });
+
+    it('puts Pay at the top beside the title and keeps the voice read out of the kit until the payment', async () => {
+      mocks.isNeverPaid = true;
+      mocks.scanBrand.mockResolvedValue({
+        status: 'scanned',
+        summary: {
+          description: 'Small-batch soy candles',
+          name: 'Acme',
+          tone: 'Warm and plain-spoken',
+        },
+      });
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByRole('heading', { name: 'Start your trial' });
+      expect(
+        await screen.findByText('Small-batch soy candles'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Warm and plain-spoken'),
+      ).not.toBeInTheDocument();
+      expect(
+        within(screen.getByRole('toolbar')).queryByRole('button', {
+          name: 'Pay $5',
+        }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Pay $5' }),
+      ).toBeInTheDocument();
+    });
+
+    it('opens with the plan picked before signup selected', async () => {
+      mocks.isNeverPaid = true;
+      localStorage.setItem(ONBOARDING_STORAGE_KEYS.selectedPlan, 'price_pro');
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByRole('heading', { name: 'Start your trial' });
+      expect(screen.getByRole('radio', { name: /^Pro/ })).toBeChecked();
+      expect(
+        screen.getByRole('radio', { name: /Start with \$5/ }),
+      ).not.toBeChecked();
     });
 
     it('has no Skip until the payment: only Pay, and a way to sign out', async () => {
@@ -800,6 +858,7 @@ describe('FirstDraftsOnboarding', () => {
     it('writes the three first posts when Checkout returns paid, without scanning again', async () => {
       mocks.search = new URLSearchParams('checkout=success');
       mocks.isNeverPaid = false;
+      localStorage.setItem(ONBOARDING_STORAGE_KEYS.selectedPlan, 'price_pro');
       let finish: (value: IOnboardingFirstDraftsResult) => void = () => {};
       mocks.generateDrafts.mockReturnValue(
         new Promise<IOnboardingFirstDraftsResult>((resolve) => {
@@ -820,6 +879,10 @@ describe('FirstDraftsOnboarding', () => {
         expect.any(AbortSignal),
       );
       expect(mocks.scanBrand).not.toHaveBeenCalled();
+      // The plan picked before signup is spent once the payment is in.
+      expect(
+        localStorage.getItem(ONBOARDING_STORAGE_KEYS.selectedPlan),
+      ).toBeNull();
       expect(screen.getAllByTestId('preview-account-header')).toHaveLength(3);
       expect(
         screen.getByText('Made with your trial credits.'),

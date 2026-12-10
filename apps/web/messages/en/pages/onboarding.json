@@ -329,7 +329,10 @@
     "appName": "Genfeed",
     "channels": {
       "title": "Connect your channels",
-      "description": "So your agent can publish to them. You can add more later."
+      "description": "So your agent can publish to them. You can add more later.",
+      "seeAll": "See all channels",
+      "allTitle": "Every channel Genfeed connects to",
+      "allDescription": "Connect the ones you use today. More are one click away in Connectors."
     },
     "trial": {
       "title": "Start your trial",
@@ -342,9 +345,7 @@
       "kitReading": "Reading {link}…",
       "kitReadingManual": "Setting up your brand kit…",
       "kitRead": "Read from {link}",
-      "kitManual": "Built from your answers",
-      "postsLabel": "Made the moment you pay",
-      "slotPending": "After payment"
+      "kitManual": "Built from your answers"
     },
     "desktop": {
       "title": "Get the desktop app",

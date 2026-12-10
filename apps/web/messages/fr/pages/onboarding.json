@@ -329,7 +329,10 @@
     "appName": "Genfeed",
     "channels": {
       "title": "Connectez vos canaux",
-      "description": "Pour que votre agent puisse y publier. Vous pourrez en ajouter d’autres plus tard."
+      "description": "Pour que votre agent puisse y publier. Vous pourrez en ajouter d’autres plus tard.",
+      "seeAll": "Voir tous les canaux",
+      "allTitle": "Tous les canaux auxquels Genfeed se connecte",
+      "allDescription": "Connectez ceux que vous utilisez aujourd’hui. D’autres sont à un clic dans Connecteurs."
     },
     "trial": {
       "title": "Démarrez votre essai",
@@ -342,9 +345,7 @@
       "kitReading": "Lecture de {link}…",
       "kitReadingManual": "Création de votre kit de marque…",
       "kitRead": "Lu depuis {link}",
-      "kitManual": "Créé à partir de vos réponses",
-      "postsLabel": "Créés dès que vous payez",
-      "slotPending": "Après le paiement"
+      "kitManual": "Créé à partir de vos réponses"
     },
     "desktop": {
       "title": "Obtenir l'app desktop",

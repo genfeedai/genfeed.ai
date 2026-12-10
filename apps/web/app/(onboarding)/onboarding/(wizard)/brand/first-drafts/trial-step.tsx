@@ -4,7 +4,6 @@ import {
   STARTER_PAY_USD,
   STARTER_VALUE_USD,
 } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
-import { ONBOARDING_DRAFT_PLATFORMS } from '@genfeedai/contracts/constants';
 import { formatPrice } from '@genfeedai/pricing';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
@@ -14,14 +13,15 @@ import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { BrandPreviewSurface } from '@/features/brands/components/brand-kit/BrandKitLocalPreview';
 import type { FirstDraftsTrialProps } from '@/features/onboarding/props/first-drafts.props';
-import PostSlot from './post-slot';
 import StepHeader from './step-header';
 
 /**
  * The first payment: $5 buys $10 of credits, paid while the brand kit is read.
- * The plan tiles sit on the left; the kit being read and the three posts the
- * payment makes sit on the right. Pay is the page's action, and there is no
- * Skip: nothing in Genfeed runs without credits.
+ * The plan tiles sit on the left and the kit being read sits on the right. The
+ * posts are not drawn here: they are written, and shown, only after the payment. Pay sits beside the title at the top of the page, and there is no
+ * Skip: nothing in Genfeed runs without credits. The kit shows what the link
+ * says; the tone line is written from the scan's voice read and stays blank
+ * until the first payment.
  */
 export default function TrialStep({
   brandName,
@@ -32,6 +32,7 @@ export default function TrialStep({
   link,
   onChoiceChange,
   options,
+  payAction,
   scan,
 }: FirstDraftsTrialProps) {
   const t = useTranslations('pages.onboarding.firstDrafts.trial');
@@ -63,13 +64,16 @@ export default function TrialStep({
   return (
     <section className="mx-auto grid w-full max-w-5xl items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-5">
-        <StepHeader
-          description={t('description', {
-            pay: formatPrice(STARTER_PAY_USD),
-            value: formatPrice(STARTER_VALUE_USD),
-          })}
-          title={t('title')}
-        />
+        <div className="flex items-start justify-between gap-4">
+          <StepHeader
+            description={t('description', {
+              pay: formatPrice(STARTER_PAY_USD),
+              value: formatPrice(STARTER_VALUE_USD),
+            })}
+            title={t('title')}
+          />
+          {payAction && <div className="shrink-0">{payAction}</div>}
+        </div>
         <PlanChoiceTiles
           choice={choice}
           onChoiceChange={onChoiceChange}
@@ -128,7 +132,7 @@ export default function TrialStep({
               fontFamily="inherit"
               label={summary.name || brandName}
               logoUrl={summary.logoUrl}
-              sample={summary.tone ?? ''}
+              sample=""
               slug={link}
               socialLinks={[]}
               template="cover"
@@ -136,20 +140,6 @@ export default function TrialStep({
           ) : (
             <Skeleton className="aspect-video w-full" />
           )}
-        </div>
-        <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">{t('postsLabel')}</h2>
-          <div className="grid grid-cols-3 gap-4">
-            {ONBOARDING_DRAFT_PLATFORMS.map((platform) => (
-              <PostSlot
-                avatarUrl={summary?.logoUrl}
-                brandName={brandName}
-                key={platform}
-                label={t('slotPending')}
-                platform={platform}
-              />
-            ))}
-          </div>
         </div>
       </div>
     </section>

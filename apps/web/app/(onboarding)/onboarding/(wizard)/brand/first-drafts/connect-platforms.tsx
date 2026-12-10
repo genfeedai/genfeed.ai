@@ -5,12 +5,7 @@ import {
   CardGap,
   CardPadding,
 } from '@genfeedai/contracts';
-import {
-  InstagramIcon,
-  LinkedinIcon,
-  TiktokIcon,
-  XTwitterIcon,
-} from '@genfeedai/helpers/ui/icons/brands';
+import { getPlatformBrand } from '@genfeedai/helpers/ui/platform-icon/platform-icon.helper';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { CredentialsService } from '@services/organization/credentials.service';
@@ -23,12 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ConnectPlatformsProps } from '@/features/onboarding/props/first-drafts.props';
 import { usePlatformOAuthConnect } from '@/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect';
 
-const PLATFORMS = [
-  { id: 'instagram', Icon: InstagramIcon },
-  { id: 'tiktok', Icon: TiktokIcon },
-  { id: 'twitter', Icon: XTwitterIcon },
-  { id: 'linkedin', Icon: LinkedinIcon },
-] as const;
+const PLATFORMS = ['instagram', 'tiktok', 'twitter', 'linkedin'] as const;
 
 export default function ConnectPlatforms({
   brandId,
@@ -68,7 +58,7 @@ export default function ConnectPlatforms({
           .map((row) => String(row.providerKey).toLowerCase());
         setConnected(providers);
         onConnectedChangeRef.current?.(
-          PLATFORMS.filter(({ id }) => providers.includes(id)).length,
+          PLATFORMS.filter((id) => providers.includes(id)).length,
         );
       } catch {
         if (!controller.signal.aborted) setHasError(true);
@@ -82,8 +72,9 @@ export default function ConnectPlatforms({
   return (
     <div className="w-full">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {PLATFORMS.map(({ id, Icon }) => {
+        {PLATFORMS.map((id) => {
           const label = t(`platforms.${id}`);
+          const brand = getPlatformBrand(id);
           const isConnected = connected.includes(id);
           return (
             <Card
@@ -93,7 +84,12 @@ export default function ConnectPlatforms({
               data-testid={`connect-card-${id}`}
             >
               <div className="flex items-center gap-3">
-                <Icon className="size-8 shrink-0" aria-hidden="true" />
+                {brand && (
+                  <brand.icon
+                    className={`size-8 shrink-0 ${brand.iconColor}`}
+                    aria-hidden="true"
+                  />
+                )}
                 <h2 className="text-sm font-semibold">{label}</h2>
               </div>
               <Button

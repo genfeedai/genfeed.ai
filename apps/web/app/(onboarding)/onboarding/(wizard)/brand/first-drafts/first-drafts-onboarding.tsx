@@ -1,5 +1,6 @@
 'use client';
 import {
+  readStoredPlanChoice,
   STARTER_CREDITS,
   usePlanChoice,
 } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
@@ -57,7 +58,8 @@ export default function FirstDraftsOnboarding() {
   const logoUrl = useThemeLogo();
   const plans = usePlanChoice();
   const [skipOpen, setSkipOpen] = useState(false);
-  const [planChoice, setPlanChoice] = useState<PlanChoice>('starter');
+  const [planChoice, setPlanChoice] =
+    useState<PlanChoice>(readStoredPlanChoice);
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
   const [checkoutFailed, setCheckoutFailed] = useState(false);
   const [connectedCount, setConnectedCount] = useState(0);
@@ -133,7 +135,6 @@ export default function FirstDraftsOnboarding() {
               className="dark:invert"
             />
           )}
-          <span className="text-xs font-semibold">{t('appName')}</span>
         </div>
         <nav aria-label={t('progress')} className="hidden md:block">
           <Stepper
@@ -246,6 +247,21 @@ export default function FirstDraftsOnboarding() {
               link={state.url}
               onChoiceChange={setPlanChoice}
               options={plans.options}
+              payAction={
+                selectedPlan && (
+                  <Button
+                    isDisabled={selectedPlan.isUnavailable}
+                    isLoading={isStartingCheckout}
+                    onClick={() => {
+                      setCheckoutFailed(false);
+                      void startCheckout();
+                    }}
+                  >
+                    {selectedPlan.cta}
+                    <ArrowRight className="size-4" />
+                  </Button>
+                )
+              }
               scan={state.scan}
             />
           ) : phase === 'channels' && result && brandId ? (
@@ -541,20 +557,6 @@ export default function FirstDraftsOnboarding() {
                       scrollTop();
                     }}
                   />
-                )}
-                {phase === 'trial' && !isPaid && selectedPlan && (
-                  <Button
-                    size={ButtonSize.SM}
-                    isDisabled={selectedPlan.isUnavailable}
-                    isLoading={isStartingCheckout}
-                    onClick={() => {
-                      setCheckoutFailed(false);
-                      void startCheckout();
-                    }}
-                  >
-                    {selectedPlan.cta}
-                    <ArrowRight className="size-4" />
-                  </Button>
                 )}
                 {canContinue && (
                   <Button
