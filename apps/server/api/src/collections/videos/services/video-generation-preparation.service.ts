@@ -431,7 +431,7 @@ export class VideoGenerationPreparationService {
       brandId: string;
       model: string;
       organizationId: string;
-      provider: ModelProvider | undefined;
+      provider: string | undefined;
     },
   ): Promise<{
     createVideoDto: CreateVideoDto;

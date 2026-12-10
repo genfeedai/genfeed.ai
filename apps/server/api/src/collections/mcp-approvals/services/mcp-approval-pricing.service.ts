@@ -200,7 +200,7 @@ export class McpApprovalPricingService {
       isRouted: boolean;
       isVideo: boolean;
       prompt: string | undefined;
-      requested: string | undefined;
+      requested: string | null | undefined;
     },
   ): Promise<PreparedAgentGenerationQuote | null> {
     const { isRouted, isVideo: video, prompt, requested } = request;
