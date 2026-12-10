@@ -16,6 +16,7 @@ import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/inte
 import {
   type ExecutableNode,
   getExecutableNodeOperationId,
+  unwrapExecutableActionNode,
 } from '@genfeedai/workflows/engine';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -37,6 +38,37 @@ function mediaActionId(
   } catch {
     return null;
   }
+}
+
+/**
+ * A video node's prompt can come from an upstream node (a prompt constructor)
+ * that has not run when the run is admitted, so its input is still empty and
+ * the video brief would be refused for a missing objective. Admission only
+ * prices and checks the contract, which does not depend on the prompt text;
+ * the dispatch validates again with the real prompt. Image nodes accept an
+ * empty prompt and are left alone.
+ */
+const ADMISSION_PLACEHOLDER_PROMPT = 'Workflow generation';
+
+function withAdmissionPrompt(
+  node: ExecutableNode,
+  edges: ReadonlyArray<{ target: string; targetHandle?: string }>,
+  inputs: ReadonlyMap<string, unknown>,
+): ReadonlyMap<string, unknown> {
+  if (mediaActionId(node) !== 'videoGen') return inputs;
+  const hasText = (value: unknown): boolean =>
+    typeof value === 'string' && value.trim().length > 0;
+  if (
+    hasText(inputs.get('prompt')) ||
+    hasText(unwrapExecutableActionNode(node).config?.prompt)
+  ) {
+    return inputs;
+  }
+  const isFedByUpstream = edges.some(
+    (edge) => edge.target === node.id && edge.targetHandle === 'prompt',
+  );
+  if (!isFedByUpstream) return inputs;
+  return new Map(inputs).set('prompt', ADMISSION_PLACEHOLDER_PROMPT);
 }
 
 function sumCredits(nodes: WorkflowGenerationNodeAllocation[]): number {
@@ -193,11 +225,10 @@ export class WorkflowGenerationAdmissionPlanService {
     );
     const allocations: WorkflowGenerationNodeAllocation[] = [];
     for (const node of mediaNodes) {
-      const inputs = this.graph.gatherInputs(
+      const inputs = withAdmissionPrompt(
         node,
         source.workflow.edges,
-        cache,
-        results,
+        this.graph.gatherInputs(node, source.workflow.edges, cache, results),
       );
       try {
         const prepared = await this.billingPlan.prepareAllocation({

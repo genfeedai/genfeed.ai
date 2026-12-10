@@ -66,7 +66,8 @@ export function buildVideoGenerationResolverRequest(
     videoReferences: videoReference ? [videoReference] : undefined,
     task: config.task ?? undefined,
     resolution: config.resolution ?? undefined,
-    aspect_ratio: config.aspect_ratio ?? undefined,
+    // Catalog workflows author `aspectRatio`; the provider field is `aspect_ratio`.
+    aspect_ratio: config.aspect_ratio ?? config.aspectRatio ?? undefined,
     generate_audio: config.generate_audio ?? undefined,
     draft: config.draft ?? undefined,
     sourceEvidence: config.sourceEvidence ?? undefined,

@@ -671,6 +671,50 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
     expect(result.nodeResults.get('dependent-child')).toBeUndefined();
   });
 
+  it('keeps the real error when a provider-callback node fails before it can suspend', async () => {
+    const continuationService = {
+      attachInitialOutput: vi.fn(),
+    };
+    const failingRunner = new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      undefined,
+      undefined,
+      continuationService as never,
+    );
+    const asyncNode = createExecutableActionNode({
+      actionId: 'imageGen',
+      id: 'failing-async',
+      label: 'Failing Async',
+    });
+    engineAdapter.executeNode.mockResolvedValue({
+      completedAt: new Date(),
+      creditsUsed: 0,
+      error: 'Reference image not found',
+      nodeId: asyncNode.id,
+      retryCount: 0,
+      startedAt: new Date(),
+      status: 'failed',
+    });
+
+    const result = await failingRunner.executeNodeGraph(
+      { ...workflow, edges: [], nodes: [asyncNode] },
+      triggerEvent,
+      'execution-fail-before-suspend',
+      { startedAt: new Date(), workflowLabel: 'Fail Before Suspend' },
+    );
+
+    expect(result.status).toBe('failed');
+    expect(result.nodeResults.get('failing-async')?.error).toBe(
+      'Reference image not found',
+    );
+    expect(result.error ?? '').not.toContain('without suspending');
+    expect(continuationService.attachInitialOutput).not.toHaveBeenCalled();
+  });
+
   it('clears suspendedNodes and returns failed when persisting a suspended node result rejects', async () => {
     const continuationService = {
       attachInitialOutput: vi.fn().mockResolvedValue({ kind: 'waiting' }),
