@@ -17,7 +17,7 @@ import {
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
- * E2E Tests for Organization Settings, Genfeed API keys, Models, Scenes and Brands
+ * E2E Tests for Organization Settings, API keys, Models, Scenes and Brands
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
@@ -107,7 +107,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
     });
   });
 
-  test.describe('Genfeed API keys page', () => {
+  test.describe('API keys page', () => {
     test('shows the empty list with a Create key action', async ({
       authenticatedPage,
     }) => {
@@ -297,7 +297,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(CONNECTORS_ROUTE);
       await authenticatedPage
         .getByTestId('connectors-modal-menu')
-        .getByRole('button', { exact: true, name: 'Genfeed API keys' })
+        .getByRole('button', { exact: true, name: 'API keys' })
         .click();
 
       await expect(authenticatedPage).toHaveURL(/\?connectors=api-keys$/);

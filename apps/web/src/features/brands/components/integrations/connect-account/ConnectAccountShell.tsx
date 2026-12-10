@@ -23,7 +23,7 @@ import { filterConnectGroups } from './connect-account.util';
 interface ConnectAccountShellProps
   extends Pick<
     ConnectAccountModalProps,
-    'connectingPlatform' | 'onConnect' | 'onOpenChange' | 'open'
+    'connectingPlatform' | 'inline' | 'onConnect' | 'onOpenChange' | 'open'
   > {
   /** Rendered above the results, e.g. category tabs. */
   filters?: ReactNode;
@@ -42,6 +42,7 @@ export default function ConnectAccountShell({
   connectingPlatform,
   filters,
   groups,
+  inline = false,
   onConnect,
   onOpenChange,
   open,
@@ -63,6 +64,36 @@ export default function ConnectAccountShell({
     }
   };
 
+  const searchbar = (
+    <Searchbar
+      ariaLabel={translate('searchPlatforms')}
+      onChange={(event) => setQuery(event.target.value)}
+      onClear={() => setQuery('')}
+      onKeyDown={handleKeyDown}
+      placeholder={translate('searchPlatforms')}
+      size={ComponentSize.MD}
+      value={query}
+    />
+  );
+  const results =
+    visibleGroups.length === 0 ? (
+      <EmptyState title={translate('noPlatformsFound')} />
+    ) : (
+      children(visibleGroups)
+    );
+
+  // Inside a modal the list replaces the page it was opened from: never a
+  // dialog on top of the modal.
+  if (inline) {
+    return (
+      <div className="flex flex-col gap-4" data-testid="connect-account-page">
+        {searchbar}
+        {filters}
+        {results}
+      </div>
+    );
+  }
+
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="sm:max-w-2xl" size="lg">
@@ -73,25 +104,11 @@ export default function ConnectAccountShell({
           </DialogDescription>
         </DialogHeader>
 
-        <Searchbar
-          ariaLabel={translate('searchPlatforms')}
-          onChange={(event) => setQuery(event.target.value)}
-          onClear={() => setQuery('')}
-          onKeyDown={handleKeyDown}
-          placeholder={translate('searchPlatforms')}
-          size={ComponentSize.MD}
-          value={query}
-        />
+        {searchbar}
 
         {filters}
 
-        <DialogBody className="max-h-[26rem] min-h-40">
-          {visibleGroups.length === 0 ? (
-            <EmptyState title={translate('noPlatformsFound')} />
-          ) : (
-            children(visibleGroups)
-          )}
-        </DialogBody>
+        <DialogBody className="max-h-[26rem] min-h-40">{results}</DialogBody>
       </DialogContent>
     </Dialog>
   );

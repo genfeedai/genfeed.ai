@@ -34,14 +34,14 @@ export const CONNECTORS_MENU_ITEMS: ConnectorsMenuItem[] = [
   },
   {
     group: '',
-    label: 'Provider keys',
+    label: 'Integrations',
     outline: PlugZap,
     section: 'providers',
     solid: PlugZap,
   },
   {
     group: '',
-    label: 'Genfeed API keys',
+    label: 'API keys',
     outline: Key,
     section: 'api-keys',
     solid: Key,

@@ -11,10 +11,17 @@ import type { ConnectorsModalSection } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@ui/primitives/breadcrumb';
+import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import {
@@ -23,11 +30,21 @@ import {
 } from '@ui/primitives/page-header-slot.context';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { type ReactElement, Suspense, useMemo, useState } from 'react';
-import PageHeader from '@/components/layouts/app/PageHeader';
+import {
+  Fragment,
+  type ReactElement,
+  Suspense,
+  useMemo,
+  useState,
+} from 'react';
 import MenuItem from '@/components/menus/item/MenuItem';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { CONNECTORS_MENU_ITEMS } from '@/config/connectors-menu-items.config';
+import { translateMenuLabel } from '@/config/menu-labels';
+import {
+  ConnectorsModalTrailProvider,
+  useConnectorsModalTrailValue,
+} from './connectors-modal-trail.context';
 import { useConnectorsModal } from './use-connectors-modal';
 
 const SECTION_FALLBACK_LOADING = () => null;
@@ -97,6 +114,114 @@ function ConnectorsModalSidebar(): ReactElement | null {
   );
 }
 
+/**
+ * The modal's header: where the person is ("Connectors > Socials > Connect
+ * account") and the section's icon buttons (Refresh). Nothing else: a
+ * section's main button lives in its page, never up here.
+ */
+function ConnectorsModalHeader({
+  onIconActionsElement,
+  onSelectSection,
+  sectionLabel,
+}: {
+  onIconActionsElement: (element: HTMLElement | null) => void;
+  onSelectSection: () => void;
+  sectionLabel: string;
+}): ReactElement {
+  const translate = useTranslations('common.appRail');
+  const trailValue = useConnectorsModalTrailValue();
+  const trail = trailValue?.trail ?? [];
+  const onBack = trailValue?.onBack ?? null;
+
+  return (
+    <header
+      className="flex h-12 shrink-0 items-center gap-3 border-b border-border pl-5 pr-14"
+      data-testid="connectors-modal-header"
+    >
+      <DialogTitle className="sr-only">{translate('connectors')}</DialogTitle>
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <span aria-hidden="true">{translate('connectors')}</span>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            {trail.length > 0 ? (
+              <BreadcrumbLink asChild>
+                <button
+                  className="cursor-pointer"
+                  onClick={() => (onBack ?? onSelectSection)()}
+                  type="button"
+                >
+                  {sectionLabel}
+                </button>
+              </BreadcrumbLink>
+            ) : (
+              <BreadcrumbPage>{sectionLabel}</BreadcrumbPage>
+            )}
+          </BreadcrumbItem>
+          {trail.map((crumb) => (
+            <Fragment key={crumb.label}>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </Fragment>
+          ))}
+        </BreadcrumbList>
+      </Breadcrumb>
+      <div
+        className="ml-auto flex items-center gap-1 empty:hidden"
+        data-testid="connectors-modal-icon-actions"
+        ref={onIconActionsElement}
+      />
+    </header>
+  );
+}
+
+/**
+ * A section's controls, at the top of its page: the scope dropdowns and the
+ * search with its Filters on the left, the section's main button on the
+ * right. One row, so the page starts right under it.
+ */
+function ConnectorsModalControls({
+  slotRefs,
+}: {
+  slotRefs: Record<
+    keyof PageHeaderSlotValue,
+    (element: HTMLElement | null) => void
+  >;
+}): ReactElement {
+  return (
+    <div
+      className="flex items-center gap-2 px-6 pt-6"
+      data-testid="connectors-modal-controls"
+    >
+      <div className="sr-only" ref={slotRefs.titleElement} />
+      <div
+        className="flex min-w-0 flex-1 items-center gap-2 empty:hidden [&>*]:min-w-0 [&>*]:flex-1"
+        data-testid="page-header-tools"
+        ref={slotRefs.toolsElement}
+      />
+      <div
+        className="flex items-center gap-2 empty:hidden"
+        data-testid="page-header-controls"
+        ref={slotRefs.controlsElement}
+      />
+      <div
+        className="ml-auto flex items-center gap-2 empty:hidden"
+        data-testid="page-header-secondary"
+        ref={slotRefs.secondaryElement}
+      />
+      <div
+        className="flex items-center gap-2 empty:hidden"
+        data-testid="page-header-primary"
+        ref={slotRefs.primaryElement}
+      />
+    </div>
+  );
+}
+
 const EMPTY_SLOT: PageHeaderSlotValue = {
   controlsElement: null,
   iconActionsElement: null,
@@ -116,6 +241,7 @@ const EMPTY_SLOT: PageHeaderSlotValue = {
 export default function ConnectorsModal(): ReactElement | null {
   const { close, section: requestedSection, select } = useConnectorsModal();
   const translate = useTranslations('common.appRail');
+  const translateMenu = useTranslations('common.menu');
   const { brandSlug } = useOrgUrl();
   const [slot, setSlot] = useState<PageHeaderSlotValue>(EMPTY_SLOT);
 
@@ -154,6 +280,7 @@ export default function ConnectorsModal(): ReactElement | null {
   // brand's own accounts and has nothing to show without one.
   const section: ConnectorsModalSection =
     requestedSection === 'socials' && !brandSlug ? 'agents' : requestedSection;
+  const activeItem = items.find((item) => item.section === section);
 
   return (
     <Dialog
@@ -170,9 +297,6 @@ export default function ConnectorsModal(): ReactElement | null {
         data-testid="connectors-modal"
         size="full"
       >
-        <DialogHeader className="flex h-12 shrink-0 flex-row items-center border-b border-border px-5">
-          <DialogTitle>{translate('connectors')}</DialogTitle>
-        </DialogHeader>
         <DialogBody className="flex overflow-hidden" scrollable={false}>
           <nav
             aria-label={translate('connectors')}
@@ -184,7 +308,7 @@ export default function ConnectorsModal(): ReactElement | null {
                 <MenuItem
                   isActive={item.section === section}
                   key={item.section}
-                  label={item.label}
+                  label={translateMenuLabel(item.label, translateMenu)}
                   onClick={() => select(item.section)}
                   outline={item.outline}
                   solid={item.solid}
@@ -193,31 +317,39 @@ export default function ConnectorsModal(): ReactElement | null {
               ))}
             </ul>
           </nav>
-          <ContextSidebarProvider>
-            <PageHeaderSlotContext.Provider value={slot}>
-              <div
-                className="flex min-w-0 flex-1 flex-col overflow-y-auto"
-                data-testid="connectors-modal-page"
-              >
-                <PageHeader
-                  onControlsElement={slotRefs.controlsElement}
-                  onIconActionsElement={slotRefs.iconActionsElement}
-                  onPrimaryElement={slotRefs.primaryElement}
-                  onSecondaryElement={slotRefs.secondaryElement}
-                  onTitleElement={slotRefs.titleElement}
-                  onToolsElement={slotRefs.toolsElement}
-                />
-                <AppPageIntlProvider pages={messages}>
-                  <ConnectorsShell>
-                    <Suspense fallback={null}>
-                      <SectionContent key={section} section={section} />
-                    </Suspense>
-                  </ConnectorsShell>
-                </AppPageIntlProvider>
-              </div>
-            </PageHeaderSlotContext.Provider>
-            <ConnectorsModalSidebar />
-          </ContextSidebarProvider>
+          <ConnectorsModalTrailProvider key={section}>
+            <ContextSidebarProvider>
+              <PageHeaderSlotContext.Provider value={slot}>
+                <div
+                  className="flex min-w-0 flex-1 flex-col overflow-hidden"
+                  data-testid="connectors-modal-page"
+                >
+                  <ConnectorsModalHeader
+                    onIconActionsElement={slotRefs.iconActionsElement}
+                    onSelectSection={() => select(section)}
+                    sectionLabel={
+                      activeItem
+                        ? translateMenuLabel(activeItem.label, translateMenu)
+                        : ''
+                    }
+                  />
+                  <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                    <div className="mx-auto flex w-full max-w-3xl flex-col">
+                      <ConnectorsModalControls slotRefs={slotRefs} />
+                      <AppPageIntlProvider pages={messages}>
+                        <ConnectorsShell>
+                          <Suspense fallback={null}>
+                            <SectionContent key={section} section={section} />
+                          </Suspense>
+                        </ConnectorsShell>
+                      </AppPageIntlProvider>
+                    </div>
+                  </div>
+                </div>
+              </PageHeaderSlotContext.Provider>
+              <ConnectorsModalSidebar />
+            </ContextSidebarProvider>
+          </ConnectorsModalTrailProvider>
         </DialogBody>
       </DialogContent>
     </Dialog>

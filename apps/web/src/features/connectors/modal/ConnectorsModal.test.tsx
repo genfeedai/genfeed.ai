@@ -4,12 +4,20 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useConnectorsModalTrail } from './connectors-modal-trail.context';
+
+function SubPageStub() {
+  useConnectorsModalTrail([{ label: 'Connect account' }], modal.onBack);
+  return null;
+}
 
 const modal = vi.hoisted(() => ({
   close: vi.fn(),
   section: 'socials' as string | null,
   select: vi.fn(),
+  onBack: vi.fn(),
   selectedRow: false,
+  subPage: false,
 }));
 
 vi.mock('./use-connectors-modal', () => ({
@@ -43,6 +51,7 @@ vi.mock('next/dynamic', () => ({
             title="Socials"
           />
           <div data-testid="section-stub" />
+          {modal.subPage ? <SubPageStub /> : null}
           {modal.selectedRow ? (
             <ContextSidebarPanel
               onClose={vi.fn()}
@@ -68,27 +77,6 @@ vi.mock('@app-i18n/AppPageIntlProvider', () => ({
 
 vi.mock('@app/(protected)/[orgSlug]/~/connectors/connectors-shell', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
-}));
-
-// The real header's slots, as plain elements that report themselves.
-vi.mock('@/components/layouts/app/PageHeader', () => ({
-  default: ({
-    onControlsElement,
-    onIconActionsElement,
-    onPrimaryElement,
-    onSecondaryElement,
-    onTitleElement,
-    onToolsElement,
-  }: Record<string, (element: HTMLElement | null) => void>) => (
-    <div data-testid="page-header">
-      <div ref={onTitleElement} />
-      <div ref={onIconActionsElement} />
-      <div ref={onSecondaryElement} />
-      <div data-testid="page-header-controls" ref={onControlsElement} />
-      <div ref={onPrimaryElement} />
-      <div data-testid="page-header-tools" ref={onToolsElement} />
-    </div>
-  ),
 }));
 
 vi.mock('@/components/menus/item/MenuItem', () => ({
@@ -120,7 +108,9 @@ describe('ConnectorsModal', () => {
     modal.close.mockReset();
     modal.select.mockReset();
     modal.section = 'socials';
+    modal.onBack.mockReset();
     modal.selectedRow = false;
+    modal.subPage = false;
     scope.brandSlug = 'moonrise';
   });
 
@@ -169,8 +159,20 @@ describe('ConnectorsModal', () => {
     );
   });
 
-  it("puts a section's controls on the title row of the dialog header when it has no search", () => {
+  it("puts a section's controls in its page, never in the modal header", () => {
     render(<ConnectorsModal />);
+
+    expect(
+      within(screen.getByTestId('connectors-modal-header')).queryByRole(
+        'button',
+        { name: 'Filters' },
+      ),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('connectors-modal-page')).getByTestId(
+        'connectors-modal-controls',
+      ),
+    ).toBeInTheDocument();
 
     expect(
       within(screen.getByTestId('page-header-controls')).getByRole('button', {
@@ -189,6 +191,29 @@ describe('ConnectorsModal', () => {
         'Row detail',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('shows where the person is in the header breadcrumb', () => {
+    render(<ConnectorsModal />);
+
+    const header = within(screen.getByTestId('connectors-modal-header'));
+    expect(header.getByRole('navigation')).toHaveTextContent(
+      'ConnectorsSocials',
+    );
+    expect(header.getByText('Socials')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it("names a section's own page in the breadcrumb and goes back from the section crumb", () => {
+    modal.subPage = true;
+    render(<ConnectorsModal />);
+
+    const header = within(screen.getByTestId('connectors-modal-header'));
+    expect(header.getByText('Connect account')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    fireEvent.click(header.getByRole('button', { name: 'Socials' }));
+    expect(modal.onBack).toHaveBeenCalled();
   });
 
   it('closes from the dialog close button', () => {
