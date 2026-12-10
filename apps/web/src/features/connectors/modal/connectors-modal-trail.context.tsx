@@ -12,7 +12,7 @@ import { createContext, Fragment, type ReactNode, use } from 'react';
 import { createPortal } from 'react-dom';
 
 /** A page inside a section, after the section's own crumb ("Connect account"). */
-export interface ConnectorsModalCrumb {
+interface ConnectorsModalCrumb {
   label: string;
 }
 
