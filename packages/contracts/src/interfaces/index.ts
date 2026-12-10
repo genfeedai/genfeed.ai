@@ -3,6 +3,7 @@ export * from './admin/community.interface';
 export * from './admin/content-preview.interface';
 export * from './admin/credit-holds.interface';
 export * from './admin/email-performance.interface';
+export * from './admin/event-orders-report.interface';
 export * from './admin/fleet.interface';
 export * from './admin/harness-activation-report.interface';
 export * from './admin/onboarding-drafts-review.interface';
