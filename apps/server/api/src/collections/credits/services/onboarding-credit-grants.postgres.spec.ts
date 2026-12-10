@@ -141,8 +141,6 @@ describe.skipIf(!connectionString)(
         patch: (id: string, data: { hasEverHadCredits: boolean }) =>
           db.organizationSetting.update({ where: { id }, data }),
       } as unknown as OrganizationSettingsService;
-      // The real trial service, so the trial-subject query shape runs
-      // against Postgres too.
       const freeTrial = new FreeTrialService(
         prismaService,
         transaction,
@@ -177,8 +175,6 @@ describe.skipIf(!connectionString)(
         transaction,
         settings,
         credits,
-        freeTrial,
-        logger,
       );
       vi.clearAllMocks();
       // Rewards wait for the first payment; these orgs stand for paying ones

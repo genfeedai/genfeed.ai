@@ -94,17 +94,6 @@
       "resets": "Réinitialisation",
       "retryBalance": "Réessayer le solde",
       "title": "Crédits",
-      "trialCard": {
-        "cardAlreadyUsed": "Cette carte a déjà débloqué des crédits gratuits sur un autre compte.",
-        "cardNotVerified": "Nous n'avons pas pu confirmer votre carte. Veuillez réessayer.",
-        "claimFailed": "Nous n'avons pas pu débloquer vos crédits gratuits. Veuillez réessayer.",
-        "cta": "Ajouter une carte",
-        "description": "Enregistrez une carte pour débloquer vos 75 crédits d'essai gratuits. Vous ne serez pas débité.",
-        "granted": "75 crédits gratuits ont été ajoutés à votre solde.",
-        "notEligible": "Les crédits gratuits ne sont pas disponibles pour ce compte.",
-        "startFailed": "Nous n'avons pas pu ouvrir la configuration de la carte. Veuillez réessayer.",
-        "title": "Débloquez 75 crédits gratuits"
-      },
       "viewReferrals": "Voir les affiliés"
     },
     "members": {

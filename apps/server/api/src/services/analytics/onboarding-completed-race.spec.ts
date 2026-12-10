@@ -122,11 +122,6 @@ describe('onboarding_completed cross-surface race (genfeedai/genfeed.ai#5311)', 
         {},
         {},
         {},
-        // The trial is already over, so the trial-credit grant is a no-op here.
-        {
-          getState: async () => ({ isTrialExpired: true, trialEndsAt: null }),
-        },
-        { warn: () => undefined },
         w.serverFunnelCaptureService,
       ] as unknown as ConstructorParameters<
         typeof OnboardingCreditGrantsService

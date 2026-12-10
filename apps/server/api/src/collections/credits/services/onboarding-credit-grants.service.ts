@@ -1,9 +1,6 @@
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
-import { isFreeTrialEnforced } from '@api/collections/credits/services/free-trial-state.util';
 import {
-  type GrantEligibilityOptions,
   type SignupGrantEligibility,
   SignupGrantEligibilityService,
 } from '@api/collections/credits/services/signup-grant-eligibility.service';
@@ -17,26 +14,17 @@ import {
   ServerFunnelCaptureService,
 } from '@api/services/analytics/server-funnel-capture.service';
 import { isSelfHostedDeployment, usesMeteredCredits } from '@genfeedai/config';
-import { CreditTransactionCategory } from '@genfeedai/contracts';
 import type { OnboardingAnswerFieldId } from '@genfeedai/contracts/interfaces';
-import type {
-  TrialClaimOutcome,
-  TrialClaimStatus,
-} from '@genfeedai/contracts/interfaces/billing';
 import {
   type IOnboardingJourneyMissionState,
   ONBOARDING_ANSWER_REWARD_CREDITS,
-  ONBOARDING_TRIAL_CREDITS,
   type OnboardingJourneyMissionId,
 } from '@genfeedai/contracts/types';
 import { toPrismaJson } from '@genfeedai/prisma';
-import { LoggerService } from '@libs/logger/logger.service';
-import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 
 const REWARD_EXPIRY_MS = 365 * 24 * 60 * 60 * 1000;
-const TRIAL_CAMPAIGN = 'onboarding-trial';
 const ANSWER_CAMPAIGN = 'onboarding-answer';
 const JOURNEY_CAMPAIGN = 'onboarding-journey';
 
@@ -47,9 +35,6 @@ const ALREADY_ELIGIBLE: SignupGrantEligibility = {
   isEligible: true,
 };
 
-const trialIdempotencyKey = (userId: string): string =>
-  `onboarding:trial:${userId}`;
-
 @Traced()
 @Injectable()
 export class OnboardingCreditGrantsService {
@@ -57,8 +42,6 @@ export class OnboardingCreditGrantsService {
     private readonly transactionUtil: TransactionUtil,
     private readonly organizationSettingsService: OrganizationSettingsService,
     private readonly creditsUtilsService: CreditsUtilsService,
-    private readonly freeTrialService: FreeTrialService,
-    private readonly loggerService: LoggerService,
     @Optional()
     private readonly funnelCaptureService?: ServerFunnelCaptureService,
     @Optional()
@@ -88,137 +71,6 @@ export class OnboardingCreditGrantsService {
       userId,
       organizationId,
     );
-  }
-
-  /**
-   * Whether the user can still unlock the trial credits with a card: the trial
-   * applies to the organization, the user owns it, and no grant exists yet.
-   */
-  async getTrialClaimStatus(
-    organizationId: string,
-    userId: string,
-  ): Promise<TrialClaimStatus> {
-    if (!isFreeTrialEnforced()) return 'unavailable';
-    const trial = await this.freeTrialService.getState(organizationId);
-    if (trial.isTrialExpired || !trial.trialEndsAt) return 'unavailable';
-    return await this.runSerializable(async (tx): Promise<TrialClaimStatus> => {
-      const organization = await tx.organization.findFirst({
-        where: {
-          id: organizationId,
-          isDeleted: false,
-          userId,
-          isProactiveOnboarding: false,
-          warmupAccounts: { none: { isDeleted: false } },
-        },
-        select: { id: true },
-      });
-      if (!organization) return 'unavailable';
-      return (await this.findTrialGrant(tx, userId)) ? 'claimed' : 'claimable';
-    });
-  }
-
-  /**
-   * The 75 free-trial credits, granted once per user against a verified card
-   * (`options.cardKey`, the hash of its Stripe fingerprint). They stack on the
-   * signup gift and on the per-answer rewards. Same entitlement rules as the
-   * signup gift: the organization's owner only, never for a proactive or
-   * warm-up workspace, and the ledger (keyed by user across every organization
-   * they own) is the only idempotency guard, so a repeated or concurrent claim
-   * never pays twice. A card another account already used is refused, so one
-   * card unlocks one trial. Nothing is granted once the trial is already over:
-   * those credits could not be spent and would only be swept. Returns why the
-   * credits were or were not paid.
-   */
-  async claimTrialCredits(
-    organizationId: string,
-    userId: string,
-    options: GrantEligibilityOptions = {},
-  ): Promise<TrialClaimOutcome> {
-    if (!isFreeTrialEnforced()) return 'not-eligible';
-    if ((await this.freeTrialService.getState(organizationId)).isTrialExpired)
-      return 'not-eligible';
-    let outcome: TrialClaimOutcome = 'not-eligible';
-    const result = await this.runSerializable(async (tx) => {
-      outcome = 'not-eligible';
-      const organization = await tx.organization.findFirst({
-        where: {
-          id: organizationId,
-          isDeleted: false,
-          userId,
-          isProactiveOnboarding: false,
-          warmupAccounts: { none: { isDeleted: false } },
-        },
-        select: { billingAccountId: true },
-      });
-      if (!organization) return null;
-      const idempotencyKey = trialIdempotencyKey(userId);
-      const existing = await this.findTrialGrant(tx, userId);
-      if (existing) {
-        outcome = 'already-claimed';
-        return null;
-      }
-      const eligibility = await this.signupGrantEligibility?.evaluate(tx, {
-        cardKey: options.cardKey,
-        ipAddress: options.ipAddress,
-        isCardRequired: true,
-        source: TRIAL_CAMPAIGN,
-        userId,
-      });
-      if (eligibility && !eligibility.isEligible) {
-        outcome =
-          eligibility.reason === 'duplicate-card'
-            ? 'card-already-used'
-            : 'not-eligible';
-        return null;
-      }
-      return this.creditsUtilsService.addPromotionalCreditsInTransaction(
-        {
-          creditsToAdd: ONBOARDING_TRIAL_CREDITS,
-          description: 'Free trial credits',
-          expiresAt: new Date(Date.now() + REWARD_EXPIRY_MS),
-          organizationId,
-          source: TRIAL_CAMPAIGN,
-          options: {
-            actorUserId: userId,
-            billingAccountId: organization.billingAccountId ?? undefined,
-            idempotencyKey,
-            referenceId: userId,
-            referenceType: TRIAL_CAMPAIGN,
-            metadata: {
-              kind: 'promotional',
-              campaign: TRIAL_CAMPAIGN,
-              ...(eligibility?.isEligible && eligibility.cardKey
-                ? { cardKey: eligibility.cardKey }
-                : {}),
-              ...(eligibility?.isEligible && eligibility.emailKey
-                ? { emailKey: eligibility.emailKey }
-                : {}),
-              ...(eligibility?.isEligible && eligibility.ipKey
-                ? { ipKey: eligibility.ipKey }
-                : {}),
-            },
-          },
-        },
-        tx,
-      );
-    });
-    if (result?.wasApplied) {
-      await this.creditsUtilsService.publishCreditAddition(
-        organizationId,
-        ONBOARDING_TRIAL_CREDITS,
-        result,
-      );
-      outcome = 'granted';
-    } else if (result) {
-      // The ledger's idempotency key absorbed a concurrent claim.
-      outcome = 'already-claimed';
-    }
-    this.loggerService.log('Trial credits claim', {
-      organizationId,
-      outcome,
-      service: OnboardingCreditGrantsService.name,
-    });
-    return outcome;
   }
 
   async completeMissions(
@@ -420,26 +272,6 @@ export class OnboardingCreditGrantsService {
       source: JOURNEY_CAMPAIGN,
       userId: owner.userId,
     });
-  }
-
-  private async findTrialGrant(tx: PrismaTransactionClient, userId: string) {
-    // tenant-scope-ignore: the trial entitlement is user-scoped across owned organizations; historical ledger evidence survives spent or expired credits.
-    return await crossOrgUnsafe(
-      async () =>
-        // tenant-scope-ignore: the trial entitlement is user-scoped across owned organizations; historical ledger evidence survives spent or expired credits.
-        await tx.creditTransaction.findFirst({
-          where: {
-            category: CreditTransactionCategory.ADD,
-            isDeleted: false,
-            source: TRIAL_CAMPAIGN,
-            OR: [
-              { idempotencyKey: trialIdempotencyKey(userId) },
-              { actorUserId: userId },
-              { organization: { userId } },
-            ],
-          },
-        }),
-    );
   }
 
   private async runSerializable<T>(
