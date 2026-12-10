@@ -120,6 +120,8 @@ export class EventOrdersReportService {
           },
         },
       },
+      // One user per email, so the page of buyer emails bounds the read.
+      take: unique.length,
       where: { email: { in: unique }, emailVerified: true },
     });
 
