@@ -103,7 +103,10 @@ export class ReplicatePollProcessor extends WorkerHost {
       typeof prediction.status === 'string' ? prediction.status : '';
     const hasCompleted = status === 'succeeded' || status === 'completed';
     const isExpectedFailure =
-      status === 'failed' || status === 'canceled' || status === 'cancelled';
+      status === 'failed' ||
+      status === 'canceled' ||
+      status === 'cancelled' ||
+      status === 'aborted';
     if (
       status === 'starting' ||
       status === 'processing' ||

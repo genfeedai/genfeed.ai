@@ -16,7 +16,11 @@ import { createTenantTtlCache } from '@api/services/media-urls/media-signing-cac
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
-import { PersonaAvailabilityMode, PostVisibility } from '@genfeedai/contracts';
+import {
+  IngredientStatus,
+  PersonaAvailabilityMode,
+  PostVisibility,
+} from '@genfeedai/contracts';
 import type {
   MediaAssetProjection,
   MediaDeliveryGrant,
@@ -832,6 +836,9 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
   private previewGrant(source: MediaDeliverySource): MediaDeliveryGrant {
     if (source.storageExpiredAt) {
       return this.unavailable(source.id, 'preview', 'FAILED');
+    }
+    if (!source.s3Key && source.status === IngredientStatus.PROCESSING) {
+      return this.unavailable(source.id, 'preview', 'PENDING');
     }
     return this.withThumbnailGrant(
       source,

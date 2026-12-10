@@ -26,6 +26,7 @@ export const MEDIA_DELIVERY_SOURCE_SELECT = {
   organizationId: true,
   s3Key: true,
   scope: true,
+  status: true,
   storageExpiredAt: true,
   thumbnailKey: true,
   userId: true,

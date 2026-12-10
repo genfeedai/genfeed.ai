@@ -181,10 +181,7 @@ describe('VideoGenerationService', () => {
     const providerDispatchService = new VideoGenerationProviderDispatchService(
       new KlingAiVideoGenerationProviderAdapter(klingAIService as never),
       new FalVideoGenerationProviderAdapter(falService as never),
-      new ReplicateVideoGenerationProviderAdapter(
-        replicateService as never,
-        { poll: vi.fn() } as never,
-      ),
+      new ReplicateVideoGenerationProviderAdapter(replicateService as never),
       new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
       new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
       new FliqVideoGenerationProviderAdapter({
@@ -670,13 +667,14 @@ describe('VideoGenerationService', () => {
     );
 
     expect(videosService.patch).toHaveBeenCalledWith('video-orphaned', {
+      generationError: 'Generation failed before provider submission',
       status: IngredientStatus.FAILED,
     });
     expect(sharedService.createMediaDocuments).toHaveBeenCalled();
     expect(klingAIService.queueGenerateTextToVideo).toHaveBeenCalled();
   });
 
-  it('reuses a fresh source-action placeholder while provider dispatch may still be in flight', async () => {
+  it('reuses a fresh source-action placeholder while provider dispatch may still be in flight without closing its credit hold', async () => {
     const { klingAIService, service, sharedService, videosService } =
       createService();
     videosService.findOne.mockResolvedValue({
@@ -685,6 +683,13 @@ describe('VideoGenerationService', () => {
       metadata: { externalId: null },
       status: IngredientStatus.PROCESSING,
     });
+    const request = buildRequest({
+      creditsConfig: {
+        deferred: true,
+        reservationId: 'hold-in-flight',
+        settlement: 'completion',
+      },
+    });
 
     const response = await service.generateVideo(
       buildUser(),
@@ -692,10 +697,17 @@ describe('VideoGenerationService', () => {
         sourceActionId: 'generation-card-in-flight',
         waitForCompletion: false,
       }),
-      buildRequest(),
+      request,
     );
 
     expect(response).toMatchObject({ data: { id: 'video-in-flight' } });
+    expect(
+      (
+        request as unknown as {
+          creditsConfig?: { isPoolReleaseDeferred?: boolean };
+        }
+      ).creditsConfig?.isPoolReleaseDeferred,
+    ).toBe(true);
     expect(videosService.patch).not.toHaveBeenCalled();
     expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
