@@ -680,8 +680,8 @@ describe('EvaluationsOperationsService', () => {
         {},
         testId('org'),
       );
-      expect(result.overallScore).toBe(70);
-      expect(result.scores).toEqual({});
+      expect(result).toHaveProperty('overallScore', 70);
+      expect(result).toHaveProperty('scores', {});
     });
 
     it('rejects an evaluator response without a numeric overall score', async () => {
