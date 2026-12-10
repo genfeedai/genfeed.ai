@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import {
   Dialog,
   DialogBody,
@@ -8,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogInlineProvider,
   DialogTitle,
   DialogTrigger,
 } from './dialog';
@@ -123,5 +125,56 @@ describe('Dialog scrolling', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(trigger).toHaveFocus();
+  });
+});
+
+describe('Dialog in place (DialogInlineProvider)', () => {
+  function Rotate({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+    const [open, setOpen] = useState(true);
+    return (
+      <DialogInlineProvider>
+        <p>Page content</p>
+        <Dialog
+          onOpenChange={(next) => {
+            onOpenChange(next);
+            setOpen(next);
+          }}
+          open={open}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Rotate key</DialogTitle>
+              <DialogDescription>The old key stops working.</DialogDescription>
+            </DialogHeader>
+            <DialogBody>Body</DialogBody>
+            <DialogFooter>
+              <DialogClose>Cancel</DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </DialogInlineProvider>
+    );
+  }
+
+  it('renders a section of the page, named by its title, with no modal', () => {
+    render(<Rotate onOpenChange={vi.fn()} />);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const section = screen.getByRole('region', { name: 'Rotate key' });
+    expect(section).toHaveTextContent('The old key stops working.');
+    expect(section.parentElement).toContainElement(
+      screen.getByText('Page content'),
+    );
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
+  it('closes through onOpenChange from its close control', () => {
+    const onOpenChange = vi.fn();
+    render(<Rotate onOpenChange={onOpenChange} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole('region', { name: 'Rotate key' })).toBeNull();
   });
 });

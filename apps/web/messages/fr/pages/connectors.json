@@ -2,10 +2,6 @@
   "title": "Connecteurs",
   "sectionErrorTitle": "Cette section n’a pas pu se charger",
   "sectionErrorDescription": "Vos autres sections de Connecteurs fonctionnent toujours.",
-  "agentsSearchLabel": "Rechercher des agents",
-  "agentsSearchPlaceholder": "Rechercher des agents",
-  "agentsSectionLabel": "Agents",
-  "agentsNoMatch": "Aucun agent ne correspond à « {search} ».",
   "apiKeys": {
     "connected": "Connecté",
     "replaceKey": "Remplacer la clé",
@@ -15,31 +11,59 @@
     "apiSecret": "Secret API",
     "enterApiSecret": "Saisissez le secret API…",
     "getApiKey": "Obtenir une clé API",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "removeKey": "Supprimer la clé",
+    "addKeyFor": "Ajouter une clé {provider}",
+    "keyActions": "Actions de la clé {provider}",
+    "addKeyTitle": "Ajouter une clé {provider}",
+    "replaceKeyTitle": "Remplacer la clé {provider}",
+    "validateAndSave": "Vérifier et enregistrer"
   },
   "providers": {
     "integrations": "Intégrations"
   },
   "webhooks": {
-    "outboundWebhookEndpoint": "Point de terminaison de webhook sortant",
-    "enableEndpoint": "Activer le point de terminaison",
-    "disabledEndpointsDoNotReceive": "Les points de terminaison désactivés ne reçoivent pas les événements de publication.",
-    "endpointUrl": "URL du point de terminaison",
     "httpsExampleComWebhooksGenfeed": "https://example.com/webhooks/genfeed",
     "signingSecret": "Secret de signature",
     "leaveBlankToKeepThe": "Laissez vide pour conserver le secret actuel",
     "events": "Événements",
-    "noSelectionMeansEveryEvent": "Sans sélection, tous les événements sont envoyés",
     "save": "Enregistrer",
-    "testDelivery": "Tester l’envoi",
     "saveAnEnabledEndpointBefore": "Enregistrez un point de terminaison activé avant d’envoyer un test.",
-    "deliveryStatus": "Statut des envois",
-    "event": "Événement",
-    "deliveryId": "ID d’envoi",
-    "queued": "En file d’attente",
-    "completed": "Terminé",
-    "attempt": "Tentative",
-    "httpStatus": "Statut HTTP",
-    "error": "Erreur"
+    "endpoints": "Points de terminaison",
+    "columns": {
+      "organization": "Organisation",
+      "events": "Événements",
+      "lastDelivery": "Dernier envoi",
+      "status": "Statut"
+    },
+    "allEvents": "Tous",
+    "noEndpointYet": "Aucun point de terminaison",
+    "endpointState": {
+      "on": "Activé",
+      "off": "Désactivé",
+      "notSetUp": "Non configuré"
+    },
+    "edit": "Modifier",
+    "editEndpoint": "Modifier le point de terminaison de {organization}",
+    "endpoint": "Point de terminaison",
+    "sendEvents": "Envoyer les événements",
+    "whenOffNoEventsAreSent": "Désactivé, aucun événement n’est envoyé.",
+    "url": "URL",
+    "noneTickedSendsEveryEvent": "Sans sélection, tous les événements sont envoyés.",
+    "eventGroups": {
+      "releases": "Publications",
+      "targets": "Cibles",
+      "generations": "Générations",
+      "workflows": "Workflows"
+    },
+    "eventNames": {
+      "published": "Publiée",
+      "partiallyPublished": "Publiée en partie",
+      "failed": "Échec",
+      "completed": "Terminée"
+    },
+    "lastDelivery": "Dernier envoi {date} · {status}",
+    "nothingSentYet": "Rien n’a encore été envoyé",
+    "sendTest": "Envoyer un test"
   }
 }

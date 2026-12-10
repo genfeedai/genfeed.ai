@@ -2,10 +2,6 @@
   "title": "Conectores",
   "sectionErrorTitle": "No se pudo cargar esta sección",
   "sectionErrorDescription": "Tus otras secciones de Conectores siguen funcionando.",
-  "agentsSearchLabel": "Buscar agentes",
-  "agentsSearchPlaceholder": "Buscar agentes",
-  "agentsSectionLabel": "Agentes",
-  "agentsNoMatch": "Ningún agente coincide con «{search}».",
   "apiKeys": {
     "connected": "Conectado",
     "replaceKey": "Reemplazar la clave",
@@ -15,31 +11,59 @@
     "apiSecret": "Secreto de API",
     "enterApiSecret": "Introduce el secreto de API…",
     "getApiKey": "Obtener una clave de API",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "removeKey": "Eliminar clave",
+    "addKeyFor": "Añadir clave de {provider}",
+    "keyActions": "Acciones de la clave de {provider}",
+    "addKeyTitle": "Añadir clave de {provider}",
+    "replaceKeyTitle": "Reemplazar clave de {provider}",
+    "validateAndSave": "Validar y guardar"
   },
   "providers": {
     "integrations": "Integraciones"
   },
   "webhooks": {
-    "outboundWebhookEndpoint": "Endpoint de webhook saliente",
-    "enableEndpoint": "Activar el endpoint",
-    "disabledEndpointsDoNotReceive": "Los endpoints desactivados no reciben eventos de webhook de publicación.",
-    "endpointUrl": "URL del endpoint",
     "httpsExampleComWebhooksGenfeed": "https://example.com/webhooks/genfeed",
     "signingSecret": "Secreto de firma",
     "leaveBlankToKeepThe": "Déjalo vacío para conservar el secreto actual",
     "events": "Eventos",
-    "noSelectionMeansEveryEvent": "Sin selección se envían todos los eventos",
     "save": "Guardar",
-    "testDelivery": "Probar el envío",
     "saveAnEnabledEndpointBefore": "Guarda un endpoint activado antes de enviar una prueba.",
-    "deliveryStatus": "Estado de los envíos",
-    "event": "Evento",
-    "deliveryId": "ID de envío",
-    "queued": "En cola",
-    "completed": "Completado",
-    "attempt": "Intento",
-    "httpStatus": "Estado HTTP",
-    "error": "Error"
+    "endpoints": "Endpoints",
+    "columns": {
+      "organization": "Organización",
+      "events": "Eventos",
+      "lastDelivery": "Último envío",
+      "status": "Estado"
+    },
+    "allEvents": "Todos",
+    "noEndpointYet": "Aún no hay endpoint",
+    "endpointState": {
+      "on": "Activado",
+      "off": "Desactivado",
+      "notSetUp": "Sin configurar"
+    },
+    "edit": "Editar",
+    "editEndpoint": "Editar el endpoint de {organization}",
+    "endpoint": "Endpoint",
+    "sendEvents": "Enviar eventos",
+    "whenOffNoEventsAreSent": "Desactivado, no se envía ningún evento.",
+    "url": "URL",
+    "noneTickedSendsEveryEvent": "Sin selección se envían todos los eventos.",
+    "eventGroups": {
+      "releases": "Publicaciones",
+      "targets": "Destinos",
+      "generations": "Generaciones",
+      "workflows": "Workflows"
+    },
+    "eventNames": {
+      "published": "Publicada",
+      "partiallyPublished": "Publicada en parte",
+      "failed": "Fallida",
+      "completed": "Completada"
+    },
+    "lastDelivery": "Último envío {date} · {status}",
+    "nothingSentYet": "Aún no se ha enviado nada",
+    "sendTest": "Enviar prueba"
   }
 }

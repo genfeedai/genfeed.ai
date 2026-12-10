@@ -2,22 +2,83 @@
 
 import { cn } from '@genfeedai/helpers';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { Slot } from '@radix-ui/react-slot';
 import { X } from 'lucide-react';
 import {
+  type ComponentProps,
   type ComponentPropsWithRef,
   createContext,
   type HTMLAttributes,
+  type ReactNode,
   use,
+  useId,
 } from 'react';
 import { useModalContentGlobalSideEffectCleanup } from '../utils/modal-global-side-effects';
 
-const Dialog: typeof DialogPrimitive.Root = DialogPrimitive.Root;
+/**
+ * Inside a modal that shows pages (the Connectors modal), a dialog opened by
+ * a page must not stack a second modal on top. Under this provider every
+ * dialog renders in place, as a section of the page: same header, body and
+ * footer, no portal, overlay or focus trap. The page shows it instead of its
+ * own content while it is open.
+ */
+const DialogInlineContext = createContext(false);
+
+/** The open inline dialog: how its parts close it and name it. */
+const InlineDialogContext = createContext<{
+  close: () => void;
+  titleId: string;
+} | null>(null);
+
+function DialogInlineProvider({ children }: { children: ReactNode }) {
+  return <DialogInlineContext value>{children}</DialogInlineContext>;
+}
+
+function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
+  const isInline = use(DialogInlineContext);
+  const titleId = useId();
+
+  if (!isInline) {
+    return <DialogPrimitive.Root {...props} />;
+  }
+  if (!props.open) {
+    return null;
+  }
+  return (
+    <InlineDialogContext
+      value={{ close: () => props.onOpenChange?.(false), titleId }}
+    >
+      {props.children}
+    </InlineDialogContext>
+  );
+}
 
 const DialogTrigger: typeof DialogPrimitive.Trigger = DialogPrimitive.Trigger;
 
 const DialogPortal: typeof DialogPrimitive.Portal = DialogPrimitive.Portal;
 
-const DialogClose: typeof DialogPrimitive.Close = DialogPrimitive.Close;
+function DialogClose(
+  props: ComponentPropsWithRef<typeof DialogPrimitive.Close>,
+) {
+  const inline = use(InlineDialogContext);
+
+  if (!inline) {
+    return <DialogPrimitive.Close {...props} />;
+  }
+  const { asChild, onClick, ...rest } = props;
+  const Component = asChild ? Slot : 'button';
+  return (
+    <Component
+      {...rest}
+      onClick={(event) => {
+        onClick?.(event);
+        if (!event.defaultPrevented) {
+          inline.close();
+        }
+      }}
+    />
+  );
+}
 
 function DialogOverlay({
   ref,
@@ -74,6 +135,54 @@ interface DialogContentProps
 const DialogSizeContext = createContext<DialogSize>('md');
 
 function DialogContent({
+  ref,
+  className,
+  children,
+  placement = 'center',
+  showCloseButton = true,
+  size = 'md',
+  ...props
+}: DialogContentProps) {
+  const inline = use(InlineDialogContext);
+
+  if (inline) {
+    return (
+      <InlineDialogContent
+        aria-labelledby={inline.titleId}
+        className={className}
+        data-testid={(props as { 'data-testid'?: string })['data-testid']}
+      >
+        {children}
+      </InlineDialogContent>
+    );
+  }
+
+  return (
+    <ModalDialogContent
+      className={className}
+      placement={placement}
+      ref={ref}
+      showCloseButton={showCloseButton}
+      size={size}
+      {...props}
+    >
+      {children}
+    </ModalDialogContent>
+  );
+}
+
+function InlineDialogContent({
+  children,
+  ...props
+}: HTMLAttributes<HTMLElement> & { 'data-testid'?: string }) {
+  return (
+    <section {...props} className="flex flex-col gap-4" data-dialog-inline="">
+      {children}
+    </section>
+  );
+}
+
+function ModalDialogContent({
   ref,
   className,
   children,
@@ -140,7 +249,10 @@ function DialogBody({
   scrollable = true,
   ...props
 }: HTMLAttributes<HTMLDivElement> & { scrollable?: boolean }) {
-  const isScrollable = scrollable || use(DialogSizeContext) === 'full';
+  const sizePreset = use(DialogSizeContext);
+  // In place, the page scrolls; a dialog's body never scrolls on its own.
+  const isScrollable =
+    !use(InlineDialogContext) && (scrollable || sizePreset === 'full');
 
   return (
     <div
@@ -175,6 +287,19 @@ function DialogTitle({
   className,
   ...props
 }: ComponentPropsWithRef<typeof DialogPrimitive.Title>) {
+  const inline = use(InlineDialogContext);
+
+  if (inline) {
+    const { asChild: _asChild, ...rest } = props;
+    return (
+      <h2
+        className={cn('text-base font-semibold leading-none', className)}
+        id={inline.titleId}
+        {...rest}
+      />
+    );
+  }
+
   return (
     <DialogPrimitive.Title
       ref={ref}
@@ -190,6 +315,15 @@ function DialogDescription({
   className,
   ...props
 }: ComponentPropsWithRef<typeof DialogPrimitive.Description>) {
+  const inline = use(InlineDialogContext);
+
+  if (inline) {
+    const { asChild: _asChild, ...rest } = props;
+    return (
+      <p className={cn('text-sm text-muted-foreground', className)} {...rest} />
+    );
+  }
+
   return (
     <DialogPrimitive.Description
       ref={ref}
@@ -210,6 +344,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogInlineProvider,
   DialogOverlay,
   DialogPortal,
   DialogTitle,

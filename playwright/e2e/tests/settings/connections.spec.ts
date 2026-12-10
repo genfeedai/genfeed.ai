@@ -155,7 +155,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       ).toHaveCount(0);
     });
 
-    test('opens a key in the side panel with Rotate and Revoke', async ({
+    test('opens a key as a page in place of the table, with Rotate and Revoke', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
@@ -179,6 +179,17 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       const panel = authenticatedPage.getByTestId('api-key-panel');
       await expect(panel.getByTestId('api-key-tail')).toHaveText('gf_••••x9Lm');
+      // A page of the Connectors modal: the table steps aside and the
+      // breadcrumb names the key; nothing opens on top of the modal.
+      await expect(settingsPage.connectorsPage.getByRole('table')).toHaveCount(
+        0,
+      );
+      await expect(
+        authenticatedPage
+          .getByTestId('connectors-modal-trail')
+          .getByText('Test API Key'),
+      ).toBeVisible();
+      await expect(authenticatedPage.getByRole('dialog')).toHaveCount(1);
       await expect(
         panel.getByRole('radiogroup', { exact: true, name: 'Videos' }),
       ).toBeVisible();
@@ -236,7 +247,8 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.goToApiKeys();
       await settingsPage.generateApiKeyButton.click();
 
-      const dialog = authenticatedPage.getByRole('dialog', {
+      // Create key opens in place inside the Connectors modal.
+      const dialog = authenticatedPage.getByRole('region', {
         name: 'Create Genfeed key',
       });
       // Name, then Content with the presets, then Publishing, then Scope.

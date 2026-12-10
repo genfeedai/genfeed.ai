@@ -2,11 +2,9 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { webhookSettingsSchema } from '@genfeedai/client/schemas/integrations/webhook.schema';
-import type { ButtonVariant } from '@genfeedai/contracts';
-import {
-  ORGANIZATION_WEBHOOK_EVENT_TYPES,
-  type OrganizationWebhookEventType,
-} from '@genfeedai/contracts/api-types/contracts';
+import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import type { OrganizationWebhookEventType } from '@genfeedai/contracts/api-types/contracts';
 import type {
   IOrganizationSetting,
   IWebhookDeliveryStatus,
@@ -18,21 +16,25 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { useQueryClient } from '@tanstack/react-query';
-import Card from '@ui/card/Card';
-import { SkeletonCard } from '@ui/display/skeleton/skeleton';
+import AppTable from '@ui/display/table/Table';
+import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
+import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Input } from '@ui/primitives/input';
-import { Label } from '@ui/primitives/label';
 import { Switch } from '@ui/primitives/switch';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { Text } from '@ui/typography/text';
-import { RefreshCw, Send } from 'lucide-react';
+import { Pencil, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { WebhookFormState } from '@/features/settings/props/webhooks-content.props';
-
-const SECONDARY_BUTTON_VARIANT = 'secondary' as ButtonVariant;
+import { ConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
+import type {
+  WebhookFormState,
+  WebhookRow,
+} from '@/features/settings/props/webhooks-content.props';
 
 const EVENT_LABELS: Record<OrganizationWebhookEventType, string> = {
   'generation.completed': 'Generation completed',
@@ -45,6 +47,60 @@ const EVENT_LABELS: Record<OrganizationWebhookEventType, string> = {
   'workflow.execution.completed': 'Workflow execution completed',
   'workflow.execution.failed': 'Workflow execution failed',
 };
+
+/** The edit page groups the events by what they are about. */
+const WEBHOOK_EVENT_GROUPS: {
+  key: 'releases' | 'targets' | 'generations' | 'workflows';
+  events: OrganizationWebhookEventType[];
+}[] = [
+  {
+    events: [
+      'release.published',
+      'release.partially_published',
+      'release.failed',
+    ],
+    key: 'releases',
+  },
+  { events: ['target.published', 'target.failed'], key: 'targets' },
+  { events: ['generation.completed', 'generation.failed'], key: 'generations' },
+  {
+    events: ['workflow.execution.completed', 'workflow.execution.failed'],
+    key: 'workflows',
+  },
+];
+
+/** Inside its group an event needs only its outcome ("Failed"). */
+const EVENT_NAME_KEYS: Record<
+  OrganizationWebhookEventType,
+  'published' | 'partiallyPublished' | 'failed' | 'completed'
+> = {
+  'generation.completed': 'completed',
+  'generation.failed': 'failed',
+  'release.failed': 'failed',
+  'release.partially_published': 'partiallyPublished',
+  'release.published': 'published',
+  'target.failed': 'failed',
+  'target.published': 'published',
+  'workflow.execution.completed': 'completed',
+  'workflow.execution.failed': 'failed',
+};
+
+type EndpointState = 'on' | 'off' | 'notSetUp';
+
+const ENDPOINT_STATE_VARIANT: Record<EndpointState, 'success' | 'secondary'> = {
+  notSetUp: 'secondary',
+  off: 'secondary',
+  on: 'success',
+};
+
+function getEndpointState(
+  settings: IOrganizationSetting | null,
+): EndpointState {
+  if (!settings?.webhookEndpoint) {
+    return 'notSetUp';
+  }
+  return settings.isWebhookEnabled ? 'on' : 'off';
+}
 
 const initialForm: WebhookFormState = {
   isWebhookEnabled: false,
@@ -95,27 +151,17 @@ function formatHttpStatus(status?: IWebhookDeliveryStatus | null): string {
   return status.status === 'queued' ? 'Pending' : 'None';
 }
 
-function statusVariant(
-  status?: IWebhookDeliveryStatus['status'],
-): 'default' | 'success' | 'warning' | 'destructive' | 'secondary' {
-  switch (status) {
-    case 'delivered':
-      return 'success';
-    case 'queued':
-      return 'secondary';
-    case 'rejected':
-      return 'warning';
-    case 'failed':
-      return 'destructive';
-    default:
-      return 'default';
-  }
-}
-
+/**
+ * Webhooks: one endpoint per organization, as a table (an endpoint is a
+ * record). Its row opens the edit page in place: the endpoint, the events
+ * grouped by what they are about, then Send test and Save.
+ */
 export default function SettingsWebhooksPage() {
   const translate = useTranslations('pages.connectors.webhooks');
 
   const { organizationId, isReady } = useBrand();
+  const { organizations } = useRoutedOrganization();
+  const [isEditing, setIsEditing] = useState(false);
   const queryClient = useQueryClient();
   // The settings read through React Query, so coming back to the page paints
   // the cached endpoint at once and refreshes it in the background.
@@ -233,6 +279,7 @@ export default function SettingsWebhooksPage() {
       );
       // The saved settings become the form, which also clears the secret.
       setForm(toForm(nextSettings));
+      setIsEditing(false);
       NotificationsService.getInstance().success('Webhook settings saved');
     } catch (error) {
       logger.error('Failed to save webhook settings', error);
@@ -297,170 +344,223 @@ export default function SettingsWebhooksPage() {
     queryClient,
   ]);
 
-  return (
-    <div className="grid gap-4">
-      <Card label={translate('outboundWebhookEndpoint')}>
-        {isLoading ? (
-          <div data-testid="webhook-form-loading">
-            <SkeletonCard showImage={false} />
-          </div>
-        ) : (
-          <div
-            className="grid gap-4"
-            data-agent-confirm="Changes where publish events are sent and how they are signed"
-          >
-            <Switch
-              isChecked={form.isWebhookEnabled}
-              label={translate('enableEndpoint')}
-              description={translate('disabledEndpointsDoNotReceive')}
-              onCheckedChange={(checked) =>
-                setForm((current) => ({
-                  ...current,
-                  isWebhookEnabled: checked,
-                }))
-              }
-            />
+  const organization =
+    organizations.find((entry) => entry.id === organizationId) ?? null;
+  const organizationLabel = organization?.label ?? '';
+  const row: WebhookRow | null = organizationId
+    ? {
+        id: organizationId,
+        label: organizationLabel,
+        logoUrl: organization?.logoUrl ?? null,
+        settings,
+      }
+    : null;
 
-            <div className="grid gap-2">
-              <Label htmlFor="webhook-endpoint">
-                {translate('endpointUrl')}
-              </Label>
+  if (isEditing && row) {
+    return (
+      <>
+        <ConnectorsModalTrail
+          onBack={() => setIsEditing(false)}
+          trail={[{ label: organizationLabel }]}
+        />
+        <div
+          className="flex flex-col gap-10"
+          data-agent-confirm="Changes where publish events are sent and how they are signed"
+          data-testid="webhook-edit-page"
+        >
+          <SettingsSection title={translate('endpoint')}>
+            <SettingsRow
+              description={translate('whenOffNoEventsAreSent')}
+              label={translate('sendEvents')}
+            >
+              <Switch
+                aria-label={translate('sendEvents')}
+                isChecked={form.isWebhookEnabled}
+                onCheckedChange={(checked) =>
+                  setForm((current) => ({
+                    ...current,
+                    isWebhookEnabled: checked,
+                  }))
+                }
+              />
+            </SettingsRow>
+            <SettingsRow htmlFor="webhook-endpoint" label={translate('url')}>
               <Input
                 id="webhook-endpoint"
-                placeholder={translate('httpsExampleComWebhooksGenfeed')}
-                value={form.webhookEndpoint}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
                     webhookEndpoint: event.target.value,
                   }))
                 }
+                placeholder={translate('httpsExampleComWebhooksGenfeed')}
+                value={form.webhookEndpoint}
               />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="webhook-secret">
-                {translate('signingSecret')}
-              </Label>
+            </SettingsRow>
+            <SettingsRow
+              description={translate('leaveBlankToKeepThe')}
+              htmlFor="webhook-secret"
+              label={translate('signingSecret')}
+            >
               <Input
                 id="webhook-secret"
-                type="password"
-                placeholder={translate('leaveBlankToKeepThe')}
-                value={form.webhookSecret}
                 onChange={(event) =>
                   setForm((current) => ({
                     ...current,
                     webhookSecret: event.target.value,
                   }))
                 }
+                type="password"
+                value={form.webhookSecret}
               />
-            </div>
+            </SettingsRow>
+          </SettingsSection>
 
-            <div className="grid gap-2">
-              <div className="flex items-center justify-between gap-3">
-                <Label>{translate('events')}</Label>
-                <span className="text-xs text-muted-foreground">
-                  {translate('noSelectionMeansEveryEvent')}
-                </span>
-              </div>
-              <div className="grid gap-2 md:grid-cols-2">
-                {ORGANIZATION_WEBHOOK_EVENT_TYPES.map((event) => (
-                  <Checkbox
-                    key={event}
-                    isChecked={selectedEvents.has(event)}
-                    label={EVENT_LABELS[event]}
-                    onCheckedChange={() => toggleEvent(event)}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                icon={<RefreshCw />}
-                isLoading={isSaving}
-                onClick={saveSettings}
+          <SettingsSection
+            description={translate('noneTickedSendsEveryEvent')}
+            title={translate('events')}
+          >
+            {WEBHOOK_EVENT_GROUPS.map((group) => (
+              <SettingsRow
+                key={group.key}
+                label={translate(`eventGroups.${group.key}`)}
               >
-                {translate('save')}
-              </Button>
+                <div className="flex flex-wrap gap-x-4 gap-y-2 sm:justify-end">
+                  {group.events.map((event) => (
+                    <Checkbox
+                      aria-label={EVENT_LABELS[event]}
+                      isChecked={selectedEvents.has(event)}
+                      key={event}
+                      label={translate(`eventNames.${EVENT_NAME_KEYS[event]}`)}
+                      onCheckedChange={() => toggleEvent(event)}
+                    />
+                  ))}
+                </div>
+              </SettingsRow>
+            ))}
+          </SettingsSection>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-6">
+            <Text as="span" className="text-sm text-muted-foreground">
+              {deliveryStatus
+                ? translate('lastDelivery', {
+                    date: formatDate(
+                      deliveryStatus.completedAt ?? deliveryStatus.queuedAt,
+                    ),
+                    status: formatHttpStatus(deliveryStatus),
+                  })
+                : translate('nothingSentYet')}
+            </Text>
+            <div className="flex items-center gap-2">
               <Button
                 icon={<Send />}
                 isDisabled={!isWebhookConfigured}
                 isLoading={isTesting}
+                label={translate('sendTest')}
                 onClick={testDelivery}
-                variant={SECONDARY_BUTTON_VARIANT}
-              >
-                {translate('testDelivery')}
-              </Button>
-              {!isWebhookConfigured ? (
-                <Text as="span" className="text-xs text-foreground/60">
-                  {translate('saveAnEnabledEndpointBefore')}
-                </Text>
-              ) : null}
+                size={ButtonSize.SM}
+                tooltip={
+                  isWebhookConfigured
+                    ? undefined
+                    : translate('saveAnEnabledEndpointBefore')
+                }
+                variant={ButtonVariant.SECONDARY}
+              />
+              <Button
+                isLoading={isSaving}
+                label={translate('save')}
+                onClick={saveSettings}
+                size={ButtonSize.SM}
+              />
             </div>
           </div>
-        )}
-      </Card>
+        </div>
+      </>
+    );
+  }
 
-      <Card
-        label={translate('deliveryStatus')}
-        headerAction={
-          deliveryStatus ? (
-            <Badge variant={statusVariant(deliveryStatus.status)}>
-              {deliveryStatus.status}
-            </Badge>
-          ) : null
-        }
-      >
-        {isLoading ? (
-          <div data-testid="webhook-delivery-loading">
-            <SkeletonCard showImage={false} />
-          </div>
-        ) : (
-          <dl className="grid gap-3 text-sm md:grid-cols-2">
-            <div>
-              <dt className="text-muted-foreground">{translate('event')}</dt>
-              <dd className="font-medium">{deliveryStatus?.event ?? 'None'}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">
-                {translate('deliveryId')}
-              </dt>
-              <dd className="break-all font-mono text-xs">
-                {deliveryStatus?.deliveryId ?? 'None'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{translate('queued')}</dt>
-              <dd>{formatDate(deliveryStatus?.queuedAt)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">
-                {translate('completed')}
-              </dt>
-              <dd>{formatDate(deliveryStatus?.completedAt)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{translate('attempt')}</dt>
-              <dd>
-                {typeof deliveryStatus?.attempt === 'number'
-                  ? deliveryStatus.attempt
-                  : 'Unknown'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">
-                {translate('httpStatus')}
-              </dt>
-              <dd>{formatHttpStatus(deliveryStatus)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{translate('error')}</dt>
-              <dd>{deliveryStatus?.error ?? 'None'}</dd>
-            </div>
-          </dl>
-        )}
-      </Card>
-    </div>
+  return (
+    <AppTable<WebhookRow>
+      actions={[
+        {
+          ariaLabel: (item) =>
+            translate('editEndpoint', { organization: item.label }),
+          icon: <Pencil aria-hidden="true" />,
+          onClick: () => setIsEditing(true),
+          tooltip: translate('edit'),
+        },
+      ]}
+      ariaLabel={translate('endpoints')}
+      columns={[
+        {
+          header: translate('columns.organization'),
+          key: 'label',
+          render: (item) => (
+            <span className="flex items-center gap-2">
+              <BrandAvatar
+                alt={item.label}
+                name={item.label}
+                size="xs"
+                src={item.logoUrl}
+              />
+              <span className="font-medium">{item.label}</span>
+            </span>
+          ),
+          sortable: false,
+          subtext: (item) =>
+            item.settings?.webhookEndpoint ? (
+              <code className="font-mono text-xs">
+                {item.settings.webhookEndpoint}
+              </code>
+            ) : (
+              translate('noEndpointYet')
+            ),
+        },
+        {
+          header: translate('columns.events'),
+          key: 'events',
+          render: (item) => (
+            <span className="text-sm">
+              {item.settings?.webhookEndpoint
+                ? (item.settings.webhookEventTypes?.length ?? 0) === 0
+                  ? translate('allEvents')
+                  : String(item.settings.webhookEventTypes?.length)
+                : '-'}
+            </span>
+          ),
+          sortable: false,
+        },
+        {
+          header: translate('columns.lastDelivery'),
+          key: 'lastDelivery',
+          render: (item) => {
+            const status = item.settings?.webhookDeliveryStatus;
+            return status ? (
+              <TableDateCell value={status.completedAt ?? status.queuedAt} />
+            ) : (
+              <span className="text-sm text-muted-foreground">-</span>
+            );
+          },
+          sortable: false,
+        },
+        {
+          header: translate('columns.status'),
+          key: 'status',
+          render: (item) => {
+            const state = getEndpointState(item.settings);
+            return (
+              <Badge variant={ENDPOINT_STATE_VARIANT[state]}>
+                {translate(`endpointState.${state}`)}
+              </Badge>
+            );
+          },
+          sortable: false,
+        },
+      ]}
+      getRowKey={(item) => item.id}
+      isLoading={isLoading}
+      items={row ? [row] : []}
+      onRowClick={() => setIsEditing(true)}
+    />
   );
 }

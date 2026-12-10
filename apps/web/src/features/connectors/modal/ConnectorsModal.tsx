@@ -21,6 +21,7 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
+  DialogInlineProvider,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import {
@@ -324,11 +325,13 @@ export default function ConnectorsModal(): ReactElement | null {
                     <div className="mx-auto flex w-full max-w-3xl flex-col">
                       <ConnectorsModalControls slotRefs={slotRefs} />
                       <AppPageIntlProvider pages={messages}>
-                        <ConnectorsShell>
-                          <Suspense fallback={null}>
-                            <SectionContent key={section} section={section} />
-                          </Suspense>
-                        </ConnectorsShell>
+                        <DialogInlineProvider>
+                          <ConnectorsShell>
+                            <Suspense fallback={null}>
+                              <SectionContent key={section} section={section} />
+                            </Suspense>
+                          </ConnectorsShell>
+                        </DialogInlineProvider>
                       </AppPageIntlProvider>
                     </div>
                   </div>

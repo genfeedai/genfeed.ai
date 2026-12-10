@@ -62,6 +62,13 @@ export type ApiKeyRotateDialogProps = {
   onConfirm: () => void;
 };
 
+export type ApiKeyRevokeDialogProps = {
+  apiKey: ApiKey;
+  isRevoking: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+};
+
 export type ApiKeyCleanupDialogProps = {
   apiKeys: readonly ApiKey[];
   isRevoking: boolean;
