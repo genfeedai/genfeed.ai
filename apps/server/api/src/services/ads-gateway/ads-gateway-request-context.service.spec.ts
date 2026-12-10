@@ -92,6 +92,42 @@ describe('AdsGatewayRequestContextService', () => {
     },
   );
 
+  it('refuses a credential of another organization', async () => {
+    const otherOrgCredentialId = testId('credential', 2);
+    const rows = [
+      {
+        accessToken: EncryptionUtil.encrypt('other-org-token'),
+        id: otherOrgCredentialId,
+        organizationId: 'corg000000000000000000002',
+      },
+      {
+        accessToken: EncryptionUtil.encrypt('own-token'),
+        id: credentialId,
+        organizationId: 'corg000000000000000000001',
+      },
+    ];
+    credentialsService.findOne.mockImplementation(
+      async (where: { id: string; organizationId: string }) =>
+        rows.find(
+          (row) =>
+            row.id === where.id && row.organizationId === where.organizationId,
+        ) ?? null,
+    );
+
+    await expect(
+      service.createAdapterContext(user, AdsPlatform.META, {
+        adAccountId: 'act-123',
+        credentialId: otherOrgCredentialId,
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.createAdapterContext(user, AdsPlatform.META, {
+        adAccountId: 'act-123',
+        credentialId,
+      }),
+    ).resolves.toMatchObject({ accessToken: 'own-token' });
+  });
+
   it('decrypts credentials and returns only the bounded adapter context', async () => {
     credentialsService.findOne.mockResolvedValue({
       accessToken: EncryptionUtil.encrypt('x-access-token'),

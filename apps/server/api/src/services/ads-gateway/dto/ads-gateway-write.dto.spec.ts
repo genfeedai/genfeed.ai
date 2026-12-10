@@ -1,0 +1,149 @@
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
+import { AdsGatewayWriteController } from '@api/services/ads-gateway/ads-gateway-write.controller';
+import {
+  AdsGatewayCreateAdDto,
+  AdsGatewayCreateAdSetDto,
+  AdsGatewayCreateCampaignDto,
+  AdsGatewayUpdateCampaignDto,
+} from '@api/services/ads-gateway/dto/ads-gateway-write.dto';
+import { type ArgumentMetadata, BadRequestException } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
+
+const ID = '0b1f1f77-bcf8-4cd7-9943-9011a2b3c4d5';
+const context = { adAccountId: 'act_1', credentialId: ID };
+
+const pipe = new ValidationPipe();
+const run = (
+  metatype: new () => object,
+  value: unknown,
+): Promise<Record<string, unknown>> =>
+  pipe.transform(value, {
+    metatype,
+    type: 'body',
+  } as ArgumentMetadata) as Promise<Record<string, unknown>>;
+
+const refuses = (metatype: new () => object, body: unknown) =>
+  expect(run(metatype, body)).rejects.toBeInstanceOf(BadRequestException);
+
+describe('ads gateway write bodies', () => {
+  it('binds each handler body to its DTO class', () => {
+    const wired: Array<[string, unknown]> = [
+      ['createCampaign', AdsGatewayCreateCampaignDto],
+      ['updateCampaign', AdsGatewayUpdateCampaignDto],
+      ['createAdSet', AdsGatewayCreateAdSetDto],
+      ['createAd', AdsGatewayCreateAdDto],
+    ];
+
+    for (const [method, dto] of wired) {
+      expect(
+        Reflect.getMetadata(
+          'design:paramtypes',
+          AdsGatewayWriteController.prototype,
+          method,
+        ) as unknown[],
+      ).toContain(dto);
+    }
+  });
+
+  describe('every write', () => {
+    it.each([
+      ['no credential', { credentialId: undefined }],
+      [
+        'a credential that is not an entity id',
+        { ...context, credentialId: 'x' },
+      ],
+      ['no ad account', { adAccountId: undefined }],
+      [
+        'an ad account over 200 characters',
+        { ...context, adAccountId: 'a'.repeat(201) },
+      ],
+    ])('refuses a campaign with %s', async (_label, patch) => {
+      await refuses(AdsGatewayCreateCampaignDto, {
+        name: 'C',
+        objective: 'TRAFFIC',
+        ...context,
+        ...patch,
+      });
+    });
+  });
+
+  describe('campaign', () => {
+    const campaign = { ...context, name: 'C', objective: 'OUTCOME_TRAFFIC' };
+
+    it('keeps the status so the controller can hold it to PAUSED', async () => {
+      await expect(
+        run(AdsGatewayCreateCampaignDto, { ...campaign, status: 'ACTIVE' }),
+      ).resolves.toMatchObject({ status: 'ACTIVE' });
+      await expect(
+        run(AdsGatewayUpdateCampaignDto, { ...context, status: 'PAUSED' }),
+      ).resolves.toMatchObject({ status: 'PAUSED' });
+    });
+
+    it.each([
+      ['a daily budget that is a string', { dailyBudget: '10' }],
+      ['a negative budget', { lifetimeBudget: -1 }],
+      ['a budget over one billion', { dailyBudget: 1_000_000_001 }],
+      ['no name', { name: undefined }],
+      [
+        'more than 20 special categories',
+        { specialAdCategories: Array.from({ length: 21 }, () => 'c') },
+      ],
+    ])('refuses a new campaign with %s', async (_label, patch) => {
+      await refuses(AdsGatewayCreateCampaignDto, { ...campaign, ...patch });
+    });
+
+    it('refuses an update with a budget that is not a number', async () => {
+      await refuses(AdsGatewayUpdateCampaignDto, {
+        ...context,
+        dailyBudget: 'x',
+      });
+    });
+  });
+
+  describe('ad set', () => {
+    const adSet = {
+      ...context,
+      campaignId: '120000000001',
+      name: 'S',
+      targeting: { ageMin: 18, geoLocations: { countries: ['US'] } },
+    };
+
+    it('keeps the targeting the platform adapter reads', async () => {
+      const result = await run(AdsGatewayCreateAdSetDto, adSet);
+
+      expect(result.targeting).toEqual(adSet.targeting);
+    });
+
+    it.each([
+      ['no campaign', { campaignId: undefined }],
+      ['targeting that is a string', { targeting: 'x' }],
+      ['a start time that is a number', { startTime: 1 }],
+    ])('refuses %s', async (_label, patch) => {
+      await refuses(AdsGatewayCreateAdSetDto, { ...adSet, ...patch });
+    });
+  });
+
+  describe('ad', () => {
+    const ad = {
+      ...context,
+      adSetId: '120000000002',
+      creative: { body: 'b', linkUrl: 'https://example.com', title: 't' },
+      name: 'A',
+    };
+
+    it('keeps the creative fields', async () => {
+      const result = await run(AdsGatewayCreateAdDto, ad);
+
+      expect(result.creative).toMatchObject(ad.creative);
+    });
+
+    it.each([
+      ['no creative', { creative: undefined }],
+      ['a creative without a link', { creative: { title: 't' } }],
+      ['a creative that is a string', { creative: 'x' }],
+      ['no ad set', { adSetId: undefined }],
+    ])('refuses %s', async (_label, patch) => {
+      await refuses(AdsGatewayCreateAdDto, { ...ad, ...patch });
+    });
+  });
+});
