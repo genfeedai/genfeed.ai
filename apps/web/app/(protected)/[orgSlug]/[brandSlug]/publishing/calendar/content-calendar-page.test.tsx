@@ -23,7 +23,7 @@ import type {
   IChannelTarget,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
-import type { QueryClient } from '@tanstack/react-query';
+import { focusManager, type QueryClient } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -39,6 +39,7 @@ import {
 } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeQueryClient } from '@/components/providers/query-client';
 import { usePostsLayoutSlots } from '@/features/posts/hooks/use-posts-layout-slots/use-posts-layout-slots';
 import type {
   CalendarEventAccount,
@@ -60,6 +61,7 @@ interface CalendarItemShape {
   missingCount?: number;
   missingIdentityKeys?: string[];
   release?: { firstTagColor?: string | null };
+  scheduledDate?: string;
   status: string;
   title: string;
 }
@@ -576,6 +578,32 @@ describe('ContentCalendarPage', () => {
       screen.getByRole('button', { name: 'open:release-1' }),
     ).toBeInTheDocument();
     expect(latestCalendarProps().isLoading).toBe(false);
+  });
+
+  it('refreshes changed post schedules when the calendar regains focus', async () => {
+    focusManager.setFocused(false);
+    const client = makeQueryClient();
+    const view = renderCalendarPage(false, client);
+    try {
+      await screen.findByRole('button', { name: 'open:release-1' });
+      const updatedTime = '2026-12-12T10:50:00.000Z';
+      findReleasesMock.mockResolvedValue([
+        release({ scheduledAt: updatedTime }),
+      ]);
+
+      await act(async () => focusManager.setFocused(true));
+
+      await waitFor(() => {
+        expect(
+          latestCalendarProps().items.find((item) => item.id === 'release-1')
+            ?.scheduledDate,
+        ).toBe(updatedTime);
+      });
+    } finally {
+      view.unmount();
+      client.clear();
+      focusManager.setFocused(undefined);
+    }
   });
 
   it('queries the scheduler read model for the visible window only', async () => {

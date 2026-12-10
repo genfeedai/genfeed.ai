@@ -64,6 +64,9 @@ describe('CalendarRepublishDialog', () => {
     expect(
       screen.queryByRole('button', { name: 'Move card only' }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Publish again']);
     fireEvent.click(screen.getByRole('button', { name: 'Publish again' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
