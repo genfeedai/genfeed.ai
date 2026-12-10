@@ -53,6 +53,7 @@ import { TemplatesService } from '@api/collections/templates/services/templates.
 import { VideosController } from '@api/collections/videos/controllers/videos.controller';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import type { VideosQueryDto } from '@api/collections/videos/dto/videos-query.dto';
+import { BeatApiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/beatapi-video-generation-provider.adapter';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
@@ -74,6 +75,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { ByokService } from '@api/services/byok/byok.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { BeatApiService } from '@api/services/integrations/beatapi/beatapi.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { FliqService } from '@api/services/integrations/fliq/fliq.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
@@ -559,8 +561,10 @@ describe('VideosController', () => {
           useFactory: (higgsFieldService: HiggsFieldService) =>
             new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService),
         },
+        { provide: BeatApiService, useValue: { generateVideo: vi.fn() } },
         { provide: FliqService, useValue: { generateVideo: vi.fn() } },
         { provide: VoyagerService, useValue: { submitJob: vi.fn() } },
+        BeatApiVideoGenerationProviderAdapter,
         FliqVideoGenerationProviderAdapter,
         VoyagerVideoGenerationProviderAdapter,
         KlingAiVideoGenerationProviderAdapter,

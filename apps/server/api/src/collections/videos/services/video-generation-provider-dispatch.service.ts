@@ -1,3 +1,4 @@
+import { BeatApiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/beatapi-video-generation-provider.adapter';
 import {
   FalVideoGenerationProviderAdapter,
   prepareFalVideoDispatch,
@@ -27,11 +28,13 @@ export class VideoGenerationProviderDispatchService {
     replicateAdapter: ReplicateVideoGenerationProviderAdapter,
     higgsFieldAdapter: HiggsFieldVideoGenerationProviderAdapter,
     heyGenAdapter: HeyGenVideoGenerationProviderAdapter,
+    beatapiAdapter: BeatApiVideoGenerationProviderAdapter,
     fliqAdapter: FliqVideoGenerationProviderAdapter,
     voyagerAdapter: VoyagerVideoGenerationProviderAdapter,
   ) {
     this.adapters = [
       voyagerAdapter,
+      beatapiAdapter,
       fliqAdapter,
       klingAiAdapter,
       higgsFieldAdapter,

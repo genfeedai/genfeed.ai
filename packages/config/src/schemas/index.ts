@@ -4,6 +4,7 @@
 export {
   apifySchema,
   argilSchema,
+  beatapiSchema,
   elevenlabsSchema,
   falSchema,
   fliqSchema,

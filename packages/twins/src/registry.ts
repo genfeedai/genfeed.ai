@@ -1,8 +1,10 @@
 import type { Twin } from './twin.js';
+import { createBeatApiTwin } from './twins/beatapi/index.js';
 import { createFliqTwin } from './twins/fliq/index.js';
 import { createLlmTwin } from './twins/llm/index.js';
 import { createReplicateTwin } from './twins/replicate/index.js';
 import {
+  CDN_HOST,
   createStorageTwin,
   MEDIA_PREFIX,
   type StorageFixture,
@@ -25,6 +27,14 @@ export interface ProviderTwinConfig {
   mediaFixtures?: readonly StorageFixture[];
 }
 
+/** The files service downloads directly from this origin, outside the proxy. */
+export function localCdn(port: number) {
+  return {
+    listener: { host: CDN_HOST, https: true, port, twin: 'storage' },
+    origin: `https://localhost:${port}`,
+  };
+}
+
 /**
  * Every provider twin `bun run twins` starts. Each twin issue of the epic
  * (#12039) adds its twin here, with the hosts it serves.
@@ -44,6 +54,11 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
       webhookSecret: config.replicateWebhookSecret,
     }),
     createStorageTwin({ fixtures: config.mediaFixtures ?? [] }),
+    createBeatApiTwin(
+      config.cdnOrigin
+        ? { outputBase: `${config.cdnOrigin}/${MEDIA_PREFIX}` }
+        : {},
+    ),
     createFliqTwin(
       config.cdnOrigin
         ? { outputBase: `${config.cdnOrigin}/${MEDIA_PREFIX}` }

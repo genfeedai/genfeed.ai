@@ -2,6 +2,7 @@ import * as aiSchemas from '@config/schemas/ai.schema';
 import {
   apifySchema,
   argilSchema,
+  beatapiSchema,
   elevenlabsSchema,
   falSchema,
   fliqSchema,
@@ -444,6 +445,7 @@ describe('Config Schemas', () => {
 
   describe.each([
     ['higgsfieldSchema', higgsfieldSchema, 'HIGGSFIELD_API_KEY'],
+    ['beatapiSchema', beatapiSchema, 'BEATAPI_API_KEY'],
     ['fliqSchema', fliqSchema, 'FLIQ_API_KEY'],
     ['apifySchema', apifySchema, 'APIFY_API_TOKEN'],
   ])('%s', (_name, schema, key) => {
