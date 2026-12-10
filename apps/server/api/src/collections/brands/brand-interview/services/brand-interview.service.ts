@@ -242,28 +242,8 @@ export class BrandInterviewService {
       throw new BadRequestException(`Unknown field key: ${requestedKey}`);
     }
 
-    if (isOnboarding) {
-      if (
-        session.isExpertPositioning ||
-        !isOnboardingBrandInterviewField(requestedKey)
-      ) {
-        throw new BadRequestException('Choose an onboarding interview field.');
-      }
-      const value = answer.trim();
-      if (requestedKey === 'description' || requestedKey === 'audience') {
-        if (!value || value.length > ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT) {
-          throw new BadRequestException(
-            'Interview input must contain 1 to 200 characters.',
-          );
-        }
-      } else if (
-        !ONBOARDING_BRAND_INTERVIEW_OPTIONS[requestedKey].some(
-          (option) => option === value,
-        )
-      ) {
-        throw new BadRequestException('Choose one of the preset answers.');
-      }
-    }
+    if (isOnboarding)
+      this.assertOnboardingAnswer(session, requestedKey, answer);
     const normalized = this.normalizeAnswer(answer, question);
 
     await this.writeFieldToBrand(
@@ -585,6 +565,33 @@ export class BrandInterviewService {
   }
 
   // Private helpers
+
+  private assertOnboardingAnswer(
+    session: BrandInterview,
+    requestedKey: string,
+    answer: string,
+  ): void {
+    if (
+      session.isExpertPositioning ||
+      !isOnboardingBrandInterviewField(requestedKey)
+    ) {
+      throw new BadRequestException('Choose an onboarding interview field.');
+    }
+    const value = answer.trim();
+    if (requestedKey === 'description' || requestedKey === 'audience') {
+      if (!value || value.length > ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT) {
+        throw new BadRequestException(
+          'Interview input must contain 1 to 200 characters.',
+        );
+      }
+    } else if (
+      !ONBOARDING_BRAND_INTERVIEW_OPTIONS[requestedKey].some(
+        (option) => option === value,
+      )
+    ) {
+      throw new BadRequestException('Choose one of the preset answers.');
+    }
+  }
 
   private async isExpertOrganization(organizationId: string): Promise<boolean> {
     const organization = await this.prisma.organization.findFirst({
