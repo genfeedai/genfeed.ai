@@ -78,7 +78,7 @@ const PREVIEW_FRAME_CLASS: Record<BrandPreviewTemplate, string> = {
   social: 'aspect-square',
 };
 
-function BrandPreviewSurface({
+export function BrandPreviewSurface({
   colors,
   description,
   fontFamily,

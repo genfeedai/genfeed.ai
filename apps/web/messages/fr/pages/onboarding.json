@@ -183,7 +183,8 @@
         "open": "Connecter vos comptes",
         "another": "Connecter un autre compte",
         "connected": "{count, plural, one {# compte connecté.} other {# comptes connectés.}} Genfeed lit vos publications récentes pour apprendre votre ton et construire votre kit de marque."
-      }
+      },
+      "continue": "Continuer"
     },
     "working": {
       "scanning": "Lecture de votre marque…",
@@ -207,7 +208,6 @@
       "videoWithCredits": "Vous voulez cela en vidéo ? La vidéo est disponible avec des crédits payants.",
       "masterTitle": "Image de campagne",
       "masterDescription": "Créée en premier à partir de votre kit de marque. Chaque image ci-dessous la réutilise, pour que toutes les plateformes partagent le même style.",
-      "derivedTitle": "Créées à partir de votre image de campagne",
       "retryMedia": "Réessayer le média",
       "writeAnother": "En écrire une autre",
       "writingAnother": "Rédaction d’une autre…",
@@ -218,7 +218,9 @@
         "both": "Vous vendez {offer} à {audience}.",
         "offer": "Vous vendez {offer}.",
         "audience": "Vos publications s’adressent à {audience}."
-      }
+      },
+      "slotWriting": "Rédaction…",
+      "trialCredits": "Créé avec vos crédits d’essai."
     },
     "platforms": {
       "twitter": "X",
@@ -268,7 +270,8 @@
       "rewrite": "Nous n’avons pas pu écrire une autre publication. Vos autres publications sont enregistrées. Réessayez.",
       "invalidUrl": "Cela ne ressemble pas à une adresse web. Essayez par exemple votremarque.com, ou passez le lien.",
       "replay": "Vous avez déjà terminé l’onboarding : cette relecture affiche vos publications enregistrées et ne génère rien de nouveau.",
-      "checkout": "Le paiement ne s'est pas ouvert. Veuillez réessayer."
+      "checkout": "Le paiement ne s'est pas ouvert. Veuillez réessayer.",
+      "payment": "Votre paiement est en cours et vos crédits ne sont pas encore arrivés. Réessayez dans un instant."
     },
     "loading": "Configuration de votre espace de travail",
     "verdict": {
@@ -294,9 +297,10 @@
       }
     },
     "steps": {
-      "output": "Voir votre résultat",
+      "brand": "Votre marque",
+      "trial": "Démarrez votre essai",
+      "posts": "Vos premiers posts",
       "channels": "Connecter vos canaux",
-      "activate": "Activer votre espace",
       "desktop": "Obtenir l'app desktop"
     },
     "actions": {
@@ -305,7 +309,8 @@
       "skip": "Passer l’onboarding",
       "continue": "Continuer",
       "finish": "Terminer",
-      "skipStep": "Passer"
+      "skipStep": "Passer",
+      "signOut": "Se déconnecter"
     },
     "skip": {
       "title": "Passer l’onboarding ?",
@@ -326,13 +331,20 @@
       "title": "Connectez vos canaux",
       "description": "Pour que votre agent puisse y publier. Vous pourrez en ajouter d’autres plus tard."
     },
-    "activate": {
-      "title": "Activer votre espace",
-      "description": "Votre premier paiement ouvre la publication et la programmation. Commencez avec 5 $ et recevez {credits} crédits, ou choisissez un forfait. Vous pouvez passer cette étape et explorer d'abord.",
-      "cancelled": "Le paiement a été annulé. Rien n'a été débité.",
+    "trial": {
+      "title": "Démarrez votre essai",
+      "description": "Payez {pay}, recevez {value} de crédits. Genfeed écrit avec eux vos premiers posts X, Instagram et LinkedIn dès que vous payez.",
+      "cancelled": "Le paiement a été annulé. Rien n’a été débité.",
       "paidTitle": "Tout est prêt",
       "paidLabel": "Paiement reçu",
-      "paidBody": "La publication et la programmation sont ouvertes. Vos crédits peuvent mettre un instant à apparaître dans votre solde."
+      "paidBody": "{credits} crédits ajoutés. Vos premiers posts sont en cours de création.",
+      "kitLabel": "Votre kit de marque",
+      "kitReading": "Lecture de {link}…",
+      "kitReadingManual": "Création de votre kit de marque…",
+      "kitRead": "Lu depuis {link}",
+      "kitManual": "Créé à partir de vos réponses",
+      "postsLabel": "Créés dès que vous payez",
+      "slotPending": "Après le paiement"
     },
     "desktop": {
       "title": "Obtenir l'app desktop",

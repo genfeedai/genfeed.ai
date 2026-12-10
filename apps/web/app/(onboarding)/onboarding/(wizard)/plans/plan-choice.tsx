@@ -26,10 +26,10 @@ export const STARTER_PAY_USD =
   ONBOARDING_STARTER_PACK.credits / PAYG_CREDITS_PER_USD;
 export const STARTER_CREDITS =
   ONBOARDING_STARTER_PACK.credits + (ONBOARDING_STARTER_PACK.bonus ?? 0);
-const STARTER_VALUE_USD = STARTER_CREDITS / PAYG_CREDITS_PER_USD;
+export const STARTER_VALUE_USD = STARTER_CREDITS / PAYG_CREDITS_PER_USD;
 
 /**
- * The plan choice shared by the onboarding's Activate step and the plans page:
+ * The plan choice shared by the onboarding's trial step and the plans page:
  * the $5 start ($10 of credits, offered only before the first payment) or a
  * plan, and the checkout that opens it.
  */
@@ -42,6 +42,7 @@ export function usePlanChoice(): {
 } {
   const translate = useTranslations('pages.onboarding.plans');
   const openCheckout = useStartCheckout();
+  const creator = getPlanByTier('creator');
   const pro = getPlanByTier('pro');
   const scale = getPlanByTier('scale');
   const proLaunchPrice = getLaunchPrice('pro');
@@ -62,6 +63,17 @@ export function usePlanChoice(): {
       }),
       title: translate('starterTitle'),
       value: 'starter',
+    },
+    {
+      cta: translate('continue', { plan: creator.label }),
+      description: translate('planCredits', {
+        credits: formatPlanIncludedCredits('creator'),
+        target: creator.target ?? '',
+      }),
+      isUnavailable: !creator.stripePriceId,
+      price: translate('perMonth', { price: formatPrice(creator.price) }),
+      title: creator.label,
+      value: 'creator',
     },
     {
       cta: translate('continue', { plan: pro.label }),

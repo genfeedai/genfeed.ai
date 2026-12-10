@@ -35,14 +35,14 @@ test.describe('Expert Path Onboarding', () => {
       .getByRole('button', { name: 'Build my campaign', exact: true })
       .click();
 
-    for (const platform of ['twitter', 'instagram', 'tiktok', 'linkedin']) {
+    for (const platform of ['twitter', 'instagram', 'linkedin']) {
       await expect(
         expertOnboardingPage.getByTestId(`onboarding-draft-${platform}`),
       ).toContainText(`Round 1 ${platform} draft`);
     }
     await expect(
       expertOnboardingPage.getByTestId('preview-account-header'),
-    ).toHaveCount(4);
+    ).toHaveCount(3);
 
     // The same saved run must survive refresh before the expert handoff.
     await expertOnboardingPage.reload();

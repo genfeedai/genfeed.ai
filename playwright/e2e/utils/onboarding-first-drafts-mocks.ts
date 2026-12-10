@@ -9,7 +9,7 @@ interface FirstDraftsMockOptions {
   isScanFailing?: boolean;
 }
 
-const PLATFORMS = ['twitter', 'instagram', 'tiktok', 'linkedin'] as const;
+const PLATFORMS = ['twitter', 'instagram', 'linkedin'] as const;
 
 /**
  * Mocks the onboarding endpoints behind the output-first page: the link scan,
@@ -79,7 +79,6 @@ export async function setupOnboardingFirstDraftsMocks(
       draftRewritesRemaining: {
         instagram: 2,
         linkedin: 2,
-        tiktok: 2,
         twitter: 2,
       },
       mediaRetriesRemaining: 2,

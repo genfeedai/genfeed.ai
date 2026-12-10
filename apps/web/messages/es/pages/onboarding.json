@@ -183,7 +183,8 @@
         "open": "Conecta tus cuentas",
         "another": "Conectar otra cuenta",
         "connected": "{count, plural, one {# cuenta conectada.} other {# cuentas conectadas.}} Genfeed lee tus publicaciones recientes para aprender tu voz y crear tu kit de marca."
-      }
+      },
+      "continue": "Continuar"
     },
     "working": {
       "scanning": "Leyendo tu marca…",
@@ -207,7 +208,6 @@
       "videoWithCredits": "¿Lo quieres en vídeo? El vídeo está disponible con créditos de pago.",
       "masterTitle": "Imagen de campaña",
       "masterDescription": "Creada primero a partir de tu kit de marca. Cada imagen de abajo la reutiliza, así que todas las plataformas comparten el mismo aspecto.",
-      "derivedTitle": "Creadas a partir de tu imagen de campaña",
       "retryMedia": "Reintentar el medio",
       "writeAnother": "Escribir otra",
       "writingAnother": "Escribiendo otra…",
@@ -218,7 +218,9 @@
         "both": "Vendes {offer} a {audience}.",
         "offer": "Vendes {offer}.",
         "audience": "Tus publicaciones son para {audience}."
-      }
+      },
+      "slotWriting": "Escribiendo…",
+      "trialCredits": "Creado con tus créditos de prueba."
     },
     "platforms": {
       "twitter": "X",
@@ -268,7 +270,8 @@
       "rewrite": "No pudimos escribir otra publicación. Tus otras publicaciones están guardadas. Inténtalo de nuevo.",
       "invalidUrl": "Eso no parece una dirección web. Prueba con algo como tumarca.com, u omite el enlace.",
       "replay": "Ya terminaste la introducción, así que esta repetición muestra tus publicaciones guardadas y no genera nada nuevo.",
-      "checkout": "El pago no se abrió. Inténtalo de nuevo."
+      "checkout": "El pago no se abrió. Inténtalo de nuevo.",
+      "payment": "Tu pago se está procesando y tus créditos aún no han llegado. Inténtalo de nuevo en un momento."
     },
     "loading": "Configurando tu espacio de trabajo",
     "verdict": {
@@ -294,9 +297,10 @@
       }
     },
     "steps": {
-      "output": "Ver tu resultado",
+      "brand": "Tu marca",
+      "trial": "Empieza tu prueba",
+      "posts": "Tus primeras publicaciones",
       "channels": "Conectar tus canales",
-      "activate": "Activa tu espacio",
       "desktop": "Descarga la app de escritorio"
     },
     "actions": {
@@ -305,7 +309,8 @@
       "skip": "Omitir la introducción",
       "continue": "Continuar",
       "finish": "Terminar",
-      "skipStep": "Omitir"
+      "skipStep": "Omitir",
+      "signOut": "Cerrar sesión"
     },
     "skip": {
       "title": "¿Omitir la introducción?",
@@ -326,13 +331,20 @@
       "title": "Conecta tus canales",
       "description": "Para que tu agente pueda publicar en ellos. Puedes añadir más más tarde."
     },
-    "activate": {
-      "title": "Activa tu espacio",
-      "description": "Tu primer pago habilita la publicación y la programación. Empieza con 5 $ y recibe {credits} créditos, o elige un plan. Puedes saltar este paso y explorar primero.",
-      "cancelled": "El pago se canceló. No se cobró nada.",
+    "trial": {
+      "title": "Empieza tu prueba",
+      "description": "Paga {pay} y recibe {value} en créditos. Genfeed escribe con ellos tus primeras publicaciones de X, Instagram y LinkedIn en cuanto pagues.",
+      "cancelled": "Se canceló el pago. No se cobró nada.",
       "paidTitle": "Todo listo",
       "paidLabel": "Pago recibido",
-      "paidBody": "La publicación y la programación están habilitadas. Tus créditos pueden tardar un momento en aparecer en tu saldo."
+      "paidBody": "{credits} créditos añadidos. Tus primeras publicaciones se están creando ahora.",
+      "kitLabel": "Tu kit de marca",
+      "kitReading": "Leyendo {link}…",
+      "kitReadingManual": "Preparando tu kit de marca…",
+      "kitRead": "Leído desde {link}",
+      "kitManual": "Creado a partir de tus respuestas",
+      "postsLabel": "Se crean en cuanto pagas",
+      "slotPending": "Después del pago"
     },
     "desktop": {
       "title": "Descarga la app de escritorio",
