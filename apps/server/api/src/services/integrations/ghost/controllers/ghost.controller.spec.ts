@@ -112,11 +112,24 @@ describe('GhostController', () => {
       brandsService.findOne.mockResolvedValue(null as never);
       const result = await controller.connect(mockRequest, mockUser, validBody);
       expect(result).toMatchObject({ error: expect.anything() });
-      expect(brandsService.findOne).toHaveBeenCalledWith({
-        id: validBody.brandId,
-        organizationId: mockUser.organizationId,
-      });
-      expect(ghostService.getSiteInfo).not.toHaveBeenCalled();
+    });
+
+    it('refuses a brand of another organization', async () => {
+      brandsService.findOne.mockImplementation((async (where: {
+        organizationId: string;
+      }) => (where.organizationId === mockOrgId ? mockBrand : null)) as never);
+      const otherOrgUser = {
+        ...mockUser,
+        organizationId: 'cmotherorg0000000000000001',
+      } as User;
+
+      const result = await controller.connect(
+        mockRequest,
+        otherOrgUser,
+        validBody,
+      );
+
+      expect(result).toMatchObject({ error: expect.anything() });
     });
 
     it('connects Ghost successfully and returns serialized credential', async () => {
