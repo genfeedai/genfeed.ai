@@ -254,7 +254,7 @@ export class CreateIngredientDto {
     description: 'Quality score from auto-rating (0-10)',
     required: false,
   })
-  readonly qualityScore?: number;
+  readonly qualityScore?: number | null;
 
   @IsString({ each: true })
   @IsOptional()
