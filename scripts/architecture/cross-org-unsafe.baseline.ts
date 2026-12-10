@@ -412,22 +412,11 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
       file: 'apps/server/api/src/collections/credits/services/free-trial.service.ts',
       line: 160,
     },
-    // Email-verified grant: resolves the user's first owned organization; the entitlement is user-scoped, not tenant-scoped.
-    {
-      file: 'apps/server/api/src/collections/credits/listeners/email-verified-credits.listener.ts',
-      line: 56,
-    },
-    // #6120: the signup welcome entitlement is user-scoped across the user's
-    // owned organizations.
-    {
-      file: 'apps/server/api/src/collections/credits/services/onboarding-credit-grants.service.ts',
-      line: 115,
-    },
     // The free-trial entitlement is user-scoped across the user's owned
-    // organizations, exactly like the signup gift above.
+    // organizations.
     {
       file: 'apps/server/api/src/collections/credits/services/onboarding-credit-grants.service.ts',
-      line: 506,
+      line: 427,
     },
     // Free-credit abuse gate: the same mailbox, IP and grant velocity are
     // compared across all other users' organizations by design.
