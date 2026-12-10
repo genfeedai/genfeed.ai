@@ -1,4 +1,5 @@
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
+import { BeatApiConfirmedFailureError } from '@api/services/integrations/beatapi/beatapi.service';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import {
   isReplicateSubmissionRejected,
@@ -9,12 +10,13 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 
 /**
  * True when the provider's own answer shows the output can never arrive, so
- * its credit hold may be released at once: Replicate refused or failed it, or
+ * its credit hold may be released at once: BeatAPI or Replicate refused or failed it, or
  * fal reported it failed or removed it from the queue. A wait that merely ran
  * out is not one: the request may still be running.
  */
 export function isKnownVideoDispatchFailure(error: unknown): boolean {
   return (
+    error instanceof BeatApiConfirmedFailureError ||
     error instanceof FalRequestFailedError ||
     isReplicateSubmissionRejected(error)
   );

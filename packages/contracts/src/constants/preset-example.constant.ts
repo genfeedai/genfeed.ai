@@ -108,9 +108,12 @@ export function presetsWithoutExample(
     .map((preset) => preset.key);
 }
 
-/** Where a preset's cover picture lives: one webp per preset on the public CDN, replaced in place. */
+const PRESET_COVER_PREFIX = `https://${PRESET_EXAMPLE_HOST}/assets/cards/presets/`;
+const PRESET_COVER_REVISION = /^(?:-[1-9]\d*)?\.webp$/;
+
+/** Where a preset's cover picture lives: one webp per preset on the public CDN, with optional numbered cache-busting revisions (`-2.webp`, `-3.webp`). */
 export function presetCoverUrl(key: string): string {
-  return `https://${PRESET_EXAMPLE_HOST}/assets/cards/presets/${key}.webp`;
+  return `${PRESET_COVER_PREFIX}${key}.webp`;
 }
 
 /** What is wrong with a preset's `cover`, in plain words; undefined when it is fine or absent. */
@@ -119,7 +122,13 @@ export function presetCoverProblem(
   cover: unknown,
 ): string | undefined {
   if (cover === undefined) return undefined;
-  return cover === presetCoverUrl(key)
-    ? undefined
-    : `cover must be ${presetCoverUrl(key)}`;
+  const prefix = `${PRESET_COVER_PREFIX}${key}`;
+  if (
+    typeof cover === 'string' &&
+    cover.startsWith(prefix) &&
+    PRESET_COVER_REVISION.test(cover.slice(prefix.length))
+  ) {
+    return undefined;
+  }
+  return `cover must be ${presetCoverUrl(key)} (or a numbered -N.webp revision)`;
 }

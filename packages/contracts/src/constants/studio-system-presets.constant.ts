@@ -16,7 +16,7 @@ export type StudioSystemPreset = {
   values: Partial<GenerationSetupValues>;
 };
 
-export function studioSystemPresetId(key: StudioSystemPreset['key']): string {
+export function studioSystemPresetId(key: string): string {
   return `cpresetbuiltin${key.replaceAll('-', '')}`;
 }
 

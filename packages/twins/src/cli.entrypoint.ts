@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { startTwins } from './engine.js';
 import { MEDIA_HOST } from './media-twin.js';
-import { createProviderTwins } from './registry.js';
+import { createProviderTwins, localCdn } from './registry.js';
 import { readMediaFixtures } from './twins/storage/fixtures.js';
 import { STRIPE_PRICE_ENVIRONMENT } from './twins/stripe/default-catalog.js';
 
@@ -32,18 +32,12 @@ const stripeWebhookSecret =
 // Replicate signs with a base64 key behind the `whsec_` prefix.
 const replicateWebhookSecret = `whsec_${randomBytes(24).toString('base64')}`;
 
-const cdnOrigin = `http://127.0.0.1:${values['cdn-port']}`;
+const cdn = localCdn(Number(values['cdn-port']));
 
 const engine = await startTwins({
   controlPort: Number(values['control-port']),
   directListeners: [
-    // The files service downloads only from the CDN origin it is configured
-    // with, straight to the address in the URL, so the CDN needs a real port.
-    {
-      host: 'cdn.genfeed.ai',
-      port: Number(values['cdn-port']),
-      twin: 'storage',
-    },
+    cdn.listener,
     // The AWS SDK builds its own HTTP agent, so the proxy variables do not reach
     // it; AWS_ENDPOINT_URL_S3 is the SDK's own switch for another endpoint.
     {
@@ -56,7 +50,7 @@ const engine = await startTwins({
   proxyPort: Number(values['proxy-port']),
   twins: createProviderTwins({
     apiOrigin: values['api-origin'],
-    cdnOrigin,
+    cdnOrigin: cdn.origin,
     mediaFixtures: readMediaFixtures(fixturesDirectory),
     replicateWebhookSecret,
     stripeWebhookSecret,
@@ -73,7 +67,7 @@ console.log(
 console.log(
   `export REPLICATE_WEBHOOK_SIGNING_SECRET=${JSON.stringify(replicateWebhookSecret)}`,
 );
-console.log(`export GENFEEDAI_CDN_URL=${JSON.stringify(cdnOrigin)}`);
+console.log(`export GENFEEDAI_CDN_URL=${JSON.stringify(cdn.origin)}`);
 console.log(
   `export AWS_ENDPOINT_URL_S3=${JSON.stringify(`http://127.0.0.1:${values['s3-port']}`)}`,
 );

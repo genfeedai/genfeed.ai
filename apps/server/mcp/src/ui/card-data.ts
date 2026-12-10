@@ -6,6 +6,7 @@ import {
   isResultAssetId,
 } from '@genfeedai/contracts/constants';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import {
   SATOSHI_FONT_RESOURCE_PATH,
   staticSurfaceFontCss,
@@ -242,6 +243,15 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
   const isPending =
     isMedia && !url && PENDING_STATUSES.has(status.toLowerCase());
   const stage = text(row, 'stage', 'generationStage');
+  const description = text(
+    row,
+    'description',
+    'excerpt',
+    'content',
+    'prompt',
+    'text',
+    'message',
+  );
   return {
     ...(resolvedKind === 'post'
       ? { ...postMedia(row), ...postAuthor(row) }
@@ -249,17 +259,12 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
     ...(isPending ? { isPending, progress: progress(row) } : {}),
     ...(isPending && stage ? { stage } : {}),
     ...(resolvedKind === 'article' && text(row, 'content')
-      ? { body: text(row, 'content').slice(0, 60000) }
+      ? { body: stripHtmlToPlainText(text(row, 'content')).slice(0, 60000) }
       : {}),
     date: text(row, 'scheduledDate', 'scheduledAt', 'publishedAt', 'createdAt'),
-    description: text(
-      row,
-      'description',
-      'excerpt',
-      'content',
-      'prompt',
-      'text',
-      'message',
+    description: (resolvedKind === 'post' || resolvedKind === 'article'
+      ? stripHtmlToPlainText(description)
+      : description
     ).slice(0, 4000),
     id: text(
       row,

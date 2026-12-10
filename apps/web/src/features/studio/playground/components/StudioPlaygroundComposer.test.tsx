@@ -49,6 +49,7 @@ import {
   VoiceProvider,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
 import {
   STUDIO_SYSTEM_PRESETS,
   studioSystemPresetId,
@@ -67,6 +68,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StudioPlaygroundComposer from '@/features/studio/playground/components/StudioPlaygroundComposer';
 import { getDefaultGenerationSetupValues } from '@/features/studio/playground/utils/studio-generation-setup-bridge';
 import { isStudioPlaygroundType } from '@/features/studio/playground/utils/studio-playground-types';
+import { FeatureFlagProvider } from '@/hooks/feature-flags/provider';
 
 // cmdk measures the real preset list; jsdom does not implement ResizeObserver.
 class MockResizeObserver {
@@ -1314,6 +1316,77 @@ describe('StudioPlaygroundComposer', () => {
       getDefaultGenerationSetupValues('image'),
     );
     expect(baseProps.onPromptChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps seasonal presets hidden until an admin enables the collection', () => {
+    const onContextChange = vi.fn();
+    render(
+      <StudioPlaygroundComposer
+        {...baseProps}
+        onPromptCommandContextChange={onContextChange}
+        prompt=""
+        settings={getDefaultStudioPlaygroundSettings('image-edit')}
+        type="image-edit"
+      />,
+    );
+    const context: PromptCommandContext = onContextChange.mock.lastCall?.[0];
+    expect(
+      context.commands.some((command) => command.group === 'Christmas'),
+    ).toBe(false);
+    expect(setupBarMocks.props.seasonalCollections).toEqual([]);
+  });
+
+  it('offers a separate enabled Christmas collection, applies its pinned prompt, and hides it when disabled', () => {
+    const onContextChange = vi.fn();
+    const onPromptChange = vi.fn();
+    const preset = SEASONAL_PRESET_DATA[0];
+    const composer = (
+      <StudioPlaygroundComposer
+        {...baseProps}
+        onPromptChange={onPromptChange}
+        onPromptCommandContextChange={onContextChange}
+        prompt=""
+        settings={getDefaultStudioPlaygroundSettings('image-edit')}
+        type="image-edit"
+      />
+    );
+    const { rerender } = render(
+      <FeatureFlagProvider defaults={{ seasonal_christmas: true }}>
+        {composer}
+      </FeatureFlagProvider>,
+    );
+    const context: PromptCommandContext = onContextChange.mock.lastCall?.[0];
+    expect(
+      context.commands
+        .filter((command) => command.group === 'Christmas')
+        .map((command) => command.label),
+    ).toEqual(SEASONAL_PRESET_DATA.map((seasonal) => seasonal.label));
+    expect(setupBarMocks.props.seasonalCollections).toEqual([
+      expect.objectContaining({
+        label: 'Christmas',
+        presets: expect.arrayContaining([
+          expect.objectContaining({ label: preset.label }),
+        ]),
+      }),
+    ]);
+    expect(setupBarMocks.props.systemPresets).not.toContainEqual(
+      expect.objectContaining({ label: preset.label }),
+    );
+    selectSlashPreset(onContextChange, preset.label, '');
+    expect(onPromptChange).toHaveBeenCalledWith(preset.prompt);
+    expect(storeMocks.applyPreset.mock.lastCall?.[2]).toEqual({
+      type: 'image-edit',
+    });
+    rerender(
+      <FeatureFlagProvider defaults={{ seasonal_christmas: false }}>
+        {composer}
+      </FeatureFlagProvider>,
+    );
+    const disabled: PromptCommandContext = onContextChange.mock.lastCall?.[0];
+    expect(
+      disabled.commands.some((command) => command.group === 'Christmas'),
+    ).toBe(false);
+    expect(setupBarMocks.props.seasonalCollections).toEqual([]);
   });
 
   it('offers edit instructions in the slash menu in edit mode and keeps the generation size (#7494)', () => {

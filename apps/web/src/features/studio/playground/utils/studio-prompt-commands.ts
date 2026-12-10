@@ -1,7 +1,8 @@
-import type { StudioSystemPreset } from '@genfeedai/contracts/constants/studio-system-presets.constant';
 import type { IStudioLook } from '@genfeedai/contracts/interfaces';
 import type { PromptCommand } from '@genfeedai/props/prompt-bars/prompt-command.props';
 import type {
+  StudioComposerPreset,
+  StudioPresetCommandCollection,
   StudioPresetCommandLabels,
   StudioPresetCommands,
   StudioPresetCommandTarget,
@@ -30,9 +31,10 @@ function describeLook(look: IStudioLook): string {
  * they come from labels and stay unique within the menu.
  */
 export function buildStudioPresetCommands(
-  systemPresets: readonly StudioSystemPreset[],
+  systemPresets: readonly StudioComposerPreset[],
   looks: readonly IStudioLook[],
   labels: StudioPresetCommandLabels,
+  collections: readonly StudioPresetCommandCollection[] = [],
 ): StudioPresetCommands {
   const commands: PromptCommand[] = [];
   const targets = new Map<string, StudioPresetCommandTarget>();
@@ -44,12 +46,17 @@ export function buildStudioPresetCommands(
     return name;
   };
 
-  for (const preset of systemPresets) {
+  for (const { preset, group } of [
+    ...systemPresets.map((preset) => ({ preset, group: labels.presets })),
+    ...collections.flatMap((collection) =>
+      collection.presets.map((preset) => ({ preset, group: collection.label })),
+    ),
+  ]) {
     const name = claim(toCommandName(preset.label, preset.key));
     targets.set(name, { systemPreset: preset });
     commands.push({
       description: preset.description,
-      group: labels.presets,
+      group,
       iconKey: preset.type,
       kind: 'preset',
       label: preset.label,

@@ -101,7 +101,10 @@ export default function GenerationSetupSectionChips(
   });
   const pinnedPreset = setup.presetId
     ? (props.presets.find((preset) => preset.id === setup.presetId) ??
-      props.systemPresets?.find((preset) => preset.id === setup.presetId))
+      props.systemPresets?.find((preset) => preset.id === setup.presetId) ??
+      props.seasonalCollections
+        ?.flatMap((collection) => collection.presets)
+        .find((preset) => preset.id === setup.presetId))
     : undefined;
 
   const chips: SectionChip[] = [];
@@ -244,6 +247,7 @@ export default function GenerationSetupSectionChips(
           presets={props.presets}
           setup={setup}
           systemPresets={props.systemPresets}
+          seasonalCollections={props.seasonalCollections}
         />
       );
     if (id === 'look')

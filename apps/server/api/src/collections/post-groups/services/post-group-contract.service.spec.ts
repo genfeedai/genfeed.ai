@@ -454,6 +454,16 @@ describe('PostGroupContractService', () => {
 
       expect(release.scheduledAt).toBe('2026-07-19T08:00:00.000Z');
     });
+
+    it('matches the channel time when rescheduling leaves the old group slot in the past', () => {
+      const release = service.toReleaseGroup(
+        makeGroup({ scheduledAt: new Date('2026-07-19T08:00:00.000Z') }),
+        [makeTarget({ scheduledDate: new Date('2026-07-19T12:50:00.000Z') })],
+      );
+
+      expect(release.scheduledAt).toBe('2026-07-19T12:50:00.000Z');
+      expect(release.scheduledAt).toBe(release.targets?.[0]?.scheduledAt);
+    });
   });
 
   it('reports provider capability gaps without collection errors', () => {

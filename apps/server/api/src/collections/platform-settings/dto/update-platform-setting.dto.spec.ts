@@ -20,6 +20,14 @@ describe('UpdatePlatformSettingDto', () => {
     ).resolves.toHaveLength(0);
   });
 
+  it('accepts an operator enabling or disabling the Christmas collection', async () => {
+    for (const seasonal_christmas of [true, false]) {
+      await expect(
+        validateDto({ flags: { seasonal_christmas } }),
+      ).resolves.toHaveLength(0);
+    }
+  });
+
   it('accepts an empty payload (all fields optional)', async () => {
     await expect(validateDto({})).resolves.toHaveLength(0);
   });

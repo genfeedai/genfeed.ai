@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
@@ -377,6 +378,54 @@ it('shows credits rounded to two decimals with the trend as a badge', () => {
   expect(text).not.toContain('10230.381278999994');
 });
 
+it('shows stored article HTML as readable text in a Genfeed post card', () => {
+  result('get_posts', {
+    posts: [
+      {
+        id: 'article-post',
+        label: 'A brand is a brief, not a prompt',
+        platform: 'genfeed',
+        description:
+          '<p>A brand belongs in <strong>data</strong>.</p><p><img src="https://raw.githubusercontent.com/example/image.gif" alt="Demo"></p><p>Prompt, generate, approve. Q&amp;A.</p><script>bad()</script>',
+      },
+    ],
+  });
+
+  const card = document.querySelector('article.post');
+  expect(card?.querySelector('.description')?.textContent).toBe(
+    'A brand belongs in data.\n\nPrompt, generate, approve. Q&A.',
+  );
+  expect(card?.textContent).not.toContain('<p>');
+  expect(card?.textContent).not.toContain('raw.githubusercontent.com');
+  expect(card?.textContent).not.toContain('bad()');
+  expect(card?.querySelector('script')).toBeNull();
+});
+
+it('reads article HTML without showing tags in the card or full reader', async () => {
+  result('get_articles', {
+    id: 'article-1',
+    title: 'A brand is a brief',
+    content:
+      '<h2>Brand memory</h2><p>Read the <em>brief</em>.</p><p>Q&amp;A.</p>',
+  });
+
+  expect(document.querySelector('article .description')?.textContent).toBe(
+    'Brand memory\n\nRead the brief.\n\nQ&A.',
+  );
+  document
+    .querySelector<HTMLButtonElement>(
+      'button[aria-label="Read the full article"]',
+    )
+    ?.click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    'Brand memory\n\nRead the brief.\n\nQ&A.',
+  );
+  expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain(
+    '<p>',
+  );
+});
+
 it('shows every generated caption in the existing post grid as safe text', () => {
   result('generate_content', {
     content: 'First caption',
@@ -400,7 +449,7 @@ it('shows every generated caption in the existing post grid as safe text', () =>
       document.querySelectorAll('article.post .description'),
       (node) => node.textContent,
     ),
-  ).toEqual(['First caption', '<img src=x onerror=alert(1)> Second caption']);
+  ).toEqual(['First caption', 'Second caption']);
   expect(document.querySelector('article img')).toBeNull();
 });
 
@@ -682,7 +731,7 @@ it('renders the content calendar with gap days and draft counts', () => {
   );
   const days = document.querySelectorAll('section.day');
   expect(days).toHaveLength(2);
-  expect(days[0]?.querySelector('.slot p')?.textContent).toBe('<b>Launch</b>');
+  expect(days[0]?.querySelector('.slot p')?.textContent).toBe('Launch');
   expect(days[0]?.querySelector('b')).toBeNull();
   expect(days[1]?.textContent).toContain('Nothing scheduled');
   expect(days[1]?.textContent).toContain('Nothing scheduled');
@@ -1653,6 +1702,61 @@ describe('approval card', () => {
   });
 });
 
+describe('follow-up feedback on a summary card', () => {
+  const picks: AgentUiAction = {
+    id: 'what-worked-feedback',
+    items: [
+      {
+        id: 'post-1',
+        platform: 'instagram',
+        source: 'own',
+        title: 'Three-step skincare reel',
+        views: 48_200,
+      },
+    ],
+    periodDays: 30,
+    title: 'What worked',
+    type: 'what_worked_card',
+  };
+  function showPicks() {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: buildCardView('get_what_worked', {}, [picks]),
+      },
+    });
+  }
+  const pick = () =>
+    document.querySelector<HTMLButtonElement>('.content-card button');
+
+  it('marks the chosen action as sending, then accepted, and locks it', async () => {
+    showPicks();
+    expect(pick()?.textContent).toBe('Use as reference');
+    pick()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pick()?.textContent).toBe('Use as reference · Sending…');
+    expect(pick()?.getAttribute('aria-pressed')).toBe('true');
+    expect(pick()?.disabled).toBe(true);
+    reply(hostCalls('ui/message')[0]?.id, {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pick()?.textContent).toBe('Use as reference · Accepted');
+    expect(document.body.textContent).toContain('Accepted. Follow the next');
+  });
+
+  it('offers retry on the chosen action when the host refuses it', async () => {
+    showPicks();
+    pick()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    reply(
+      hostCalls('ui/message')[0]?.id,
+      { code: -32603, message: 'Refused' },
+      true,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pick()?.textContent).toBe('Retry use as reference');
+    expect(pick()?.disabled).toBe(false);
+  });
+});
+
 describe('follow-ups on a finished result', () => {
   // The pick first, the equal-width row next, the paid one as a quiet link.
   const FOLLOW_UP_LABELS = [
@@ -1883,4 +1987,74 @@ describe('versions review', () => {
     await vi.advanceTimersByTimeAsync(15000);
     expect(hostCalls('tools/call')).toHaveLength(1);
   });
+});
+
+it('plays ready versions inline and replaces a pending version without allowing early acceptance', async () => {
+  const view = buildCardView('show_versions', {}, [
+    {
+      type: 'versions_card',
+      id: 'versions-example-r1',
+      briefId: 'example',
+      rounds: 1,
+      title: 'Versions',
+      versions: [
+        {
+          assetId: 'ready-video',
+          assetKind: 'video',
+          id: 'v1',
+          label: 'Version 1',
+          round: 1,
+          status: 'ready',
+          url: 'https://cdn.genfeed.ai/version.mp4',
+        },
+        {
+          assetId: 'pending-image',
+          assetKind: 'image',
+          id: 'v2',
+          label: 'Version 2',
+          round: 1,
+          status: 'processing',
+        },
+      ],
+    },
+  ]);
+  message('ui/notifications/tool-result', {
+    structuredContent: { genfeedCards: view },
+  });
+  expect(document.querySelector('video')?.getAttribute('src')).toBe(
+    'https://cdn.genfeed.ai/version.mp4',
+  );
+  document.querySelectorAll<HTMLButtonElement>('fieldset button')[1]?.click();
+  await vi.advanceTimersByTimeAsync(0);
+  const pending = document.querySelector('[data-testid="version-review"]');
+  expect(pending?.textContent).toContain('Version 2');
+  expect(pending?.querySelector('[data-testid="follow-ups"]')).toBeNull();
+  expect(document.querySelectorAll('[data-testid="follow-ups"]')).toHaveLength(
+    0,
+  );
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(hostCalls('tools/call').at(-1)?.params).toEqual({
+    name: 'get_job_status',
+    arguments: { jobId: 'pending-image' },
+  });
+  reply(hostCalls('tools/call').at(-1)?.id, {
+    structuredContent: {
+      genfeedCards: buildCardView('get_job_status', {
+        id: 'pending-image',
+        category: 'IMAGE',
+        status: 'COMPLETED',
+        url: 'https://cdn.genfeed.ai/version.png',
+      }),
+    },
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(pending?.querySelector('h2')?.textContent).toContain('Version 2');
+  expect(pending?.querySelector('img')?.getAttribute('src')).toBe(
+    'https://cdn.genfeed.ai/version.png',
+  );
+  expect(
+    pending?.querySelector('[data-testid="follow-ups"]')?.textContent,
+  ).toContain('Use this');
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(hostCalls('tools/call')).toHaveLength(1);
 });

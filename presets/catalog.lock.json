@@ -38,11 +38,35 @@
     },
     {
       "path": "catalog.json",
-      "sha256": "04a3d6daa12cafe1ab1d029d23c8c8f96bc4649e3931355e0b1811ec3f3303d5"
+      "sha256": "350d105c9f0ffbdd532740131a091e70afaeea1acbbcdd9427e57ff7e29ff392"
     },
     {
       "path": "cinematic/cinematic-anime-short/preset.json",
       "sha256": "42a077858f43cf40036900625fcc003626f2ea9b281505e607d669868c487d89"
+    },
+    {
+      "path": "seasonal/christmas-card/preset.json",
+      "sha256": "85428cd2856228849ed43be08d9681f2f2200cd32c3191ee0d2b311dc4792844"
+    },
+    {
+      "path": "seasonal/christmas-fireside/preset.json",
+      "sha256": "bf01586a080845b8cbe76c966e54c013da9fbe98edd6223eda6e596ea8b7d411"
+    },
+    {
+      "path": "seasonal/christmas-santa-hat-selfie/preset.json",
+      "sha256": "06390423493dd087770798b890e44b0417417f179d05948e8b52c61823b863ef"
+    },
+    {
+      "path": "seasonal/christmas-snow-globe/preset.json",
+      "sha256": "bc63d612bb6df0bc6c9e661df3c39c5b371cca101677524e799953f09c82b212"
+    },
+    {
+      "path": "seasonal/christmas-ugly-sweater/preset.json",
+      "sha256": "b763dd7480038e29598192d8d948d44deaf888f997b3e5ae0130a3746034038e"
+    },
+    {
+      "path": "seasonal/christmas-winter-walk/preset.json",
+      "sha256": "6d147326b1f2e379f3d52969f5e51a585b1d917147ad23ba7d844d80c5e3c737"
     },
     {
       "path": "studio/studio-animation/preset.json",
@@ -86,7 +110,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "c007f9fe964d51ace04e11f6fa3c86fe2e64ab81",
-  "sourceCommittedAt": "2026-12-04T23:09:56.000Z",
+  "sourceCommit": "4f2f7c96bfb609aa8c39de26d565d2f2c5bb513a",
+  "sourceCommittedAt": "2026-12-10T12:34:59.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
