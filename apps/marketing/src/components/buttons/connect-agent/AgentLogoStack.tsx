@@ -6,30 +6,24 @@ import AgentClientLogo from '@web-components/content/AgentClientLogo';
 /*
   The agents a visitor is most likely to have open, shown inside the Connect
   button so it reads as "any of these plugs in", not one vendor's integration.
+  One colour, the button's own, so the marks sit quietly beside the label.
   Decorative: the button label already says what it does.
 */
-const STACK_SLUGS = ['claude', 'chatgpt', 'gemini', 'cursor'] as const;
+const STACK_SLUGS = ['claude', 'chatgpt', 'gemini'] as const;
 
 export default function AgentLogoStack({ className }: AgentLogoStackProps) {
   return (
     <span
       aria-hidden="true"
-      className={cn('flex items-center -space-x-2', className)}
+      className={cn('flex items-center gap-1.5', className)}
       data-testid="agent-logo-stack"
     >
       {STACK_SLUGS.map((slug) => (
-        <span
+        <AgentClientLogo
           key={slug}
-          className="flex size-6 items-center justify-center rounded-full bg-black p-1 ring-1 ring-white/40" /* design-system-allow-content-color -- the agents' logos are made for a dark chip */
-        >
-          <AgentClientLogo
-            className={cn(
-              'size-full',
-              slug === 'chatgpt' && 'brightness-0 invert',
-            )}
-            client={getAgentClient(slug)}
-          />
-        </span>
+          className="size-3.5 brightness-0"
+          client={getAgentClient(slug)}
+        />
       ))}
     </span>
   );

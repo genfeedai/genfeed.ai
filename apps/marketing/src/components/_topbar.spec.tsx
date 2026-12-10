@@ -45,9 +45,12 @@ describe('WebsiteTopbar', () => {
     expect(
       screen.getByRole('link', { name: /start creating/i }),
     ).toHaveAttribute('href', 'https://app.genfeed.ai/sign-up');
-    expect(
-      screen.getByRole('button', { name: /connect agent/i }),
-    ).toHaveAttribute('aria-haspopup', 'dialog');
+    // A plain link beside the menu button below xl, the button from xl.
+    const connect = screen.getAllByRole('button', { name: /connect agent/i });
+    expect(connect).toHaveLength(2);
+    for (const button of connect) {
+      expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    }
     // Connect is the primary action and shows the agents it works in.
     expect(
       within(screen.getByTestId('topbar-actions')).getByTestId(

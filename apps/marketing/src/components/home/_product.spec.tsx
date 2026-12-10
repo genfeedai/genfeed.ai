@@ -141,20 +141,23 @@ describe('HomeProduct', () => {
       vi.unstubAllGlobals();
     });
 
-    it('clears the board, types the ask, makes the drafts, then rests', () => {
+    it('fades the board out, types the ask, makes the drafts, then rests', () => {
       render(<HomeProduct />);
       const scene = screen.getByTestId('home-brief-scene');
 
       act(() => notify(true));
+      expect(scene).toHaveAttribute('data-phase', 'out');
+
+      act(() => vi.advanceTimersByTime(400));
       expect(scene).toHaveAttribute('data-phase', 'blank');
 
-      act(() => vi.advanceTimersByTime(700));
+      act(() => vi.advanceTimersByTime(80));
       expect(scene).toHaveAttribute('data-phase', 'ask');
 
-      act(() => vi.advanceTimersByTime(1500));
+      act(() => vi.advanceTimersByTime(650));
       expect(scene).toHaveAttribute('data-phase', 'make');
 
-      act(() => vi.advanceTimersByTime(3400));
+      act(() => vi.advanceTimersByTime(1600));
       expect(scene).toHaveAttribute('data-phase', 'done');
 
       act(() => notify(false));

@@ -244,45 +244,29 @@ export default function WebsiteTopbar({
   const isSignedIn = useDeferredIsSignedIn();
   const isHeroCtaRevealed = useHeroCtaRevealed();
 
-  // The desktop bar hides Log in and the agent action to fit, so on a phone they
-  // live in the menu. Without them a returning visitor had no way to sign in.
-  const accountActions = isSignedIn ? (
-    <ButtonTracked
-      asChild
-      size={ButtonSize.PUBLIC}
-      className="h-12 w-full text-sm uppercase"
-      trackingData={{ action: 'open_app_mobile_menu' }}
-      trackingName="topbar_cta_click"
-    >
-      <a href={EnvironmentService.apps.app}>{copy.openGenfeed}</a>
-    </ButtonTracked>
+  // The bar keeps the agent action on every width, so the menu only adds
+  // the way back in for a returning visitor.
+  const accountLink = isSignedIn ? (
+    <a href={EnvironmentService.apps.app}>{copy.openGenfeed}</a>
   ) : (
-    // Stacked, not side by side: the agent label is too wide for half a phone row.
-    <div className="flex flex-col gap-3">
-      <ConnectAgentButton
-        hasAgentLogos
-        label={copy.connectAgent}
-        className="h-12 w-full whitespace-nowrap text-sm uppercase"
-        trackingAction="connect_agent_mobile_menu"
-        trackingName="topbar_cta_click"
-      />
+    <a href={getAppLoginUrl()}>{copy.logIn}</a>
+  );
+  const mobileActions = (
+    <div className="flex items-center justify-between gap-4">
       <ButtonTracked
         asChild
         size={ButtonSize.PUBLIC}
-        variant={ButtonVariant.SECONDARY}
-        className="h-12 w-full whitespace-nowrap text-sm uppercase"
-        trackingData={{ action: 'log_in_mobile_menu' }}
+        variant={ButtonVariant.LINK}
+        className="px-0 text-sm uppercase"
+        trackingData={{
+          action: isSignedIn ? 'open_app_mobile_menu' : 'log_in_mobile_menu',
+        }}
         trackingName="topbar_cta_click"
       >
-        <a href={getAppLoginUrl()}>{copy.logIn}</a>
+        {accountLink}
       </ButtonTracked>
+      <PageLanguageSwitcher variant="inline" />
     </div>
-  );
-  const mobileActions = (
-    <>
-      {accountActions}
-      <PageLanguageSwitcher className="mt-4" variant="inline" />
-    </>
   );
 
   return (
@@ -333,12 +317,25 @@ export default function WebsiteTopbar({
         { href: localizeHref('/blog', locale), label: copy.nav.blog },
       ]}
       rightContent={
-        <div className="flex items-center gap-3 lg:gap-6">
+        <div className="flex items-center gap-3 xl:gap-6">
+          {!isSignedIn ? (
+            // A plain link beside the menu button until the full nav shows.
+            // It stays put while the hero is on screen: it is quiet enough
+            // not to compete with the hero button, and holding it back left
+            // the menu button floating mid-bar.
+            <ConnectAgentButton
+              label={copy.connectAgent}
+              variant={ButtonVariant.LINK}
+              className="whitespace-nowrap px-0 text-sm uppercase xl:hidden"
+              trackingAction="connect_agent_topbar"
+              trackingName="topbar_cta_click"
+            />
+          ) : null}
           {!isSignedIn ? (
             <div
               data-testid="topbar-actions"
               className={cn(
-                'flex items-center gap-3 transition-[opacity,visibility] duration-200 lg:gap-6',
+                'hidden items-center gap-6 transition-[opacity,visibility] duration-200 xl:flex',
                 !isHeroCtaRevealed && HERO_CTA_PENDING_CLASS,
               )}
             >
@@ -352,21 +349,16 @@ export default function WebsiteTopbar({
                   homepage sells, with the agents it works in shown inside it.
                   Creating in the app is the quieter second path, on wide
                   screens only. */}
-              <ButtonTracked
-                asChild
-                size={ButtonSize.PUBLIC}
-                variant={ButtonVariant.SECONDARY}
-                className="hidden h-9 px-5 text-sm uppercase 2xl:inline-flex"
-                trackingData={{ action: 'start_free_topbar' }}
-                trackingName="topbar_cta_click"
+              <a
+                href={getAppSignUpUrl()}
+                className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground 2xl:block"
               >
-                <a href={getAppSignUpUrl()}>{copy.startCreating}</a>
-              </ButtonTracked>
+                {copy.startCreating}
+              </a>
               <ConnectAgentButton
                 hasAgentLogos
                 label={copy.connectAgent}
-                className="h-11 whitespace-nowrap px-4 text-sm uppercase xl:h-9"
-                logosClassName="hidden sm:flex"
+                className="hidden h-9 whitespace-nowrap px-4 text-sm uppercase xl:inline-flex"
                 trackingAction="connect_agent_topbar"
                 trackingName="topbar_cta_click"
               />

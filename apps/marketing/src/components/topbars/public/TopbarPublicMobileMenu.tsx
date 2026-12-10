@@ -43,12 +43,17 @@ type TopbarPublicMobileMenuProps = {
   onClose: () => void;
 };
 
-const ROW_CLASS = 'flex min-h-12 items-center gap-3 px-4 transition-colors';
+/**
+ * The menu is a short index, not the desktop mega menu: each group shows its
+ * first few links and a link to its full page, side by side in columns.
+ */
+const MOBILE_ITEM_LIMIT = 4;
 
-function rowStateClass(isActive: boolean): string {
-  return isActive
-    ? 'bg-foreground/10 text-foreground'
-    : 'text-foreground/70 hover:bg-foreground/5 hover:text-foreground';
+function linkClass(isActive: boolean): string {
+  return cn(
+    'flex min-h-10 items-center text-sm transition-colors',
+    isActive ? 'text-foreground' : 'text-foreground/70 hover:text-foreground',
+  );
 }
 
 export default function TopbarPublicMobileMenu({
@@ -88,77 +93,60 @@ export default function TopbarPublicMobileMenu({
         id={id}
       >
         <nav aria-label={copy.mainNavigation} className="container mx-auto p-6">
-          {actions ? <div className="mb-6">{actions}</div> : null}
+          {/*
+            The flat links (Pricing, Blog) lead: they are the destinations a
+            visitor on a phone asks for first.
+          */}
+          {navLinks.length > 0 && (
+            <ul className="flex flex-wrap gap-x-6 border-b border-border pb-4">
+              {navLinks.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className={cn(
+                      linkClass(isLinkActive(pathname, link.href)),
+                      'font-semibold',
+                    )}
+                    onClick={onClose}
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
 
-          <ul className="space-y-6">
-            {/*
-              The flat links (Pricing, Blog) lead: they are the destinations a
-              visitor on a phone asks for first, and under the groups they sat
-              seventeen rows down.
-            */}
-            {navLinks.length > 0 && (
-              <li>
-                <ul className="space-y-1">
-                  {navLinks.map((link) => (
-                    <li key={link.href}>
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-6 py-6 sm:grid-cols-4">
+            {dropdowns.map((dropdown) => (
+              <li key={dropdown.label} className="min-w-0">
+                <span className="mb-1 block text-xs font-semibold uppercase tracking-label text-foreground/60">
+                  {dropdown.label}
+                </span>
+                <ul>
+                  {dropdown.items.slice(0, MOBILE_ITEM_LIMIT).map((item) => (
+                    <li key={item.href}>
                       <Link
-                        href={link.href}
-                        className={cn(
-                          ROW_CLASS,
-                          'font-semibold',
-                          rowStateClass(isLinkActive(pathname, link.href)),
-                        )}
+                        href={item.href}
+                        className={linkClass(isLinkActive(pathname, item.href))}
                         onClick={onClose}
                       >
-                        {link.label}
+                        {item.label}
                       </Link>
                     </li>
                   ))}
-                </ul>
-              </li>
-            )}
-
-            {dropdowns.map((dropdown) => (
-              <li key={dropdown.label}>
-                <span className="mb-2 block px-4 text-xs font-semibold uppercase tracking-label text-foreground/60">
-                  {dropdown.label}
-                </span>
-                <ul className="space-y-1">
-                  {dropdown.items.map((item) => {
-                    const Icon = item.icon;
-
-                    return (
-                      <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          className={cn(
-                            ROW_CLASS,
-                            rowStateClass(isLinkActive(pathname, item.href)),
-                          )}
-                          onClick={onClose}
-                        >
-                          {Icon && (
-                            <Icon className="size-5 text-foreground/50" />
-                          )}
-                          <span className="font-medium">{item.label}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
 
                   {dropdown.footer && (
                     <li>
                       <Link
                         href={dropdown.footer.href}
                         className={cn(
-                          ROW_CLASS,
-                          'text-sm font-semibold',
-                          rowStateClass(false),
+                          linkClass(false),
+                          'gap-1 font-semibold text-foreground',
                         )}
                         onClick={onClose}
                       >
-                        {dropdown.footer.label}
-                        <ArrowRight className="size-4" />
+                        {copy.seeAll}
+                        <ArrowRight className="size-3.5" />
                       </Link>
                     </li>
                   )}
@@ -166,6 +154,10 @@ export default function TopbarPublicMobileMenu({
               </li>
             ))}
           </ul>
+
+          {actions ? (
+            <div className="border-t border-border pt-4">{actions}</div>
+          ) : null}
         </nav>
       </div>
     </div>,

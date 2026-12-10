@@ -44,12 +44,14 @@ export function HomeProofView({
 
         <div className="mt-12" data-reveal="up">
           {/* The public profile's own grid and tiles: the same picture card, the
-              same corner badges and the same hover caption. */}
+              same corner badges and the same hover caption. The numbers stay
+              off: the wall shows the work, not its reach. */}
           <CreatorTileGrid isWide>
             {posts.map(({ brand, handle, post }) => (
               <CreatorWallTile
                 brand={brand}
                 handle={handle}
+                isMetricsHidden
                 key={post.id}
                 post={post}
               />

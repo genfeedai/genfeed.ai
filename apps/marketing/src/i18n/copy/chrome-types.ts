@@ -67,6 +67,8 @@ export interface TopbarCopy {
   nav: { blog: string; freeTools: string; pricing: string };
   openGenfeed: string;
   openMenu: string;
+  /** The link under each column of the phone menu to the group's full page. */
+  seeAll: string;
   startCreating: string;
 }
 

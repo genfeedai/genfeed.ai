@@ -321,11 +321,9 @@ export default function TopbarPublic({
             </nav>
           </div>
 
-          {/* Right: CTA + Hamburger */}
-          <div className="flex items-center gap-4">
-            {rightContent}
-
-            {/* Hamburger until the full nav fits beside the actions (xl). */}
+          {/* Right: the menu button, then the CTA. */}
+          <div className="flex items-center gap-2 sm:gap-4">
+            {/* Menu button until the full nav fits beside the actions (xl). */}
             <div className="xl:hidden">
               <Button
                 ref={menuButtonRef}
@@ -344,6 +342,7 @@ export default function TopbarPublic({
                 )}
               </Button>
             </div>
+            {rightContent}
           </div>
         </div>
 

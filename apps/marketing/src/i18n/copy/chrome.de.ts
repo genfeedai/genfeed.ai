@@ -239,6 +239,7 @@ export const CHROME_COPY_DE: ChromeCopy = {
     nav: { blog: 'Blog', freeTools: 'Gratis-Tools', pricing: 'Preise' },
     openGenfeed: 'Genfeed öffnen',
     openMenu: 'Menü öffnen',
+    seeAll: 'Alle ansehen',
     startCreating: 'Starten',
   },
 };

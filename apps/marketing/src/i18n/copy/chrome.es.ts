@@ -240,6 +240,7 @@ export const CHROME_COPY_ES: ChromeCopy = {
     },
     openGenfeed: 'Abrir Genfeed',
     openMenu: 'Abrir el menú',
+    seeAll: 'Ver todo',
     startCreating: 'Empezar',
   },
 };

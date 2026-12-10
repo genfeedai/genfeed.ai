@@ -56,6 +56,7 @@ describe('HomeProofView', () => {
       <CreatorWallTile
         brand={BRAND}
         handle="koropompom"
+        isMetricsHidden
         post={post('post-one')}
       />,
     );
@@ -64,6 +65,25 @@ describe('HomeProofView', () => {
     expect(homepage.innerHTML).toContain(
       profile.firstElementChild?.outerHTML ?? 'missing',
     );
+  });
+
+  it('leaves the likes, replies and reposts off the homepage wall', () => {
+    render(
+      <HomeProofView
+        {...data({
+          brands: [
+            {
+              brand: BRAND,
+              handle: 'koropompom',
+              posts: [post('post-one', { totalComments: 1, totalLikes: 4 })],
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(screen.queryByText(/like/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/comment/)).not.toBeInTheDocument();
   });
 
   it('draws an article with the profile article tile', () => {

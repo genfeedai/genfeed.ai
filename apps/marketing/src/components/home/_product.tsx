@@ -55,20 +55,21 @@ const WAVEFORM_MID = WAVEFORM_HEIGHT / 2;
  */
 const TILE_REVEAL_CLASS = [
   '[&>li>*]:transition-opacity [&>li>*]:duration-500',
-  'group-data-[phase=blank]/brief:[&>li>*]:opacity-0 group-data-[phase=blank]/brief:[&>li>*]:duration-0',
+  'group-data-[phase=out]/brief:[&>li>*]:opacity-0 group-data-[phase=out]/brief:[&>li>*]:duration-300',
+  'group-data-[phase=blank]/brief:[&>li>*]:opacity-0',
   'group-data-[phase=ask]/brief:[&>li>*]:opacity-0',
-  'group-data-[phase=make]/brief:[&>li:nth-child(2)>*]:delay-[350ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(3)>*]:delay-[700ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(4)>*]:delay-[1050ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(5)>*]:delay-[1400ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(6)>*]:delay-[1750ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(7)>*]:delay-[2100ms]',
-  'group-data-[phase=make]/brief:[&>li:nth-child(8)>*]:delay-[2450ms]',
+  'group-data-[phase=make]/brief:[&>li:nth-child(2)>*]:delay-150',
+  'group-data-[phase=make]/brief:[&>li:nth-child(3)>*]:delay-300',
+  'group-data-[phase=make]/brief:[&>li:nth-child(4)>*]:delay-[450ms]',
+  'group-data-[phase=make]/brief:[&>li:nth-child(5)>*]:delay-[600ms]',
+  'group-data-[phase=make]/brief:[&>li:nth-child(6)>*]:delay-[750ms]',
+  'group-data-[phase=make]/brief:[&>li:nth-child(7)>*]:delay-[900ms]',
+  'group-data-[phase=make]/brief:[&>li:nth-child(8)>*]:delay-[1050ms]',
 ].join(' ');
 
 /** "Ready for review" shows once every draft is back. */
 const BADGE_REVEAL_CLASS =
-  'transition-opacity duration-500 group-data-[phase=ask]/brief:opacity-0 group-data-[phase=blank]/brief:opacity-0 group-data-[phase=make]/brief:opacity-0';
+  'transition-opacity duration-300 group-data-[phase=out]/brief:opacity-0 group-data-[phase=blank]/brief:opacity-0 group-data-[phase=ask]/brief:opacity-0 group-data-[phase=make]/brief:opacity-0';
 
 /** One bento tile: a flat cell of the frame, never a card inside a card. */
 const TILE = 'relative overflow-hidden';
@@ -426,7 +427,7 @@ export default function HomeProduct({
                   {/* Typed in while the brief plays. */}
                   <Text
                     as="p"
-                    className="max-w-[48ch] overflow-hidden whitespace-nowrap transition-[max-width] duration-1000 ease-linear group-data-[phase=blank]/brief:max-w-0 group-data-[phase=blank]/brief:duration-0"
+                    className="max-w-[48ch] overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-[600ms] ease-linear group-data-[phase=out]/brief:opacity-0 group-data-[phase=out]/brief:duration-300 group-data-[phase=blank]/brief:max-w-0 group-data-[phase=blank]/brief:opacity-0 group-data-[phase=blank]/brief:duration-0"
                     size="sm"
                   >
                     &ldquo;{product.request}&rdquo;
