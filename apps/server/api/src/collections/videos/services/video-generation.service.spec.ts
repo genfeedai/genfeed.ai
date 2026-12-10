@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
+import { BeatApiVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/beatapi-video-generation-provider.adapter';
 import { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { FliqVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fliq-video-generation-provider.adapter';
 import { HeyGenVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/heygen-video-generation-provider.adapter';
@@ -24,6 +25,7 @@ import {
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
+  MetadataExtension,
   ModelProvider,
 } from '@genfeedai/contracts';
 import {
@@ -181,12 +183,12 @@ describe('VideoGenerationService', () => {
     const providerDispatchService = new VideoGenerationProviderDispatchService(
       new KlingAiVideoGenerationProviderAdapter(klingAIService as never),
       new FalVideoGenerationProviderAdapter(falService as never),
-      new ReplicateVideoGenerationProviderAdapter(
-        replicateService as never,
-        { poll: vi.fn() } as never,
-      ),
+      new ReplicateVideoGenerationProviderAdapter(replicateService as never),
       new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
       new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
+      new BeatApiVideoGenerationProviderAdapter({
+        generateVideo: vi.fn(),
+      } as never),
       new FliqVideoGenerationProviderAdapter({
         generateVideo: vi.fn(),
       } as never),
@@ -253,6 +255,7 @@ describe('VideoGenerationService', () => {
       ingredientsEndpoint: REFERENCE_INGREDIENTS_ENDPOINT,
     };
     const filesClientService = {
+      copyInS3: vi.fn().mockResolvedValue(undefined),
       getPresignedDownloadUrlForObjectKey: vi
         .fn()
         .mockResolvedValue('https://media.example/synthetic-voice.mp3'),
@@ -515,6 +518,79 @@ describe('VideoGenerationService', () => {
     );
   });
 
+  describe('source-video edit', () => {
+    const KLING_FLASH = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+    const sourceRow = {
+      brandId: RESOLVED_BRAND,
+      category: IngredientCategory.VIDEO,
+      id: 'source',
+      isDeleted: false,
+      metadata: {
+        duration: 5,
+        extension: MetadataExtension.MP4,
+        height: 1280,
+        size: 1_000_000,
+        width: 720,
+      },
+      organizationId: ORG,
+      s3Key: 'video/source',
+      status: IngredientStatus.GENERATED,
+    };
+
+    it('refuses an edit on a model without the Kling edit contract before any output exists', async () => {
+      const { service, replicateService, sharedService } = createService();
+      await expect(
+        service.generateVideo(
+          buildUser(),
+          baseDto({ model: COMPILED_MODEL_MINIMAX, sourceVideoId: 'source' }),
+          buildRequest(),
+        ),
+      ).rejects.toThrow('Source-video editing requires Kling 4.0 or Flash');
+      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+    });
+
+    it('takes length and size from the owned clip and bills its seconds next to the output', async () => {
+      const {
+        creditsService,
+        ingredientsService,
+        modelRegistrationService,
+        replicateService,
+        service,
+      } = createService();
+      modelRegistrationService.validateModelForOrg.mockResolvedValue({
+        endpoint: KLING_FLASH,
+        provider: ModelProvider.REPLICATE,
+      });
+      ingredientsService.findOne.mockResolvedValue(sourceRow);
+      const ensureDeferredCredits = vi.spyOn(
+        creditsService,
+        'ensureDeferredCredits',
+      );
+
+      await service.generateVideo(
+        buildUser(),
+        baseDto({
+          duration: 12,
+          model: KLING_FLASH,
+          sourceVideoId: 'source',
+        }),
+        buildRequest(),
+      );
+
+      expect(ensureDeferredCredits.mock.calls[0]?.[0]).toMatchObject({
+        duration: 5,
+        height: 1280,
+        referenceUse: 'identity',
+        width: 720,
+      });
+      expect(ensureDeferredCredits.mock.calls[0]?.[5]).toEqual({
+        inputDuration: 5,
+      });
+      expect(replicateService.generateTextToVideo).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('blocks invalid ad dialogue before output creation or provider submission', async () => {
     const { service, ingredientsService, replicateService, sharedService } =
       createService();
@@ -670,13 +746,14 @@ describe('VideoGenerationService', () => {
     );
 
     expect(videosService.patch).toHaveBeenCalledWith('video-orphaned', {
+      generationError: 'Generation failed before provider submission',
       status: IngredientStatus.FAILED,
     });
     expect(sharedService.createMediaDocuments).toHaveBeenCalled();
     expect(klingAIService.queueGenerateTextToVideo).toHaveBeenCalled();
   });
 
-  it('reuses a fresh source-action placeholder while provider dispatch may still be in flight', async () => {
+  it('reuses a fresh source-action placeholder while provider dispatch may still be in flight without closing its credit hold', async () => {
     const { klingAIService, service, sharedService, videosService } =
       createService();
     videosService.findOne.mockResolvedValue({
@@ -685,6 +762,13 @@ describe('VideoGenerationService', () => {
       metadata: { externalId: null },
       status: IngredientStatus.PROCESSING,
     });
+    const request = buildRequest({
+      creditsConfig: {
+        deferred: true,
+        reservationId: 'hold-in-flight',
+        settlement: 'completion',
+      },
+    });
 
     const response = await service.generateVideo(
       buildUser(),
@@ -692,10 +776,17 @@ describe('VideoGenerationService', () => {
         sourceActionId: 'generation-card-in-flight',
         waitForCompletion: false,
       }),
-      buildRequest(),
+      request,
     );
 
     expect(response).toMatchObject({ data: { id: 'video-in-flight' } });
+    expect(
+      (
+        request as unknown as {
+          creditsConfig?: { isPoolReleaseDeferred?: boolean };
+        }
+      ).creditsConfig?.isPoolReleaseDeferred,
+    ).toBe(true);
     expect(videosService.patch).not.toHaveBeenCalled();
     expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
@@ -1824,9 +1915,11 @@ describe('native reference proof at the manual dispatch boundary', () => {
       };
       const failure = new Error('Native reference validation failed');
       const preparation = {
-        resolve: vi
-          .fn()
-          .mockResolvedValue({ model: `fal/${endpoint}`, user: context.user }),
+        resolve: vi.fn().mockResolvedValue({
+          createVideoDto: {},
+          model: `fal/${endpoint}`,
+          user: context.user,
+        }),
         prepare: vi.fn().mockResolvedValue(context),
         assertFreshNativeVideoReferences:
           change === 'stale-bytes'

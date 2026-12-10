@@ -51,6 +51,7 @@ export interface CompiledDispatchReferenceDeps {
 }
 
 function compileVideoGenerationBrief(params: {
+  sourceVideo?: VideoGenerationBrief['sourceVideo'];
   createVideoDto: CreateVideoDto;
   height: number;
   model: string;
@@ -88,6 +89,7 @@ function compileVideoGenerationBrief(params: {
 
   try {
     const compiled = runVideoGenerationBrief({
+      sourceVideo: params.sourceVideo,
       audioDirection: params.createVideoDto.speech,
       audioReferenceIds: params.createVideoDto.audioReferences,
       avoid,
@@ -193,7 +195,7 @@ async function resolveCompiledDispatchReferenceUrls(
     'end_image',
     'last_image',
   ] as const;
-  const videoStringFields = ['reference_video'] as const;
+  const videoStringFields = ['base_video', 'reference_video'] as const;
   const arrayFields = [
     'image_urls',
     'reference_image_urls',
@@ -284,7 +286,10 @@ async function resolveCompiledDispatchReferenceUrls(
         (total, reference) => total + reference.duration,
         0,
       );
-      if (totalSecondsLimit !== undefined && totalSeconds > totalSecondsLimit) {
+      if (
+        totalSecondsLimit !== undefined &&
+        totalSeconds + referenceVideoSeconds > totalSecondsLimit
+      ) {
         throw new HttpException(
           {
             detail: `Reference videos may add up to ${totalSecondsLimit} seconds; these add up to ${totalSeconds.toFixed(1)} s. Drop a clip or trim them.`,
@@ -348,6 +353,7 @@ export async function prepareGenerationBrief(
     generationSource,
   } = compileVideoGenerationBrief({
     createVideoDto,
+    sourceVideo: params.resolved.sourceVideo,
     generationHarness: params.generationHarness,
     height: params.height,
     model,
@@ -382,6 +388,7 @@ export function collectGenerationSourceIds(
   return [
     ...new Set([
       ...referenceIds,
+      ...(createVideoDto.sourceVideoId ? [createVideoDto.sourceVideoId] : []),
       ...(createVideoDto.endFrame ? [createVideoDto.endFrame] : []),
       ...(createVideoDto.videoReferences ?? []),
       ...(createVideoDto.audioReferences ?? []),

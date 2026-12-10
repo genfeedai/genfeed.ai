@@ -7,6 +7,121 @@ import type { ReviewedRateSheetEntry } from './reviewed-rate-sheet.types';
  * alerts when the provider's page stops matching it.
  */
 export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
+  // Seedance entries are full 8-second, 16:9 text-to-video quotes.
+  {
+    provider: 'beatapi',
+    endpoint: 'seedance-2',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.508965,
+        when: { resolution: '480p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 1.027311,
+        when: { resolution: '720p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 2.562695,
+        when: { resolution: '1080p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 5.225889,
+        when: { resolution: '4K' },
+      },
+    ],
+  },
+  {
+    provider: 'beatapi',
+    endpoint: 'seedance-2-fast',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.409385,
+        when: { resolution: '480p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.826316,
+        when: { resolution: '720p' },
+      },
+    ],
+  },
+  {
+    provider: 'beatapi',
+    endpoint: 'seedance-2-mini',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.135995,
+        when: { resolution: '480p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.28799,
+        when: { resolution: '720p' },
+      },
+    ],
+  },
+  {
+    provider: 'beatapi',
+    endpoint: 'seedance-2.5',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.774512,
+        when: { resolution: '480p' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 1.5633,
+        when: { resolution: '720p' },
+      },
+    ],
+  },
+  {
+    provider: 'beatapi',
+    endpoint: 'minimax-h3',
+    sourceUrl: 'https://beatapi.io/pricing',
+    verifiedAt: '2026-12-10',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.03,
+        when: { resolution: '768p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.05,
+        when: { resolution: '2K' },
+        isPerOutput: true,
+      },
+    ],
+  },
   {
     // fliq model page (read 2026-12-07), per second without video input, at
     // the pay-as-you-go list price (plans are 10% and 20% off). fliq says its
@@ -3300,12 +3415,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
   {
     endpoint: 'kwaivgi/kling-v4.0',
     provider: 'replicate',
-    // Replicate bills $0.157/s (720p) and $0.235/s (1080p) for text, keyframe or
-    // reference-image input. A reference video moves the request to a tier of
-    // $0.094/s (720p) and $0.141/s (1080p) per billed second, where billed
-    // seconds are 2x the output if the input is shorter than the output and
-    // input + output otherwise. Dispatch quotes the 2x case, which is exact
-    // unless the reference video is longer than the output.
+    // Verified 2026-12-10: output + max(total input video, output) seconds.
     rates: [
       {
         component: 'output',
@@ -3330,7 +3440,8 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.188,
+        unitPriceUsd: 0.094,
+        durationFormula: 'output-plus-max-input-output',
         when: {
           model_variant: 'video-input',
           resolution: '720p',
@@ -3340,7 +3451,8 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.282,
+        unitPriceUsd: 0.141,
+        durationFormula: 'output-plus-max-input-output',
         when: {
           model_variant: 'video-input',
           resolution: '1080p',
@@ -3388,17 +3500,12 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://replicate.com/kwaivgi/kling-v4.0',
-    verifiedAt: '2026-10-29T13:20:00.000Z',
+    verifiedAt: '2026-12-10T09:00:00.000Z',
   },
   {
     endpoint: 'kwaivgi/kling-v4-flash',
     provider: 'replicate',
-    // Replicate bills $0.094/s for text, first-frame or reference-image input,
-    // at 720p only (read 2026-12-06). A reference video moves the request to a
-    // $0.063 tier per billed second: 2x the output if the input is shorter
-    // than the output, input + output otherwise. Dispatch quotes the 2x case,
-    // $0.126 per output second, exact unless the reference video is longer
-    // than the output.
+    // Verified 2026-12-10: output + max(total input video, output) seconds.
     rates: [
       {
         component: 'output',
@@ -3412,7 +3519,8 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.126,
+        unitPriceUsd: 0.063,
+        durationFormula: 'output-plus-max-input-output',
         when: {
           model_variant: 'video-input',
         },
@@ -3459,7 +3567,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://replicate.com/kwaivgi/kling-v4-flash',
-    verifiedAt: '2026-12-06T22:30:00.000Z',
+    verifiedAt: '2026-12-10T09:00:00.000Z',
   },
   {
     endpoint: 'bytedance/video-upscaler',

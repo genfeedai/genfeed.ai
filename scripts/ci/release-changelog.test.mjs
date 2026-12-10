@@ -901,7 +901,7 @@ test('PR titles are checked without executing fork code and stay in sync with th
   );
   assert.match(
     prTitleJob,
-    /uses: amannn\/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50 # v6\.1\.1/,
+    /uses: amannn\/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6\.1\.4/,
   );
   assert.match(
     prTitleJob,

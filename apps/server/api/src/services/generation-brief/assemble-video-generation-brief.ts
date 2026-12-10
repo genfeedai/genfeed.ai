@@ -9,6 +9,7 @@ import {
 import { calculateAspectRatio } from '@genfeedai/helpers';
 
 export interface AssembleVideoGenerationBriefInput {
+  sourceVideo?: VideoGenerationBrief['sourceVideo'];
   audioDirection?: string;
   audioReferenceIds?: string[];
   avoid?: string[];
@@ -102,7 +103,10 @@ export function assembleVideoGenerationBrief(
     ? [...input.references]
     : referenceIds.map((assetId, index) => ({
         assetId,
-        role: index === 0 ? ('first_frame' as const) : ('subject' as const),
+        role:
+          index === 0 && !input.sourceVideo
+            ? ('first_frame' as const)
+            : ('subject' as const),
       }));
 
   const endFrameId = optionalText(input.endFrameId);
@@ -153,6 +157,7 @@ export function assembleVideoGenerationBrief(
       ...(visualDirection ? { visualDirection } : {}),
     },
     mediaKind: 'video',
+    ...(input.sourceVideo ? { sourceVideo: input.sourceVideo } : {}),
     output: {
       ...(aspectRatio ? { aspectRatio } : {}),
       ...(durationSeconds ? { durationSeconds } : {}),

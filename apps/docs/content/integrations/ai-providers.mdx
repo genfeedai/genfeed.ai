@@ -83,10 +83,12 @@ complete archive.
 ### Platform-only providers
 
 These providers run on the deployment's own key only. They have no BYOK identifier,
-and each model stays inactive until an operator activates it in admin.
+and each model stays inactive until an operator activates it in admin. BeatAPI is the exception: its hidden
+models are active, and an operator turns on its provider routing switch in admin to send traffic to it.
 
 | Provider | Used for                          | Environment variables                   |
 | -------- | --------------------------------- | --------------------------------------- |
+| BeatAPI | Seedance 2.0, Fast, Mini, 2.5 and MiniMax H3 video | `BEATAPI_API_KEY` |
 | Fliq     | Seedance 2.0 video models         | `FLIQ_API_KEY`                          |
 | Mureka   | Music generation (`mureka-9`)     | `MUREKA_API_KEY`, `MUREKA_API_BASE_URL` |
 

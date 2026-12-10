@@ -23,6 +23,7 @@ export interface RunVideoGenerationBriefInput {
     | 'reference_video'
     | 'extend'
     | 'upscale';
+  sourceVideo?: VideoGenerationBrief['sourceVideo'];
   audioDirection?: string;
   audioReferenceIds?: string[];
   avoid?: string[];
@@ -64,6 +65,7 @@ export interface RunVideoGenerationBriefResult {
 }
 
 function resolveVideoActionVerb(appliedFields: string[]) {
+  if (appliedFields.includes('sourceVideo')) return 'edit' as const;
   if (appliedFields.includes('references.reference_video')) {
     return 'reference_video' as const;
   }
@@ -84,6 +86,15 @@ function resolveVideoActionVerb(appliedFields: string[]) {
 export function runVideoGenerationBrief(
   input: RunVideoGenerationBriefInput,
 ): RunVideoGenerationBriefResult {
+  if (
+    input.sourceVideo &&
+    input.model !== MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4 &&
+    input.model !== MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH
+  ) {
+    throw new BusinessLogicException(
+      'Source-video editing requires Kling 4.0 or Kling 4.0 Flash on Replicate.',
+    );
+  }
   const hasAudio = input.audioReferenceIds?.length;
   if (hasAudio && !hasAudioReferences(input.model)) {
     throw new BusinessLogicException(
@@ -136,6 +147,7 @@ export function runVideoGenerationBrief(
     isBrandingEnabled: input.isBrandingEnabled,
   });
   const brief = assembleVideoGenerationBrief({
+    sourceVideo: input.sourceVideo,
     audioDirection: input.audioDirection,
     audioReferenceIds: input.audioReferenceIds,
     avoid: input.avoid,

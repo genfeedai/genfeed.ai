@@ -53,6 +53,7 @@ export interface DispatchVideoGenerationParams {
 }
 
 type VideoGenerationProvider =
+  | 'beatapi'
   | 'fliq'
   | 'fal'
   | 'heygen'
@@ -99,6 +100,7 @@ export type VideoGenerationSaveDocumentsResult = Awaited<
 >;
 
 export interface ResolvedVideoGenerationRequest {
+  sourceVideo?: import('@genfeedai/contracts/api-types/contracts/generation-brief.contract').SourceVideoEdit;
   audioReferenceUrls?: ReadonlyMap<string, string>;
   brand: VideoGenerationResolvedBrand;
   createVideoDto: CreateVideoDto;

@@ -17,6 +17,7 @@ import type {
 import {
   isKnownVideoDispatchFailure,
   toVideoDispatchException,
+  videoDispatchFailureReason,
 } from '@api/collections/videos/services/video-generation-dispatch-error.util';
 import { emptyStyleToNull } from '@api/collections/videos/services/video-generation-model.util';
 import {
@@ -33,6 +34,7 @@ import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-
 import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
+import { BeatApiSubmissionUncertainError } from '@api/services/integrations/beatapi/beatapi.service';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
 import { isCinemaStudioModel } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
 import {
@@ -562,14 +564,14 @@ export class VideoGenerationExecutionService {
                   ...quote.quantities,
                   providerInput: nativeInput,
                 },
-                { endpoint: target.endpoint },
+                { endpoint: target.endpoint, provider: target.provider },
               );
         if (!input)
           throw new HttpException(
             'Provider input is incompatible with this quote.',
             HttpStatus.CONFLICT,
           );
-        if (target.provider === 'higgsfield') {
+        if (target.provider === 'higgsfield' || target.provider === 'beatapi') {
           await this.metadataService.patch(
             metadataId,
             new MetadataEntity({ externalProvider: target.provider }),
@@ -609,6 +611,7 @@ export class VideoGenerationExecutionService {
         } catch (error: unknown) {
           attempt.error = error;
           if (
+            error instanceof BeatApiSubmissionUncertainError ||
             (target.provider === 'higgsfield' &&
               this.hasUncertainCinemaSubmission(
                 context,
@@ -817,9 +820,12 @@ export class VideoGenerationExecutionService {
             );
             return;
           }
+          const failureReason = videoDispatchFailureReason(
+            outputError ?? error,
+          );
           const claimed = await transitionIngredientStatus(this.videosService, {
             data: {
-              generationError: 'Generation failed before provider submission',
+              generationError: failureReason,
               isGenerationFailureConfirmed: true,
             },
             from: IngredientStatus.PROCESSING,
@@ -835,7 +841,7 @@ export class VideoGenerationExecutionService {
             userId: context.user.userId,
             websocketMethod: 'publishMediaFailed',
             websocketUrl: WebSocketPaths.video(pendingId),
-            websocketMessage: 'Generation failed before provider submission',
+            websocketMessage: failureReason,
           });
         }),
       );

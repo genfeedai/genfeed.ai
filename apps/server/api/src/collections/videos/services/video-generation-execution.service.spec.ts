@@ -1,6 +1,10 @@
 import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import {
+  BeatApiConfirmedFailureError,
+  BeatApiSubmissionUncertainError,
+} from '@api/services/integrations/beatapi/beatapi.service';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
 import {
@@ -1280,6 +1284,84 @@ describe('VideoGenerationExecutionService', () => {
       },
     );
 
+    it.each([
+      [
+        new BeatApiConfirmedFailureError('BeatAPI video generation failed'),
+        true,
+      ],
+      [new BeatApiSubmissionUncertainError(), false],
+    ] as const)(
+      'settles a started BeatAPI output according to its outcome (%s)',
+      async (error, confirmed) => {
+        const state = createHarness();
+        const target = {
+          offerId: 'beatapi-offer',
+          provider: 'beatapi',
+          executionModelKey: 'beatapi/seedance-2',
+          endpoint: 'seedance-2',
+          rateVersion: 'reviewed-v1',
+        };
+        state.metadataService.prisma.modelProviderOffer.findFirst.mockResolvedValue(
+          {
+            model: { pinnedProvider: null },
+            executionModel: {
+              provider: target.provider,
+              endpoint: target.endpoint,
+              reviewedProviderContractVersion: target.rateVersion,
+            },
+          },
+        );
+        const routedDispatch = {
+          ...target,
+          fallback: confirmed
+            ? undefined
+            : { ...target, offerId: 'fallback', provider: 'fal' },
+        };
+        state.providerDispatchService.dispatch.mockImplementation(
+          async (params) => {
+            params.onProviderSubmissionStarted();
+            throw error;
+          },
+        );
+        await expect(
+          state.service.execute(
+            buildContext({
+              model: target.executionModelKey,
+              pendingIngredientIds: ['ingredient-1'],
+              request: {
+                creditsConfig: { modelQuote: { routedDispatch } },
+              } as never,
+            }),
+          ),
+        ).rejects.toBe(error);
+        expect(state.providerDispatchService.dispatch).toHaveBeenCalledTimes(1);
+        if (confirmed) {
+          expect(state.videosService.patchAll).toHaveBeenCalledWith(
+            expect.objectContaining({
+              id: 'ingredient-1',
+              status: 'PROCESSING',
+            }),
+            expect.objectContaining({
+              status: 'FAILED',
+              isGenerationFailureConfirmed: true,
+            }),
+          );
+          expect(
+            state.generationBilling.releaseOutput,
+          ).toHaveBeenCalledExactlyOnceWith('ingredient-1', 'org-1');
+          expect(
+            state.failedGenerationService.notifyFailedGeneration,
+          ).toHaveBeenCalledOnce();
+        } else {
+          expect(state.videosService.patchAll).not.toHaveBeenCalled();
+          expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
+          expect(
+            state.failedGenerationService.notifyFailedGeneration,
+          ).not.toHaveBeenCalled();
+        }
+      },
+    );
+
     it('fails the output and releases its credits when Replicate reports the prediction failed', async () => {
       const state = createHarness();
       const quote = quoteModelBillablePricing(
@@ -1520,6 +1602,153 @@ describe('VideoGenerationExecutionService', () => {
       expect(state.providerDispatchService.dispatch).toHaveBeenCalledTimes(2);
       expect(state.videosService.patchAll).not.toHaveBeenCalled();
       expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
+    });
+
+    it('persists the Replicate prediction id and schedules polling immediately for a routed Replicate video offer', async () => {
+      const state = createHarness();
+      const priced = quoteModelBillablePricing(
+        billableProfile({ key: 'alibaba/happywan' }),
+        {
+          modelKey: 'alibaba/happywan',
+          provider: 'replicate',
+          outputs: 1,
+          requests: 1,
+        },
+        1,
+        '2026-12-10T00:00:00.000Z',
+      );
+      if (priced.status !== 'priced') throw new Error(priced.reason);
+      const modelQuote = {
+        ...priced.snapshot,
+        routedDispatch: {
+          offerId: 'happywan-replicate',
+          executionModelKey: 'alibaba/happywan',
+          provider: 'replicate',
+          endpoint: 'alibaba/happywan',
+          schemaFamily: null,
+          fallback: {
+            offerId: 'happywan-fal',
+            executionModelKey: 'fal/alibaba/happy-wan/image-to-video',
+            provider: 'fal',
+            endpoint: 'alibaba/happy-wan/image-to-video',
+            schemaFamily: null,
+            rateVersion: 'fal-v1',
+            providerCostUsd: 0.4,
+          },
+        },
+      };
+      state.metadataService.prisma.modelProviderOffer.findFirst.mockResolvedValue(
+        {
+          model: { pinnedProvider: null },
+          executionModel: {
+            provider: 'replicate',
+            reviewedProviderContractVersion: null,
+            endpoint: 'alibaba/happywan',
+            providerInputSchema: {
+              type: 'object',
+              properties: { prompt: { type: 'string' } },
+              required: ['prompt'],
+            },
+          },
+        },
+      );
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          params.onProviderSubmissionStarted();
+          return {
+            completion: 'polling',
+            externalId: 'pred-happywan-async-1',
+            provider: 'replicate',
+          };
+        },
+      );
+      const context = buildContext({
+        model: 'alibaba/happywan',
+        pendingIngredientIds: ['ingredient-1'],
+        request: {
+          creditsConfig: {
+            modelQuote,
+            amount: modelQuote.credits,
+            settlement: 'completion',
+            reservationId: 'hold-1',
+          },
+        } as never,
+      });
+
+      await state.service.execute(context);
+
+      expect(state.metadataService.patch).toHaveBeenCalledWith(
+        'metadata-1',
+        expect.objectContaining({
+          externalId: 'pred-happywan-async-1',
+          externalProvider: 'replicate',
+        }),
+      );
+      expect(state.replicatePollQueueService.schedule).toHaveBeenCalledWith({
+        category: IngredientCategory.VIDEO,
+        externalId: 'pred-happywan-async-1',
+        ingredientId: 'ingredient-1',
+        organizationId: 'org-1',
+      });
+      expect(
+        state.webhooksService.processMediaForIngredient,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('records the provider-facing failure reason when a quoted video fails at submit', async () => {
+      const state = createHarness();
+      const quote = quoteModelBillablePricing(
+        billableProfile({ key: 'alibaba/happywan' }),
+        {
+          modelKey: 'alibaba/happywan',
+          provider: 'replicate',
+          outputs: 1,
+          requests: 1,
+        },
+        1,
+        '2026-12-10T00:00:00.000Z',
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          params.onProviderSubmissionStarted();
+          throw new ReplicateProviderError(
+            AgentFailureReason.RATE_LIMITED,
+            'Replicate throttled the request',
+            { isRetryable: true, statusCode: 429 },
+          );
+        },
+      );
+
+      await expect(
+        state.service.execute(
+          buildContext({
+            model: 'alibaba/happywan',
+            pendingIngredientIds: ['ingredient-1'],
+            request: {
+              creditsConfig: {
+                modelQuote: quote.snapshot,
+                amount: quote.snapshot.credits,
+                settlement: 'completion',
+                reservationId: 'hold-1',
+              },
+            } as never,
+          }),
+        ),
+      ).rejects.toBeInstanceOf(HttpException);
+
+      expect(state.videosService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'ingredient-1', status: 'PROCESSING' }),
+        expect.objectContaining({
+          generationError:
+            'Provider throttled: Replicate is throttling this account, usually because its credit balance is low. No credits were charged. Try again shortly.',
+          isGenerationFailureConfirmed: true,
+          status: 'FAILED',
+        }),
+      );
+      expect(
+        state.generationBilling.releaseOutput,
+      ).toHaveBeenCalledExactlyOnceWith('ingredient-1', 'org-1');
     });
   });
 });

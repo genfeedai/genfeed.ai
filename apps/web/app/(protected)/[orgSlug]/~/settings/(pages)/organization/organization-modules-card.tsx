@@ -39,6 +39,9 @@ import {
   APP_CATALOG_CATEGORY_IDS,
 } from '@/components/app-catalog/app-catalog';
 import { APP_RAIL_REGISTRY } from '@/components/shell/app-rail/app-rail.registry';
+import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import MixedBadge from '@/features/settings/modal/MixedBadge';
+import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type { OrganizationModuleTileProps } from '@/features/settings/props/organization-modules-card.props';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -54,7 +57,13 @@ export default function OrganizationModulesCard() {
   const translate = useTranslations('common.settings.organizationModules');
   const translateApps = useTranslations('common.apps');
   const { organizationId } = useBrand();
-  const { isLoading, refresh, settings } = useOrganization();
+  const { isLoading: isSingleLoading, refresh, settings } = useOrganization();
+  const modalScope = useOptionalModalOrganizationScope();
+  const isAllOrganizations = Boolean(modalScope?.isAllOrganizations);
+  const allSettings = modalScope?.fulfilledSettings ?? [];
+  const isLoading = isAllOrganizations
+    ? Boolean(modalScope?.isLoadingAllSettings)
+    : isSingleLoading;
   const { flags } = useFeatureFlagContext();
   const role = useUserRole();
   const { orgHref } = useOrgUrl();
@@ -62,15 +71,20 @@ export default function OrganizationModulesCard() {
     useCallback((token: string) => OrganizationsService.getInstance(token), []),
   );
   const isBillingEnabled = settings?.hasOrganizationBilling;
-  const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
+  const canManage =
+    isAllOrganizations ||
+    role === MemberRole.OWNER ||
+    role === MemberRole.ADMIN;
   const overrides = parseOrganizationModuleOverrides(settings?.moduleOverrides);
-  const isAvailable = Boolean(
-    organizationId &&
-      settings &&
-      overrides &&
-      typeof isBillingEnabled === 'boolean' &&
-      !isLoading,
-  );
+  const isAvailable = isAllOrganizations
+    ? !isLoading && allSettings.length > 0
+    : Boolean(
+        organizationId &&
+          settings &&
+          overrides &&
+          typeof isBillingEnabled === 'boolean' &&
+          !isLoading,
+      );
   const [pending, setPending] = useState<OrganizationModuleId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const scope = useRef(organizationId);
@@ -87,15 +101,48 @@ export default function OrganizationModulesCard() {
   const offeredModuleIds = useMemo(
     () =>
       ORGANIZATION_MODULE_IDS.filter((moduleId) =>
-        isOrganizationModuleOffered(moduleId, settings, flags),
+        isAllOrganizations
+          ? allSettings.some((entry) =>
+              isOrganizationModuleOffered(moduleId, entry, flags),
+            )
+          : isOrganizationModuleOffered(moduleId, settings, flags),
       ),
-    [flags, settings],
+    [allSettings, flags, isAllOrganizations, settings],
   );
 
   async function changeModule(
     moduleId: OrganizationModuleId,
     isShown: boolean,
   ) {
+    if (isAllOrganizations && modalScope) {
+      if (!canManage || !isAvailable || operation.current) return;
+      const current = Symbol(moduleId);
+      operation.current = current;
+      setPending(moduleId);
+      setError(null);
+      try {
+        await modalScope.confirmMultiOrgWrite({
+          execute: async (organization) => {
+            const service = await getService();
+            const existing = modalScope.getSettingsForOrganization(
+              organization.id,
+            );
+            const currentOverrides =
+              parseOrganizationModuleOverrides(existing?.moduleOverrides) ?? {};
+            return service.patchSettings(organization.id, {
+              moduleOverrides: { ...currentOverrides, [moduleId]: isShown },
+            });
+          },
+        });
+      } finally {
+        if (mounted.current && operation.current === current) {
+          operation.current = null;
+          setPending(null);
+        }
+      }
+      return;
+    }
+
     if (
       !canManage ||
       !overrides ||
@@ -149,11 +196,39 @@ export default function OrganizationModulesCard() {
     }
   }
 
-  function isModuleShown(moduleId: OrganizationModuleId): boolean {
-    if (!overrides || typeof isBillingEnabled !== 'boolean') return false;
+  function isModuleShownFor(
+    moduleId: OrganizationModuleId,
+    entry: typeof settings,
+  ): boolean {
+    const entryOverrides = parseOrganizationModuleOverrides(
+      entry?.moduleOverrides,
+    );
+    const entryBilling = entry?.hasOrganizationBilling;
+    if (!entryOverrides || typeof entryBilling !== 'boolean') return false;
     return (
-      overrides[moduleId] ??
-      (!isBillingEnabled || ORGANIZATION_MODULES[moduleId].isDefaultEnabled)
+      entryOverrides[moduleId] ??
+      (!entryBilling || ORGANIZATION_MODULES[moduleId].isDefaultEnabled)
+    );
+  }
+
+  function isModuleShown(moduleId: OrganizationModuleId): boolean {
+    if (isAllOrganizations) {
+      const state = resolveMultiOrgField(allSettings, (entry) =>
+        isModuleShownFor(moduleId, entry),
+      );
+      return state.kind === 'uniform' ? state.value : false;
+    }
+    return isModuleShownFor(moduleId, settings);
+  }
+
+  function isModuleMixed(moduleId: OrganizationModuleId): boolean {
+    if (!isAllOrganizations) {
+      return false;
+    }
+    return (
+      resolveMultiOrgField(allSettings, (entry) =>
+        isModuleShownFor(moduleId, entry),
+      ).kind === 'mixed'
     );
   }
 
@@ -209,12 +284,14 @@ export default function OrganizationModulesCard() {
                       description={translate(`modules.${moduleId}.description`)}
                       icon={railApp.icon}
                       isDisabled={!canManage || Boolean(pending)}
+                      isMixed={isModuleMixed(moduleId)}
                       isPaid={
                         isBillingEnabled === true &&
                         ORGANIZATION_MODULES[moduleId].requiresSubscription
                       }
                       isShown={isModuleShown(moduleId)}
                       isSubscriptionRequired={
+                        !isAllOrganizations &&
                         isBillingEnabled === true &&
                         ORGANIZATION_MODULES[moduleId].requiresSubscription &&
                         settings?.hasPaidModuleSubscription === false
@@ -256,6 +333,7 @@ function OrganizationModuleTile({
   description,
   icon,
   isDisabled,
+  isMixed = false,
   isPaid,
   isShown,
   isSubscriptionRequired,
@@ -287,6 +365,9 @@ function OrganizationModuleTile({
             <h3 className="truncate text-sm font-semibold text-foreground">
               {label}
             </h3>
+            {isMixed ? (
+              <MixedBadge testId={`mixed-badge-module-${moduleId}`} />
+            ) : null}
             {isPaid ? (
               <Badge className="shrink-0">{translate('paidPlan')}</Badge>
             ) : null}

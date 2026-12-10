@@ -168,7 +168,7 @@ describe('ReplicatePollProcessor', () => {
     );
   });
 
-  it.each(['failed', 'canceled', 'cancelled'])(
+  it.each(['failed', 'canceled', 'cancelled', 'aborted'])(
     'settles a %s prediction with a warning that omits provider details',
     async (status) => {
       replicate.getPrediction.mockResolvedValue({

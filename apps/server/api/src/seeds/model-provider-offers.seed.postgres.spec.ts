@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { REVIEWED_RATE_SHEET_ENTRIES } from '@genfeedai/pricing';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import {
   seedProviderOfferAssociations,
   seedProviderOfferRegistrations,
 } from './model-provider-offers.seed';
+import { seedReviewedProviderRates } from './reviewed-provider-rates-seed';
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
@@ -88,9 +90,9 @@ describe.skipIf(!connectionString)(
         state: await seedanceRegistration(db),
       }));
 
-      // One provider switch, four Fliq models and seven fal models.
+      // Two switches, five BeatAPI models, four Fliq models and seven fal models.
       expect(result).toEqual({
-        first: 12,
+        first: 18,
         second: 0,
         state: [
           { isActive: false },
@@ -101,6 +103,42 @@ describe.skipIf(!connectionString)(
             provider: 'fliq',
           },
         ],
+      });
+    });
+
+    it('promotes all five BeatAPI contracts on a fresh database with the provider switched off', async () => {
+      await inRolledBackDatabase(async (db, seed) => {
+        await seedProviderOfferRegistrations(seed);
+        const rates = REVIEWED_RATE_SHEET_ENTRIES.filter(
+          (entry) => entry.provider === 'beatapi',
+        );
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(5);
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(0);
+        expect(
+          await db.providerRoutingSetting.findUnique({
+            where: { provider: 'beatapi' },
+          }),
+        ).toMatchObject({ isActive: false });
+        const contracts = await db.modelProviderContract.findMany({
+          where: { provider: 'beatapi' },
+        });
+        expect(contracts).toHaveLength(5);
+        for (const contract of contracts)
+          expect(contract).toMatchObject({
+            reviewStatus: 'approved',
+            mappingStatus: 'supported',
+            outputSchema: { required: ['data'] },
+          });
+        await db.providerRoutingSetting.update({
+          where: { provider: 'beatapi' },
+          data: { isActive: true },
+        });
+        await seedProviderOfferRegistrations(seed);
+        expect(
+          await db.providerRoutingSetting.findUnique({
+            where: { provider: 'beatapi' },
+          }),
+        ).toMatchObject({ isActive: true });
       });
     });
 
@@ -127,10 +165,10 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The other three Fliq models and seven fal models are new; the
+      // The BeatAPI switch and models, three Fliq models and seven fal models are new; the
       // operator's Fliq switch and Seedance 2.0 model state survive.
       expect(result).toEqual({
-        written: 10,
+        written: 16,
         state: [
           { isActive: true },
           {

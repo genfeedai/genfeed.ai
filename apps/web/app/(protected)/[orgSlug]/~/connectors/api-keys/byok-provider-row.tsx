@@ -15,6 +15,7 @@ import { Ellipsis } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type {
   ByokProviderKeyFormProps,
   ByokProviderRowProps,
@@ -96,6 +97,7 @@ function ProviderLogo({
  */
 export default function ByokProviderRow({
   canAddKey,
+  isMixed = false,
   isRemoving,
   onAddKey,
   onRemoveKey,
@@ -110,7 +112,7 @@ export default function ByokProviderRow({
       data-testid={`provider-${providerStatus.provider}`}
       density="compact"
       description={
-        isConnected && providerStatus.maskedKey ? (
+        isConnected && !isMixed && providerStatus.maskedKey ? (
           <code className="font-mono text-xs">{providerStatus.maskedKey}</code>
         ) : undefined
       }
@@ -124,7 +126,12 @@ export default function ByokProviderRow({
       title={providerStatus.label}
       trailing={
         <div className="flex items-center gap-2">
-          {isConnected && organization ? (
+          {isMixed ? (
+            <MixedBadge
+              testId={`mixed-badge-provider-${providerStatus.provider}`}
+            />
+          ) : null}
+          {isConnected && !isMixed && organization ? (
             <SimpleTooltip label={organization.label}>
               <span data-testid="provider-key-organization">
                 <BrandAvatar

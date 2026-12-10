@@ -74,7 +74,12 @@ export default function SwitcherDropdown({
     .filter((item) =>
       item.label.toLowerCase().includes(searchTerm.toLowerCase()),
     )
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => {
+      if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+        return a.isPinned ? -1 : 1;
+      }
+      return a.label.localeCompare(b.label);
+    });
 
   const activeItemId =
     filteredItems.find((item) => item.isActive)?.id ??
@@ -278,18 +283,27 @@ function SwitcherItem({
             : 'cursor-pointer font-normal text-foreground/60 data-[selected=true]:text-foreground/80 group-hover:text-foreground',
         )}
       >
-        {/* Avatar */}
-        <BrandAvatar
-          alt={item.label}
-          name={item.label}
-          onLoadingStatusChange={(status) => {
-            if (status === 'error') {
-              onImageError?.();
-            }
-          }}
-          size="xs"
-          src={item.imageUrl}
-        />
+        {/* Avatar or icon */}
+        {item.icon ? (
+          <span
+            aria-hidden
+            className="flex size-5 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground"
+          >
+            <item.icon className="size-3.5" />
+          </span>
+        ) : (
+          <BrandAvatar
+            alt={item.label}
+            name={item.label}
+            onLoadingStatusChange={(status) => {
+              if (status === 'error') {
+                onImageError?.();
+              }
+            }}
+            size="xs"
+            src={item.imageUrl}
+          />
+        )}
 
         <span className="flex-1 truncate text-left">{item.label}</span>
 

@@ -1563,6 +1563,24 @@
       "title": "Language",
       "label": "Default language",
       "placeholder": "Select a language"
+    },
+    "multiOrg": {
+      "allOrganizationsLabel": "All organizations ({count})",
+      "appliedAll": "Applied to {count} organizations",
+      "appliedPartial": "Applied to {succeeded} of {total} organizations",
+      "applying": "Applying…",
+      "cancel": "Cancel",
+      "confirmAction": "Apply to {count} organizations",
+      "confirmDescription": "This change will be applied to the following organizations:",
+      "confirmTitle": "Apply to {count} organizations",
+      "dismissFailures": "Dismiss",
+      "editAll": "Edit all organizations",
+      "failedAll": "Could not apply to {count} organizations",
+      "failureReportTitle": "Failed for {count, plural, one {# organization} other {# organizations}}",
+      "loadFailureSummary": "Could not load settings for {count, plural, one {# organization} other {# organizations}}: {names}",
+      "mixed": "Mixed",
+      "requestFailed": "Request failed",
+      "scopeSummary": "Editing settings across {count} organizations. Fields with different values are marked Mixed."
     }
   },
   "workspaceOverlay": {

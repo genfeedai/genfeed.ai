@@ -9,6 +9,8 @@ export interface OrganizationModuleTileProps {
   label: string;
   /** Whether the module's app is shown to the organization's members. */
   isShown: boolean;
+  /** True when "All organizations" scope sees differing visibility across orgs. */
+  isMixed?: boolean;
   isDisabled: boolean;
   /**
    * Cloud only: a paid module on an organization without a paid plan. The

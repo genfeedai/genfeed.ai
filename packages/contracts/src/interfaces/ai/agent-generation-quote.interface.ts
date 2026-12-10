@@ -33,6 +33,11 @@ export interface AgentGenerationQuoteRequest {
 /** Server-side quote input: the request plus the authenticated organization. */
 export interface AgentGenerationQuoteInput extends AgentGenerationQuoteRequest {
   organizationId: string;
+  /** Authorized compiled edit input, supplied only by server-side consent preparation. */
+  preparedVideo?: {
+    providerInput: Record<string, unknown>;
+    inputDuration: number;
+  };
   /**
    * Pixel size a server-side caller will execute with (e.g. batch idea
    * generation at 1080×1920). Quotes exactly that instead of the Agent

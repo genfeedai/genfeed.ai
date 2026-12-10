@@ -2,10 +2,13 @@ import { buildCardView, withCardResult } from '@mcp/ui/card-data';
 import { describe, expect, it } from 'vitest';
 
 describe('cards for settings, plans and receipts', () => {
-  it('groups the callable models by type with the estimate and balance', () => {
+  it('shows a compact read-only summary instead of noninteractive model chips', () => {
     expect(
       buildCardView('get_generation_options', {
-        cost: { balance: 1200, estimate: { credits: 24, status: 'estimated' } },
+        cost: {
+          balance: 1200,
+          estimate: { credits: 24, modelKey: 'veo-3', status: 'estimated' },
+        },
         models: [
           { key: 'flux-2-pro', label: 'FLUX.2 Pro', type: 'image' },
           { key: 'seedream-4', label: 'Seedream 4', type: 'image' },
@@ -22,24 +25,72 @@ describe('cards for settings, plans and receipts', () => {
       cards: [
         {
           facts: [
+            { label: 'Model', value: 'Veo 3' },
             { label: 'Prompt enhancement', status: 'active', value: 'On' },
-            { label: 'Set by', value: 'Organization' },
-            {
-              items: [{ label: 'FLUX.2 Pro' }, { label: 'Seedream 4' }],
-              label: 'Image models',
-              value: 'FLUX.2 Pro, Seedream 4',
-            },
-            { items: [{ label: 'Veo 3' }], label: 'Video models' },
           ],
           metrics: [
             { isPrimary: true, label: 'Estimated credits', value: '24' },
             { label: 'Credit balance', value: '1,200' },
           ],
-          title: 'Generation options',
+          description:
+            'Read-only summary. Ask your assistant to change the generation settings.',
+          title: 'Generation summary',
         },
       ],
       layout: 'cards',
     });
+  });
+
+  it('summarizes the quoted request without choosing a model from the catalog', () => {
+    const result = withCardResult(
+      'get_generation_options',
+      {
+        content: [],
+        structuredContent: {
+          data: {
+            cost: {
+              balance: 200,
+              estimate: { credits: 15, status: 'estimated' },
+            },
+            models: [
+              { key: 'video-model', label: 'Video model', type: 'video' },
+            ],
+          },
+        },
+      },
+      [],
+      {
+        type: 'video',
+        modelKey: 'video-model',
+        duration: 8,
+        aspectRatio: '9:16',
+      },
+    );
+    expect(result).toMatchObject({
+      structuredContent: {
+        genfeedCards: {
+          cards: [
+            {
+              facts: [
+                { label: 'Model', value: 'Video model' },
+                { label: 'Format', value: 'Video' },
+                { label: 'Length', value: '8s' },
+                { label: 'Aspect ratio', value: '9:16' },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const unselected = buildCardView('get_generation_options', {
+      models: [{ key: 'one', label: 'Only available model', type: 'image' }],
+    })?.cards[0];
+    expect(unselected?.facts).toContainEqual({
+      label: 'Model',
+      value: 'Not selected',
+    });
+    expect(unselected?.facts?.some((fact) => fact.items?.length)).toBe(false);
+    expect(unselected?.actions).toBeUndefined();
   });
 
   it('says why an estimate is unavailable', () => {
@@ -57,11 +108,13 @@ describe('cards for settings, plans and receipts', () => {
         settings: { isEnabled: false, source: 'default' },
       })?.cards[0],
     ).toMatchObject({
-      description: 'outputs must be a whole number from 1 to 8.',
+      description: expect.stringContaining(
+        'outputs must be a whole number from 1 to 8.',
+      ),
       facts: [
+        { label: 'Model', value: 'Not selected' },
         { label: 'Estimate', status: 'needs_attention', value: 'Unavailable' },
         { label: 'Prompt enhancement', status: 'planned', value: 'Off' },
-        { label: 'Set by', value: 'Default' },
       ],
       metrics: [{ label: 'Credit balance', value: '40' }],
     });

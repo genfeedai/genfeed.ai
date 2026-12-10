@@ -41,7 +41,13 @@ export const KLING_V4_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoGe
         klingV4Profile(
           'kling-v4-capability',
           MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
-          ['start_image', 'end_image', 'reference_images', 'reference_videos'],
+          [
+            'start_image',
+            'end_image',
+            'reference_images',
+            'reference_videos',
+            'base_video',
+          ],
         ),
       ],
       spec: {
@@ -62,7 +68,7 @@ export const KLING_V4_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoGe
         klingV4Profile(
           'kling-v4-flash-capability',
           MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
-          ['start_image', 'reference_images', 'reference_videos'],
+          ['start_image', 'reference_images', 'reference_videos', 'base_video'],
         ),
       ],
       spec: {

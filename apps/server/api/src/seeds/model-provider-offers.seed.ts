@@ -1,4 +1,5 @@
 import { associateProviderVariant } from '@api/collections/models/utils/associate-provider-variant.util';
+import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MODEL_PROVIDER_ASSOCIATIONS } from '@genfeedai/contracts/constants';
 import { toPrismaJson } from '@genfeedai/prisma';
@@ -244,6 +245,51 @@ export const FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA = {
 const PROVIDER_REGISTRATIONS = [
   {
     category: 'video',
+    provider: 'beatapi',
+    key: 'beatapi/seedance-2',
+    endpoint: 'seedance-2',
+    label: 'Seedance 2.0 · BeatAPI',
+    schemaFamily: 'beatapi-seedance-2',
+    schema: BEATAPI_VIDEO_INPUTS['seedance-2'],
+  },
+  {
+    category: 'video',
+    provider: 'beatapi',
+    key: 'beatapi/seedance-2-fast',
+    endpoint: 'seedance-2-fast',
+    label: 'Seedance 2.0 Fast · BeatAPI',
+    schemaFamily: 'beatapi-seedance-2-fast',
+    schema: BEATAPI_VIDEO_INPUTS['seedance-2-fast'],
+  },
+  {
+    category: 'video',
+    provider: 'beatapi',
+    key: 'beatapi/seedance-2-mini',
+    endpoint: 'seedance-2-mini',
+    label: 'Seedance 2.0 Mini · BeatAPI',
+    schemaFamily: 'beatapi-seedance-2-mini',
+    schema: BEATAPI_VIDEO_INPUTS['seedance-2-mini'],
+  },
+  {
+    category: 'video',
+    provider: 'beatapi',
+    key: 'beatapi/seedance-2.5',
+    endpoint: 'seedance-2.5',
+    label: 'Seedance 2.5 · BeatAPI',
+    schemaFamily: 'beatapi-seedance-2.5',
+    schema: BEATAPI_VIDEO_INPUTS['seedance-2.5'],
+  },
+  {
+    category: 'video',
+    provider: 'beatapi',
+    key: 'beatapi/minimax-h3',
+    endpoint: 'minimax-h3',
+    label: 'MiniMax H3 · BeatAPI',
+    schemaFamily: 'beatapi-minimax-h3',
+    schema: BEATAPI_VIDEO_INPUTS['minimax-h3'],
+  },
+  {
+    category: 'video',
     provider: 'fliq',
     key: 'fliq/seedance-2-0',
     endpoint: 'dreamina-seedance-2-0-260128',
@@ -348,7 +394,7 @@ export async function seedProviderOfferRegistrations(
 ): Promise<number> {
   let written = 0;
   // Provider connections are platform settings; existing operator switches survive every sync.
-  for (const provider of ['fliq'] as const) {
+  for (const provider of ['beatapi', 'fliq'] as const) {
     if (
       !(await prisma.providerRoutingSetting.findUnique({
         where: { provider },

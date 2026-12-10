@@ -100,6 +100,10 @@
     "release_analytics_performance_lab": {
       "label": "Performance Lab",
       "description": "Pattern mining page in Analytics."
+    },
+    "seasonal_christmas": {
+      "label": "Christmas presets",
+      "description": "A separate seasonal collection in the image editor. Enable during the Christmas season; it stays out of everyday preset suggestions and permanent shop listings."
     }
   },
   "inactiveUnderParent": "Off while {parent} is off.",

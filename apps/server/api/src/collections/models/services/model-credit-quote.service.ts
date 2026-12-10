@@ -45,6 +45,16 @@ export class ModelCreditQuoteService {
         modelKey,
         'Crun requires an effective-input account quote',
       );
+    if (
+      input.providerInput?.base_video &&
+      !profile.reviewedPricing?.rates.some(
+        (rate) => rate.durationFormula === 'output-plus-max-input-output',
+      )
+    )
+      throw this.unavailable(
+        modelKey,
+        'Source-video edits require the reviewed input-plus-output tariff. Refresh and approve the Kling provider contract before editing.',
+      );
     const quoteInput = routed
       ? {
           ...input,

@@ -6,6 +6,7 @@ import {
   isResultAssetId,
 } from '@genfeedai/contracts/constants';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import {
   SATOSHI_FONT_RESOURCE_PATH,
   staticSurfaceFontCss,
@@ -242,6 +243,15 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
   const isPending =
     isMedia && !url && PENDING_STATUSES.has(status.toLowerCase());
   const stage = text(row, 'stage', 'generationStage');
+  const description = text(
+    row,
+    'description',
+    'excerpt',
+    'content',
+    'prompt',
+    'text',
+    'message',
+  );
   return {
     ...(resolvedKind === 'post'
       ? { ...postMedia(row), ...postAuthor(row) }
@@ -249,17 +259,12 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
     ...(isPending ? { isPending, progress: progress(row) } : {}),
     ...(isPending && stage ? { stage } : {}),
     ...(resolvedKind === 'article' && text(row, 'content')
-      ? { body: text(row, 'content').slice(0, 60000) }
+      ? { body: stripHtmlToPlainText(text(row, 'content')).slice(0, 60000) }
       : {}),
     date: text(row, 'scheduledDate', 'scheduledAt', 'publishedAt', 'createdAt'),
-    description: text(
-      row,
-      'description',
-      'excerpt',
-      'content',
-      'prompt',
-      'text',
-      'message',
+    description: (resolvedKind === 'post' || resolvedKind === 'article'
+      ? stripHtmlToPlainText(description)
+      : description
     ).slice(0, 4000),
     id: text(
       row,
@@ -756,6 +761,7 @@ export function buildCardView(
   name: string,
   payload: unknown,
   actions: readonly AgentUiAction[] = [],
+  input: Record<string, unknown> = {},
 ): McpCardView | undefined {
   const baseKind = getMcpCardKind(name);
   if (!baseKind) return undefined;
@@ -774,7 +780,7 @@ export function buildCardView(
     return buildCapabilitiesView(payload);
   }
   if (name === 'validate_scheduler_target') return buildValidationView(payload);
-  const toolView = buildToolView(name, payload);
+  const toolView = buildToolView(name, payload, input);
   if (toolView === 'media') {
     return {
       cards: [card(uploadedMediaRow(data), 'media')],
@@ -859,13 +865,14 @@ export function withCardResult<T extends McpAppResult>(
   name: string,
   result: T,
   actions: readonly AgentUiAction[] = [],
+  input: Record<string, unknown> = {},
 ) {
   if (result.isError || !result.structuredContent) return result;
   // Discovery answers without a `data` envelope.
   const view =
     name === 'find_tools'
       ? buildToolDiscoveryView(record(result.structuredContent))
-      : buildCardView(name, result.structuredContent.data, actions);
+      : buildCardView(name, result.structuredContent.data, actions, input);
   if (!view) return result;
   return {
     ...result,

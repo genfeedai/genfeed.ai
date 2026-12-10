@@ -14,6 +14,26 @@ import {
 import { safeCardUrl } from '@mcp/ui/card-fields';
 
 describe('MCP Apps card contract', () => {
+  it('converts content HTML before truncating the card and preserves the source response', () => {
+    const content = `<p>${'A'.repeat(3990)}</p><p><img src="https://cdn.genfeed.ai/demo.gif" alt="Demo"></p><p>Second paragraph</p>`;
+    const source = { data: { id: 'article-1', content } };
+    const result = withCardResult('get_articles', {
+      content: [],
+      structuredContent: source,
+    });
+    expect(result.structuredContent.data.content).toBe(content);
+    expect(result.structuredContent).toMatchObject({
+      genfeedCards: {
+        cards: [
+          {
+            body: `${'A'.repeat(3990)}\n\nSecond paragraph`,
+            description: `${'A'.repeat(3990)}\n\nSecond p`,
+          },
+        ],
+      },
+    });
+  });
+
   it('links content tools to a public HTML resource, preserving existing metadata', () => {
     const tools = toMcpTools(getToolsForSurface('mcp'));
     for (const name of [

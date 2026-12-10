@@ -9,6 +9,7 @@ import {
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
+import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type {
   AgentPolicyCardProps,
   AgentPolicyState,
@@ -16,6 +17,8 @@ import type {
 
 export default function AgentPolicyCard({
   autonomyDefault,
+  isAutonomyMixed = false,
+  isQualityTierMixed = false,
   isSaving,
   onAutonomyDefaultChange,
   onQualityTierDefaultChange,
@@ -23,20 +26,28 @@ export default function AgentPolicyCard({
   qualityTierOptions,
 }: AgentPolicyCardProps) {
   const translate = useTranslations('pages.organizationSettings.policy');
+  const translateMultiOrg = useTranslations('common.settings.multiOrg');
 
   return (
     <SettingsSection title={translate('autonomousAgentPolicy')}>
       <SettingsRow
+        badge={
+          isQualityTierMixed ? (
+            <MixedBadge testId="mixed-badge-quality-tier" />
+          ) : null
+        }
         description={
-          qualityTierOptions.find(
-            (option) => option.value === qualityTierDefault,
-          )?.description
+          isQualityTierMixed
+            ? undefined
+            : qualityTierOptions.find(
+                (option) => option.value === qualityTierDefault,
+              )?.description
         }
         htmlFor="org-quality-tier-default"
         label={translate('defaultQualityTier')}
       >
         <Select
-          value={qualityTierDefault}
+          value={isQualityTierMixed ? '' : qualityTierDefault}
           disabled={isSaving}
           onValueChange={(value) =>
             onQualityTierDefaultChange(
@@ -48,7 +59,11 @@ export default function AgentPolicyCard({
             className="w-full rounded"
             id="org-quality-tier-default"
           >
-            <SelectValue />
+            <SelectValue
+              placeholder={
+                isQualityTierMixed ? translateMultiOrg('mixed') : undefined
+              }
+            />
           </SelectTrigger>
           <SelectContent>
             {qualityTierOptions.map((option) => (
@@ -61,6 +76,9 @@ export default function AgentPolicyCard({
       </SettingsRow>
 
       <SettingsRow
+        badge={
+          isAutonomyMixed ? <MixedBadge testId="mixed-badge-autonomy" /> : null
+        }
         htmlFor="org-autonomy-default"
         label={translate('defaultAutonomyMode')}
       >
@@ -69,14 +87,18 @@ export default function AgentPolicyCard({
           data-agent-confirm="Changes how much the agents may do without asking you first"
         >
           <Select
-            value={autonomyDefault}
+            value={isAutonomyMixed ? '' : autonomyDefault}
             disabled={isSaving}
             onValueChange={(value) =>
               onAutonomyDefaultChange(value as AgentAutonomyMode)
             }
           >
             <SelectTrigger className="w-full rounded" id="org-autonomy-default">
-              <SelectValue />
+              <SelectValue
+                placeholder={
+                  isAutonomyMixed ? translateMultiOrg('mixed') : undefined
+                }
+              />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={AgentAutonomyMode.SUPERVISED}>

@@ -576,6 +576,13 @@ export function mapReplicateBillingTiers(
         component,
         unit: metric.unit,
         unitPriceUsd,
+        // Kling publishes this input/output formula in its README; the billing widget exposes the underlying per-second rate only.
+        ...((endpoint === 'kwaivgi/kling-v4.0' ||
+          endpoint === 'kwaivgi/kling-v4-flash') &&
+        when.model_variant === 'video-input' &&
+        metric.unit === 'second'
+          ? { durationFormula: 'output-plus-max-input-output' as const }
+          : {}),
         when: { ...when },
         ...(metric.isPerOutput ? { isPerOutput: true } : {}),
       });

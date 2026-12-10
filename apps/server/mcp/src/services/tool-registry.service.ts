@@ -500,10 +500,10 @@ export class ToolRegistryService implements OnModuleInit {
     return finalizeMcpToolResult(
       name,
       result,
-      // Both run through the API agent executor, which already gates results.
       kind === 'agent-executor' || kind === 'onboarding',
       this.clientService,
       this.logger,
+      args,
     );
   }
 

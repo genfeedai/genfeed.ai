@@ -4,7 +4,10 @@ import {
 } from '@api/services/generation-brief/compile-image-generation-brief.util';
 import { buildVideoGenerationBriefIntentParts } from '@api/services/generation-brief/compile-video-generation-brief.util';
 import { GenerationBriefCompileError } from '@api/services/generation-brief/generation-brief-compile.error';
-import { getProviderVideoInputLimits } from '@api/services/generation-brief/provider-video-input-limits';
+import {
+  describeReferenceVideoViolation,
+  getProviderVideoInputLimits,
+} from '@api/services/generation-brief/provider-video-input-limits';
 import type { RemainingVideoGenerationBriefFamily } from '@api/services/generation-brief/remaining-video-generation-brief-families';
 import { buildEndFrameUnsupportedMessage } from '@api/services/generation-brief/video-end-frame-support';
 import { normalizeProviderVideoDuration } from '@api/services/prompt-builder/builders/replicate/provider-video-duration.util';
@@ -118,6 +121,44 @@ export function compileRemainingVideoGenerationBrief(
     );
   }
 
+  const source = brief.sourceVideo;
+  if (source && !profile.references.nativeFields.includes('base_video')) {
+    throw new GenerationBriefCompileError(
+      'This model does not support source-video editing.',
+      'invalid_brief',
+    );
+  }
+  if (
+    source &&
+    brief.references.some(
+      (reference) =>
+        reference.role === 'first_frame' || reference.role === 'last_frame',
+    )
+  ) {
+    throw new GenerationBriefCompileError(
+      'Source-video edits cannot use start or end frames. Use separate character or outfit references.',
+      'invalid_brief',
+    );
+  }
+  if (source) {
+    const limits = getProviderVideoInputLimits(modelKey);
+    const violation = limits
+      ? describeReferenceVideoViolation(limits, {
+          seconds: source.durationSeconds,
+          width: source.width,
+          height: source.height,
+        })
+      : 'Source-video editing is unsupported.';
+    if (
+      violation ||
+      source.width / source.height < 2 / 5 ||
+      source.width / source.height > 5 / 2
+    )
+      throw new GenerationBriefCompileError(
+        violation ?? 'Source video aspect ratio must be between 2:5 and 5:2.',
+        'invalid_brief',
+      );
+  }
   const spec = family.spec;
   const policy = generationFidelityPolicies[brief.fidelityMode];
   const omitted: VideoGenerationBriefOmittedSignal[] = [];
@@ -254,7 +295,7 @@ export function compileRemainingVideoGenerationBrief(
   // explicit first-frame reference stays a start frame.
   if (
     KLING_V4_MODEL_KEYS.has(modelKey) &&
-    videoReferenceAssetIds.length > 0 &&
+    (source !== undefined || videoReferenceAssetIds.length > 0) &&
     firstFrameAssetId &&
     firstFrameFromSubject
   ) {
@@ -291,7 +332,10 @@ export function compileRemainingVideoGenerationBrief(
 
   const maxVideoReferences =
     profile.maxVideoReferences ?? profile.references.max;
-  if (videoReferenceAssetIds.length > maxVideoReferences) {
+  if (
+    videoReferenceAssetIds.length + Number(source !== undefined) >
+    maxVideoReferences
+  ) {
     throw new GenerationBriefCompileError(
       `${spec.modelLabel} accepts at most ${maxVideoReferences} video references.`,
       'invalid_brief',
@@ -365,12 +409,14 @@ export function compileRemainingVideoGenerationBrief(
       'invalid_brief',
     );
   }
-  const aspectRatio = profile.aspectRatio.supported
-    ? normalizeAspectRatioForModel(
-        modelKey,
-        brief.output.aspectRatio ?? profile.defaultAspectRatio,
-      )
-    : undefined;
+  const aspectRatio = source
+    ? `${source.width}:${source.height}`
+    : profile.aspectRatio.supported
+      ? normalizeAspectRatioForModel(
+          modelKey,
+          brief.output.aspectRatio ?? profile.defaultAspectRatio,
+        )
+      : undefined;
   const resolutionOptions = getVideoResolutionsByModel(modelKey);
   // The catalog spells a value one way ('768P', '4k'); accept any case and
   // dispatch the catalog's spelling. An unknown value stays as sent so the
@@ -382,9 +428,11 @@ export function compileRemainingVideoGenerationBrief(
       )?.value ?? brief.output.resolution)
     : undefined;
   const resolution = requestedResolution ?? profile.defaults.resolution;
-  const duration = profile.duration.supported
-    ? resolveDuration(brief, profile, resolution)
-    : undefined;
+  const duration = source
+    ? source.durationSeconds
+    : profile.duration.supported
+      ? resolveDuration(brief, profile, resolution)
+      : undefined;
   const hasSeed = seed !== undefined && profile.seed.supported;
   if (
     requestedResolution &&
@@ -422,7 +470,7 @@ export function compileRemainingVideoGenerationBrief(
     dispatchPayload[spec.presetField] = presetId;
   }
 
-  if (spec.aspectRatioField && aspectRatio) {
+  if (spec.aspectRatioField && aspectRatio && !source) {
     dispatchPayload[spec.aspectRatioField] =
       modelKey === MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5 &&
       firstFrameAssetId &&
@@ -430,7 +478,7 @@ export function compileRemainingVideoGenerationBrief(
         ? 'adaptive'
         : aspectRatio;
   }
-  if (spec.durationField && duration !== undefined) {
+  if (spec.durationField && duration !== undefined && !source) {
     dispatchPayload[spec.durationField] = duration;
   }
   if (spec.negativePromptField && negativeParts.length > 0) {
@@ -460,10 +508,12 @@ export function compileRemainingVideoGenerationBrief(
         : videoReferenceAssetIds;
   }
 
+  if (source) dispatchPayload.base_video = source.assetId;
   const dispatch = remainingVideoDispatchSchema.parse(dispatchPayload);
   const evidence = remainingVideoCompileEvidenceSchema.parse({
     appliedFields: [
       'intent.objective',
+      ...(source ? ['sourceVideo'] : []),
       ...(aspectRatio ? ['output.aspectRatio'] : []),
       ...(duration !== undefined ? ['output.durationSeconds'] : []),
       ...(brief.intent.subjects.length > 0 ? ['intent.subjects'] : []),
@@ -500,7 +550,10 @@ export function compileRemainingVideoGenerationBrief(
     },
     profileId: profile.id,
     profileVersion: profile.version,
-    referenceAssetIds: brief.references.map((reference) => reference.assetId),
+    referenceAssetIds: [
+      ...(source ? [source.assetId] : []),
+      ...brief.references.map((reference) => reference.assetId),
+    ],
     status: 'compiled',
   });
 

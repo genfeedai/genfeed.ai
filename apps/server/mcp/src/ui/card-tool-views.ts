@@ -75,14 +75,6 @@ function onOff(value: unknown): string {
   return 'Inherited';
 }
 
-const MODEL_GROUPS: ReadonlyArray<readonly [string, string]> = [
-  ['image', 'Image models'],
-  ['image-edit', 'Image edit models'],
-  ['video', 'Video models'],
-  ['voice', 'Voice models'],
-  ['music', 'Music models'],
-];
-
 const ENHANCEMENT_SOURCES: Readonly<Record<string, string>> = {
   brand: 'This brand',
   default: 'Default',
@@ -104,20 +96,37 @@ function enhancementFact(settings: Record<string, unknown>): McpCardFact[] {
 }
 
 /**
- * `get_generation_options`: the models this account can call, grouped by
- * type, the prompt-enhancement setting, and the estimate and balance when a
- * type was asked for.
+ * `get_generation_options`: a read-only receipt for the requested estimate.
+ * The full callable catalog remains in structured data for the assistant.
  */
 function buildGenerationOptionsView(
   data: Record<string, unknown>,
+  input: Record<string, unknown>,
 ): McpCardView {
   const models = rows(data.models);
   const cost = record(data.cost);
   const estimate = record(cost.estimate);
   const isUnavailable = text(estimate, 'status') === 'unavailable';
+  const modelKey = text(estimate, 'modelKey') || text(input, 'modelKey');
+  const model = models.find((model) => text(model, 'key') === modelKey);
+  const duration = input.duration;
+  const settings = record(data.settings);
+  const note =
+    'Read-only summary. Ask your assistant to change the generation settings.';
   const card = summaryCard(
-    'Generation options',
+    'Generation summary',
     [
+      ...fact(
+        'Model',
+        (model && text(model, 'label')) || modelKey || 'Not selected',
+      ),
+      ...fact('Format', words(text(input, 'type'))),
+      ...(typeof duration === 'number' &&
+      Number.isFinite(duration) &&
+      duration > 0
+        ? fact('Length', `${duration}s`)
+        : []),
+      ...fact('Aspect ratio', text(input, 'aspectRatio')),
       ...(isUnavailable
         ? [
             {
@@ -127,21 +136,18 @@ function buildGenerationOptionsView(
             },
           ]
         : []),
-      ...enhancementFact(record(data.settings)),
-      ...MODEL_GROUPS.flatMap(([type, label]) =>
-        chips(
-          label,
-          models
-            .filter((model) => text(model, 'type') === type)
-            .map((model) => text(model, 'label', 'key')),
-        ),
-      ),
+      ...enhancementFact(settings).filter((fact) => fact.label !== 'Set by'),
     ],
     {
-      description: isUnavailable
-        ? text(estimate, 'unavailableDetail') ||
-          words(text(estimate, 'unavailableReason'))
-        : '',
+      description: [
+        isUnavailable
+          ? text(estimate, 'unavailableDetail') ||
+            words(text(estimate, 'unavailableReason'))
+          : '',
+        note,
+      ]
+        .filter(Boolean)
+        .join('\n'),
       id: 'generation-options',
       metrics: [
         ...metric('Estimated credits', estimate.credits, { isPrimary: true }),
@@ -149,7 +155,7 @@ function buildGenerationOptionsView(
       ],
     },
   );
-  return single('Generation options', card);
+  return single('Generation summary', card);
 }
 
 /** `set_generation_settings`: the effective setting after the change. */
@@ -586,11 +592,12 @@ export function buildToolDiscoveryView(
 export function buildToolView(
   name: string,
   payload: unknown,
+  input: Record<string, unknown> = {},
 ): McpCardView | 'media' | undefined {
   const data = record(payload);
   switch (name) {
     case 'get_generation_options':
-      return buildGenerationOptionsView(data);
+      return buildGenerationOptionsView(data, input);
     case 'set_generation_settings':
       return buildGenerationSettingsView(data);
     case 'enhance_prompt':

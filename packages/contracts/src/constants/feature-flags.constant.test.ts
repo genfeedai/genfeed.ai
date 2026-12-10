@@ -8,6 +8,7 @@ import {
   PLATFORM_FLAG_KEYS,
   PLATFORM_FLAG_PARENTS,
   PLATFORM_MODULE_FLAG_KEYS,
+  PLATFORM_SEASONAL_FLAG_KEYS,
   parsePlatformFlags,
   resolvePlatformFlags,
 } from './feature-flags.constant';
@@ -17,13 +18,16 @@ import {
 } from './release-items.constant';
 
 describe('platform flags (#5468)', () => {
-  it('defaults every module and feature flag on and every release off', () => {
+  it('defaults everyday features on and releases and seasonal collections off', () => {
     expect(Object.keys(DEFAULT_PLATFORM_FLAGS).sort()).toEqual(
       [...PLATFORM_FLAG_KEYS].sort(),
     );
     for (const key of PLATFORM_FLAG_KEYS) {
       expect(DEFAULT_PLATFORM_FLAGS[key]).toBe(
-        !PLATFORM_RELEASE_FLAG_KEYS.includes(key as PlatformReleaseFlagKey),
+        !PLATFORM_RELEASE_FLAG_KEYS.includes(key as PlatformReleaseFlagKey) &&
+          !PLATFORM_SEASONAL_FLAG_KEYS.some(
+            (seasonalKey) => seasonalKey === key,
+          ),
       );
     }
   });
@@ -58,7 +62,7 @@ describe('platform flags (#5468)', () => {
       expect(PLATFORM_MODULE_FLAG_KEYS).toContain(key);
       expect(PLATFORM_FLAG_PARENTS).not.toHaveProperty(key);
     }
-    expect(getPlatformFlagChildren('studio')).toEqual([]);
+    expect(getPlatformFlagChildren('studio')).toEqual(['seasonal_christmas']);
     expect(getPlatformFlagChildren('turbo')).toEqual(['turbo_ideas']);
     expect(getPlatformFlagChildren('agent')).toEqual([]);
   });
@@ -90,7 +94,7 @@ describe('platform flags (#5468)', () => {
     expect(flags.turbo_ideas).toBe(false);
   });
 
-  it('leaves the defaults all on', () => {
+  it('preserves deployment defaults when resolving parents', () => {
     expect(resolvePlatformFlags(DEFAULT_PLATFORM_FLAGS)).toEqual(
       DEFAULT_PLATFORM_FLAGS,
     );

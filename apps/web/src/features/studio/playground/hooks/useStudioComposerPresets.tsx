@@ -2,9 +2,9 @@
 
 import { ModelCategory } from '@genfeedai/contracts';
 import { PRESET_COVER_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
+import { resolveSeasonalPresetCollections } from '@genfeedai/contracts/constants/seasonal-presets.constant';
 import {
   resolveStudioSystemPresets,
-  type StudioSystemPreset,
   studioSystemPresetId,
 } from '@genfeedai/contracts/constants/studio-system-presets.constant';
 import type { IModel } from '@genfeedai/contracts/interfaces';
@@ -27,7 +27,11 @@ import type {
   PromptBarContextGroup,
   PromptBarContextItem,
 } from '@/features/studio/props/prompt-bar-context-row.props';
-import type { StudioPlaygroundComposerContextGroups } from '@/features/studio/props/studio-playground.props';
+import type {
+  StudioComposerPreset,
+  StudioPlaygroundComposerContextGroups,
+} from '@/features/studio/props/studio-playground.props';
+import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
 
 /** Built-in presets offered in the context row while the prompt is empty. */
 const CONTEXT_PRESET_LIMIT = 3;
@@ -84,13 +88,18 @@ export function useStudioComposerPresets({
   const translate = useTranslations('pages.studioPlayground');
   const translateSetup = useTranslations('agent.generationSetup');
   const { presets: presetCatalog } = usePromptBarContext();
+  const { flags } = useFeatureFlagContext();
+  const seasonalCollections = useMemo(
+    () => resolveSeasonalPresetCollections(flags, type),
+    [flags, type],
+  );
   const systemPresets = useMemo(
     () => resolveStudioSystemPresets(presetCatalog, type),
     [presetCatalog, type],
   );
 
   const handleApplySystemPreset = useCallback(
-    (preset: StudioSystemPreset, currentPrompt: string = prompt) => {
+    (preset: StudioComposerPreset, currentPrompt: string = prompt) => {
       const values: Partial<GenerationSetupValues> = {
         ...preset.values,
         type: preset.type,
@@ -134,6 +143,28 @@ export function useStudioComposerPresets({
     ],
   );
 
+  const availablePresets = useMemo(
+    () => [
+      ...systemPresets,
+      ...seasonalCollections.flatMap((collection) => collection.presets),
+    ],
+    [systemPresets, seasonalCollections],
+  );
+  const seasonalPresetOptions = useMemo(
+    () =>
+      seasonalCollections.map((collection) => ({
+        id: collection.key,
+        label: collection.label,
+        presets: collection.presets.map((preset) => ({
+          coverUrl: PRESET_COVER_DATA[preset.key],
+          description: preset.description,
+          id: studioSystemPresetId(preset.key),
+          label: preset.label,
+        })),
+      })),
+    [seasonalCollections],
+  );
+
   const systemPresetOptions = useMemo(
     () =>
       systemPresets.map((preset) => ({
@@ -148,12 +179,12 @@ export function useStudioComposerPresets({
 
   const handleApplySystemPresetById = useCallback(
     (presetId: string) => {
-      const preset = systemPresets.find(
+      const preset = availablePresets.find(
         (candidate) => studioSystemPresetId(candidate.key) === presetId,
       );
       if (preset) handleApplySystemPreset(preset);
     },
-    [handleApplySystemPreset, systemPresets],
+    [handleApplySystemPreset, availablePresets],
   );
 
   // Presets and saved looks live in the `/` menu and in the row above the
@@ -162,11 +193,22 @@ export function useStudioComposerPresets({
   const savedLooksLabel = translate('composerContext.savedLooks');
   const presetCommands = useMemo(
     () =>
-      buildStudioPresetCommands(systemPresets, presets, {
-        presets: presetsLabel,
-        savedLooks: savedLooksLabel,
-      }),
-    [systemPresets, presets, presetsLabel, savedLooksLabel],
+      buildStudioPresetCommands(
+        systemPresets,
+        presets,
+        {
+          presets: presetsLabel,
+          savedLooks: savedLooksLabel,
+        },
+        seasonalCollections,
+      ),
+    [
+      systemPresets,
+      presets,
+      presetsLabel,
+      savedLooksLabel,
+      seasonalCollections,
+    ],
   );
   const presetHandlersRef = useRef({
     applyLook: handleApplyPreset,
@@ -197,7 +239,7 @@ export function useStudioComposerPresets({
   }, [onPromptCommandContextChange, presetCommands]);
 
   const pinnedPresetId = setup.presetId;
-  const pinnedSystemPreset = systemPresets.find(
+  const pinnedSystemPreset = availablePresets.find(
     (preset) => studioSystemPresetId(preset.key) === pinnedPresetId,
   );
   const pinnedLook = presets.find((look) => look.id === pinnedPresetId);
@@ -254,5 +296,6 @@ export function useStudioComposerPresets({
     contextRowGroups,
     handleApplySystemPresetById,
     systemPresetOptions,
+    seasonalPresetOptions,
   };
 }

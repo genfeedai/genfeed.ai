@@ -169,6 +169,11 @@ export function parseContractReviewedPricing(
     )
       return null;
     if (!isFalSnapshot && typeof candidate.component !== 'string') return null;
+    if (
+      candidate.durationFormula !== undefined &&
+      candidate.durationFormula !== 'output-plus-max-input-output'
+    )
+      return null;
     for (const field of ['includedUnits', 'minimumUnits', 'roundUnitsTo']) {
       if (
         candidate[field] !== undefined &&
@@ -195,6 +200,9 @@ export function parseContractReviewedPricing(
           : {}),
       ...(typeof candidate.includedUnits === 'number'
         ? { includedUnits: candidate.includedUnits }
+        : {}),
+      ...(candidate.durationFormula === 'output-plus-max-input-output'
+        ? { durationFormula: 'output-plus-max-input-output' as const }
         : {}),
       ...(typeof candidate.minimumUnits === 'number'
         ? { minimumUnits: candidate.minimumUnits }

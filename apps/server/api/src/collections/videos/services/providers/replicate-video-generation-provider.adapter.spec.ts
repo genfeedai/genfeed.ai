@@ -1,13 +1,7 @@
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
 import type { DispatchVideoGenerationParams } from '@api/collections/videos/services/video-generation.types';
-import {
-  isReplicateSubmissionRejected,
-  ReplicatePredictionFailedError,
-  ReplicateProviderError,
-} from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
-import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
-import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { AgentFailureReason, ErrorCode } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -35,7 +29,6 @@ describe('ReplicateVideoGenerationProviderAdapter Hailuo first-frame', () => {
     };
     const adapter = new ReplicateVideoGenerationProviderAdapter(
       replicateService as unknown as ReplicateService,
-      { poll: vi.fn() } as unknown as PollUntilService,
     );
 
     const onProviderSubmissionStarted = vi.fn();
@@ -66,7 +59,6 @@ describe('ReplicateVideoGenerationProviderAdapter Hailuo first-frame', () => {
     };
     const adapter = new ReplicateVideoGenerationProviderAdapter(
       replicateService as unknown as ReplicateService,
-      { poll: vi.fn() } as unknown as PollUntilService,
     );
 
     await expect(
@@ -95,7 +87,6 @@ describe('ReplicateVideoGenerationProviderAdapter Hailuo first-frame', () => {
     };
     const adapter = new ReplicateVideoGenerationProviderAdapter(
       replicateService as unknown as ReplicateService,
-      { poll: vi.fn() } as unknown as PollUntilService,
     );
     const promptParams = {
       first_frame_image: 'https://cdn.example.com/first-frame.jpg',
@@ -125,7 +116,6 @@ describe('ReplicateVideoGenerationProviderAdapter Hailuo first-frame', () => {
     };
     const adapter = new ReplicateVideoGenerationProviderAdapter(
       replicateService as unknown as ReplicateService,
-      { poll: vi.fn() } as unknown as PollUntilService,
     );
     const promptParams = {
       first_frame_image: 'https://cdn.example.com/first-frame.jpg',
@@ -155,7 +145,6 @@ describe('ReplicateVideoGenerationProviderAdapter Hailuo first-frame', () => {
     };
     const adapter = new ReplicateVideoGenerationProviderAdapter(
       replicateService as unknown as ReplicateService,
-      { poll: vi.fn() } as unknown as PollUntilService,
     );
 
     await expect(
@@ -171,115 +160,72 @@ describe('ReplicateVideoGenerationProviderAdapter Hailuo first-frame', () => {
   });
 });
 
-describe('ReplicateVideoGenerationProviderAdapter routed offer prediction outcome', () => {
-  it.each(['failed', 'canceled', 'aborted'])(
-    'throws a known-failure error when the prediction ends %s, after cancelling it',
-    async (status) => {
-      const replicateService = {
-        cancelPrediction: vi.fn().mockResolvedValue(undefined),
-        generateTextToVideo: vi.fn().mockResolvedValue('pred-1'),
-        getPrediction: vi
-          .fn()
-          .mockResolvedValue({ error: 'input refused', status }),
-      };
-      const adapter = new ReplicateVideoGenerationProviderAdapter(
-        replicateService as unknown as ReplicateService,
-        {
-          poll: vi.fn(async (check: () => Promise<unknown>) => ({
-            value: await check(),
-          })),
-        } as unknown as PollUntilService,
-      );
-
-      const thrown: unknown = await adapter
-        .generate(
-          buildParams({
-            isRoutedOffer: true,
-            model: MODEL_KEYS.REPLICATE_MINIMAX_H3,
-          }),
-        )
-        .catch((error: unknown) => error);
-
-      expect(thrown).toBeInstanceOf(ReplicatePredictionFailedError);
-      expect((thrown as ReplicatePredictionFailedError).predictionId).toBe(
-        'pred-1',
-      );
-      expect((thrown as Error).message).toContain('input refused');
-      expect(isReplicateSubmissionRejected(thrown)).toBe(true);
-      expect(replicateService.cancelPrediction).toHaveBeenCalledWith(
-        'pred-1',
-        undefined,
-      );
-    },
-  );
-});
-
-describe('ReplicateVideoGenerationProviderAdapter routed offer wait timeout', () => {
-  function buildAdapter(statuses: string[]) {
+describe('ReplicateVideoGenerationProviderAdapter routed offer async dispatch', () => {
+  it('submits routed Replicate video offers asynchronously with completion webhooks enabled and returns immediately for polling', async () => {
+    const onProviderSubmissionStarted = vi.fn();
     const replicateService = {
-      cancelPrediction: vi.fn().mockResolvedValue(undefined),
-      generateTextToVideo: vi.fn().mockResolvedValue('pred-1'),
-      getPrediction: vi.fn(async () => ({ status: statuses.shift() })),
-    };
-    const poll = vi
-      .fn()
-      .mockRejectedValueOnce(new PollTimeoutException('timed out', 600000))
-      .mockImplementation(async (check: () => Promise<unknown>) => ({
-        value: await check(),
-      }));
-    const adapter = new ReplicateVideoGenerationProviderAdapter(
-      replicateService as unknown as ReplicateService,
-      { poll } as unknown as PollUntilService,
-    );
-    return { adapter, replicateService };
-  }
-
-  it('turns a cancelled-after-timeout prediction into a known failure so the hold is released', async () => {
-    const { adapter, replicateService } = buildAdapter(['canceled']);
-
-    const thrown: unknown = await adapter
-      .generate(
-        buildParams({
-          isRoutedOffer: true,
-          model: MODEL_KEYS.REPLICATE_MINIMAX_H3,
-        }),
-      )
-      .catch((error: unknown) => error);
-
-    expect(thrown).toBeInstanceOf(ReplicatePredictionFailedError);
-    expect((thrown as ReplicatePredictionFailedError).status).toBe('canceled');
-    expect(isReplicateSubmissionRejected(thrown)).toBe(true);
-    expect(replicateService.cancelPrediction).toHaveBeenCalledWith(
-      'pred-1',
-      undefined,
-    );
-  });
-
-  it('keeps the timeout when Replicate never confirms the prediction ended', async () => {
-    const poll = vi
-      .fn()
-      .mockRejectedValueOnce(new PollTimeoutException('timed out', 600000))
-      .mockRejectedValueOnce(new PollTimeoutException('timed out', 10000));
-    const replicateService = {
-      cancelPrediction: vi.fn().mockResolvedValue(undefined),
-      generateTextToVideo: vi.fn().mockResolvedValue('pred-1'),
+      cancelPrediction: vi.fn(),
+      generateTextToVideo: vi
+        .fn()
+        .mockImplementation(
+          async (_model, _input, _key, started, webhookEnabled) => {
+            started?.();
+            expect(webhookEnabled).not.toBe(false);
+            return 'pred-happywan-1';
+          },
+        ),
       getPrediction: vi.fn(),
     };
-    const unconfirmed = new ReplicateVideoGenerationProviderAdapter(
+    const adapter = new ReplicateVideoGenerationProviderAdapter(
       replicateService as unknown as ReplicateService,
-      { poll } as unknown as PollUntilService,
     );
 
-    const thrown: unknown = await unconfirmed
-      .generate(
+    const result = await adapter.generate(
+      buildParams({
+        isRoutedOffer: true,
+        model: MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+        modelEndpoint: 'alibaba/happywan',
+        onProviderSubmissionStarted,
+        promptParams: {
+          duration: 8,
+          first_frame_image: 'https://cdn.example.com/frame.jpg',
+          last_frame_image: 'https://cdn.example.com/frame.jpg',
+          prompt: 'A quiet studio shot',
+          resolution: '720p',
+        },
+      }),
+    );
+
+    expect(result).toEqual({
+      completion: 'polling',
+      externalId: 'pred-happywan-1',
+      provider: 'replicate',
+    });
+    expect(replicateService.getPrediction).not.toHaveBeenCalled();
+    expect(replicateService.cancelPrediction).not.toHaveBeenCalled();
+  });
+
+  it('propagates a routed submission rejection so the execution service can fall back or fail immediately', async () => {
+    const throttled = new ReplicateProviderError(
+      AgentFailureReason.RATE_LIMITED,
+      'Replicate throttled the request',
+      { isRetryable: true, statusCode: 429 },
+    );
+    const replicateService = {
+      generateTextToVideo: vi.fn().mockRejectedValue(throttled),
+    };
+    const adapter = new ReplicateVideoGenerationProviderAdapter(
+      replicateService as unknown as ReplicateService,
+    );
+
+    await expect(
+      adapter.generate(
         buildParams({
           isRoutedOffer: true,
-          model: MODEL_KEYS.REPLICATE_MINIMAX_H3,
+          model: MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+          modelEndpoint: 'alibaba/happywan',
         }),
-      )
-      .catch((error: unknown) => error);
-
-    expect(thrown).toBeInstanceOf(PollTimeoutException);
-    expect(isReplicateSubmissionRejected(thrown)).toBe(false);
+      ),
+    ).rejects.toBe(throttled);
   });
 });

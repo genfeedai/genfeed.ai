@@ -233,6 +233,14 @@ export const OVERLAP_TOOLS: SourceTool[] = [
             'Video only. Marks the render as a draft, the cheap first pass (a fast model of the same family, the lowest resolution, the shortest length) that the user approves into the full clip. In the Agent a video starts as a draft: omit isDraft for that, and pass false only when the user asked for the full render directly. Genfeed sets true on the draft run itself. Outside the Agent the call runs exactly the settings given, so pass true only with draft-sized settings.',
           type: 'boolean',
         },
+        sourceVideoId: {
+          description:
+            'Video only. Owned Library video id to edit using Kling 4.0 or Kling 4.0 Flash on Replicate. Preserves source length and aspect ratio. Separate references supply face/outfit identity. Distinct from videoReferences, which borrow motion. Input plus output video is quoted before approval. Cannot combine with imageUrl, endFrame, audioUrl or a draft.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 255,
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,254}$',
+        },
         videoReferences: {
           description:
             'Video only. Video ingredient ids for models supporting video references.',

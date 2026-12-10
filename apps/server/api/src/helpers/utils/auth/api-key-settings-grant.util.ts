@@ -1,5 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import {
+  type AssertRolesOptions,
   RolesGuard,
   type RolesGuardRequest,
 } from '@api/helpers/guards/roles/roles.guard';
@@ -32,6 +33,7 @@ export function assertOwnerOrAdminWithSettingsGrant(
   roles: RolesGuard,
   request: RolesGuardRequest,
   grantScope: ApiKeyScope,
+  options?: AssertRolesOptions,
 ): Promise<boolean> {
   const user: AuthenticatedUser | undefined = request.user;
   if (
@@ -39,9 +41,9 @@ export function assertOwnerOrAdminWithSettingsGrant(
     hasExplicitApiKeyAdminScope(user.scopes) ||
     !user.scopes?.includes(grantScope)
   ) {
-    return roles.assertRoles(request, SETTINGS_WRITE_ROLES);
+    return roles.assertRoles(request, SETTINGS_WRITE_ROLES, false, options);
   }
   const uncapped: RolesGuardRequest = Object.create(request);
   uncapped.user = { ...user, scopes: [...user.scopes, ApiKeyScope.ADMIN] };
-  return roles.assertRoles(uncapped, SETTINGS_WRITE_ROLES);
+  return roles.assertRoles(uncapped, SETTINGS_WRITE_ROLES, false, options);
 }

@@ -948,11 +948,15 @@ describe('OrganizationsSettingsController', () => {
         },
       );
 
-      expect(mockRoles.assertRoles).toHaveBeenCalledWith(expect.anything(), [
-        'superadmin',
-        'owner',
-        'admin',
-      ]);
+      expect(mockRoles.assertRoles).toHaveBeenCalledWith(
+        expect.anything(),
+        ['superadmin', 'owner', 'admin'],
+        false,
+        {
+          allowTargetOrganizationMembership: true,
+          targetOrganizationId: organizationA,
+        },
+      );
     });
   });
 

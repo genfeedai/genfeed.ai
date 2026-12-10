@@ -506,6 +506,7 @@ export interface AgentGenerationActionParams {
    * identity's avatar and voice (#4717).
    */
   useIdentity?: boolean;
+  sourceVideoId?: string;
   videoReferences?: string[];
   voiceId?: string;
 }

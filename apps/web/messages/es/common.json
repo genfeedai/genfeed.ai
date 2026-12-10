@@ -918,6 +918,24 @@
       "title": "Idioma",
       "label": "Idioma predeterminado",
       "placeholder": "Selecciona un idioma"
+    },
+    "multiOrg": {
+      "allOrganizationsLabel": "Todas las organizaciones ({count})",
+      "appliedAll": "Aplicado a {count} organizaciones",
+      "appliedPartial": "Aplicado a {succeeded} de {total} organizaciones",
+      "applying": "Aplicando…",
+      "cancel": "Cancelar",
+      "confirmAction": "Aplicar a {count} organizaciones",
+      "confirmDescription": "Este cambio se aplicará a las siguientes organizaciones:",
+      "confirmTitle": "Aplicar a {count} organizaciones",
+      "dismissFailures": "Descartar",
+      "editAll": "Editar todas las organizaciones",
+      "failedAll": "No se pudo aplicar a {count} organizaciones",
+      "failureReportTitle": "Error en {count, plural, one {# organización} other {# organizaciones}}",
+      "loadFailureSummary": "No se pudo cargar la configuración de {count, plural, one {# organización} other {# organizaciones}}: {names}",
+      "mixed": "Mixto",
+      "requestFailed": "Error en la solicitud",
+      "scopeSummary": "Editando la configuración en {count} organizaciones. Los campos con valores distintos se marcan como Mixto."
     }
   },
   "sidebar": {

@@ -176,6 +176,10 @@ export const higgsfieldSchema = {
   HIGGSFIELD_API_SECRET: Joi.string().optional().allow(''),
 };
 
+export const beatapiSchema = {
+  BEATAPI_API_KEY: Joi.string().optional().allow(''),
+};
+
 /**
  * Fliq Seedance video models. The key alone does not enable anything: Fliq also
  * starts globally disabled in admin until an operator activates a reviewed model.
