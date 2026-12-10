@@ -559,7 +559,7 @@ export default function SettingsWebhooksPage() {
       ]}
       getRowKey={(item) => item.id}
       isLoading={isLoading}
-      items={row ? [row] : []}
+      items={row && settings ? [row] : []}
       onRowClick={() => setIsEditing(true)}
     />
   );

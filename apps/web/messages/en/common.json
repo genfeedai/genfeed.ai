@@ -3527,7 +3527,9 @@
         "scheduled": "Scheduled"
       }
     },
-    "libraryBadge": "{count, plural, one {# new result in the Library} other {# new results in the Library}}"
+    "libraryBadge": "{count, plural, one {# new result in the Library} other {# new results in the Library}}",
+    "onboardingLocked": "Opens once you finish onboarding.",
+    "onboardingLockedLink": "{label} opens once you finish onboarding."
   },
   "navigationProgress": {
     "loading": "Loading page"

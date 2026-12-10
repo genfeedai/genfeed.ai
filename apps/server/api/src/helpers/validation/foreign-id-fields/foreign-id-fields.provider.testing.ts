@@ -18,7 +18,7 @@ export interface ProviderIdFieldRule {
 
 export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
   {
-    pattern: /^external[A-Za-z]*Id$/,
+    pattern: /^external[A-Za-z]*Ids?$/,
     reason: 'an id in the provider the record was read from',
   },
   {
@@ -36,10 +36,22 @@ export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
       'keys of the options an agent offered in an input request; they name no row',
   },
   {
-    onlyIn: /^AdsGateway[A-Za-z]*Dto$/,
-    pattern: /^(campaignId|adSetId|videoId)$/,
+    onlyIn: /^OpusPro[A-Za-z]*Dto$/,
+    pattern: /^templateId$/,
     reason:
-      'the id of a campaign, ad set or video on the ad platform the gateway writes to; the credential that reaches it is checked against the organization',
+      'the id of a template in Opus Pro, not one of our workflow templates',
+  },
+  {
+    onlyIn: /^Facebook[A-Za-z]*Dto$/,
+    pattern: /^pageId$/,
+    reason:
+      'the id of a Facebook page; the page token the caller sends decides which pages can be reached',
+  },
+  {
+    onlyIn: /^(AdsGateway|MetaAds)[A-Za-z]*Dto$/,
+    pattern: /^(campaignId|adSetId|videoId|pageId)$/,
+    reason:
+      'the id of a campaign, ad set, video or page on the ad platform the gateway writes to; the credential that reaches it is checked against the organization',
   },
   {
     pattern: /^(publicationId|boardId|siteId)$/,

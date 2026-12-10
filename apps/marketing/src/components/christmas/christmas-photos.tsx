@@ -9,6 +9,8 @@ import {
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
 import { ClipboardService } from '@services/core/clipboard.service';
 import Card from '@ui/card/Card';
+import Masonry from '@ui/display/masonry/Masonry';
+import ImageLightbox from '@ui/layouts/lightbox/ImageLightbox';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
@@ -19,14 +21,13 @@ import { Download, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import ChristmasAddLooksDialog from './christmas-add-looks-dialog';
 import {
-  claimEventOrder,
   EventApiError,
   type EventOrderView,
   getEventOrder,
+  regenerateEventPhoto,
 } from './christmas-api';
-import { genfeedSignUpUrl } from './christmas-attribution';
-import ChristmasDiscoverLink from './christmas-discover-link';
-import { formatUsd, lookText } from './christmas-format';
+import { lookText } from './christmas-format';
+import ChristmasLegalLinks from './christmas-legal-links';
 import ChristmasPageViewed from './christmas-page-viewed';
 import { createPollStore, usePollSnapshot } from './christmas-poll-store';
 import ChristmasResendDialog from './christmas-resend-dialog';
@@ -73,19 +74,34 @@ export default function ChristmasPhotos({
     [token],
   );
   const { data: order, status: loadState } = usePollSnapshot(orderStore);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isResendOpen, setIsResendOpen] = useState(false);
   const [notice, setNotice] = useState('');
-  const [isClaiming, setIsClaiming] = useState(false);
-  const [claimedEmail, setClaimedEmail] = useState<string | null>(null);
-  const [claimError, setClaimError] = useState('');
+  const [retryingId, setRetryingId] = useState<string | null>(null);
 
   const shareUrl =
     typeof window === 'undefined' ? '' : window.location.href.split('#')[0];
   const images = order?.looks.flatMap((look) => look.images) ?? [];
-  const haveKeys = order?.looks.map((look) => look.key) ?? [];
+  const viewerItems =
+    order?.looks.flatMap((look) => {
+      const label = lookText(copy, { ...look, description: '' }).label;
+      return look.images.map((image, index) => ({
+        alt: `${label || look.label} ${index + 1}`,
+        height: image.height,
+        src: image.url,
+        width: image.width,
+      }));
+    }) ?? [];
   const isWorking = order !== null && !isFinished(order);
+  const failedPhotos =
+    order?.looks.flatMap((look) =>
+      look.failed.map((photo) => ({
+        ...photo,
+        label: lookText(copy, { ...look, description: '' }).label || look.label,
+      })),
+    ) ?? [];
 
   function flash(message: string) {
     setNotice(message);
@@ -138,30 +154,22 @@ export default function ChristmasPhotos({
     setIsAddOpen(true);
   }
 
-  async function handleClaim() {
-    if (isClaiming) return;
-    setIsClaiming(true);
-    setClaimError('');
-    trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_DISCOVER_CLICKED, {
-      surface: 'photos',
-    });
+  async function handleRetry(imageId: string) {
+    if (retryingId) return;
+    setRetryingId(imageId);
     try {
-      const claimed = await claimEventOrder(token);
-      if (claimed === null) {
-        // The claim route is not live yet: a plain sign-up is the way in.
-        window.location.assign(genfeedSignUpUrl('photos'));
-        return;
-      }
-      setClaimedEmail(claimed.emailMasked || copy.thanks.unknown);
+      await regenerateEventPhoto(token, imageId);
+      orderStore.refresh();
     } catch {
-      setClaimError(copy.photos.claimFailed);
+      setNotice(copy.photos.retryFailed);
+      setTimeout(() => setNotice(''), 4000);
     }
-    setIsClaiming(false);
+    setRetryingId(null);
   }
 
   if (loadState === 'gone' || loadState === 'error') {
     return (
-      <div className="container mx-auto max-w-xl px-6 pb-16 pt-4">
+      <div className="container mx-auto max-w-2xl px-6 pb-16 pt-4">
         <h1 className="text-4xl font-semibold leading-tight tracking-[-0.02em]">
           {loadState === 'gone'
             ? copy.photos.expiredTitle
@@ -198,7 +206,7 @@ export default function ChristmasPhotos({
     : '';
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-32 pt-2">
+    <div className="mx-auto w-full max-w-2xl px-6 pb-32 pt-2">
       <ChristmasPageViewed surface="photos" />
       <p className="inline-flex rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground/70">
         {copy.photos.badge}
@@ -236,41 +244,89 @@ export default function ChristmasPhotos({
         </div>
       ) : null}
 
-      {order?.looks.map((look) => {
-        const text = lookText(copy, { ...look, description: '' });
-        return (
-          <section className="mt-8" key={look.key}>
-            <h2 className="mb-2 text-base font-semibold">
-              {text.label || look.label}
-            </h2>
-            {look.images.length > 0 ? (
-              <ul className="grid grid-cols-3 gap-2">
-                {look.images.map((image, index) => (
-                  <li
-                    className="overflow-hidden rounded-lg bg-card"
-                    key={image.url}
+      {order && viewerItems.length > 0 ? (
+        <div className="mt-8">
+          <Masonry maxColumns={3} minColumnWidth={150}>
+            {viewerItems.map((item, index) => (
+              <div
+                className="relative overflow-hidden rounded-xl bg-card"
+                key={item.src}
+              >
+                <Button
+                  className="block size-full cursor-zoom-in"
+                  onClick={() => setViewerIndex(index)}
+                  type="button"
+                  variant={ButtonVariant.UNSTYLED}
+                  withWrapper={false}
+                >
+                  {/* Signed, short-lived URLs from the events API: not optimizable by the image loader. */}
+                  {/* biome-ignore lint/performance/noImgElement: signed URL */}
+                  <img
+                    alt={item.alt}
+                    className="block h-auto w-full"
+                    height={item.height}
+                    loading="lazy"
+                    src={item.src}
+                    style={{ aspectRatio: `${item.width} / ${item.height}` }}
+                    width={item.width}
+                  />
+                </Button>
+              </div>
+            ))}
+          </Masonry>
+        </div>
+      ) : null}
+
+      {failedPhotos.length > 0 ? (
+        <Card
+          className="mt-8"
+          padding={CardPadding.LG}
+          variant={CardVariant.BORDERED}
+        >
+          <p className="font-semibold">{copy.photos.retryTitle}</p>
+          <p className="mt-1.5 text-sm text-foreground/70">
+            {copy.photos.retryBody}
+          </p>
+          <ul className="mt-4 space-y-4">
+            {failedPhotos.map((photo) => (
+              <li className="text-sm" key={photo.id}>
+                <p className="text-foreground/80">
+                  {fillCopy(copy.photos.retryItem, { look: photo.label })}
+                </p>
+                {photo.canRegenerate ? (
+                  <Button
+                    className="mt-2"
+                    disabled={retryingId !== null}
+                    onClick={() => void handleRetry(photo.id)}
+                    size={ButtonSize.SM}
+                    variant={ButtonVariant.SECONDARY}
                   >
-                    {/* Signed, short-lived URLs from the events API: not optimizable by the image loader. */}
-                    {/* biome-ignore lint/performance/noImgElement: signed URL */}
-                    <img
-                      alt={`${text.label || look.label} ${index + 1}`}
-                      className="aspect-[4/5] size-full object-cover"
-                      height={image.height}
-                      loading="lazy"
-                      src={image.url}
-                      width={image.width}
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : order.status === 'failed' ? (
-              <p className="text-sm text-foreground/70">
-                {copy.photos.failedLook}
-              </p>
-            ) : null}
-          </section>
-        );
-      })}
+                    {retryingId === photo.id ? (
+                      <Spinner className="size-4" />
+                    ) : (
+                      copy.photos.retry
+                    )}
+                  </Button>
+                ) : (
+                  <p className="mt-1.5 text-foreground/60">
+                    {photo.kind === 'photo'
+                      ? copy.photos.retryBadPhoto
+                      : copy.photos.retryLimit}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <ImageLightbox
+        index={viewerIndex ?? 0}
+        items={viewerItems}
+        onClose={() => setViewerIndex(null)}
+        onIndexChange={setViewerIndex}
+        open={viewerIndex !== null}
+      />
 
       {order ? (
         <>
@@ -282,9 +338,7 @@ export default function ChristmasPhotos({
           >
             <p className="font-semibold">{copy.photos.addMoreTitle}</p>
             <p className="mt-1.5 text-sm text-foreground/70">
-              {fillCopy(copy.photos.addMoreBody, {
-                price: formatUsd(config.pricing.extraLookCents),
-              })}
+              {copy.photos.addMoreBody}
             </p>
             <Button
               className="mt-4 w-full"
@@ -293,46 +347,6 @@ export default function ChristmasPhotos({
             >
               {copy.photos.addMore}
             </Button>
-          </Card>
-
-          <Card
-            className="mt-3"
-            padding={CardPadding.LG}
-            variant={CardVariant.BORDERED}
-          >
-            {claimedEmail === null ? (
-              <>
-                <p className="font-semibold">{copy.photos.claimTitle}</p>
-                <p className="mt-1.5 text-sm text-foreground/70">
-                  {copy.photos.claimBody}
-                </p>
-                {claimError ? (
-                  <p className="mt-3 text-sm text-destructive" role="alert">
-                    {claimError}
-                  </p>
-                ) : null}
-                <Button
-                  className="mt-4 w-full"
-                  disabled={isClaiming}
-                  onClick={() => void handleClaim()}
-                  size={ButtonSize.PUBLIC}
-                  variant={ButtonVariant.SECONDARY}
-                >
-                  {isClaiming ? (
-                    <Spinner className="size-4" />
-                  ) : (
-                    copy.photos.claim
-                  )}
-                </Button>
-              </>
-            ) : (
-              <div role="status">
-                <p className="font-semibold">{copy.photos.claimSentTitle}</p>
-                <p className="mt-1.5 text-sm text-foreground/70">
-                  {fillCopy(copy.photos.claimSentBody, { email: claimedEmail })}
-                </p>
-              </div>
-            )}
           </Card>
 
           <div className="mt-6 text-xs text-foreground/60">
@@ -347,15 +361,10 @@ export default function ChristmasPhotos({
             </Button>
           </div>
 
-          <div className="mt-10 border-t border-border pt-8 text-center">
-            <p className="text-lg font-semibold">{copy.genfeed.kicker}</p>
-            <p className="mx-auto mb-4 mt-1.5 max-w-sm text-sm text-foreground/70">
-              {copy.photos.discoverBody}
-            </p>
-            <ChristmasDiscoverLink surface="photos">
-              {copy.photos.discoverCta}
-            </ChristmasDiscoverLink>
-          </div>
+          <ChristmasLegalLinks
+            className="mt-10 justify-center pb-24"
+            copy={copy}
+          />
 
           <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background">
             <div className="mx-auto flex max-w-2xl gap-2.5 px-6 pb-4 pt-3">
@@ -394,7 +403,6 @@ export default function ChristmasPhotos({
         <ChristmasAddLooksDialog
           config={config}
           copy={copy}
-          haveKeys={haveKeys}
           locale={locale}
           onOpenChange={setIsAddOpen}
           open={isAddOpen}

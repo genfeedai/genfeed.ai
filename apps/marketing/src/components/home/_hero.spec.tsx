@@ -168,7 +168,7 @@ describe('HomeHero', () => {
     const price = within(actions).getByTestId('home-price-line');
 
     expect(price).toHaveTextContent(
-      'Plans from $39 a month, or pay as you go from $10.',
+      'Plans from $19 a month, or pay as you go from $10.',
     );
     expect(
       within(price).getByRole('link', { name: 'See pricing' }),

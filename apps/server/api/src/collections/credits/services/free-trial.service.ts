@@ -195,6 +195,7 @@ export class FreeTrialService {
                       userSubscription: {
                         is: {
                           isDeleted: false,
+                          status: { not: 'INCOMPLETE' },
                           stripeSubscriptionId: { not: null },
                         },
                       },

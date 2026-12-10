@@ -83,6 +83,7 @@ import {
 import { DesktopShortcutsService } from './main/shortcuts.service';
 import { DesktopStoreService } from './main/store.service';
 import { StudioDelegationRunnerService } from './main/studio-delegation-runner.service';
+import { resolveStudioDatabasePath } from './main/studio-storage-path.util';
 import { DesktopTelemetryService } from './main/telemetry.service';
 import { DesktopTerminalService } from './main/terminal.service';
 import { DesktopTrayService } from './main/tray.service';
@@ -211,6 +212,15 @@ const emitQuickGenerate = (): void => {
 
 const emitSession = async (): Promise<void> => {
   const session = sessionService.getSession();
+  // Studio data is partitioned per server + account. Follow sign-in, sign-out
+  // and account switches so one account never reads another's runs.
+  localControlPlaneServer?.switchStorage(
+    resolveStudioDatabasePath({
+      serverId: environment.serverId,
+      userDataPath: app.getPath('userData'),
+      userId: session?.userId,
+    }),
+  );
   telemetryService.setUser(session);
   emitRuntimeContext();
   // The API key is a main-process credential and never crosses into the page.
@@ -1580,7 +1590,13 @@ app.on('before-quit', (event) => {
       studioDelegationRunner?.dispose();
       studioDelegationRunner = null;
       cliAgentRuntimeService?.dispose();
-      await localControlPlaneServer?.stop();
+      // Never let a stuck control-plane shutdown keep the app from quitting.
+      await Promise.race([
+        localControlPlaneServer?.stop().catch(() => undefined),
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 5_000).unref();
+        }),
+      ]);
       localControlPlaneServer = null;
       terminalService.killAll();
       await appShellService?.stop();
@@ -1698,11 +1714,11 @@ void app
           askWorkspaceAgentFolder,
         );
         localControlPlaneServer = new LocalControlPlaneServer({
-          databasePath: path.join(
-            app.getPath('userData'),
-            'local-control-plane',
-            'studio.sqlite',
-          ),
+          databasePath: resolveStudioDatabasePath({
+            serverId: environment.serverId,
+            userDataPath: app.getPath('userData'),
+            userId: sessionService.getSession()?.userId,
+          }),
           log: (level, message) => logService?.write(level, message),
         });
         await localControlPlaneServer.start();

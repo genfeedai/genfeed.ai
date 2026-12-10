@@ -1811,7 +1811,9 @@ describe('InstagramController', () => {
         mockRequest,
         mockUser,
         credentialId,
-        body,
+        // A body the validation pipe would already refuse: the handler keeps
+        // its own check for a caller that does not go through the pipe.
+        body as never,
       );
 
       expect(result).toHaveProperty('errors');

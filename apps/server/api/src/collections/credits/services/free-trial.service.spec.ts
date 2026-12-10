@@ -35,6 +35,7 @@ type SubjectOverrides = {
   subscriptions?: unknown[];
   userSubscription?: {
     isDeleted: boolean;
+    status?: string;
     stripeSubscriptionId: string | null;
   };
   warmupAccounts?: unknown[];
@@ -203,6 +204,22 @@ describe('FreeTrialService', () => {
       );
     });
 
+    it('treats a user subscription still waiting for its first payment as never paid', async () => {
+      organizationFindFirst.mockResolvedValue(
+        subject({
+          userSubscription: {
+            isDeleted: false,
+            status: 'INCOMPLETE',
+            stripeSubscriptionId: 'sub_1',
+          },
+        }),
+      );
+
+      const state = await buildService().getState('org_1', PAST_WINDOW);
+
+      expect(state.isTrialExpired).toBe(true);
+    });
+
     it('treats an abandoned checkout (no Stripe subscription) as never paid', async () => {
       await buildService().getState('org_1', PAST_WINDOW);
 
@@ -210,7 +227,10 @@ describe('FreeTrialService', () => {
       expect(select.subscriptions.where).toEqual({
         isDeleted: false,
         OR: [
-          { stripeSubscriptionId: { not: null } },
+          {
+            status: { not: 'INCOMPLETE' },
+            stripeSubscriptionId: { not: null },
+          },
           { status: { in: ['ACTIVE', 'TRIALING'] } },
         ],
       });
@@ -630,7 +650,11 @@ describe('FreeTrialService', () => {
         {
           user: {
             userSubscription: {
-              is: { isDeleted: false, stripeSubscriptionId: { not: null } },
+              is: {
+                isDeleted: false,
+                status: { not: 'INCOMPLETE' },
+                stripeSubscriptionId: { not: null },
+              },
             },
           },
         },

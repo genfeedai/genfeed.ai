@@ -349,6 +349,32 @@ describe('AppRail', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('turns every app off during onboarding: a click stays put and hovering says why', () => {
+    const onNavigationEvent = vi.fn();
+    commands.registerCommands.mockClear();
+    render(
+      <AppRail
+        currentPath="/onboarding/brand"
+        isOnboarding
+        onNavigationEvent={onNavigationEvent}
+        orgSlug="acme"
+      />,
+    );
+    const publishing = screen.getByRole('link', { name: 'Publishing' });
+    expect(publishing).toHaveAttribute('aria-disabled', 'true');
+    // fireEvent returns false when the click was prevented.
+    expect(fireEvent.click(publishing)).toBe(false);
+    expect(onNavigationEvent).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+    // No shortcut or palette command opens an app before onboarding is done.
+    for (const [registered] of commands.registerCommands.mock.calls)
+      expect(registered).toHaveLength(0);
+    expect(screen.queryByTestId('app-rail-more')).toBeNull();
+    expect(openPreview('library')).toHaveTextContent(
+      'Opens once you finish onboarding.',
+    );
+  });
+
   it('opens Admin through the external handler instead of navigating in place', () => {
     const onOpenAdminExternally = vi.fn();
     render(

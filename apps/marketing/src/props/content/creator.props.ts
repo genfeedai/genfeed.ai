@@ -154,6 +154,8 @@ export interface CreatorPostMediaProps {
 export interface CreatorWallTileProps {
   brand: Brand;
   handle: string;
+  /** Leaves out likes, replies and reposts, e.g. where the wall is a showcase. */
+  isMetricsHidden?: boolean;
   post: Post;
 }
 

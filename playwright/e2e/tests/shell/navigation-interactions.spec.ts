@@ -344,11 +344,10 @@ test.describe('Shell — navigation interactions', () => {
       timeout: 30_000,
     });
     await expect(authenticatedPage.getByTestId('settings-modal')).toBeVisible();
-    await expect(
-      desktopRail
-        .getByTestId('app-rail-account')
-        .getByRole('button', { name: 'Settings' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(desktopRail.getByTestId('app-rail-settings')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     await assertHealthy(authenticatedPage);
   });

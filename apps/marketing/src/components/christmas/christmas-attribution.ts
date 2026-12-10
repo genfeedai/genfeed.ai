@@ -1,4 +1,3 @@
-import { getAppSignUpUrl } from '@data/app-links';
 import type { EventAttribution } from './christmas-api';
 
 /** Which part of the Christmas pages a link to Genfeed sits on. */
@@ -54,16 +53,4 @@ export function discoverGenfeedUrl(
   ref?: string,
 ): string {
   return `https://genfeed.ai/?${eventUtm(surface, ref).toString()}`;
-}
-
-/** The app sign-up page, the fallback for "Open in Genfeed" while claim is not live. */
-export function genfeedSignUpUrl(
-  surface: ChristmasSurface,
-  ref?: string,
-): string {
-  const url = new URL(getAppSignUpUrl());
-  for (const [key, value] of eventUtm(surface, ref)) {
-    url.searchParams.set(key, value);
-  }
-  return url.toString();
 }

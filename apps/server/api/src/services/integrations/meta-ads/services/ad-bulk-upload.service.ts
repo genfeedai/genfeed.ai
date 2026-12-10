@@ -21,6 +21,9 @@ export interface CreateBulkUploadInput {
   userId?: string;
 }
 
+/** One ad is made for every media, headline and body combination. */
+const MAX_BULK_UPLOAD_PERMUTATIONS = 1000;
+
 @Traced()
 @Injectable()
 export class AdBulkUploadService {
@@ -38,6 +41,12 @@ export class AdBulkUploadService {
     if (totalPermutations === 0) {
       throw new BadRequestException(
         'No permutations to generate. Provide at least one media item, one headline, and one body copy.',
+      );
+    }
+
+    if (totalPermutations > MAX_BULK_UPLOAD_PERMUTATIONS) {
+      throw new BadRequestException(
+        `A bulk upload makes at most ${MAX_BULK_UPLOAD_PERMUTATIONS} ads; this one would make ${totalPermutations}. Use fewer media items, headlines or body copies.`,
       );
     }
 

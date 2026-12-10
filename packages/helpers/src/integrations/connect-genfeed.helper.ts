@@ -79,6 +79,25 @@ export function buildConnectGenfeedChatPrompt(endpoint: string): string {
   ].join('\n');
 }
 
+/**
+ * The prompt a new member pastes into a chat agent (Claude, Grok) from the
+ * onboarding: it connects Genfeed, then sets up their brand and, when the
+ * organization never paid, hands them the payment link. The agent asks for
+ * access through OAuth, so no secret enters the chat.
+ */
+export function buildConnectOnboardingPrompt(endpoint: string): string {
+  const mcpEndpoint = toStandardEndpoint(endpoint);
+
+  return [
+    'Connect Genfeed for me.',
+    '',
+    `Genfeed MCP server URL: ${mcpEndpoint}`,
+    "If Genfeed isn't connected in this chat yet, tell me exactly how to add it as a custom connector, then wait while I approve access in my browser. Never ask me for a password, token, or API key in this chat.",
+    '',
+    "Once it is connected, check my Genfeed account and set up my brand with me. If my trial hasn't started, send me the payment link.",
+  ].join('\n');
+}
+
 /** Setup instructions for a local agent with access to its client's configuration. */
 export function buildGenfeedAgentSetupPrompt(
   endpoint: string,

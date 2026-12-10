@@ -7,6 +7,7 @@ import { EventClaimService } from '@api/events/event-claim.service';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventImageGeneratorService } from '@api/events/event-image-generator.service';
+import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { EventOrdersService } from '@api/events/event-orders.service';
 import { EventTurnstileService } from '@api/events/event-turnstile.service';
@@ -44,6 +45,7 @@ import { Module } from '@nestjs/common';
     EventDeliveryEmailService,
     EventFulfilmentService,
     EventImageGeneratorService,
+    EventLibraryImportService,
     EventOrderLinkService,
     EventOrdersService,
     EventTurnstileService,

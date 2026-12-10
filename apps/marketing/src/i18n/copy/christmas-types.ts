@@ -12,7 +12,6 @@ export interface ChristmasLookCopy {
 export interface ChristmasCopy {
   band: { cta: string; titleLines: readonly [string, string] };
   checkout: {
-    emailError: string;
     emailLabel: string;
     emailPlaceholder: string;
     failed: string;
@@ -30,7 +29,7 @@ export interface ChristmasCopy {
   };
   flow: { back: string; close: string; step: string };
   footer: { privacy: string; resend: string; terms: string };
-  genfeed: { body: string; cta: string; kicker: string; title: string };
+  genfeed: { cta: string; kicker: string };
   hero: {
     cta: string;
     kicker: string;
@@ -55,7 +54,9 @@ export interface ChristmasCopy {
   looksStep: {
     continue: string;
     oneTime: string;
-    sub: string;
+    packTitle: string;
+    pickUpTo: string;
+    popular: string;
     title: string;
   };
   meta: { description: string; title: string };
@@ -66,22 +67,13 @@ export interface ChristmasCopy {
     addMoreTitle: string;
     addFailed: string;
     badge: string;
-    claim: string;
-    claimBody: string;
-    claimFailed: string;
-    claimSentBody: string;
-    claimSentTitle: string;
-    claimTitle: string;
     copied: string;
     copyLink: string;
-    discoverBody: string;
     discoverCta: string;
-    discoverTitle: string;
     download: string;
     downloadSaved: string;
     expiredBody: string;
     expiredTitle: string;
-    failedLook: string;
     generating: string;
     generatingBody: string;
     heading: string;
@@ -89,7 +81,13 @@ export interface ChristmasCopy {
     lostLink: string;
     meta: string;
     onlyLink: string;
-    pickNone: string;
+    retry: string;
+    retryBadPhoto: string;
+    retryBody: string;
+    retryFailed: string;
+    retryItem: string;
+    retryLimit: string;
+    retryTitle: string;
     saveAll: string;
     share: string;
     shareNative: string;
@@ -98,10 +96,7 @@ export interface ChristmasCopy {
     shareWhatsapp: string;
   };
   pricing: {
-    allLooks: string;
     note: string;
-    oneLook: string;
-    someLooks: string;
     title: string;
   };
   resend: {
@@ -115,17 +110,18 @@ export interface ChristmasCopy {
   thanks: {
     body: string;
     failed: string;
+    failedPhoto: string;
     heading: string;
-    keepOpen: string;
+    makingHeading: string;
+    progress: string;
     noSession: string;
-    paid: string;
     readyBody: string;
     readyHeading: string;
-    steps: readonly [string, string, string];
     unknown: string;
   };
   upload: {
     badType: string;
+    camera: string;
     change: string;
     choose: string;
     chooseHint: string;

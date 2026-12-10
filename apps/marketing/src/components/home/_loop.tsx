@@ -11,8 +11,8 @@ import {
   DEFAULT_MARKETING_LOCALE,
   type MarketingLocale,
 } from '@website-src/i18n/locale-codes';
-import HomeAppScreenFigure from './_app-screen';
-import { localizeAppScreens } from './_assets';
+import { HOME_AD_RATIOS, HOME_TREND_ADS } from './_assets';
+import HomePublishScene from './_publish-scene';
 
 /** Rail geometry for the loop strip, in viewBox units. */
 const LOOP_WIDTH = 800;
@@ -140,8 +140,6 @@ export default function HomeLoop({
 }): React.ReactElement {
   const copy = getHomeCopy(locale);
 
-  const screens = localizeAppScreens(copy.screens);
-
   return (
     <section id="loop" className="gen-section-spacing border-b border-border">
       <div className="container mx-auto px-6">
@@ -191,10 +189,12 @@ export default function HomeLoop({
           </GridFrameRow>
         </GridFrame>
 
-        <div className="mt-12 grid gap-6 lg:grid-cols-2">
-          <HomeAppScreenFigure screen={screens.postDraft} />
-          <HomeAppScreenFigure screen={screens.postScheduled} />
-        </div>
+        <HomePublishScene
+          avatar={HOME_TREND_ADS[0] ?? ''}
+          copy={copy.loop.scene}
+          image={HOME_AD_RATIOS.landscape}
+          post={copy.product.posts}
+        />
       </div>
     </section>
   );

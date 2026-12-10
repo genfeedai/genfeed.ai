@@ -1190,7 +1190,9 @@
         "scheduled": "Programado"
       }
     },
-    "libraryBadge": "{count, plural, one {# resultado nuevo en la biblioteca} other {# resultados nuevos en la biblioteca}}"
+    "libraryBadge": "{count, plural, one {# resultado nuevo en la biblioteca} other {# resultados nuevos en la biblioteca}}",
+    "onboardingLocked": "Se abre cuando termines el onboarding.",
+    "onboardingLockedLink": "{label} se abre cuando termines el onboarding."
   },
   "apps": {
     "title": "Aplicaciones",

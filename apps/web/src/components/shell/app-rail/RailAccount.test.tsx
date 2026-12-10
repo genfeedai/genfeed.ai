@@ -144,6 +144,27 @@ describe('RailAccount', () => {
     expect(screen.queryByText('vincent@genfeed.ai')).not.toBeInTheDocument();
   });
 
+  it('turns every link off during onboarding and keeps only the account menu', () => {
+    render(<RailAccount isOnboarding />);
+
+    for (const testId of [
+      'app-rail-apps',
+      'app-rail-connectors',
+      'app-rail-settings',
+    ]) {
+      const link = screen.getByTestId(testId);
+      expect(link).toHaveAttribute('aria-disabled', 'true');
+      expect(link).not.toHaveAttribute('href');
+    }
+    fireEvent.click(screen.getByTestId('app-rail-connectors'));
+    expect(connectors.open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('app-rail-settings'));
+    expect(settings.open).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Open account menu' }),
+    ).not.toHaveAttribute('aria-disabled');
+  });
+
   it('opens the Apps page from the rail and marks it current there', () => {
     const { rerender } = render(<RailAccount />);
 

@@ -299,6 +299,51 @@ describe('WorkflowEngineConverterService required runtime inputs', () => {
     ).toBe('Cinematic');
   });
 
+  it('fills an omitted optional input from its inputVariables default', () => {
+    const result = converter.applyRuntimeInputValues(
+      {
+        ...workflowDoc,
+        inputVariables: [
+          ...workflowDoc.inputVariables,
+          {
+            defaultValue: 'Sitting at a tidy home desk.',
+            key: 'setup',
+            label: 'Setup',
+            required: false,
+            type: 'text',
+          },
+        ],
+        nodes: [
+          ...workflowDoc.nodes,
+          {
+            data: { config: { inputName: 'setup' }, label: 'Setup' },
+            id: 'setup-input',
+            position: { x: 0, y: 160 },
+            type: 'workflowInput',
+          },
+        ],
+      },
+      {
+        ...executable(),
+        nodes: [
+          ...executable().nodes,
+          {
+            config: {},
+            id: 'setup-input',
+            inputs: [],
+            label: 'Setup',
+            type: 'workflowInput',
+          },
+        ],
+      },
+      { visualAngle: 'low angle', visualStyle: 'Cinematic' },
+    );
+
+    expect(
+      result.nodes.find((node) => node.id === 'setup-input')?.cachedOutput,
+    ).toBe('Sitting at a tidy home desk.');
+  });
+
   it('requires only the inputs a selected node depends on', () => {
     const error = capture(() =>
       converter.applyRuntimeInputValues(

@@ -3,12 +3,14 @@ import { assertMinimaxH3ReferenceDurations } from '@api/collections/videos/servi
 import { assertReplicateVideoReference } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
+  describeFrameImageViolation,
   describeReferenceVideoViolation,
   type ProviderVideoInputLimits,
 } from '@api/services/generation-brief/provider-video-input-limits';
 import { presignNamedProviderVideoSource } from '@api/services/media-urls/provider-video-source.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
+import { traced } from '@libs/tracing/traced';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 async function resolveStoredAudioReference(
@@ -52,6 +54,49 @@ async function resolveStoredAudioReference(
     url: await files.getPresignedDownloadUrlForObjectKey(ingredient.s3Key),
   };
 }
+
+const HTTP_URL_PATTERN = /^https?:\/\//i;
+
+/**
+ * Rejects a stored start or end frame whose size the provider refuses, before
+ * any hold. A URL, an image of another organization or an image with no
+ * recorded size passes: the provider then answers for it.
+ */
+export const assertStoredFrameImageSize = traced(
+  'assertStoredFrameImageSize',
+  async (
+    ingredients: Pick<IngredientsService, 'findOne'>,
+    referenceId: string,
+    organizationId: string,
+    limits: ProviderVideoInputLimits,
+    role: string,
+  ): Promise<void> => {
+    if (HTTP_URL_PATTERN.test(referenceId)) return;
+    const ingredient = await ingredients.findOne(
+      {
+        category: IngredientCategory.IMAGE,
+        id: referenceId,
+        isDeleted: false,
+        organizationId,
+      },
+      [{ path: 'metadata', select: ['width', 'height'] }],
+    );
+    const violation = describeFrameImageViolation(
+      limits,
+      {
+        height: ingredient?.metadata?.height,
+        width: ingredient?.metadata?.width,
+      },
+      role,
+    );
+    if (violation) {
+      throw new HttpException(
+        { detail: violation, title: 'Invalid frame image' },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  },
+);
 
 export interface StoredVideoReferenceOptions {
   /** The provider's published limits; a reference outside them is rejected with the fix. */

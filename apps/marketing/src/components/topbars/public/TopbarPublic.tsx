@@ -243,14 +243,17 @@ export default function TopbarPublic({
         className="fixed inset-x-0 top-0 z-50 w-full border-b border-[hsl(var(--foreground)/calc(var(--topbar-surface,0)*0.12))] bg-[hsl(var(--background)/calc(var(--topbar-surface,0)*0.92))]"
         ref={headerRef}
       >
-        <div className="container mx-auto flex items-center justify-between h-20 px-6">
+        <div className="container mx-auto flex items-center justify-between gap-6 h-20 px-6">
           {/* Left: Logo + Nav */}
-          <div className="flex items-center gap-8 xl:gap-12">
-            <TopbarLogo logoHref={logoHref} />
+          <div className="flex shrink-0 items-center gap-8 2xl:gap-12">
+            {/* The full nav fills the row; without this the logo gives way. */}
+            <div className="shrink-0">
+              <TopbarLogo logoHref={logoHref} />
+            </div>
 
             {/* Desktop Navigation */}
             <nav className="hidden lg:block">
-              <ul className="flex items-center gap-5 xl:gap-8">
+              <ul className="flex items-center gap-5 2xl:gap-8">
                 {/* Dropdowns */}
                 {dropdowns.map((dropdown) => {
                   const isOpen = openDropdown === dropdown.label;
@@ -318,11 +321,11 @@ export default function TopbarPublic({
             </nav>
           </div>
 
-          {/* Right: CTA + Hamburger */}
+          {/* Right: the CTA, then the menu button at the far right. */}
           <div className="flex items-center gap-4">
             {rightContent}
 
-            {/* Mobile Hamburger - hidden on desktop */}
+            {/* Menu button until the full nav fits beside the actions (lg). */}
             <div className="lg:hidden">
               <Button
                 ref={menuButtonRef}

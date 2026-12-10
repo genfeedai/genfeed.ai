@@ -49,17 +49,15 @@ export interface HomeOutputAsset {
   webm?: string;
 }
 
-/**
- * One screen of the app on the homepage: a screenshot of the real app UI
- * rendered with demo data (a fictional brand), not a drawn layout. The file is
- * 2x of `width` by `height`.
- */
-export interface HomeAppScreen {
-  alt: string;
-  caption: string;
-  height: number;
+/** One tile of the wall of trending videos in the trend-to-ad scene. */
+export interface HomeTrendTile {
+  id: string;
+  /** 0 to 2 when the scene turns this trend into the ad of that position. */
+  pick?: 0 | 1 | 2;
+  platform: 'instagram' | 'tiktok' | 'youtube';
   src: string;
-  width: number;
+  /** Views as the app writes them, such as "2.4M". */
+  views: string;
 }
 
 export interface HomeOutputCardProps {

@@ -178,13 +178,14 @@
       "label": "Website oder Social-Profil",
       "placeholder": "ihremarke.de oder ein Social-Profil",
       "submit": "Meine Kampagne erstellen",
-      "noWebsite": "Ich habe noch keinen Link",
+      "noWebsite": "Erzählen Sie uns von Ihrer Marke",
       "connect": {
         "open": "Ihre Konten verbinden",
         "another": "Weiteres Konto verbinden",
         "connected": "{count, plural, one {# Konto verbunden.} other {# Konten verbunden.}} Genfeed liest Ihre letzten Beiträge, um Ihren Ton zu lernen und Ihr Brand Kit aufzubauen."
       },
-      "continue": "Weiter"
+      "continue": "Weiter",
+      "noWebsitePrompt": "Noch keine Website?"
     },
     "working": {
       "scanning": "Ihre Marke wird gelesen…",
@@ -310,7 +311,7 @@
       "continue": "Weiter",
       "finish": "Abschließen",
       "skipStep": "Überspringen",
-      "signOut": "Abmelden"
+      "navigation": "Onboarding-Navigation"
     },
     "skip": {
       "title": "Onboarding überspringen?",
@@ -377,7 +378,37 @@
         "waiting": "WARTET",
         "composer": "Bitten Sie den Agent, etwas zu erstellen"
       }
-    }
+    },
+    "agents": {
+      "title": "Wo arbeiten Sie?",
+      "description": "Genfeed läuft in Ihrem KI-Agenten. Wählen Sie Ihren aus, um ihn zu verbinden.",
+      "listLabel": "KI-Agenten",
+      "trialTitle": "Starten Sie mit einer Testphase für {pay} und erhalten Sie {value} an Credits",
+      "trialBody": "Genfeed braucht Credits, um etwas zu erstellen. Ihr Agent schickt Ihnen den Zahlungslink, sobald er verbunden ist.",
+      "hereTitle": "Direkt hier in Genfeed",
+      "hereDescription": "Fügen Sie Ihre Website hinzu und Genfeed erstellt Ihre ersten Beiträge."
+    },
+    "connect": {
+      "title": "Genfeed mit {agent} verbinden",
+      "description": "{agent} fragt nach Zugriff auf Ihr Genfeed-Konto. Sobald Sie zustimmen, kann er Ihre Marke einrichten und Ihre ersten Beiträge erstellen.",
+      "seePrompt": "Prompt anzeigen",
+      "manual": "Manuell einrichten",
+      "promptGuideTitle": "Mit einem Prompt verbinden",
+      "openTitle": "{agent} öffnen",
+      "openBody": "Starten Sie eine neue Unterhaltung in {agent}.",
+      "openBodyGeneric": "Starten Sie eine neue Unterhaltung in Ihrem Agenten.",
+      "pasteTitle": "Diesen Prompt einfügen",
+      "copyPrompt": "Prompt kopieren",
+      "approveTitle": "Zugriff freigeben",
+      "approveBody": "{agent} öffnet Genfeed in Ihrem Browser. Melden Sie sich an, geben Sie den Zugriff frei und kehren Sie dann zu {agent} zurück.",
+      "copyAndOpen": "Prompt kopieren und {agent} öffnen",
+      "copied": "Prompt kopiert. Fügen Sie ihn in eine neue Unterhaltung ein.",
+      "pasteHint": "Fügen Sie den Prompt in eine neue {agent}-Unterhaltung ein und geben Sie dann den Zugriff frei.",
+      "pasteHintGeneric": "Fügen Sie den Prompt in eine neue Unterhaltung ein und folgen Sie den Anweisungen.",
+      "useHere": "Genfeed stattdessen hier nutzen"
+    },
+    "stepOf": "{current} von {total}",
+    "railLabel": "Apps"
   },
   "plans": {
     "title": "Wählen Sie, wie Sie starten.",
@@ -403,7 +434,8 @@
     "starterTitle": "Mit 5 $ starten",
     "starterDescription": "Zahlen Sie {pay} und erhalten Sie {value} an Credits ({credits} Credits). Kein Abo.",
     "starterPrice": "{price} einmalig",
-    "pay": "{price} zahlen"
+    "pay": "{price} zahlen",
+    "yourPick": "Ihre Wahl"
   },
   "success": {
     "welcome": "Willkommen bei Genfeed!",

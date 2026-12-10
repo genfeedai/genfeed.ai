@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   discoverGenfeedUrl,
-  genfeedSignUpUrl,
   readEventAttribution,
 } from './christmas-attribution';
 
@@ -31,11 +30,5 @@ describe('Christmas attribution', () => {
 
     const withRef = new URL(discoverGenfeedUrl('landing', 'friend'));
     expect(withRef.searchParams.get('ref')).toBe('friend');
-  });
-
-  it('points the sign-up fallback at the app sign-up page with the same tags', () => {
-    const url = new URL(genfeedSignUpUrl('photos'));
-    expect(url.pathname).toContain('sign-up');
-    expect(url.searchParams.get('utm_source')).toBe('event-christmas');
   });
 });

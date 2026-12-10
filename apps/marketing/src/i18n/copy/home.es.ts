@@ -108,6 +108,26 @@ export const HOME_COPY_ES: HomeCopy = {
   loop: {
     body: 'Un generador te entrega un archivo. Genfeed gestiona todo el ciclo de todo tu contenido, para que el siguiente brief parta de lo que funcionó.',
     eyebrow: 'Lo que gestiona',
+    scene: {
+      again: 'Escribir otro',
+      captions: {
+        draft: 'Un borrador, escrito para tu marca',
+        published: 'Publicado en cada canal',
+        scheduled: 'El mismo post, programado',
+      },
+      channels: 'Canales',
+      later: 'Programar',
+      now: 'Ahora',
+      schedule: 'Programar',
+      scheduledFor: 'vie, 12 dic · 9:00',
+      states: {
+        draft: 'Borrador',
+        published: 'Publicado',
+        ready: 'Listo',
+        scheduled: 'Programado',
+      },
+      when: 'Cuándo',
+    },
     steps: [
       {
         description:
@@ -131,6 +151,12 @@ export const HOME_COPY_ES: HomeCopy = {
     title: 'No se detiene en el archivo',
   },
   market: {
+    adsCaption: 'Anuncios: las mismas tendencias, con tu marca',
+    ads: [
+      { cta: 'Comprar ahora', headline: 'El glass skin empieza por el agua' },
+      { cta: 'Ver el set', headline: 'Skin cycling, sin complicaciones' },
+      { cta: 'Saber más', headline: 'Cuidado de la barrera para esta noche' },
+    ],
     body: 'Mira qué está en tendencia en tu mercado y qué anuncios mantienen activos tus competidores. Elige uno y Genfeed lo remezcla con tu marca.',
     everyAccountBody: (freeScans) =>
       `El feed compartido de tendencias del mercado, un análisis de tendencias y un análisis de anuncios de la competencia propios (${freeScans} cada uno), y guardar y remezclar lo que encuentran.`,
@@ -139,8 +165,14 @@ export const HOME_COPY_ES: HomeCopy = {
     planBody: (proScans, scaleScans) =>
       `Más análisis: ${proScans} con Pro, ${scaleScans} con Scale. Los competidores vigilados se reanalizan para ti, y los vídeos de tendencia se reproducen dentro de Genfeed.`,
     planTitle: 'Con un plan',
+    remixedChip: 'Tu marca',
+    remixedFrom: 'Remix de',
+    remixAnother: 'Remezclar otra',
     seePlans: 'Ver planes',
+    sendRemix: 'Enviar remix',
     title: 'Parte de lo que ya funciona',
+    trendsCaption: 'Tendencias: lo que funciona en tu nicho',
+    trendsLabel: 'Tendencia en cuidado de la piel',
   },
   meta: {
     description:
@@ -186,9 +218,10 @@ export const HOME_COPY_ES: HomeCopy = {
   },
   pricing: {
     subtitles: {
+      creator: 'Creadores individuales',
       enterprise: 'Acompañamiento',
       payg: 'Solo créditos',
-      pro: 'Creadores',
+      pro: 'Marcas',
       scale: 'Agencias',
     },
     title: 'Cuánto cuesta',
@@ -196,13 +229,17 @@ export const HOME_COPY_ES: HomeCopy = {
   },
   product: {
     ads: {
+      cta: 'Comprar ahora',
       destination: 'Cada formato, listo para la cuenta publicitaria',
+      headline: 'Ocho horas de hidratación. Un solo paso.',
       label: 'Anuncios',
     },
     articles: {
       destination: 'Tu blog',
+      dek: 'La piel seca rara vez es un problema de crema. Empieza un paso antes.',
       headline: 'Por qué la hidratación empieza antes que la crema',
       label: 'Artículos',
+      readTime: '5 min de lectura',
     },
     badge: '8 borradores listos para revisar',
     body: 'Pide una vez y vuelve toda la campaña: vídeo, imágenes, anuncios, publicaciones, artículos, newsletters y voz. Con tu marca, a la medida de cada canal, lista para revisar.',
@@ -212,14 +249,21 @@ export const HOME_COPY_ES: HomeCopy = {
       label: 'Imágenes',
     },
     newsletters: {
+      body: 'Hola Anna, el sérum Dune Hydra sale el viernes. Esto es lo que lleva.',
+      cta: 'Ver el sérum',
       destination: 'Tu lista',
       label: 'Newsletters',
+      preview: 'Ocho horas de hidratación, en un solo paso.',
       subject: 'El sérum llega el viernes',
       subjectLabel: 'Asunto',
     },
     posts: {
       destination: 'X, LinkedIn, Threads',
+      handle: '@maisondune',
       label: 'Publicaciones',
+      name: 'Maison Dune',
+      professionalText:
+        'El sérum Dune Hydra sale el viernes. Ocho horas de hidratación, un paso.',
       text: 'Tu piel bebe primero. Ocho horas de hidratación en un solo paso. El viernes.',
     },
     presenter: {
@@ -243,23 +287,5 @@ export const HOME_COPY_ES: HomeCopy = {
       `Aquí figuran ${modelCount} modelos de ${providerCount} proveedores. No tienes que elegir uno: Genfeed escoge el modelo que encaja con cada brief. Los planes de suscripción pueden usar tus propias claves de proveedor.`,
     cta: 'Ver todos los modelos',
     title: 'Todos los modelos, sin elegir',
-  },
-  screens: {
-    ads: {
-      alt: 'La página Anuncios de la aplicación de Genfeed: un muro de anuncios de cuidado de la piel obtenido de un análisis, con datos de demostración de una marca ficticia.',
-      caption: 'Anuncios: lo que tus competidores mantienen activo',
-    },
-    postDraft: {
-      alt: 'Una publicación sobre un sérum de cuidado de la piel en la aplicación de Genfeed, todavía en borrador y abierta en el editor, con datos de demostración de una marca ficticia.',
-      caption: 'Un borrador, escrito con tu marca',
-    },
-    postScheduled: {
-      alt: 'Una publicación sobre un sérum de cuidado de la piel en la aplicación de Genfeed, programada para publicarse en un canal conectado, con datos de demostración de una marca ficticia.',
-      caption: 'La misma publicación, programada para publicarse',
-    },
-    trends: {
-      alt: 'La página Tendencias de la aplicación de Genfeed, con el resultado de un análisis de nicho, y datos de demostración de una marca ficticia de cuidado de la piel.',
-      caption: 'Tendencias: el resultado de un análisis de nicho',
-    },
   },
 };

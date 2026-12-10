@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileRemainingVideoGenerationBrief } from '@api/services/generation-brief/compile-remaining-video-generation-brief';
 import {
+  describeFrameImageViolation,
   describeReferenceVideoViolation,
   getProviderVideoInputLimits,
   requireProviderVideoInputLimits,
@@ -90,6 +91,18 @@ describe.each(MODELS)(
       expect(limits?.referenceVideosTotalSeconds).toBe(
         total ? Number(total[1]) : undefined,
       );
+    });
+
+    it('pins the frame image size and aspect to the recorded schema', () => {
+      const text = schema.properties.start_image.description ?? '';
+      const side = /min (\d+)px/.exec(text);
+      const aspect = /between (\d+):(\d+) and (\d+):(\d+)/.exec(text);
+
+      expect(limits?.frameImage.minSidePx).toBe(Number(side?.[1]));
+      expect(limits?.frameImage.aspect).toEqual({
+        max: Number(aspect?.[3]) / Number(aspect?.[4]),
+        min: Number(aspect?.[1]) / Number(aspect?.[2]),
+      });
     });
 
     it('pins the image cap to the recorded schema', () => {
@@ -206,5 +219,50 @@ describe('describeReferenceVideoViolation', () => {
     expect(
       describeReferenceVideoViolation(limits, { seconds: 5 }),
     ).toBeUndefined();
+  });
+});
+
+describe('describeFrameImageViolation', () => {
+  const limits = requireProviderVideoInputLimits(
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+  );
+
+  it('rejects a frame under 300 px on its short side', () => {
+    expect(
+      describeFrameImageViolation(
+        limits,
+        { height: 512, width: 288 },
+        'start frame',
+      ),
+    ).toMatch(/start frame must be at least 300 px.*288x512/);
+  });
+
+  it('rejects a frame wider than 5:2 or taller than 2:5', () => {
+    expect(
+      describeFrameImageViolation(
+        limits,
+        { height: 400, width: 1200 },
+        'end frame',
+      ),
+    ).toMatch(/aspect ratio between 2:5 and 5:2.*1200x400/);
+    expect(
+      describeFrameImageViolation(
+        limits,
+        { height: 1200, width: 400 },
+        'end frame',
+      ),
+    ).toMatch(/aspect ratio/);
+  });
+
+  it('accepts a 9:16 and a 2:5 frame, and a frame of unknown size', () => {
+    for (const image of [
+      { height: 1920, width: 1080 },
+      { height: 1000, width: 400 },
+      {},
+    ]) {
+      expect(
+        describeFrameImageViolation(limits, image, 'start frame'),
+      ).toBeUndefined();
+    }
   });
 });

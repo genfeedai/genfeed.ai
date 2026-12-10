@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 function executable(
   extra?: ExecutableWorkflow['nodes'][number],
+  extraEdges: ExecutableWorkflow['edges'] = [],
 ): ExecutableWorkflow {
   return {
     id: 'workflow',
@@ -55,6 +56,7 @@ function executable(
         sourceHandle: undefined,
         targetHandle: 'reference',
       },
+      ...extraEdges,
     ],
     lockedNodeIds: ['input'],
   };
@@ -62,8 +64,11 @@ function executable(
 
 function available(
   extra?: ExecutableWorkflow['nodes'][number],
+  extraEdges: ExecutableWorkflow['edges'] = [],
 ): WorkflowAdmissionAvailableSourceV1 {
-  const workflow = projectWorkflowAdmissionExecutable(executable(extra));
+  const workflow = projectWorkflowAdmissionExecutable(
+    executable(extra, extraEdges),
+  );
   const trigger = { type: 'manual', platform: 'internal', data: {} };
   const initial = createInitialWorkflowNodeState(workflow, trigger, {
     respectLocks: true,
@@ -339,5 +344,54 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         ],
       }),
     );
+  });
+
+  it('gives a video node whose prompt comes from upstream a placeholder prompt at admission', async () => {
+    const videoNode = (parameters: Record<string, unknown>) => ({
+      id: 'video',
+      type: 'genfeedAction',
+      label: 'Video',
+      config: { actionId: 'videoGen', parameters },
+      inputs: [],
+      isLocked: false,
+      cachedOutput: undefined,
+    });
+    const promptEdge = {
+      id: 'prompt-edge',
+      source: 'input',
+      target: 'video',
+      sourceHandle: undefined,
+      targetHandle: 'prompt',
+    };
+    const promptsFor = async (
+      node: ReturnType<typeof videoNode>,
+      edges: ExecutableWorkflow['edges'],
+    ) => {
+      const { billingPlan, service } = makeService({
+        source: available(node, edges),
+      });
+      await service.fundExecution('execution-1', 'org');
+      return new Map(
+        billingPlan.prepareAllocation.mock.calls.map(([call]) => [
+          call.node.id,
+          call.inputs.get('prompt'),
+        ]),
+      );
+    };
+
+    // Fed by a node that has not run yet: the placeholder lets the brief compile.
+    const unresolved = await promptsFor(videoNode({}), []);
+    expect(unresolved.get('video')).toBeUndefined();
+    const fed = await promptsFor(videoNode({}), [
+      { ...promptEdge, source: 'media' },
+    ]);
+    expect(fed.get('video')).toEqual(expect.any(String));
+    expect(String(fed.get('video')).length).toBeGreaterThan(0);
+    // The image node is never given one, and a static prompt is kept.
+    expect(fed.get('media')).toBeUndefined();
+    const authored = await promptsFor(videoNode({ prompt: 'A real prompt' }), [
+      { ...promptEdge, source: 'media' },
+    ]);
+    expect(authored.get('video')).toBeUndefined();
   });
 });

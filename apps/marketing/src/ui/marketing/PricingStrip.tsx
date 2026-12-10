@@ -34,10 +34,10 @@ import Link from 'next/link';
  */
 const FEATURED_TIER: PlanTier = 'pro';
 
-const PILLAR_TIERS = ['payg', 'pro', 'scale', 'enterprise'] as const;
+const PILLAR_TIERS = ['payg', 'creator', 'pro', 'scale', 'enterprise'] as const;
 
 /**
- * The fourth column is the done-with-you service, named and priced as the
+ * The last column is the done-with-you service, named and priced as the
  * pricing page names and prices it, not as the Enterprise plan.
  */
 function getColumnCopy(
@@ -64,12 +64,14 @@ function getColumnCopy(
   const { plans, doneWithYou } = getPricingCopy(locale);
   const tokens = getPricingTokens(locale);
   const price = {
+    creator: `${tokens.usd(tokens.creatorPrice)}${plans.perMonth}`,
     enterprise: `${plans.from} ${tokens.usd(tokens.doneWithYouMonthlyPrice)}${plans.perMonth}`,
     payg: `${plans.from} ${tokens.usd(tokens.paygMinPurchase)}`,
     pro: `${tokens.usd(tokens.proPrice)}${plans.perMonth}`,
     scale: `${tokens.usd(tokens.scalePrice)}${plans.perMonth}`,
   }[tier];
   const label = {
+    creator: tokens.creatorName,
     enterprise: doneWithYou.name,
     payg: plans.paygName,
     pro: tokens.proName,
@@ -87,14 +89,19 @@ export default function PricingStrip({
 
   return (
     <GridFrame className={cn('mb-12', className)}>
-      <GridFrameRow className="md:grid-cols-4" columns={4}>
+      <GridFrameRow className="lg:grid-cols-5" columns={4}>
         {PILLAR_TIERS.map((tier) => {
           const isFeatured = tier === FEATURED_TIER;
           const { label, price, subtitle } = getColumnCopy(tier, locale);
 
           return (
             <GridFrameCell
-              className={cn('px-6 py-5 text-center', isFeatured && 'bg-card')}
+              className={cn(
+                'px-6 py-5 text-center',
+                tier === 'enterprise' &&
+                  'col-span-2 sm:col-span-2 lg:col-span-1',
+                isFeatured && 'bg-card',
+              )}
               isInteractive
               key={tier}
               padding="none"

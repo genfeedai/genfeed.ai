@@ -32,7 +32,7 @@ describe('HomeCTA', () => {
       screen.getByRole('link', { name: /start creating/i }),
     ).toHaveAttribute('href', 'https://app.genfeed.ai/sign-up');
     expect(screen.getByTestId('home-price-line')).toHaveTextContent(
-      'Plans from $39 a month, or pay as you go from $10.',
+      'Plans from $19 a month, or pay as you go from $10.',
     );
     expect(screen.queryByText(/demo/i)).not.toBeInTheDocument();
   });

@@ -176,4 +176,89 @@ describe('prepareGenerationBrief reference videos', () => {
       'https://storage.test/ingredients/videos/video-1?Signature=x',
     ]);
   });
+
+  async function prepareWithStartFrame(
+    model: string,
+    size: { height: number; width: number },
+  ) {
+    const findOne = vi
+      .fn()
+      .mockResolvedValue({ id: 'image-1', metadata: size });
+    const deps = {
+      configService: { isAuthorizedMediaDeliveryEnabled: true },
+      filesClientService: {},
+      ingredientsService: { findOne },
+      referenceUrls: {
+        resolveUrl: vi.fn().mockResolvedValue('https://storage.test/image-1'),
+      },
+    } as unknown as CompiledDispatchReferenceDeps;
+    const result = await prepareGenerationBrief(deps, {
+      generationHarness: {
+        enhancedPrompt: 'The player returns a lob',
+        status: 'skipped',
+      } as unknown as GenerationHarnessReceipt,
+      height: 1280,
+      resolved: {
+        audioReferenceUrls: new Map(),
+        createVideoDto: {},
+        grantedAvatarOwners: new Map(),
+        model,
+        referenceIds: ['image-1'],
+        user: { organizationId: 'org-1' },
+      } as unknown as ResolvedVideoGenerationRequest,
+      width: 720,
+    });
+    return { findOne, result };
+  }
+
+  it.each([
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+  ])(
+    'rejects a start frame under 300 px on %s before anything is held',
+    async (modelKey) => {
+      await expect(
+        prepareWithStartFrame(modelKey, { height: 512, width: 288 }),
+      ).rejects.toMatchObject({
+        response: {
+          detail: expect.stringMatching(/start frame must be at least 300 px/),
+        },
+      });
+    },
+  );
+
+  it('rejects a start frame wider than 5:2 on Kling 4.0', async () => {
+    await expect(
+      prepareWithStartFrame(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4, {
+        height: 400,
+        width: 1200,
+      }),
+    ).rejects.toMatchObject({
+      response: { detail: expect.stringContaining('between 2:5 and 5:2') },
+    });
+  });
+
+  it('sends a 9:16 start frame to Kling 4.0 Flash', async () => {
+    const { findOne, result } = await prepareWithStartFrame(
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+      { height: 1280, width: 720 },
+    );
+
+    expect(findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'image-1', organizationId: 'org-1' }),
+      [{ path: 'metadata', select: ['width', 'height'] }],
+    );
+    expect(result.compiledDispatch?.start_image).toBe(
+      'https://storage.test/image-1',
+    );
+  });
+
+  it('does not check frame size for a model with no published limits', async () => {
+    const { findOne } = await prepareWithStartFrame(
+      MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
+      { height: 100, width: 100 },
+    );
+
+    expect(findOne).not.toHaveBeenCalled();
+  });
 });

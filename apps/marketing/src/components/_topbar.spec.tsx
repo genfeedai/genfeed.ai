@@ -45,20 +45,25 @@ describe('WebsiteTopbar', () => {
     expect(
       screen.getByRole('link', { name: /start creating/i }),
     ).toHaveAttribute('href', 'https://app.genfeed.ai/sign-up');
-    expect(
-      screen.getByRole('button', { name: /connect agent/i }),
-    ).toHaveAttribute('aria-haspopup', 'dialog');
+    // A plain link beside the menu button below lg, the button from lg.
+    const connect = screen.getAllByRole('button', { name: /connect agent/i });
+    expect(connect).toHaveLength(2);
+    for (const button of connect) {
+      expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    }
     expect(screen.queryByText(/book a demo/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pricing' })).toHaveAttribute(
       'href',
       '/pricing',
     );
-    expect(screen.getByRole('link', { name: 'Free tools' })).toHaveAttribute(
-      'href',
-      '/tools',
-    );
-    // Docs and the changelog live in the footer: the bar sells the product,
-    // it is not the site index.
+    // Free tools, the blog, Docs and the changelog live in the footer: the bar
+    // sells the product, it is not the site index.
+    expect(
+      screen.queryByRole('link', { name: 'Free tools' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Blog' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Docs' }),
     ).not.toBeInTheDocument();
@@ -268,7 +273,6 @@ describe('WebsiteTopbar', () => {
     expect(hrefs).toContain('/fr');
     expect(hrefs).toContain('/fr/pricing');
     expect(hrefs).not.toContain('/pricing');
-    expect(hrefs).toContain('/tools');
   });
 
   it('does not expose a marketing-site appearance control', () => {

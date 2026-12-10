@@ -330,8 +330,7 @@ export class VideoGenerationPreparationService {
       generationHarness.enhancedPrompt = promptParams.prompt;
     }
     promptParams.prompt = generationHarness.enhancedPrompt;
-    const adDialogue = pendingAdDialogue(createVideoDto);
-    if (adDialogue) generationHarness.adDialogue = adDialogue;
+    Object.assign(generationHarness, requestedHarnessFields(createVideoDto));
     assertReferenceMentionInvariant({
       originalText: promptText,
       preparedText: generationHarness.enhancedPrompt,
@@ -750,4 +749,15 @@ export class VideoGenerationPreparationService {
       )) as string,
     });
   }
+}
+
+/** Receipt fields the post-generation checks read back: dialogue and the requested end frame. */
+function requestedHarnessFields(
+  dto: CreateVideoDto,
+): Pick<GenerationHarnessReceipt, 'adDialogue' | 'requestedEndFrameId'> {
+  const adDialogue = pendingAdDialogue(dto);
+  return {
+    ...(adDialogue ? { adDialogue } : {}),
+    ...(dto.endFrame ? { requestedEndFrameId: String(dto.endFrame) } : {}),
+  };
 }

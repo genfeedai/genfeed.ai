@@ -31,6 +31,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'agent-context/agent-scope-context.service.spec.ts',
     },
     {
+      // The bulk upload job resolves the credential inside the organization
+      // of the job before any Meta call; one of another organization is
+      // unavailable and nothing is uploaded.
+      fields: ['MetaAdsBulkUploadDto.credentialId'],
+      spec: 'collections/workflows/services/ad-bulk-upload-workflow.service.spec.ts',
+    },
+    {
       // The credential is looked up inside the caller's organization before
       // any ad platform call: one of another organization is refused with 401.
       fields: [
@@ -57,6 +64,16 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       // Telegram group link is made or an account is verified and saved.
       fields: ['TelegramGroupConnectDto.brandId', 'TelegramVerifyDto.brandId'],
       spec: 'services/integrations/telegram/controllers/telegram-group-connect.controller.spec.ts',
+    },
+    {
+      // The brand is looked up inside the caller's organization before a
+      // WhatsApp message or template is sent: a brand of another organization
+      // is refused and nothing is sent.
+      fields: [
+        'WhatsappSendMessageDto.brandId',
+        'WhatsappSendTemplateDto.brandId',
+      ],
+      spec: 'services/integrations/whatsapp/controllers/whatsapp.controller.spec.ts',
     },
     {
       // The ingredient is looked up inside the caller's organization: one of

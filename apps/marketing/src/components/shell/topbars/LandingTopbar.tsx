@@ -7,8 +7,11 @@ import Link from 'next/link';
 import { type ReactNode, useEffect, useState } from 'react';
 
 export interface LandingTopbarProps {
-  ctaHref: string;
-  ctaLabel: string;
+  /** Classes for the bar's inner row, to line it up with a narrower page column. */
+  contentClassName?: string;
+  /** Without a CTA (and no `primaryAction`) the bar is just the logo. */
+  ctaHref?: string;
+  ctaLabel?: string;
   /**
    * CSS selector of an in-page CTA. While it is on screen the topbar CTA is
    * hidden at every breakpoint, because the hero button already owns the tap;
@@ -29,6 +32,7 @@ export interface LandingTopbarProps {
 }
 
 export default function LandingTopbar({
+  contentClassName = 'container mx-auto',
   ctaHref,
   ctaLabel,
   hideActionWhileVisible,
@@ -64,7 +68,9 @@ export default function LandingTopbar({
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 w-full border-b border-border bg-background/90 backdrop-blur-2xl">
-      <div className="container mx-auto flex h-20 items-center justify-between px-6">
+      <div
+        className={`${contentClassName} flex h-20 items-center justify-between px-6`}
+      >
         <TopbarLogo logoHref={logoHref} />
 
         <div
@@ -83,23 +89,24 @@ export default function LandingTopbar({
             </Button>
           ) : null}
 
-          {primaryAction ?? (
-            <Button
-              size={ButtonSize.PUBLIC}
-              asChild
-              className="h-11 px-2 text-xs tracking-label sm:px-5 sm:text-sm"
-            >
-              <Link
-                href={ctaHref}
-                target={ctaHref.startsWith('/') ? undefined : '_blank'}
-                rel={
-                  ctaHref.startsWith('/') ? undefined : 'noopener noreferrer'
-                }
+          {primaryAction ??
+            (ctaHref && ctaLabel ? (
+              <Button
+                size={ButtonSize.PUBLIC}
+                asChild
+                className="h-11 px-2 text-xs tracking-label sm:px-5 sm:text-sm"
               >
-                {ctaLabel}
-              </Link>
-            </Button>
-          )}
+                <Link
+                  href={ctaHref}
+                  target={ctaHref.startsWith('/') ? undefined : '_blank'}
+                  rel={
+                    ctaHref.startsWith('/') ? undefined : 'noopener noreferrer'
+                  }
+                >
+                  {ctaLabel}
+                </Link>
+              </Button>
+            ) : null)}
         </div>
       </div>
     </header>

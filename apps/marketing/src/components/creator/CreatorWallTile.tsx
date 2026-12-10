@@ -70,6 +70,7 @@ export function postNetworks(
 export default function CreatorWallTile({
   brand,
   handle,
+  isMetricsHidden = false,
   post,
 }: CreatorWallTileProps): React.ReactElement {
   const text = toPlainPostText(post.description);
@@ -85,6 +86,7 @@ export default function CreatorWallTile({
   const label = `${platformLabels ? `${platformLabels}: ` : ''}${title}`;
   const ringNetworks =
     networks.length > 0 ? networks : [{ platform: 'genfeed' }];
+  const metrics = isMetricsHidden ? null : <CreatorPostMetrics post={post} />;
   const ring = (surface: 'media' | 'card') => (
     <CreatorNetworkStack
       avatarUrl={brand.logoUrl}
@@ -126,7 +128,7 @@ export default function CreatorWallTile({
         </p>
         <span className="flex shrink-0 flex-col gap-0.5 pt-3 text-xs text-foreground/50">
           <span className="truncate">@{handle}</span>
-          <CreatorPostMetrics post={post} />
+          {metrics}
         </span>
       </div>
     );
@@ -184,9 +186,9 @@ export default function CreatorWallTile({
           <span className="line-clamp-2 text-sm font-semibold leading-snug">
             {title}
           </span>
-          <span className="text-xs opacity-80">
-            <CreatorPostMetrics post={post} />
-          </span>
+          {metrics ? (
+            <span className="text-xs opacity-80">{metrics}</span>
+          ) : null}
         </span>
         {/* The same pictures and logos as a text tile, top left, so the bottom stays for the words and numbers. */}
         <span className="absolute left-2 top-2 z-10">{ring('media')}</span>
@@ -200,9 +202,9 @@ export default function CreatorWallTile({
         <span className="line-clamp-1 text-xs font-medium text-foreground">
           {title}
         </span>
-        <span className="text-xs text-foreground/60">
-          <CreatorPostMetrics post={post} />
-        </span>
+        {metrics ? (
+          <span className="text-xs text-foreground/60">{metrics}</span>
+        ) : null}
       </span>
     </div>
   );

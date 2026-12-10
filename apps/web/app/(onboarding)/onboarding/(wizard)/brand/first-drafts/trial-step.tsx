@@ -32,6 +32,7 @@ export default function TrialStep({
   link,
   onChoiceChange,
   options,
+  pickedChoice,
   scan,
 }: FirstDraftsTrialProps) {
   const t = useTranslations('pages.onboarding.firstDrafts.trial');
@@ -74,6 +75,7 @@ export default function TrialStep({
           choice={choice}
           onChoiceChange={onChoiceChange}
           options={options}
+          pickedChoice={pickedChoice}
         />
         {checkout === 'cancelled' && (
           <p role="status" className="text-xs text-muted-foreground">

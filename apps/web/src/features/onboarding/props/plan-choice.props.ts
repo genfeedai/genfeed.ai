@@ -15,4 +15,6 @@ export interface PlanChoiceTilesProps {
   choice: PlanChoice;
   onChoiceChange: (choice: PlanChoice) => void;
   options: readonly PlanChoiceOption[];
+  /** The plan picked on the pricing page before signup, marked "Your pick". */
+  pickedChoice?: PlanChoice;
 }

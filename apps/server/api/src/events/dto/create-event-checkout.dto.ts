@@ -7,10 +7,13 @@ import {
   IsArray,
   IsEmail,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   ValidateNested,
 } from 'class-validator';
 
@@ -27,6 +30,12 @@ export class CreateEventCheckoutDto {
   @IsString({ each: true })
   @MaxLength(64, { each: true })
   readonly lookKeys!: string[];
+
+  /** Photos in the pack; the server checks it is one the event sells. */
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  readonly photos!: number;
 
   @IsEmail()
   @MaxLength(254)

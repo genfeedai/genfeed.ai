@@ -44,6 +44,6 @@ describe('getChromeCopy', () => {
     expect(copy.items.creators.description).toBe(
       'Ship more without the edit backlog',
     );
-    expect(copy.nav.freeTools).toBe('Free tools');
+    expect(copy.nav.pricing).toBe('Pricing');
   });
 });

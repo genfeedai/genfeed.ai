@@ -1,8 +1,37 @@
 // biome-ignore assist/source/organizeImports: External packages precede project aliases.
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import HomeHow from '@web-components/home/_how';
+
+/** The share of the scene that has to show before it plays. */
+const SCENE_THRESHOLD = 0.35;
+
+let notify: (isIntersecting: boolean) => void = () => undefined;
+
+function stubObserver(): void {
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(
+        callback: IntersectionObserverCallback,
+        options?: IntersectionObserverInit,
+      ) {
+        // Next's Link makes observers of its own; only the scene's is driven.
+        if (options?.threshold === SCENE_THRESHOLD) {
+          notify = (isIntersecting) =>
+            callback(
+              [{ isIntersecting } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver,
+            );
+        }
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+}
 
 describe('HomeHow', () => {
   it('renders the section heading', () => {
@@ -42,5 +71,52 @@ describe('HomeHow', () => {
       'home-workflow-heading',
     );
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('rests on the finished picture: connected, answered, and the work moved on', () => {
+    render(<HomeHow />);
+
+    expect(screen.getByTestId('home-how-scene')).toHaveAttribute(
+      'data-phase',
+      'done',
+    );
+    expect(screen.getByText('Connected')).toBeInTheDocument();
+    expect(screen.getByText('Scheduled')).toBeInTheDocument();
+    expect(screen.getByText('Published')).toBeInTheDocument();
+  });
+
+  describe('when it plays', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      stubObserver();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('connects the agent first, then lands every draft for review before it moves on', () => {
+      render(<HomeHow />);
+
+      act(() => notify(true));
+      expect(screen.queryByText('Connected')).not.toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(900));
+      expect(screen.getByText('Connected')).toBeInTheDocument();
+
+      for (const ms of [1500, 1400, 1700]) {
+        act(() => vi.advanceTimersByTime(ms));
+      }
+      expect(screen.getByTestId('home-how-scene')).toHaveAttribute(
+        'data-phase',
+        'review',
+      );
+      expect(screen.getAllByText('Needs review')).toHaveLength(4);
+      expect(screen.queryByText('Published')).not.toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(1500));
+      expect(screen.getByText('Published')).toBeInTheDocument();
+    });
   });
 });

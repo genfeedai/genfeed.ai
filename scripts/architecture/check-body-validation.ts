@@ -86,52 +86,8 @@ const ERASED_WRAPPERS: ReadonlySet<string> = new Set([
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 
 /** Controllers that still take an unvalidated body. Tracked in #12466. */
-export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
-  {
-    count: 1,
-    file: 'apps/server/api/src/collections/workflows/controllers/webhooks.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/endpoints/webhooks/argil/webhooks.argil.controller.ts',
-  },
-  {
-    count: 3,
-    file: 'apps/server/api/src/services/bot-gateway/bot-gateway.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/services/integrations/facebook/controllers/facebook.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/instagram/controllers/instagram.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/services/integrations/meta-ads/controllers/meta-ads-bulk.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/services/integrations/meta-ads/controllers/meta-ads-optimization.controller.ts',
-  },
-  {
-    count: 7,
-    file: 'apps/server/api/src/services/integrations/meta-ads/controllers/meta-ads.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/opuspro/controllers/opuspro.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/services/integrations/threads/controllers/threads-callback.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/services/integrations/whatsapp/controllers/whatsapp.controller.ts',
-  },
-];
+export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] =
+  [];
 
 function hasBodyDecorator(parameter: ts.ParameterDeclaration): boolean {
   return (ts.getDecorators(parameter) ?? []).some((decorator) => {

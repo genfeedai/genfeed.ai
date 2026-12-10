@@ -65,6 +65,7 @@ export type WebsiteCtaPayload = Record<
 export interface EventPageAnalyticsProperties {
   readonly slug: 'christmas';
   readonly lookCount?: number;
+  readonly photos?: number;
   readonly surface?: 'flow' | 'landing' | 'photos' | 'thanks';
 }
 

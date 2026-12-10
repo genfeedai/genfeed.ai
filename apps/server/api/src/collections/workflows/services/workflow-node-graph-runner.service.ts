@@ -721,6 +721,12 @@ export class WorkflowNodeGraphRunnerService {
       }
       return { kind: 'settled', nodeResult: initialResult };
     }
+    if (initialResult.status === 'failed') {
+      // A provider-callback node that fails before it can suspend (admission,
+      // dispatch) carries the real reason in its result. Settle it as that
+      // failure instead of hiding it behind a generic message.
+      return { kind: 'settled', nodeResult: initialResult };
+    }
     if (initialResult.status !== 'running') {
       throw new Error(
         `Provider-callback action ${actionId} returned without suspending`,

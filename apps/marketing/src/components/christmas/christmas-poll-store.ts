@@ -8,6 +8,8 @@ export interface PollSnapshot<T> {
 }
 
 export interface PollStore<T> {
+  /** Reads the value now and resumes polling, for a change the page just made. */
+  refresh: () => void;
   getServerSnapshot: () => PollSnapshot<T>;
   getSnapshot: () => PollSnapshot<T>;
   subscribe: (listener: () => void) => () => void;
@@ -86,6 +88,13 @@ export function createPollStore<T>(options: PollOptions<T>): PollStore<T> {
   return {
     getServerSnapshot: () => LOADING,
     getSnapshot: () => snapshot,
+    refresh() {
+      isFinished = false;
+      if (listeners.size > 0) {
+        if (timer) clearTimeout(timer);
+        start();
+      }
+    },
     subscribe(listener) {
       listeners.add(listener);
       if (listeners.size === 1 && !isFinished) start();

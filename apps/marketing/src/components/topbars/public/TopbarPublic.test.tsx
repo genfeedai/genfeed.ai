@@ -66,20 +66,14 @@ describe('TopbarPublic mobile menu', () => {
     ).toBeInTheDocument();
   });
 
-  it('leads with the account actions, then Pricing, then the groups', () => {
+  it('puts Pricing and the account action in the first row, then the group columns', () => {
     fireEvent.click(renderTopbar());
 
     const links = within(getMobileMenu())
       .getAllByRole('link')
       .map((link) => link.textContent);
 
-    expect(links).toEqual([
-      'Log in',
-      'Pricing',
-      'Blog',
-      'Creators',
-      'Browse all use cases',
-    ]);
+    expect(links).toEqual(['Pricing', 'Blog', 'Log in', 'Creators', 'See all']);
   });
 
   it('sits under the header so the header CTA stays reachable', () => {

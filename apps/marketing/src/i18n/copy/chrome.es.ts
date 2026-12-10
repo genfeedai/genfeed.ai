@@ -233,13 +233,10 @@ export const CHROME_COPY_ES: ChromeCopy = {
       solutions: 'Soluciones',
       useCases: 'Casos de uso',
     },
-    nav: {
-      blog: 'Blog',
-      freeTools: 'Herramientas',
-      pricing: 'Precios',
-    },
+    nav: { pricing: 'Precios' },
     openGenfeed: 'Abrir Genfeed',
     openMenu: 'Abrir el menú',
+    seeAll: 'Ver todo',
     startCreating: 'Empezar',
   },
 };

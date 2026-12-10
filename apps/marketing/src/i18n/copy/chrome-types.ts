@@ -64,9 +64,11 @@ export interface TopbarCopy {
   logIn: string;
   mainNavigation: string;
   menus: Record<TopbarMenuKey, string>;
-  nav: { blog: string; freeTools: string; pricing: string };
+  nav: { pricing: string };
   openGenfeed: string;
   openMenu: string;
+  /** The link under each column of the phone menu to the group's full page. */
+  seeAll: string;
   startCreating: string;
 }
 

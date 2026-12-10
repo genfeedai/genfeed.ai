@@ -100,6 +100,26 @@ describe('shared media resolver preparation and dispatch', () => {
       node,
     );
   });
+  it('reads a catalog aspectRatio as the provider aspect_ratio', () => {
+    const authored = buildVideoGenerationResolverRequest(
+      unwrapExecutableActionNode(
+        actionNode('videoGen', { model: 'test/video', aspectRatio: '9:16' }),
+      ),
+      new Map<string, unknown>(),
+    );
+    const explicit = buildVideoGenerationResolverRequest(
+      unwrapExecutableActionNode(
+        actionNode('videoGen', {
+          model: 'test/video',
+          aspect_ratio: '1:1',
+          aspectRatio: '9:16',
+        }),
+      ),
+      new Map<string, unknown>(),
+    );
+    expect(authored.params.aspect_ratio).toBe('9:16');
+    expect(explicit.params.aspect_ratio).toBe('1:1');
+  });
   it('preserves video reference, last-frame and identity lineage precedence', () => {
     const identityReferences = [{ assetId: 'identity', role: 'character' }];
     const node = unwrapExecutableActionNode(

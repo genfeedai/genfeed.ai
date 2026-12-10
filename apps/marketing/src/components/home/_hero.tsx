@@ -43,7 +43,7 @@ export default function HomeHero({
       <div className="container relative mx-auto px-6 text-center">
         <Text
           as="p"
-          className="animate-gen-stagger-in mb-6"
+          className="animate-gen-stagger-in mb-6 text-xs text-foreground/80"
           data-testid="home-hero-eyebrow"
           variant="eyebrow"
         >

@@ -194,7 +194,9 @@ export class WorkflowEngineConverterService {
         const inputName =
           this.readConfigString(sourceNode?.data?.config, 'inputName') ??
           node.id;
-        const defaultValue = sourceNode?.data?.config?.defaultValue;
+        const defaultValue =
+          sourceNode?.data?.config?.defaultValue ??
+          inputVariableDefaults.get(inputName);
         const value =
           inputValues[inputName] !== undefined
             ? inputValues[inputName]

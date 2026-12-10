@@ -1,8 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import type {
-  BulkUploadStatus,
-  CreativeSource,
-} from '@api/collections/ad-bulk-upload-jobs/schemas/ad-bulk-upload-job.schema';
+import type { BulkUploadStatus } from '@api/collections/ad-bulk-upload-jobs/schemas/ad-bulk-upload-job.schema';
 import { AdBulkUploadJobsService } from '@api/collections/ad-bulk-upload-jobs/services/ad-bulk-upload-jobs.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
@@ -13,6 +10,10 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
+import {
+  MetaAdsBulkJobUpdateDto,
+  MetaAdsBulkUploadDto,
+} from '@api/services/integrations/meta-ads/dto/meta-ads-automation.dto';
 import { AdBulkUploadService } from '@api/services/integrations/meta-ads/services/ad-bulk-upload.service';
 import {
   RateLimit,
@@ -32,24 +33,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
-interface CreateBulkUploadBody {
-  credentialId: string;
-  adAccountId: string;
-  campaignId: string;
-  adSetId: string;
-  creativeSource: CreativeSource;
-  images: string[];
-  videos: string[];
-  headlines: string[];
-  bodyCopies: string[];
-  callToAction?: string;
-  linkUrl: string;
-}
-
-interface UpdateBulkUploadJobBody {
-  status?: BulkUploadStatus;
-}
-
 @AutoSwagger()
 @Controller('services/meta-ads/bulk')
 @UseGuards(RolesGuard)
@@ -68,7 +51,7 @@ export class MetaAdsBulkController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async createBulkUpload(
     @CurrentUser() user: User,
-    @Body() body: CreateBulkUploadBody,
+    @Body() body: MetaAdsBulkUploadDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -152,7 +135,7 @@ export class MetaAdsBulkController {
   async updateJob(
     @CurrentUser() user: User,
     @Param('id') id: string,
-    @Body() body: UpdateBulkUploadJobBody,
+    @Body() body: MetaAdsBulkJobUpdateDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
