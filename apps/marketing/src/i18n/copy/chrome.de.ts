@@ -236,7 +236,7 @@ export const CHROME_COPY_DE: ChromeCopy = {
       solutions: 'Lösungen',
       useCases: 'Anwendungen',
     },
-    nav: { blog: 'Blog', freeTools: 'Gratis-Tools', pricing: 'Preise' },
+    nav: { pricing: 'Preise' },
     openGenfeed: 'Genfeed öffnen',
     openMenu: 'Menü öffnen',
     seeAll: 'Alle ansehen',

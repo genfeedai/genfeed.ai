@@ -21,7 +21,6 @@ export default function AgentFirstActions({
   return (
     <>
       <ConnectAgentButton
-        hasAgentLogos
         label={connectAgentLabel}
         trackingName={trackingName}
       />

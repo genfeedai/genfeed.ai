@@ -76,7 +76,7 @@ export default function TopbarPublicMobileMenu({
     // One layer below the header (`z-50`): the scrim dims the page, not the
     // bar, so the close button and the header CTA stay visible and tappable.
     // ui-guard-allow:overlay -- header dropdown that must keep the bar's close button and CTA tappable, which a modal Dialog makes inert; Escape, focus return and scroll lock live in TopbarPublic
-    <div className="xl:hidden fixed inset-0 z-40">
+    <div className="lg:hidden fixed inset-0 z-40">
       <Button
         type="button"
         variant={ButtonVariant.UNSTYLED}
@@ -94,29 +94,32 @@ export default function TopbarPublicMobileMenu({
       >
         <nav aria-label={copy.mainNavigation} className="container mx-auto p-6">
           {/*
-            The flat links (Pricing, Blog) lead: they are the destinations a
-            visitor on a phone asks for first.
+            The flat links (Pricing) and the account action share the first
+            row: they are what a visitor on a phone asks for first.
           */}
-          {navLinks.length > 0 && (
-            <ul className="flex flex-wrap gap-x-6 border-b border-border pb-4">
-              {navLinks.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className={cn(
-                      linkClass(isLinkActive(pathname, link.href)),
-                      'font-semibold',
-                    )}
-                    onClick={onClose}
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="flex items-center gap-6 border-b border-border pb-4">
+            {navLinks.length > 0 && (
+              <ul className="flex flex-wrap gap-x-6">
+                {navLinks.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      className={cn(
+                        linkClass(isLinkActive(pathname, link.href)),
+                        'font-semibold',
+                      )}
+                      onClick={onClose}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {actions}
+          </div>
 
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-6 py-6 sm:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-6 pt-6 sm:grid-cols-4">
             {dropdowns.map((dropdown) => (
               <li key={dropdown.label} className="min-w-0">
                 <span className="mb-1 block text-xs font-semibold uppercase tracking-label text-foreground/60">
@@ -154,10 +157,6 @@ export default function TopbarPublicMobileMenu({
               </li>
             ))}
           </ul>
-
-          {actions ? (
-            <div className="border-t border-border pt-4">{actions}</div>
-          ) : null}
         </nav>
       </div>
     </div>,

@@ -244,27 +244,16 @@ export default function WebsiteTopbar({
   const isSignedIn = useDeferredIsSignedIn();
   const isHeroCtaRevealed = useHeroCtaRevealed();
 
-  // The bar keeps the agent action on every width, so the menu only adds
-  // the way back in for a returning visitor.
-  const accountLink = isSignedIn ? (
-    <a href={EnvironmentService.apps.app}>{copy.openGenfeed}</a>
-  ) : (
-    <a href={getAppLoginUrl()}>{copy.logIn}</a>
-  );
+  // The menu's first row: Pricing, then the way back in for a returning
+  // visitor at the same level, then the language.
   const mobileActions = (
-    <div className="flex items-center justify-between gap-4">
-      <ButtonTracked
-        asChild
-        size={ButtonSize.PUBLIC}
-        variant={ButtonVariant.LINK}
-        className="px-0 text-sm uppercase"
-        trackingData={{
-          action: isSignedIn ? 'open_app_mobile_menu' : 'log_in_mobile_menu',
-        }}
-        trackingName="topbar_cta_click"
+    <div className="flex flex-1 items-center justify-between gap-6">
+      <a
+        href={isSignedIn ? EnvironmentService.apps.app : getAppLoginUrl()}
+        className="flex min-h-10 items-center text-sm font-semibold text-foreground/70 transition-colors hover:text-foreground"
       >
-        {accountLink}
-      </ButtonTracked>
+        {isSignedIn ? copy.openGenfeed : copy.logIn}
+      </a>
       <PageLanguageSwitcher variant="inline" />
     </div>
   );
@@ -313,52 +302,46 @@ export default function WebsiteTopbar({
       ]}
       navLinks={[
         { href: localizeHref('/pricing', locale), label: copy.nav.pricing },
-        { href: localizeHref('/tools', locale), label: copy.nav.freeTools },
-        { href: localizeHref('/blog', locale), label: copy.nav.blog },
       ]}
       rightContent={
-        <div className="flex items-center gap-3 xl:gap-6">
+        <div className="flex items-center gap-6">
           {!isSignedIn ? (
-            // A plain link beside the menu button until the full nav shows.
-            // It stays put while the hero is on screen: it is quiet enough
-            // not to compete with the hero button, and holding it back left
-            // the menu button floating mid-bar.
-            <ConnectAgentButton
-              label={copy.connectAgent}
-              variant={ButtonVariant.LINK}
-              className="whitespace-nowrap px-0 text-sm uppercase xl:hidden"
-              trackingAction="connect_agent_topbar"
-              trackingName="topbar_cta_click"
-            />
-          ) : null}
-          {!isSignedIn ? (
+            // Held back while the hero's own buttons are on screen; space
+            // stays reserved, so the menu button keeps its place at the far
+            // right and the action appears beside it once scrolled past.
             <div
               data-testid="topbar-actions"
               className={cn(
-                'hidden items-center gap-6 transition-[opacity,visibility] duration-200 xl:flex',
+                'flex items-center gap-6 transition-[opacity,visibility] duration-200',
                 !isHeroCtaRevealed && HERO_CTA_PENDING_CLASS,
               )}
             >
               <a
                 href={getAppLoginUrl()}
-                className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground xl:block"
+                className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground lg:block"
               >
                 {copy.logIn}
               </a>
-              {/* Agents first: the bar's primary action is the one the
-                  homepage sells, with the agents it works in shown inside it.
-                  Creating in the app is the quieter second path, on wide
-                  screens only. */}
+              {/* Agents first: Connect Agent is the bar's primary action.
+                  Creating in the app is the quieter path, on wide screens. */}
               <a
                 href={getAppSignUpUrl()}
                 className="hidden whitespace-nowrap text-xs font-semibold uppercase tracking-label text-foreground/60 transition-colors hover:text-foreground 2xl:block"
               >
                 {copy.startCreating}
               </a>
+              {/* A plain link beside the menu button until the full nav
+                  shows; a button from there. */}
               <ConnectAgentButton
-                hasAgentLogos
                 label={copy.connectAgent}
-                className="hidden h-9 whitespace-nowrap px-4 text-sm uppercase xl:inline-flex"
+                variant={ButtonVariant.LINK}
+                className="whitespace-nowrap px-0 text-sm uppercase lg:hidden"
+                trackingAction="connect_agent_topbar"
+                trackingName="topbar_cta_click"
+              />
+              <ConnectAgentButton
+                label={copy.connectAgent}
+                className="hidden h-9 whitespace-nowrap px-5 text-sm uppercase lg:inline-flex"
                 trackingAction="connect_agent_topbar"
                 trackingName="topbar_cta_click"
               />
@@ -371,7 +354,7 @@ export default function WebsiteTopbar({
               {copy.app}
             </a>
           )}
-          <PageLanguageSwitcher className="hidden xl:block" />
+          <PageLanguageSwitcher className="hidden lg:block" />
         </div>
       }
     />

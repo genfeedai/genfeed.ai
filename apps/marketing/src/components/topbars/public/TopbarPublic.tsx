@@ -252,7 +252,7 @@ export default function TopbarPublic({
             </div>
 
             {/* Desktop Navigation */}
-            <nav className="hidden xl:block">
+            <nav className="hidden lg:block">
               <ul className="flex items-center gap-5 2xl:gap-8">
                 {/* Dropdowns */}
                 {dropdowns.map((dropdown) => {
@@ -321,10 +321,12 @@ export default function TopbarPublic({
             </nav>
           </div>
 
-          {/* Right: the menu button, then the CTA. */}
-          <div className="flex items-center gap-2 sm:gap-4">
-            {/* Menu button until the full nav fits beside the actions (xl). */}
-            <div className="xl:hidden">
+          {/* Right: the CTA, then the menu button at the far right. */}
+          <div className="flex items-center gap-4">
+            {rightContent}
+
+            {/* Menu button until the full nav fits beside the actions (lg). */}
+            <div className="lg:hidden">
               <Button
                 ref={menuButtonRef}
                 type="button"
@@ -342,7 +344,6 @@ export default function TopbarPublic({
                 )}
               </Button>
             </div>
-            {rightContent}
           </div>
         </div>
 
