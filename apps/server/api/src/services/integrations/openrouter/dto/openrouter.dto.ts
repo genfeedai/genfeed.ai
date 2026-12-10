@@ -79,6 +79,19 @@ export interface OpenRouterJsonSchemaSpec {
   strict?: boolean;
 }
 
+export type OpenRouterNativeMediaInput =
+  | { type: 'input_audio'; input_audio: { data: string; format: string } }
+  | { type: 'input_video'; video_url: string };
+
+export interface OpenRouterMediaCompletionParams {
+  model: string;
+  instructions: string;
+  prompt: string;
+  media: OpenRouterNativeMediaInput;
+  maxOutputTokens: number;
+  format: OpenRouterJsonSchemaSpec;
+}
+
 export interface OpenRouterResponseFormat {
   type: 'json_schema';
   json_schema: OpenRouterJsonSchemaSpec;

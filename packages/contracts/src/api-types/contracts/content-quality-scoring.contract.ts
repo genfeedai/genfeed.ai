@@ -18,6 +18,64 @@ export type ContentQualityScoring = z.infer<typeof contentQualityScoringSchema>;
 
 export const CONTENT_QUALITY_SCORING_SCHEMA_NAME = 'content_quality_scoring';
 
+export const MEDIA_ASSESSMENT_DIMENSIONS = [
+  'brief',
+  'visual',
+  'voice',
+  'audio',
+  'motion',
+  'editing',
+] as const;
+export const mediaContentAssessmentSchema = z
+  .object({
+    score: z.number().min(1).max(10).nullable(),
+    feedback: z.array(z.string()),
+    suggestions: z.array(z.string()),
+    checks: z
+      .array(
+        z
+          .object({
+            dimension: z.enum(MEDIA_ASSESSMENT_DIMENSIONS),
+            status: z.enum(['pass', 'fail', 'not_assessed', 'not_applicable']),
+            severity: z.enum(['info', 'warning', 'critical']),
+            evidence: z.string().min(1),
+            startSeconds: z.number().nonnegative().nullable(),
+            endSeconds: z.number().nonnegative().nullable(),
+          })
+          .strict(),
+      )
+      .length(MEDIA_ASSESSMENT_DIMENSIONS.length),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (
+      new Set(value.checks.map((check) => check.dimension)).size !==
+      MEDIA_ASSESSMENT_DIMENSIONS.length
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Each media dimension must appear exactly once',
+        path: ['checks'],
+      });
+    }
+    value.checks.forEach((check, index) => {
+      if (
+        check.startSeconds !== null &&
+        check.endSeconds !== null &&
+        check.endSeconds < check.startSeconds
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Evidence end precedes start',
+          path: ['checks', index],
+        });
+      }
+    });
+  });
+export type MediaContentAssessment = z.infer<
+  typeof mediaContentAssessmentSchema
+>;
+
 /**
  * Bounded rubric for visual content (#4881). Enums rather than prose so the
  * flags below are derived deterministically, never parsed from text.

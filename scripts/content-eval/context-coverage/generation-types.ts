@@ -54,6 +54,14 @@ const API = 'apps/server/api/src';
 
 export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
   {
+    enumRefs: {},
+    id: 'native-media-assessment',
+    path: 'exempt',
+    source: `${API}/services/content-quality/media-content-assessment.service.ts`,
+    smoke: null,
+    note: 'Advisory inspection of an existing tenant-scoped asset, not a generator. BrandVideoContextService supplies approved video rules when available; missing evidence stays unassessed. No public caller is enabled.',
+  },
+  {
     enumRefs: {
       ContentType: ['CAPTION'],
       GenerationType: ['POST'],

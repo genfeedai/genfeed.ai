@@ -14,6 +14,7 @@ import { OpenAiOAuthService } from '@api/services/integrations/openai-llm/servic
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
+  OpenRouterMediaCompletionParams,
   OpenRouterMessage,
   OpenRouterStreamTokenHandler,
 } from '@api/services/integrations/openrouter/dto/openrouter.dto';
@@ -25,6 +26,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+import type { ZodType } from 'zod';
 
 type LlmProvider = 'anthropic' | 'dedicated' | 'openai' | 'openrouter';
 
@@ -357,6 +359,53 @@ export class LlmDispatcherService {
       },
       schema,
       schemaName,
+    });
+  }
+
+  async completeMediaStructured<TResult>(
+    params: Omit<OpenRouterMediaCompletionParams, 'format'> & {
+      schema: ZodType<TResult>;
+      schemaName: string;
+      onAttempt?: (
+        response: OpenRouterChatCompletionResponse,
+      ) => void | Promise<void>;
+    },
+    organizationId?: string,
+    callContext?: ILlmCompletionCallContext,
+  ): Promise<TResult> {
+    const apiKeyOverride = organizationId
+      ? await this.resolveApiKey(organizationId, 'openrouter')
+      : undefined;
+    const format = buildStructuredResponseFormat(
+      params.schemaName,
+      toStructuredJsonSchema(params.schema),
+    ).json_schema;
+    return runStructuredCompletion({
+      schema: params.schema,
+      schemaName: params.schemaName,
+      attempt: async (repair) => {
+        const prompt = repair
+          ? `${params.prompt}\n\n${repair.instruction}\nPrevious answer:\n${repair.previousRaw}`
+          : params.prompt;
+        const response = await this.dispatchWithTelemetry(
+          () =>
+            this.openRouterService.mediaCompletion(
+              { ...params, format, prompt },
+              apiKeyOverride,
+            ),
+          {
+            model: params.model,
+            messages: [{ role: 'user', content: params.prompt }],
+            max_tokens: params.maxOutputTokens,
+          },
+          organizationId,
+          'openrouter',
+          Boolean(apiKeyOverride),
+          callContext,
+        );
+        await params.onAttempt?.(response);
+        return response.choices[0]?.message.content ?? null;
+      },
     });
   }
 

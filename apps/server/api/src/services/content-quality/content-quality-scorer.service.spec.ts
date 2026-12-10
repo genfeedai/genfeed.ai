@@ -443,6 +443,16 @@ describe('ContentQualityScorerService video scoring', () => {
     expect(text).toContain('Frame 2: middle frame (6.0s)');
     expect(text).toContain('Frame 3: last frame (11.9s)');
     expect(result.contentType).toBe('video');
+    expect(result.observation).toMatchObject({
+      method: 'sampled-frames',
+      frameSeconds: [0, 6, 11.9],
+      unassessed: expect.arrayContaining([
+        'audio',
+        'editing-rhythm',
+        'continuous-motion',
+      ]),
+      isDecisionGrade: false,
+    });
     expect(result.score).toBe(7);
   });
 

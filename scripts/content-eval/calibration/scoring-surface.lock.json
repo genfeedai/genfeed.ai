@@ -1,6 +1,6 @@
 {
   "text": {
-    "digest": "sha256:8828d7bf533b3ee5347a9cece877a203c9c91cb4bfa6427ae781d428a78e2a80",
+    "digest": "sha256:f4080188f97b9c4015ae1b8d29f75d331e26b1f268fd6a9fe63a2d5c98f03ae8",
     "files": [
       {
         "digest": "sha256:d59ac21b872f21f23d3d53700b3616fd55a782827e2e99d6b97c609bab72ec6f",
@@ -23,7 +23,7 @@
         "path": "apps/server/api/src/services/content-quality/content-quality-scorer.prompts.ts"
       },
       {
-        "digest": "sha256:573a3dfac26d45494deeebef528d91033da344ec025f5d16dbfbf81b4a14b396",
+        "digest": "sha256:9ded70929594799955998c20bbb79f762592e4c2cb2cab990540bd268601f909",
         "path": "apps/server/api/src/services/content-quality/content-quality-scorer.service.ts"
       },
       {
@@ -48,8 +48,32 @@
   },
   "version": "scoring-surface-v1",
   "vision": {
-    "digest": "sha256:2f85882c3d6d7b6e75a64e6fe6d1dd76b1ab682bb515792379852b09fe31b5fa",
+    "digest": "sha256:60dc0ce9eb15b6e2a2a1c69e27cdb96027903a04eebb01864d53807d3eb35af7",
     "files": [
+      {
+        "digest": "sha256:5acaeed7f1d5a4a9a27671bca9735217838d1a35ea5ac08aa182c826a9395b54",
+        "path": "apps/server/api/src/services/content-quality/content-quality-scorer.prompts.ts"
+      },
+      {
+        "digest": "sha256:9ded70929594799955998c20bbb79f762592e4c2cb2cab990540bd268601f909",
+        "path": "apps/server/api/src/services/content-quality/content-quality-scorer.service.ts"
+      },
+      {
+        "digest": "sha256:d6123d458f03ba40c2324b2451ce30c90a58025df5f2c331e2e8026162f5dd52",
+        "path": "apps/server/api/src/services/content-quality/media-content-assessment.service.ts"
+      },
+      {
+        "digest": "sha256:68c4d3ca0decb76f967244d41cfcad58bbbdcf8a03297554bc685001b0045b68",
+        "path": "apps/server/api/src/services/content-quality/video-frame-sampler.service.ts"
+      },
+      {
+        "digest": "sha256:e33352412310abeba0576a336de59d8f2bc2dc33b53982c70dac5a1573ca2378",
+        "path": "packages/contracts/src/api-types/contracts/content-quality-scoring.contract.ts"
+      },
+      {
+        "digest": "sha256:e46c852dd81d0b05ab6014d7b8ed73f9e62d09e3c8dee12dbb9ca91da43e1e56",
+        "path": "scripts/content-eval/media/contracts.ts"
+      },
       {
         "digest": "sha256:a5af9537056bedb46d3ecf35e7e5eda90c6dbfb393ede0462b0a46180e9b1637",
         "path": "scripts/content-eval/media/judge.ts"
