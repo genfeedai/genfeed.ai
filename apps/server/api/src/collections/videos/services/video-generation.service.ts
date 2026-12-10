@@ -8,7 +8,10 @@ import {
   bindSeedanceVideoReferences,
   seedanceVideoReferenceLimit,
 } from '@api/collections/videos/services/seedance-reference-evidence.util';
-import type { ResolvedVideoGenerationRequest } from '@api/collections/videos/services/video-generation.types';
+import type {
+  ResolvedVideoGenerationRequest,
+  VideoGenerationContext,
+} from '@api/collections/videos/services/video-generation.types';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
 import {
@@ -26,6 +29,7 @@ import type { RequestWithContext as Request } from '@api/common/middleware/reque
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import { getProviderVideoInputLimits } from '@api/services/generation-brief/provider-video-input-limits';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
@@ -63,6 +67,32 @@ export class VideoGenerationService {
     private readonly dispatchClaims: VideoGenerationDispatchClaimService,
   ) {}
 
+  private assertSourceVideoModel(createVideoDto: CreateVideoDto): void {
+    if (
+      createVideoDto.sourceVideoId &&
+      !getProviderVideoInputLimits(createVideoDto.model ?? '')
+    )
+      throw new BadRequestException(
+        'Source-video editing requires Kling 4.0 or Flash on Replicate.',
+      );
+  }
+
+  private assertPreparedDispatchReferences(
+    context: Pick<
+      VideoGenerationContext,
+      'modelEndpoint' | 'nativeVideoReferences' | 'preparedFalDispatch'
+    >,
+  ): void {
+    if (
+      seedanceVideoReferenceLimit(context.modelEndpoint ?? '') &&
+      context.preparedFalDispatch?.input.video_urls !== undefined
+    )
+      assertPreparedSeedanceReferenceUrls(
+        context.nativeVideoReferences ?? [],
+        context.preparedFalDispatch.input.video_urls,
+      );
+  }
+
   async generateVideo(
     user: User,
     createVideoDto: CreateVideoDto,
@@ -72,6 +102,7 @@ export class VideoGenerationService {
     onCreditsPrepared?: () => Promise<void>,
     runReferences?: readonly GenerationBriefReference[],
   ): Promise<JsonApiSingleResponse> {
+    this.assertSourceVideoModel(createVideoDto);
     if (createVideoDto.model?.startsWith('crun/')) {
       if (createVideoDto.adPreset)
         throw new BadRequestException({
@@ -113,14 +144,7 @@ export class VideoGenerationService {
         }
         await onPlaceholderCreated?.(context.ingredientData.id.toString());
         this.executionService.prepareProviderDispatch(context);
-        if (
-          seedanceVideoReferenceLimit(context.modelEndpoint ?? '') &&
-          context.preparedFalDispatch?.input.video_urls !== undefined
-        )
-          assertPreparedSeedanceReferenceUrls(
-            context.nativeVideoReferences ?? [],
-            context.preparedFalDispatch.input.video_urls,
-          );
+        this.assertPreparedDispatchReferences(context);
         const referenceEvidence = context.nativeVideoReferences?.length
           ? bindSeedanceVideoReferences(
               context.modelEndpoint ?? '',
@@ -134,13 +158,14 @@ export class VideoGenerationService {
             context.preparedFalDispatch?.input.video_urls,
           );
         await this.creditsService.ensureDeferredCredits(
-          createVideoDto,
+          resolved.createVideoDto,
           resolved.model,
           resolved.user.organizationId,
           request,
           context.preparedFalDispatch?.input ?? context.promptParams,
           referenceEvidence ??
-            (billsMinimaxH3ReferenceSeconds(resolved.model)
+            (billsMinimaxH3ReferenceSeconds(resolved.model) ||
+            getProviderVideoInputLimits(resolved.model)
               ? { inputDuration: context.referenceVideoSeconds ?? 0 }
               : undefined),
         );

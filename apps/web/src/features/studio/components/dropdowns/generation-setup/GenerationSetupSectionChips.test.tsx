@@ -258,6 +258,36 @@ describe('GenerationSetupSectionChips', () => {
       expect(onApplyPreset).toHaveBeenCalledWith(savedLook);
     });
 
+    it('opens a seasonal collection separately from everyday presets and applies a look', () => {
+      const onApplySystemPreset = vi.fn();
+      render(
+        <GenerationSetupSectionChips
+          {...props}
+          showPresets
+          systemPresets={systemPresets}
+          onApplySystemPreset={onApplySystemPreset}
+          seasonalCollections={[
+            {
+              id: 'christmas',
+              label: 'Christmas',
+              presets: [{ id: 'seasonal-card', label: 'Christmas card' }],
+            },
+          ]}
+        />,
+      );
+      openPresets();
+      expect(
+        screen.queryByRole('menuitem', { name: 'Apply preset Christmas card' }),
+      ).toBeNull();
+      fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Christmas' }), {
+        key: 'ArrowRight',
+      });
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Apply preset Christmas card' }),
+      );
+      expect(onApplySystemPreset).toHaveBeenCalledWith('seasonal-card');
+    });
+
     it('saves the current setup under a typed name and closes the menu', () => {
       const onSavePreset = vi.fn();
       render(

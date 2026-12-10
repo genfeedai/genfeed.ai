@@ -7,12 +7,18 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from '@ui/primitives/dropdown-menu';
 import { Check, RotateCcw, Trash2, X } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import GenerationSetupSavePresetRow from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupSavePresetRow';
-import type { GenerationSetupPresetsMenuBodyProps } from '@/features/studio/props/generation-setup.props';
+import type {
+  GenerationSetupPresetsMenuBodyProps,
+  GenerationSetupSystemPreset,
+} from '@/features/studio/props/generation-setup.props';
 
 /**
  * The body of the Presets menu: the built-in presets with their cover and the
@@ -32,11 +38,44 @@ export default function GenerationSetupPresetsMenu({
   onSavePreset,
   presets,
   systemPresets = [],
+  seasonalCollections = [],
   setup,
 }: GenerationSetupPresetsMenuBodyProps) {
   const translate = useTranslations('agent.generationSetup');
   const hasPin = Boolean(setup.presetId && onClearPreset);
   const hasBoth = systemPresets.length > 0 && presets.length > 0;
+
+  const renderPreset = (preset: GenerationSetupSystemPreset) => (
+    <DropdownMenuItem
+      aria-label={translate('applyPreset', { label: preset.label })}
+      className="gap-2"
+      disabled={isDisabled}
+      key={preset.id}
+      onSelect={() => onApplySystemPreset?.(preset.id)}
+    >
+      {preset.coverUrl ? (
+        <span className="relative size-8 shrink-0 overflow-hidden rounded-md bg-muted">
+          <Image
+            alt=""
+            className="object-cover"
+            fill
+            sizes="32px"
+            src={preset.coverUrl}
+            unoptimized
+          />
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1 truncate">{preset.label}</span>
+      {preset.aspectRatio ? (
+        <span className="text-xs text-muted-foreground">
+          {preset.aspectRatio}
+        </span>
+      ) : null}
+      {setup.presetId === preset.id ? (
+        <Check aria-hidden="true" className="size-3.5 shrink-0" />
+      ) : null}
+    </DropdownMenuItem>
+  );
 
   return (
     <>
@@ -85,36 +124,16 @@ export default function GenerationSetupPresetsMenu({
           {translate('loadingPresets')}
         </span>
       ) : null}
-      {systemPresets.map((preset) => (
-        <DropdownMenuItem
-          aria-label={translate('applyPreset', { label: preset.label })}
-          className="gap-2"
-          disabled={isDisabled}
-          key={preset.id}
-          onSelect={() => onApplySystemPreset?.(preset.id)}
-        >
-          {preset.coverUrl ? (
-            <span className="relative size-8 shrink-0 overflow-hidden rounded-md bg-muted">
-              <Image
-                alt=""
-                className="object-cover"
-                fill
-                sizes="32px"
-                src={preset.coverUrl}
-                unoptimized
-              />
-            </span>
-          ) : null}
-          <span className="min-w-0 flex-1 truncate">{preset.label}</span>
-          {preset.aspectRatio ? (
-            <span className="text-xs text-muted-foreground">
-              {preset.aspectRatio}
-            </span>
-          ) : null}
-          {setup.presetId === preset.id ? (
-            <Check aria-hidden="true" className="size-3.5 shrink-0" />
-          ) : null}
-        </DropdownMenuItem>
+      {systemPresets.map(renderPreset)}
+      {seasonalCollections.map((collection) => (
+        <DropdownMenuSub key={collection.id}>
+          <DropdownMenuSubTrigger>{collection.label}</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuLabel>{collection.label}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {collection.presets.map(renderPreset)}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
       ))}
       {presets.length > 0 ? (
         <>

@@ -80,6 +80,7 @@ export const MEDIA_GENERATION_TYPE_PARAMETERS: Readonly<
     'imageUrl',
     'isDraft',
     'videoReferences',
+    'sourceVideoId',
   ]),
   voice: new Set([
     ...SHARED_PARAMETERS,

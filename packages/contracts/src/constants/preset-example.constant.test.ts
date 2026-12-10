@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PresetExample } from '../interfaces/elements/preset-example.interface';
 import {
   PRESET_EXAMPLES_MAX,
+  presetCoverProblem,
   presetExampleProblems,
   presetsWithoutExample,
 } from './preset-example.constant';
@@ -95,5 +96,36 @@ describe('preset examples', () => {
         { examples: [], key: 'b' },
       ]),
     ).toEqual(['b']);
+  });
+});
+
+describe('presetCoverProblem', () => {
+  it('accepts absent, base, and numbered revision covers on the public CDN', () => {
+    expect(presetCoverProblem('christmas-card', undefined)).toBeUndefined();
+    expect(
+      presetCoverProblem(
+        'christmas-card',
+        'https://cdn.genfeed.ai/assets/cards/presets/christmas-card.webp',
+      ),
+    ).toBeUndefined();
+    expect(
+      presetCoverProblem(
+        'christmas-card',
+        'https://cdn.genfeed.ai/assets/cards/presets/christmas-card-3.webp',
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    'https://example.com/assets/cards/presets/christmas-card.webp',
+    'https://cdn.genfeed.ai/assets/cards/presets/other.webp',
+    'https://cdn.genfeed.ai/assets/cards/presets/christmas-card-0.webp',
+    'https://cdn.genfeed.ai/assets/cards/presets/christmas-card-v3.webp',
+    'https://cdn.genfeed.ai/assets/cards/presets/christmas-card-3.webp?sig=1',
+    'https://cdn.genfeed.ai/assets/cards/presets/christmas-card.png',
+  ])('refuses invalid cover %s', (cover) => {
+    expect(presetCoverProblem('christmas-card', cover)).toMatch(
+      /cover must be https:\/\/cdn\.genfeed\.ai\/assets\/cards\/presets\/christmas-card\.webp/,
+    );
   });
 });

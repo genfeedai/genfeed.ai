@@ -342,8 +342,7 @@ function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
 }
 
 /**
- * The brief before anything generates. Its three buttons send the prompts the
- * app's card sends: generate versions, generate one, edit the brief.
+ * The brief before generation; actions send the app's fixed prompts.
  */
 function briefCards(action: AgentBriefCardAction): McpCard[] {
   const generate = buildBriefGenerateVersionsPrompt(
@@ -358,7 +357,7 @@ function briefCards(action: AgentBriefCardAction): McpCard[] {
       ? buildBriefPlanPrompt(action.briefId)
       : '';
   const actions = [
-    ...(generate
+    ...(generate && action.versionCount > 1
       ? [
           {
             kind: 'follow_up' as const,
@@ -444,16 +443,16 @@ function briefCards(action: AgentBriefCardAction): McpCard[] {
 }
 
 /**
- * One card per version, each with the follow-ups of a result card (only "Use
- * this" while it is still rendering), and one card to generate more.
+ * One media card per version. Pending tiles reconcile their asset through
+ * the same status reader as a generation result; only ready media has actions.
  */
 function versionsCards(action: AgentVersionsCardAction): McpCard[] {
   const tiles = action.versions.map((version) => {
     const followUps = buildResultFollowUps(version.assetKind, version.assetId);
-    const shown =
-      version.status === 'ready'
-        ? followUps
-        : followUps.filter((followUp) => followUp.id === 'use');
+    const shown = version.status === 'ready' ? followUps : [];
+    const url = safeCardUrl(version.url ?? '');
+    const isPending =
+      version.status === 'processing' || (version.status === 'ready' && !url);
     return summaryCard(
       version.label,
       [
@@ -469,15 +468,25 @@ function versionsCards(action: AgentVersionsCardAction): McpCard[] {
         ...fact('On brand', buildOnBrandLine(version.onBrand)),
       ],
       {
+        kind: version.assetKind,
+        status: version.status,
+        isPending,
+        stage:
+          version.status === 'ready' && !url ? 'Loading preview' : undefined,
+        description: [
+          `Round ${version.round}`,
+          buildOnBrandLine(version.onBrand),
+          version.reason,
+        ]
+          .filter(Boolean)
+          .join('\n'),
         actions: shown.map((followUp) => ({
           kind: 'follow_up' as const,
           label: followUp.label,
           prompt: followUp.prompt,
         })),
-        id: `${action.id}-${version.id}`,
-        ...(version.url && safeCardUrl(version.url)
-          ? { linkLabel: 'Open', url: safeCardUrl(version.url) }
-          : {}),
+        id: version.assetId,
+        ...(url ? { linkLabel: 'Open', url } : {}),
       },
     );
   });

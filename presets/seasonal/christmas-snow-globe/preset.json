@@ -1,0 +1,9 @@
+{
+  "key": "christmas-snow-globe",
+  "label": "Snow globe",
+  "type": "image-edit",
+  "description": "You inside a winter scene.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/christmas-snow-globe-3.webp",
+  "prompt": "This exact person holding a real glass snow globe up beside their face in a cosy living room, a tiny winter village with pine trees inside it, window light reflecting on the glass, their face large and clearly visible. Shot on an iPhone, HD but natural: a real phone-camera photo with natural light for the scene, true-to-life skin texture with visible pores, subtle grain, honest colours, slightly imperfect framing, no portrait-mode blur, no retouched plastic skin, no glow or HDR sheen. The person looks genuinely happy: a big warm natural smile and laughing eyes. A light flattering touch is fine (good light, tidy hair, clear skin) but the face must stay theirs. Keep the face, hair colour, skin tone and age of the person in the photo clearly recognisable as the same person. Natural anatomy, correct hands, no text, watermark or logos.",
+  "values": {}
+}

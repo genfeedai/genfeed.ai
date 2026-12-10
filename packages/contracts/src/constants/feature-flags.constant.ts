@@ -26,11 +26,15 @@ export const PLATFORM_MODULE_FLAG_KEYS = [
   'automation',
 ] as const;
 
+/** Seasonal collections stay hidden until an operator enables them. */
+export const PLATFORM_SEASONAL_FLAG_KEYS = ['seasonal_christmas'] as const;
+
 /** Product features, switched from Admin → Flags. */
 export const PLATFORM_FEATURE_FLAG_KEYS = [
   'library_canvas',
   'low_credits_banner',
   'turbo_ideas',
+  ...PLATFORM_SEASONAL_FLAG_KEYS,
 ] as const;
 
 export type PlatformModuleFlagKey = (typeof PLATFORM_MODULE_FLAG_KEYS)[number];
@@ -54,9 +58,16 @@ const PLATFORM_RELEASE_FLAG_KEY_SET = new Set<string>(
   PLATFORM_RELEASE_FLAG_KEYS,
 );
 
-/** Release flags default off (preview only); every other flag defaults on. */
+const PLATFORM_SEASONAL_FLAG_KEY_SET = new Set<string>(
+  PLATFORM_SEASONAL_FLAG_KEYS,
+);
+
+/** Releases and seasonal collections default off; everyday features default on. */
 function isPlatformFlagDefaultOn(key: PlatformFlagKey): boolean {
-  return !PLATFORM_RELEASE_FLAG_KEY_SET.has(key);
+  return (
+    !PLATFORM_RELEASE_FLAG_KEY_SET.has(key) &&
+    !PLATFORM_SEASONAL_FLAG_KEY_SET.has(key)
+  );
 }
 
 /**
@@ -68,6 +79,7 @@ function isPlatformFlagDefaultOn(key: PlatformFlagKey): boolean {
 export const PLATFORM_FLAG_PARENTS: Readonly<
   Partial<Record<PlatformFlagKey, PlatformFlagKey>>
 > = {
+  seasonal_christmas: 'studio',
   turbo_ideas: 'turbo',
   library_canvas: 'library',
   reply_bot: 'messages',
@@ -84,7 +96,7 @@ export function getPlatformFlagChildren(
 
 /**
  * What a deployment gets until an operator changes a flag: modules and
- * features on, release items unreleased (preview only).
+ * everyday features on, seasonal collections off, releases preview-only.
  */
 export const DEFAULT_PLATFORM_FLAGS: PlatformFlagValues = Object.freeze(
   Object.fromEntries(
@@ -101,7 +113,8 @@ export function isPlatformFlagKey(value: string): value is PlatformFlagKey {
 /**
  * The one rule for "is this platform flag on": an explicit boolean wins, and
  * a flag the map does not carry takes its `DEFAULT_PLATFORM_FLAGS` value, so
- * a module added by a newer release is on and a release stays off. Every
+ * an everyday feature added by a newer release is on while releases and seasonal
+ * collections stay off. Every
  * surface (rail, Apps page, route gate, modules settings) asks through here.
  */
 export function isPlatformFlagOn(
@@ -114,9 +127,8 @@ export function isPlatformFlagOn(
 
 /**
  * Narrow the persisted `flags` JSON. A missing, unknown or malformed entry
- * keeps its default: a module or feature flag added by a newer release is on
- * until an operator switches it off, and a release flag stays preview-only
- * until an operator releases it.
+ * keeps its default: everyday features stay on; seasonal collections and
+ * release items wait for an operator to enable them.
  */
 export function parsePlatformFlags(value: unknown): PlatformFlagValues {
   const stored =

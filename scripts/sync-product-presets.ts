@@ -57,6 +57,7 @@ const GROUP_EXPORTS = {
   ad: 'AD_PRESET_DATA',
   b2b: 'B2B_PLAYBOOK_DATA',
   cinematic: 'CINEMATIC_SHORT_DATA',
+  seasonal: 'SEASONAL_PRESET_DATA',
   studio: 'STUDIO_SYSTEM_PRESET_DATA',
 } as const;
 type Group = keyof typeof GROUP_EXPORTS;

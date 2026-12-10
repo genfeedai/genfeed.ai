@@ -294,6 +294,7 @@ describe('reviewed rate sheet', () => {
           duration: 5,
           modelKey: entry.endpoint,
           provider: 'replicate',
+          ...(variant === 'video-input' ? { inputDuration: 5 } : {}),
           selectors: {
             model_variant: variant,
             ...(resolution ? { resolution } : {}),
@@ -363,5 +364,57 @@ describe('reviewed rate sheet', () => {
   it('never lists a model as both priced and unpriced', () => {
     for (const entry of REVIEWED_RATE_SHEET_ENTRIES)
       expect(UNPRICED_MODELS[entry.endpoint], entry.endpoint).toBeUndefined();
+  });
+  it.each([
+    [3, 0.63],
+    [5, 0.63],
+    [12, 1.071],
+  ])(
+    'bills Flash output plus max(input %s s, output) at $%s',
+    (inputDuration, expected) => {
+      const entry = findReviewedRateSheetEntry(
+        'replicate',
+        'kwaivgi/kling-v4-flash',
+      );
+      if (!entry) throw new Error('Missing Flash tariff');
+      const quote = quoteModelBillablePricing(
+        profileFor(entry),
+        {
+          modelKey: entry.endpoint,
+          provider: entry.provider,
+          duration: 5,
+          inputDuration,
+          selectors: { model_variant: 'video-input' },
+        },
+        1,
+        entry.verifiedAt,
+        { kind: 'dispatch', input: { base_video: 'owned-source' } },
+      );
+      expect(quote).toMatchObject({
+        status: 'priced',
+        snapshot: { providerCostUsd: expected },
+      });
+    },
+  );
+  it('refuses a video-input tariff without measured input duration', () => {
+    const entry = findReviewedRateSheetEntry(
+      'replicate',
+      'kwaivgi/kling-v4-flash',
+    );
+    if (!entry) throw new Error('Missing Flash tariff');
+    expect(
+      quoteModelBillablePricing(
+        profileFor(entry),
+        {
+          modelKey: entry.endpoint,
+          provider: entry.provider,
+          duration: 5,
+          selectors: { model_variant: 'video-input' },
+        },
+        1,
+        entry.verifiedAt,
+        { kind: 'dispatch', input: { base_video: 'owned-source' } },
+      ),
+    ).toMatchObject({ status: 'unresolved' });
   });
 });

@@ -343,6 +343,17 @@ describe('cards the app already builds, shown over MCP', () => {
       expect(JSON.stringify(card)).not.toMatch(/credit|price/i);
     });
 
+    it('offers only Generate one when the brief has one version', () => {
+      const card = buildCardView('propose_brief', {}, [
+        { ...brief, versionCount: 1 },
+      ])?.cards[0];
+      expect(card?.actions?.map((action) => action.label)).toEqual([
+        'Generate one',
+        'Plan the shots',
+        'Edit brief',
+      ]);
+    });
+
     it('offers the shot plan only for a video with more than one scene', () => {
       const plan = buildCardView('propose_brief', {}, [brief])?.cards[0]
         ?.actions?.[2];
@@ -383,6 +394,7 @@ describe('cards the app already builds, shown over MCP', () => {
           },
           round: 1,
           status: 'ready',
+          url: 'https://cdn.genfeed.ai/version-1.mp4',
         },
         {
           assetId: 'a2',
@@ -415,9 +427,17 @@ describe('cards the app already builds, shown over MCP', () => {
         label: 'Status',
         value: 'Generating',
       });
-      expect(processing.actions?.map((action) => action.label)).toEqual([
-        'Use this',
-      ]);
+      expect(processing.actions?.map((action) => action.label)).toEqual([]);
+      expect(ready).toMatchObject({
+        kind: 'video',
+        id: 'a1',
+        url: 'https://cdn.genfeed.ai/version-1.mp4',
+      });
+      expect(processing).toMatchObject({
+        kind: 'video',
+        id: 'a2',
+        isPending: true,
+      });
       expect(more.actions?.[0]).toMatchObject({
         label: 'Generate more',
         prompt: expect.stringContaining('as round 2'),

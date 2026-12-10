@@ -27,6 +27,14 @@
       "b2b-stat-insight-card",
       "b2b-case-study-slide",
       "b2b-ad-variation"
+    ],
+    "seasonal": [
+      "christmas-card",
+      "christmas-fireside",
+      "christmas-santa-hat-selfie",
+      "christmas-snow-globe",
+      "christmas-ugly-sweater",
+      "christmas-winter-walk"
     ]
   }
 }
