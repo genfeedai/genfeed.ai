@@ -131,7 +131,7 @@ export class AdsGatewayCreateAdSetDto extends AdsGatewayContextBodyDto {
   @ApiProperty({
     description:
       'Targeting as the platform adapter reads it; its shape differs per platform',
-    type: 'object',
+    type: Object,
   })
   @IsObject()
   readonly targeting!: Record<string, unknown>;
