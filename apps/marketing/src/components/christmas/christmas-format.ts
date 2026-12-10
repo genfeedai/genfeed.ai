@@ -8,6 +8,7 @@ import {
   getEventPacks,
 } from '@genfeedai/contracts/constants';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
+import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
 const INTL_LOCALES: Record<MarketingLocale, string> = {
   de: 'de-DE',
