@@ -7,7 +7,6 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  captureAnalyticsEvent: vi.fn(),
   host: {
     isContextOpen: false,
     onCloseContext: vi.fn(),
@@ -18,14 +17,6 @@ const mocks = vi.hoisted(() => ({
   user: { isOnboardingCompleted: true } as {
     isOnboardingCompleted?: boolean;
   } | null,
-}));
-
-vi.mock('@/lib/analytics', () => ({
-  ANALYTICS_EVENTS: {
-    AGENT_LAYOUT_MODE_CHANGED: 'agent_layout_mode_changed',
-    AGENT_OUTPUT_ACTION_CLICKED: 'agent_output_action_clicked',
-  },
-  captureAnalyticsEvent: mocks.captureAnalyticsEvent,
 }));
 
 vi.mock('@contexts/ui/agent-output-host-context', () => ({
@@ -134,22 +125,31 @@ vi.mock('@ui/layout/agent-output-layout/AgentOutputLayout', () => ({
   default: ({
     activeTabId,
     agent,
-    headerActions,
     isOutputExpandable,
+    isOutputExpanded,
+    onOutputExpandedChange,
     tabs,
   }: {
     activeTabId: string;
     agent: ReactNode;
-    headerActions?: ReactNode;
     isOutputExpandable?: boolean;
+    isOutputExpanded?: boolean;
+    onOutputExpandedChange?: (isExpanded: boolean) => void;
     tabs: ReadonlyArray<{ content: ReactNode; id: string; label: string }>;
   }) => (
     <div
       data-active-tab={activeTabId}
       data-expandable={String(Boolean(isOutputExpandable))}
+      data-expanded={String(Boolean(isOutputExpanded))}
       data-testid="agent-output-layout"
     >
-      <div>{headerActions}</div>
+      <button
+        data-testid="column-expand-icon"
+        onClick={() => onOutputExpandedChange?.(!isOutputExpanded)}
+        type="button"
+      >
+        expand
+      </button>
       <div>{agent}</div>
       <div>{tabs.find((tab) => tab.id === activeTabId)?.content}</div>
     </div>
@@ -168,7 +168,7 @@ function TopBarStub() {
   return <ShellPanelToggleSlot />;
 }
 
-describe('AgentMasterWorkspace multi-mode layout switcher', () => {
+describe('AgentMasterWorkspace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.host.isContextOpen = false;
@@ -176,66 +176,24 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     mocks.user = { isOnboardingCompleted: true };
     window.localStorage.clear();
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
-    useAgentChatStore.setState({ outputLayoutMode: 'studio' });
   });
 
-  it('defaults to Studio mode showing Brand Hub and switches cleanly to Board and Focus without remounting the conversation', async () => {
+  it('opens with the right column closed and has no view switch', () => {
     render(<AgentMasterWorkspace openThreadId={null} />);
 
-    const initialShellNode = screen.getByTestId('agent-workspace-shell');
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
       'data-active-tab',
-      'brand-hub',
+      'closed',
     );
-    expect(screen.getByTestId('agent-brand-hub-panel')).toBeInTheDocument();
-
-    // Switch to Board mode via ViewMenu
-    fireEvent.pointerDown(
-      screen.getByRole('button', { name: 'label: layoutStudio' }),
-    );
-    fireEvent.click(
-      await screen.findByRole('menuitemradio', { name: 'layoutBoard' }),
-    );
-    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
-      'data-active-tab',
-      'board',
-    );
+    expect(screen.getByTestId('agent-right-column-closed')).toBeInTheDocument();
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
       'data-expandable',
       'true',
     );
-    expect(mocks.captureAnalyticsEvent).toHaveBeenCalledWith(
-      'agent_layout_mode_changed',
-      { fromMode: 'studio', toMode: 'board' },
-    );
-
-    // Switch to Focus mode — keeps AgentOutputLayout and conversation subtree mounted
-    fireEvent.pointerDown(
-      screen.getByRole('button', { name: 'label: layoutBoard' }),
-    );
-    fireEvent.click(
-      await screen.findByRole('menuitemradio', { name: 'layoutFocus' }),
-    );
-    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
-      'data-active-tab',
-      'focus',
-    );
-    expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
-      'data-expandable',
-      'false',
-    );
-    expect(screen.getByTestId('agent-focus-workspace')).toHaveAttribute(
-      'data-output-empty',
-      'true',
-    );
-    expect(screen.getByTestId('agent-workspace-shell')).toBe(initialShellNode);
-    expect(mocks.captureAnalyticsEvent).toHaveBeenLastCalledWith(
-      'agent_layout_mode_changed',
-      { fromMode: 'board', toMode: 'focus' },
-    );
+    expect(screen.queryByTestId('agent-layout-mode-switcher')).toBeNull();
   });
 
-  it('opens Threads on /agent/threads and gives explicit Context priority over Board', () => {
+  it('opens Threads on /agent/threads and gives explicit Context priority', () => {
     mocks.pathname = '/acme/moonrise/agent/threads';
     const view = render(<AgentMasterWorkspace openThreadId={null} />);
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
@@ -243,9 +201,8 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
       'threads',
     );
 
-    // Explicit Context request supersedes active Board/Threads and restores when closed.
+    // Explicit Context request supersedes Threads and restores when closed.
     mocks.pathname = '/acme/moonrise/agent';
-    useAgentChatStore.setState({ outputLayoutMode: 'board' });
     mocks.host.isContextOpen = true;
     view.rerender(<AgentMasterWorkspace openThreadId={null} />);
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
@@ -257,31 +214,8 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
     view.rerender(<AgentMasterWorkspace openThreadId={null} />);
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
       'data-active-tab',
-      'board',
+      'closed',
     );
-  });
-
-  it('passes organizationId and brandId to Desktop workspace.openFolder from Brand Hub', async () => {
-    const openFolder = vi.fn().mockResolvedValue(null);
-    (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop = {
-      workspace: {
-        getState: vi.fn().mockResolvedValue({
-          activeWorkspaceId: null,
-          workspaces: [],
-        }),
-        openFolder,
-      },
-    };
-    try {
-      render(<AgentMasterWorkspace openThreadId={null} />);
-      fireEvent.click(screen.getByRole('button', { name: 'openFolder' }));
-      expect(openFolder).toHaveBeenCalledWith({
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-      });
-    } finally {
-      delete (window as unknown as { genfeedDesktop?: unknown }).genfeedDesktop;
-    }
   });
 
   describe('the top bar panel toggle', () => {
@@ -316,7 +250,7 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
       fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
       expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
         'data-active-tab',
-        'brand-hub',
+        'closed',
       );
     });
 
@@ -369,7 +303,7 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
       fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
       expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
         'data-active-tab',
-        'brand-hub',
+        'closed',
       );
 
       fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
@@ -379,11 +313,61 @@ describe('AgentMasterWorkspace multi-mode layout switcher', () => {
       );
     });
 
-    it('offers no toggle in Focus, where the conversation is alone', () => {
-      useAgentChatStore.setState({ outputLayoutMode: 'focus' });
+    it('expands the column to the full page from the top bar and from the column', () => {
+      renderInShell();
+      // Closed: there is nothing to expand.
+      expect(screen.queryByTestId('topbar-panel-expand')).toBeNull();
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      const expand = screen.getByTestId('topbar-panel-expand');
+      expect(expand).toHaveAccessibleName('expandOutput');
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-expanded',
+        'false',
+      );
+
+      fireEvent.click(expand);
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-expanded',
+        'true',
+      );
+      expect(screen.getByTestId('topbar-panel-expand')).toHaveAccessibleName(
+        'collapseOutput',
+      );
+
+      // The column's own icon gives the page back too.
+      fireEvent.click(screen.getByTestId('column-expand-icon'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-expanded',
+        'false',
+      );
+    });
+
+    it('closing the column also leaves the expanded page', () => {
+      renderInShell();
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      fireEvent.click(screen.getByTestId('topbar-panel-expand'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-expanded',
+        'true',
+      );
+
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-expanded',
+        'false',
+      );
+      expect(screen.queryByTestId('topbar-panel-expand')).toBeNull();
+    });
+
+    it('closes the column when Context is showing in it', () => {
+      mocks.host.isContextOpen = true;
       renderInShell();
 
-      expect(screen.queryByTestId('topbar-panel-toggle')).toBeNull();
+      const toggle = screen.getByTestId('topbar-panel-toggle');
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(toggle);
+      expect(mocks.host.onCloseContext).toHaveBeenCalled();
     });
 
     it('leaves nothing in the top bar once the Agent is gone', () => {

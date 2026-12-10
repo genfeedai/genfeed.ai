@@ -198,6 +198,41 @@ describe('AgentOutputLayout', () => {
     expect(agentPane).not.toHaveClass('xl:hidden');
   });
 
+  it('lets the page own the full-size state, so a control outside the layout can drive it', () => {
+    const onChange = vi.fn();
+    const view = render(
+      <AgentOutputLayout
+        activeTabId="board"
+        agent={<p>Agent transcript</p>}
+        isOutputExpandable
+        isOutputExpanded={false}
+        labels={labels}
+        onOutputExpandedChange={onChange}
+        tabs={[{ content: <p>Board content</p>, id: 'board', label: 'Board' }]}
+      />,
+    );
+    const agentPane = screen.getByTestId('agent-output-agent-pane');
+    expect(agentPane).not.toHaveClass('xl:hidden');
+
+    // The icon asks; the page decides.
+    fireEvent.click(screen.getByRole('button', { name: 'Full size' }));
+    expect(onChange).toHaveBeenCalledWith(true);
+    expect(agentPane).not.toHaveClass('xl:hidden');
+
+    view.rerender(
+      <AgentOutputLayout
+        activeTabId="board"
+        agent={<p>Agent transcript</p>}
+        isOutputExpandable
+        isOutputExpanded
+        labels={labels}
+        onOutputExpandedChange={onChange}
+        tabs={[{ content: <p>Board content</p>, id: 'board', label: 'Board' }]}
+      />,
+    );
+    expect(agentPane).toHaveClass('xl:hidden');
+  });
+
   it('has no full-size button unless the page opts in', () => {
     render(<Harness />);
     expect(screen.queryByTestId('agent-output-expand-output')).toBeNull();

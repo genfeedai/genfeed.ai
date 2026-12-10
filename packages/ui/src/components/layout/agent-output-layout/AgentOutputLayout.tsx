@@ -93,13 +93,23 @@ export default function AgentOutputLayout({
   className,
   headerActions,
   isOutputExpandable = false,
+  isOutputExpanded: controlledExpanded,
   labels,
+  onOutputExpandedChange,
   preview,
   resizeStorageKey = AGENT_OUTPUT_SPLIT_STORAGE_KEY,
   tabs,
 }: AgentOutputLayoutProps) {
   const [mobileView, setMobileView] = useState<MobileView>('agent');
-  const [isOutputExpanded, setIsOutputExpanded] = useState(false);
+  const [ownExpanded, setOwnExpanded] = useState(false);
+  const isOutputExpanded = controlledExpanded ?? ownExpanded;
+  const setIsOutputExpanded = useCallback(
+    (next: boolean) => {
+      setOwnExpanded(next);
+      onOutputExpandedChange?.(next);
+    },
+    [onOutputExpandedChange],
+  );
   const [agentShare, setAgentShare] = useState(AGENT_SHARE_DEFAULT);
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [isResizing, setIsResizing] = useState(false);
@@ -348,7 +358,7 @@ export default function AgentOutputLayout({
                       <Maximize2 className="size-4" />
                     )
                   }
-                  onClick={() => setIsOutputExpanded((current) => !current)}
+                  onClick={() => setIsOutputExpanded(!isOutputExpanded)}
                   size={ButtonSize.SM}
                   tooltip={
                     isOutputExpanded

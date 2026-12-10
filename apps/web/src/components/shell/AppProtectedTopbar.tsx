@@ -17,6 +17,7 @@ import AppProtectedBrandSwitcher from '@/components/shell/AppProtectedBrandSwitc
 import GenerationToasts from '@/components/shell/GenerationToasts';
 import TopbarAppsMenu from '@/components/shell/TopbarAppsMenu';
 import TopbarPanelToggles from '@/components/shell/TopbarPanelToggles';
+import { ShellPanelToggleSlot } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 import { useTopbarFit } from '@/components/shell/use-topbar-fit';
 import TopbarBreadcrumbs from '@/components/topbars/breadcrumbs/TopbarBreadcrumbs';
 import CreditsLiveSync from '@/components/topbars/credits-bar/CreditsLiveSync';
@@ -191,6 +192,9 @@ function AppProtectedTopbarContent({
 
           {/* The side panel's Notifications, Chat and Context toggles (⌘J opens Chat). */}
           <TopbarPanelToggles isAdminChrome={isAdminChrome} />
+
+          {/* A page's own panel controls (the Agent's right column) end the bar. */}
+          <ShellPanelToggleSlot />
         </div>
       </div>
     </header>

@@ -47,7 +47,15 @@ export interface AgentOutputLayoutProps {
    * brings it back. The agent stays mounted, so a draft or stream survives.
    */
   readonly isOutputExpandable?: boolean;
+  /**
+   * Lets the page own the expanded state, so a control outside the layout (the
+   * top bar's expand icon) can expand and restore the output too. Leave out
+   * and the layout keeps the state itself.
+   */
+  readonly isOutputExpanded?: boolean;
   readonly labels: AgentOutputLayoutLabels;
+  /** Called when the output's own expand icon is pressed. */
+  readonly onOutputExpandedChange?: (isExpanded: boolean) => void;
   /** Docked third pane, shown from the `2xl` breakpoint. */
   readonly preview?: AgentOutputPreviewDefinition;
   /**
