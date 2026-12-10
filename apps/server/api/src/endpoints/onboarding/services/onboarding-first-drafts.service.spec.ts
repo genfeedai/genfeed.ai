@@ -243,14 +243,13 @@ describe('OnboardingFirstDraftsService', () => {
   });
 
   describe('generate', () => {
-    it('drafts all four channels with a master image and one image per platform slot', async () => {
+    it('drafts the three channels with a master image and one image per platform slot', async () => {
       const result = await service.generate(user, 'brand_1', {});
 
       expect(result.status).toBe('ready');
       expect(result.drafts.map((draft) => draft.platform)).toEqual([
         'twitter',
         'instagram',
-        'tiktok',
         'linkedin',
       ]);
       expect(result.imageUrl).toBe('https://cdn.example.com/a.png');
@@ -262,10 +261,8 @@ describe('OnboardingFirstDraftsService', () => {
         ['twitter', 'ready'],
         ['instagram', 'ready'],
         ['linkedin', 'ready'],
-        ['tiktok-1', 'ready'],
-        ['tiktok-2', 'ready'],
       ]);
-      expect(gateway.generateImage).toHaveBeenCalledTimes(6);
+      expect(gateway.generateImage).toHaveBeenCalledTimes(4);
     });
 
     it('derives each platform image from the master at that platform size', async () => {
@@ -287,8 +284,6 @@ describe('OnboardingFirstDraftsService', () => {
         [['ing_1'], 1024, 576],
         [['ing_1'], 1024, 1280],
         [['ing_1'], 1024, 576],
-        [['ing_1'], 576, 1024],
-        [['ing_1'], 576, 1024],
       ]);
     });
 
@@ -324,11 +319,11 @@ describe('OnboardingFirstDraftsService', () => {
       const prompts = postGeneration.generateDraftText.mock.calls.map(
         ([input]) => input.prompt as string,
       );
-      expect(prompts).toHaveLength(4);
+      expect(prompts).toHaveLength(3);
       expect(
         new Set(prompts.map((prompt) => prompt.match(/Angle: [^.]*\./)?.[0]))
           .size,
-      ).toBe(4);
+      ).toBe(3);
       for (const prompt of prompts) {
         expect(prompt).not.toContain('twitter draft');
         expect(prompt).toContain(
@@ -348,7 +343,7 @@ describe('OnboardingFirstDraftsService', () => {
       const facts = postGeneration.generateDraftText.mock.calls.map(
         ([, , , options]) => options.brandFacts as string,
       );
-      expect(facts).toHaveLength(4);
+      expect(facts).toHaveLength(3);
       for (const block of facts) {
         expect(block).toContain('- Offers: "Cast iron pans"');
         expect(block).toContain('- Audience: "Home cooks"');
@@ -367,7 +362,6 @@ describe('OnboardingFirstDraftsService', () => {
       expect(minimums).toEqual({
         instagram: 80,
         linkedin: 200,
-        tiktok: 60,
         twitter: 60,
       });
     });
@@ -407,7 +401,7 @@ describe('OnboardingFirstDraftsService', () => {
         const evidence = postGeneration.generateDraftText.mock.calls.map(
           ([, , , options]) => options.voiceEvidence as string,
         );
-        expect(evidence).toHaveLength(4);
+        expect(evidence).toHaveLength(3);
         for (const block of evidence) {
           expect(block).toContain('shipped the new editor. no fluff.');
           expect(block).not.toContain('thanks, fixing it today');
@@ -432,7 +426,7 @@ describe('OnboardingFirstDraftsService', () => {
 
         const result = await service.generate(user, 'brand_1', {});
 
-        expect(result.drafts).toHaveLength(4);
+        expect(result.drafts).toHaveLength(3);
         for (const [, , , options] of postGeneration.generateDraftText.mock
           .calls) {
           expect(options).not.toHaveProperty('voiceEvidence');
@@ -444,7 +438,7 @@ describe('OnboardingFirstDraftsService', () => {
 
         const result = await service.generate(user, 'brand_1', {});
 
-        expect(result.drafts).toHaveLength(4);
+        expect(result.drafts).toHaveLength(3);
         expect(logger.warn).toHaveBeenCalledWith(
           'Onboarding drafts skipped voice evidence',
           { brandId: 'brand_1', error: 'db down' },
@@ -545,10 +539,8 @@ describe('OnboardingFirstDraftsService', () => {
 
       expect(result.status).toBe('partial');
       expect(result.imageUrl).toBeNull();
-      expect(result.drafts).toHaveLength(4);
+      expect(result.drafts).toHaveLength(3);
       expect(result.campaignImages?.map((image) => image.status)).toEqual([
-        'failed',
-        'failed',
         'failed',
         'failed',
         'failed',
@@ -577,7 +569,7 @@ describe('OnboardingFirstDraftsService', () => {
       const result = await service.generate(user, 'brand_1', {});
 
       expect(result.status).toBe('partial');
-      expect(result.drafts).toHaveLength(3);
+      expect(result.drafts).toHaveLength(2);
     });
 
     it('keeps the other channels when only the X draft is refused', async () => {
@@ -597,7 +589,6 @@ describe('OnboardingFirstDraftsService', () => {
 
       expect(result.drafts.map((draft) => draft.platform)).toEqual([
         'instagram',
-        'tiktok',
         'linkedin',
       ]);
       expect(result.status).toBe('partial');
@@ -612,7 +603,7 @@ describe('OnboardingFirstDraftsService', () => {
 
       const result = await service.generate(user, 'brand_1', {});
 
-      expect(result.drafts).toHaveLength(4);
+      expect(result.drafts).toHaveLength(3);
       const [, , , options] = postGeneration.generateDraftText.mock.calls[0];
       expect(options.brandFacts).toContain('- Audience: "Home cooks"');
     });
@@ -648,11 +639,9 @@ describe('OnboardingFirstDraftsService', () => {
       'failed',
       'ready',
       'ready',
-      'ready',
-      'ready',
     ]);
     expect(result.imageIngredientId).toBe('ing_master');
-    expect(result.drafts).toHaveLength(4);
+    expect(result.drafts).toHaveLength(3);
     expect(result.status).toBe('partial');
   });
 
@@ -691,12 +680,10 @@ describe('OnboardingFirstDraftsService', () => {
           ['twitter', 'ready', 'ing_twitter'],
           ['instagram', 'needs_credits', null],
           ['linkedin', 'needs_credits', null],
-          ['tiktok-1', 'needs_credits', null],
-          ['tiktok-2', 'needs_credits', null],
         ]);
         expect(gateway.generateImage).toHaveBeenCalledTimes(3);
         expect(result.imageIngredientId).toBe('ing_master');
-        expect(result.drafts).toHaveLength(4);
+        expect(result.drafts).toHaveLength(3);
         expect(result.status).toBe('partial');
       });
 
@@ -705,8 +692,6 @@ describe('OnboardingFirstDraftsService', () => {
         const result = await service.generate(user, 'brand_1', {});
         expect(result.imageUrl).toBeNull();
         expect(result.campaignImages?.map((image) => image.status)).toEqual([
-          'needs_credits',
-          'needs_credits',
           'needs_credits',
           'needs_credits',
           'needs_credits',
@@ -772,7 +757,7 @@ describe('OnboardingFirstDraftsService', () => {
         {
           event: 'onboarding_drafts_generated',
           properties: expect.objectContaining({
-            draftCount: 4,
+            draftCount: 3,
             isRedo: true,
             status: 'ready',
           }),
@@ -840,7 +825,7 @@ describe('OnboardingFirstDraftsService', () => {
     const saved = (
       overrides: Partial<IOnboardingFirstDraftsResult> = {},
     ): IOnboardingFirstDraftsResult => ({
-      drafts: (['twitter', 'instagram', 'tiktok', 'linkedin'] as const).map(
+      drafts: (['twitter', 'instagram', 'linkedin'] as const).map(
         (platform, index) => ({
           isProvisional: false,
           platform,
@@ -870,11 +855,10 @@ describe('OnboardingFirstDraftsService', () => {
     it('regenerates a missing master and its platform images without writing any text again', async () => {
       const result = await run({ campaign: true, image: true });
       expect(postGeneration.generateDraftText).not.toHaveBeenCalled();
-      expect(gateway.generateImage).toHaveBeenCalledTimes(6);
+      expect(gateway.generateImage).toHaveBeenCalledTimes(4);
       expect(result.drafts.map((draft) => draft.text)).toEqual([
         'twitter saved text',
         'instagram saved text',
-        'tiktok saved text',
         'linkedin saved text',
       ]);
       expect(result.imageIngredientId).toBe('ing_1');
@@ -889,12 +873,12 @@ describe('OnboardingFirstDraftsService', () => {
           imageUrl: 'https://cdn.example.com/master.png',
         }),
       );
-      expect(gateway.generateImage).toHaveBeenCalledTimes(5);
+      expect(gateway.generateImage).toHaveBeenCalledTimes(3);
       expect(
         vi
           .mocked(buildFirstRunOnboardingImageBody)
           .mock.calls.map(([input]) => input.leadingReferenceIds),
-      ).toEqual(Array(5).fill(['ing_master']));
+      ).toEqual(Array(3).fill(['ing_master']));
     });
 
     it('keeps the platform images that already came back', async () => {
@@ -906,7 +890,7 @@ describe('OnboardingFirstDraftsService', () => {
           imageUrl: 'https://cdn.example.com/master.png',
         }),
       );
-      expect(gateway.generateImage).toHaveBeenCalledTimes(3);
+      expect(gateway.generateImage).toHaveBeenCalledTimes(1);
       expect(result.campaignImages?.[0].ingredientId).toBe('ing_twitter');
       expect(result.status).toBe('ready');
     });
@@ -936,7 +920,7 @@ describe('OnboardingFirstDraftsService', () => {
       gateway.generateImage.mockRejectedValueOnce(new Error('provider failed'));
       const result = await run({ campaign: true, image: true });
       expect(result.imageUrl).toBeNull();
-      expect(result.drafts).toHaveLength(4);
+      expect(result.drafts).toHaveLength(3);
       expect(result.status).toBe('partial');
     });
 

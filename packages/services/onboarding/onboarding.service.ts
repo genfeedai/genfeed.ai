@@ -142,7 +142,7 @@ export class OnboardingService extends HTTPBaseService {
     return response.data;
   }
 
-  /** Draft one post each for X, Instagram, TikTok and LinkedIn with one shared image. */
+  /** Draft one post each for X, Instagram and LinkedIn with one shared image. */
   async generateDrafts(
     brandId: string,
     body: {
