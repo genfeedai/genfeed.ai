@@ -5,8 +5,8 @@ import type {
   IOnboardingFirstDraftsResult,
   IOnboardingScanResult,
   OnboardingDraftPlatform,
+  SignupPrefillSummary,
 } from '@genfeedai/contracts/interfaces';
-import type { ReactNode } from 'react';
 import type {
   PlanChoice,
   PlanChoiceOption,
@@ -199,8 +199,6 @@ export interface FirstDraftsTrialProps {
   link: string;
   onChoiceChange: (choice: PlanChoice) => void;
   options: readonly PlanChoiceOption[];
-  /** The Pay button, shown at the top of the step. */
-  payAction?: ReactNode;
   scan: IOnboardingScanResult | null;
 }
 
@@ -225,4 +223,13 @@ export interface ConnectPlatformsProps {
   onConnectedChange?: (count: number) => void;
   /** App path the provider returns to once the account is connected. */
   returnTo: string;
+}
+
+export interface FirstDraftsBrandKitCardProps {
+  brandName: string;
+  /** The page the kit was read from; left out where the saved brand is shown. */
+  link?: string;
+  summary: SignupPrefillSummary;
+  /** The tone line, shown once the voice read is paid for. */
+  tone?: string;
 }

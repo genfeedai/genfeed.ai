@@ -1,15 +1,10 @@
 'use client';
-import {
-  ButtonSize,
-  ButtonVariant,
-  CardGap,
-  CardPadding,
-} from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { getPlatformBrand } from '@genfeedai/helpers/ui/platform-icon/platform-icon.helper';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { CredentialsService } from '@services/organization/credentials.service';
-import Card from '@ui/card/Card';
+import ListRow from '@ui/lists/list-row/ListRow';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import { Check } from 'lucide-react';
@@ -71,52 +66,53 @@ export default function ConnectPlatforms({
   if (isLoading) return <Spinner ariaLabel={t('loading')} />;
   return (
     <div className="w-full">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="overflow-hidden rounded-lg border border-border">
         {PLATFORMS.map((id) => {
           const label = t(`platforms.${id}`);
           const brand = getPlatformBrand(id);
           const isConnected = connected.includes(id);
           return (
-            <Card
+            <ListRow
               key={id}
-              padding={CardPadding.LG}
-              gap={CardGap.LG}
-              data-testid={`connect-card-${id}`}
-            >
-              <div className="flex items-center gap-3">
-                {brand && (
+              data-testid={`connect-row-${id}`}
+              leading={
+                brand ? (
                   <brand.icon
-                    className={`size-8 shrink-0 ${brand.iconColor}`}
+                    className={`size-5 shrink-0 ${brand.iconColor}`}
                     aria-hidden="true"
                   />
-                )}
-                <h2 className="text-sm font-semibold">{label}</h2>
-              </div>
-              <Button
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-                isDisabled={isConnected || connecting !== null}
-                isLoading={connecting === id}
-                ariaLabel={t(
-                  isConnected
-                    ? 'connections.connectedLabel'
-                    : 'schedule.connect',
-                  { platform: label },
-                )}
-                onClick={() => {
-                  setConnecting(id);
-                  setHasError(false);
-                  void connect(id)
-                    .catch(() => setHasError(true))
-                    .finally(() => setConnecting(null));
-                }}
-              >
-                {isConnected && <Check className="size-3.5" />}
-                {t(
-                  isConnected ? 'connections.connected' : 'connections.connect',
-                )}
-              </Button>
-            </Card>
+                ) : undefined
+              }
+              title={label}
+              trailing={
+                <Button
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.SECONDARY}
+                  isDisabled={isConnected || connecting !== null}
+                  isLoading={connecting === id}
+                  ariaLabel={t(
+                    isConnected
+                      ? 'connections.connectedLabel'
+                      : 'schedule.connect',
+                    { platform: label },
+                  )}
+                  onClick={() => {
+                    setConnecting(id);
+                    setHasError(false);
+                    void connect(id)
+                      .catch(() => setHasError(true))
+                      .finally(() => setConnecting(null));
+                  }}
+                >
+                  {isConnected && <Check className="size-3.5" />}
+                  {t(
+                    isConnected
+                      ? 'connections.connected'
+                      : 'connections.connect',
+                  )}
+                </Button>
+              }
+            />
           );
         })}
       </div>
