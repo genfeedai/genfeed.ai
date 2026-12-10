@@ -858,6 +858,7 @@ describe('FirstDraftsOnboarding', () => {
     it('writes the three first posts when Checkout returns paid, without scanning again', async () => {
       mocks.search = new URLSearchParams('checkout=success');
       mocks.isNeverPaid = false;
+      localStorage.setItem(ONBOARDING_STORAGE_KEYS.selectedPlan, 'price_pro');
       let finish: (value: IOnboardingFirstDraftsResult) => void = () => {};
       mocks.generateDrafts.mockReturnValue(
         new Promise<IOnboardingFirstDraftsResult>((resolve) => {
@@ -878,6 +879,10 @@ describe('FirstDraftsOnboarding', () => {
         expect.any(AbortSignal),
       );
       expect(mocks.scanBrand).not.toHaveBeenCalled();
+      // The plan picked before signup is spent once the payment is in.
+      expect(
+        localStorage.getItem(ONBOARDING_STORAGE_KEYS.selectedPlan),
+      ).toBeNull();
       expect(screen.getAllByTestId('preview-account-header')).toHaveLength(3);
       expect(
         screen.getByText('Made with your trial credits.'),
