@@ -1,6 +1,6 @@
 {
   "name": "genfeed.ai",
-  "version": "0.3.17",
+  "version": "0.3.18",
   "description": "The open source AI OS for content creation",
   "private": true,
   "license": "AGPL-3.0-or-later",
@@ -298,9 +298,9 @@
     "webpack-node-externals": "3.0.0"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1187.0",
-    "@aws-sdk/lib-storage": "3.1187.0",
-    "@aws-sdk/s3-request-presigner": "3.1187.0",
+    "@aws-sdk/client-s3": "3.1188.0",
+    "@aws-sdk/lib-storage": "3.1188.0",
+    "@aws-sdk/s3-request-presigner": "3.1188.0",
     "@bull-board/api": "9.14.0",
     "@bull-board/express": "9.14.0",
     "@elevenlabs/elevenlabs-js": "2.82.0",
@@ -361,7 +361,7 @@
     "pino": "10.4.0",
     "reflect-metadata": "0.2.2",
     "replicate": "1.4.0",
-    "resend": "6.43.0",
+    "resend": "6.43.1",
     "rxjs": "7.8.2",
     "sanitize-html": "2.18.2",
     "sharp": "0.35.6",
