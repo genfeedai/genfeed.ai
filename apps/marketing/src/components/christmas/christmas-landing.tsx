@@ -48,6 +48,8 @@ export interface ChristmasLandingProps {
 
 /** Christmas photo behind the closing call to action. */
 const BAND_BACKGROUND_URL = cdnAsset('/assets/events/christmas-band.webp');
+/** The ordinary, natural "before" photo the Christmas looks are compared with. */
+const BEFORE_PHOTO_URL = cdnAsset('/assets/events/christmas-before.webp');
 const BAND_GRADIENT =
   'linear-gradient(135deg, #6e0b1a, #c8102e 55%, #e9b949)'; /* design-system-allow-content-color -- Christmas campaign band */
 
@@ -119,7 +121,7 @@ export default function ChristmasLanding({
           </div>
           <div className="grid min-w-0 grid-cols-2 gap-2.5 md:flex-1">
             <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-card">
-              <ChristmasTile className="opacity-60 grayscale" />
+              <ChristmasTile coverUrl={BEFORE_PHOTO_URL} />
               <Badge
                 casing="normal"
                 className="absolute bottom-2.5 left-2.5"

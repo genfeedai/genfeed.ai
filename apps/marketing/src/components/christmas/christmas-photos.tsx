@@ -184,7 +184,7 @@ export default function ChristmasPhotos({
     : '';
 
   return (
-    <div className="mx-auto max-w-2xl px-6 pb-32 pt-2">
+    <div className="mx-auto w-full max-w-2xl px-6 pb-32 pt-2">
       <ChristmasPageViewed surface="photos" />
       <p className="inline-flex rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground/70">
         {copy.photos.badge}

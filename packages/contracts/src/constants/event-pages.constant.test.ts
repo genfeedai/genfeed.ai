@@ -34,7 +34,7 @@ describe('EVENT_PAGES', () => {
   it('gives every look a cover on the public CDN named after its key', () => {
     for (const look of EVENT_PAGES.christmas.looks) {
       expect(look.coverUrl).toBe(
-        `https://cdn.genfeed.ai/assets/cards/presets/${look.key}-2.webp`,
+        `https://cdn.genfeed.ai/assets/cards/presets/${look.key}-3.webp`,
       );
     }
   });

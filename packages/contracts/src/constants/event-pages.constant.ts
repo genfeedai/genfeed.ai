@@ -71,42 +71,42 @@ export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
         label: 'Christmas card',
         description: 'Red and gold studio portrait',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-card-2.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-card-3.webp',
       },
       {
         key: 'christmas-fireside',
         label: 'Cozy fireside',
         description: 'Warm light, knit blanket',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-fireside-2.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-fireside-3.webp',
       },
       {
         key: 'christmas-santa-hat-selfie',
         label: 'Santa hat selfie',
         description: 'Bright, playful, made to share',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-santa-hat-selfie-2.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-santa-hat-selfie-3.webp',
       },
       {
         key: 'christmas-snow-globe',
         label: 'Snow globe',
         description: 'You inside a winter scene',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-snow-globe-2.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-snow-globe-3.webp',
       },
       {
         key: 'christmas-ugly-sweater',
         label: 'Ugly sweater',
         description: 'The family chat favourite',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-ugly-sweater-2.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-ugly-sweater-3.webp',
       },
       {
         key: 'christmas-winter-walk',
         label: 'Winter walk',
         description: 'Snowy street at dusk',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-winter-walk-2.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-winter-walk-3.webp',
       },
     ],
   },
