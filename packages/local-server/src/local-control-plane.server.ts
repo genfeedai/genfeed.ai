@@ -4,10 +4,7 @@ import http, {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import {
-  type AgentExternalRuntimeKey,
-  isAgentExternalRuntimeKey,
-} from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import type {
   DesktopCreativeDecisionStatus,
   DesktopLocalDelegationStatus,
@@ -25,10 +22,7 @@ import type {
   IDesktopRemoteSessionRecord,
   IDesktopStudioStatus,
 } from '@genfeedai/contracts/desktop';
-import {
-  isContentSpecialistRole,
-  listContentSpecialists,
-} from './content-specialist-roster';
+import { listContentSpecialists } from './content-specialist-roster';
 import {
   type EphemeralOutputChunk,
   EphemeralOutputHub,
@@ -39,10 +33,6 @@ import {
   serveRemoteAuthRequest,
 } from './local-control-plane.gateway';
 import {
-  DECISION_ANSWER_PATH_PATTERN,
-  DECISION_WITHDRAW_PATH_PATTERN,
-  DELEGATION_CANCEL_PATH_PATTERN,
-  isDecisionStatus,
   isLocalRunStatus,
   type LocalControlPlaneFetch,
   parseJsonObject,
@@ -54,6 +44,7 @@ import {
   THREAD_LINEAGE_PATH_PATTERN,
   writeJson,
 } from './local-control-plane.http';
+import { serveStudioApiRequest } from './local-control-plane.studio-routes';
 import {
   type CreateCreativeDecisionInput,
   type ListLocalRunsOptions,
@@ -86,6 +77,8 @@ export const GENFEED_COMPANION_PATH = '/companion';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const DEFAULT_UPSTREAM_TIMEOUT_MS = 120_000;
+/** Grace period before lingering connections are force-closed on shutdown. */
+const SHUTDOWN_GRACE_MS = 1_000;
 
 export type { LocalControlPlaneFetch };
 
@@ -128,13 +121,16 @@ export class LocalControlPlaneServer {
   private readonly delegationRequestedListeners = new Set<
     (delegation: IDesktopLocalDelegationRecord) => void
   >();
+  private readonly activeStreams = new Set<() => void>();
   private readonly stateListeners = new Set<() => void>();
-  private readonly store: LocalRunStore;
+  private store: LocalRunStore;
+  private databasePath: string;
   private readonly upstreamTimeoutMs: number;
   private address: LocalControlPlaneServerAddress | null = null;
   private server: Server | null = null;
 
   constructor(private readonly options: LocalControlPlaneServerOptions) {
+    this.databasePath = options.databasePath;
     this.store = new LocalRunStore(options.databasePath, {
       now: options.now,
     });
@@ -472,11 +468,47 @@ export class LocalControlPlaneServer {
     return this.remoteAuth.revokeSession(sessionId);
   }
 
+  /**
+   * Re-points the control plane at another SQLite file (a different account or
+   * server). Everything bound to the previous store is torn down first: turn
+   * tokens, remote companion sessions, open streams and buffered output, so
+   * no data or credential crosses the account boundary.
+   */
+  switchStorage(databasePath: string): boolean {
+    if (databasePath === this.databasePath) {
+      return false;
+    }
+    this.gateway.revokeAll();
+    this.remoteAuth.revokeAll();
+    this.outputHub.clearAll();
+    for (const closeStream of [...this.activeStreams]) {
+      closeStream();
+    }
+    this.activeStreams.clear();
+    this.store.close();
+    this.databasePath = databasePath;
+    this.store = new LocalRunStore(databasePath, { now: this.options.now });
+    this.store.retireOrphanedRuns();
+    this.emitStateChanged();
+    return true;
+  }
+
+  getDatabasePath(): string {
+    return this.databasePath;
+  }
+
   async stop(): Promise<void> {
     this.gateway.revokeAll();
     this.remoteAuth.revokeAll();
     this.outputHub.clearAll();
     this.stateListeners.clear();
+
+    // Open SSE subscribers and relayed upstream streams never end on their
+    // own, so `server.close()` would wait on them forever and hang app quit.
+    for (const closeStream of [...this.activeStreams]) {
+      closeStream();
+    }
+    this.activeStreams.clear();
 
     const activeServer = this.server;
     this.server = null;
@@ -484,7 +516,14 @@ export class LocalControlPlaneServer {
 
     if (activeServer) {
       await new Promise<void>((resolve) => {
-        activeServer.close(() => resolve());
+        const forceCloseTimer = setTimeout(() => {
+          activeServer.closeAllConnections?.();
+        }, SHUTDOWN_GRACE_MS);
+        activeServer.close(() => {
+          clearTimeout(forceCloseTimer);
+          resolve();
+        });
+        activeServer.closeIdleConnections?.();
       });
     }
 
@@ -507,6 +546,31 @@ export class LocalControlPlaneServer {
       return false;
     }
     return this.remoteAuth.authorize(token, requiredScope) !== null;
+  }
+
+  /**
+   * Reads a request body, then re-checks authorization. Auth is evaluated
+   * before the (potentially slow) upload, so a session revoked mid-upload must
+   * not be allowed to complete a mutation. Writes the error response and
+   * returns `null` when the request must not proceed.
+   */
+  private async readAuthorizedBody(
+    request: IncomingMessage,
+    response: ServerResponse,
+    requiredScope: DesktopRemoteSessionScope,
+  ): Promise<string | null> {
+    let bodyText: string;
+    try {
+      bodyText = await readRequestBody(request);
+    } catch {
+      writeJson(response, 400, { error: 'Invalid request body.' });
+      return null;
+    }
+    if (!this.authorizeApiRequest(request, requiredScope)) {
+      writeJson(response, 401, { error: 'Unauthorized.' });
+      return null;
+    }
+    return bodyText;
   }
 
   private async handleRequest(
@@ -671,18 +735,32 @@ export class LocalControlPlaneServer {
         return;
       }
       const parentThreadId = decodeURIComponent(forkMatch[1]);
-      const body = parseJsonObject(await readRequestBody(request)) ?? {};
-      const fork = this.forkThread({
-        ...(typeof body.childThreadId === 'string'
-          ? { childThreadId: body.childThreadId }
-          : {}),
-        parentThreadId,
-        ...(typeof body.sourceTurnId === 'string'
-          ? { sourceTurnId: body.sourceTurnId }
-          : {}),
-        ...(typeof body.title === 'string' ? { title: body.title } : {}),
-      });
-      writeJson(response, 201, { fork });
+      const forkBody = await this.readAuthorizedBody(
+        request,
+        response,
+        'studio:operate',
+      );
+      if (forkBody === null) {
+        return;
+      }
+      const body = parseJsonObject(forkBody) ?? {};
+      try {
+        const fork = this.forkThread({
+          ...(typeof body.childThreadId === 'string'
+            ? { childThreadId: body.childThreadId }
+            : {}),
+          parentThreadId,
+          ...(typeof body.sourceTurnId === 'string'
+            ? { sourceTurnId: body.sourceTurnId }
+            : {}),
+          ...(typeof body.title === 'string' ? { title: body.title } : {}),
+        });
+        writeJson(response, 201, { fork });
+      } catch (error) {
+        writeJson(response, 400, {
+          error: error instanceof Error ? error.message : 'Invalid fork.',
+        });
+      }
       return;
     }
 
@@ -695,199 +773,27 @@ export class LocalControlPlaneServer {
     request: IncomingMessage,
     response: ServerResponse,
   ): Promise<void> {
-    const pathname = parsedUrl.pathname;
-
-    if (pathname === '/v1/studio/status' && method === 'GET') {
-      if (!this.authorizeApiRequest(request, 'studio:read')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      writeJson(response, 200, { status: this.getStatus() });
-      return;
-    }
-
-    if (pathname === '/v1/studio/specialists' && method === 'GET') {
-      if (!this.authorizeApiRequest(request, 'studio:read')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      writeJson(response, 200, { specialists: this.listSpecialists() });
-      return;
-    }
-
-    if (pathname.startsWith('/v1/studio/delegations')) {
-      await this.handleStudioDelegationsApiRequest(
-        method,
-        parsedUrl,
-        request,
-        response,
-      );
-      return;
-    }
-
-    if (pathname.startsWith('/v1/studio/decisions')) {
-      await this.handleStudioDecisionsApiRequest(
-        method,
-        parsedUrl,
-        request,
-        response,
-      );
-      return;
-    }
-
-    writeJson(response, 404, { error: 'Not found.' });
-  }
-
-  private async handleStudioDelegationsApiRequest(
-    method: string,
-    parsedUrl: URL,
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): Promise<void> {
-    const pathname = parsedUrl.pathname;
-    if (pathname === '/v1/studio/delegations') {
-      if (method === 'GET') {
-        if (!this.authorizeApiRequest(request, 'studio:read')) {
-          writeJson(response, 401, { error: 'Unauthorized.' });
-          return;
-        }
-        const parentThreadId =
-          parsedUrl.searchParams.get('parentThreadId') ?? undefined;
-        writeJson(response, 200, {
-          delegations: this.listDelegations(parentThreadId),
-        });
-        return;
-      }
-      if (method === 'POST') {
-        if (!this.authorizeApiRequest(request, 'studio:operate')) {
-          writeJson(response, 401, { error: 'Unauthorized.' });
-          return;
-        }
-        const body = parseJsonObject(await readRequestBody(request));
-        if (
-          !body ||
-          !isContentSpecialistRole(body.role) ||
-          typeof body.parentThreadId !== 'string' ||
-          typeof body.title !== 'string' ||
-          typeof body.brief !== 'string'
-        ) {
-          writeJson(response, 400, { error: 'Invalid delegation payload.' });
-          return;
-        }
-        const optStr = (value: unknown) =>
-          typeof value === 'string' ? value : undefined;
-        const delegation = this.delegateTask({
-          brandId: optStr(body.brandId),
-          brief: body.brief,
-          childThreadId: optStr(body.childThreadId),
-          model: optStr(body.model),
-          parentThreadId: body.parentThreadId,
-          role: body.role,
-          runtimeKey: isAgentExternalRuntimeKey(body.runtimeKey)
-            ? body.runtimeKey
-            : undefined,
-          title: body.title,
-          workflowSlug: optStr(body.workflowSlug),
-          workspaceFolder: optStr(body.workspaceFolder),
-        });
-        writeJson(response, 201, { delegation });
-        return;
-      }
-      writeJson(response, 405, { error: 'Method not allowed.' });
-      return;
-    }
-
-    const cancelMatch = DELEGATION_CANCEL_PATH_PATTERN.exec(pathname);
-    if (cancelMatch?.[1] && method === 'POST') {
-      if (!this.authorizeApiRequest(request, 'studio:operate')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      const cancelled = this.cancelDelegation(
-        decodeURIComponent(cancelMatch[1]),
-      );
-      if (!cancelled) {
-        writeJson(response, 404, { error: 'Delegation not found.' });
-        return;
-      }
-      writeJson(response, 200, { delegation: cancelled });
-      return;
-    }
-
-    writeJson(response, 404, { error: 'Not found.' });
-  }
-
-  private async handleStudioDecisionsApiRequest(
-    method: string,
-    parsedUrl: URL,
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): Promise<void> {
-    const pathname = parsedUrl.pathname;
-    if (pathname === '/v1/studio/decisions' && method === 'GET') {
-      if (!this.authorizeApiRequest(request, 'studio:read')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      const statusParam = parsedUrl.searchParams.get('status');
-      const decisions = this.listDecisions(
-        isDecisionStatus(statusParam) ? statusParam : undefined,
-      );
-      writeJson(response, 200, { decisions });
-      return;
-    }
-
-    const answerMatch = DECISION_ANSWER_PATH_PATTERN.exec(pathname);
-    if (answerMatch?.[1] && method === 'POST') {
-      if (!this.authorizeApiRequest(request, 'studio:decide')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      const body = parseJsonObject(await readRequestBody(request));
-      if (!body || typeof body.optionId !== 'string') {
-        writeJson(response, 400, { error: '`optionId` is required.' });
-        return;
-      }
-      try {
-        const answered = this.answerDecision({
-          decisionId: decodeURIComponent(answerMatch[1]),
-          optionId: body.optionId,
-          ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
-        });
-        if (!answered) {
-          writeJson(response, 404, { error: 'Pending decision not found.' });
-          return;
-        }
-        writeJson(response, 200, { decision: answered });
-      } catch (error) {
-        writeJson(response, 400, {
-          error:
-            error instanceof Error ? error.message : 'Invalid decision answer.',
-        });
-      }
-      return;
-    }
-
-    const withdrawMatch = DECISION_WITHDRAW_PATH_PATTERN.exec(pathname);
-    if (withdrawMatch?.[1] && method === 'POST') {
-      if (!this.authorizeApiRequest(request, 'studio:decide')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      const body = parseJsonObject(await readRequestBody(request)) ?? {};
-      const withdrawn = this.withdrawDecision(
-        decodeURIComponent(withdrawMatch[1]),
-        typeof body.reason === 'string' ? body.reason : undefined,
-      );
-      if (!withdrawn) {
-        writeJson(response, 404, { error: 'Pending decision not found.' });
-        return;
-      }
-      writeJson(response, 200, { decision: withdrawn });
-      return;
-    }
-
-    writeJson(response, 404, { error: 'Not found.' });
+    await serveStudioApiRequest(
+      {
+        answerDecision: (input) => this.answerDecision(input),
+        authorizeApiRequest: (req, scope) =>
+          this.authorizeApiRequest(req, scope),
+        cancelDelegation: (id) => this.cancelDelegation(id),
+        delegateTask: (input) => this.delegateTask(input),
+        getStatus: () => this.getStatus(),
+        listDecisions: (status) => this.listDecisions(status),
+        listDelegations: (parentThreadId) =>
+          this.listDelegations(parentThreadId),
+        listSpecialists: () => this.listSpecialists(),
+        readAuthorizedBody: (req, res, scope) =>
+          this.readAuthorizedBody(req, res, scope),
+        withdrawDecision: (id, reason) => this.withdrawDecision(id, reason),
+      },
+      method,
+      parsedUrl,
+      request,
+      response,
+    );
   }
 
   private handleEphemeralStreamRequest(
@@ -897,6 +803,7 @@ export class LocalControlPlaneServer {
     response: ServerResponse,
   ): void {
     serveEphemeralStreamRequest({
+      activeStreams: this.activeStreams,
       authorize: () => this.authorizeApiRequest(request, 'studio:read'),
       method,
       outputHub: this.outputHub,
@@ -943,6 +850,22 @@ export class LocalControlPlaneServer {
       return;
     }
 
+    if (!this.gateway.resolveByToken(presentedToken)) {
+      writeJson(response, 401, {
+        error: 'Unknown or revoked studio MCP turn token.',
+      });
+      return;
+    }
+
+    let bodyText: string;
+    try {
+      bodyText = await readRequestBody(request);
+    } catch {
+      writeJson(response, 400, { error: 'Invalid request body.' });
+      return;
+    }
+
+    // Re-resolve after the body upload: the turn may have been revoked.
     const binding = this.gateway.resolveByToken(presentedToken);
     if (!binding) {
       writeJson(response, 401, {
@@ -951,7 +874,6 @@ export class LocalControlPlaneServer {
       return;
     }
 
-    const bodyText = await readRequestBody(request);
     const result = handleStudioMcpJsonRpc({
       bodyText,
       caller: {
@@ -985,6 +907,7 @@ export class LocalControlPlaneServer {
     response: ServerResponse,
   ): Promise<void> {
     await proxyMcpGatewayRequest({
+      activeStreams: this.activeStreams,
       fetchImpl: this.fetchImpl,
       gateway: this.gateway,
       log: this.options.log,

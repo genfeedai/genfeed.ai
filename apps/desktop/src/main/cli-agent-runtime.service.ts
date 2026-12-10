@@ -296,15 +296,19 @@ export class DesktopCliAgentRuntimeService {
             threadId: thread.id,
           })
         : null;
+      // The switch plan is authoritative when present: a handoff to another
+      // runtime must start a fresh session and never resume the previous
+      // runtime's session id from the cloud thread.
+      const cloudResumeSessionId =
+        thread.externalRuntime?.runtimeKey === request.runtimeKey
+          ? thread.externalRuntime.sessionId
+          : null;
       const resumeSessionId =
         switchPlan !== null
-          ? (switchPlan.resumeSessionId ??
-            (thread.externalRuntime?.runtimeKey === request.runtimeKey
-              ? thread.externalRuntime.sessionId
-              : null))
-          : thread.externalRuntime?.runtimeKey === request.runtimeKey
-            ? thread.externalRuntime.sessionId
-            : null;
+          ? switchPlan.strategy === 'handoff-context'
+            ? null
+            : (switchPlan.resumeSessionId ?? cloudResumeSessionId)
+          : cloudResumeSessionId;
 
       const baseSystemPrompt = buildDesktopCliAgentSystemPrompt({
         brandId: thread.brandId,
