@@ -1987,6 +1987,16 @@ describe('versions review', () => {
     expect(
       done?.querySelector('[data-testid="follow-ups"]')?.textContent,
     ).toContain('Use this');
+    expect(picker()[1]?.textContent).toBe('Version 2');
+    picker()[0]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    picker()[1]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(
+      document
+        .querySelector('[data-testid="version-review"] img')
+        ?.getAttribute('src'),
+    ).toBe('https://cdn.genfeed.ai/version.png');
     await vi.advanceTimersByTimeAsync(15000);
     expect(hostCalls('tools/call')).toHaveLength(1);
   });

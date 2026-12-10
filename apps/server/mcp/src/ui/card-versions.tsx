@@ -1,5 +1,7 @@
 import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
+import type { McpCard } from '@mcp/shared/interfaces/mcp-app.interface';
 import type {
+  VersionReviewItemProps,
   VersionSplitProps,
   VersionsReviewProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
@@ -9,7 +11,7 @@ import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 const MORE_SUFFIX = '-more';
 const FAILED_STATUSES = ['failed', 'error', 'cancelled', 'canceled'];
@@ -135,6 +137,15 @@ export function VersionsReview({
   renderVersion,
 }: VersionsReviewProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [updates, setUpdates] = useState<ReadonlyMap<McpCard, McpCard>>(
+    new Map(),
+  );
+  const onUpdate = useCallback<VersionReviewItemProps['onUpdate']>(
+    (item, current) => {
+      setUpdates((previous) => new Map(previous).set(item, current));
+    },
+    [],
+  );
   const more = cards.find((card) => card.id.endsWith(MORE_SUFFIX));
   const versions = cards.filter((card) => card !== more);
   const selected = versions[Math.min(selectedIndex, versions.length - 1)];
@@ -146,29 +157,34 @@ export function VersionsReview({
       {versions.length > 1 ? (
         <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
           <legend className="sr-only">Versions</legend>
-          {versions.map((version, index) => (
-            <Button
-              key={version.id}
-              variant={
-                version === selected
-                  ? ButtonVariant.DEFAULT
-                  : ButtonVariant.SECONDARY
-              }
-              size={ButtonSize.SM}
-              withWrapper={false}
-              aria-pressed={version === selected}
-              onClick={() => setSelectedIndex(index)}
-            >
-              {version.isPending
-                ? `${version.title} · Generating`
-                : FAILED_STATUSES.includes(version.status.toLowerCase())
-                  ? `${version.title} · Failed`
-                  : version.title}
-            </Button>
-          ))}
+          {versions.map((version, index) => {
+            const current = updates.get(version) ?? version;
+            return (
+              <Button
+                key={version.id}
+                variant={
+                  version === selected
+                    ? ButtonVariant.DEFAULT
+                    : ButtonVariant.SECONDARY
+                }
+                size={ButtonSize.SM}
+                withWrapper={false}
+                aria-pressed={version === selected}
+                onClick={() => setSelectedIndex(index)}
+              >
+                {current.isPending
+                  ? `${version.title} · Generating`
+                  : FAILED_STATUSES.includes(current.status.toLowerCase())
+                    ? `${version.title} · Failed`
+                    : version.title}
+              </Button>
+            );
+          })}
         </fieldset>
       ) : null}
-      {selected ? renderVersion(selected) : null}
+      {selected
+        ? renderVersion(selected, updates.get(selected) ?? selected, onUpdate)
+        : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Text size="xs" color="muted">
           {versions.length} {versions.length === 1 ? 'version' : 'versions'}

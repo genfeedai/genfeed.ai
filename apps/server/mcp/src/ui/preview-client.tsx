@@ -25,6 +25,7 @@ import type {
   PendingResponse,
   PreviewBridge,
   PreviewProps,
+  VersionReviewItemProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import {
   CARD_APPROVAL_PROOF_ARGUMENT,
@@ -78,7 +79,7 @@ import { Text } from '@ui/typography/text';
 import { BookOpen, ExternalLink, Maximize2, Music } from 'lucide-react';
 import Image from 'next/image';
 import { NextIntlClientProvider } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { z } from 'zod';
@@ -465,7 +466,11 @@ function BrandList({
     </Card>
   );
 }
-function usePendingCard(item: McpCard, bridge: PreviewBridge) {
+function usePendingCard(
+  item: McpCard,
+  bridge: PreviewBridge,
+  onUpdate?: (current: McpCard) => void,
+) {
   const [current, setCurrent] = useState(item);
   // use-effect-audit: ignore polls the job status through the host bridge, aborting and clearing the timer on cleanup
   useEffect(() => {
@@ -496,7 +501,10 @@ function usePendingCard(item: McpCard, bridge: PreviewBridge) {
                     .join('\n')
                 : fresh.description,
             };
-            flushSync(() => setCurrent(updated));
+            flushSync(() => {
+              setCurrent(updated);
+              onUpdate?.(updated);
+            });
             bridge.resize();
             poll(updated);
           })
@@ -508,7 +516,7 @@ function usePendingCard(item: McpCard, bridge: PreviewBridge) {
       abortController.abort();
       clearTimeout(timer);
     };
-  }, [item, bridge]);
+  }, [item, bridge, onUpdate]);
   return { current, isUntrackable: !current.id };
 }
 function MediaPreview({
@@ -985,13 +993,23 @@ function CardPreview({
 }
 function VersionReviewItem({
   item,
+  currentItem,
+  onUpdate,
   bridge,
   openImage,
   followUpState,
   isActionPending = false,
   onAction,
-}: CardPreviewProps) {
-  const { current, isUntrackable } = usePendingCard(item, bridge);
+}: VersionReviewItemProps) {
+  const reportUpdate = useCallback(
+    (current: McpCard) => onUpdate(item, current),
+    [item, onUpdate],
+  );
+  const { current, isUntrackable } = usePendingCard(
+    currentItem,
+    bridge,
+    reportUpdate,
+  );
   const [failedItem, setFailedItem] = useState<McpCard | null>(null);
   return (
     <VersionSplit
@@ -1388,10 +1406,12 @@ function Preview({ result, notice, bridge }: PreviewProps) {
               followUps={followUps}
               isActionPending={Boolean(pendingBrandId)}
               onAction={runAction}
-              renderVersion={(version) => (
+              renderVersion={(version, currentItem, onUpdate) => (
                 <VersionReviewItem
                   key={version.id}
                   item={version}
+                  currentItem={currentItem}
+                  onUpdate={onUpdate}
                   bridge={bridge}
                   openImage={openImage}
                   openArticle={openArticle}
