@@ -9,8 +9,8 @@ import {
   createContext,
   type ReactElement,
   type ReactNode,
+  useCallback,
   useContext,
-  useEffect,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -111,15 +111,16 @@ export function ShellPanelToggle({
   const context = useContext(ShellPanelSlotContext);
   const slot = context?.slot;
   const setHasPagePanel = context?.setHasPagePanel;
-
-  // use-effect-audit: ignore tells the top bar a page panel is on screen
-  useEffect(() => {
-    if (!slot || !setHasPagePanel) {
-      return undefined;
-    }
-    setHasPagePanel(true);
-    return () => setHasPagePanel(false);
-  }, [setHasPagePanel, slot]);
+  const markPagePanel = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (!node) {
+        return undefined;
+      }
+      setHasPagePanel?.(true);
+      return () => setHasPagePanel?.(false);
+    },
+    [setHasPagePanel],
+  );
 
   if (!slot) {
     return null;
@@ -131,7 +132,9 @@ export function ShellPanelToggle({
   const ExpandIcon = expand?.isExpanded ? Minimize2 : Maximize2;
 
   return createPortal(
-    <>
+    // Mounting in the slot tells the top bar a page panel is on screen, so
+    // the shell's own Context toggle gives way; unmounting gives it back.
+    <span className="contents" ref={markPagePanel}>
       {expand && !isCollapsed ? (
         <Button
           ariaLabel={expandLabelNow}
@@ -158,7 +161,7 @@ export function ShellPanelToggle({
         side="right"
         testId="topbar-panel-toggle"
       />
-    </>,
+    </span>,
     slot,
   );
 }
