@@ -27,3 +27,79 @@ test.describe('Website Homepage', () => {
     expect(title).toBeTruthy();
   });
 });
+
+/**
+ * The trends scene: one app window. "Send remix" on the picked trend moves the
+ * window to the ads page, and "Remix another" brings the wall back. Reduced
+ * motion keeps the scene still, so every step here is the visitor's own click.
+ */
+test.describe('Homepage: trends to ads', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('Send remix turns the picked trend into an ad on the ads page', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const scene = page.getByTestId('home-trend-scene');
+    await scene.scrollIntoViewIfNeeded();
+    await expect(scene).toHaveAttribute('data-page', 'trends');
+
+    await scene.getByRole('button', { name: 'Send remix' }).click();
+    await expect(scene).toHaveAttribute('data-page', 'ads');
+    await expect(scene.getByText('app.genfeed.ai / ads')).toBeVisible();
+
+    await scene.getByRole('button', { name: 'Remix another' }).click();
+    await expect(scene).toHaveAttribute('data-page', 'trends');
+  });
+});
+
+/** The scheduling scene: the post, scheduled, then live on every channel. */
+test.describe('Homepage: schedule and publish', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('Schedule puts the post live on every channel', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const scene = page.getByTestId('home-publish-scene');
+    await scene.scrollIntoViewIfNeeded();
+    await expect(scene).toHaveAttribute('data-phase', 'published');
+
+    await scene.getByRole('button', { name: 'Write another' }).click();
+    await expect(scene).toHaveAttribute('data-phase', 'draft');
+
+    await scene.getByRole('button', { name: 'Schedule' }).click();
+    await expect(scene).toHaveAttribute('data-phase', 'published');
+    await expect(
+      scene.locator('[data-testid="home-publish-channel"][data-live="true"]'),
+    ).toHaveCount(5);
+  });
+});
+
+/** The price strip lists every plan the pricing page sells, Creator included. */
+test.describe('Homepage: price strip', () => {
+  test('shows the Creator plan at $19', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const pricing = page.locator('#pricing');
+    await pricing.scrollIntoViewIfNeeded();
+    await expect(pricing.getByText('Creator', { exact: true })).toBeVisible();
+    await expect(pricing.getByText('$19')).toBeVisible();
+  });
+});
+
+/**
+ * The proof wall uses the public profile's own tiles: each post links to its
+ * page on the profile. It needs the public API, so it stands down where the
+ * section is not served.
+ */
+test.describe('Homepage: our own brands', () => {
+  test('posts open their page on the public profile', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const proof = page.getByTestId('home-proof');
+    test.skip((await proof.count()) === 0, 'The public API is not served here');
+
+    const href = await proof
+      .locator('a[href*="/posts/"]')
+      .first()
+      .getAttribute('href');
+    expect(href).toMatch(/^\/@[^/]+\/posts\/[^/]+$/);
+  });
+});

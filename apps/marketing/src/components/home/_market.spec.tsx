@@ -1,9 +1,14 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HomeMarket from './_market';
 
 /** The share of the scene that has to show before it plays. */
 const SCENE_THRESHOLD = 0.35;
+
+const madeCount = () =>
+  screen
+    .getAllByTestId('home-trend-ad')
+    .filter((ad) => ad.getAttribute('data-made') === 'true').length;
 
 describe('HomeMarket', () => {
   it('sells starting from what already works', () => {
@@ -41,34 +46,63 @@ describe('HomeMarket', () => {
 
     const tiles = screen.getAllByTestId('home-trend-tile');
     expect(tiles).toHaveLength(11);
-    expect(tiles.filter((tile) => tile.hasAttribute('data-pick'))).toHaveLength(
-      3,
-    );
     expect(screen.getByText('Trending in skincare')).toBeInTheDocument();
     expect(
       screen.getByText('Trends: what is working in your niche'),
     ).toBeInTheDocument();
   });
 
-  it('shows the three ads made from the picks, finished, before any script runs', () => {
+  it('rests on a picked trend with its Send remix button, before any script runs', () => {
     render(<HomeMarket />);
 
-    expect(screen.getByTestId('home-trend-scene')).toHaveAttribute(
-      'data-state',
-      'static',
-    );
-    const ads = screen.getAllByTestId('home-trend-ad');
-    expect(ads).toHaveLength(3);
-    for (const ad of ads) {
-      expect(ad).toHaveAttribute('data-made', 'true');
-    }
-    expect(screen.getByText('Glass skin starts with water')).toBeVisible();
-    expect(screen.getByText('Skin cycling, made simple')).toBeVisible();
-    expect(screen.getByText('Barrier care for tonight')).toBeVisible();
-    expect(screen.getAllByText('On your brand')).toHaveLength(3);
+    const scene = screen.getByTestId('home-trend-scene');
+    expect(scene).toHaveAttribute('data-state', 'static');
+    expect(scene).toHaveAttribute('data-page', 'trends');
+    expect(
+      screen
+        .getAllByTestId('home-trend-tile')
+        .filter((tile) => tile.getAttribute('data-picked') === 'true'),
+    ).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: 'Send remix' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('app.genfeed.ai / trends')).toBeInTheDocument();
+  });
+
+  it('turns the trend into an ad on the ads page when Send remix is pressed', () => {
+    render(<HomeMarket />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send remix' }));
+
+    const scene = screen.getByTestId('home-trend-scene');
+    expect(scene).toHaveAttribute('data-page', 'ads');
+    expect(screen.getByText('app.genfeed.ai / ads')).toBeInTheDocument();
     expect(
       screen.getByText('Ads: the same trends, on your brand'),
     ).toBeInTheDocument();
+    expect(
+      screen.getAllByText('Glass skin starts with water').length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText('On your brand')).toBeInTheDocument();
+    expect(screen.getByText('Remixed from')).toBeInTheDocument();
+    expect(madeCount()).toBe(1);
+  });
+
+  it('goes back to the wall for the next trend, and that trend makes the next ad', () => {
+    render(<HomeMarket />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send remix' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remix another' }));
+    expect(screen.getByTestId('home-trend-scene')).toHaveAttribute(
+      'data-page',
+      'trends',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send remix' }));
+    expect(
+      screen.getAllByText('Skin cycling, made simple').length,
+    ).toBeGreaterThan(0);
+    expect(madeCount()).toBe(2);
   });
 
   describe('when it plays', () => {
@@ -104,12 +138,10 @@ describe('HomeMarket', () => {
       vi.unstubAllGlobals();
     });
 
-    const madeCount = () =>
-      screen
-        .getAllByTestId('home-trend-ad')
-        .filter((ad) => ad.getAttribute('data-made') === 'true').length;
+    const phase = () =>
+      screen.getByTestId('home-trend-scene').getAttribute('data-phase');
 
-    it('empties the ads, then fills them one trend at a time', () => {
+    it('picks a trend, presses Send remix and moves to the ads page, one trend at a time', () => {
       render(<HomeMarket />);
 
       act(() => notify(true));
@@ -117,41 +149,41 @@ describe('HomeMarket', () => {
         'data-state',
         'play',
       );
-      expect(madeCount()).toBe(0);
+      expect(phase()).toBe('browse');
+
+      act(() => vi.advanceTimersByTime(1100));
+      expect(phase()).toBe('select');
+
+      act(() => vi.advanceTimersByTime(1700));
+      expect(phase()).toBe('press');
 
       act(() => vi.advanceTimersByTime(500));
-      expect(
-        screen
-          .getAllByTestId('home-trend-tile')
-          .filter((tile) => tile.getAttribute('data-active') === 'true')
-          .map((tile) => tile.getAttribute('data-pick')),
-      ).toEqual(['0']);
-
-      act(() => vi.advanceTimersByTime(2000));
+      expect(phase()).toBe('ads');
       expect(madeCount()).toBe(1);
 
-      act(() => vi.advanceTimersByTime(3400));
+      // Each step's timer starts once the step has rendered.
+      for (const ms of [3400, 1100, 1700, 500]) {
+        act(() => vi.advanceTimersByTime(ms));
+      }
+      expect(phase()).toBe('ads');
       expect(madeCount()).toBe(2);
-
-      act(() => vi.advanceTimersByTime(3400));
-      expect(madeCount()).toBe(3);
     });
 
-    it('goes back to the finished picture when it leaves the screen', () => {
+    it('goes back to its resting picture when it leaves the screen', () => {
       render(<HomeMarket />);
 
       act(() => notify(true));
-      expect(madeCount()).toBe(0);
+      expect(phase()).toBe('browse');
 
       act(() => notify(false));
-      expect(madeCount()).toBe(3);
+      expect(phase()).toBe('select');
       expect(screen.getByTestId('home-trend-scene')).toHaveAttribute(
         'data-state',
         'static',
       );
     });
 
-    it('stays the finished picture for someone who asks for less motion', () => {
+    it('does not play for someone who asks for less motion', () => {
       const matchMedia = window.matchMedia;
       window.matchMedia = ((query: string) => ({
         addEventListener: () => undefined,
@@ -163,7 +195,7 @@ describe('HomeMarket', () => {
       render(<HomeMarket />);
       act(() => notify(true));
 
-      expect(madeCount()).toBe(3);
+      expect(phase()).toBe('select');
       expect(screen.getByTestId('home-trend-scene')).toHaveAttribute(
         'data-state',
         'static',

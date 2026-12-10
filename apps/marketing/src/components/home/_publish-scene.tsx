@@ -118,7 +118,7 @@ export default function HomePublishScene({
         }
       >
         {/* The post, written on the brand. */}
-        <div className="flex flex-col gap-4 rounded-md border border-border bg-card p-4">
+        <div className="flex flex-col gap-4 p-1">
           <div className="flex items-center gap-3">
             <ConnectedAccountAvatar
               account={{
@@ -154,7 +154,7 @@ export default function HomePublishScene({
         </div>
 
         {/* When and where it goes. */}
-        <div className="flex flex-col gap-4 rounded-md border border-border p-4">
+        <div className="flex flex-col gap-4 border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-1">
           <div className="flex flex-col gap-2">
             <Text as="p" variant="eyebrow">
               {copy.when}

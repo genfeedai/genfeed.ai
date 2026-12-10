@@ -142,7 +142,7 @@ function AdsPiece({
     <>
       <div
         className={
-          'pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 to-transparent' /* design-system-allow-content-color -- legibility scrim over image */
+          'pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/80 to-transparent' /* design-system-allow-content-color -- legibility scrim over image */
         }
       />
       <Text
