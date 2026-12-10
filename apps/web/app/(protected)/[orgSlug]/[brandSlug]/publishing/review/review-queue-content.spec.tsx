@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
   setFiltersNode: vi.fn(),
   setLeadingNode: vi.fn(),
   setQueryData: vi.fn(),
+  setRefresh: vi.fn(),
   startRewrite: vi.fn(),
   useTurboRewriteJob: vi.fn(),
   useQuery: vi.fn(),
@@ -343,7 +344,7 @@ vi.mock('@contexts/posts/posts-layout-context', () => ({
     setFiltersNode: mocks.setFiltersNode,
     setIsRefreshing: vi.fn(),
     setLeadingNode: mocks.setLeadingNode,
-    setRefresh: vi.fn(),
+    setRefresh: mocks.setRefresh,
     setScheduleActionsNode: vi.fn(),
     setViewToggleNode: vi.fn(),
   }),
@@ -731,6 +732,29 @@ describe('ReviewQueueContent', () => {
       `${APPROVALS_PATH}/batch-1/item-2?filter=all`,
       { scroll: false },
     );
+  });
+
+  it('registers the shell refresh handler once, not on every re-render', async () => {
+    const user = userEvent.setup();
+    mocks.getTurboRunsService.mockResolvedValue({ itemAction: vi.fn() });
+    mockReviewQueries();
+
+    render(<ReviewQueueContent />);
+    expect(
+      await screen.findByRole('button', { name: 'Select item-1' }),
+    ).toBeInTheDocument();
+    const registrations = mocks.setRefresh.mock.calls.length;
+    expect(registrations).toBeGreaterThan(0);
+
+    // Searching re-renders the page; a new refresh identity per render would
+    // unregister and re-register the shell handler each time.
+    const { container: subbar } = render(latestLeadingNode());
+    await user.type(
+      within(subbar).getByRole('textbox', { name: 'Search the review queue' }),
+      'abc{Enter}',
+    );
+
+    expect(mocks.setRefresh).toHaveBeenCalledTimes(registrations);
   });
 
   it('narrows the drafts to the searched text and explains a search with no match', async () => {

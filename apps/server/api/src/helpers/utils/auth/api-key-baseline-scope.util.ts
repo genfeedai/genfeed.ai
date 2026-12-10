@@ -10,9 +10,17 @@ export type ApiKeyRouteAccess = 'read' | 'write';
 
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+/**
+ * Registry resources whose scopes belong to one dedicated route family. Each
+ * of those routes names its scope with `@RequiredScopes`, so the scope must
+ * never satisfy the baseline of an undecorated route: a key limited to
+ * `models3d:read` would otherwise read every route that names no scope (#9200).
+ */
+const ROUTE_DEDICATED_RESOURCE_IDS: ReadonlySet<string> = new Set(['models3d']);
+
 const registryResources = API_KEY_PERMISSION_GROUPS.flatMap(
   (group) => group.resources,
-);
+).filter((resource) => !ROUTE_DEDICATED_RESOURCE_IDS.has(resource.id));
 
 /** Every resource write scope in the permission registry. */
 const WRITE_CAPABLE_SCOPES: ReadonlySet<string> = new Set(
@@ -54,7 +62,8 @@ export function resolveApiKeyRouteAccess(
  *   mutate anything.
  *
  * Narrow privileged scopes (`credits:provision`, `managed-inference:execute`)
- * satisfy only the routes that name them.
+ * and route-dedicated scopes (`models3d:*`) satisfy only the routes that name
+ * them.
  */
 export function hasApiKeyBaselineAccess(
   scopes: readonly string[] | undefined,
