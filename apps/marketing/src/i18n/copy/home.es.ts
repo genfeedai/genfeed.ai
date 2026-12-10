@@ -108,6 +108,26 @@ export const HOME_COPY_ES: HomeCopy = {
   loop: {
     body: 'Un generador te entrega un archivo. Genfeed gestiona todo el ciclo de todo tu contenido, para que el siguiente brief parta de lo que funcionó.',
     eyebrow: 'Lo que gestiona',
+    scene: {
+      again: 'Escribir otro',
+      captions: {
+        draft: 'Un borrador, escrito para tu marca',
+        published: 'Publicado en cada canal',
+        scheduled: 'El mismo post, programado',
+      },
+      channels: 'Canales',
+      later: 'Programar',
+      now: 'Ahora',
+      schedule: 'Programar',
+      scheduledFor: 'vie, 12 dic · 9:00',
+      states: {
+        draft: 'Borrador',
+        published: 'Publicado',
+        ready: 'Listo',
+        scheduled: 'Programado',
+      },
+      when: 'Cuándo',
+    },
     steps: [
       {
         description:
@@ -146,7 +166,10 @@ export const HOME_COPY_ES: HomeCopy = {
       `Más análisis: ${proScans} con Pro, ${scaleScans} con Scale. Los competidores vigilados se reanalizan para ti, y los vídeos de tendencia se reproducen dentro de Genfeed.`,
     planTitle: 'Con un plan',
     remixedChip: 'Tu marca',
+    remixedFrom: 'Remix de',
+    remixAnother: 'Remezclar otra',
     seePlans: 'Ver planes',
+    sendRemix: 'Enviar remix',
     title: 'Parte de lo que ya funciona',
     trendsCaption: 'Tendencias: lo que funciona en tu nicho',
     trendsLabel: 'Tendencia en cuidado de la piel',
@@ -264,15 +287,5 @@ export const HOME_COPY_ES: HomeCopy = {
       `Aquí figuran ${modelCount} modelos de ${providerCount} proveedores. No tienes que elegir uno: Genfeed escoge el modelo que encaja con cada brief. Los planes de suscripción pueden usar tus propias claves de proveedor.`,
     cta: 'Ver todos los modelos',
     title: 'Todos los modelos, sin elegir',
-  },
-  screens: {
-    postDraft: {
-      alt: 'Una publicación sobre un sérum de cuidado de la piel en la aplicación de Genfeed, todavía en borrador y abierta en el editor, con datos de demostración de una marca ficticia.',
-      caption: 'Un borrador, escrito con tu marca',
-    },
-    postScheduled: {
-      alt: 'Una publicación sobre un sérum de cuidado de la piel en la aplicación de Genfeed, programada para publicarse en un canal conectado, con datos de demostración de una marca ficticia.',
-      caption: 'La misma publicación, programada para publicarse',
-    },
   },
 };

@@ -60,19 +60,6 @@ export interface HomeTrendTile {
   views: string;
 }
 
-/**
- * One screen of the app on the homepage: a screenshot of the real app UI
- * rendered with demo data (a fictional brand), not a drawn layout. The file is
- * 2x of `width` by `height`.
- */
-export interface HomeAppScreen {
-  alt: string;
-  caption: string;
-  height: number;
-  src: string;
-  width: number;
-}
-
 export interface HomeOutputCardProps {
   asset: HomeOutputAsset;
   /** The rail preloads only the first card; the rest wait until they scroll in. */
@@ -120,4 +107,12 @@ export interface HomeReviewRow {
   label: string;
   state: string;
   variant: 'outline' | 'success' | 'info';
+}
+
+/** One agent family on the homepage grid, with its install page. */
+export interface HomeAgentItem {
+  description: string;
+  href: string;
+  logo: string;
+  name: string;
 }

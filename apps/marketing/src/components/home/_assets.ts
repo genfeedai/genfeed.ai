@@ -1,9 +1,5 @@
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
-import type {
-  HomeAppScreen,
-  HomeOutputAsset,
-  HomeTrendTile,
-} from '@props/website/home.props';
+import type { HomeOutputAsset, HomeTrendTile } from '@props/website/home.props';
 import type { HomeCopy } from '@website-src/i18n/copy/home-types';
 
 // Homepage marketing media is served from the Genfeed CDN
@@ -98,40 +94,8 @@ export const HOME_OUTPUT_CAROUSEL_ASSETS: readonly HomeOutputAsset[] = [
 ] as const;
 
 /**
- * Captures of the real app UI, rendered from the code with demo data (a
- * fictional brand) by `bun run home:capture-screens`; re-capture steps are in
- * docs/home-app-captures.md.
- * The website is dark only, so only the dark captures are shown. The files are
- * 2880x1800 (a 1440x900 viewport at 2x) and sit in `assets/site/home/app/`.
- */
-const appScreen = (
-  name: string,
-  alt: string,
-  caption: string,
-): HomeAppScreen => ({
-  alt,
-  caption,
-  height: 900,
-  src: home(`app/${name}-dark.webp`),
-  width: 1440,
-});
-
-export const HOME_APP_SCREENS = {
-  postDraft: appScreen(
-    'post-draft',
-    'A skincare serum post in the Genfeed app, still a draft, open in the editor, shown with demo data for a fictional brand.',
-    'A draft, written on your brand',
-  ),
-  postScheduled: appScreen(
-    'post-scheduled',
-    'A skincare serum post in the Genfeed app, scheduled to publish on a connected channel, shown with demo data for a fictional brand.',
-    'The same post, scheduled to publish',
-  ),
-} as const;
-
-/**
  * The wall of trending videos in the trend-to-ad scene. Demo data for a
- * fictional skincare brand, like the app captures above: the views are not a
+ * fictional skincare brand: the views are not a
  * claim about any real video. The three tiles with a `pick` are the ones the
  * scene turns into the three ads below, in that order.
  */
@@ -213,17 +177,4 @@ export function localizeOutputAssets(
     label: outputs[index]?.label ?? asset.format,
     title: outputs[index]?.title ?? asset.title,
   }));
-}
-
-/** The app screenshots with their captions in the page's language. */
-export function localizeAppScreens(
-  screens: HomeCopy['screens'],
-): typeof HOME_APP_SCREENS {
-  return {
-    postDraft: { ...HOME_APP_SCREENS.postDraft, ...screens.postDraft },
-    postScheduled: {
-      ...HOME_APP_SCREENS.postScheduled,
-      ...screens.postScheduled,
-    },
-  };
 }

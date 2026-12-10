@@ -24,9 +24,25 @@ export interface HomeOutputCopy {
   title: string;
 }
 
-export interface HomeScreenCopy {
-  alt: string;
-  caption: string;
+/** The scheduling scene: one post, from draft to live on every channel. */
+export interface HomePublishSceneCopy {
+  /** The button that starts the scene over once the post is live. */
+  again: string;
+  /** The window's caption at each stage. */
+  captions: { draft: string; published: string; scheduled: string };
+  channels: string;
+  later: string;
+  now: string;
+  schedule: string;
+  /** The time picked, written out. */
+  scheduledFor: string;
+  states: {
+    draft: string;
+    published: string;
+    ready: string;
+    scheduled: string;
+  };
+  when: string;
 }
 
 /** One ad the trend-to-ad scene makes: its line and the trend it came from. */
@@ -94,6 +110,7 @@ export interface HomeCopy {
   loop: {
     body: string;
     eyebrow: string;
+    scene: HomePublishSceneCopy;
     steps: readonly [HomeStepCopy, HomeStepCopy, HomeStepCopy, HomeStepCopy];
     title: string;
   };
@@ -112,6 +129,12 @@ export interface HomeCopy {
     planTitle: string;
     /** The small chip on an ad made from a trend. */
     remixedChip: string;
+    /** Over the trend an ad was made from. */
+    remixedFrom: string;
+    /** The ads page's button back to the wall for the next trend. */
+    remixAnother: string;
+    /** The button that turns the picked trend into an ad. */
+    sendRemix: string;
     seePlans: string;
     title: string;
     /** The caption of the Trends window. */
@@ -186,9 +209,5 @@ export interface HomeCopy {
     body: (modelCount: number, providerCount: number) => string;
     cta: string;
     title: string;
-  };
-  screens: {
-    postDraft: HomeScreenCopy;
-    postScheduled: HomeScreenCopy;
   };
 }

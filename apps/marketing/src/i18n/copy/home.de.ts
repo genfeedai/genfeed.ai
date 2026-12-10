@@ -107,6 +107,26 @@ export const HOME_COPY_DE: HomeCopy = {
   loop: {
     body: 'Ein Generator gibt Ihnen eine Datei. Genfeed führt den ganzen Kreislauf für alle Ihre Inhalte, damit das nächste Briefing mit dem beginnt, was funktioniert hat.',
     eyebrow: 'Was es steuert',
+    scene: {
+      again: 'Noch einen schreiben',
+      captions: {
+        draft: 'Ein Entwurf, für Ihre Marke geschrieben',
+        published: 'Live auf jedem Kanal',
+        scheduled: 'Derselbe Post, eingeplant',
+      },
+      channels: 'Kanäle',
+      later: 'Planen',
+      now: 'Jetzt',
+      schedule: 'Planen',
+      scheduledFor: 'Fr., 12. Dez. · 9:00',
+      states: {
+        draft: 'Entwurf',
+        published: 'Veröffentlicht',
+        ready: 'Bereit',
+        scheduled: 'Geplant',
+      },
+      when: 'Wann',
+    },
     steps: [
       {
         description:
@@ -147,7 +167,10 @@ export const HOME_COPY_DE: HomeCopy = {
       `Mehr Analysen: ${proScans} mit Pro, ${scaleScans} mit Scale. Beobachtete Wettbewerber werden für Sie neu analysiert, und Trendvideos spielen direkt in Genfeed ab.`,
     planTitle: 'Mit einem Tarif',
     remixedChip: 'Ihre Marke',
+    remixedFrom: 'Remix von',
+    remixAnother: 'Noch einen remixen',
     seePlans: 'Tarife ansehen',
+    sendRemix: 'Remix senden',
     title: 'Starten Sie bei dem, was schon funktioniert',
     trendsCaption: 'Trends: was in Ihrer Nische funktioniert',
     trendsLabel: 'Im Trend bei Hautpflege',
@@ -265,15 +288,5 @@ export const HOME_COPY_DE: HomeCopy = {
       `${modelCount} Modelle von ${providerCount} Anbietern sind hier aufgeführt. Sie müssen keins auswählen: Genfeed wählt das Modell, das zu jedem Briefing passt. Mit einem Abonnement können Sie eigene Anbieter-Schlüssel mitbringen.`,
     cta: 'Alle Modelle ansehen',
     title: 'Jedes Modell, ohne Auswahl',
-  },
-  screens: {
-    postDraft: {
-      alt: 'Ein Beitrag für ein Hautpflege-Serum in der Genfeed-App, noch ein Entwurf, im Editor geöffnet, mit Demodaten für eine fiktive Marke.',
-      caption: 'Ein Entwurf, geschrieben im Look Ihrer Marke',
-    },
-    postScheduled: {
-      alt: 'Ein Beitrag für ein Hautpflege-Serum in der Genfeed-App, zur Veröffentlichung auf einem verbundenen Kanal geplant, mit Demodaten für eine fiktive Marke.',
-      caption: 'Derselbe Beitrag, zur Veröffentlichung geplant',
-    },
   },
 };

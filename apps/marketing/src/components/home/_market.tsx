@@ -60,11 +60,8 @@ export default function HomeMarket({
         <HomeTrendScene
           adImages={HOME_TREND_ADS}
           ads={copy.market.ads}
-          adsCaption={copy.market.adsCaption}
-          remixedChip={copy.market.remixedChip}
+          copy={copy.market}
           tiles={HOME_TREND_WALL}
-          trendsCaption={copy.market.trendsCaption}
-          trendsLabel={copy.market.trendsLabel}
         />
 
         <GridFrame className="mt-12" data-reveal="up">

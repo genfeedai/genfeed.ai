@@ -107,6 +107,26 @@ export const HOME_COPY_FR: HomeCopy = {
   loop: {
     body: 'Un générateur vous remet un fichier. Genfeed gère toute la boucle pour l’ensemble de vos contenus : le brief suivant part de ce qui a marché.',
     eyebrow: 'Ce qu’il gère',
+    scene: {
+      again: 'Écrire un autre',
+      captions: {
+        draft: 'Un brouillon, écrit pour votre marque',
+        published: 'En ligne sur chaque canal',
+        scheduled: 'Le même post, programmé',
+      },
+      channels: 'Canaux',
+      later: 'Programmer',
+      now: 'Maintenant',
+      schedule: 'Programmer',
+      scheduledFor: 'ven. 12 déc. · 9:00',
+      states: {
+        draft: 'Brouillon',
+        published: 'Publié',
+        ready: 'Prêt',
+        scheduled: 'Programmé',
+      },
+      when: 'Quand',
+    },
     steps: [
       {
         description:
@@ -147,7 +167,10 @@ export const HOME_COPY_FR: HomeCopy = {
       `Plus d’analyses : ${proScans} avec Pro, ${scaleScans} avec Scale. Les concurrents que vous suivez sont réanalysés pour vous, et les vidéos tendance se lisent dans Genfeed.`,
     planTitle: 'Avec une offre',
     remixedChip: 'Votre marque',
+    remixedFrom: 'Remixé à partir de',
+    remixAnother: 'Remixer une autre',
     seePlans: 'Voir les offres',
+    sendRemix: 'Envoyer en remix',
     title: 'Partez de ce qui marche déjà',
     trendsCaption: 'Tendances : ce qui marche dans votre niche',
     trendsLabel: 'Tendance en soin de la peau',
@@ -265,15 +288,5 @@ export const HOME_COPY_FR: HomeCopy = {
       `${modelCount} modèles de ${providerCount} fournisseurs sont listés ici. Inutile d’en choisir un : Genfeed prend le modèle qui convient à chaque brief. Les abonnements permettent d’utiliser vos propres clés de fournisseur.`,
     cta: 'Voir tous les modèles',
     title: 'Tous les modèles, sans choisir',
-  },
-  screens: {
-    postDraft: {
-      alt: 'Un post pour un sérum de soin dans l’application Genfeed, encore à l’état de brouillon, ouvert dans l’éditeur, avec des données de démonstration pour une marque fictive.',
-      caption: 'Un brouillon, écrit aux couleurs de votre marque',
-    },
-    postScheduled: {
-      alt: 'Un post pour un sérum de soin dans l’application Genfeed, planifié pour publication sur un canal connecté, avec des données de démonstration pour une marque fictive.',
-      caption: 'Le même post, planifié pour publication',
-    },
   },
 };

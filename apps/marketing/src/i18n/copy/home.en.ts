@@ -104,6 +104,26 @@ export const HOME_COPY_EN: HomeCopy = {
   loop: {
     body: 'A generator hands you a file. Genfeed runs the whole loop for all your content, so the next brief starts from what worked.',
     eyebrow: 'What it manages',
+    scene: {
+      again: 'Write another',
+      captions: {
+        draft: 'A draft, written on your brand',
+        published: 'Live on every channel',
+        scheduled: 'The same post, scheduled to publish',
+      },
+      channels: 'Channels',
+      later: 'Schedule',
+      now: 'Now',
+      schedule: 'Schedule',
+      scheduledFor: 'Fri, Dec 12 · 9:00 AM',
+      states: {
+        draft: 'Draft',
+        published: 'Published',
+        ready: 'Ready',
+        scheduled: 'Scheduled',
+      },
+      when: 'When',
+    },
     steps: [
       {
         description:
@@ -142,7 +162,10 @@ export const HOME_COPY_EN: HomeCopy = {
       `More scans: ${proScans} on Pro, ${scaleScans} on Scale. Watched competitors rescanned for you, and trend videos that play inside Genfeed.`,
     planTitle: 'On a plan',
     remixedChip: 'On your brand',
+    remixedFrom: 'Remixed from',
+    remixAnother: 'Remix another',
     seePlans: 'See plans',
+    sendRemix: 'Send remix',
     title: 'Start from what is already working',
     trendsCaption: 'Trends: what is working in your niche',
     trendsLabel: 'Trending in skincare',
@@ -260,15 +283,5 @@ export const HOME_COPY_EN: HomeCopy = {
       `${modelCount} models from ${providerCount} providers are listed here. You do not need to pick one: Genfeed chooses the model that fits each brief. Subscription plans can bring their own provider keys.`,
     cta: 'See all models',
     title: 'Every model, no choosing',
-  },
-  screens: {
-    postDraft: {
-      alt: 'A skincare serum post in the Genfeed app, still a draft, open in the editor, shown with demo data for a fictional brand.',
-      caption: 'A draft, written on your brand',
-    },
-    postScheduled: {
-      alt: 'A skincare serum post in the Genfeed app, scheduled to publish on a connected channel, shown with demo data for a fictional brand.',
-      caption: 'The same post, scheduled to publish',
-    },
   },
 };
