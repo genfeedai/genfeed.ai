@@ -1073,7 +1073,6 @@ describe('AgentToolExecutorService', () => {
     const onboardingHandler = new AgentOnboardingToolHandler(
       brandsService as never,
       postsService as never,
-      creditsUtilsService as never,
       onboardingCreditGrantsService as never,
       credentialsService as never,
       imagesService as never,
@@ -6484,7 +6483,6 @@ describe('AgentToolExecutorService', () => {
     const onboardingWithoutScorer = new AgentOnboardingToolHandler(
       brandsService as never,
       postsService as never,
-      {} as never,
       { completeMissions: vi.fn().mockResolvedValue([]) } as never,
       credentialsService as never,
       imagesService as never,

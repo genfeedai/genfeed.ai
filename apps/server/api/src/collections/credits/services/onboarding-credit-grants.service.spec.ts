@@ -1,5 +1,4 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { SignupGrantEligibilityService } from '@api/collections/credits/services/signup-grant-eligibility.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
@@ -8,13 +7,10 @@ import {
   TransactionUtil,
 } from '@api/helpers/utils/transaction/transaction.util';
 import * as deployment from '@genfeedai/config';
-import type { IFreeTrialState } from '@genfeedai/contracts/interfaces/billing';
 import {
   type IOnboardingJourneyMissionState,
   ONBOARDING_JOURNEY_MISSIONS,
-  ONBOARDING_TRIAL_CREDITS,
 } from '@genfeedai/contracts/types';
-import { LoggerService } from '@libs/logger/logger.service';
 
 // A transactional snapshot model exercises lost-update retries and rollback without
 // letting mock writes leak out of an aborted transaction.
@@ -36,8 +32,6 @@ describe('OnboardingCreditGrantsService', () => {
   const countGrants = vi.fn();
   const effects = vi.fn();
   const isNeverPaid = vi.fn<() => Promise<boolean>>();
-  const trialState = vi.fn<() => Promise<IFreeTrialState>>();
-  const logger = { log: vi.fn(), warn: vi.fn() };
   const grants = vi.fn(
     async (
       input: { creditsToAdd: number; options: { idempotencyKey: string } },
@@ -103,8 +97,6 @@ describe('OnboardingCreditGrantsService', () => {
       isNeverPaid,
       publishCreditAddition: effects,
     } as unknown as CreditsUtilsService,
-    { getState: trialState } as unknown as FreeTrialService,
-    logger as unknown as LoggerService,
   );
   beforeEach(() => {
     vi.clearAllMocks();
@@ -124,10 +116,6 @@ describe('OnboardingCreditGrantsService', () => {
     sessionFindFirst.mockResolvedValue(null);
     countGrants.mockResolvedValue(0);
     findOrganization.mockResolvedValue(organization);
-    trialState.mockResolvedValue({
-      isTrialExpired: false,
-      trialEndsAt: new Date('2026-10-13T00:00:00.000Z'),
-    });
   });
   afterEach(() => vi.restoreAllMocks());
   it('grants each mission once across concurrent retries and retains provenance', async () => {
@@ -299,160 +287,6 @@ describe('OnboardingCreditGrantsService', () => {
     );
     expect(balance).toBe(175);
   });
-  describe('free-trial credits (card claim)', () => {
-    it('grants 75 credits once per user across repeated and concurrent claims', async () => {
-      const results = await Promise.all([
-        service.claimTrialCredits('org', 'user'),
-        service.claimTrialCredits('org', 'user'),
-      ]);
-      const retry = await service.claimTrialCredits('org', 'user');
-
-      expect(ONBOARDING_TRIAL_CREDITS).toBe(75);
-      expect(results.filter((result) => result === 'granted')).toHaveLength(1);
-      expect(retry).toBe('already-claimed');
-      expect(balance).toBe(75);
-      expect(ledger).toEqual(['onboarding:trial:user']);
-      expect(grants).toHaveBeenCalledWith(
-        expect.objectContaining({
-          creditsToAdd: 75,
-          source: 'onboarding-trial',
-          options: expect.objectContaining({
-            actorUserId: 'user',
-            billingAccountId: 'billing',
-            idempotencyKey: 'onboarding:trial:user',
-            metadata: { kind: 'promotional', campaign: 'onboarding-trial' },
-          }),
-        }),
-        expect.anything(),
-      );
-      expect(effects).toHaveBeenCalledTimes(1);
-      expect(effects).toHaveBeenCalledWith(
-        'org',
-        75,
-        expect.objectContaining({ wasApplied: true }),
-      );
-    });
-
-    describe('getTrialClaimStatus', () => {
-      it('is claimable for an owner with no trial grant yet', async () => {
-        await expect(service.getTrialClaimStatus('org', 'user')).resolves.toBe(
-          'claimable',
-        );
-      });
-
-      it('is claimed once the ledger holds a trial grant', async () => {
-        historicalGift.mockResolvedValue({ id: 'earlier' });
-
-        await expect(service.getTrialClaimStatus('org', 'user')).resolves.toBe(
-          'claimed',
-        );
-      });
-
-      it('is unavailable for a non-owner workspace', async () => {
-        findOrganization.mockResolvedValue(null);
-
-        await expect(
-          service.getTrialClaimStatus('org', 'invited'),
-        ).resolves.toBe('unavailable');
-      });
-
-      it.each([
-        ['expired', { isTrialExpired: true, trialEndsAt: new Date() }],
-        ['not applicable', { isTrialExpired: false, trialEndsAt: null }],
-      ])('is unavailable when the trial is %s', async (_label, state) => {
-        trialState.mockResolvedValue(state);
-
-        await expect(service.getTrialClaimStatus('org', 'user')).resolves.toBe(
-          'unavailable',
-        );
-        expect(transaction).not.toHaveBeenCalled();
-      });
-
-      it('is unavailable where the hosted free trial does not exist', async () => {
-        vi.mocked(deployment.isSelfHostedDeployment).mockReturnValue(true);
-
-        await expect(service.getTrialClaimStatus('org', 'user')).resolves.toBe(
-          'unavailable',
-        );
-      });
-    });
-
-    it('stacks on the per-answer rewards', async () => {
-      await service.grantOnboardingAnswerCredits('org', 'brand-1', ['goals']);
-      await service.claimTrialCredits('org', 'user');
-
-      expect(balance).toBe(5 + 75);
-      expect(ledger).toEqual([
-        'onboarding:answer:brand-1:goals',
-        'onboarding:trial:user',
-      ]);
-    });
-
-    it('is suppressed by a historical trial grant on any organization the user owns', async () => {
-      historicalGift.mockResolvedValue({ id: 'earlier', amount: 75 });
-
-      await expect(service.claimTrialCredits('org', 'user')).resolves.toBe(
-        'already-claimed',
-      );
-      expect(grants).not.toHaveBeenCalled();
-      expect(historicalGift).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            source: 'onboarding-trial',
-            OR: expect.arrayContaining([
-              { idempotencyKey: 'onboarding:trial:user' },
-              { organization: { userId: 'user' } },
-            ]),
-          }),
-        }),
-      );
-    });
-
-    it('skips proactive, warm-up and non-owner workspaces like the signup gift', async () => {
-      findOrganization.mockResolvedValue(null);
-
-      await expect(service.claimTrialCredits('org', 'invited')).resolves.toBe(
-        'not-eligible',
-      );
-      expect(grants).not.toHaveBeenCalled();
-      expect(findOrganization).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            userId: 'invited',
-            isProactiveOnboarding: false,
-            warmupAccounts: { none: { isDeleted: false } },
-          }),
-        }),
-      );
-    });
-
-    it('never grants when billing is off or the deployment is self-hosted', async () => {
-      vi.mocked(deployment.usesMeteredCredits).mockReturnValue(false);
-      await expect(service.claimTrialCredits('org', 'user')).resolves.toBe(
-        'not-eligible',
-      );
-      vi.mocked(deployment.usesMeteredCredits).mockReturnValue(true);
-      vi.mocked(deployment.isSelfHostedDeployment).mockReturnValue(true);
-      await expect(service.claimTrialCredits('org', 'user')).resolves.toBe(
-        'not-eligible',
-      );
-      expect(transaction).not.toHaveBeenCalled();
-      expect(grants).not.toHaveBeenCalled();
-    });
-
-    it('grants nothing once the trial is already over', async () => {
-      trialState.mockResolvedValue({
-        isTrialExpired: true,
-        trialEndsAt: new Date('2026-10-01T00:00:00.000Z'),
-      });
-
-      await expect(service.claimTrialCredits('org', 'user')).resolves.toBe(
-        'not-eligible',
-      );
-      expect(transaction).not.toHaveBeenCalled();
-    });
-  });
-
   it('pays +5 once per brand per answered card across retries and concurrent saves', async () => {
     const [first, concurrent] = await Promise.all([
       service.grantOnboardingAnswerCredits(
@@ -529,56 +363,9 @@ describe('OnboardingCreditGrantsService', () => {
         isNeverPaid,
         publishCreditAddition: effects,
       } as unknown as CreditsUtilsService,
-      { getState: trialState } as unknown as FreeTrialService,
-      logger as unknown as LoggerService,
       undefined,
       { evaluate } as unknown as SignupGrantEligibilityService,
     );
-
-    it('withholds the trial credits from an ineligible user', async () => {
-      evaluate.mockResolvedValue({
-        isEligible: false,
-        reason: 'email-unverified',
-      });
-
-      await expect(guarded.claimTrialCredits('org', 'user')).resolves.toBe(
-        'not-eligible',
-      );
-
-      expect(grants).not.toHaveBeenCalled();
-      expect(balance).toBe(0);
-    });
-
-    it('records the mailbox, IP and card keys on the grant it pays', async () => {
-      evaluate.mockResolvedValue({
-        cardKey: 'card-key',
-        emailKey: 'mailbox-key',
-        ipKey: 'ip-key',
-        isEligible: true,
-      });
-
-      await guarded.claimTrialCredits('org', 'user', { cardKey: 'card-key' });
-
-      expect(evaluate).toHaveBeenCalledWith(expect.anything(), {
-        cardKey: 'card-key',
-        isCardRequired: true,
-        source: 'onboarding-trial',
-        userId: 'user',
-      });
-      for (const call of grants.mock.calls) {
-        expect(call[0].options).toMatchObject({
-          metadata: {
-            emailKey: 'mailbox-key',
-            ipKey: 'ip-key',
-            kind: 'promotional',
-          },
-        });
-      }
-      expect(grants.mock.calls[0]?.[0].options).toMatchObject({
-        metadata: { cardKey: 'card-key' },
-      });
-      expect(balance).toBe(75);
-    });
 
     describe('completeMissions', () => {
       it('pays no journey reward to an ineligible owner and pays it once they qualify', async () => {
@@ -666,59 +453,6 @@ describe('OnboardingCreditGrantsService', () => {
         }
       });
     });
-
-    describe('claimTrialCredits', () => {
-      it('reports a withheld grant for a user who has not saved a card', async () => {
-        evaluate.mockResolvedValue({
-          isEligible: false,
-          reason: 'card-required',
-        });
-
-        await expect(guarded.claimTrialCredits('org', 'user')).resolves.toBe(
-          'not-eligible',
-        );
-        expect(grants).not.toHaveBeenCalled();
-      });
-
-      it('reports a card that another account already used', async () => {
-        evaluate.mockResolvedValue({
-          isEligible: false,
-          reason: 'duplicate-card',
-        });
-
-        await expect(
-          guarded.claimTrialCredits('org', 'user', { cardKey: 'card-key' }),
-        ).resolves.toBe('card-already-used');
-        expect(grants).not.toHaveBeenCalled();
-      });
-
-      it('reports a user who already claimed the trial credits', async () => {
-        historicalGift.mockResolvedValue({
-          balanceAfter: 75,
-          id: 'earlier',
-          organizationId: 'org',
-        });
-
-        await expect(
-          guarded.claimTrialCredits('org', 'user', { cardKey: 'card-key' }),
-        ).resolves.toBe('already-claimed');
-        expect(evaluate).not.toHaveBeenCalled();
-      });
-
-      it('grants once a verified, unused card is supplied', async () => {
-        evaluate.mockResolvedValue({
-          cardKey: 'card-key',
-          emailKey: null,
-          ipKey: null,
-          isEligible: true,
-        });
-
-        await expect(
-          guarded.claimTrialCredits('org', 'user', { cardKey: 'card-key' }),
-        ).resolves.toBe('granted');
-        expect(balance).toBe(75);
-      });
-    });
   });
 });
 
@@ -734,8 +468,6 @@ describe('OnboardingCreditGrantsService paid trial', () => {
       isNeverPaid,
       publishCreditAddition: vi.fn(),
     } as unknown as CreditsUtilsService,
-    {} as FreeTrialService,
-    { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
   );
 
   beforeEach(() => {
@@ -783,8 +515,6 @@ describe('OnboardingCreditGrantsService paid trial', () => {
         isNeverPaid,
         publishCreditAddition: vi.fn(),
       } as unknown as CreditsUtilsService,
-      {} as FreeTrialService,
-      { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
     );
 
     const result = await held.completeMissions('org', [
@@ -809,8 +539,6 @@ describe('OnboardingCreditGrantsService.captureOnboardingCompletedBestEffort (ge
       {} as unknown as TransactionUtil,
       {} as unknown as OrganizationSettingsService,
       {} as unknown as CreditsUtilsService,
-      {} as unknown as FreeTrialService,
-      {} as unknown as LoggerService,
       funnelCaptureService as never,
     );
 
@@ -828,8 +556,6 @@ describe('OnboardingCreditGrantsService.captureOnboardingCompletedBestEffort (ge
       {} as unknown as TransactionUtil,
       {} as unknown as OrganizationSettingsService,
       {} as unknown as CreditsUtilsService,
-      {} as unknown as FreeTrialService,
-      {} as unknown as LoggerService,
     );
 
     expect(() =>

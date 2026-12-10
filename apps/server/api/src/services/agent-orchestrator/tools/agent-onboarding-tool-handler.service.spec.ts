@@ -37,13 +37,6 @@ function createHandler(options?: {
   video?: Record<string, unknown> | null;
 }) {
   const missions = createMissionState();
-  const creditsUtilsService = {
-    addOrganizationCreditsWithExpiration: vi.fn().mockResolvedValue(undefined),
-    getOrganizationCreditsWithExpiration: vi.fn().mockResolvedValue({
-      credits: [{ balance: 100, source: 'onboarding-signup-gift' }],
-      totalBalance: 100,
-    }),
-  };
   const organizationSettingsService = {
     findOne: vi.fn().mockResolvedValue({
       byokKeys: options?.byokKeys ?? {},
@@ -105,7 +98,6 @@ function createHandler(options?: {
   const handler = new AgentOnboardingToolHandler(
     brandsService as never,
     postsService as never,
-    creditsUtilsService as never,
     onboardingCreditGrantsService as never,
     credentialsService as never,
     imagesService as never,
@@ -118,7 +110,6 @@ function createHandler(options?: {
   return {
     brandsService,
     credentialsService,
-    creditsUtilsService,
     handler,
     imagesService,
     onboardingCreditGrantsService,
@@ -143,7 +134,7 @@ afterEach(() => {
 describe('AgentOnboardingToolHandler Community behavior', () => {
   it('returns a zero-credit checklist without reading or writing the ledger', async () => {
     vi.stubEnv('GENFEED_CLOUD', undefined);
-    const { creditsUtilsService, handler, postsService } = createHandler();
+    const { handler, postsService } = createHandler();
 
     const result = await handler.checkOnboardingStatus(CONTEXT);
     const checklist = getChecklist(result);
@@ -175,12 +166,6 @@ describe('AgentOnboardingToolHandler Community behavior', () => {
         (step) => !/credit|reward/i.test(step.description ?? ''),
       ),
     ).toBe(true);
-    expect(
-      creditsUtilsService.getOrganizationCreditsWithExpiration,
-    ).not.toHaveBeenCalled();
-    expect(
-      creditsUtilsService.addOrganizationCreditsWithExpiration,
-    ).not.toHaveBeenCalled();
   });
 
   it('uses self-hosted CTA destinations for every checklist mission', async () => {
@@ -206,8 +191,9 @@ describe('AgentOnboardingToolHandler Community behavior', () => {
 
   it('does not grant rewards when a status refresh completes a mission', async () => {
     vi.stubEnv('GENFEED_CLOUD', undefined);
-    const { creditsUtilsService, handler, organizationSettingsService } =
-      createHandler({ brand: { id: 'brand-1' } });
+    const { handler, organizationSettingsService } = createHandler({
+      brand: { id: 'brand-1' },
+    });
 
     const result = await handler.checkOnboardingStatus(CONTEXT);
 
@@ -222,9 +208,6 @@ describe('AgentOnboardingToolHandler Community behavior', () => {
       ]),
     );
     expect(organizationSettingsService.patch).not.toHaveBeenCalled();
-    expect(
-      creditsUtilsService.addOrganizationCreditsWithExpiration,
-    ).not.toHaveBeenCalled();
   });
 
   it('surfaces only configured provider names and readiness', async () => {

@@ -10,7 +10,6 @@ import {
   SELF_HOST_COMMAND,
 } from '@data/developers.data';
 import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
-import { ONBOARDING_SIGNUP_GIFT_CREDITS } from '@genfeedai/contracts/types';
 import { GithubIcon } from '@genfeedai/helpers/ui/icons/brands';
 import {
   creditPackPrice,
@@ -174,9 +173,9 @@ function Costs(): React.ReactElement {
               Pay as you go
             </Heading>
             <Text as="p" size="sm" color="muted">
-              {ONBOARDING_SIGNUP_GIFT_CREDITS} credits when you sign up. Credit
-              packs start at {formatPrice(creditPackPrice(smallestPack))}, with
-              no subscription.
+              Start with $5: it buys $10 of credits. Credit packs start at{' '}
+              {formatPrice(creditPackPrice(smallestPack))}, with no
+              subscription.
             </Text>
             <Link className={LINK} href="/pricing">
               See pricing

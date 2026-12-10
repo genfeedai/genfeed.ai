@@ -73,16 +73,17 @@ describe('PlansContent', () => {
     };
   });
 
-  it('offers the $5 start, Pro and Scale to an organization that never paid', () => {
+  it('offers the $5 start, Creator, Pro and Scale to an organization that never paid', () => {
     render(<PlansContent />);
 
     expect(
       screen.getByRole('heading', {
-        name: 'Your first posts are ready. Pick how to start publishing.',
+        name: 'Pick how to start.',
       }),
     ).toBeVisible();
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
     expect(screen.getByRole('radio', { name: /Start with \$5/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^Creator/ })).toBeVisible();
     expect(screen.getByRole('radio', { name: /Pro/ })).toBeVisible();
     expect(screen.getByRole('radio', { name: /Scale/ })).toBeVisible();
     expect(

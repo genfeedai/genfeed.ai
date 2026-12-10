@@ -6,6 +6,7 @@ import {
   test as base,
   type Page,
   type Request,
+  type Route,
 } from '@playwright/test';
 import {
   generateMockApiUser,
@@ -75,6 +76,9 @@ interface OnboardingFixtures {
 /** Per-page onboarding progress recorded from the app's own PATCH calls. */
 interface OnboardingProgressState {
   completedSteps: string[];
+  /** The organization has not paid; opening Checkout pays it, as the webhook would. */
+  hasPaid?: boolean;
+  isNeverPaid?: boolean;
   isOnboardingCompleted: boolean;
 }
 
@@ -420,23 +424,26 @@ async function setupOnboardingApiMocks(
     });
   });
 
-  // POST /services/stripe/checkout
-  await page.route('**/v1/services/stripe/checkout', async (route) => {
+  // Opening Checkout for an organization that never paid pays it and sends the
+  // browser back to the onboarding, as Stripe and its webhook would.
+  const fulfillCheckout = async (route: Route) => {
+    if (state.isNeverPaid) state.hasPaid = true;
     await route.fulfill({
-      body: JSON.stringify({ url: '/onboarding/success' }),
+      body: JSON.stringify({
+        url: state.isNeverPaid
+          ? `${APP_ROUTES.ONBOARDING.BRAND}?checkout=success`
+          : '/onboarding/success',
+      }),
       contentType: 'application/json',
       status: 200,
     });
-  });
+  };
+
+  // POST /services/stripe/checkout
+  await page.route('**/v1/services/stripe/checkout', fulfillCheckout);
 
   // POST /stripe/create-checkout-session
-  await page.route('**/v1/stripe/create-checkout-session', async (route) => {
-    await route.fulfill({
-      body: JSON.stringify({ url: '/onboarding/success' }),
-      contentType: 'application/json',
-      status: 200,
-    });
-  });
+  await page.route('**/v1/stripe/create-checkout-session', fulfillCheckout);
 }
 
 async function setupAuthCookies(context: BrowserContext): Promise<void> {
@@ -588,6 +595,8 @@ async function startOnboardingSession(
   // the next one.
   const progressState: OnboardingProgressState = {
     completedSteps: [],
+    hasPaid: false,
+    isNeverPaid: options.isNeverPaid ?? false,
     isOnboardingCompleted: false,
   };
 
@@ -642,7 +651,7 @@ async function startOnboardingSession(
             progressState,
             options.accountType,
             options.email,
-            options.isNeverPaid,
+            options.isNeverPaid && !progressState.hasPaid,
           ),
         ),
         contentType: 'application/json',

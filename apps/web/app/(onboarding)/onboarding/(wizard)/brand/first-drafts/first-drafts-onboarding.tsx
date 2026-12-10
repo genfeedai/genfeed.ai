@@ -1,5 +1,8 @@
 'use client';
-import { usePlanChoice } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
+import {
+  STARTER_CREDITS,
+  usePlanChoice,
+} from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import {
@@ -11,6 +14,7 @@ import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
 import Masonry from '@ui/display/masonry/Masonry';
+import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -27,28 +31,24 @@ import Spinner from '@ui/primitives/spinner';
 import { Stepper } from '@ui/primitives/stepper';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
-import ActivateStep from './activate-step';
 import ChannelsStep from './channels-step';
 import ConnectLink from './connect-link';
 import ContextForm from './context-form';
 import DesktopStep from './desktop-step';
 import DraftCard from './draft-card';
 import MissingDraftCard from './missing-draft-card';
+import PostSlot from './post-slot';
 import StepHeader from './step-header';
+import TrialStep from './trial-step';
 import UnderstoodLine from './understood-line';
 import { useFirstDrafts } from './use-first-drafts';
 
-const GALLERY_ORDER: readonly OnboardingDraftPlatform[] = [
-  'instagram',
-  'tiktok',
-  'twitter',
-  'linkedin',
-];
-
-const ACTIVATE_RETURN = `${APP_ROUTES.ONBOARDING.BRAND}?step=activate`;
+const GALLERY_ORDER: readonly OnboardingDraftPlatform[] =
+  ONBOARDING_DRAFT_PLATFORMS;
 
 export default function FirstDraftsOnboarding() {
   const t = useTranslations('pages.onboarding.firstDrafts');
@@ -66,24 +66,25 @@ export default function FirstDraftsOnboarding() {
   const loading = !state.isReady || state.isRestoring;
   const result = state.result;
   const phase = state.phase;
-  const isPaid = state.checkout === 'success';
+  const isPaid = state.isPaid;
+  const hasTrial = state.stepIds.includes('trial');
   const selectedPlan =
     plans.options.find((option) => option.value === planChoice) ??
     plans.options[0];
   const isLastStep = state.stepIndex === state.stepIds.length - 1;
   const canSkipStep =
-    (phase === 'activate' && !isPaid) ||
-    (phase === 'channels' && connectedCount === 0 && !isLastStep);
+    phase === 'channels' && connectedCount === 0 && !isLastStep;
   const canContinue =
-    Boolean(result) &&
-    (phase === 'review' ||
-      (phase === 'activate' && isPaid) ||
-      (phase === 'channels' && (connectedCount > 0 || isLastStep)) ||
-      phase === 'desktop');
+    phase === 'trial'
+      ? isPaid
+      : Boolean(result) &&
+        (phase === 'review' ||
+          (phase === 'channels' && (connectedCount > 0 || isLastStep)) ||
+          phase === 'desktop');
   const hasActionBar =
     !loading && phase !== 'url' && phase !== 'working' && phase !== 'context';
   const contentWidth =
-    phase === 'review' || phase === 'desktop'
+    phase === 'review' || phase === 'desktop' || phase === 'trial'
       ? 'max-w-5xl'
       : phase === 'channels'
         ? 'max-w-3xl'
@@ -103,9 +104,15 @@ export default function FirstDraftsOnboarding() {
   const startCheckout = async () => {
     setIsStartingCheckout(true);
     try {
+      // The brand link is read while the member picks how to pay; checkout opens
+      // once it has been read, so the page is not left mid-scan.
+      if (!(await state.waitForScan())) {
+        setIsStartingCheckout(false);
+        return;
+      }
       await plans.startCheckout(planChoice, {
-        cancelUrl: `${window.location.origin}${ACTIVATE_RETURN}&checkout=cancelled`,
-        successUrl: `${window.location.origin}${ACTIVATE_RETURN}&checkout=success`,
+        cancelUrl: `${window.location.origin}${APP_ROUTES.ONBOARDING.BRAND}?checkout=cancelled`,
+        successUrl: `${window.location.origin}${APP_ROUTES.ONBOARDING.BRAND}?checkout=success`,
       });
     } catch (caught) {
       logger.error('Failed to start checkout in onboarding', caught);
@@ -140,19 +147,25 @@ export default function FirstDraftsOnboarding() {
             steps={labels.map((label, index) => ({
               id: state.stepIds[index] ?? label,
               isDisabled:
-                loading || state.isContinuing || (index > 0 && !result),
+                loading || state.isContinuing || !state.isStepOpen(index),
               label,
             }))}
           />
         </nav>
         <div className="flex justify-end">
-          <Button
-            size={ButtonSize.SM}
-            variant={ButtonVariant.GHOST}
-            label={t('actions.skip')}
-            isDisabled={state.isContinuing}
-            onClick={() => setSkipOpen(true)}
-          />
+          {isPaid ? (
+            <Button
+              size={ButtonSize.SM}
+              variant={ButtonVariant.GHOST}
+              label={t('actions.skip')}
+              isDisabled={state.isContinuing}
+              onClick={() => setSkipOpen(true)}
+            />
+          ) : (
+            <Button asChild size={ButtonSize.SM} variant={ButtonVariant.GHOST}>
+              <Link href={APP_ROUTES.LOGOUT}>{t('actions.signOut')}</Link>
+            </Button>
+          )}
         </div>
       </header>
       <div className="flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden border border-border bg-background md:mx-2 md:rounded-lg">
@@ -223,12 +236,17 @@ export default function FirstDraftsOnboarding() {
                 onSubmit={state.onSubmitContext}
               />
             </div>
-          ) : phase === 'activate' && result ? (
-            <ActivateStep
+          ) : phase === 'trial' ? (
+            <TrialStep
+              brandName={brandName}
               checkout={state.checkout}
               choice={planChoice}
+              isPaid={isPaid}
+              isScanning={state.isScanning}
+              link={state.url}
               onChoiceChange={setPlanChoice}
               options={plans.options}
+              scan={state.scan}
             />
           ) : phase === 'channels' && result && brandId ? (
             <ChannelsStep
@@ -237,14 +255,26 @@ export default function FirstDraftsOnboarding() {
             />
           ) : phase === 'desktop' && result ? (
             <DesktopStep brandName={brandName} imageUrls={campaignImageUrls} />
-          ) : phase === 'review' && result ? (
+          ) : phase === 'review' ? (
             <div className="mx-auto flex max-w-5xl flex-col gap-6">
               <StepHeader
                 description={t('review.description', { brand: brandName })}
                 title={t('review.title')}
               />
+              {state.checkout === 'success' &&
+                (state.isPaymentPending || state.isGenerating) &&
+                state.round <= 1 && (
+                  <Alert variant="success">
+                    <AlertTitle>{t('trial.paidLabel')}</AlertTitle>
+                    <AlertDescription>
+                      {t('trial.paidBody', {
+                        credits: STARTER_CREDITS.toLocaleString('en-US'),
+                      })}
+                    </AlertDescription>
+                  </Alert>
+                )}
               <UnderstoodLine
-                canRedo={state.canRetry}
+                canRedo={state.canRetry && Boolean(result)}
                 isBusy={
                   state.isGenerating ||
                   state.isContinuing ||
@@ -255,37 +285,8 @@ export default function FirstDraftsOnboarding() {
                 round={state.round}
                 understood={state.understood}
               />
-              <Card padding={CardPadding.MD}>
-                <div className="grid grid-cols-[120px_1fr] items-center gap-5 md:grid-cols-[160px_1fr]">
-                  {result.imageUrl ? (
-                    <Image
-                      src={result.imageUrl}
-                      alt={t('masterAlt', { brand: brandName })}
-                      width={320}
-                      height={320}
-                      unoptimized
-                      className="aspect-square w-full rounded-md object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
-                      {state.isGenerating ? <Spinner /> : null}
-                    </div>
-                  )}
-                  <div className="flex flex-col gap-2">
-                    <h2 className="text-sm font-medium">
-                      {t('review.masterTitle')}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      {t('review.masterDescription')}
-                    </p>
-                  </div>
-                </div>
-              </Card>
-              <h2 className="text-sm font-medium">
-                {t('review.derivedTitle')}
-              </h2>
               <Masonry maxColumns={3}>
-                {result.drafts
+                {(result?.drafts ?? [])
                   .toSorted(
                     (left, right) =>
                       GALLERY_ORDER.indexOf(left.platform) -
@@ -295,10 +296,10 @@ export default function FirstDraftsOnboarding() {
                     <DraftCard
                       key={draft.postId}
                       draft={draft}
-                      images={(result.campaignImages ?? []).filter(
+                      images={(result?.campaignImages ?? []).filter(
                         (image) => image.platform === draft.platform,
                       )}
-                      masterUrl={result.imageUrl}
+                      masterUrl={result?.imageUrl ?? null}
                       brandName={
                         state.scan?.summary?.name || selectedBrand?.label
                       }
@@ -322,30 +323,96 @@ export default function FirstDraftsOnboarding() {
                       verdict={state.verdicts[draft.postId]}
                     />
                   ))}
-                {state.canRewrite && result.drafts.length > 0
+                {state.isGenerating || state.isPaymentPending || !result
                   ? GALLERY_ORDER.filter(
                       (platform) =>
-                        !result.drafts.some(
+                        !result?.drafts.some(
                           (draft) => draft.platform === platform,
                         ),
                     ).map((platform) => (
-                      <MissingDraftCard
-                        key={platform}
-                        isBusy={Boolean(state.rewritingPlatform)}
-                        isRewriting={state.rewritingPlatform === platform}
-                        onRewrite={state.onRewrite}
-                        platform={platform}
-                        rewritesRemaining={
-                          state.draftRewritesRemaining[platform]
+                      <PostSlot
+                        avatarUrl={
+                          state.scan?.summary?.logoUrl || selectedBrand?.logoUrl
                         }
+                        brandName={brandName}
+                        isFull
+                        key={`slot-${platform}`}
+                        label={t('review.slotWriting')}
+                        platform={platform}
                       />
                     ))
-                  : null}
+                  : state.canRewrite && result.drafts.length > 0
+                    ? GALLERY_ORDER.filter(
+                        (platform) =>
+                          !result.drafts.some(
+                            (draft) => draft.platform === platform,
+                          ),
+                      ).map((platform) => (
+                        <MissingDraftCard
+                          key={platform}
+                          isBusy={Boolean(state.rewritingPlatform)}
+                          isRewriting={state.rewritingPlatform === platform}
+                          onRewrite={state.onRewrite}
+                          platform={platform}
+                          rewritesRemaining={
+                            state.draftRewritesRemaining[platform]
+                          }
+                        />
+                      ))
+                    : null}
               </Masonry>
-              <p className="text-sm text-muted-foreground">
-                {t('review.videoWithCredits')}
-              </p>
-              {!state.isGenerating &&
+              {!result &&
+                !state.isGenerating &&
+                !state.isPaymentPending &&
+                hasTrial && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      size={ButtonSize.SM}
+                      variant={ButtonVariant.SECONDARY}
+                      label={t('review.tryAgain')}
+                      onClick={state.onRetryStart}
+                    />
+                  </div>
+                )}
+              {result && (
+                <Card padding={CardPadding.MD}>
+                  <div className="grid grid-cols-[120px_1fr] items-center gap-5 md:grid-cols-[160px_1fr]">
+                    {result.imageUrl ? (
+                      <Image
+                        src={result.imageUrl}
+                        alt={t('masterAlt', { brand: brandName })}
+                        width={320}
+                        height={320}
+                        unoptimized
+                        className="aspect-square w-full rounded-md object-cover"
+                      />
+                    ) : (
+                      <div className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
+                        {state.isGenerating ? <Spinner /> : null}
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-2">
+                      <h2 className="text-sm font-medium">
+                        {t('review.masterTitle')}
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        {t('review.masterDescription')}
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+              )}
+              {result && !state.isGenerating && (
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    hasTrial
+                      ? 'review.trialCredits'
+                      : 'review.videoWithCredits',
+                  )}
+                </p>
+              )}
+              {result &&
+                !state.isGenerating &&
                 !result.imageUrl &&
                 result.drafts.length > 0 && (
                   <div className="flex flex-wrap items-center gap-3">
@@ -362,7 +429,8 @@ export default function FirstDraftsOnboarding() {
                     )}
                   </div>
                 )}
-              {!state.isGenerating &&
+              {result &&
+                !state.isGenerating &&
                 result.drafts.length < ONBOARDING_DRAFT_PLATFORMS.length && (
                   <p role="status" className="text-sm text-muted-foreground">
                     {t(
@@ -402,7 +470,7 @@ export default function FirstDraftsOnboarding() {
                     type="submit"
                     isDisabled={!state.url.trim() && !result}
                   >
-                    {t('url.submit')}
+                    {t(hasTrial ? 'url.continue' : 'url.submit')}
                     <ArrowRight className="size-4" />
                   </Button>
                 </div>
@@ -432,7 +500,7 @@ export default function FirstDraftsOnboarding() {
               {t(`errors.${state.error}`)}
             </p>
           )}
-          {checkoutFailed && phase === 'activate' && (
+          {checkoutFailed && phase === 'trial' && (
             <p
               role="alert"
               className="mx-auto mt-4 max-w-2xl text-sm text-destructive"
@@ -448,17 +516,19 @@ export default function FirstDraftsOnboarding() {
               role="toolbar"
               aria-label={t('actions.label')}
             >
-              <Button
-                icon={<ArrowLeft className="size-4" />}
-                label={t('actions.back')}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-                isDisabled={state.isContinuing || isStartingCheckout}
-                onClick={() => {
-                  state.onBack();
-                  scrollTop();
-                }}
-              />
+              {!(phase === 'review' && hasTrial) && (
+                <Button
+                  icon={<ArrowLeft className="size-4" />}
+                  label={t('actions.back')}
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.SECONDARY}
+                  isDisabled={state.isContinuing || isStartingCheckout}
+                  onClick={() => {
+                    state.onBack();
+                    scrollTop();
+                  }}
+                />
+              )}
               <div className="ml-auto flex items-center gap-2">
                 {canSkipStep && (
                   <Button
@@ -472,7 +542,7 @@ export default function FirstDraftsOnboarding() {
                     }}
                   />
                 )}
-                {phase === 'activate' && !isPaid && selectedPlan && (
+                {phase === 'trial' && !isPaid && selectedPlan && (
                   <Button
                     size={ButtonSize.SM}
                     isDisabled={selectedPlan.isUnavailable}

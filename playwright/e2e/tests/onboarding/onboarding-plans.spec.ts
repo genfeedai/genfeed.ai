@@ -10,7 +10,7 @@ import { expect, test } from '../../fixtures/onboarding.fixture';
 test.describe('Plan choice after onboarding', () => {
   test.setTimeout(120_000);
 
-  test('offers the $5 start, Pro and Scale to an organization that never paid', async ({
+  test('offers the $5 start, Creator, Pro and Scale to an organization that never paid', async ({
     neverPaidOnboardingPage: page,
   }) => {
     await page.goto(APP_ROUTES.ONBOARDING.PLANS);
@@ -21,8 +21,9 @@ test.describe('Plan choice after onboarding', () => {
       }),
     ).toBeVisible();
     const choice = page.getByRole('radiogroup', { name: 'Plan' });
-    await expect(choice.getByRole('radio')).toHaveCount(3);
+    await expect(choice.getByRole('radio')).toHaveCount(4);
     await expect(page.getByTestId('onboarding-plan-starter')).toBeVisible();
+    await expect(page.getByTestId('onboarding-plan-creator')).toBeVisible();
     await expect(page.getByTestId('onboarding-plan-pro')).toBeVisible();
     await expect(page.getByTestId('onboarding-plan-scale')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pay $5' })).toBeVisible();

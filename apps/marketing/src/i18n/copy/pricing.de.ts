@@ -23,7 +23,7 @@ function freeScans(limit: ScanLimitToken): string {
 
 export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
   const payg = 'Nutzungsbasiert';
-  const freeCredits = `${t.fmt(t.signUpGiftCredits)} Credits bei der Anmeldung, bis zu ${t.fmt(t.setupCredits)} weitere, während Sie Ihre Marke einrichten und Ihre ersten Inhalte erstellen, und ${t.fmt(t.trialCredits)}, wenn Sie eine verifizierte Karte hinzufügen. Kostenlose Credits gelten ${t.trialHours} Stunden.`;
+  const trialOffer = `Es gibt keine kostenlosen Credits. Starten Sie mit ${t.usd(t.starterPayUsd)}: Das ergibt ${t.usd(t.starterValueUsd)} an Credits, und Genfeed schreibt damit Ihre ersten Posts für X, Instagram und LinkedIn, während es Ihre Marke liest.`;
   const term =
     t.launch === null
       ? null
@@ -108,8 +108,8 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
     faq: {
       items: [
         {
-          answer: freeCredits,
-          question: 'Kann ich es testen, bevor ich zahle?',
+          answer: trialOffer,
+          question: 'Wie fange ich an?',
         },
         {
           answer: `Mehr Scans Ihrer Nische und der Anzeigen von Wettbewerbern: ${scanLimit(t.scans.creator)} mit Creator, ${scanLimit(t.scans.pro)} mit Pro und ${scanLimit(t.scans.scale)} mit Scale, gegenüber ${scanLimit(t.scans.free)} bei ${payg}. Ein Tarif scannt außerdem die Wettbewerber neu, die Sie beobachten, spielt Trendvideos in Genfeed ab und bringt den Posteingang, Workflows, mehr Beiträge pro Tag und die Wahl des Agent-Modells mit. Scan-Ergebnisse zu speichern und zu remixen steht jedem Konto offen.`,
@@ -149,7 +149,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
       ],
       title: 'Fragen',
     },
-    freeCredits,
+    trialOffer,
     jsonLd: {
       description: `Testen Sie Genfeed mit Ihrer Marke und zahlen Sie, wenn Sie veröffentlichen, mit Credits ab ${t.usd(t.paygMinPurchase)}. ${proWithPrice} bringt alle Apps und monatliche Credits mit. ${scaleWithPrice} bringt unbegrenzte Plätze und Kunden-Workspaces für Agenturen mit. Gemeinsam mit Ihnen kostet ab ${t.usd(t.doneWithYouMonthlyPrice)}/Monat bei 3 Monaten Mindestlaufzeit, wir betreuen Ihre Inhalte gemeinsam mit Ihnen.`,
       name: 'Genfeed Preise',

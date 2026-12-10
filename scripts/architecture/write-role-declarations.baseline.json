@@ -288,7 +288,6 @@
   "apps/server/api/src/services/integrations/snapchat/controllers/snapchat.controller.ts": 2,
   "apps/server/api/src/services/integrations/stripe/controllers/managed-stripe.controller.ts": 1,
   "apps/server/api/src/services/integrations/stripe/controllers/stripe.controller.ts": 2,
-  "apps/server/api/src/services/integrations/stripe/controllers/trial-card.controller.ts": 2,
   "apps/server/api/src/services/integrations/stripe/controllers/user-stripe.controller.ts": 1,
   "apps/server/api/src/services/integrations/telegram/controllers/telegram-group-connect.controller.ts": 1,
   "apps/server/api/src/services/integrations/telegram/controllers/telegram.controller.ts": 1,

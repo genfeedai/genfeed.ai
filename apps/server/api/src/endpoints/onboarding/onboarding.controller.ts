@@ -176,7 +176,7 @@ export class OnboardingController {
     return this.firstDraftsService.read(user, brandId);
   }
 
-  /** Draft one post each for X, Instagram, TikTok and LinkedIn with shared media. */
+  /** Draft one post each for X, Instagram and LinkedIn with shared media. */
   @RateLimit(RateLimitPresets.generationStart)
   @Post('brands/:brandId/drafts')
   @RequiredScopes(ApiKeyScope.ADMIN)

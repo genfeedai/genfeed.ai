@@ -35,8 +35,8 @@ import {
   isMetaAdsTool,
   isTikTokAdsTool,
 } from '@mcp/services/ads-tool-names.util';
-import { agentToolTimeoutMs } from '@mcp/services/agent-tool-timeouts';
 import { ClientService } from '@mcp/services/client.service';
+import { executeAgentToolCall } from '@mcp/services/execute-agent-tool-call.util';
 import { withAccountOrganizations } from '@mcp/services/mcp-account-organizations.util';
 import {
   attachApprovalResultSafely,
@@ -66,6 +66,7 @@ import {
   validateMcpCatalogDispatchCoverage,
 } from '@mcp/services/mcp-catalog-call.util';
 import { unavailableInConnectorMessage } from '@mcp/services/mcp-connector-message.util';
+import { firstPaymentRefusal } from '@mcp/services/mcp-first-payment-refusal.util';
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
@@ -519,21 +520,20 @@ export class ToolRegistryService implements OnModuleInit {
       case 'workflow-control':
         return handleWorkflowControlTool(this.clientService, name, args);
       case 'agent-executor': {
-        const timeoutMs = agentToolTimeoutMs(name);
-        const result = await this.clientService.executeAgentTool(
+        const result = await executeAgentToolCall(
+          this.clientService,
           name,
-          // Brand and account cards show the brand's logo.
-          name === 'get_brands' || name === 'get_account'
-            ? { ...args, includeLogo: true }
-            : args,
-          approvedApprovalId || this.localTurn
-            ? {
-                ...(approvedApprovalId ? { approvedApprovalId } : {}),
-                ...this.localTurn,
-              }
-            : undefined,
-          ...(timeoutMs === undefined ? [] : [timeoutMs]),
+          args,
+          approvedApprovalId,
+          this.localTurn,
         );
+        const refusal = await firstPaymentRefusal(
+          result,
+          name,
+          this.clientService,
+          this.logger,
+        );
+        if (refusal) return refusal;
         return this.toMcpResult(
           await withAccountOrganizations(
             await nameBrands(result, name, this.clientService, this.logger),

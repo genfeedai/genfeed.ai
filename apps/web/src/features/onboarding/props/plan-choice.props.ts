@@ -1,5 +1,5 @@
 /** The first payment of an organization that never paid. */
-export type PlanChoice = 'starter' | 'pro' | 'scale';
+export type PlanChoice = 'starter' | 'creator' | 'pro' | 'scale';
 
 export interface PlanChoiceOption {
   /** The label of the button that opens checkout for this choice. */

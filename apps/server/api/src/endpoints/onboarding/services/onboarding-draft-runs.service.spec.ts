@@ -783,7 +783,6 @@ describe('OnboardingDraftRunsService', () => {
         draftRewritesRemaining: {
           instagram: 2,
           linkedin: 0,
-          tiktok: 2,
           twitter: 1,
         },
       });

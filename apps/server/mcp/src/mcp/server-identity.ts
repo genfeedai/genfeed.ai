@@ -24,7 +24,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   "Before you write or save copy, call get_context(action=brand_context) with brandId, contentType and platform and follow the brand's writing rules for that copy, or let generate_text(action=content) write it.",
   GENFEED_CONTENT_AGENT_MISSION,
   'Call get_context(action=account) first: if profile.isOnboardingCompleted is false, the user just signed up, so run setup_brand(action=onboard) with them before generating anything.',
-  'If profile.needsFirstPayment is true, the organization never paid: once onboarded, tell the user to add $5 to test the agents (it buys $10 of credits and opens publishing and scheduling) and give the link the account result names.',
+  'If profile.needsFirstPayment is true, nothing that generates runs until the user pays $5 (it buys $10 of credits) at the account result link; setup_brand(action=onboard) is free. Once paid, write their first posts from the brand kit: one each for X, Instagram and LinkedIn, each with an image, no video, as drafts.',
   'Call get_context(action=brands) and work inside the brand the user means.',
   "When get_context(action=organizations) lists several organizations with ids, the user connected all of them: every other tool call must pass organization (name, slug or id) with that organization's brandId, and a call that names none is refused with the list. A connection that lists one organization stays in it.",
   'Use generate_text(action=content) for post copy. It saves a social draft and returns postId and receiptId. To add Library media, call save_post(action=post) with its postId, the same brandId, and mediaUrls. Use get_content(action=posts) to read back the draft.',
@@ -35,7 +35,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   'Before setting model on generate_media (actions media and transform), call get_generation_catalog(action=options) and pass a returned models key. Omit model to let the router choose. Do not invent model aliases.',
   'Use save_post(action=post) without postId to save a new draft from supplied text or media. Never publish or schedule a post unless the user explicitly asks for it.',
   'Call find_tools when a request needs a capability that is not in the current tool list.',
-  'Discovery does not load tools into the client. If a tool is listed by the connection but missing in the client, refresh its MCP tool list or reconnect to the same server URL. Do not reinstall or broaden permissions to repair a stale tool list.',
+  'If the connection lists a tool the client lacks, refresh its MCP tool list or reconnect to the same server URL; do not reinstall or broaden permissions.',
 ].join(' ');
 
 export function buildMcpServerInstructions(accessMode: McpAccessMode): string {
