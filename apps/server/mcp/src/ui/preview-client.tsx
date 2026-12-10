@@ -36,12 +36,7 @@ import {
   localDayKey,
   parseDay,
 } from '@mcp/ui/card-calendar';
-import {
-  FollowUpFeedback,
-  followUpLabel,
-  presentStatus,
-  StatusText,
-} from '@mcp/ui/card-parts';
+import { FollowUpButtons, presentStatus, StatusText } from '@mcp/ui/card-parts';
 import {
   Description,
   IconAction,
@@ -55,6 +50,7 @@ import {
   text,
   trustedAvatarUrl,
 } from '@mcp/ui/card-urls';
+import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
@@ -364,9 +360,13 @@ function readView(result: unknown): McpCardView | undefined {
       typeof view.total === 'number' && Number.isFinite(view.total)
         ? Math.max(0, view.total)
         : view.cards.length,
-    layout: ['posts', 'media', 'calendar', 'organizations'].includes(
-      text(view.layout),
-    )
+    layout: [
+      'posts',
+      'media',
+      'calendar',
+      'organizations',
+      'versions',
+    ].includes(text(view.layout))
       ? (view.layout as McpCardView['layout'])
       : 'cards',
     calendar: {
@@ -983,43 +983,33 @@ function CardPreview({
     </article>
   );
 }
-/** The buttons that continue the work from a finished result. */
-function FollowUpButtons({
-  actions,
-  isDisabled,
-  state,
+function VersionReviewItem({
+  item,
+  bridge,
+  openImage,
+  followUpState,
+  isActionPending = false,
   onAction,
-  title,
-}: {
-  actions?: McpCardAction[];
-  isDisabled: boolean;
-  state?: FollowUpState;
-  onAction(action: McpCardAction): void;
-  title: string;
-}) {
-  const followUps = (actions ?? []).filter(
-    (action): action is Extract<McpCardAction, { kind: 'follow_up' }> =>
-      action.kind === 'follow_up',
-  );
-  if (!followUps.length) return null;
+}: CardPreviewProps) {
+  const { current, isUntrackable } = usePendingCard(item, bridge);
+  const [failedItem, setFailedItem] = useState<McpCard | null>(null);
   return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="follow-ups">
-      {followUps.map((action) => (
-        <Button
-          key={action.label}
-          variant={ButtonVariant.SECONDARY}
-          size={ButtonSize.SM}
-          withWrapper={false}
-          isDisabled={isDisabled || Boolean(state && state.status !== 'failed')}
-          aria-pressed={state?.prompt === action.prompt}
-          ariaLabel={`${action.label} ${title}`}
-          onClick={() => onAction(action)}
-        >
-          {followUpLabel(action.label, state)}
-        </Button>
-      ))}
-      <FollowUpFeedback state={state} />
-    </div>
+    <VersionSplit
+      current={current}
+      followUpState={followUpState}
+      isActionPending={isActionPending}
+      hasMediaError={failedItem === item}
+      isUntrackable={isUntrackable}
+      media={
+        <MediaPreview
+          item={current}
+          bridge={bridge}
+          openImage={openImage}
+          onError={() => setFailedItem(item)}
+        />
+      }
+      onAction={onAction}
+    />
   );
 }
 function OrganizationSwitcher({
@@ -1292,6 +1282,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   // One card carries its own header, so the view's title would only nest it.
   const isSingleCard =
     view?.layout === 'media' ||
+    view?.layout === 'versions' ||
     (view !== undefined &&
       view.layout !== 'calendar' &&
       !view.organizations &&
@@ -1391,7 +1382,26 @@ function Preview({ result, notice, bridge }: PreviewProps) {
               : `${view?.layout === 'posts' ? 'posts' : ''} grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3`
           }
         >
-          {isBrandList ? (
+          {view?.layout === 'versions' ? (
+            <VersionsReview
+              cards={view.cards}
+              followUps={followUps}
+              isActionPending={Boolean(pendingBrandId)}
+              onAction={runAction}
+              renderVersion={(version) => (
+                <VersionReviewItem
+                  key={version.id}
+                  item={version}
+                  bridge={bridge}
+                  openImage={openImage}
+                  openArticle={openArticle}
+                  followUpState={followUps.get(version.id)}
+                  isActionPending={Boolean(pendingBrandId)}
+                  onAction={(action) => runAction(action, version.id)}
+                />
+              )}
+            />
+          ) : isBrandList ? (
             <BrandList
               items={view?.cards ?? []}
               bridge={bridge}

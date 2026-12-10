@@ -59,7 +59,7 @@ export function buildResultFollowUps(
     },
     {
       id: 'draft',
-      label: 'Save as draft',
+      label: 'Save draft',
       prompt: `Save ${subject} as a draft post. Ask me which channel it is for if you need to.`,
     },
     {
