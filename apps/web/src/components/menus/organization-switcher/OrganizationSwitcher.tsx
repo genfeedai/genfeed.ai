@@ -4,6 +4,7 @@ import { useAccessState } from '@genfeedai/contexts/providers/access-state/acces
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import {
+  ALL_ORGANIZATIONS_SCOPE_ID,
   APP_ROUTES,
   CONNECTORS_MODAL_PARAM,
   carryModalParams,
@@ -25,11 +26,12 @@ import {
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import { ChevronsUpDown, Plug, Settings } from 'lucide-react';
+import { ChevronsUpDown, Layers, Plug, Settings } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
+import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
 
 // Loaded on first "New Organization": its zod form validation and form
@@ -44,14 +46,18 @@ const LazyCreateOrganizationDialog = dynamic(
 const notifiedSwitchFailures = new WeakSet<object>();
 
 interface OrganizationSwitcherProps {
+  /** Offer the client-side "All organizations" option inside Settings/Connectors modals (#12762). */
+  allowAllScope?: boolean;
   compactOnMobile?: boolean;
   subscriptionTier?: string | null;
 }
 
 export default function OrganizationSwitcher({
+  allowAllScope = false,
   compactOnMobile = false,
   subscriptionTier,
 }: OrganizationSwitcherProps = {}) {
+  const modalScope = useOptionalModalOrganizationScope();
   const getOrgsService = useAuthedService((token: string) =>
     OrganizationsService.getInstance(token),
   );
@@ -82,6 +88,11 @@ export default function OrganizationSwitcher({
   // than after the switch has been confirmed.
   const activeOrgId = pendingOrganizationId ?? confirmedOrganizationId;
   const activeOrg = orgs.find((o) => o.id === activeOrgId);
+  const canSelectAll =
+    allowAllScope &&
+    orgs.length > 1 &&
+    Boolean(modalScope?.canUseAllOrganizations);
+  const isAllSelected = canSelectAll && Boolean(modalScope?.isAllOrganizations);
   const organizationLimit = getOrganizationLimitForTier(subscriptionTier);
   const hasOwnershipMetadata = orgs.some(
     (org) => typeof org.isOwner === 'boolean',
@@ -99,7 +110,21 @@ export default function OrganizationSwitcher({
 
   const handleSwitch = useCallback(
     async (orgId: string) => {
-      if (isSwitching || orgId === activeOrgId) {
+      if (isSwitching) {
+        return;
+      }
+      if (orgId === ALL_ORGANIZATIONS_SCOPE_ID) {
+        if (canSelectAll) {
+          modalScope?.setAllOrganizations(true);
+        }
+        return;
+      }
+      if (isAllSelected) {
+        modalScope?.setAllOrganizations(false);
+        if (orgId === activeOrgId) {
+          return;
+        }
+      } else if (orgId === activeOrgId) {
         return;
       }
       const target = orgs.find((organization) => organization.id === orgId);
@@ -125,7 +150,10 @@ export default function OrganizationSwitcher({
     },
     [
       activeOrgId,
+      canSelectAll,
+      isAllSelected,
       isSwitching,
+      modalScope,
       orgs,
       pathname,
       prefetch,
@@ -144,42 +172,56 @@ export default function OrganizationSwitcher({
     NotificationsService.getInstance().error(translate('switchFailed'));
   }, [switchFailure, translate]);
 
-  const displayLabel = activeOrg?.label ?? 'Organization';
+  const displayLabel = isAllSelected
+    ? translate('allOrganizations')
+    : (activeOrg?.label ?? 'Organization');
+  const items = [
+    ...(canSelectAll
+      ? [
+          {
+            icon: Layers,
+            id: ALL_ORGANIZATIONS_SCOPE_ID,
+            isActive: isAllSelected,
+            isPinned: true,
+            label: translate('allOrganizations'),
+          },
+        ]
+      : []),
+    ...orgs.map((o) => ({
+      id: o.id,
+      imageUrl: o.logoUrl || undefined,
+      isActive: !isAllSelected && o.id === activeOrgId,
+      label: o.label,
+      trailingAction: {
+        ariaLabel: `Open ${o.label} settings`,
+        icon: Settings,
+        href: withModalParam(
+          createOrganizationAppRoute(o.slug, APP_ROUTES.WORKSPACE.OVERVIEW),
+          SETTINGS_MODAL_PARAM,
+          'organization/general',
+        ),
+        onAction: () => {},
+      },
+      extraTrailingActions: [
+        {
+          ariaLabel: `Open ${o.label} connectors`,
+          icon: Plug,
+          href: withModalParam(
+            createOrganizationAppRoute(o.slug, APP_ROUTES.WORKSPACE.OVERVIEW),
+            CONNECTORS_MODAL_PARAM,
+            'agents',
+          ),
+          onAction: () => {},
+        },
+      ],
+    })),
+  ];
+
   return (
     <>
       <SwitcherDropdown
         minWidth={240}
-        items={orgs.map((o) => ({
-          id: o.id,
-          imageUrl: o.logoUrl || undefined,
-          isActive: o.id === activeOrgId,
-          label: o.label,
-          trailingAction: {
-            ariaLabel: `Open ${o.label} settings`,
-            icon: Settings,
-            href: withModalParam(
-              createOrganizationAppRoute(o.slug, APP_ROUTES.WORKSPACE.OVERVIEW),
-              SETTINGS_MODAL_PARAM,
-              'organization/general',
-            ),
-            onAction: () => {},
-          },
-          extraTrailingActions: [
-            {
-              ariaLabel: `Open ${o.label} connectors`,
-              icon: Plug,
-              href: withModalParam(
-                createOrganizationAppRoute(
-                  o.slug,
-                  APP_ROUTES.WORKSPACE.OVERVIEW,
-                ),
-                CONNECTORS_MODAL_PARAM,
-                'agents',
-              ),
-              onAction: () => {},
-            },
-          ],
-        }))}
+        items={items}
         renderTrigger={({ isOpen }) => (
           // Same h-8 chip as the brand switcher. The old size-9 rail tile
           // sat in the topbar band and made that row taller than its neighbors.
@@ -198,12 +240,21 @@ export default function OrganizationSwitcher({
               isOpen && SWITCHER_TRIGGER_OPEN_CLASSNAME,
             )}
           >
-            <BrandAvatar
-              alt={displayLabel}
-              name={displayLabel}
-              size="xs"
-              src={activeOrg?.logoUrl}
-            />
+            {isAllSelected ? (
+              <span
+                aria-hidden
+                className="flex size-5 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground"
+              >
+                <Layers className="size-3.5" />
+              </span>
+            ) : (
+              <BrandAvatar
+                alt={displayLabel}
+                name={displayLabel}
+                size="xs"
+                src={activeOrg?.logoUrl}
+              />
+            )}
             <span
               className={cn(
                 'min-w-0 truncate text-sm font-medium leading-none text-foreground',

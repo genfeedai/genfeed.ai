@@ -3,6 +3,7 @@ import { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.inter
 import { MembersService } from '@api/collections/members/services/members.service';
 import { RoleEntity } from '@api/collections/roles/entities/role.entity';
 import {
+  ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY,
   ROLES_KEY,
   SKIP_ROLES_KEY,
 } from '@api/helpers/decorators/roles/roles.decorator';
@@ -11,6 +12,7 @@ import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { PopulateBuilder } from '@api/shared/utils/populate/populate.util';
 import { MemberRole } from '@genfeedai/contracts';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   CanActivate,
   ExecutionContext,
@@ -25,8 +27,21 @@ export interface RolesGuardRequest extends Omit<Request, 'user'> {
   user?: User;
 }
 
+export interface AssertRolesOptions {
+  /**
+   * When true for a signed-in user (never an API key), check membership and
+   * required roles against the explicit target `:organizationId` rather than
+   * requiring it to equal `user.organizationId` (#12762).
+   */
+  allowTargetOrganizationMembership?: boolean;
+  /** Explicit target organization id when checking inside a controller handler. */
+  targetOrganizationId?: string;
+}
+
 @Injectable()
 export class RolesGuard implements CanActivate {
+  private readonly verifiedTargetScopes = new WeakMap<object, Set<string>>();
+
   constructor(
     private readonly reflector: Reflector,
     private readonly membersService: MembersService,
@@ -40,11 +55,17 @@ export class RolesGuard implements CanActivate {
     const skipRoles =
       this.reflector.get<boolean>(SKIP_ROLES_KEY, context.getHandler()) ===
       true;
+    const allowTargetOrganizationMembership =
+      this.reflector.get<boolean>(
+        ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY,
+        context.getHandler(),
+      ) === true;
 
     return this.assertRoles(
       context.switchToHttp().getRequest<RolesGuardRequest>(),
       requiredRoles,
       skipRoles,
+      { allowTargetOrganizationMembership },
     );
   }
 
@@ -56,6 +77,7 @@ export class RolesGuard implements CanActivate {
     req: RolesGuardRequest,
     requiredRoles: (string | MemberRole)[] | undefined,
     skipRoles = false,
+    options?: AssertRolesOptions,
   ): Promise<boolean> {
     const user = req.user;
 
@@ -104,7 +126,7 @@ export class RolesGuard implements CanActivate {
         )
       : [];
 
-    const organizationId = this.extractOrganizationId(req, user);
+    const organizationId = this.extractOrganizationId(req, user, options);
 
     if (!organizationId) {
       // If no org context and no roles required, allow (e.g., platform-level endpoints)
@@ -121,6 +143,13 @@ export class RolesGuard implements CanActivate {
       );
     }
 
+    const scopeKey = options?.allowTargetOrganizationMembership
+      ? this.buildVerifiedScopeKey(organizationId, orgLevelRoles)
+      : null;
+    if (scopeKey && this.verifiedTargetScopes.get(req)?.has(scopeKey)) {
+      return true;
+    }
+
     const authenticatedUserId = user.userId ?? user.id;
     if (
       typeof authenticatedUserId !== 'string' ||
@@ -135,16 +164,23 @@ export class RolesGuard implements CanActivate {
       );
     }
 
-    // MEMBERSHIP CHECK: Verify user is an active member of the organization
-    const member = await this.membersService.findOne(
-      {
-        isActive: true,
-        isDeleted: false,
-        organizationId: organizationId,
-        userId: authenticatedUserId,
-      },
-      [PopulateBuilder.withFields('role', ['id', 'key', 'label'])],
-    );
+    // MEMBERSHIP CHECK: Verify user is an active member of the organization.
+    // Target-organization checks run inside that organization's tenant context
+    // so a check triggered from a handler (after TenantContextInterceptor) still
+    // matches the Prisma tenant guard without touching crossOrgUnsafe.
+    const findMember = () =>
+      this.membersService.findOne(
+        {
+          isActive: true,
+          isDeleted: false,
+          organizationId: organizationId,
+          userId: authenticatedUserId,
+        },
+        [PopulateBuilder.withFields('role', ['id', 'key', 'label'])],
+      );
+    const member = options?.allowTargetOrganizationMembership
+      ? await runWithTenantContext({ organizationId }, findMember)
+      : await findMember();
 
     if (!member) {
       throw new HttpException(
@@ -159,6 +195,7 @@ export class RolesGuard implements CanActivate {
     // If no specific org-level roles required, membership check is sufficient
     // This allows endpoints accessible to "any member" without listing all roles
     if (orgLevelRoles.length === 0) {
+      this.recordVerifiedTargetScope(req, scopeKey);
       return true;
     }
 
@@ -190,7 +227,30 @@ export class RolesGuard implements CanActivate {
       );
     }
 
+    this.recordVerifiedTargetScope(req, scopeKey);
     return true;
+  }
+
+  private buildVerifiedScopeKey(
+    organizationId: string,
+    orgLevelRoles: readonly MemberRole[],
+  ): string {
+    return `${organizationId}:${[...orgLevelRoles].sort().join(',')}`;
+  }
+
+  private recordVerifiedTargetScope(
+    req: RolesGuardRequest,
+    scopeKey: string | null,
+  ): void {
+    if (!scopeKey) {
+      return;
+    }
+    let scopes = this.verifiedTargetScopes.get(req);
+    if (!scopes) {
+      scopes = new Set();
+      this.verifiedTargetScopes.set(req, scopes);
+    }
+    scopes.add(scopeKey);
   }
 
   /**
@@ -202,17 +262,35 @@ export class RolesGuard implements CanActivate {
    *
    * Explicit values that conflict with the session's organization are rejected
    * (403), not silently overridden; multi-org users must switch their active
-   * organization first.
+   * organization first, except on routes decorated with
+   * `@AllowTargetOrganizationMembership()` for signed-in users (#12762).
    */
   private extractOrganizationId(
     req: RolesGuardRequest,
     user: AuthenticatedUser,
+    options?: AssertRolesOptions,
   ): string | null {
     const metadataOrganization = this.normalizeOrganizationId(
       user.organizationId,
     );
     const explicitOrganizationValues =
       this.extractExplicitOrganizationValues(req);
+
+    if (options?.allowTargetOrganizationMembership && !user.isApiKey) {
+      const explicitTarget =
+        this.normalizeOrganizationId(options.targetOrganizationId) ??
+        this.normalizeOrganizationId(
+          (req.params as unknown as Record<string, unknown> | undefined)
+            ?.organizationId,
+        );
+      if (explicitTarget) {
+        this.assertExplicitOrganizationMatchesContext(
+          explicitOrganizationValues,
+          explicitTarget,
+        );
+        return explicitTarget;
+      }
+    }
 
     if (metadataOrganization) {
       this.assertExplicitOrganizationMatchesContext(
@@ -226,7 +304,7 @@ export class RolesGuard implements CanActivate {
   }
 
   private extractExplicitOrganizationValues(req: RolesGuardRequest): unknown[] {
-    const params = req.params as unknown as Record<string, unknown>;
+    const params = (req.params as unknown as Record<string, unknown>) ?? {};
     const body = req.body as Record<string, unknown> | undefined;
 
     return [

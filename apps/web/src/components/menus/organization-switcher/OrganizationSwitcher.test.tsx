@@ -39,9 +39,23 @@ let mockIsSuperAdmin = false;
 let mockIsAccessLoading = false;
 let mockSubscriptionTier: string | null = 'scale';
 
+const mockSetAllOrganizations = vi.fn();
+let mockModalScope: {
+  canUseAllOrganizations: boolean;
+  isAllOrganizations: boolean;
+  setAllOrganizations: (enabled: boolean) => void;
+} | null = null;
+
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) =>
-    ({ switchFailed: 'Could not switch organization.' })[key] ?? key,
+    ({
+      allOrganizations: 'All organizations',
+      switchFailed: 'Could not switch organization.',
+    })[key] ?? key,
+}));
+
+vi.mock('@/components/shell/modal-organization-scope.context', () => ({
+  useOptionalModalOrganizationScope: () => mockModalScope,
 }));
 
 // next/image rejects hosts outside the app's image config; the switcher only
@@ -213,6 +227,8 @@ describe('OrganizationSwitcher', () => {
     mockIsSuperAdmin = false;
     mockIsAccessLoading = false;
     mockSubscriptionTier = 'scale';
+    mockModalScope = null;
+    mockSetAllOrganizations.mockReset();
     mockOrganizationStatus = 'matched';
     mockParams = { orgSlug: 'acme-org' };
     mockPathname = '/acme-org/~/agent/new';
@@ -596,5 +612,66 @@ describe('OrganizationSwitcher', () => {
     expect(mockSwitchOrganization).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
     expect(window.location.assign).not.toHaveBeenCalled();
+  });
+
+  describe('All organizations scope (#12762)', () => {
+    it('omits All organizations for a member of only one organization', () => {
+      mockModalScope = {
+        canUseAllOrganizations: false,
+        isAllOrganizations: false,
+        setAllOrganizations: mockSetAllOrganizations,
+      };
+
+      render(<OrganizationSwitcher allowAllScope />);
+
+      expect(capturedItems.map((item) => item.id)).toEqual(['org_1']);
+    });
+
+    it('offers a pinned All organizations row only when allowAllScope is true and user has multiple orgs', () => {
+      mockOrganizations = TWO_ORGS;
+      mockConfirmedOrganizationId = 'org_alpha';
+      mockModalScope = {
+        canUseAllOrganizations: true,
+        isAllOrganizations: false,
+        setAllOrganizations: mockSetAllOrganizations,
+      };
+
+      render(<OrganizationSwitcher allowAllScope />);
+
+      expect(capturedItems[0]).toEqual(
+        expect.objectContaining({
+          id: 'all',
+          isActive: false,
+          isPinned: true,
+          label: 'All organizations',
+        }),
+      );
+
+      capturedOnSelect?.('all');
+      expect(mockSetAllOrganizations).toHaveBeenCalledWith(true);
+      expect(mockSwitchOrganization).not.toHaveBeenCalled();
+    });
+
+    it('exits All organizations without switching routes when picking the already-active org', () => {
+      mockOrganizations = TWO_ORGS;
+      mockConfirmedOrganizationId = 'org_alpha';
+      mockModalScope = {
+        canUseAllOrganizations: true,
+        isAllOrganizations: true,
+        setAllOrganizations: mockSetAllOrganizations,
+      };
+
+      render(<OrganizationSwitcher allowAllScope />);
+
+      expect(
+        screen.getByTestId('organization-switcher-trigger'),
+      ).toHaveTextContent('All organizations');
+      expect(capturedItems[0]?.isActive).toBe(true);
+      expect(capturedItems[1]?.isActive).toBe(false);
+
+      capturedOnSelect?.('org_alpha');
+      expect(mockSetAllOrganizations).toHaveBeenCalledWith(false);
+      expect(mockSwitchOrganization).not.toHaveBeenCalled();
+    });
   });
 });

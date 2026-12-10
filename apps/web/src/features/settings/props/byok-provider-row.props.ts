@@ -4,6 +4,8 @@ export type ByokProviderRowProps = {
   providerStatus: IByokProviderStatus;
   /** False when the organization's plan does not include BYOK; removal stays available. */
   canAddKey: boolean;
+  /** True when "All organizations" scope sees differing key status across orgs. */
+  isMixed?: boolean;
   isRemoving: boolean;
   /** The organization the key belongs to, shown as its avatar on the row. */
   organization: { label: string; logoUrl?: string | null } | null;

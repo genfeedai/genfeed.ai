@@ -21,8 +21,10 @@ import Spinner from '@ui/primitives/spinner';
 import { Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import DesktopServerSettings from '@/components/desktop/DesktopServerSettings';
+import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import { summarizeMultiOrgByokProviders } from '@/features/settings/modal/multi-org-settings.util';
 import type {
   IntegrationsAction,
   IntegrationsState,
@@ -33,6 +35,7 @@ import ByokProviderRow, {
 } from '../api-keys/byok-provider-row';
 
 const BYOK_PROVIDERS_KEY = 'organization-byok-providers';
+const ALL_ORG_BYOK_PROVIDERS_KEY = 'all-organizations-byok-providers';
 const EMPTY_PROVIDER_STATUSES: IByokProviderStatus[] = [];
 
 const initialState: IntegrationsState = {
@@ -100,10 +103,14 @@ function integrationsReducer(
  */
 export default function SettingsIntegrationsPage() {
   const translateText = useTranslations('pages.connectors.providers');
+  const translateMultiOrg = useTranslations('common.settings.multiOrg');
 
   const translate = useTranslations('common.settings.integrations');
   const { organizationId, isReady, settings } = useBrand();
   const { organizations } = useRoutedOrganization();
+  const modalScope = useOptionalModalOrganizationScope();
+  const isAllOrganizations = Boolean(modalScope?.isAllOrganizations);
+  const targetOrganizations = modalScope?.organizations ?? organizations;
   const organization =
     organizations.find((entry) => entry.id === organizationId) ?? null;
   const { orgHref } = useOrgUrl();
@@ -111,7 +118,9 @@ export default function SettingsIntegrationsPage() {
   // Cosmetic mirror of the server gate in ByokService: billed deployments
   // include BYOK from Pro upward; self-hosted and desktop are never gated.
   const canAddKey =
-    !hasOrganizationBillingHint() || hasByokAccess(settings?.subscriptionTier);
+    isAllOrganizations ||
+    !hasOrganizationBillingHint() ||
+    hasByokAccess(settings?.subscriptionTier);
   const [state, dispatch] = useReducer(integrationsReducer, initialState);
   const {
     expandedProvider,
@@ -131,18 +140,69 @@ export default function SettingsIntegrationsPage() {
   const queryClient = useQueryClient();
   const providersKey = [BYOK_PROVIDERS_KEY, organizationId ?? null] as const;
   const providersQuery = useAuthedQuery({
-    enabled: Boolean(organizationId) && isReady,
+    enabled: !isAllOrganizations && Boolean(organizationId) && isReady,
     queryFn: (service, signal) =>
       service.getByokAllProviders(organizationId, signal),
     queryKey: providersKey,
     service: (token: string) => OrganizationsService.getInstance(token),
   });
-  const providerStatuses = providersQuery.data ?? EMPTY_PROVIDER_STATUSES;
+
+  const allOrgIdsKey = useMemo(
+    () => targetOrganizations.map((entry) => entry.id).join(','),
+    [targetOrganizations],
+  );
+  const allProvidersKey = useMemo(
+    () => [ALL_ORG_BYOK_PROVIDERS_KEY, allOrgIdsKey] as const,
+    [allOrgIdsKey],
+  );
+  const allProvidersQuery = useAuthedQuery({
+    enabled: isAllOrganizations && targetOrganizations.length > 1 && isReady,
+    queryFn: async (service, signal) => {
+      const results = await Promise.allSettled(
+        targetOrganizations.map((org) =>
+          service.getByokAllProviders(org.id, signal),
+        ),
+      );
+      return results
+        .filter(
+          (result): result is PromiseFulfilledResult<IByokProviderStatus[]> =>
+            result.status === 'fulfilled',
+        )
+        .map((result) => result.value);
+    },
+    queryKey: allProvidersKey,
+    service: (token: string) => OrganizationsService.getInstance(token),
+  });
+
+  const multiOrgSummaries = useMemo(
+    () =>
+      isAllOrganizations
+        ? summarizeMultiOrgByokProviders(allProvidersQuery.data ?? [])
+        : [],
+    [allProvidersQuery.data, isAllOrganizations],
+  );
+  const providerRows = useMemo(
+    () =>
+      isAllOrganizations
+        ? multiOrgSummaries.map((summary) => ({
+            isMixed: summary.isMixed,
+            status: summary.status,
+          }))
+        : (providersQuery.data ?? EMPTY_PROVIDER_STATUSES).map((status) => ({
+            isMixed: false,
+            status,
+          })),
+    [isAllOrganizations, multiOrgSummaries, providersQuery.data],
+  );
   const editingStatus =
-    providerStatuses.find((status) => status.provider === expandedProvider) ??
-    null;
-  const isLoading = providersQuery.isPending;
-  const loadError = providersQuery.error;
+    providerRows.find((row) => row.status.provider === expandedProvider)
+      ?.status ?? null;
+  const isLoading = isAllOrganizations
+    ? allProvidersQuery.isPending
+    : providersQuery.isPending;
+  const loadError = isAllOrganizations
+    ? allProvidersQuery.error
+    : providersQuery.error;
   const reportedLoadErrorRef = useRef<Error | null>(null);
 
   // use-effect-audit: ignore reports a failed load to the logger or a notification
@@ -167,7 +227,8 @@ export default function SettingsIntegrationsPage() {
     provider: string,
     requiresSecret: boolean,
   ) => {
-    if (!organizationId) {
+    const validationOrgId = organizationId || targetOrganizations[0]?.id;
+    if (!validationOrgId) {
       return;
     }
 
@@ -183,7 +244,7 @@ export default function SettingsIntegrationsPage() {
     try {
       const service = await getOrganizationsService();
       const validation = await service.validateByokProviderKey(
-        organizationId,
+        validationOrgId,
         provider,
         apiKey,
         apiSecret,
@@ -200,6 +261,30 @@ export default function SettingsIntegrationsPage() {
       dispatch({ type: 'SET_VALIDATING_PROVIDER', payload: null });
       dispatch({ type: 'SET_SAVING_PROVIDER', payload: provider });
 
+      if (isAllOrganizations && modalScope) {
+        const outcome = await modalScope.confirmMultiOrgWrite({
+          execute: (org) =>
+            service.saveByokProviderKey(org.id, provider, apiKey, apiSecret),
+          refreshSettingsCache: false,
+        });
+        if (!outcome.cancelled) {
+          await queryClient.invalidateQueries({
+            queryKey: [ALL_ORG_BYOK_PROVIDERS_KEY],
+          });
+          await queryClient.invalidateQueries({
+            queryKey: [BYOK_PROVIDERS_KEY],
+          });
+          if (outcome.succeeded.length > 0) {
+            dispatch({ type: 'SAVE_SUCCESS', payload: { provider } });
+          }
+        }
+        return;
+      }
+
+      if (!organizationId) {
+        return;
+      }
+
       await service.saveByokProviderKey(
         organizationId,
         provider,
@@ -207,9 +292,9 @@ export default function SettingsIntegrationsPage() {
         apiSecret,
       );
       const statuses = await service.getByokAllProviders(organizationId);
-      const providerLabel = providerStatuses.find(
-        (p) => p.provider === provider,
-      )?.label;
+      const providerLabel = providerRows.find(
+        (row) => row.status.provider === provider,
+      )?.status.label;
       await applyProviderStatuses(statuses);
       dispatch({ type: 'SAVE_SUCCESS', payload: { provider } });
       NotificationsService.getInstance().success(
@@ -224,6 +309,28 @@ export default function SettingsIntegrationsPage() {
   };
 
   const handleRemoveKey = async (provider: string) => {
+    if (isAllOrganizations && modalScope) {
+      dispatch({ type: 'SET_REMOVING_PROVIDER', payload: provider });
+      try {
+        const service = await getOrganizationsService();
+        const outcome = await modalScope.confirmMultiOrgWrite({
+          execute: (org) => service.removeByokProviderKey(org.id, provider),
+          refreshSettingsCache: false,
+        });
+        if (!outcome.cancelled) {
+          await queryClient.invalidateQueries({
+            queryKey: [ALL_ORG_BYOK_PROVIDERS_KEY],
+          });
+          await queryClient.invalidateQueries({
+            queryKey: [BYOK_PROVIDERS_KEY],
+          });
+        }
+      } finally {
+        dispatch({ type: 'SET_REMOVING_PROVIDER', payload: null });
+      }
+      return;
+    }
+
     if (!organizationId) {
       return;
     }
@@ -232,9 +339,9 @@ export default function SettingsIntegrationsPage() {
       const service = await getOrganizationsService();
       await service.removeByokProviderKey(organizationId, provider);
       const statuses = await service.getByokAllProviders(organizationId);
-      const providerLabel = providerStatuses.find(
-        (p) => p.provider === provider,
-      )?.label;
+      const providerLabel = providerRows.find(
+        (row) => row.status.provider === provider,
+      )?.status.label;
       await applyProviderStatuses(statuses);
       NotificationsService.getInstance().success(
         `${providerLabel ?? 'Provider'} API key removed`,
@@ -250,6 +357,17 @@ export default function SettingsIntegrationsPage() {
   return (
     <div className="space-y-4 pb-10">
       <h1 className="sr-only">{translateText('integrations')}</h1>
+
+      {isAllOrganizations ? (
+        <p
+          className="text-sm text-muted-foreground"
+          data-testid="multi-org-scope-summary"
+        >
+          {translateMultiOrg('scopeSummary', {
+            count: targetOrganizations.length,
+          })}
+        </p>
+      ) : null}
 
       {desktop ? <DesktopServerSettings /> : null}
 
@@ -313,9 +431,10 @@ export default function SettingsIntegrationsPage() {
 
       {isReady && !isLoading ? (
         <ListRowFrame data-testid="integrations-list">
-          {providerStatuses.map((providerStatus) => (
+          {providerRows.map(({ isMixed, status: providerStatus }) => (
             <ByokProviderRow
               canAddKey={canAddKey}
+              isMixed={isMixed}
               isRemoving={removingProvider === providerStatus.provider}
               key={providerStatus.provider}
               onAddKey={() =>
@@ -325,7 +444,7 @@ export default function SettingsIntegrationsPage() {
                 })
               }
               onRemoveKey={() => handleRemoveKey(providerStatus.provider)}
-              organization={organization}
+              organization={isAllOrganizations ? null : organization}
               providerStatus={providerStatus}
             />
           ))}

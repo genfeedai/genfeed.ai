@@ -30,15 +30,14 @@ import {
 } from '@ui/primitives/page-header-slot.context';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import {
-  Fragment,
-  type ReactElement,
-  Suspense,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactElement, Suspense, useMemo, useState } from 'react';
 import MenuItem from '@/components/menus/item/MenuItem';
 import ModalScopeSwitchers from '@/components/shell/ModalScopeSwitchers';
+import {
+  ModalOrganizationScopeProvider,
+  MultiOrgScopeBanner,
+  useModalOrganizationScope,
+} from '@/components/shell/modal-organization-scope.context';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { CONNECTORS_MENU_ITEMS } from '@/config/connectors-menu-items.config';
 import { translateMenuLabel } from '@/config/menu-labels';
@@ -225,9 +224,35 @@ const EMPTY_SLOT: PageHeaderSlotValue = {
  */
 export default function ConnectorsModal(): ReactElement | null {
   const { close, section: requestedSection, select } = useConnectorsModal();
+
+  if (!requestedSection) {
+    return null;
+  }
+
+  return (
+    <ModalOrganizationScopeProvider>
+      <ConnectorsModalDialog
+        close={close}
+        requestedSection={requestedSection}
+        select={select}
+      />
+    </ModalOrganizationScopeProvider>
+  );
+}
+
+function ConnectorsModalDialog({
+  close,
+  requestedSection,
+  select,
+}: {
+  close: () => void;
+  requestedSection: ConnectorsModalSection;
+  select: (section: ConnectorsModalSection) => void;
+}): ReactElement {
   const translate = useTranslations('common.appRail');
   const translateMenu = useTranslations('common.menu');
   const { brandSlug } = useOrgUrl();
+  const { isAllOrganizations } = useModalOrganizationScope();
   const [slot, setSlot] = useState<PageHeaderSlotValue>(EMPTY_SLOT);
   const [trailElement, setTrailElement] = useState<HTMLElement | null>(null);
 
@@ -250,22 +275,27 @@ export default function ConnectorsModal(): ReactElement | null {
   }, []);
 
   // Socials are a brand's own accounts: the row exists only with a brand in scope.
+  // In "All organizations" mode only organization-settings and org-agnostic sections show.
   const items = useMemo(
     () =>
-      CONNECTORS_MENU_ITEMS.filter(
-        (item) => item.hrefScope !== 'brand' || Boolean(brandSlug),
-      ),
-    [brandSlug],
+      CONNECTORS_MENU_ITEMS.filter((item) => {
+        if (isAllOrganizations) {
+          return item.hrefScope !== 'brand' && item.section !== 'api-keys';
+        }
+        return item.hrefScope !== 'brand' || Boolean(brandSlug);
+      }),
+    [brandSlug, isAllOrganizations],
   );
 
-  if (!requestedSection) {
-    return null;
-  }
-
-  // A link to Socials with no brand in scope opens on Agents: Socials is a
-  // brand's own accounts and has nothing to show without one.
-  const section: ConnectorsModalSection =
-    requestedSection === 'socials' && !brandSlug ? 'agents' : requestedSection;
+  // A link to Socials with no brand in scope opens on Agents; in "All organizations"
+  // mode, brand-only or single-org-only sections fall back to Providers.
+  const section: ConnectorsModalSection = isAllOrganizations
+    ? items.some((item) => item.section === requestedSection)
+      ? requestedSection
+      : 'providers'
+    : requestedSection === 'socials' && !brandSlug
+      ? 'agents'
+      : requestedSection;
   const activeItem = items.find((item) => item.section === section);
   const sectionLabel = activeItem
     ? translateMenuLabel(activeItem.label, translateMenu)
@@ -326,6 +356,7 @@ export default function ConnectorsModal(): ReactElement | null {
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <div className="mx-auto flex w-full max-w-3xl flex-col">
                       <ConnectorsModalControls slotRefs={slotRefs} />
+                      <MultiOrgScopeBanner />
                       <AppPageIntlProvider pages={messages}>
                         <DialogInlineProvider>
                           <ConnectorsShell>

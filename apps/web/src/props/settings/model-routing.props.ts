@@ -20,6 +20,10 @@ export type AdvancedRoutingCardProps = {
    */
   generationModelOverrideUnresolvedKey: string | null;
   isSaving: boolean;
+  isAllowAdvancedOverridesMixed?: boolean;
+  isGenerationModelOverrideMixed?: boolean;
+  isReviewModelOverrideMixed?: boolean;
+  isThinkingModelOverrideMixed?: boolean;
   /**
    * The model catalog itself hasn't settled yet (still fetching). Each
    * picker shows a loading placeholder instead of Auto or its options —
