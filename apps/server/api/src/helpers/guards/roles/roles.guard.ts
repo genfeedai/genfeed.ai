@@ -103,13 +103,7 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    // Check if ONLY superadmin is allowed (no org-level access)
-    const isSuperAdminOnly =
-      requiredRoles &&
-      requiredRoles.length === 1 &&
-      requiredRoles.includes('superadmin');
-
-    if (isSuperAdminOnly && !getIsSuperAdmin(user, req)) {
+    if (requiredRoles?.length === 1 && requiredRoles[0] === 'superadmin') {
       throw new HttpException(
         {
           detail: 'Only platform superadmins can access this resource',
@@ -119,7 +113,6 @@ export class RolesGuard implements CanActivate {
       );
     }
 
-    // Get organization-level roles (filter out 'superadmin' string)
     const orgLevelRoles = requiredRoles
       ? requiredRoles.filter(
           (role): role is MemberRole => role !== 'superadmin',

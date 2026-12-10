@@ -1,14 +1,3 @@
-import { ByokProviderKeyDto } from '@api/collections/organizations/dto/byok-provider-key.dto';
-/**
- * Organizations Settings Controller
- * Handles organization configuration and preferences:
- * - Get organization settings
- * - Update settings (branding, features, limits, etc.)
- * - Manage feature flags
- * - Configure integrations
- * - BYOK (Bring Your Own Key) management
- */
-
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { UpdateOrganizationSettingDto } from '@api/collections/organization-settings/dto/update-organization-setting.dto';
@@ -16,6 +5,7 @@ import { OrganizationSettingsService } from '@api/collections/organization-setti
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
 import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
 import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
+import { ByokProviderKeyDto } from '@api/collections/organizations/dto/byok-provider-key.dto';
 import { TestOrganizationWebhookDto } from '@api/collections/organizations/dto/test-organization-webhook.dto';
 import type { OrganizationOnboardingFinishedEvent } from '@api/collections/organizations/organization-events.types';
 import { AgentPolicyOverridesService } from '@api/collections/organizations/services/agent-policy-overrides.service';
@@ -24,6 +14,11 @@ import {
   assertPublishingQuotaPatchAllowed,
   patchesPublishingQuota,
 } from '@api/collections/organizations/utils/organization-settings-patch.util';
+import {
+  resolveOrganizationId,
+  resolveSettingsOrganizationId,
+  runForOrganization,
+} from '@api/collections/organizations/utils/organization-settings-scope.util';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -61,13 +56,11 @@ import {
   SubscriptionSerializer,
 } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
-import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   BadRequestException,
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -141,90 +134,6 @@ export class OrganizationsSettingsController {
     }
   }
 
-  /**
-   * Superadmins act on the organization named in the URL. Everyone else may
-   * only address their active organization; a mismatch is rejected rather
-   * than silently rewritten. Without an active organization, RolesGuard has
-   * already verified membership in the URL organization.
-   */
-  private resolveOrganizationId(
-    request: RequestWithContext,
-    organizationId: string,
-  ): string {
-    if (getIsSuperAdmin(request.user, request)) {
-      return organizationId;
-    }
-
-    const activeOrganizationId =
-      request.context?.organizationId || request.user?.organizationId;
-
-    if (activeOrganizationId && activeOrganizationId !== organizationId) {
-      throw new ForbiddenException(
-        'Organization does not match the active organization',
-      );
-    }
-
-    return organizationId;
-  }
-
-  /**
-   * Settings routes allow a signed-in user (never an API key) to address
-   * another organization they belong to, after live membership and role
-   * verification against that target organization (#12762). Every operation
-   * then runs in a single-organization tenant context for that organization.
-   */
-  private async resolveSettingsOrganizationId(
-    request: RequestWithContext,
-    organizationId: string,
-    requiredRoles?: (string | MemberRole)[],
-  ): Promise<string> {
-    if (getIsSuperAdmin(request.user, request)) {
-      return organizationId;
-    }
-
-    const activeOrganizationId =
-      request.context?.organizationId || request.user?.organizationId;
-
-    if (!activeOrganizationId || activeOrganizationId === organizationId) {
-      return organizationId;
-    }
-
-    if (!request.user || request.user.isApiKey) {
-      throw new ForbiddenException(
-        'Organization does not match the active organization',
-      );
-    }
-
-    await this.roles.assertRoles(request, requiredRoles, false, {
-      allowTargetOrganizationMembership: true,
-      targetOrganizationId: organizationId,
-    });
-
-    return organizationId;
-  }
-
-  private runForOrganization<T>(
-    organizationId: string,
-    work: (resolvedOrganizationId: string) => Promise<T>,
-  ): Promise<T> {
-    return runWithTenantContext(
-      { organizationId },
-      async () => await work(organizationId),
-    );
-  }
-
-  private readForOrganization<T>(
-    request: RequestWithContext,
-    organizationId: string,
-    read: (resolvedOrganizationId: string) => Promise<T>,
-  ): Promise<T> {
-    const resolvedOrganizationId = this.resolveOrganizationId(
-      request,
-      organizationId,
-    );
-    return this.runForOrganization(resolvedOrganizationId, read);
-  }
-
   @Get(':organizationId/settings')
   // No @SetMetadata = available to all organization members (guard checks membership)
   @AllowTargetOrganizationMembership()
@@ -233,11 +142,12 @@ export class OrganizationsSettingsController {
     @Req() req: RequestWithContext,
     @Param('organizationId') organizationId: string,
   ): Promise<JsonApiSingleResponse> {
-    const resolvedOrganizationId = await this.resolveSettingsOrganizationId(
-      req,
+    const resolvedOrganizationId = await resolveSettingsOrganizationId({
+      request: req,
       organizationId,
-    );
-    const ensuredData = await this.runForOrganization(
+      roles: this.roles,
+    });
+    const ensuredData = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) => {
         const sessionOrganizationId =
@@ -286,13 +196,14 @@ export class OrganizationsSettingsController {
     );
     const isSuperAdmin = getIsSuperAdmin(req.user, req);
     assertOrganizationSettingsPatchAllowed(settingsDto, isSuperAdmin);
-    const resolvedOrganizationId = await this.resolveSettingsOrganizationId(
-      req,
+    const resolvedOrganizationId = await resolveSettingsOrganizationId({
+      request: req,
       organizationId,
-      SETTINGS_WRITE_ROLES,
-    );
+      roles: this.roles,
+      requiredRoles: SETTINGS_WRITE_ROLES,
+    });
 
-    const data = await this.runForOrganization(
+    const data = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) => {
         if (patchesPublishingQuota(settingsDto)) {
@@ -363,13 +274,14 @@ export class OrganizationsSettingsController {
     @Param('organizationId') organizationId: string,
     @Body() body: TestOrganizationWebhookDto,
   ): Promise<{ data: IWebhookDeliveryStatus }> {
-    const resolvedOrganizationId = await this.resolveSettingsOrganizationId(
-      req,
+    const resolvedOrganizationId = await resolveSettingsOrganizationId({
+      request: req,
       organizationId,
-      SETTINGS_WRITE_ROLES,
-    );
+      roles: this.roles,
+      requiredRoles: SETTINGS_WRITE_ROLES,
+    });
     // sendTestDelivery records the queued delivery status on the settings row.
-    const data = await this.runForOrganization(
+    const data = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) =>
         await this.webhookDispatchService.sendTestDelivery({
@@ -389,12 +301,8 @@ export class OrganizationsSettingsController {
     @Param('organizationId') organizationId: string,
     @Param('brandId') brandId: string,
   ): Promise<JsonApiSingleResponse> {
-    const resolvedOrganizationId = this.resolveOrganizationId(
-      req,
-      organizationId,
-    );
-    const brandSettings = await this.readForOrganization(
-      req,
+    const resolvedOrganizationId = resolveOrganizationId(req, organizationId);
+    const brandSettings = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) =>
         await this.brandsService.findOne(
@@ -425,12 +333,8 @@ export class OrganizationsSettingsController {
     @Req() req: RequestWithContext,
     @Param('organizationId') organizationId: string,
   ): Promise<JsonApiSingleResponse> {
-    const resolvedOrganizationId = this.resolveOrganizationId(
-      req,
-      organizationId,
-    );
-    const data = await this.readForOrganization(
-      req,
+    const resolvedOrganizationId = resolveOrganizationId(req, organizationId);
+    const data = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) =>
         await this.subscriptionsService.findOne({
@@ -450,12 +354,13 @@ export class OrganizationsSettingsController {
     @Req() req: RequestWithContext,
     @Param('organizationId') organizationId: string,
   ): Promise<IByokProviderStatus[]> {
-    const resolvedOrganizationId = await this.resolveSettingsOrganizationId(
-      req,
+    const resolvedOrganizationId = await resolveSettingsOrganizationId({
+      request: req,
       organizationId,
-      SETTINGS_WRITE_ROLES,
-    );
-    return this.runForOrganization(
+      roles: this.roles,
+      requiredRoles: SETTINGS_WRITE_ROLES,
+    });
+    return runForOrganization(
       resolvedOrganizationId,
       async (orgId) => await this.byokService.getStatus(orgId),
     );
@@ -471,12 +376,13 @@ export class OrganizationsSettingsController {
     @Param('organizationId') organizationId: string,
     @Param('provider', new ParseEnumPipe(ByokProvider)) provider: ByokProvider,
   ): Promise<IByokProviderStatus> {
-    const resolvedOrganizationId = await this.resolveSettingsOrganizationId(
-      req,
+    const resolvedOrganizationId = await resolveSettingsOrganizationId({
+      request: req,
       organizationId,
-      SETTINGS_WRITE_ROLES,
-    );
-    const statuses = await this.runForOrganization(
+      roles: this.roles,
+      requiredRoles: SETTINGS_WRITE_ROLES,
+    });
+    const statuses = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) => await this.byokService.getStatus(orgId),
     );
@@ -502,11 +408,12 @@ export class OrganizationsSettingsController {
     @Param('provider', new ParseEnumPipe(ByokProvider)) provider: ByokProvider,
     @Body() body: ByokProviderKeyDto,
   ): Promise<{ isValid: boolean; error?: string }> {
-    await this.resolveSettingsOrganizationId(
-      req,
+    await resolveSettingsOrganizationId({
+      request: req,
       organizationId,
-      SETTINGS_WRITE_ROLES,
-    );
+      roles: this.roles,
+      requiredRoles: SETTINGS_WRITE_ROLES,
+    });
     const trimmedApiKey = body.apiKey?.trim();
     if (!trimmedApiKey) {
       return { error: 'API key is required', isValid: false };
@@ -537,12 +444,13 @@ export class OrganizationsSettingsController {
       throw new BadRequestException('API key is required');
     }
 
-    const resolvedOrganizationId = await this.resolveSettingsOrganizationId(
-      req,
+    const resolvedOrganizationId = await resolveSettingsOrganizationId({
+      request: req,
       organizationId,
-      SETTINGS_WRITE_ROLES,
-    );
-    await this.runForOrganization(resolvedOrganizationId, async (orgId) => {
+      roles: this.roles,
+      requiredRoles: SETTINGS_WRITE_ROLES,
+    });
+    await runForOrganization(resolvedOrganizationId, async (orgId) => {
       await this.byokService.saveKey(
         orgId,
         provider,
@@ -568,12 +476,13 @@ export class OrganizationsSettingsController {
     @Param('organizationId') organizationId: string,
     @Param('provider', new ParseEnumPipe(ByokProvider)) provider: ByokProvider,
   ): Promise<{ isSuccess: boolean }> {
-    const resolvedOrganizationId = await this.resolveSettingsOrganizationId(
-      req,
+    const resolvedOrganizationId = await resolveSettingsOrganizationId({
+      request: req,
       organizationId,
-      SETTINGS_WRITE_ROLES,
-    );
-    await this.runForOrganization(resolvedOrganizationId, async (orgId) => {
+      roles: this.roles,
+      requiredRoles: SETTINGS_WRITE_ROLES,
+    });
+    await runForOrganization(resolvedOrganizationId, async (orgId) => {
       await this.byokService.removeKey(orgId, provider);
       await this.voyagerOrgModels.onKeyRemoved(orgId, provider);
     });
