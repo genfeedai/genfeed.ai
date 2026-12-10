@@ -227,7 +227,8 @@ export interface ConnectPlatformsProps {
 
 export interface FirstDraftsBrandKitCardProps {
   brandName: string;
-  link: string;
+  /** The page the kit was read from; left out where the saved brand is shown. */
+  link?: string;
   summary: SignupPrefillSummary;
   /** The tone line, shown once the voice read is paid for. */
   tone?: string;

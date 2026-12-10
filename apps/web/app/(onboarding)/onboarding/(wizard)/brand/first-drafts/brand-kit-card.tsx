@@ -8,7 +8,7 @@ import type { FirstDraftsBrandKitCardProps } from '@/features/onboarding/props/f
  */
 export default function BrandKitCard({
   brandName,
-  link,
+  link = '',
   summary,
   tone = '',
 }: FirstDraftsBrandKitCardProps) {

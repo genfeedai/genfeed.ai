@@ -26,7 +26,7 @@ test.describe('Output-first onboarding', () => {
     expect(draftRequests).toHaveLength(1);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     for (const platform of ['instagram', 'tiktok', 'twitter', 'linkedin'])
-      await expect(page.getByTestId(`connect-card-${platform}`)).toBeVisible();
+      await expect(page.getByTestId(`connect-row-${platform}`)).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Connect your channels' }),
     ).toHaveAttribute('aria-current', 'step');
@@ -69,7 +69,7 @@ test.describe('Output-first onboarding', () => {
     await page.getByRole('button', { name: 'Build my campaign' }).click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByTestId('connect-card-twitter')).toBeVisible();
+    await expect(page.getByTestId('connect-row-twitter')).toBeVisible();
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
     await expect(page).toHaveURL(
       /\/test-org\/brand-1\/publishing\/posts\?status=draft$/,
@@ -84,9 +84,9 @@ test.describe('Output-first onboarding', () => {
     await page.getByRole('button', { name: 'Build my campaign' }).click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByTestId('connect-card-twitter')).toBeVisible();
+    await expect(page.getByTestId('connect-row-twitter')).toBeVisible();
     await page.reload();
-    await expect(page.getByTestId('connect-card-twitter')).toBeVisible();
+    await expect(page.getByTestId('connect-row-twitter')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Connect your channels' }),
     ).toHaveAttribute('aria-current', 'step');

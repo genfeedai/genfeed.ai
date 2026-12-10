@@ -10,7 +10,10 @@ import {
   APP_ROUTES,
   ONBOARDING_DRAFT_PLATFORMS,
 } from '@genfeedai/contracts/constants';
-import type { OnboardingDraftPlatform } from '@genfeedai/contracts/interfaces';
+import type {
+  OnboardingDraftPlatform,
+  SignupPrefillSummary,
+} from '@genfeedai/contracts/interfaces';
 import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
@@ -92,7 +95,19 @@ export default function FirstDraftsOnboarding() {
       : phase === 'channels'
         ? 'max-w-3xl'
         : 'max-w-2xl';
-  const summary = state.scan?.summary;
+  // The kit shown beside the campaign image: the scan while it is in memory,
+  // otherwise the saved brand, which is all there is after Checkout returns.
+  const kit: SignupPrefillSummary | undefined =
+    state.scan?.summary ??
+    (selectedBrand
+      ? {
+          description: selectedBrand.description,
+          logoUrl: selectedBrand.logoUrl,
+          name: selectedBrand.label,
+          primaryColor: selectedBrand.primaryColor,
+          secondaryColor: selectedBrand.secondaryColor,
+        }
+      : undefined);
   const brandName =
     state.scan?.summary?.name || selectedBrand?.label || t('brandFallback');
   const campaignImageUrls = [
@@ -276,14 +291,13 @@ export default function FirstDraftsOnboarding() {
                     </AlertDescription>
                   </Alert>
                 )}
-              {(summary || result) && (
+              {(kit || result) && (
                 <div className="grid grid-cols-[minmax(0,1fr)] items-stretch gap-4 md:grid-cols-2">
-                  {summary && (
+                  {kit && (
                     <BrandKitCard
                       brandName={brandName}
-                      link={state.url}
-                      summary={summary}
-                      tone={summary.tone ?? ''}
+                      summary={kit}
+                      tone={kit.tone ?? ''}
                     />
                   )}
                   {result && (

@@ -23,6 +23,15 @@ const mocks = vi.hoisted(() => ({
   isCompleted: false,
   replace: vi.fn(),
   brandId: 'brand-1',
+  selectedBrand: undefined as
+    | {
+        description: string;
+        label: string;
+        logoUrl?: string;
+        primaryColor: string;
+        secondaryColor: string;
+      }
+    | undefined,
   isBrandScopeResolved: true,
   completeOnboarding: vi.fn(),
   email: 'owner@gmail.com',
@@ -58,6 +67,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     brandId: mocks.brandId,
     isBrandScopeResolved: mocks.isBrandScopeResolved,
     organizationId: 'org-1',
+    selectedBrand: mocks.selectedBrand,
   }),
 }));
 vi.mock('@/hooks/ui/use-is-mac-browser/use-is-mac-browser', () => ({
@@ -341,6 +351,7 @@ describe('FirstDraftsOnboarding', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.brandId = 'brand-1';
+    mocks.selectedBrand = undefined;
     mocks.isCompleted = false;
     mocks.isBrandScopeResolved = true;
     mocks.email = 'owner@gmail.com';
@@ -861,6 +872,28 @@ describe('FirstDraftsOnboarding', () => {
         { context: { audience: 'Founders', offer: 'Calendar software' } },
         expect.any(AbortSignal),
       );
+    });
+
+    it('shows the saved brand kit above the posts once Checkout returns paid', async () => {
+      mocks.search = new URLSearchParams('checkout=success');
+      mocks.isNeverPaid = false;
+      mocks.selectedBrand = {
+        description: 'Small-batch soy candles',
+        label: 'Acme Candles',
+        primaryColor: '#2f4a3a',
+        secondaryColor: '#d9a441',
+      };
+      mocks.generateDrafts.mockResolvedValue(drafts());
+      render(<FirstDraftsOnboarding />);
+      const post = await screen.findByText('twitter draft text');
+      const kit = screen.getByTestId('brand-kit-preview-surface');
+      expect(within(kit).getByText('Acme Candles')).toBeInTheDocument();
+      expect(
+        within(kit).getByText('Small-batch soy candles'),
+      ).toBeInTheDocument();
+      expect(
+        kit.compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
     it('writes the three first posts when Checkout returns paid, without scanning again', async () => {
