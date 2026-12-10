@@ -56,6 +56,8 @@ import { useAppRailPreview } from './use-app-rail-preview';
 import { useRailDragReorder } from './use-rail-drag-reorder';
 import { useElementHeight } from './use-rail-fit';
 
+const NO_NAVIGATION_ITEMS: readonly AppRailNavigationItem[] = [];
+
 // Only the desktop chord is shown: the browser owns ⌘1–9 for tab switching,
 // so the web "G then N" sequence stays a palette-only shortcut.
 function formatRailShortcut(shortcut: string[] | undefined) {
@@ -70,6 +72,7 @@ function AppRailItem({
   badge,
   href,
   isActive,
+  isDisabled = false,
   isLocked,
   hasPreview = false,
   onNavigateStart,
@@ -92,6 +95,8 @@ function AppRailItem({
     // Same motion and fills as the sidebar menu rows (one shared primitive).
     sidebarRowStateClassName(isActive, 'text-foreground/50'),
     isLocked && 'opacity-60',
+    // Onboarding: the app is a preview only until the member finishes.
+    isDisabled && 'cursor-not-allowed opacity-50',
   );
   const itemBody = (
     <>
@@ -144,6 +149,7 @@ function AppRailItem({
       draggable={false}
       aria-current={isActive ? 'page' : undefined}
       aria-describedby={`app-rail-desc-${app.id}`}
+      aria-disabled={isDisabled || undefined}
       aria-label={accessibleLabel}
       data-app-rail-app={app.id}
       data-testid={`app-rail-item-${app.id}`}
@@ -221,6 +227,7 @@ export function AppRail({
   preservedSearch,
   railAppOrder = [],
   isAdminChrome = false,
+  isOnboarding = false,
   resolveNavigation,
   showAdmin = false,
   surface = 'desktop',
@@ -469,7 +476,8 @@ export function AppRail({
       railItems
         .filter(
           (item) =>
-            APP_RAIL_PREVIEWS[item.app.id] !== undefined && !item.isLocked,
+            (isOnboarding || APP_RAIL_PREVIEWS[item.app.id] !== undefined) &&
+            !item.isLocked,
         )
         .map((item) => ({
           description: item.description,
@@ -478,7 +486,7 @@ export function AppRail({
           label: item.label,
           shortcut: formatRailShortcut(item.shortcut),
         })),
-    [railItems],
+    [isOnboarding, railItems],
   );
   // Where previews exist at all, they replace the tooltip. A drag or an open
   // menu pauses them without bringing the tooltips back.
@@ -487,6 +495,7 @@ export function AppRail({
     activeAppId,
     apps: previewApps,
     isEnabled: hasPreviewSurface && draggingId === null && menuTarget === null,
+    isOnboarding,
     navRef,
   });
   const previewAppIds = useMemo(
@@ -524,7 +533,8 @@ export function AppRail({
     [t],
   );
   useAppRailNavigation({
-    items: navigationItems,
+    // Onboarding: no shortcut or command opens an app before it is done.
+    items: isOnboarding ? NO_NAVIGATION_ITEMS : navigationItems,
     surface,
     isDesktop,
     commandLabel,
@@ -543,7 +553,13 @@ export function AppRail({
           previewAppIds.has(item.app.id)
         }
         isActive={item.app.id === activeAppId}
+        isDisabled={isOnboarding}
         onNavigateStart={(event) => {
+          // Onboarding keeps the member on it: an app only shows its preview.
+          if (isOnboarding) {
+            event.preventDefault();
+            return;
+          }
           preview.close();
           // The link would also navigate in place; Admin opens elsewhere.
           if (onOpenAdminExternally && item.app.group === 'admin') {
@@ -608,7 +624,7 @@ export function AppRail({
   });
   const visibleRailItems = railItems.slice(0, visibleRailCount);
   const overflowItems = [...railItems.slice(visibleRailCount), ...moreItems];
-  const showMore = !isAdminChrome && overflowItems.length > 0;
+  const showMore = !isAdminChrome && !isOnboarding && overflowItems.length > 0;
   return (
     <TooltipProvider delayDuration={300} skipDelayDuration={200}>
       <SidebarHighlightGroup>

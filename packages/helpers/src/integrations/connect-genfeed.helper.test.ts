@@ -1,6 +1,7 @@
 import {
   buildConnectGenfeedChatPrompt,
   buildConnectGenfeedInstructions,
+  buildConnectOnboardingPrompt,
   buildGenfeedAgentSetupPrompt,
 } from './connect-genfeed.helper';
 
@@ -90,6 +91,27 @@ describe('buildConnectGenfeedChatPrompt', () => {
 
   it('rejects non-HTTP endpoints', () => {
     expect(() => buildConnectGenfeedChatPrompt('file:///tmp/mcp')).toThrow(
+      'The MCP endpoint must use HTTP or HTTPS.',
+    );
+  });
+});
+
+describe('buildConnectOnboardingPrompt', () => {
+  it('carries the standard endpoint, OAuth only and the payment link ask', () => {
+    const prompt = buildConnectOnboardingPrompt(
+      'https://mcp.genfeed.ai/mcp/claude/',
+    );
+
+    expect(prompt).toContain(
+      'Genfeed MCP server URL: https://mcp.genfeed.ai/mcp\n',
+    );
+    expect(prompt).toContain('approve access in my browser');
+    expect(prompt).toContain('send me the payment link');
+    expect(prompt).not.toMatch(/GENFEED_API_KEY|Bearer/);
+  });
+
+  it('rejects non-HTTP endpoints', () => {
+    expect(() => buildConnectOnboardingPrompt('file:///tmp/mcp')).toThrow(
       'The MCP endpoint must use HTTP or HTTPS.',
     );
   });

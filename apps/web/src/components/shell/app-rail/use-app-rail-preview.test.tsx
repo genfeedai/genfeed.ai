@@ -19,6 +19,11 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('./app-rail.previews', () => ({
   APP_RAIL_PREVIEWS: {
     library: () => <p>Library content</p>,
@@ -59,14 +64,20 @@ const APPS: AppRailPreviewApp[] = [
 interface RailProps {
   activeAppId?: string;
   isEnabled?: boolean;
+  isOnboarding?: boolean;
 }
 
-function Rail({ activeAppId = 'workspace', isEnabled = true }: RailProps) {
+function Rail({
+  activeAppId = 'workspace',
+  isEnabled = true,
+  isOnboarding = false,
+}: RailProps) {
   const navRef = useRef<HTMLElement>(null);
   const preview = useAppRailPreview({
     activeAppId,
     apps: APPS,
     isEnabled,
+    isOnboarding,
     navRef,
   });
 
@@ -120,6 +131,20 @@ describe('useAppRailPreview', () => {
       'href',
       '/acme/library',
     );
+  });
+
+  it('says an app opens once onboarding is done, with no content and no link', () => {
+    render(<Rail activeAppId={undefined} isOnboarding />);
+
+    hover('Library');
+    wait(300);
+
+    const preview = screen.getByTestId('app-rail-preview-onboarding-library');
+    expect(preview).toHaveTextContent('Library');
+    expect(preview).toHaveTextContent('Every asset');
+    expect(preview).toHaveTextContent('Opens once you finish onboarding.');
+    expect(screen.queryByText('Library content')).toBeNull();
+    expect(screen.queryByTestId('app-rail-preview-open-library')).toBeNull();
   });
 
   it('shows the label, description and shortcut in the preview header', () => {

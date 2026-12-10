@@ -8,6 +8,10 @@ import type {
   SignupPrefillSummary,
 } from '@genfeedai/contracts/interfaces';
 import type {
+  ConnectClientEntry,
+  ConnectClientTabId,
+} from '@genfeedai/helpers/integrations/connect-genfeed-clients.helper';
+import type {
   PlanChoice,
   PlanChoiceOption,
 } from '@/features/onboarding/props/plan-choice.props';
@@ -199,6 +203,8 @@ export interface FirstDraftsTrialProps {
   link: string;
   onChoiceChange: (choice: PlanChoice) => void;
   options: readonly PlanChoiceOption[];
+  /** The plan picked on the pricing page before signup, if any. */
+  pickedChoice?: PlanChoice;
   scan: IOnboardingScanResult | null;
 }
 
@@ -232,4 +238,22 @@ export interface FirstDraftsBrandKitCardProps {
   summary: SignupPrefillSummary;
   /** The tone line, shown once the voice read is paid for. */
   tone?: string;
+}
+
+/** The first screen for a member who never paid: which agent they work in. */
+export interface FirstDraftsAgentPickerProps {
+  onPick: (clientId: ConnectClientTabId) => void;
+  /** "Right here in Genfeed": the brand link and the onboarding in the app. */
+  onUseHere: () => void;
+}
+
+/** One agent's connect page: the prompt that connects Genfeed to it. */
+export interface FirstDraftsAgentConnectProps {
+  clientId: ConnectClientTabId;
+  onUseHere: () => void;
+}
+
+export interface FirstDraftsAgentClientMarkProps {
+  client: ConnectClientEntry;
+  isLarge?: boolean;
 }
