@@ -74,7 +74,7 @@ interface GenerationSetupVideoDraftMode {
 }
 
 /** A platform-owned preset offered to every organization; it can be applied, never deleted. */
-interface GenerationSetupSystemPreset {
+export interface GenerationSetupSystemPreset {
   /** The ratio it sets, shown at the end of its row; a photo edit sets none. */
   aspectRatio?: string;
   /** The picture on its row: the preset's cover in the catalog. */
@@ -166,6 +166,11 @@ export interface GenerationSetupPresetsMenuBodyProps {
   onSavePreset: (label: string) => void;
   presets: readonly IStudioLook[];
   systemPresets?: readonly GenerationSetupSystemPreset[];
+  seasonalCollections?: readonly {
+    id: string;
+    label: string;
+    presets: readonly GenerationSetupSystemPreset[];
+  }[];
   setup: GenerationSetup;
 }
 

@@ -1,4 +1,5 @@
 import type { IngredientFormat } from '@genfeedai/contracts';
+import type { SeasonalPreset } from '@genfeedai/contracts/constants/seasonal-presets.constant';
 import type { StudioSystemPreset } from '@genfeedai/contracts/constants/studio-system-presets.constant';
 import type {
   HeyGenGender,
@@ -51,6 +52,16 @@ export interface StudioIdentityVoiceRowProps {
   source: string;
 }
 
+/** Everyday and seasonal presets share application behavior, but separate menus. */
+export type StudioComposerPreset = Omit<StudioSystemPreset, 'key'> & {
+  key: StudioSystemPreset['key'] | SeasonalPreset['key'];
+};
+
+export interface StudioPresetCommandCollection {
+  label: string;
+  presets: readonly StudioComposerPreset[];
+}
+
 export interface StudioPresetCommandLabels {
   presets: string;
   savedLooks: string;
@@ -59,7 +70,7 @@ export interface StudioPresetCommandLabels {
 /** What a `/` preset command applies: a built-in preset or a saved look. */
 export interface StudioPresetCommandTarget {
   look?: IStudioLook;
-  systemPreset?: StudioSystemPreset;
+  systemPreset?: StudioComposerPreset;
 }
 
 export interface StudioPresetCommands {

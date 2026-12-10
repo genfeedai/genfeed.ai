@@ -1,5 +1,9 @@
 import { brandPath } from '@e2e/utils/app-chrome';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  DEFAULT_PLATFORM_FLAGS,
+} from '@genfeedai/contracts/constants';
+import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
 import {
   STUDIO_SYSTEM_PRESETS,
   studioSystemPresetId,
@@ -138,4 +142,75 @@ test.describe('Playground Presets menu and prompt gallery', () => {
       page.getByRole('link', { exact: true, name: 'Prompts' }),
     ).toHaveCount(0);
   });
+});
+
+test('admin-enabled Christmas collection stays separate from everyday presets and can be disabled', async ({
+  authenticatedPage: page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+  await mockPresets(page);
+  let isEnabled = true;
+  await page.route('**/v1/public/platform-flags**', (route) =>
+    route.fulfill({
+      json: {
+        ...DEFAULT_PLATFORM_FLAGS,
+        seasonal_christmas: isEnabled,
+      },
+    }),
+  );
+  await page.goto(
+    brandPath(
+      `${APP_ROUTES.STUDIO.PLAYGROUND}?prompt=Seasonal&type=image-edit`,
+    ),
+    { waitUntil: 'domcontentloaded' },
+  );
+  const editor = page
+    .getByTestId('studio-playground-prompt')
+    .getByRole('textbox');
+  await expect(editor).toContainText('Seasonal');
+  await editor.fill('');
+  const auto = page.getByRole('button', {
+    exact: true,
+    name: 'Setup mode: Auto',
+  });
+  await auto.focus();
+  await auto.press('Enter');
+  const presetsChip = page.getByRole('button', {
+    exact: true,
+    name: 'Configure Presets',
+  });
+  await presetsChip.press('Enter');
+  const everyday = page.getByRole('menu', { name: 'Configure Presets' });
+  await expect(
+    everyday.getByRole('menuitem', { name: 'Apply preset Christmas card' }),
+  ).toHaveCount(0);
+  const christmas = page.getByRole('menuitem', {
+    exact: true,
+    name: 'Christmas',
+  });
+  await christmas.focus();
+  await christmas.press('ArrowRight');
+  const choice = page.getByRole('menuitem', {
+    name: 'Apply preset Christmas card',
+  });
+  await expect(choice).toBeVisible();
+  const screenshot = testInfo.outputPath('seasonal-christmas-collection.png');
+  await page.screenshot({ path: screenshot });
+  await testInfo.attach('Seasonal Christmas collection', {
+    path: screenshot,
+    contentType: 'image/png',
+  });
+  await choice.click();
+  await expect(editor).toContainText(SEASONAL_PRESET_DATA[0].prompt);
+  isEnabled = false;
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('genfeed:platform-flags-changed')),
+  );
+  await presetsChip.press('Enter');
+  await expect(
+    page.getByRole('menuitem', { exact: true, name: 'Christmas' }),
+  ).toHaveCount(0);
+  await expectNoErrorOverlay(page);
 });

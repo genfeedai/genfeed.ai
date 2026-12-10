@@ -18,6 +18,7 @@ const CATALOG = {
     ad: ['ad-one'],
     b2b: ['b2b-one'],
     cinematic: ['cinematic-one'],
+    seasonal: ['seasonal-one'],
     studio: ['studio-one'],
   },
 };
@@ -30,6 +31,10 @@ function render(
     'ad/ad-one/preset.json': { key: 'ad-one' },
     'b2b/b2b-one/preset.json': { key: 'b2b-one', mediaType: 'image' },
     'cinematic/cinematic-one/preset.json': { key: 'cinematic-one' },
+    'seasonal/seasonal-one/preset.json': {
+      key: 'seasonal-one',
+      type: 'image-edit',
+    },
     'studio/studio-one/preset.json': { key: 'studio-one', type: 'image-edit' },
   };
   return renderGenerated(CATALOG, 'a'.repeat(40), (path) =>
@@ -72,6 +77,15 @@ describe('renderGenerated', () => {
       /mediaType must be image on a preset that makes image/,
     );
   });
+  it('emits seasonal presets and validates their image-edit examples', () => {
+    const generated = render();
+
+    expect(generated).toContain('export const SEASONAL_PRESET_DATA = [');
+    expect(generated).toContain('"key": "seasonal-one"');
+    expect(() =>
+      render({ 'seasonal/seasonal-one/preset.json': [CLIP_EXAMPLE] }),
+    ).toThrow(/mediaType must be image on a preset that makes image-edit/);
+  });
 });
 
 describe('preset covers', () => {
@@ -85,6 +99,18 @@ describe('preset covers', () => {
     );
     expect(generated).toContain(`"ad-one": "${COVER}"`);
     expect(generated).not.toMatch(/"key": "ad-one",\s*"cover"/);
+  });
+
+  it('accepts numbered CDN cover revisions for cache busting', () => {
+    const versioned =
+      'https://cdn.genfeed.ai/assets/cards/presets/seasonal-one-3.webp';
+    const generated = render(
+      {},
+      { 'seasonal/seasonal-one/preset.json': versioned },
+    );
+
+    expect(generated).toContain(`"seasonal-one": "${versioned}"`);
+    expect(generated).not.toMatch(/"key": "seasonal-one",\s*"cover"/);
   });
 
   it('writes an empty cover map while no preset has a cover', () => {
@@ -126,6 +152,10 @@ describe('syncPresets', () => {
     });
     write('b2b/b2b-one/preset.json', { key: 'b2b-one', mediaType: 'image' });
     write('cinematic/cinematic-one/preset.json', { key: 'cinematic-one' });
+    write('seasonal/seasonal-one/preset.json', {
+      key: 'seasonal-one',
+      type: 'image-edit',
+    });
     write('studio/studio-one/preset.json', {
       key: 'studio-one',
       type: 'image',

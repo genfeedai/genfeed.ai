@@ -25,9 +25,10 @@ export type PresetCatalogEntry = {
 };
 
 /**
- * Every first-party preset in one list. The database seed writes it into the
- * `presets` table and the store sync turns it into shop listings, so a preset
- * is defined here once.
+ * Every evergreen first-party preset in one list. The database seed writes it
+ * into the `presets` table and the store sync turns it into shop listings, so a
+ * preset is defined here once. Seasonal presets (`SEASONAL_PRESET_DATA`) stay
+ * out of this list so event looks are not synced as permanent shop listings.
  */
 const WITHOUT_EXAMPLES: readonly Omit<PresetCatalogEntry, 'examples'>[] = [
   ...STUDIO_SYSTEM_PRESETS.map((preset) => ({
