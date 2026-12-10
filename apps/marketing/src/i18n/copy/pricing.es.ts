@@ -22,7 +22,7 @@ function freeScans(limit: ScanLimitToken): string {
 
 export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
   const payg = 'Pago por uso';
-  const freeCredits = `${t.fmt(t.signUpGiftCredits)} créditos al registrarte, hasta ${t.fmt(t.setupCredits)} más mientras configuras tu marca y creas tus primeras piezas, y ${t.fmt(t.trialCredits)} al añadir una tarjeta verificada. Los créditos gratuitos duran ${t.trialHours} horas.`;
+  const trialOffer = `No hay créditos gratuitos. Empieza con ${t.usd(t.starterPayUsd)}: te da ${t.usd(t.starterValueUsd)} en créditos, y Genfeed escribe con ellos tus primeras publicaciones de X, Instagram y LinkedIn mientras lee tu marca.`;
   const term =
     t.launch === null
       ? null
@@ -105,7 +105,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
     },
     faq: {
       items: [
-        { answer: freeCredits, question: '¿Puedo probarlo antes de pagar?' },
+        { answer: trialOffer, question: '¿Cómo empiezo?' },
         {
           answer: `Más análisis de tu nicho y de los anuncios de la competencia: ${scanLimit(t.scans.creator)} con Creator, ${scanLimit(t.scans.pro)} con Pro y ${scanLimit(t.scans.scale)} con Scale, frente a ${scanLimit(t.scans.free)} con ${payg}. Un plan también reanaliza a los competidores que vigilas, reproduce vídeos de tendencia dentro de Genfeed y añade la bandeja de entrada, los flujos de trabajo, más publicaciones al día y la elección del modelo de tu agente. Guardar y remezclar lo que encuentra un análisis está abierto a todas las cuentas.`,
           question: '¿Qué desbloquea un plan?',
@@ -144,7 +144,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       ],
       title: 'Preguntas',
     },
-    freeCredits,
+    trialOffer,
     jsonLd: {
       description: `Prueba Genfeed con tu marca y paga cuando publiques, con créditos desde ${t.usd(t.paygMinPurchase)}. ${proWithPrice} añade todas las apps y créditos mensuales. ${scaleWithPrice} añade plazas ilimitadas y espacios de trabajo de clientes para agencias. Hecho contigo cuesta desde ${t.usd(t.doneWithYouMonthlyPrice)}/mes con un mínimo de 3 meses, y gestionamos tu contenido contigo.`,
       name: 'Precios de Genfeed',

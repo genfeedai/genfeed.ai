@@ -701,7 +701,7 @@ export function classifyMcpToolFailure(
       code: 'plan_required',
       message:
         message ||
-        'Publishing and scheduling start with your first payment. Add $5 to test the agents: it buys $10 of credits.',
+        'Publishing and scheduling start with your first payment. Pay $5 to start: it buys $10 of credits.',
       nextStepUrl: appUrl(APP_ROUTES.ONBOARDING.PLANS),
     });
   }
@@ -799,6 +799,34 @@ export function isYoutubeApprovalRequired(error: unknown): boolean {
     readMcpToolFailureSignals(error).domainCode ===
     YOUTUBE_APPROVAL_REQUIRED_CODE
   );
+}
+
+/**
+ * Whether the API refused this call for credits: an empty wallet, or a spend
+ * that is more than the wallet holds. A new organization that never paid has an
+ * empty wallet, so this is how its first refused generation shows.
+ */
+export function isInsufficientCreditsFailure(error: unknown): boolean {
+  const { domainCode, message, status } = readMcpToolFailureSignals(error);
+  return (
+    domainCode === 'INSUFFICIENT_CREDITS' ||
+    status === 402 ||
+    CREDIT_MESSAGE.test(message ?? '')
+  );
+}
+
+/**
+ * The refusal a generating tool gives an organization that never paid: nothing
+ * runs without credits, and the first payment ($5 buys $10) is what starts the
+ * first posts, so the agent hands the user the payment link.
+ */
+export function firstPaymentRequiredToolResult(): McpToolErrorResult {
+  return mcpToolErrorResult({
+    code: 'insufficient_credits',
+    message:
+      'This needs credits, and this organization has not made its first payment yet. Pay $5 (it buys $10 of credits), then ask again: your first X, Instagram and LinkedIn posts are written with those credits.',
+    nextStepUrl: appUrl(APP_ROUTES.ONBOARDING.PLANS),
+  });
 }
 
 export function toMcpToolErrorResult(

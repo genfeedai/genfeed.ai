@@ -143,11 +143,10 @@ describe('onboarding.constant', () => {
   });
 
   describe('first drafts', () => {
-    it('drafts for X, Instagram, TikTok and LinkedIn', () => {
+    it('drafts for X, Instagram and LinkedIn', () => {
       expect(ONBOARDING_DRAFT_PLATFORMS).toEqual([
         'twitter',
         'instagram',
-        'tiktok',
         'linkedin',
       ]);
     });

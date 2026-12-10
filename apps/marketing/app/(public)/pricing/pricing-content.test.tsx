@@ -170,14 +170,15 @@ describe('PricingContent', () => {
     expect(screen.getAllByText(/Top up from \$10/)).toHaveLength(1);
   });
 
-  it('prints the sign-up gift, the card grant and the expiry, not their sum', () => {
+  it('offers the $5 start and no free credits', () => {
     render(<PricingContent />);
-    const grants =
-      '25 credits when you sign up, up to 210 more as you set up your brand and make your first pieces, and 75 when you add a verified card. Free credits last 72 hours.';
+    const offer =
+      'There are no free credits. Start with $5: it buys $10 of credits, and Genfeed writes your first X, Instagram and LinkedIn posts with them while it reads your brand.';
 
-    // The Pay As You Go strip and the "Can I try it before I pay?" FAQ answer.
-    expect(screen.getAllByText(new RegExp(grants)).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/100 free credits/)).not.toBeInTheDocument();
+    // The Pay As You Go strip and the "How do I start?" FAQ answer.
+    expect(screen.getAllByText(offer).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/when you sign up/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/verified card/)).not.toBeInTheDocument();
   });
 
   it('prices Done with you as a from price with a direct booking link', () => {

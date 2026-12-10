@@ -21,14 +21,12 @@ export function OnboardingChecklistCard({
   // This card is rendered inline from a tool result and receives no deployment
   // context, so it resolves the cloud-only credit economy itself.
   const isCreditRewardsVisible = isCloudDeployment();
-  const signupGiftCredits = action.signupGiftCredits ?? 0;
   const journeyEarnedCredits =
     action.journeyEarnedCredits ?? action.earnedCredits ?? 0;
   const totalJourneyCredits =
     action.totalJourneyCredits ?? ONBOARDING_JOURNEY_TOTAL_CREDITS;
   const totalVisibleCredits =
-    action.totalOnboardingCreditsVisible ??
-    signupGiftCredits + totalJourneyCredits;
+    action.totalOnboardingCreditsVisible ?? totalJourneyCredits;
 
   return (
     <div className="my-2 border border-border bg-background p-4">
@@ -48,12 +46,6 @@ export function OnboardingChecklistCard({
       {isCreditRewardsVisible && (
         <div className="mb-3 border border-border bg-muted/40 p-2.5">
           <div className="space-y-2 text-xs text-muted-foreground">
-            <div className="flex items-center justify-between">
-              <span>Signup gift</span>
-              <span className="font-semibold text-foreground">
-                {signupGiftCredits}
-              </span>
-            </div>
             <div className="flex items-center justify-between">
               <span>Journey unlocked</span>
               <span className="font-semibold text-foreground">

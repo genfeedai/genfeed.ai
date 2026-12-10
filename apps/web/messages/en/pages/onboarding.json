@@ -183,7 +183,8 @@
         "open": "Connect your accounts",
         "another": "Connect another account",
         "connected": "{count, plural, one {# account connected.} other {# accounts connected.}} Genfeed reads your recent posts to learn your voice and build your brand kit."
-      }
+      },
+      "continue": "Continue"
     },
     "working": {
       "scanning": "Reading your brand…",
@@ -207,7 +208,6 @@
       "videoWithCredits": "Want this as video? Video is available with paid credits.",
       "masterTitle": "Campaign image",
       "masterDescription": "Made first from your brand kit. Every image below reuses it, so each platform shares one look.",
-      "derivedTitle": "Made from your campaign image",
       "retryMedia": "Retry media",
       "writeAnother": "Write another",
       "writingAnother": "Writing another…",
@@ -218,7 +218,9 @@
         "both": "You sell {offer} to {audience}.",
         "offer": "You sell {offer}.",
         "audience": "Your posts are for {audience}."
-      }
+      },
+      "slotWriting": "Writing…",
+      "trialCredits": "Made with your trial credits."
     },
     "platforms": {
       "twitter": "X",
@@ -268,7 +270,8 @@
       "rewrite": "We couldn’t write another post. Your other posts are saved. Try again.",
       "invalidUrl": "That doesn’t look like a web address. Try something like yourbrand.com, or skip the link.",
       "replay": "You already finished onboarding, so this replay shows your saved posts and doesn’t generate anything new.",
-      "checkout": "Checkout did not open. Please try again."
+      "checkout": "Checkout did not open. Please try again.",
+      "payment": "Your payment is going through and your credits are not in yet. Try again in a moment."
     },
     "loading": "Setting up your workspace",
     "verdict": {
@@ -294,9 +297,10 @@
       }
     },
     "steps": {
-      "output": "See your output",
+      "brand": "Your brand",
+      "trial": "Start your trial",
+      "posts": "Your first posts",
       "channels": "Connect your channels",
-      "activate": "Activate your workspace",
       "desktop": "Get the desktop app"
     },
     "actions": {
@@ -305,7 +309,8 @@
       "skip": "Skip onboarding",
       "continue": "Continue",
       "finish": "Finish",
-      "skipStep": "Skip"
+      "skipStep": "Skip",
+      "signOut": "Sign out"
     },
     "skip": {
       "title": "Skip onboarding?",
@@ -326,13 +331,20 @@
       "title": "Connect your channels",
       "description": "So your agent can publish to them. You can add more later."
     },
-    "activate": {
-      "title": "Activate your workspace",
-      "description": "Your first payment opens publishing and scheduling. Start with $5 and get {credits} credits, or pick a plan. You can skip this and look around first.",
+    "trial": {
+      "title": "Start your trial",
+      "description": "Pay {pay}, get {value} of credits. Genfeed writes your first X, Instagram and LinkedIn posts with them as soon as you pay.",
       "cancelled": "Checkout was cancelled. Nothing was charged.",
       "paidTitle": "You are all set",
       "paidLabel": "Payment received",
-      "paidBody": "Publishing and scheduling are open. Your credits can take a moment to show in your balance."
+      "paidBody": "{credits} credits added. Your first posts are being made now.",
+      "kitLabel": "Your brand kit",
+      "kitReading": "Reading {link}…",
+      "kitReadingManual": "Setting up your brand kit…",
+      "kitRead": "Read from {link}",
+      "kitManual": "Built from your answers",
+      "postsLabel": "Made the moment you pay",
+      "slotPending": "After payment"
     },
     "desktop": {
       "title": "Get the desktop app",
@@ -367,8 +379,8 @@
     }
   },
   "plans": {
-    "title": "Your first posts are ready. Pick how to start publishing.",
-    "body": "Your drafts stay saved. Publishing and scheduling start with your first payment: $5 to start, or a plan.",
+    "title": "Pick how to start.",
+    "body": "Nothing generates until your first payment: $5 to start (it buys $10 of credits), or a plan.",
     "choiceLabel": "Plan",
     "planCredits": "{target}. {credits} every month.",
     "perMonth": "{price}/mo",
@@ -393,9 +405,7 @@
     "pay": "Pay {price}"
   },
   "success": {
-    "starterCredits": "{gift} credits now, {trial} more when you add a verified card. Free credits last {hours} hours.",
     "welcome": "Welcome to Genfeed!",
-    "starterCreditsReady": "Starter Credits Ready",
     "brandPreview": "Your brand preview",
     "whatToCreate": "What do you want to create?",
     "enterWorkspace": "Enter Workspace",

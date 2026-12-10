@@ -94,17 +94,6 @@
       "resets": "Wird zurückgesetzt",
       "retryBalance": "Guthaben erneut laden",
       "title": "Credits",
-      "trialCard": {
-        "cardAlreadyUsed": "Mit dieser Karte wurden auf einem anderen Konto bereits kostenlose Credits freigeschaltet.",
-        "cardNotVerified": "Ihre Karte konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
-        "claimFailed": "Ihre kostenlosen Credits konnten nicht freigeschaltet werden. Bitte versuchen Sie es erneut.",
-        "cta": "Karte hinzufügen",
-        "description": "Hinterlegen Sie eine Karte, um Ihre 75 kostenlosen Test-Credits freizuschalten. Es wird nichts abgebucht.",
-        "granted": "75 kostenlose Credits wurden Ihrem Guthaben gutgeschrieben.",
-        "notEligible": "Für dieses Konto sind keine kostenlosen Credits verfügbar.",
-        "startFailed": "Die Kartenerfassung konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
-        "title": "75 kostenlose Credits freischalten"
-      },
       "viewReferrals": "Partner ansehen"
     },
     "members": {

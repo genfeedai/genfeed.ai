@@ -20,7 +20,7 @@ function launchTerm(t: PricingTokens): string | null {
 }
 
 export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
-  const freeCredits = `${t.fmt(t.signUpGiftCredits)} credits when you sign up, up to ${t.fmt(t.setupCredits)} more as you set up your brand and make your first pieces, and ${t.fmt(t.trialCredits)} when you add a verified card. Free credits last ${t.trialHours} hours.`;
+  const trialOffer = `There are no free credits. Start with ${t.usd(t.starterPayUsd)}: it buys ${t.usd(t.starterValueUsd)} of credits, and Genfeed writes your first X, Instagram and LinkedIn posts with them while it reads your brand.`;
   const term = launchTerm(t);
   const proWithPrice = `${t.proName} (${t.usd(t.proPrice)}/month)`;
   const scaleWithPrice = `${t.scaleName} (${t.usd(t.scalePrice)}/month)`;
@@ -78,7 +78,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
     },
     faq: {
       items: [
-        { answer: freeCredits, question: 'Can I try it before I pay?' },
+        { answer: trialOffer, question: 'How do I start?' },
         {
           answer: `More scans of your niche and of competitor ads: ${scanLimit(t.scans.creator)} on Creator, ${scanLimit(t.scans.pro)} on Pro and ${scanLimit(t.scans.scale)} on Scale, against ${scanLimit(t.scans.free)} on Pay As You Go. A plan also rescans the competitors you watch, plays trend videos inside Genfeed, and adds the inbox, workflows, more posts a day and your choice of agent model. Saving and remixing what a scan finds is open to every account.`,
           question: 'What does a plan unlock?',
@@ -117,7 +117,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
       ],
       title: 'Questions',
     },
-    freeCredits,
+    trialOffer,
     jsonLd: {
       description: `Try Genfeed on your brand and pay when you publish, with credits from ${t.usd(t.paygMinPurchase)}. ${proWithPrice} adds every app and monthly credits. ${scaleWithPrice} adds unlimited seats and client workspaces for agencies. ${serviceOffering.name} is from ${t.usd(t.doneWithYouMonthlyPrice)}/month with a 3-month minimum, and we run your content with you.`,
       name: 'Genfeed Pricing',

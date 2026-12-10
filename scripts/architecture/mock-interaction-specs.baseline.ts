@@ -16,7 +16,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-composer.test.tsx',
   // keep: Navigation is the behaviour: each router.replace or push is the redirect the route performs.
   'apps/web/app/(protected)/[orgSlug]/~/agent/AgentWorkspaceLayoutClient.spec.tsx',
-  'apps/web/app/(protected)/[orgSlug]/~/settings/(pages)/organization/credits/trial-card-claim-card.test.tsx',
   'apps/web/app/(protected)/[orgSlug]/~/settings/(pages)/organization/subscription/upgrade-plan.test.tsx',
   'apps/web/app/(protected)/admin/content/tags/tags-list.test.tsx',
   'apps/web/app/(protected)/admin/content/folders/folders-list.test.tsx',

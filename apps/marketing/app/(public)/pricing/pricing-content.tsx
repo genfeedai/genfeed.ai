@@ -279,7 +279,7 @@ export default function PricingContent({
                     {copy.plans.topUpFrom}
                   </Text>
                   <Text as="p" className="mt-1" color="muted" size="sm">
-                    {copy.freeCredits}
+                    {copy.trialOffer}
                   </Text>
                   <ul className="mt-4 flex flex-col gap-2">
                     {(

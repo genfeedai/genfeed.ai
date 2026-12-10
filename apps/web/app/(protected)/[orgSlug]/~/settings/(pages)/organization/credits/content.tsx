@@ -28,7 +28,6 @@ import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import AddCreditsCard from '../billing/add-credits-card';
 import ManagedCreditsCheckoutCard from './managed-credits-checkout-card';
-import TrialCardClaimCard from './trial-card-claim-card';
 
 /**
  * Credits surface: balance + top-up.
@@ -184,10 +183,6 @@ function SettingsCreditsContent() {
             ) : null}
           </Text>
         </Card>
-      ) : null}
-
-      {isBillingEnabled && !useManagedCloudCheckout ? (
-        <TrialCardClaimCard onClaimed={refreshCreditsBreakdown} />
       ) : null}
 
       {useManagedCloudCheckout ? (

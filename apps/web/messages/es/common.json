@@ -94,17 +94,6 @@
       "resets": "Se restablece",
       "retryBalance": "Reintentar el saldo",
       "title": "Créditos",
-      "trialCard": {
-        "cardAlreadyUsed": "Esta tarjeta ya ha desbloqueado créditos gratuitos en otra cuenta.",
-        "cardNotVerified": "No hemos podido confirmar tu tarjeta. Inténtalo de nuevo.",
-        "claimFailed": "No hemos podido desbloquear tus créditos gratuitos. Inténtalo de nuevo.",
-        "cta": "Añadir tarjeta",
-        "description": "Guarda una tarjeta para desbloquear tus 75 créditos de prueba gratuitos. No se te cobrará nada.",
-        "granted": "Se han añadido 75 créditos gratuitos a tu saldo.",
-        "notEligible": "Los créditos gratuitos no están disponibles para esta cuenta.",
-        "startFailed": "No hemos podido abrir la configuración de la tarjeta. Inténtalo de nuevo.",
-        "title": "Desbloquea 75 créditos gratuitos"
-      },
       "viewReferrals": "Ver afiliados"
     },
     "members": {

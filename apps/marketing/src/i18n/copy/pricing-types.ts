@@ -50,10 +50,9 @@ export interface PricingTokens {
     pro: ScanLimitToken;
     scale: ScanLimitToken;
   };
-  setupCredits: number;
-  signUpGiftCredits: number;
-  trialCredits: number;
-  trialHours: number;
+  /** What the first payment costs and the credits it buys, in dollars. */
+  starterPayUsd: number;
+  starterValueUsd: number;
 }
 
 export type PricingPlanTier = 'payg' | 'creator' | 'pro' | 'scale';
@@ -127,7 +126,7 @@ export interface PricingPageCopy {
     name: string;
   };
   faq: { items: readonly PricingFaqEntry[]; title: string };
-  freeCredits: string;
+  trialOffer: string;
   jsonLd: {
     description: string;
     name: string;

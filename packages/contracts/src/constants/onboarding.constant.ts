@@ -201,7 +201,6 @@ export type SetupCardStepKey =
 export const ONBOARDING_DRAFT_PLATFORMS: readonly OnboardingDraftPlatform[] = [
   'twitter',
   'instagram',
-  'tiktok',
   'linkedin',
 ];
 
@@ -230,8 +229,6 @@ export const ONBOARDING_CAMPAIGN_IMAGE_SLOTS = [
   { aspectRatio: '16:9', id: 'twitter', platform: 'twitter' },
   { aspectRatio: '4:5', id: 'instagram', platform: 'instagram' },
   { aspectRatio: '16:9', id: 'linkedin', platform: 'linkedin' },
-  { aspectRatio: '9:16', id: 'tiktok-1', platform: 'tiktok' },
-  { aspectRatio: '9:16', id: 'tiktok-2', platform: 'tiktok' },
 ] as const;
 
 /**

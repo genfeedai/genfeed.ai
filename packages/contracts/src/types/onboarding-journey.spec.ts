@@ -5,10 +5,6 @@ import {
   ONBOARDING_ANSWER_TOTAL_CREDITS,
   ONBOARDING_JOURNEY_MISSIONS,
   ONBOARDING_JOURNEY_TOTAL_CREDITS,
-  ONBOARDING_SIGNUP_GIFT_CREDITS,
-  ONBOARDING_STARTER_CREDITS,
-  ONBOARDING_TOTAL_VISIBLE_CREDITS,
-  ONBOARDING_TRIAL_CREDITS,
   resolveMissionCtaHref,
 } from './onboarding-journey';
 
@@ -80,10 +76,6 @@ describe('onboarding credit economics', () => {
     ONBOARDING_JOURNEY_MISSIONS.find((mission) => mission.id === missionId)
       ?.rewardCredits ?? 0;
 
-  it('keeps the ungated signup grant small', () => {
-    expect(ONBOARDING_SIGNUP_GIFT_CREDITS).toBe(25);
-  });
-
   it('puts most journey credits behind a real social account and a publish', () => {
     const provenRewards =
       rewardFor('connect_social_account') + rewardFor('publish_first_post');
@@ -108,18 +100,6 @@ describe('onboarding credit economics', () => {
     ]);
     expect(ONBOARDING_ANSWER_REWARD_CREDITS).toBe(5);
     expect(ONBOARDING_ANSWER_TOTAL_CREDITS).toBe(35);
-    expect(
-      ONBOARDING_SIGNUP_GIFT_CREDITS + ONBOARDING_ANSWER_TOTAL_CREDITS,
-    ).toBeLessThan(provenRewards);
-  });
-
-  it('stacks the 75 trial credits on the 25 signup gift', () => {
-    expect(ONBOARDING_SIGNUP_GIFT_CREDITS).toBe(25);
-    expect(ONBOARDING_TRIAL_CREDITS).toBe(75);
-    expect(ONBOARDING_STARTER_CREDITS).toBe(100);
-  });
-
-  it('counts the gift, trial credits, answers and journey in the visible total', () => {
-    expect(ONBOARDING_TOTAL_VISIBLE_CREDITS).toBe(310);
+    expect(ONBOARDING_ANSWER_TOTAL_CREDITS).toBeLessThan(provenRewards);
   });
 });

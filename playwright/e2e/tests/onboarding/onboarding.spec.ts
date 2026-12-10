@@ -14,11 +14,11 @@ test.describe('Output-first onboarding', () => {
     ).toBeVisible();
     expect(draftRequests).toHaveLength(0);
     await page.getByRole('button', { name: 'Build my campaign' }).click();
-    for (const platform of ['twitter', 'instagram', 'tiktok', 'linkedin'])
+    for (const platform of ['twitter', 'instagram', 'linkedin'])
       await expect(page.getByText(`Round 1 ${platform} draft`)).toBeVisible();
-    await expect(page.getByTestId('preview-account-header')).toHaveCount(4);
+    await expect(page.getByTestId('preview-account-header')).toHaveCount(3);
     await expect(
-      page.getByRole('button', { name: 'See your output' }),
+      page.getByRole('button', { name: 'Your first posts' }),
     ).toHaveAttribute('aria-current', 'step');
     await expect(page.getByRole('button', { name: /edit/i })).toHaveCount(0);
     await page.reload();
@@ -33,7 +33,7 @@ test.describe('Output-first onboarding', () => {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'See your output' }),
+      page.getByRole('button', { name: 'Your first posts' }),
     ).toHaveAttribute('aria-current', 'step');
     expect(draftRequests).toHaveLength(1);
   });

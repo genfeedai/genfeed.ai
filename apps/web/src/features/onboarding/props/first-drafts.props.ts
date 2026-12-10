@@ -12,23 +12,29 @@ import type {
 } from '@/features/onboarding/props/plan-choice.props';
 
 /**
- * The onboarding steps map onto these phases: `url`, `working`, `context` and
- * `review` are "See your output"; then `activate`, `channels` and `desktop`.
+ * The onboarding steps map onto these phases: `url` and `context` are "Your
+ * brand"; `trial` is "Start your trial"; `working` and `review` are "Your first
+ * posts"; then `channels` and `desktop`.
  */
 export type FirstDraftsPhase =
   | 'url'
   | 'working'
   | 'review'
   | 'context'
-  | 'activate'
+  | 'trial'
   | 'channels'
   | 'desktop';
 
 /**
- * The steps in the top bar. `activate` shows only to an organization that
- * never paid, `desktop` only on a Mac browser outside the desktop app.
+ * The steps in the top bar. `trial` shows only to an organization that never
+ * paid, `desktop` only on a Mac browser outside the desktop app.
  */
-export type FirstDraftsStepId = 'output' | 'activate' | 'channels' | 'desktop';
+export type FirstDraftsStepId =
+  | 'brand'
+  | 'trial'
+  | 'posts'
+  | 'channels'
+  | 'desktop';
 
 /** How the member came back from Stripe Checkout, if they did. */
 export type FirstDraftsCheckout = 'success' | 'cancelled';
@@ -44,7 +50,8 @@ export type FirstDraftsError =
   | 'invalidUrl'
   | 'mediaRetry'
   | 'rewrite'
-  | 'replay';
+  | 'replay'
+  | 'payment';
 
 /** What the scan or the member's own answers say the brand sells, and to whom. */
 export interface FirstDraftsUnderstood {
@@ -55,6 +62,18 @@ export interface FirstDraftsUnderstood {
 export interface FirstDraftsState {
   canRetry: boolean;
   checkout: FirstDraftsCheckout | null;
+  /** Whether the top bar lets the member open this step yet. */
+  isStepOpen: (index: number) => boolean;
+  /** The brand link or answers are in, so the trial step can open. */
+  hasBrandInput: boolean;
+  /** An organization that never paid starts with its first payment, not a Skip. */
+  isPaid: boolean;
+  /** The payment went through and the credits have not shown in the wallet yet. */
+  isPaymentPending: boolean;
+  /** The brand link is being read in the background. */
+  isScanning: boolean;
+  /** Resolves once the brand link has been read; false when it could not be. */
+  waitForScan: () => Promise<boolean>;
   /** A missing campaign image can be generated again for this run. */
   canRetryMedia: boolean;
   /** A post can be written again: not while the run is working, and never in a replay. */
@@ -86,6 +105,8 @@ export interface FirstDraftsState {
   verdicts: Readonly<Record<string, FirstDraftVerdict>>;
   workingStep: FirstDraftsWorkingStep;
   onRetryMedia: () => void;
+  /** Starts the first posts again after a payment that did not start them. */
+  onRetryStart: () => void;
   onRewrite: (platform: OnboardingDraftPlatform) => void;
   onNavigate: (step: number) => void;
   onBack: () => void;
@@ -168,11 +189,25 @@ export interface FirstDraftsChannelsProps {
   onConnectedChange?: (count: number) => void;
 }
 
-export interface FirstDraftsActivateProps {
+export interface FirstDraftsTrialProps {
+  brandName: string;
   checkout: FirstDraftsCheckout | null;
   choice: PlanChoice;
+  isPaid: boolean;
+  isScanning: boolean;
+  link: string;
   onChoiceChange: (choice: PlanChoice) => void;
   options: readonly PlanChoiceOption[];
+  scan: IOnboardingScanResult | null;
+}
+
+export interface FirstDraftsPostSlotProps {
+  avatarUrl?: string;
+  brandName: string;
+  label: string;
+  platform: OnboardingDraftPlatform;
+  /** The slot at its full size, on the posts step, rather than the compact one beside the tiles. */
+  isFull?: boolean;
 }
 
 export interface FirstDraftsDesktopPreviewProps {

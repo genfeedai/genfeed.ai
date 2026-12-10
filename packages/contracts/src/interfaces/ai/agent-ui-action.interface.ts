@@ -780,7 +780,6 @@ export interface AgentOnboardingChecklistCardAction
   earnedCredits?: number;
   journeyEarnedCredits?: number;
   journeyRemainingCredits?: number;
-  signupGiftCredits?: number;
   totalJourneyCredits?: number;
   totalOnboardingCreditsVisible?: number;
 }

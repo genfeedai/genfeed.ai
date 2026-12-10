@@ -123,7 +123,7 @@ const TONE_DIRECTION: Record<
 };
 
 /**
- * The first-run campaign: one post each for X, Instagram, TikTok and LinkedIn
+ * The first-run campaign: one post each for X, Instagram and LinkedIn
  * from a cheap text model, one master image from the brand kit, and a platform
  * image derived from that master for each channel. Every draft is saved as a
  * DRAFT post bound to a branded-generation receipt; nothing is published and no

@@ -183,7 +183,8 @@
         "open": "Ihre Konten verbinden",
         "another": "Weiteres Konto verbinden",
         "connected": "{count, plural, one {# Konto verbunden.} other {# Konten verbunden.}} Genfeed liest Ihre letzten Beiträge, um Ihren Ton zu lernen und Ihr Brand Kit aufzubauen."
-      }
+      },
+      "continue": "Weiter"
     },
     "working": {
       "scanning": "Ihre Marke wird gelesen…",
@@ -207,7 +208,6 @@
       "videoWithCredits": "Möchten Sie das als Video? Video ist mit bezahlten Credits verfügbar.",
       "masterTitle": "Kampagnenbild",
       "masterDescription": "Zuerst aus Ihrem Brand Kit erstellt. Jedes Bild darunter verwendet es wieder, sodass alle Plattformen denselben Look teilen.",
-      "derivedTitle": "Aus Ihrem Kampagnenbild erstellt",
       "retryMedia": "Medien erneut versuchen",
       "writeAnother": "Weiteren schreiben",
       "writingAnother": "Weiterer wird geschrieben…",
@@ -218,7 +218,9 @@
         "both": "Sie verkaufen {offer} an {audience}.",
         "offer": "Sie verkaufen {offer}.",
         "audience": "Ihre Beiträge richten sich an {audience}."
-      }
+      },
+      "slotWriting": "Wird geschrieben…",
+      "trialCredits": "Mit deinen Test-Credits erstellt."
     },
     "platforms": {
       "twitter": "X",
@@ -268,7 +270,8 @@
       "rewrite": "Wir konnten keinen weiteren Beitrag schreiben. Ihre anderen Beiträge sind gespeichert. Versuchen Sie es erneut.",
       "invalidUrl": "Das sieht nicht nach einer Webadresse aus. Versuchen Sie z. B. ihremarke.de oder überspringen Sie den Link.",
       "replay": "Sie haben das Onboarding bereits abgeschlossen, daher zeigt diese Wiederholung Ihre gespeicherten Beiträge und erzeugt nichts Neues.",
-      "checkout": "Der Checkout hat sich nicht geöffnet. Bitte versuchen Sie es erneut."
+      "checkout": "Der Checkout hat sich nicht geöffnet. Bitte versuchen Sie es erneut.",
+      "payment": "Deine Zahlung läuft noch und die Credits sind noch nicht da. Versuche es gleich noch einmal."
     },
     "loading": "Ihr Arbeitsbereich wird eingerichtet",
     "verdict": {
@@ -294,9 +297,10 @@
       }
     },
     "steps": {
-      "output": "Ihr Ergebnis ansehen",
+      "brand": "Deine Marke",
+      "trial": "Teste los",
+      "posts": "Deine ersten Posts",
       "channels": "Kanäle verbinden",
-      "activate": "Arbeitsbereich aktivieren",
       "desktop": "Desktop-App holen"
     },
     "actions": {
@@ -305,7 +309,8 @@
       "skip": "Onboarding überspringen",
       "continue": "Weiter",
       "finish": "Abschließen",
-      "skipStep": "Überspringen"
+      "skipStep": "Überspringen",
+      "signOut": "Abmelden"
     },
     "skip": {
       "title": "Onboarding überspringen?",
@@ -326,13 +331,20 @@
       "title": "Verbinden Sie Ihre Kanäle",
       "description": "Damit Ihr Agent dort veröffentlichen kann. Sie können später weitere hinzufügen."
     },
-    "activate": {
-      "title": "Arbeitsbereich aktivieren",
-      "description": "Ihre erste Zahlung schaltet Veröffentlichen und Planen frei. Starten Sie mit 5 $ und erhalten Sie {credits} Credits, oder wählen Sie einen Tarif. Sie können das überspringen und sich zuerst umsehen.",
-      "cancelled": "Der Checkout wurde abgebrochen. Es wurde nichts berechnet.",
+    "trial": {
+      "title": "Teste los",
+      "description": "Zahle {pay} und erhalte {value} an Credits. Genfeed schreibt damit deine ersten Posts für X, Instagram und LinkedIn, sobald du bezahlt hast.",
+      "cancelled": "Die Zahlung wurde abgebrochen. Es wurde nichts abgebucht.",
       "paidTitle": "Alles bereit",
       "paidLabel": "Zahlung erhalten",
-      "paidBody": "Veröffentlichen und Planen sind freigeschaltet. Ihre Credits können einen Moment brauchen, bis sie im Guthaben erscheinen."
+      "paidBody": "{credits} Credits hinzugefügt. Deine ersten Posts werden jetzt erstellt.",
+      "kitLabel": "Dein Markenkit",
+      "kitReading": "{link} wird gelesen…",
+      "kitReadingManual": "Dein Markenkit wird eingerichtet…",
+      "kitRead": "Gelesen von {link}",
+      "kitManual": "Aus deinen Antworten erstellt",
+      "postsLabel": "Entstehen, sobald du zahlst",
+      "slotPending": "Nach der Zahlung"
     },
     "desktop": {
       "title": "Desktop-App holen",
@@ -367,8 +379,8 @@
     }
   },
   "plans": {
-    "title": "Ihre ersten Beiträge sind fertig. Wählen Sie, wie Sie mit dem Veröffentlichen starten.",
-    "body": "Ihre Entwürfe bleiben gespeichert. Veröffentlichen und Planen beginnen mit Ihrer ersten Zahlung: 5 $ zum Start oder ein Tarif.",
+    "title": "Wählen Sie, wie Sie starten.",
+    "body": "Bis zur ersten Zahlung wird nichts erzeugt: 5 $ zum Start (sie kaufen Guthaben im Wert von 10 $) oder ein Tarif.",
     "choiceLabel": "Tarif",
     "planCredits": "{target}. {credits} jeden Monat.",
     "perMonth": "{price}/Monat",
@@ -393,9 +405,7 @@
     "pay": "{price} zahlen"
   },
   "success": {
-    "starterCredits": "{gift} Credits sofort, {trial} weitere, wenn Sie eine verifizierte Karte hinzufügen. Kostenlose Credits gelten {hours} Stunden.",
     "welcome": "Willkommen bei Genfeed!",
-    "starterCreditsReady": "Start-Credits bereit",
     "brandPreview": "Ihre Markenvorschau",
     "whatToCreate": "Was möchten Sie erstellen?",
     "enterWorkspace": "Arbeitsbereich betreten",

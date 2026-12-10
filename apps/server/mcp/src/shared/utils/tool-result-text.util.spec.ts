@@ -19,7 +19,7 @@ describe('MCP readable tool results', () => {
     ).toBe('Connected to Genfeed.\nRole: User\nAccount setup: Complete');
   });
 
-  it('asks an organization that never paid to add $5 to test the agents', () => {
+  it('asks an organization that never paid to pay $5 to start', () => {
     expect(
       accountToolText(
         {
@@ -36,7 +36,7 @@ describe('MCP readable tool results', () => {
         'Connected to Genfeed.',
         'Role: User',
         'Account setup: Complete',
-        'Add $5 to test the agents: it buys $10 of credits and opens publishing and scheduling (https://app.genfeed.ai/onboarding/plans).',
+        'Pay $5 to start: it buys $10 of credits, and the first X, Instagram and LinkedIn posts are written with them (https://app.genfeed.ai/onboarding/plans).',
       ].join('\n'),
     );
   });

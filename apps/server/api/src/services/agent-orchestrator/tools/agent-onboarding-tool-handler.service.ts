@@ -1,7 +1,6 @@
 import { AGENT_CREATED_BRAND_VISUAL_DEFAULTS } from '@api/collections/brands/constants/agent-created-brand.constant';
 import { NETWORK_ACCOUNT_WHERE } from '@api/collections/brands/utils/genfeed-profile-channel.util';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
-import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { ImagesService } from '@api/collections/images/services/images.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
@@ -94,7 +93,6 @@ export class AgentOnboardingToolHandler {
     @Inject('AGENT_BRANDS_SERVICE')
     private readonly brandsService: AgentBrandsServiceLike,
     private readonly postsService: PostsService,
-    private readonly creditsUtilsService: CreditsUtilsService,
     private readonly onboardingCreditGrantsService: OnboardingCreditGrantsService,
     @Optional()
     private readonly credentialsService?: CredentialsService,
@@ -356,10 +354,7 @@ export class AgentOnboardingToolHandler {
               100,
           )
         : 0;
-    const creditBuckets = await this.getOnboardingCreditBuckets(
-      ctx.organizationId,
-      earnedCredits,
-    );
+    const creditBuckets = this.getOnboardingCreditBuckets(earnedCredits);
 
     const data = isSelfHosted
       ? {
@@ -379,7 +374,6 @@ export class AgentOnboardingToolHandler {
           journeyRemainingCredits: creditBuckets.journeyRemainingCredits,
           missions,
           nextRecommendedMission,
-          signupGiftCredits: creditBuckets.signupGiftCredits,
           totalOnboardingCreditsVisible:
             creditBuckets.totalOnboardingCreditsVisible,
         };
@@ -402,7 +396,6 @@ export class AgentOnboardingToolHandler {
     creditBuckets: {
       journeyEarnedCredits: number;
       journeyRemainingCredits: number;
-      signupGiftCredits: number;
       totalOnboardingCreditsVisible: number;
     },
     hasImageCapableProvider: boolean,
@@ -472,14 +465,11 @@ export class AgentOnboardingToolHandler {
       checklist,
       completionPercent,
       description:
-        creditBuckets.signupGiftCredits > 0
-          ? `Your signup gift is live. Unlock ${creditBuckets.journeyRemainingCredits} more Gen credits as you finish setup.`
-          : 'Unlock more Gen credits by completing the setup missions that make your content better.',
+        'Unlock more Gen credits by completing the setup missions that make your content better.',
       earnedCredits: creditBuckets.journeyEarnedCredits,
       id: `onboarding-journey-${Date.now()}`,
       journeyEarnedCredits: creditBuckets.journeyEarnedCredits,
       journeyRemainingCredits: creditBuckets.journeyRemainingCredits,
-      signupGiftCredits: creditBuckets.signupGiftCredits,
       title: 'Activation Journey',
       totalJourneyCredits: ONBOARDING_JOURNEY_TOTAL_CREDITS,
       totalOnboardingCreditsVisible:
@@ -488,51 +478,29 @@ export class AgentOnboardingToolHandler {
     };
   }
 
-  private async getOnboardingCreditBuckets(
-    organizationId: string,
-    earnedCredits: number,
-  ): Promise<{
-    signupGiftCredits: number;
+  private getOnboardingCreditBuckets(earnedCredits: number): {
     journeyEarnedCredits: number;
     journeyRemainingCredits: number;
     totalOnboardingCreditsVisible: number;
-  }> {
+  } {
     if (isSelfHostedDeployment()) {
       return {
         journeyEarnedCredits: 0,
         journeyRemainingCredits: 0,
-        signupGiftCredits: 0,
         totalOnboardingCreditsVisible: 0,
       };
     }
 
-    const credits =
-      await this.creditsUtilsService.getOrganizationCreditsWithExpiration(
-        organizationId,
-      );
-    const sumBySource = (source: string): number =>
-      credits.credits.reduce(
-        (total, entry) =>
-          entry.source === source ? total + entry.balance : total,
-        0,
-      );
-    const signupGiftCredits = sumBySource('onboarding-signup-gift');
-    // The trial credits are paid on the card claim, not on finishing
-    // onboarding, so only a claimed grant is counted.
-    const trialCredits = sumBySource('onboarding-trial');
-
+    // Rewards are the only credits onboarding hands out: a new organization has
+    // no free credits, and they are paid once it has made its first payment.
     return {
       journeyEarnedCredits: earnedCredits,
       journeyRemainingCredits: Math.max(
         ONBOARDING_JOURNEY_TOTAL_CREDITS - earnedCredits,
         0,
       ),
-      signupGiftCredits,
       totalOnboardingCreditsVisible:
-        signupGiftCredits +
-        trialCredits +
-        ONBOARDING_ANSWER_TOTAL_CREDITS +
-        ONBOARDING_JOURNEY_TOTAL_CREDITS,
+        ONBOARDING_ANSWER_TOTAL_CREDITS + ONBOARDING_JOURNEY_TOTAL_CREDITS,
     };
   }
 
