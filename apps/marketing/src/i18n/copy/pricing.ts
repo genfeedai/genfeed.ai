@@ -1,14 +1,5 @@
 import { SubscriptionTier } from '@genfeedai/contracts';
-import {
-  FREE_TRIAL_DURATION_HOURS,
-  videoRetentionDays,
-} from '@genfeedai/contracts/constants';
-import {
-  ONBOARDING_ANSWER_TOTAL_CREDITS,
-  ONBOARDING_JOURNEY_TOTAL_CREDITS,
-  ONBOARDING_SIGNUP_GIFT_CREDITS,
-  ONBOARDING_TRIAL_CREDITS,
-} from '@genfeedai/contracts/types';
+import { videoRetentionDays } from '@genfeedai/contracts/constants';
 import {
   CREATOR_API_RATE_LIMIT,
   DEFAULT_GENERATION_MARGIN_MULTIPLIER,
@@ -17,6 +8,8 @@ import {
   getPlanByTier,
   IMAGE_CREDIT_COSTS,
   multiplierToMarkupPercent,
+  ONBOARDING_STARTER_PACK,
+  PAYG_CREDITS_PER_USD,
   PAYG_MIN_PURCHASE_USD,
   PAYG_POSTS_PER_DAY,
   PLAN_COPY,
@@ -104,11 +97,10 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
       pro: toScanToken(SubscriptionTier.PRO),
       scale: toScanToken(SubscriptionTier.SCALE),
     },
-    setupCredits:
-      ONBOARDING_ANSWER_TOTAL_CREDITS + ONBOARDING_JOURNEY_TOTAL_CREDITS,
-    signUpGiftCredits: ONBOARDING_SIGNUP_GIFT_CREDITS,
-    trialCredits: ONBOARDING_TRIAL_CREDITS,
-    trialHours: FREE_TRIAL_DURATION_HOURS,
+    starterPayUsd: ONBOARDING_STARTER_PACK.credits / PAYG_CREDITS_PER_USD,
+    starterValueUsd:
+      (ONBOARDING_STARTER_PACK.credits + (ONBOARDING_STARTER_PACK.bonus ?? 0)) /
+      PAYG_CREDITS_PER_USD,
     usd: (value) => `$${number.format(value)}`,
   };
 }

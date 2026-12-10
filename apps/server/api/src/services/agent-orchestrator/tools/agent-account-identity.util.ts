@@ -79,8 +79,8 @@ export async function readAccountIdentity(
 }
 
 /**
- * Cloud has no free tier: an organization that never paid is asked to add $5
- * to test the agents. Fails soft to "paid", since the API refuses an unpaid
+ * Cloud has no free tier: an organization that never paid is asked to pay $5
+ * to start. Fails soft to "paid", since the API refuses an unpaid
  * publish on its own.
  */
 async function readNeedsFirstPayment(

@@ -379,8 +379,8 @@
     }
   },
   "plans": {
-    "title": "Vos premières publications sont prêtes. Choisissez comment commencer à publier.",
-    "body": "Vos brouillons restent enregistrés. La publication et la programmation commencent avec votre premier paiement : 5 $ pour démarrer, ou un forfait.",
+    "title": "Choisissez comment commencer.",
+    "body": "Rien ne se génère avant votre premier paiement : 5 $ pour démarrer (ils achètent 10 $ de crédits), ou un forfait.",
     "choiceLabel": "Offre",
     "planCredits": "{target}. {credits} chaque mois.",
     "perMonth": "{price}/mois",
@@ -405,9 +405,7 @@
     "pay": "Payer {price}"
   },
   "success": {
-    "starterCredits": "{gift} crédits maintenant, {trial} de plus quand vous ajoutez une carte vérifiée. Les crédits gratuits durent {hours} heures.",
     "welcome": "Bienvenue sur Genfeed !",
-    "starterCreditsReady": "Crédits de départ prêts",
     "brandPreview": "Aperçu de votre marque",
     "whatToCreate": "Que souhaitez-vous créer ?",
     "enterWorkspace": "Accéder à l’espace de travail",

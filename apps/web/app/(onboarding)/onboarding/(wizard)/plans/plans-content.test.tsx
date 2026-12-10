@@ -78,7 +78,7 @@ describe('PlansContent', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Your first posts are ready. Pick how to start publishing.',
+        name: 'Pick how to start.',
       }),
     ).toBeVisible();
     expect(screen.getAllByRole('radio')).toHaveLength(4);

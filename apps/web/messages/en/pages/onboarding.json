@@ -379,8 +379,8 @@
     }
   },
   "plans": {
-    "title": "Your first posts are ready. Pick how to start publishing.",
-    "body": "Your drafts stay saved. Publishing and scheduling start with your first payment: $5 to start, or a plan.",
+    "title": "Pick how to start.",
+    "body": "Nothing generates until your first payment: $5 to start (it buys $10 of credits), or a plan.",
     "choiceLabel": "Plan",
     "planCredits": "{target}. {credits} every month.",
     "perMonth": "{price}/mo",
@@ -405,9 +405,7 @@
     "pay": "Pay {price}"
   },
   "success": {
-    "starterCredits": "{gift} credits now, {trial} more when you add a verified card. Free credits last {hours} hours.",
     "welcome": "Welcome to Genfeed!",
-    "starterCreditsReady": "Starter Credits Ready",
     "brandPreview": "Your brand preview",
     "whatToCreate": "What do you want to create?",
     "enterWorkspace": "Enter Workspace",

@@ -3,11 +3,6 @@
 import { useCompleteOnboarding } from '@app/(onboarding)/onboarding/(wizard)/_expert/use-complete-onboarding.hook';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import { ButtonVariant } from '@genfeedai/contracts';
-import { FREE_TRIAL_DURATION_HOURS } from '@genfeedai/contracts/constants';
-import {
-  ONBOARDING_SIGNUP_GIFT_CREDITS,
-  ONBOARDING_TRIAL_CREDITS,
-} from '@genfeedai/contracts/types';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useGsapTimeline } from '@hooks/ui/use-gsap-entrance';
@@ -52,12 +47,6 @@ const TIMELINE_STEPS = [
     from: { opacity: 0, y: 20 },
     offset: '-=0.4',
     selector: '.success-preview',
-  },
-  {
-    duration: 0.8,
-    from: { opacity: 0, scale: 0.95, y: 16 },
-    offset: '-=0.35',
-    selector: '.success-credit-reveal',
   },
   {
     duration: 0.8,
@@ -127,22 +116,6 @@ export default function SuccessContent() {
       <h1 className="success-headline opacity-0 mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">
         {translate('welcome')}
       </h1>
-
-      <div className="success-credit-reveal opacity-0 mb-8 inline-flex items-center gap-3 rounded-full bg-muted shadow-border px-5 py-3 text-left">
-        <Sparkles className="size-5 text-foreground" />
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
-            {translate('starterCreditsReady')}
-          </p>
-          <p className="text-sm text-foreground">
-            {translate('starterCredits', {
-              gift: ONBOARDING_SIGNUP_GIFT_CREDITS,
-              hours: FREE_TRIAL_DURATION_HOURS,
-              trial: ONBOARDING_TRIAL_CREDITS,
-            })}
-          </p>
-        </div>
-      </div>
 
       {previewUrl && (
         <div className="success-preview opacity-0 flex justify-center mb-10">

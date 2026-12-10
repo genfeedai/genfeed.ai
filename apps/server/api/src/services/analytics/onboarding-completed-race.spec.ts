@@ -134,7 +134,6 @@ describe('onboarding_completed cross-surface race (genfeedai/genfeed.ai#5311)', 
           findOne: async () => null,
           findOneSelect: async () => null,
         }, // postsService
-        {}, // creditsUtilsService
         onboardingCreditGrantsService,
         undefined, // credentialsService
         undefined, // imagesService

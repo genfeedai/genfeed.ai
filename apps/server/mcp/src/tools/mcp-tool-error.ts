@@ -701,7 +701,7 @@ export function classifyMcpToolFailure(
       code: 'plan_required',
       message:
         message ||
-        'Publishing and scheduling start with your first payment. Add $5 to test the agents: it buys $10 of credits.',
+        'Publishing and scheduling start with your first payment. Pay $5 to start: it buys $10 of credits.',
       nextStepUrl: appUrl(APP_ROUTES.ONBOARDING.PLANS),
     });
   }

@@ -379,8 +379,8 @@
     }
   },
   "plans": {
-    "title": "Tus primeras publicaciones están listas. Elige cómo empezar a publicar.",
-    "body": "Tus borradores quedan guardados. La publicación y la programación empiezan con tu primer pago: 5 $ para empezar, o un plan.",
+    "title": "Elige cómo empezar.",
+    "body": "No se genera nada hasta tu primer pago: 5 $ para empezar (compran 10 $ de créditos), o un plan.",
     "choiceLabel": "Plan",
     "planCredits": "{target}. {credits} cada mes.",
     "perMonth": "{price}/mes",
@@ -405,9 +405,7 @@
     "pay": "Pagar {price}"
   },
   "success": {
-    "starterCredits": "{gift} créditos ahora, {trial} más cuando añadas una tarjeta verificada. Los créditos gratuitos duran {hours} horas.",
     "welcome": "¡Te damos la bienvenida a Genfeed!",
-    "starterCreditsReady": "Créditos iniciales listos",
     "brandPreview": "Vista previa de tu marca",
     "whatToCreate": "¿Qué quieres crear?",
     "enterWorkspace": "Entrar en el espacio de trabajo",

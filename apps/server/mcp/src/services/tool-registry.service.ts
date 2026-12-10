@@ -35,8 +35,8 @@ import {
   isMetaAdsTool,
   isTikTokAdsTool,
 } from '@mcp/services/ads-tool-names.util';
-import { agentToolTimeoutMs } from '@mcp/services/agent-tool-timeouts';
 import { ClientService } from '@mcp/services/client.service';
+import { executeAgentToolCall } from '@mcp/services/execute-agent-tool-call.util';
 import { withAccountOrganizations } from '@mcp/services/mcp-account-organizations.util';
 import {
   attachApprovalResultSafely,
@@ -520,20 +520,12 @@ export class ToolRegistryService implements OnModuleInit {
       case 'workflow-control':
         return handleWorkflowControlTool(this.clientService, name, args);
       case 'agent-executor': {
-        const timeoutMs = agentToolTimeoutMs(name);
-        const result = await this.clientService.executeAgentTool(
+        const result = await executeAgentToolCall(
+          this.clientService,
           name,
-          // Brand and account cards show the brand's logo.
-          name === 'get_brands' || name === 'get_account'
-            ? { ...args, includeLogo: true }
-            : args,
-          approvedApprovalId || this.localTurn
-            ? {
-                ...(approvedApprovalId ? { approvedApprovalId } : {}),
-                ...this.localTurn,
-              }
-            : undefined,
-          ...(timeoutMs === undefined ? [] : [timeoutMs]),
+          args,
+          approvedApprovalId,
+          this.localTurn,
         );
         const refusal = await firstPaymentRefusal(
           result,

@@ -379,8 +379,8 @@
     }
   },
   "plans": {
-    "title": "Ihre ersten Beiträge sind fertig. Wählen Sie, wie Sie mit dem Veröffentlichen starten.",
-    "body": "Ihre Entwürfe bleiben gespeichert. Veröffentlichen und Planen beginnen mit Ihrer ersten Zahlung: 5 $ zum Start oder ein Tarif.",
+    "title": "Wählen Sie, wie Sie starten.",
+    "body": "Bis zur ersten Zahlung wird nichts erzeugt: 5 $ zum Start (sie kaufen Guthaben im Wert von 10 $) oder ein Tarif.",
     "choiceLabel": "Tarif",
     "planCredits": "{target}. {credits} jeden Monat.",
     "perMonth": "{price}/Monat",
@@ -405,9 +405,7 @@
     "pay": "{price} zahlen"
   },
   "success": {
-    "starterCredits": "{gift} Credits sofort, {trial} weitere, wenn Sie eine verifizierte Karte hinzufügen. Kostenlose Credits gelten {hours} Stunden.",
     "welcome": "Willkommen bei Genfeed!",
-    "starterCreditsReady": "Start-Credits bereit",
     "brandPreview": "Ihre Markenvorschau",
     "whatToCreate": "Was möchten Sie erstellen?",
     "enterWorkspace": "Arbeitsbereich betreten",

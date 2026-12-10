@@ -22,7 +22,6 @@ function makeAction(): AgentUiActionOf<'onboarding_checklist_card'> {
       },
     ],
     id: 'onboarding-checklist-1',
-    signupGiftCredits: 50,
     title: 'Getting Started',
     totalJourneyCredits: 100,
     type: 'onboarding_checklist_card',
@@ -39,7 +38,7 @@ describe('OnboardingChecklistCard', () => {
 
     render(<OnboardingChecklistCard action={makeAction()} />);
 
-    expect(screen.getByText('Signup gift')).toBeInTheDocument();
+    expect(screen.getByText('Journey unlocked')).toBeInTheDocument();
     expect(screen.getByText('0/100')).toBeInTheDocument();
     expect(screen.getAllByText('+25')).toHaveLength(2);
   });
@@ -50,7 +49,6 @@ describe('OnboardingChecklistCard', () => {
 
     render(<OnboardingChecklistCard action={makeAction()} />);
 
-    expect(screen.queryByText('Signup gift')).not.toBeInTheDocument();
     expect(screen.queryByText('Journey unlocked')).not.toBeInTheDocument();
     expect(screen.queryByText('Total visible')).not.toBeInTheDocument();
     expect(screen.queryByText('+25')).not.toBeInTheDocument();

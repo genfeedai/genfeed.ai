@@ -23,7 +23,7 @@ function freeScans(limit: ScanLimitToken): string {
 
 export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
   const payg = 'Paiement à l’usage';
-  const freeCredits = `${t.fmt(t.signUpGiftCredits)} crédits à l’inscription, jusqu’à ${t.fmt(t.setupCredits)} de plus pendant que vous configurez votre marque et créez vos premiers contenus, et ${t.fmt(t.trialCredits)} lorsque vous ajoutez une carte vérifiée. Les crédits gratuits durent ${t.trialHours} heures.`;
+  const trialOffer = `Il n’y a pas de crédits gratuits. Commencez avec ${t.usd(t.starterPayUsd)} : cela donne ${t.usd(t.starterValueUsd)} de crédits, et Genfeed écrit avec eux vos premiers posts X, Instagram et LinkedIn pendant qu’il lit votre marque.`;
   const term =
     t.launch === null
       ? null
@@ -106,7 +106,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
     },
     faq: {
       items: [
-        { answer: freeCredits, question: 'Puis-je essayer avant de payer ?' },
+        { answer: trialOffer, question: 'Comment commencer ?' },
         {
           answer: `Plus d’analyses de votre niche et des publicités concurrentes : ${scanLimit(t.scans.creator)} avec Creator, ${scanLimit(t.scans.pro)} avec Pro et ${scanLimit(t.scans.scale)} avec Scale, contre ${scanLimit(t.scans.free)} avec ${payg}. Une offre payante réanalyse aussi les concurrents que vous suivez, lit les vidéos tendance dans Genfeed, et ajoute la boîte de réception, les workflows, plus de publications par jour et le choix du modèle de votre agent. Enregistrer et remixer ce qu’une analyse trouve est ouvert à tous les comptes.`,
           question: 'Que débloque une offre payante ?',
@@ -145,7 +145,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
       ],
       title: 'Questions',
     },
-    freeCredits,
+    trialOffer,
     jsonLd: {
       description: `Essayez Genfeed sur votre marque et payez quand vous publiez, avec des crédits dès ${t.usd(t.paygMinPurchase)}. ${proWithPrice} ajoute toutes les applications et des crédits mensuels. ${scaleWithPrice} ajoute des places et des espaces de travail clients illimités pour les agences. L’offre Fait avec vous démarre à ${t.usd(t.doneWithYouMonthlyPrice)}/mois, avec un engagement de 3 mois : nous gérons votre contenu avec vous.`,
       name: 'Tarifs Genfeed',
