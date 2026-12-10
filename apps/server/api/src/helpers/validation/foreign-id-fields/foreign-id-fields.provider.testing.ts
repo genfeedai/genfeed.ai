@@ -30,6 +30,11 @@ export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
       'keys of the options an agent offered in an input request; they name no row',
   },
   {
+    pattern: /^(publicationId|boardId|siteId)$/,
+    reason:
+      'an id of a publication, board or site on a publishing platform, used with the key or token the caller sends',
+  },
+  {
     pattern: /^(clientRequestId|requestId|parentCorrelationId)$/,
     reason: 'an idempotency or correlation key chosen by the caller',
   },

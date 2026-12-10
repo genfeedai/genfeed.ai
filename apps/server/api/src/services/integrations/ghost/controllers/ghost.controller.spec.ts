@@ -112,6 +112,11 @@ describe('GhostController', () => {
       brandsService.findOne.mockResolvedValue(null as never);
       const result = await controller.connect(mockRequest, mockUser, validBody);
       expect(result).toMatchObject({ error: expect.anything() });
+      expect(brandsService.findOne).toHaveBeenCalledWith({
+        id: validBody.brandId,
+        organizationId: mockUser.organizationId,
+      });
+      expect(ghostService.getSiteInfo).not.toHaveBeenCalled();
     });
 
     it('connects Ghost successfully and returns serialized credential', async () => {
