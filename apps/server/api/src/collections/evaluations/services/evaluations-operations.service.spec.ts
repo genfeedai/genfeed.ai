@@ -668,6 +668,34 @@ describe('EvaluationsOperationsService', () => {
   });
 
   describe('evaluateArticle', () => {
+    it('does not invent dimension scores when the evaluator supplies only an overall score', async () => {
+      mockServices.promptBuilderService.buildPrompt.mockResolvedValue({
+        input: { prompt: 'Evaluate article' },
+      });
+      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
+        JSON.stringify({ overallScore: 70 }),
+      );
+      const result = await service.evaluateArticle(
+        'Article',
+        {},
+        testId('org'),
+      );
+      expect(result.overallScore).toBe(70);
+      expect(result.scores).toEqual({});
+    });
+
+    it('rejects an evaluator response without a numeric overall score', async () => {
+      mockServices.promptBuilderService.buildPrompt.mockResolvedValue({
+        input: { prompt: 'Evaluate article' },
+      });
+      mockServices.replicateService.generateTextCompletionSync.mockResolvedValue(
+        JSON.stringify({ strengths: ['Clear'] }),
+      );
+      await expect(
+        service.evaluateArticle('Article', {}, testId('org')),
+      ).rejects.toBeInstanceOf(ExternalServiceException);
+    });
+
     const organizationId = testId('org');
 
     it('should evaluate article content', async () => {
