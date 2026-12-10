@@ -2,14 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ExecutionContext } from '../../execution/engine';
 import { PermanentExecutionError } from '../../execution/execution-error';
 import {
-  buildVideoQaReport,
   createVideoQaExecutor,
+  shouldBlockCharacterContinuityGate,
+} from './video-qa-executor';
+import {
+  buildVideoQaReport,
   parseBlackDetectLog,
   parseEbur128IntegratedLoudness,
   parseFfprobeStreams,
   parseFreezeDetectLog,
-  shouldBlockCharacterContinuityGate,
-} from './video-qa-executor';
+} from './video-qa-report';
 
 const ctx: ExecutionContext = {
   organizationId: 'o',

@@ -55,5 +55,6 @@ export * from './trend-video-inspiration-executor';
 export * from './upscale-executor';
 export * from './video-gen-executor';
 export * from './video-qa-executor';
+export * from './video-qa-report';
 export * from './video-stitch-executor';
 export * from './voice-change-executor';

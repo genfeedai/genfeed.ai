@@ -13,6 +13,7 @@ export default defineConfig({
   clean: true,
   entry: [
     'src/index.ts',
+    'src/video-qa.ts',
     'src/contracts/index.ts',
     'src/engine/index.ts',
     'src/generation/index.ts',

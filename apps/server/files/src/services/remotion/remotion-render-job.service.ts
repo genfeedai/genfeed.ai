@@ -16,12 +16,20 @@ import type {
   JobResult,
   VideoJobData,
 } from '@files/shared/interfaces/job.interface';
+import type { EditorRenderAssessment } from '@genfeedai/contracts/api-types/contracts';
 import {
   EDITOR_RENDERER_VERSION,
   type IEditorRenderCorrelation,
   type IEditorRenderJobParams,
   type IEditorRenderOutputMetadata,
 } from '@genfeedai/contracts/interfaces';
+import {
+  buildVideoQaReport,
+  DEFAULT_VIDEO_QA_BLACK_DURATION_SECONDS,
+  DEFAULT_VIDEO_QA_FREEZE_DURATION_SECONDS,
+  DEFAULT_VIDEO_QA_LOUDNESS_TARGET_LUFS,
+  DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
+} from '@genfeedai/workflows/video-qa';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
 import { type Job, UnrecoverableError } from 'bullmq';
@@ -104,6 +112,7 @@ export class RemotionRenderJobService {
         String(job.id),
       );
 
+      const qualityAssessment = await this.assessExport(outputPath, params);
       const requestedKey = this.s3Service.generateS3Key(
         'videos',
         this.configService.isAuthorizedMediaDeliveryEnabled
@@ -120,6 +129,7 @@ export class RemotionRenderJobService {
       const s3Key = uploaded?.Key ?? requestedKey;
       const url = this.s3Service.getPublicUrl(s3Key);
       const result: EditorRenderResult = {
+        qualityAssessment,
         durationFrames: params.snapshot.totalDurationFrames,
         durationSeconds:
           params.snapshot.totalDurationFrames / params.snapshot.settings.fps,
@@ -166,6 +176,57 @@ export class RemotionRenderJobService {
           });
         },
       );
+    }
+  }
+
+  private async assessExport(
+    outputPath: string,
+    params: EditorRenderParams,
+  ): Promise<EditorRenderAssessment> {
+    const checkedAt = new Date().toISOString();
+    try {
+      const inspection = await this.ffmpegService.inspectVideoQa(outputPath, {
+        blackDurationSeconds: DEFAULT_VIDEO_QA_BLACK_DURATION_SECONDS,
+        freezeDurationSeconds: DEFAULT_VIDEO_QA_FREEZE_DURATION_SECONDS,
+      });
+      const report = buildVideoQaReport({
+        inspection: { ...inspection, contactSheetUrl: null },
+        contract: {
+          expectedDurationSeconds:
+            params.snapshot.totalDurationFrames / params.snapshot.settings.fps,
+          expectedWidth: params.snapshot.settings.width,
+          expectedHeight: params.snapshot.settings.height,
+          expectedFrameRate: params.snapshot.settings.fps,
+          loudnessTargetLufs: DEFAULT_VIDEO_QA_LOUDNESS_TARGET_LUFS,
+          loudnessToleranceLufs: DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
+          captionCues: params.snapshot.tracks.flatMap((track) =>
+            track.clips.flatMap((clip) =>
+              clip.textOverlay
+                ? [
+                    {
+                      start: clip.startFrame / params.snapshot.settings.fps,
+                      end:
+                        (clip.startFrame + clip.durationFrames) /
+                        params.snapshot.settings.fps,
+                      text: clip.textOverlay.text,
+                    },
+                  ]
+                : [],
+            ),
+          ),
+          isCaptionOverlapAllowed: true,
+        },
+      });
+      return { state: 'evaluated', checkedAt, report };
+    } catch {
+      this.logger.warn('Final export signal inspection unavailable', {
+        projectId: params.editorRender.projectId,
+      });
+      return {
+        state: 'unavailable',
+        checkedAt,
+        reason: 'signal_inspection_unavailable',
+      };
     }
   }
 

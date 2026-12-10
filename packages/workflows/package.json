@@ -6,6 +6,7 @@
     "@genfeedai/pricing": "workspace:*",
     "@genfeedai/ui": "workspace:*",
     "ajv": "8.20.0",
+    "zod": "4.6.7",
     "ajv-formats": "3.0.1",
     "clsx": "2.1.1",
     "lucide-react": "1.89.0",
@@ -35,6 +36,10 @@
     "zustand": "5.1.0"
   },
   "exports": {
+    "./video-qa": {
+      "types": "./dist/video-qa.d.ts",
+      "default": "./dist/video-qa.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

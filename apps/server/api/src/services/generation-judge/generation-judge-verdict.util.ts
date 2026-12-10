@@ -3,7 +3,7 @@ import type {
   GenerationJudgeVerdict,
 } from '@genfeedai/contracts/interfaces';
 import type { VideoQaReport } from '@genfeedai/contracts/types';
-import { parseFfprobeStreams } from '@genfeedai/workflows/engine';
+import { parseFfprobeStreams } from '@genfeedai/workflows/video-qa';
 
 /**
  * Below this the clip's last frame is reported as not landing on the

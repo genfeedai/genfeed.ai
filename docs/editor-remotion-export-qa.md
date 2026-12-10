@@ -1,5 +1,26 @@
 # Editor Remotion export QA
 
+## Automatic technical evidence
+
+Every completed render is inspected from its final local output before upload.
+The job result and project output retain `qualityAssessment`: either an
+evaluated technical report or an explicit unavailable result. The report checks
+the measured duration, dimensions and frame rate against the render snapshot,
+and records black/frozen segments, loudness, true peak, silence and scene cuts.
+Declared text-overlay cues are checked against the measured clip duration;
+this does not verify the words or timing of burned-in captions.
+
+The inspection is advisory. Intentional title cards, pauses and black frames
+need editorial context, and a technical finding does not re-render the output.
+No provider or AI judge is called by this inspection.
+
+The shared `@genfeedai/workflows/video-qa` entry also accepts explicit peak,
+silence and caption policies, intentional black/freeze windows and an optional
+beat grid. It reports shot durations and cut-to-beat offsets as measurements.
+`rhythmVerdict` remains `not_assessed`: those measurements do not establish
+whether the edit suits its brief or audience. No broadcast or social loudness
+target is imposed as a universal standard.
+
 Use the representative 9:16 branded-avatar composition when validating an
 Editor export. An HTML-based coded-video framework is a future comparison
 candidate only; it is not part of the runtime or this verification path.
