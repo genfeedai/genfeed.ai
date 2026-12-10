@@ -705,5 +705,15 @@ describe('ReplicateGenerationWebhookHandler', () => {
 
       expect(failedOutputs).toEqual([[PREDICTION, error]]);
     });
+
+    it('adds the fix when the provider refused a real person', async () => {
+      await handler.handleFailed(
+        failed('failed', 'The input image may contain real person'),
+      );
+
+      const [[, error]] = failedOutputs;
+      expect(error).toMatch(/^The input image may contain real person /);
+      expect(error).toContain('drawn or stylised face');
+    });
   });
 });
