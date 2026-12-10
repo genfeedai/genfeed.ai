@@ -2,6 +2,7 @@ export * from './announcements.interface';
 export * from './community.interface';
 export * from './credit-holds.interface';
 export * from './email-performance.interface';
+export * from './event-orders-report.interface';
 export * from './fleet.interface';
 export * from './harness-activation-report.interface';
 export * from './onboarding-drafts-review.interface';
