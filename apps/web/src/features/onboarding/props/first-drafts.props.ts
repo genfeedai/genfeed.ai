@@ -105,6 +105,8 @@ export interface FirstDraftsState {
   result: IOnboardingFirstDraftsResult | null;
   round: number;
   scan: IOnboardingScanResult | null;
+  /** The tone line read by the scan, kept across Stripe Checkout for the review kit. */
+  scannedTone: string | null;
   understood: FirstDraftsUnderstood | null;
   url: string;
   verdicts: Readonly<Record<string, FirstDraftVerdict>>;

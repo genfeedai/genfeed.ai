@@ -108,12 +108,15 @@ export class BrandInterviewService {
     // Expert organizations get the positioning section first. The first
     // Expert Path session per brand is the onboarding `positioning` step and
     // is free; replays from Settings are charged like any interview.
+    // An organization that never paid also gets its first interview session
+    // free so onboarding can interview before the trial payment.
     const isExpertPositioning = await this.isExpertOrganization(organizationId);
-    const chargedCredits =
-      isExpertPositioning &&
-      !(await this.hasPriorExpertSession(organizationId, brandId))
-        ? 0
-        : creditAmount;
+    const isFreeOnboardingSession =
+      (isExpertPositioning &&
+        !(await this.hasPriorExpertSession(organizationId, brandId))) ||
+      ((await this.creditsUtilsService.isNeverPaid(organizationId)) &&
+        !(await this.hasPriorOrganizationSession(organizationId)));
+    const chargedCredits = isFreeOnboardingSession ? 0 : creditAmount;
 
     // 4. Determine the first in-scope incomplete field
     const firstFieldKey =
@@ -560,6 +563,16 @@ export class BrandInterviewService {
         brandId,
         isExpertPositioning: true,
       }),
+    });
+    return Boolean(prior);
+  }
+
+  private async hasPriorOrganizationSession(
+    organizationId: string,
+  ): Promise<boolean> {
+    const prior = await this.prisma.brandInterview.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId, {}),
     });
     return Boolean(prior);
   }
