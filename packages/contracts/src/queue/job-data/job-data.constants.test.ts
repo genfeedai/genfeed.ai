@@ -35,7 +35,7 @@ describe('job-data constants', () => {
     expect(getProgressivePollDelayMs(0)).toBe(3_000);
   });
 
-  it('preserves the 10-minute polling ceilings for heygen and replicate under the progressive curve', () => {
+  it('preserves polling ceilings for heygen (10m) and replicate (20m) under the progressive curve', () => {
     expect(HEYGEN_POLL_DELAY_MS).toBe(15_000);
     expect(REPLICATE_POLL_DELAY_MS).toBe(15_000);
     expect(
@@ -43,7 +43,7 @@ describe('job-data constants', () => {
     ).toBeGreaterThanOrEqual(600_000);
     expect(
       computeTotalPollWindowMs(REPLICATE_POLL_MAX_ATTEMPTS),
-    ).toBeGreaterThanOrEqual(600_000);
+    ).toBeGreaterThanOrEqual(1_200_000);
   });
 
   it('preserves the 15-minute higgsfield-poll ceiling under the progressive curve', () => {

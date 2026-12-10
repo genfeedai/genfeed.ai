@@ -68,7 +68,8 @@ export class ReplicateWebhookProcessorService {
       } else if (
         payload.status === (ReplicateStatus.FAILED as string) ||
         payload.status === (ReplicateStatus.ERROR as string) ||
-        payload.status === (ReplicateStatus.CANCELED as string)
+        payload.status === (ReplicateStatus.CANCELED as string) ||
+        payload.status === 'aborted'
       ) {
         await this.generationWebhookHandler.handleFailed(
           payload,
