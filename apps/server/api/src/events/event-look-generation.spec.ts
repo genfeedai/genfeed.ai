@@ -1,4 +1,5 @@
 import { EVENT_PAGES, MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
 import { describe, expect, it } from 'vitest';
 import {
   EVENT_LOOK_GENERATION,
@@ -42,6 +43,14 @@ describe('EVENT_LOOK_GENERATION', () => {
         expect(look.prompt).not.toContain('nothing altered or beautified');
         expect(look.negativePrompt).toContain('cgi look');
       }
+    }
+  });
+
+  it('reads every look prompt verbatim from the pinned seasonal catalog', () => {
+    for (const preset of SEASONAL_PRESET_DATA) {
+      expect(findEventLookGeneration('christmas', preset.key)?.prompt).toBe(
+        preset.prompt,
+      );
     }
   });
 

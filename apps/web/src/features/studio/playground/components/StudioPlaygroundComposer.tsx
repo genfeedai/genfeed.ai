@@ -206,19 +206,23 @@ export default function StudioPlaygroundComposer({
     prompt,
     type,
   });
-  const { contextRowGroups, handleApplySystemPresetById, systemPresetOptions } =
-    useStudioComposerPresets({
-      attachedAssets,
-      composerSetup,
-      contextGroups,
-      isAutoMode,
-      onPromptChange,
-      onPromptCommandContextChange,
-      prompt,
-      selectedModel,
-      settings,
-      type,
-    });
+  const {
+    contextRowGroups,
+    handleApplySystemPresetById,
+    systemPresetOptions,
+    seasonalPresetOptions,
+  } = useStudioComposerPresets({
+    attachedAssets,
+    composerSetup,
+    contextGroups,
+    isAutoMode,
+    onPromptChange,
+    onPromptCommandContextChange,
+    prompt,
+    selectedModel,
+    settings,
+    type,
+  });
 
   const referenceSources = buildStudioReferenceSources({
     audioReferenceCount: validation.audioReferences.length,
@@ -413,7 +417,10 @@ export default function StudioPlaygroundComposer({
               outputControls={outputControls}
               presets={composerSetup.presets}
               referenceCount={crunReferenceCount ?? attachedAssets.length}
-              showPresets={type === 'image' || type === 'video'}
+              showPresets={
+                type === 'image' || type === 'image-edit' || type === 'video'
+              }
+              seasonalCollections={seasonalPresetOptions}
               systemPresets={systemPresetOptions}
               reasons={composerSetup.reasons}
               setup={composerSetup.setupForComposer}
