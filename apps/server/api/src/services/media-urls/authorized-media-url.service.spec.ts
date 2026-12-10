@@ -1131,22 +1131,36 @@ describe('AuthorizedMediaUrlService signing metadata cache', () => {
     const processingId = testId('ingredient', 57);
     const failedId = testId('ingredient', 58);
 
-    prisma.ingredient.findMany.mockResolvedValueOnce([
-      {
-        ...source,
-        category: 'VIDEO',
-        id: processingId,
-        s3Key: null,
-        status: 'PROCESSING',
+    prisma.ingredient.findMany.mockImplementationOnce(
+      async (
+        query: NonNullable<
+          Parameters<PrismaService['ingredient']['findMany']>[0]
+        >,
+      ) => {
+        const selectedFields = new Set(Object.keys(query.select ?? {}));
+        const rows = [
+          {
+            ...source,
+            category: 'VIDEO',
+            id: processingId,
+            s3Key: null,
+            status: 'PROCESSING',
+          },
+          {
+            ...source,
+            category: 'VIDEO',
+            id: failedId,
+            s3Key: null,
+            status: 'FAILED',
+          },
+        ];
+        return rows.map((row) =>
+          Object.fromEntries(
+            Object.entries(row).filter(([field]) => selectedFields.has(field)),
+          ),
+        );
       },
-      {
-        ...source,
-        category: 'VIDEO',
-        id: failedId,
-        s3Key: null,
-        status: 'FAILED',
-      },
-    ]);
+    );
     const first = await service.projectIngredients(scope, [
       processingId,
       failedId,
