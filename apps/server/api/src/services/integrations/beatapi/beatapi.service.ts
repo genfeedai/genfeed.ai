@@ -46,6 +46,7 @@ export class BeatApiService {
     onStarted?: () => void,
     signal?: AbortSignal,
     idempotencyKey?: string,
+    onQueued?: (taskId: string) => Promise<void> | void,
   ): Promise<string> {
     const key = this.config.get<string>('BEATAPI_API_KEY');
     if (!key)
@@ -96,6 +97,12 @@ export class BeatApiService {
     try {
       let current = taskEnvelope.parse(await response.json()).data;
       const id = current.id;
+      // The accepted task is billable. Keep its id where a retry can see it.
+      try {
+        await onQueued?.(id);
+      } catch {
+        // Recording the id must never fail a task the provider already accepted.
+      }
       const result = await this.polling.poll(
         async () => {
           if (current.status === 'queued' || current.status === 'processing') {
@@ -106,8 +113,13 @@ export class BeatApiService {
               headers,
               redirect: 'error',
               signal: timeout(),
+            }).catch((error: unknown) => {
+              // The deadline or a caller abort is final. A dropped poll is not.
+              if (deadline.aborted) throw error;
+              return null;
             });
-            if (poll.status === 429 || poll.status >= 500) return current;
+            if (!poll || poll.status === 429 || poll.status >= 500)
+              return current;
             if (!poll.ok) throw new BeatApiSubmissionUncertainError();
             current = taskEnvelope.parse(await poll.json()).data;
             if (current.id !== id) throw new BeatApiSubmissionUncertainError();

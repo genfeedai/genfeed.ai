@@ -69,6 +69,31 @@ describe('BeatAPI video generation', () => {
     );
     timeout.mockRestore();
   });
+  it('reports the accepted task id before polling and survives a dropped poll', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        envelope({ status: 'queued', poll_after_seconds: 1, output: null }),
+      )
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(
+        envelope({ status: 'succeeded', output: { url } }),
+      );
+    vi.stubGlobal('fetch', fetch);
+    const onQueued = vi.fn().mockRejectedValue(new Error('metadata down'));
+    await expect(
+      service().generateVideo(
+        'seedance-2',
+        input,
+        undefined,
+        undefined,
+        'ingredient-1',
+        onQueued,
+      ),
+    ).resolves.toBe(url);
+    expect(onQueued).toHaveBeenCalledExactlyOnceWith('task_1');
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
   it('fails before submitting without a platform key', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);

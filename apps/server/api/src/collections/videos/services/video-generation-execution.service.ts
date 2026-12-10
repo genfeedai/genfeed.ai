@@ -571,7 +571,7 @@ export class VideoGenerationExecutionService {
             'Provider input is incompatible with this quote.',
             HttpStatus.CONFLICT,
           );
-        if (target.provider === 'higgsfield') {
+        if (target.provider === 'higgsfield' || target.provider === 'beatapi') {
           await this.metadataService.patch(
             metadataId,
             new MetadataEntity({ externalProvider: target.provider }),

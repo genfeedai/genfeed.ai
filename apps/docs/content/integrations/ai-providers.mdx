@@ -83,7 +83,8 @@ complete archive.
 ### Platform-only providers
 
 These providers run on the deployment's own key only. They have no BYOK identifier,
-and each model stays inactive until an operator activates it in admin.
+and each model stays inactive until an operator activates it in admin. BeatAPI is the exception: its hidden
+models are active, and an operator turns on its provider routing switch in admin to send traffic to it.
 
 | Provider | Used for                          | Environment variables                   |
 | -------- | --------------------------------- | --------------------------------------- |

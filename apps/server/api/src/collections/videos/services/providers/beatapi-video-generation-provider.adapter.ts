@@ -35,6 +35,7 @@ export class BeatApiVideoGenerationProviderAdapter
       params.onProviderSubmissionStarted,
       params.abortSignal,
       params.idempotencyKey,
+      params.onProviderJobQueued,
     );
     return {
       completion: 'remote-output',

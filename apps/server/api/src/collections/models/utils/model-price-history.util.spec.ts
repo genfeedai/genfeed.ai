@@ -121,6 +121,30 @@ describe('model price history and public provider offers', () => {
     });
   });
 
+  it('never marks an offer cheapest across different billing units', () => {
+    const perOutput = makeSource('beat-1', 'beatapi', 'seedance-2', [
+      { price: 0.03, resolution: '720p' },
+    ]);
+    for (const contract of perOutput.executionModel.providerContracts) {
+      const pricing = contract.pricing as { rates: { unit: string }[] };
+      for (const rate of pricing.rates) rate.unit = 'output';
+    }
+    const providers = buildPublicModelProviders(
+      'rep-1',
+      [replicate, perOutput],
+      new Map(),
+      [],
+      new Date('2026-12-08T10:00:00Z'),
+    );
+    // 0.03 per output is numerically lower, but not comparable with 0.05 per second.
+    expect(
+      providers.find((item) => item.provider === 'replicate')?.isCheapest,
+    ).toBe(true);
+    expect(
+      providers.find((item) => item.provider === 'beatapi')?.isCheapest,
+    ).toBe(false);
+  });
+
   it('synthesizes baseline history points from reviewed contracts when ledger is empty', () => {
     const history = buildModelPriceHistory([replicate, fal], []);
 
