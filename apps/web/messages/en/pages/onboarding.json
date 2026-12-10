@@ -329,7 +329,10 @@
     "appName": "Genfeed",
     "channels": {
       "title": "Connect your channels",
-      "description": "So your agent can publish to them. You can add more later."
+      "description": "So your agent can publish to them. You can add more later.",
+      "seeAll": "See all channels",
+      "allTitle": "Every channel Genfeed connects to",
+      "allDescription": "Connect the ones you use today. More are one click away in Connectors."
     },
     "trial": {
       "title": "Start your trial",

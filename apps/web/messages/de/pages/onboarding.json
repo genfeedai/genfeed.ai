@@ -329,7 +329,10 @@
     "appName": "Genfeed",
     "channels": {
       "title": "Verbinden Sie Ihre Kanäle",
-      "description": "Damit Ihr Agent dort veröffentlichen kann. Sie können später weitere hinzufügen."
+      "description": "Damit Ihr Agent dort veröffentlichen kann. Sie können später weitere hinzufügen.",
+      "seeAll": "Alle Kanäle ansehen",
+      "allTitle": "Alle Kanäle, mit denen sich Genfeed verbindet",
+      "allDescription": "Verbinden Sie die, die Sie heute nutzen. Weitere sind in den Connectors einen Klick entfernt."
     },
     "trial": {
       "title": "Teste los",

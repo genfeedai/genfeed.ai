@@ -2,6 +2,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useTranslations } from 'next-intl';
 import type { FirstDraftsChannelsProps } from '@/features/onboarding/props/first-drafts.props';
+import AllChannelsDialog from './all-channels-dialog';
 import ConnectPlatforms from './connect-platforms';
 import StepHeader from './step-header';
 
@@ -21,6 +22,9 @@ export default function ChannelsStep({
         onConnectedChange={onConnectedChange}
         returnTo={`${APP_ROUTES.ONBOARDING.BRAND}?step=channels`}
       />
+      <div>
+        <AllChannelsDialog />
+      </div>
     </div>
   );
 }

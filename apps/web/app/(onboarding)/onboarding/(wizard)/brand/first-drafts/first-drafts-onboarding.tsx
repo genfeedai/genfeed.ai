@@ -135,7 +135,6 @@ export default function FirstDraftsOnboarding() {
               className="dark:invert"
             />
           )}
-          <span className="text-xs font-semibold">{t('appName')}</span>
         </div>
         <nav aria-label={t('progress')} className="hidden md:block">
           <Stepper

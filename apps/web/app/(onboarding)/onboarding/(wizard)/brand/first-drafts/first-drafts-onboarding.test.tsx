@@ -611,6 +611,22 @@ describe('FirstDraftsOnboarding', () => {
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
   });
 
+  it('shows the colour platform logos and lists every channel in See all channels', async () => {
+    mocks.readDrafts.mockResolvedValue(savedRun());
+    render(<FirstDraftsOnboarding />);
+    await goToChannels();
+    expect(
+      screen.getByTestId('connect-card-instagram').querySelector('svg'),
+    ).toHaveClass('text-platform-instagram');
+    fireEvent.click(screen.getByRole('button', { name: 'See all channels' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('Every channel Genfeed connects to'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('Instagram')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Ghost')).not.toBeInTheDocument();
+  });
+
   it('connects through logo cards and Back returns to the drafts without scheduling', async () => {
     mocks.readDrafts.mockResolvedValue(savedRun());
     render(<FirstDraftsOnboarding />);
