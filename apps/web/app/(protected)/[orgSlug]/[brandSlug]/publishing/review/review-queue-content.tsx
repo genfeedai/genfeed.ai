@@ -1,7 +1,7 @@
 'use client';
 
 import Loading from '@ui/loading/default/Loading';
-import { Suspense, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import ReviewQueueView from './components/ReviewQueueView';
 import { useReviewInboxApprovals } from './useReviewInboxApprovals';
 import { useReviewQueueContent } from './useReviewQueueContent';
@@ -45,6 +45,12 @@ function ReviewQueueContentContent() {
     setSelectedPostId,
   } = useReviewQueueContent(search);
   const approvals = useReviewInboxApprovals(search);
+  const { refresh: refreshApprovals } = approvals;
+  // The shell re-registers its refresh handler whenever this identity changes,
+  // so a fresh arrow per render would churn the shell on every re-render.
+  const handleRefresh = useCallback(async () => {
+    await Promise.all([refreshQueue(), refreshApprovals()]);
+  }, [refreshQueue, refreshApprovals]);
 
   if (isTurboRunsLoading) {
     return <Loading />;
@@ -82,9 +88,7 @@ function ReviewQueueContentContent() {
       onDiscardTurboRun={handleDiscardTurboRun}
       onClosePostDetail={() => setSelectedPostId(null)}
       onFilterChange={handleFilterChange}
-      onRefresh={async () => {
-        await Promise.all([refreshQueue(), approvals.refresh()]);
-      }}
+      onRefresh={handleRefresh}
       onRequestChanges={handleRequestChanges}
       onSearchChange={setSearch}
       onReject={handleRejectItem}
