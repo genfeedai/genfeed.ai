@@ -590,21 +590,15 @@ test.describe('Agent master thread and Threads panel', () => {
 
     await openThreadsPanel(page);
     const agent = page.getByTestId('agent-output-agent-pane');
-    const columnExpand = page.getByTestId('agent-output-expand-output');
     await expect(topbarExpand).toBeVisible();
-    await expect(columnExpand).toBeVisible();
+    // One expand icon: the top bar's. The column draws none of its own.
+    await expect(page.getByTestId('agent-output-expand-output')).toHaveCount(0);
 
     // The top bar's icon takes the column to the full page and gives it back.
     await topbarExpand.click();
     await expect(agent).toBeHidden();
     await expect(topbarExpand).toHaveAccessibleName('Show agent');
     await topbarExpand.click();
-    await expect(agent).toBeVisible();
-
-    // So does the icon in the column's own header.
-    await columnExpand.click();
-    await expect(agent).toBeHidden();
-    await columnExpand.click();
     await expect(agent).toBeVisible();
 
     // The panel icon closes the column, and the conversation takes the page.
@@ -614,6 +608,31 @@ test.describe('Agent master thread and Threads panel', () => {
     await expect(page.getByTestId('agent-output-output-pane')).toBeHidden();
     await expect(topbarExpand).toHaveCount(0);
     expect(pageErrors).toEqual([]);
+  });
+
+  test('on a small screen the panel icon switches panes, with no dropdown', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 1024 });
+    await mockMasterAndThreads(page);
+    await page.goto(`${ORG}/agent`);
+    await assertNoErrorBoundaryFallback(page);
+
+    const agent = page.getByTestId('agent-output-agent-pane');
+    const output = page.getByTestId('agent-output-output-pane');
+    await expect(agent).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^(Orchestrator|Output)$/ }),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('topbar-panel-expand')).toBeHidden();
+
+    await openThreadsPanel(page);
+    await expect(output).toBeVisible();
+    await expect(agent).toBeHidden();
+
+    await page.getByTestId('topbar-panel-toggle').click();
+    await expect(agent).toBeVisible();
+    await expect(output).toBeHidden();
   });
 
   test('opens a thread full size with the thread list on the left and goes back to the two columns', async ({

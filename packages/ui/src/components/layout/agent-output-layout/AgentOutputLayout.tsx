@@ -95,26 +95,26 @@ export default function AgentOutputLayout({
   isOutputExpandable = false,
   isOutputExpanded: controlledExpanded,
   labels,
-  onOutputExpandedChange,
+  narrowView,
   preview,
   resizeStorageKey = AGENT_OUTPUT_SPLIT_STORAGE_KEY,
   tabs,
 }: AgentOutputLayoutProps) {
-  const [mobileView, setMobileView] = useState<MobileView>('agent');
-  const [ownExpanded, setOwnExpanded] = useState(false);
-  const isOutputExpanded = controlledExpanded ?? ownExpanded;
-  const setIsOutputExpanded = useCallback(
-    (next: boolean) => {
-      setOwnExpanded(next);
-      onOutputExpandedChange?.(next);
-    },
-    [onOutputExpandedChange],
-  );
+  const [ownMobileView, setMobileView] = useState<MobileView>('agent');
+  // A page that drives the panes from its own control (the top bar's panel
+  // icon) picks the pane shown below `xl`, so the layout draws no switch.
+  const mobileView = narrowView ?? ownMobileView;
+  const hasViewSwitch = narrowView === undefined;
+  const paneTitleClass = hasViewSwitch ? PANE_TITLE_HIDDEN_BELOW_XL : undefined;
+  const [isOutputExpanded, setIsOutputExpanded] = useState(false);
   const [agentShare, setAgentShare] = useState(AGENT_SHARE_DEFAULT);
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [isResizing, setIsResizing] = useState(false);
   const panesRef = useRef<HTMLDivElement>(null);
-  const isAgentHidden = isOutputExpandable && isOutputExpanded;
+  // A page that owns the expanded state may expand from its own control with
+  // no icon in the output header.
+  const isAgentHidden =
+    controlledExpanded ?? (isOutputExpandable && isOutputExpanded);
   const isResizable = !isAgentHidden;
 
   // The stored split is read after mount: the server render has no storage.
@@ -204,7 +204,7 @@ export default function AgentOutputLayout({
     : undefined;
   // Below `xl` one pane shows at a time. The switch lives in that pane's
   // header, in place of its title, so there is one bar, not a row above it.
-  const viewSwitch = (
+  const viewSwitch = hasViewSwitch ? (
     <div className={cn('xl:hidden', OUTPUT_EMPTY_VIEW_SWITCH)}>
       <ViewMenu
         activeView={mobileView}
@@ -216,7 +216,7 @@ export default function AgentOutputLayout({
         trigger="label"
       />
     </div>
-  );
+  ) : null;
   const hasHeaders =
     agentHeader !== undefined ||
     Boolean(headerActions) ||
@@ -232,7 +232,7 @@ export default function AgentOutputLayout({
       data-mobile-view={mobileView}
       data-testid="agent-output-layout"
     >
-      {hasHeaders ? null : (
+      {hasHeaders || !hasViewSwitch ? null : (
         // A bare conversation has no pane header to hold the switch, so below
         // `xl` it keeps a row of its own.
         <div className="shrink-0 border-b border-border px-3 py-2 xl:hidden">
@@ -271,9 +271,7 @@ export default function AgentOutputLayout({
           data-testid="agent-output-agent-pane"
         >
           {hasHeaders ? (
-            <header
-              className={cn(HEADER_CLASS_NAME, PANE_TITLE_HIDDEN_BELOW_XL)}
-            >
+            <header className={cn(HEADER_CLASS_NAME, paneTitleClass)}>
               {viewSwitch}
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {agentHeader}
@@ -329,11 +327,7 @@ export default function AgentOutputLayout({
         >
           {hasHeaders ? (
             <header
-              className={cn(
-                HEADER_CLASS_NAME,
-                PANE_TITLE_HIDDEN_BELOW_XL,
-                'justify-end',
-              )}
+              className={cn(HEADER_CLASS_NAME, paneTitleClass, 'justify-end')}
             >
               {viewSwitch}
               {headerActions}

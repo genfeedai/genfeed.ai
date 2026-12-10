@@ -277,15 +277,6 @@ export default function AgentMasterWorkspace({
       <AgentOutputLayout
         activeTabId={activeTabId}
         agent={agentNode}
-        agentHeader={
-          <span
-            className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
-            data-pane-title
-          >
-            {translateWorkspace('orchestrator')}
-          </span>
-        }
-        isOutputExpandable
         isOutputExpanded={isColumnExpanded && isRightColumnOpen}
         labels={{
           agent: translateWorkspace('orchestrator'),
@@ -294,7 +285,7 @@ export default function AgentMasterWorkspace({
           output: translate('output'),
           resizePanes: translate('resizePanes'),
         }}
-        onOutputExpandedChange={setIsColumnExpanded}
+        narrowView={isRightColumnOpen ? 'output' : 'agent'}
         tabs={tabs}
       />
     </>

@@ -127,29 +127,23 @@ vi.mock('@ui/layout/agent-output-layout/AgentOutputLayout', () => ({
     agent,
     isOutputExpandable,
     isOutputExpanded,
-    onOutputExpandedChange,
+    narrowView,
     tabs,
   }: {
     activeTabId: string;
     agent: ReactNode;
     isOutputExpandable?: boolean;
     isOutputExpanded?: boolean;
-    onOutputExpandedChange?: (isExpanded: boolean) => void;
+    narrowView?: 'agent' | 'output';
     tabs: ReadonlyArray<{ content: ReactNode; id: string; label: string }>;
   }) => (
     <div
       data-active-tab={activeTabId}
       data-expandable={String(Boolean(isOutputExpandable))}
       data-expanded={String(Boolean(isOutputExpanded))}
+      data-narrow-view={narrowView}
       data-testid="agent-output-layout"
     >
-      <button
-        data-testid="column-expand-icon"
-        onClick={() => onOutputExpandedChange?.(!isOutputExpanded)}
-        type="button"
-      >
-        expand
-      </button>
       <div>{agent}</div>
       <div>{tabs.find((tab) => tab.id === activeTabId)?.content}</div>
     </div>
@@ -186,9 +180,10 @@ describe('AgentMasterWorkspace', () => {
       'closed',
     );
     expect(screen.getByTestId('agent-right-column-closed')).toBeInTheDocument();
+    // One expand icon only, in the top bar: the column draws none of its own.
     expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
       'data-expandable',
-      'true',
+      'false',
     );
     expect(screen.queryByTestId('agent-layout-mode-switcher')).toBeNull();
   });
@@ -313,7 +308,7 @@ describe('AgentMasterWorkspace', () => {
       );
     });
 
-    it('expands the column to the full page from the top bar and from the column', () => {
+    it('expands the column to the full page from the top bar only', () => {
       renderInShell();
       // Closed: there is nothing to expand.
       expect(screen.queryByTestId('topbar-panel-expand')).toBeNull();
@@ -335,8 +330,7 @@ describe('AgentMasterWorkspace', () => {
         'collapseOutput',
       );
 
-      // The column's own icon gives the page back too.
-      fireEvent.click(screen.getByTestId('column-expand-icon'));
+      fireEvent.click(screen.getByTestId('topbar-panel-expand'));
       expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
         'data-expanded',
         'false',
@@ -358,6 +352,19 @@ describe('AgentMasterWorkspace', () => {
         'false',
       );
       expect(screen.queryByTestId('topbar-panel-expand')).toBeNull();
+    });
+
+    it('on a small screen, the panel icon switches between the conversation and the column', () => {
+      renderInShell();
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-narrow-view',
+        'agent',
+      );
+      fireEvent.click(screen.getByTestId('topbar-panel-toggle'));
+      expect(screen.getByTestId('agent-output-layout')).toHaveAttribute(
+        'data-narrow-view',
+        'output',
+      );
     });
 
     it('closes the column when Context is showing in it', () => {
