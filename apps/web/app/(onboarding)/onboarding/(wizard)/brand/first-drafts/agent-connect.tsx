@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant, CardPadding } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
 import {
   buildConnectOnboardingPrompt,
@@ -206,8 +206,8 @@ export default function AgentConnect({
         </p>
         <p className="text-xs text-muted-foreground sm:text-right">
           <Button
-            className="h-auto p-0 text-xs"
             label={t('useHere')}
+            size={ButtonSize.XS}
             onClick={onUseHere}
             variant={ButtonVariant.LINK}
             withWrapper={false}

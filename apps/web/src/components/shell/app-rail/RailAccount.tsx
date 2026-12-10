@@ -87,39 +87,16 @@ function RailLink({
     'hover:bg-foreground/5 hover:text-foreground',
     SHELL_CHROME_FOCUS_CLASS,
     isActive ? 'bg-foreground/5 text-foreground' : 'text-foreground/50',
+    // Onboarding: the link shows but does nothing until onboarding is done.
+    isDisabled && 'cursor-not-allowed opacity-50 hover:bg-transparent',
   );
   const icon = <Icon aria-hidden="true" className="size-4" />;
   const translate = useTranslations('common.appRail');
 
-  if (isDisabled) {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            ariaLabel={label}
-            aria-disabled="true"
-            className={cn(
-              className,
-              'cursor-not-allowed opacity-50 hover:bg-transparent',
-            )}
-            data-testid={testId}
-            variant={ButtonVariant.UNSTYLED}
-            withWrapper={false}
-          >
-            {icon}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={10}>
-          {translate('onboardingLockedLink', { label })}
-        </TooltipContent>
-      </Tooltip>
-    );
-  }
-
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {href ? (
+        {href && !isDisabled ? (
           <Link
             aria-current={isActive ? 'page' : undefined}
             aria-label={label}
@@ -132,10 +109,11 @@ function RailLink({
         ) : (
           <Button
             ariaLabel={label}
-            aria-pressed={isActive}
+            aria-disabled={isDisabled || undefined}
+            aria-pressed={isDisabled ? undefined : isActive}
             className={className}
             data-testid={testId}
-            onClick={onClick}
+            onClick={isDisabled ? undefined : onClick}
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
           >
@@ -144,7 +122,7 @@ function RailLink({
         )}
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={10}>
-        {label}
+        {isDisabled ? translate('onboardingLockedLink', { label }) : label}
       </TooltipContent>
     </Tooltip>
   );

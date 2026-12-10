@@ -682,10 +682,10 @@ export default function FirstDraftsOnboarding() {
                   <p className="text-sm text-muted-foreground">
                     {t('url.noWebsitePrompt')}{' '}
                     <Button
-                      className="h-auto p-0 align-baseline text-sm text-foreground underline underline-offset-4"
                       label={t('url.noWebsite')}
                       onClick={state.onSkipLink}
-                      variant={ButtonVariant.UNSTYLED}
+                      size={ButtonSize.SM}
+                      variant={ButtonVariant.LINK}
                       withWrapper={false}
                     />
                   </p>
