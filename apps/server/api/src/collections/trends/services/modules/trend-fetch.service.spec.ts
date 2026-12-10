@@ -1254,4 +1254,27 @@ describe('TrendFetchService', () => {
 
     expect(mockLoggerService.error).toHaveBeenCalled();
   });
+
+  it('persists brand-scoped trends with the multi-day corpus TTL instead of expiring after 10 minutes', async () => {
+    mockTwitterService.getTrends.mockResolvedValue([
+      {
+        growthRate: 50,
+        mentions: 1200,
+        metadata: { source: 'twitter-api' },
+        platform: 'twitter',
+        topic: 'AI Studio',
+      },
+    ]);
+
+    const beforeMs = Date.now();
+    await service.fetchAndCacheTrends('org-1', 'brand-1', undefined, {
+      platforms: ['twitter'],
+    });
+
+    const createArg = mockPrisma.trend.create.mock.calls.at(-1)?.[0] as {
+      data: { expiresAt: Date };
+    };
+    const ttlHours = (createArg.data.expiresAt.getTime() - beforeMs) / 3600000;
+    expect(ttlHours).toBeGreaterThan(72);
+  });
 });

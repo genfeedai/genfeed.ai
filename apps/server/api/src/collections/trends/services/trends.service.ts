@@ -39,6 +39,8 @@ import { TrendVideoService } from '@api/collections/trends/services/modules/tren
 import { TrendPreferencesService } from '@api/collections/trends/services/trend-preferences.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
 import {
+  brandNicheInputFrom,
+  buildBrandNicheMatchTerms,
   buildBrandNicheQueries,
   countNicheTermMatches,
   isWithinTimeframe,
@@ -51,6 +53,7 @@ import {
 import {
   isLiveTrend,
   keepMarketTrends,
+  mergeScopedAndGlobalTrends,
 } from '@api/collections/trends/utils/trend-read-filter.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
@@ -207,22 +210,18 @@ export class TrendsService {
       platform,
     });
 
-    if (cachedTrends.length > 0) {
-      return cachedTrends;
-    }
-
     if (organizationId || brandId) {
       const globalTrends = await this.trendQueryService.findActiveTrends({
         brandId: null,
         organizationId: null,
         platform,
       });
-      if (globalTrends.length > 0) {
-        this.loggerService.log(
-          'No tenant-scoped trends found, falling back to precomputed global trends',
-        );
-        return globalTrends;
+      const merged = mergeScopedAndGlobalTrends(cachedTrends, globalTrends);
+      if (merged.length > 0) {
+        return merged;
       }
+    } else if (cachedTrends.length > 0) {
+      return cachedTrends;
     }
 
     const lastGoodTrends = await this.trendQueryService.findLastGoodTrends({
@@ -365,6 +364,7 @@ export class TrendsService {
       if (!brand) throw new NotFoundException('Brand');
       const context = [
         brand.description,
+        brand.text,
         ...(preferences?.keywords ?? []),
         ...(preferences?.categories ?? []),
         ...(preferences?.hashtags ?? []),
@@ -376,17 +376,14 @@ export class TrendsService {
         context,
         true,
       );
-      const queries = buildBrandNicheQueries({
-        description: brand.description,
-        keywords: preferences?.keywords,
-        categories: preferences?.categories,
-        hashtags: preferences?.hashtags,
-      });
+      const matchTerms = buildBrandNicheMatchTerms(
+        brandNicheInputFrom(brand, preferences),
+      );
       trends = trends.filter(
         (trend) =>
           countNicheTermMatches(
             { title: trend.topic, hashtags: trend.metadata?.hashtags },
-            queries,
+            matchTerms,
           ) > 0,
       );
       const platforms = preferences?.platforms ?? [];
@@ -719,13 +716,10 @@ export class TrendsService {
       this.trendPreferencesService.getPreferences(organizationId, brandId),
     ]);
     if (!brand) throw new NotFoundException('Brand');
-    const queries = buildBrandNicheQueries({
-      categories: preferences?.categories,
-      description: brand.description,
-      hashtags: preferences?.hashtags,
-      keywords: preferences?.keywords,
-    });
-    if (queries.length === 0) return [];
+    const nicheInput = brandNicheInputFrom(brand, preferences);
+    const queries = buildBrandNicheQueries(nicheInput);
+    const matchTerms = buildBrandNicheMatchTerms(nicheInput);
+    if (matchTerms.length === 0) return [];
     const isPlatformAllowed = (video: TrendingVideoDocument) =>
       (!preferences?.platforms?.length ||
         (typeof video.platform === 'string' &&
@@ -747,7 +741,7 @@ export class TrendsService {
           new Date(video.expiresAt).getTime() > Date.now()) &&
         isWithinTimeframe(video, options?.timeframe) &&
         isPlatformAllowed(video) &&
-        countNicheTermMatches(video, queries) > 0,
+        countNicheTermMatches(video, matchTerms) > 0,
     );
     // Videos found by searching the brand's own niche lead the feed: the
     // shared pool is only generic viral clips filtered after the fact.
@@ -758,7 +752,7 @@ export class TrendsService {
           (queries.includes(
             typeof video.nicheQuery === 'string' ? video.nicheQuery : '',
           ) ||
-            countNicheTermMatches(video, queries) > 0) &&
+            countNicheTermMatches(video, matchTerms) > 0) &&
           video.isCurrent !== false &&
           (!video.expiresAt ||
             new Date(video.expiresAt).getTime() > Date.now()) &&
@@ -772,7 +766,7 @@ export class TrendsService {
       seen.add(key);
       return true;
     });
-    return rankBrandVideos(merged, queries).slice(0, options?.limit ?? 12);
+    return rankBrandVideos(merged, matchTerms).slice(0, options?.limit ?? 12);
   }
 
   /**
@@ -801,13 +795,10 @@ export class TrendsService {
       organizationId,
       brand.id,
     );
-    const queries = buildBrandNicheQueries({
-      categories: preferences?.categories,
-      description: brand.description,
-      hashtags: preferences?.hashtags,
-      keywords: preferences?.keywords,
-    });
-    if (queries.length === 0) return null;
+    const matchTerms = buildBrandNicheMatchTerms(
+      brandNicheInputFrom(brand, preferences),
+    );
+    if (matchTerms.length === 0) return null;
     await this.noteBrandRead(organizationId, brand.id);
     const [videos, corpus] = await Promise.all([
       this.getBrandViralVideos(organizationId, brand.id, {
@@ -828,10 +819,10 @@ export class TrendsService {
       },
       topics: await this.trendBrandDigestService.buildTopics(
         corpus.trends,
-        queries,
+        matchTerms,
         organizationId,
       ),
-      videos: this.trendBrandDigestService.tagVideos(videos, queries),
+      videos: this.trendBrandDigestService.tagVideos(videos, matchTerms),
     };
   }
 
@@ -866,12 +857,9 @@ export class TrendsService {
       this.trendPreferencesService.getPreferences(organizationId, brandId),
     ]);
     if (!brand) throw new NotFoundException('Brand');
-    const queries = buildBrandNicheQueries({
-      categories: preferences?.categories,
-      description: brand.description,
-      hashtags: preferences?.hashtags,
-      keywords: preferences?.keywords,
-    });
+    const queries = buildBrandNicheQueries(
+      brandNicheInputFrom(brand, preferences),
+    );
     if (
       preferences?.platforms?.length &&
       !preferences.platforms.includes('tiktok')

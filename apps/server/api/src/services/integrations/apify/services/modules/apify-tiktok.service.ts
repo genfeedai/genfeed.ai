@@ -15,6 +15,10 @@ import { Injectable } from '@nestjs/common';
 const LEADING_HASH_PATTERN = /^#/;
 /** Three tags at eight each: the 24 videos the sounds are read from. */
 const TIKTOK_RESULTS_PER_TAG = 8;
+/** Drop multi-year evergreen clips from global trending video refreshes. */
+const TIKTOK_TRENDING_MAX_AGE_DAYS = 30;
+const TIKTOK_TRENDING_MAX_AGE_MS =
+  TIKTOK_TRENDING_MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
 
 /**
  * ApifyTikTokService
@@ -42,10 +46,15 @@ export class ApifyTikTokService {
         this.baseService.ACTORS.TIKTOK_SCRAPER,
         {
           hashtags: ['trending', 'fyp', 'viral'],
+          oldestPostDateUnified: `${TIKTOK_TRENDING_MAX_AGE_DAYS} days`,
           resultsPerPage: TIKTOK_RESULTS_PER_TAG,
         },
       );
-      return this.normalizeTikTokVideos(rawVideos);
+      const cutoffMs = Date.now() - TIKTOK_TRENDING_MAX_AGE_MS;
+      return this.normalizeTikTokVideos(rawVideos).filter(
+        (video) =>
+          !video.publishedAt || video.publishedAt.getTime() >= cutoffMs,
+      );
     });
   }
 

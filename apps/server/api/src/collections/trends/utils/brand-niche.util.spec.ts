@@ -1,5 +1,6 @@
 import type { TrendingVideoDocument } from '@api/collections/trends/schemas/trending-video.schema';
 import {
+  buildBrandNicheMatchTerms,
   buildBrandNicheQueries,
   countNicheTermMatches,
   isWithinTimeframe,
@@ -33,6 +34,47 @@ describe('brand niche util', () => {
 
     it('returns nothing without any signal', () => {
       expect(buildBrandNicheQueries({ description: '  ' })).toEqual([]);
+    });
+
+    it('drops filler stop words from short taglines and falls back to brand text when sparse', () => {
+      expect(
+        buildBrandNicheQueries({ description: 'Publish content. Now.' }),
+      ).toEqual(['publish content']);
+      expect(
+        buildBrandNicheQueries({
+          description: 'Studio',
+          text: 'AI video marketing automation',
+        }),
+      ).toEqual(['studio ai video marketing']);
+    });
+  });
+
+  describe('buildBrandNicheMatchTerms', () => {
+    it('keeps explicit preference phrases intact without the 3-query search cap', () => {
+      expect(
+        buildBrandNicheMatchTerms({
+          categories: ['Marketing', 'Creator Economy'],
+          description: 'ignored when explicit preferences exist',
+          hashtags: ['#UGC'],
+          keywords: ['ai influencers', 'virtual models'],
+        }),
+      ).toEqual([
+        'ai influencers',
+        'virtual models',
+        'ugc',
+        'marketing',
+        'creator economy',
+      ]);
+    });
+
+    it('splits description fallbacks into individual matchable terms instead of one glued phrase', () => {
+      const terms = buildBrandNicheMatchTerms({
+        description: 'Publish content. Now.',
+      });
+      expect(terms).toEqual(['publish', 'content']);
+      expect(
+        trendMatchesNiche({ topic: 'AI content creation workflows' }, terms),
+      ).toBe(true);
     });
   });
 
