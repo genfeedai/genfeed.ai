@@ -82,9 +82,36 @@ describe('useBrandInterview', () => {
     expect(mockGetActiveInterview).toHaveBeenCalledWith(
       'brand-1',
       expect.any(AbortSignal),
+      false,
     );
     expect(result.current.status).toBe('idle');
     expect(result.current.interviewId).toBeNull();
+  });
+
+  it('recovers completed onboarding answers after a lost final response', async () => {
+    const answers = {
+      description: 'Service',
+      audience: ['Founders'],
+      tone: 'Friendly',
+      goals: ['Find customers'],
+      frequency: 'Weekly',
+    };
+    mockGetActiveInterview.mockResolvedValue({
+      answeredCount: 5,
+      answeredFields: answers,
+      completenessScore: 80,
+      currentQuestion: null,
+      id: 'interview-1',
+      status: BrandInterviewStatus.COMPLETED,
+      steps: [],
+      totalCount: 5,
+    });
+    const { result } = renderHook(() => useBrandInterview('brand-1', true), {
+      wrapper: queryClientWrapper(),
+    });
+    await waitFor(() => expect(result.current.status).toBe('complete'));
+    expect(result.current.answeredFields).toEqual(answers);
+    expect(mockStartInterview).not.toHaveBeenCalled();
   });
 
   it('resumes an active in-progress interview on mount', async () => {

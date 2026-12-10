@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   selectedBrand: undefined as
     | {
         agentConfig?: { voice?: { tone?: string } };
+        organization?: { accountType: string };
         description: string;
         label: string;
         logoUrl?: string;
@@ -1317,6 +1318,115 @@ describe('FirstDraftsOnboarding', () => {
       await screen.findByText('Tell us what we missed'),
     ).toBeInTheDocument();
     expect(mocks.generateDrafts).not.toHaveBeenCalled();
+  });
+
+  it('keeps Expert organizations on their positioning interview path', async () => {
+    mocks.isNeverPaid = true;
+    mocks.selectedBrand = {
+      label: 'Expert',
+      description: '',
+      primaryColor: '#222',
+      secondaryColor: '#eee',
+      organization: { accountType: 'EXPERT' },
+    };
+    render(<FirstDraftsOnboarding />);
+    await chooseGenfeedHere();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tell us about your brand' }),
+    );
+    expect(mocks.replace).toHaveBeenCalledWith('/onboarding/positioning');
+    expect(mocks.renderInterview).not.toHaveBeenCalled();
+  });
+
+  it('shows paid confirmation and Continue when revisiting the interview checkout', async () => {
+    mocks.isNeverPaid = false;
+    mocks.search = new URLSearchParams('checkout=success');
+    sessionStorage.setItem(
+      'genfeed.onboarding.view.' +
+        JSON.stringify(['user-1', 'org-1', 'brand-1']),
+      JSON.stringify({
+        phase: 'trial',
+        isInterview: true,
+        hasBrandInput: true,
+        interviewAnswers: { description: 'Service' },
+      }),
+    );
+    mocks.readDrafts.mockResolvedValue(savedRun());
+    render(<FirstDraftsOnboarding />);
+    await screen.findByText('twitter draft text');
+    fireEvent.click(screen.getByRole('button', { name: 'Start your trial' }));
+    expect(
+      screen.getByRole('button', { name: 'Continue' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Pay $5 now' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('ignores completion after leaving and reopening the same brand interview', async () => {
+    mocks.isNeverPaid = true;
+    render(<FirstDraftsOnboarding />);
+    await chooseGenfeedHere();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tell us about your brand' }),
+    );
+    const finishInterview = mocks.renderInterview.mock.calls.at(-1)?.[0];
+    if (!finishInterview) throw new Error('Interview did not render');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tell us about your brand' }),
+    );
+    act(() => finishInterview({ description: 'Old request' }));
+    expect(
+      screen.getByRole('button', { name: 'Complete interview' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Start your trial' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('detaches an unfinished website scan when entering the interview', async () => {
+    mocks.isNeverPaid = true;
+    let finishScan: (value: { status: 'failed'; reason: string }) => void =
+      () => {};
+    mocks.scanBrand.mockReturnValue(
+      new Promise((resolve) => {
+        finishScan = resolve;
+      }),
+    );
+    render(<FirstDraftsOnboarding />);
+    await chooseGenfeedHere();
+    await startFromLink('acme.co', 'Continue');
+    await waitFor(() => expect(mocks.scanBrand).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Tell us about your brand' }),
+    );
+    await act(async () => finishScan({ status: 'failed', reason: 'blocked' }));
+    expect(
+      screen.getByRole('button', { name: 'Complete interview' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Tell us what we missed'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('resumes an unfinished interview after previously scanning a website', async () => {
+    mocks.isNeverPaid = true;
+    sessionStorage.setItem(
+      'genfeed.onboarding.view.' +
+        JSON.stringify(['user-1', 'org-1', 'brand-1']),
+      JSON.stringify({
+        phase: 'interview',
+        isInterview: true,
+        hasBrandInput: true,
+        interviewAnswers: {},
+      }),
+    );
+    render(<FirstDraftsOnboarding />);
+    expect(
+      await screen.findByRole('button', { name: 'Complete interview' }),
+    ).toBeInTheDocument();
   });
 
   it('ignores a late interview completion after switching brands', async () => {

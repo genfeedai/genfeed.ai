@@ -25,7 +25,7 @@ export default function BrandInterviewStep({
   initialAnswers,
 }: FirstDraftsInterviewProps) {
   const t = useTranslations('pages.onboarding.firstDrafts.interview');
-  const interview = useBrandInterview(brandId);
+  const interview = useBrandInterview(brandId, true);
   const [inputField, setInputField] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const answers = ONBOARDING_BRAND_INTERVIEW_FIELDS.every(

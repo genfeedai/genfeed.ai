@@ -33,6 +33,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Optional,
@@ -136,10 +137,31 @@ export class AgentTurnAcceptanceService {
       apiKeyId: context.apiKeyContext?.apiKeyId,
       scopes: context.apiKeyContext?.scopes,
     });
+    const threadId =
+      preparedScope.existingScope?.threadId ??
+      this.newThreadId(context, request.clientRequestId);
+    const existingScope = preparedScope.existingScope;
+    const existingThread = existingScope
+      ? await this.loadThread(
+          threadId,
+          context,
+          existingScope.threadOwnerUserId ?? context.userId,
+        )
+      : undefined;
+    if (
+      existingThread &&
+      ((existingThread.brandId ?? null) !== (existingScope?.brandId ?? null) ||
+        Number(existingThread.contextVersion ?? 1) !==
+          existingScope?.contextVersion)
+    ) {
+      throw new ConflictException(
+        'The thread context changed. Please retry the turn.',
+      );
+    }
     if (request.agentType === AgentType.BRAND_INTERVIEW) {
       await this.assertBrandInterviewTurnAllowed(
         context.organizationId,
-        preparedScope.existingScope?.brandId ?? preparedScope.initialBrandId,
+        existingThread?.brandId ?? preparedScope.initialBrandId,
         buildAgentTurnIdempotencyKey(
           context.organizationId,
           context.idempotencyUserId ?? context.userId,
@@ -147,17 +169,9 @@ export class AgentTurnAcceptanceService {
         ),
       );
     }
-    const threadId =
-      preparedScope.existingScope?.threadId ??
-      this.newThreadId(context, request.clientRequestId);
-    const existingScope = preparedScope.existingScope;
-    const thread = existingScope
-      ? await this.loadThread(
-          threadId,
-          context,
-          existingScope.threadOwnerUserId ?? context.userId,
-        )
-      : await this.createThread(threadId, request, context, preparedScope);
+    const thread =
+      existingThread ??
+      (await this.createThread(threadId, request, context, preparedScope));
     const contextVersion = Number(thread.contextVersion ?? 1);
     const scope =
       existingScope ??

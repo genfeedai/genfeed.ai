@@ -867,6 +867,73 @@ describe('AgentTurnAcceptanceService', () => {
   });
 
   describe('gated BRAND_INTERVIEW turns', () => {
+    it('does not consume interview capacity for an archived thread', async () => {
+      scopeService.prepareForTurn.mockResolvedValue({
+        existingScope: {
+          brandId: 'brand-1',
+          contextVersion: 1,
+          threadId: 'thread-1',
+          organizationId: 'org-1',
+        },
+      });
+      prisma.agentThread.findFirstOrThrow.mockResolvedValue({
+        brandId: 'brand-1',
+        contextVersion: 1,
+        status: 'archived',
+      });
+      prisma.brandInterview.findFirst.mockResolvedValue({
+        id: 'interview-1',
+        agentTurnRequestIds: [],
+      });
+      prisma.brandInterview.updateMany.mockResolvedValue({ count: 1 });
+      await expect(
+        service.accept(
+          {
+            agentType: AgentType.BRAND_INTERVIEW,
+            threadId: 'thread-1',
+            clientRequestId: 'archived-interview',
+            content: 'Answer',
+          },
+          { organizationId: 'org-1', userId: 'user-1' },
+        ),
+      ).rejects.toThrow('archived');
+      expect(prisma.brandInterview.updateMany).not.toHaveBeenCalled();
+      expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
+    });
+    it('rejects a changed thread scope before reserving an interview turn', async () => {
+      scopeService.prepareForTurn.mockResolvedValue({
+        existingScope: {
+          brandId: 'brand-1',
+          contextVersion: 1,
+          threadId: 'thread-1',
+          organizationId: 'org-1',
+        },
+      });
+      prisma.agentThread.findFirstOrThrow.mockResolvedValue({
+        brandId: 'brand-2',
+        contextVersion: 2,
+        status: 'active',
+      });
+      prisma.brandInterview.findFirst.mockResolvedValue({
+        id: 'interview-1',
+        agentTurnRequestIds: [],
+      });
+      prisma.brandInterview.updateMany.mockResolvedValue({ count: 1 });
+      await expect(
+        service.accept(
+          {
+            agentType: AgentType.BRAND_INTERVIEW,
+            threadId: 'thread-1',
+            clientRequestId: 'changed-interview',
+            content: 'Answer',
+          },
+          { organizationId: 'org-1', userId: 'user-1' },
+        ),
+      ).rejects.toThrow('context changed');
+      expect(prisma.brandInterview.updateMany).not.toHaveBeenCalled();
+      expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
+    });
+
     it('accepts a brand_interview turn when an active session exists and is under the turn cap', async () => {
       prisma.brandInterview.findFirst.mockResolvedValue({
         agentTurnRequestIds: [],

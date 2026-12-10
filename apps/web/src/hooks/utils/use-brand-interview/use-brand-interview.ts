@@ -44,6 +44,7 @@ export interface UseBrandInterviewReturn {
 interface BrandInterviewSession {
   answeredFields: Record<string, BrandInterviewAnswerValue>;
   completenessScore: number;
+  isComplete: boolean;
   currentQuestion: IBrandInterviewQuestion | null;
   interviewId: string;
   progress: IBrandInterviewProgress | null;
@@ -60,7 +61,12 @@ interface CompletedBrandInterview {
 const EMPTY_ANSWERED_FIELDS: Record<string, BrandInterviewAnswerValue> = {};
 const EMPTY_STEPS: IBrandInterviewStep[] = [];
 
-function brandInterviewQueryKey(brandId: string | null | undefined) {
+function brandInterviewQueryKey(
+  brandId: string | null | undefined,
+  isOnboarding = false,
+) {
+  if (isOnboarding)
+    return ['brand-interview', 'onboarding', brandId ?? null] as const;
   return ['brand-interview', 'active', brandId ?? null] as const;
 }
 
@@ -70,13 +76,19 @@ function createInterviewService(token: string): BrandInterviewService {
 
 function toActiveSession(
   active: IActiveBrandInterview | null,
+  isOnboarding = false,
 ): BrandInterviewSession | null {
-  if (!active || active.status !== BrandInterviewStatus.IN_PROGRESS) {
+  if (
+    !active ||
+    (active.status !== BrandInterviewStatus.IN_PROGRESS &&
+      !(isOnboarding && active.status === BrandInterviewStatus.COMPLETED))
+  ) {
     return null;
   }
   return {
     answeredFields: active.answeredFields ?? {},
     completenessScore: active.completenessScore,
+    isComplete: active.status === BrandInterviewStatus.COMPLETED,
     currentQuestion: active.currentQuestion,
     interviewId: active.id,
     progress: {
@@ -97,6 +109,7 @@ function toAnswerSession(
   return {
     answeredFields: result.answeredFields ?? {},
     completenessScore: result.completenessScore,
+    isComplete: result.isComplete,
     currentQuestion: result.nextQuestion,
     interviewId: result.interviewId,
     progress: result.progress,
@@ -123,6 +136,7 @@ function isAbortError(error: unknown): boolean {
  */
 export function useBrandInterview(
   brandId: string | null | undefined,
+  isOnboarding = false,
 ): UseBrandInterviewReturn {
   const queryClient = useQueryClient();
   const { orgId, userId } = useAuthIdentity();
@@ -146,7 +160,8 @@ export function useBrandInterview(
       }
       try {
         const session = toActiveSession(
-          await service.getActiveInterview(brandId, signal),
+          await service.getActiveInterview(brandId, signal, isOnboarding),
+          isOnboarding,
         );
         if (session) {
           logger.info('Resumed active brand interview', {
@@ -161,7 +176,7 @@ export function useBrandInterview(
         throw err;
       }
     },
-    queryKey: brandInterviewQueryKey(brandId),
+    queryKey: brandInterviewQueryKey(brandId, isOnboarding),
     service: createInterviewService,
   });
 
@@ -173,11 +188,12 @@ export function useBrandInterview(
       : null;
   const activeSession = activeQuery.data ?? null;
   const session = completedSession ?? activeSession;
-  const status: BrandInterviewUiStatus = completedSession
-    ? 'complete'
-    : activeSession
-      ? 'in_progress'
-      : 'idle';
+  const status: BrandInterviewUiStatus =
+    completedSession || activeSession?.isComplete
+      ? 'complete'
+      : activeSession
+        ? 'in_progress'
+        : 'idle';
 
   /**
    * Writes the interview's new state: an unfinished one into the cache, a
@@ -188,7 +204,7 @@ export function useBrandInterview(
       if (!brandId) {
         return;
       }
-      const queryKey = brandInterviewQueryKey(brandId);
+      const queryKey = brandInterviewQueryKey(brandId, isOnboarding);
       // A refresh still in flight must not land over the newer state.
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueriesData<BrandInterviewSession | null>(
@@ -197,7 +213,7 @@ export function useBrandInterview(
       );
       setCompleted(isComplete ? { brandId, session: next, viewerKey } : null);
     },
-    [brandId, queryClient, viewerKey],
+    [brandId, queryClient, viewerKey, isOnboarding],
   );
 
   const startInterview = useCallback(async () => {
@@ -220,6 +236,7 @@ export function useBrandInterview(
         {
           answeredFields: result.answeredFields ?? {},
           completenessScore: result.completenessScore,
+          isComplete: result.status === BrandInterviewStatus.COMPLETED,
           currentQuestion: result.currentQuestion,
           interviewId: result.interviewId,
           progress: result.progress,

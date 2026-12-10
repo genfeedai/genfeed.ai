@@ -19,11 +19,14 @@ import { LoggerService } from '@libs/logger/logger.service';
 import {
   Body,
   Controller,
+  DefaultValuePipe,
   Get,
   HttpException,
   HttpStatus,
   Param,
+  ParseBoolPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 
 @AutoSwagger()
@@ -84,6 +87,8 @@ export class BrandInterviewController {
   async getActiveForBrand(
     @Param('brandId') brandId: string,
     @CurrentUser() user: User,
+    @Query('isOnboarding', new DefaultValuePipe(false), ParseBoolPipe)
+    isOnboarding = false,
   ): Promise<IActiveBrandInterview | null> {
     const organizationId = this.requireOrganizationId(
       user,
@@ -92,6 +97,7 @@ export class BrandInterviewController {
     return this.brandInterviewService.getActiveForBrand(
       brandId,
       organizationId,
+      isOnboarding,
     );
   }
 

@@ -43,6 +43,27 @@ describe('BrandInterviewService', () => {
     expect(after).not.toBe(before);
   });
 
+  it('requests completed-answer recovery only for the onboarding surface', async () => {
+    const service = new BrandInterviewService('token-a');
+    const answers = {
+      id: 'interview-1',
+      status: 'COMPLETED',
+      answeredFields: { description: 'Service' },
+    };
+    const mockGet = vi.fn().mockResolvedValue({ data: answers, status: 200 });
+    const serviceWithMockedInstance = service as unknown as {
+      instance: { get: typeof mockGet };
+    };
+    serviceWithMockedInstance.instance.get = mockGet;
+    expect(
+      await service.getActiveInterview('brand-1', undefined, true),
+    ).toEqual(answers);
+    expect(mockGet).toHaveBeenCalledWith(
+      '/brand-1/interview/active',
+      expect.objectContaining({ params: { isOnboarding: true } }),
+    );
+  });
+
   it('treats a missing active interview as an expected empty result', async () => {
     const service = new BrandInterviewService('token-a');
     const mockGet = vi.fn().mockResolvedValue({ data: null, status: 404 });

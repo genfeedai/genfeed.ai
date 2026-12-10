@@ -1,6 +1,7 @@
 import type {
   BrandInterviewAnswerValue,
   IOnboardingDraftContext,
+  IOnboardingScanResult,
 } from '@genfeedai/contracts/interfaces';
 import type {
   FirstDraftsCheckout,
@@ -56,6 +57,7 @@ export function readContext(view: unknown): IOnboardingDraftContext | null {
 
 export function readInterviewView(view: unknown): {
   isInterview: boolean;
+  isPending: boolean;
   answers: Record<string, BrandInterviewAnswerValue>;
 } {
   if (
@@ -64,7 +66,7 @@ export function readInterviewView(view: unknown): {
     !('isInterview' in view) ||
     view.isInterview !== true
   )
-    return { isInterview: false, answers: {} };
+    return { isInterview: false, isPending: false, answers: {} };
   const answers: Record<string, BrandInterviewAnswerValue> = {};
   if (
     'interviewAnswers' in view &&
@@ -80,7 +82,11 @@ export function readInterviewView(view: unknown): {
         answers[key] = value;
     }
   }
-  return { isInterview: true, answers };
+  return {
+    isInterview: true,
+    isPending: 'phase' in view && view.phase === 'interview',
+    answers,
+  };
 }
 
 export function readHasBrandInput(view: unknown): boolean {
@@ -113,5 +119,17 @@ export function readScannedTone(view: unknown): string | null {
     return null;
   return typeof view.tone === 'string' && view.tone.trim()
     ? view.tone.trim()
+    : null;
+}
+
+/** The first offer and audience the scan found on the site, if it found any. */
+export function readScanUnderstood(
+  scan: IOnboardingScanResult,
+): FirstDraftsUnderstood | null {
+  const suggestions = scan.summary?.suggestions;
+  const offer = suggestions?.offers[0];
+  const audience = suggestions?.audiences[0];
+  return offer || audience
+    ? { ...(audience ? { audience } : {}), ...(offer ? { offer } : {}) }
     : null;
 }

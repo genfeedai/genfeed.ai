@@ -1,9 +1,11 @@
 'use client';
 import { useOnboarding } from '@contexts/onboarding/onboarding-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { getBrandOrganizationAccountType } from '@contexts/user/brand-context/brand-context.helpers';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import {
   APP_ROUTES,
+  isExpertAccountType,
   ONBOARDING_CAMPAIGN_IMAGE_SLOTS,
   ONBOARDING_DRAFT_PLATFORMS,
   ONBOARDING_MAX_DRAFT_REWRITES,
@@ -51,6 +53,7 @@ import {
   readHasBrandInput,
   readInterviewView,
   readScannedTone,
+  readScanUnderstood,
   readUnderstood,
   resolveResumePhase,
 } from './first-drafts-view.util';
@@ -91,21 +94,10 @@ function waitFor(milliseconds: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** The first offer and audience the scan found on the site, if it found any. */
-function readScanUnderstood(
-  scan: IOnboardingScanResult,
-): FirstDraftsUnderstood | null {
-  const suggestions = scan.summary?.suggestions;
-  const offer = suggestions?.offers[0];
-  const audience = suggestions?.audiences[0];
-  return offer || audience
-    ? { ...(audience ? { audience } : {}), ...(offer ? { offer } : {}) }
-    : null;
-}
-
 export function useFirstDrafts(): FirstDraftsState {
   const { getToken } = useAuthIdentity();
-  const { brandId, organizationId, isBrandScopeResolved } = useBrand();
+  const { brandId, organizationId, isBrandScopeResolved, selectedBrand } =
+    useBrand();
   const { currentUser, isLoading } = useCurrentUser();
   const { handleStepComplete, steps } = useOnboarding();
   const completeOnboarding = useCompleteOnboarding();
@@ -113,6 +105,14 @@ export function useFirstDrafts(): FirstDraftsState {
   const { replace } = useRouter();
   const [url, setUrl] = useState('');
   const [savedPhase, setPhase] = useState<FirstDraftsPhase>('url');
+  const interviewLifetime = useRef({ phase: savedPhase, version: 0 });
+  if (interviewLifetime.current.phase !== savedPhase) {
+    interviewLifetime.current = {
+      phase: savedPhase,
+      version: interviewLifetime.current.version + 1,
+    };
+  }
+  const interviewVersion = interviewLifetime.current.version;
   const [isNeverPaid, setIsNeverPaid] = useState(false);
   const [hasBrandInput, setHasBrandInput] = useState(false);
   const [isInterview, setIsInterview] = useState(false);
@@ -322,7 +322,10 @@ export function useFirstDrafts(): FirstDraftsState {
           setIsPaymentPending(true);
           isPaidReturn = true;
         } else if (returned === 'cancelled') setPhase('trial');
-        else if (interviewView.isInterview && !savedInput)
+        else if (
+          interviewView.isInterview &&
+          (interviewView.isPending || !savedInput)
+        )
           setPhase('interview');
         else if (
           neverPaid &&
@@ -350,7 +353,10 @@ export function useFirstDrafts(): FirstDraftsState {
       )
         await startAfterPayment(controller.signal, returnedContext);
     })();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      interviewLifetime.current.version += 1;
+    };
   }, [
     brandId,
     currentUser?.id,
@@ -908,13 +914,32 @@ export function useFirstDrafts(): FirstDraftsState {
     onRewrite: (platform) => void rewriteDraft(platform),
     onVerdict,
     onSkipLink: () => {
+      if (isExpertAccountType(getBrandOrganizationAccountType(selectedBrand))) {
+        replace(APP_ROUTES.ONBOARDING.POSITIONING);
+        return;
+      }
+      controllerRef.current?.abort();
+      scanPromise.current = null;
+      scannedUrl.current = '';
+      setIsScanning(false);
+      setScan(null);
+      setScannedTone(null);
+      setUnderstood(null);
+      setSavedContext(null);
+      setHasBrandInput(false);
+      setError(null);
       setIsInterview(true);
       setPhase('interview');
     },
     isInterview,
     interviewAnswers,
     onInterviewComplete: (answers) => {
-      if (liveScope.current !== scopeKey) return;
+      if (
+        liveScope.current !== scopeKey ||
+        interviewLifetime.current.phase !== 'interview' ||
+        interviewLifetime.current.version !== interviewVersion
+      )
+        return;
       setInterviewAnswers(answers);
       setSavedContext(null);
       setHasBrandInput(true);

@@ -248,6 +248,9 @@ test.describe('Paid trial onboarding', () => {
     await page
       .getByRole('button', { name: 'A service business', exact: true })
       .click();
+    await expect(
+      page.getByRole('button', { name: 'Solo founders', exact: true }),
+    ).toBeVisible();
     await page.reload();
     await expect(
       page.getByRole('button', { name: 'Solo founders', exact: true }),

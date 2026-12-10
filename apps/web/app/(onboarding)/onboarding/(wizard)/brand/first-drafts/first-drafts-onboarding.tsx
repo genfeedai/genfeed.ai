@@ -147,7 +147,7 @@ export default function FirstDraftsOnboarding() {
     phase !== 'working' &&
     phase !== 'context' &&
     phase !== 'interview' &&
-    !(phase === 'trial' && state.isInterview);
+    !(phase === 'trial' && state.isInterview && !isPaid);
   const contentWidth =
     phase === 'review' || phase === 'desktop' || phase === 'trial'
       ? 'max-w-5xl'
@@ -429,7 +429,7 @@ export default function FirstDraftsOnboarding() {
                   onSubmit={state.onSubmitContext}
                 />
               </div>
-            ) : phase === 'trial' && state.isInterview && kit ? (
+            ) : phase === 'trial' && state.isInterview && kit && !isPaid ? (
               <BrandInterviewCheckout
                 answers={state.interviewAnswers}
                 brandName={brandName}
