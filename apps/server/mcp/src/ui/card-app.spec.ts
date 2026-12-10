@@ -1701,6 +1701,61 @@ describe('approval card', () => {
   });
 });
 
+describe('follow-up feedback on a summary card', () => {
+  const picks = {
+    id: 'what-worked-feedback',
+    items: [
+      {
+        id: 'post-1',
+        platform: 'instagram',
+        source: 'own',
+        title: 'Three-step skincare reel',
+        views: 48_200,
+      },
+    ],
+    periodDays: 30,
+    title: 'What worked',
+    type: 'what_worked_card',
+  };
+  function showPicks() {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: buildCardView('get_what_worked', {}, [picks]),
+      },
+    });
+  }
+  const pick = () =>
+    document.querySelector<HTMLButtonElement>('.content-card button');
+
+  it('marks the chosen action as sending, then accepted, and locks it', async () => {
+    showPicks();
+    expect(pick()?.textContent).toBe('Use as reference');
+    pick()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pick()?.textContent).toBe('Use as reference · Sending…');
+    expect(pick()?.getAttribute('aria-pressed')).toBe('true');
+    expect(pick()?.disabled).toBe(true);
+    reply(hostCalls('ui/message')[0]?.id, {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pick()?.textContent).toBe('Use as reference · Accepted');
+    expect(document.body.textContent).toContain('Accepted. Follow the next');
+  });
+
+  it('offers retry on the chosen action when the host refuses it', async () => {
+    showPicks();
+    pick()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    reply(
+      hostCalls('ui/message')[0]?.id,
+      { code: -32603, message: 'Refused' },
+      true,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pick()?.textContent).toBe('Retry use as reference');
+    expect(pick()?.disabled).toBe(false);
+  });
+});
+
 describe('follow-ups on a finished result', () => {
   const FOLLOW_UP_LABELS = [
     'Use this',

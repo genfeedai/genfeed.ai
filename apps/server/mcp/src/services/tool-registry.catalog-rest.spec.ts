@@ -726,6 +726,31 @@ describe('ToolRegistryService — agent result mapping', () => {
     expect(client.createApproval).not.toHaveBeenCalled();
   });
 
+  it('summarises the settings the caller asked for on the generation options card', async () => {
+    const { client, registry } = build();
+    client.executeAgentTool.mockResolvedValue({
+      data: {
+        models: [{ key: 'video-model', label: 'Video model', type: 'video' }],
+      },
+      success: true,
+    });
+
+    const result = await callTool(registry, 'get_generation_options', {
+      aspectRatio: '9:16',
+      duration: 8,
+      modelKey: 'video-model',
+      type: 'video',
+    });
+
+    expect(result.structuredContent?.genfeedCards?.cards[0]?.facts).toEqual(
+      expect.arrayContaining([
+        { label: 'Model', value: 'Video model' },
+        { label: 'Length', value: '8s' },
+        { label: 'Aspect ratio', value: '9:16' },
+      ]),
+    );
+  });
+
   it('maps a failed agent tool result to an MCP error', async () => {
     const { client, registry } = build();
     client.executeAgentTool.mockResolvedValue({
