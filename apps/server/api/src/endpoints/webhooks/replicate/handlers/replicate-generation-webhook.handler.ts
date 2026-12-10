@@ -10,6 +10,7 @@ import {
   isAllowedReplicateOutputUrl,
 } from '@api/endpoints/webhooks/replicate/webhooks.replicate.constants';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
+import { withProviderRefusalHint } from '@api/services/generation-brief/provider-refusal-hint';
 import { ReplicateStatus } from '@api/services/integrations/replicate/helpers/replicate.enum';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { IngredientCategory, ModelCategory } from '@genfeedai/contracts';
@@ -128,7 +129,7 @@ export class ReplicateGenerationWebhookHandler {
             : fallbackError;
       await this.webhooksService.handleFailedGeneration(
         payload.id,
-        errorMessage,
+        withProviderRefusalHint(errorMessage),
       );
     }
   }
