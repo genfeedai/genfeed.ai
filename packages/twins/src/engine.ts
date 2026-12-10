@@ -1,8 +1,10 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, request as httpRequest, type Server } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { generateCACertificate, getLocal } from 'mockttp';
+import { getCA } from 'mockttp/dist/util/certificates';
 import {
   CONTROL_PREFIX,
   type ControlServer,
@@ -22,7 +24,7 @@ import type { Twin, TwinRuntime } from './twin.js';
 export const UNMATCHED_HOST_STATUS = 599;
 
 /**
- * A plain HTTP port in front of one twin, for a client that connects straight
+ * A loopback port in front of one twin, for a client that connects straight
  * to the address its URL names and so never reaches the proxy. The twin sees
  * the request as if it had come for `host`.
  */
@@ -30,11 +32,13 @@ export interface DirectListener {
   twin: string;
   host: string;
   port: number;
+  /** Serve HTTPS on localhost using the engine's test CA. */
+  https?: boolean;
 }
 
 export interface StartTwinsOptions {
   twins: readonly Twin[];
-  /** Plain HTTP ports in front of twins, on loopback. */
+  /** Loopback ports for clients that bypass the proxy. */
   directListeners?: readonly DirectListener[];
   /** Directory of fixture files served on `media.example.com`. */
   fixturesDirectory?: string;
@@ -129,7 +133,7 @@ export async function startTwins(
           `No twin named "${listener.twin}" for a direct listener.`,
         );
       }
-      directServers.push(await listenDirect(listener, runtime.url));
+      directServers.push(await listenDirect(listener, runtime.url, authority));
     }
 
     await proxy.start(options.proxyPort);
@@ -266,12 +270,18 @@ export async function startTwins(
   };
 }
 
-function listenDirect(
+async function listenDirect(
   listener: DirectListener,
   target: string,
+  authority: { key: string; cert: string },
 ): Promise<Server> {
   const upstream = new URL(target);
-  const server = createServer((request, response) => {
+  const server = listener.https
+    ? createHttpsServer(
+        await (await getCA(authority)).generateCertificate('localhost'),
+      )
+    : createServer();
+  server.on('request', (request, response) => {
     const forwarded = httpRequest(
       {
         headers: {
@@ -296,6 +306,10 @@ function listenDirect(
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(listener.port, '127.0.0.1', () => resolve(server));
+    server.listen(
+      listener.port,
+      listener.https ? 'localhost' : '127.0.0.1',
+      () => resolve(server),
+    );
   });
 }

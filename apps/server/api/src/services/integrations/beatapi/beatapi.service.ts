@@ -16,6 +16,9 @@ const taskEnvelope = z.object({
   }),
 });
 
+/** BeatAPI rejected the submission or reported a terminal task failure. */
+export class BeatApiConfirmedFailureError extends ServiceUnavailableException {}
+
 /** The provider may already have accepted a billable job. Do not start a second one. */
 export class BeatApiSubmissionUncertainError extends ServiceUnavailableException {
   constructor() {
@@ -70,12 +73,18 @@ export class BeatApiService {
     }).catch(() => {
       throw new BeatApiSubmissionUncertainError();
     });
-    if (response.status >= 500 || response.status === 409)
+    if (!response.ok) {
+      if (
+        response.status >= 400 &&
+        response.status < 500 &&
+        response.status !== 408 &&
+        response.status !== 409
+      )
+        throw new BeatApiConfirmedFailureError(
+          `BeatAPI submission returned ${response.status}`,
+        );
       throw new BeatApiSubmissionUncertainError();
-    if (!response.ok)
-      throw new ServiceUnavailableException(
-        `BeatAPI submission returned ${response.status}`,
-      );
+    }
 
     let task: z.infer<typeof taskEnvelope>['data'];
     try {
@@ -107,7 +116,7 @@ export class BeatApiService {
       throw new BeatApiSubmissionUncertainError();
     }
     if (task.status === 'failed')
-      throw new ServiceUnavailableException('BeatAPI video generation failed');
+      throw new BeatApiConfirmedFailureError('BeatAPI video generation failed');
     if (!task.output) throw new BeatApiSubmissionUncertainError();
     return task.output.url;
   }
