@@ -62,7 +62,7 @@ test.describe('Paid trial onboarding', () => {
     expect(draftRequests).toHaveLength(1);
 
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByTestId('connect-card-twitter')).toBeVisible();
+    await expect(page.getByTestId('connect-row-twitter')).toBeVisible();
   });
 
   test('says a cancelled checkout charged nothing and keeps the trial open', async ({

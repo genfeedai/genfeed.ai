@@ -36,6 +36,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
+import BrandKitCard from './brand-kit-card';
 import ChannelsStep from './channels-step';
 import ConnectLink from './connect-link';
 import ContextForm from './context-form';
@@ -91,6 +92,7 @@ export default function FirstDraftsOnboarding() {
       : phase === 'channels'
         ? 'max-w-3xl'
         : 'max-w-2xl';
+  const summary = state.scan?.summary;
   const brandName =
     state.scan?.summary?.name || selectedBrand?.label || t('brandFallback');
   const campaignImageUrls = [
@@ -247,21 +249,6 @@ export default function FirstDraftsOnboarding() {
               link={state.url}
               onChoiceChange={setPlanChoice}
               options={plans.options}
-              payAction={
-                selectedPlan && (
-                  <Button
-                    isDisabled={selectedPlan.isUnavailable}
-                    isLoading={isStartingCheckout}
-                    onClick={() => {
-                      setCheckoutFailed(false);
-                      void startCheckout();
-                    }}
-                  >
-                    {selectedPlan.cta}
-                    <ArrowRight className="size-4" />
-                  </Button>
-                )
-              }
               scan={state.scan}
             />
           ) : phase === 'channels' && result && brandId ? (
@@ -289,6 +276,46 @@ export default function FirstDraftsOnboarding() {
                     </AlertDescription>
                   </Alert>
                 )}
+              {(summary || result) && (
+                <div className="grid grid-cols-[minmax(0,1fr)] items-stretch gap-4 md:grid-cols-2">
+                  {summary && (
+                    <BrandKitCard
+                      brandName={brandName}
+                      link={state.url}
+                      summary={summary}
+                      tone={summary.tone ?? ''}
+                    />
+                  )}
+                  {result && (
+                    <Card padding={CardPadding.MD}>
+                      <div className="flex h-full flex-col gap-4 sm:flex-row sm:items-center">
+                        {result.imageUrl ? (
+                          <Image
+                            src={result.imageUrl}
+                            alt={t('masterAlt', { brand: brandName })}
+                            width={320}
+                            height={320}
+                            unoptimized
+                            className="aspect-square w-full max-w-40 shrink-0 rounded-md object-cover"
+                          />
+                        ) : (
+                          <div className="flex aspect-square w-full max-w-40 shrink-0 items-center justify-center rounded-md bg-muted">
+                            {state.isGenerating ? <Spinner /> : null}
+                          </div>
+                        )}
+                        <div className="flex flex-col gap-2">
+                          <h2 className="text-sm font-medium">
+                            {t('review.masterTitle')}
+                          </h2>
+                          <p className="text-sm text-muted-foreground">
+                            {t('review.masterDescription')}
+                          </p>
+                        </div>
+                      </div>
+                    </Card>
+                  )}
+                </div>
+              )}
               <UnderstoodLine
                 canRedo={state.canRetry && Boolean(result)}
                 isBusy={
@@ -390,34 +417,6 @@ export default function FirstDraftsOnboarding() {
                     />
                   </div>
                 )}
-              {result && (
-                <Card padding={CardPadding.MD}>
-                  <div className="grid grid-cols-[120px_1fr] items-center gap-5 md:grid-cols-[160px_1fr]">
-                    {result.imageUrl ? (
-                      <Image
-                        src={result.imageUrl}
-                        alt={t('masterAlt', { brand: brandName })}
-                        width={320}
-                        height={320}
-                        unoptimized
-                        className="aspect-square w-full rounded-md object-cover"
-                      />
-                    ) : (
-                      <div className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
-                        {state.isGenerating ? <Spinner /> : null}
-                      </div>
-                    )}
-                    <div className="flex flex-col gap-2">
-                      <h2 className="text-sm font-medium">
-                        {t('review.masterTitle')}
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        {t('review.masterDescription')}
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              )}
               {result && !state.isGenerating && (
                 <p className="text-sm text-muted-foreground">
                   {t(
@@ -524,11 +523,9 @@ export default function FirstDraftsOnboarding() {
               {t('errors.checkout')}
             </p>
           )}
-        </main>
-        {hasActionBar && (
-          <footer className="border-t border-border bg-background px-4 py-3 md:px-7">
+          {hasActionBar && (
             <div
-              className={`mx-auto flex flex-wrap items-center gap-2 ${contentWidth}`}
+              className={`mx-auto mt-8 flex flex-wrap items-center gap-2 ${contentWidth}`}
               role="toolbar"
               aria-label={t('actions.label')}
             >
@@ -558,6 +555,20 @@ export default function FirstDraftsOnboarding() {
                     }}
                   />
                 )}
+                {phase === 'trial' && !isPaid && selectedPlan && (
+                  <Button
+                    size={ButtonSize.SM}
+                    isDisabled={selectedPlan.isUnavailable}
+                    isLoading={isStartingCheckout}
+                    onClick={() => {
+                      setCheckoutFailed(false);
+                      void startCheckout();
+                    }}
+                  >
+                    {selectedPlan.cta}
+                    <ArrowRight className="size-4" />
+                  </Button>
+                )}
                 {canContinue && (
                   <Button
                     size={ButtonSize.SM}
@@ -573,8 +584,8 @@ export default function FirstDraftsOnboarding() {
                 )}
               </div>
             </div>
-          </footer>
-        )}
+          )}
+        </main>
       </div>
       <Dialog open={skipOpen} onOpenChange={setSkipOpen}>
         <DialogContent>
