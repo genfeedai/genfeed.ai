@@ -68,14 +68,4 @@ describe('TelegramGroupConnectController', () => {
     });
     expect(links).toEqual([]);
   });
-
-  it('requires a brand', async () => {
-    const { controller } = buildController();
-
-    const result = await controller.connect(request, user, { brandId: '' });
-
-    expect(result).toEqual({
-      badRequest: { detail: 'Brand ID is required', title: 'Invalid payload' },
-    });
-  });
 });

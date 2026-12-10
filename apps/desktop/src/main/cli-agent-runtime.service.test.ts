@@ -1550,4 +1550,85 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
       fs.rmSync(workDir, { force: true, recursive: true });
     }
   });
+  it('starts a fresh session instead of resuming a stale one when the provider is switched mid-thread', async () => {
+    const workDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'genfeed-cli-handoff-'),
+    );
+    const localControlPlane = new LocalControlPlaneServer({
+      databasePath: ':memory:',
+    });
+
+    try {
+      await localControlPlane.start();
+      localControlPlane.recordRunStart({
+        model: 'gpt-6.1',
+        runtimeKey: 'local/codex-cli',
+        sessionId: 'codex-prev-1',
+        threadId: 'thread-1',
+        turnId: 'turn-prev-001',
+      });
+      localControlPlane.recordRunFinish({
+        sessionId: 'codex-prev-1',
+        status: 'completed',
+        turnId: 'turn-prev-001',
+      });
+
+      const child = new FakeChild();
+      const capturedArgs: string[] = [];
+      const events: IDesktopCliAgentTurnEvent[] = [];
+      const staleCloudThread = thread({
+        externalRuntime: {
+          runtimeKey: 'local/claude-cli',
+          sessionId: 'claude-stale-from-before-the-switch',
+          updatedAt: '2026-09-25T00:00:00.000Z',
+        },
+      });
+
+      const service = new DesktopCliAgentRuntimeService({
+        cloud: {
+          appendExternalAgentTurn: async () => staleCloudThread,
+          createAgentThread: async () => staleCloudThread,
+          getAgentThread: async () => staleCloudThread,
+          getLocalTurnCards: async () => [],
+        },
+        getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
+        getSessionToken: () => TOKEN,
+        localControlPlane,
+        platform: 'darwin',
+        spawnProcess: (_command, args) => {
+          capturedArgs.push(...args);
+          return child as unknown as ChildProcess;
+        },
+        workDir,
+      });
+
+      await service.startTurn(
+        {
+          prompt: 'Continue on Claude',
+          runtimeKey: 'local/claude-cli',
+          threadId: 'thread-1',
+          turnId: 'turn-handoff-01',
+        },
+        (event) => events.push(event),
+      );
+
+      expect(capturedArgs).not.toContain('--resume');
+      expect(capturedArgs).not.toContain('claude-stale-from-before-the-switch');
+      const sysPromptIndex = capturedArgs.indexOf('--append-system-prompt');
+      expect(capturedArgs[sysPromptIndex + 1] ?? '').toContain(
+        'Context handoff',
+      );
+
+      child.emitLines([
+        { result: 'Done.', session_id: 'claude-new-3', type: 'result' },
+      ]);
+      child.close(0);
+      await waitFor(() =>
+        events.some((entry) => entry.event.type === 'completed'),
+      );
+    } finally {
+      await localControlPlane.stop();
+      fs.rmSync(workDir, { force: true, recursive: true });
+    }
+  });
 });

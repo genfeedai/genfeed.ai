@@ -8,6 +8,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { ConnectShopifyCredentialDto } from '@api/services/integrations/shopify/dto/connect-shopify-credential.dto';
+import { ShopifyCreateProductDto } from '@api/services/integrations/shopify/dto/shopify-create-product.dto';
 import {
   normalizeShopifyShopDomain,
   ShopifyService,
@@ -143,18 +144,7 @@ export class ShopifyController {
 
   @Post('products')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  async createProduct(
-    @Body()
-    body: {
-      shop: string;
-      accessToken: string;
-      title: string;
-      bodyHtml: string;
-      images: string[];
-      variants?: Array<{ price: string; title?: string }>;
-      tags?: string[];
-    },
-  ) {
+  async createProduct(@Body() body: ShopifyCreateProductDto) {
     this.loggerService.log('Shopify create product');
     const product = await this.shopifyService.createProduct(
       body.shop,

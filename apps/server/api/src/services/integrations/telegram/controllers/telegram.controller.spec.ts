@@ -77,7 +77,7 @@ describe('TelegramController', () => {
 
   describe('verify', () => {
     it('should call verifyAndSaveAuth with correct arguments', async () => {
-      await controller.verify(mockUser, brandId, validAuthData);
+      await controller.verify(mockUser, { authData: validAuthData, brandId });
       expect(telegramService.verifyAndSaveAuth).toHaveBeenCalledWith(
         orgId,
         brandId,
@@ -87,7 +87,7 @@ describe('TelegramController', () => {
     });
 
     it('only links a brand that belongs to the caller organization', async () => {
-      await controller.verify(mockUser, brandId, validAuthData);
+      await controller.verify(mockUser, { authData: validAuthData, brandId });
       expect(brandsService.findOne).toHaveBeenCalledWith({
         id: brandId,
         organizationId: orgId,
@@ -97,13 +97,16 @@ describe('TelegramController', () => {
     it('rejects a brand outside the caller organization without linking', async () => {
       brandsService.findOne.mockResolvedValueOnce(null);
       await expect(
-        controller.verify(mockUser, brandId, validAuthData),
+        controller.verify(mockUser, { authData: validAuthData, brandId }),
       ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST });
       expect(telegramService.verifyAndSaveAuth).not.toHaveBeenCalled();
     });
 
     it('should return the saved credential', async () => {
-      const result = await controller.verify(mockUser, brandId, validAuthData);
+      const result = await controller.verify(mockUser, {
+        authData: validAuthData,
+        brandId,
+      });
       expect(result).toEqual(mockCredential);
     });
 
@@ -115,7 +118,7 @@ describe('TelegramController', () => {
         ),
       );
       await expect(
-        controller.verify(mockUser, brandId, validAuthData),
+        controller.verify(mockUser, { authData: validAuthData, brandId }),
       ).rejects.toThrow(HttpException);
     });
 
@@ -127,7 +130,7 @@ describe('TelegramController', () => {
         ),
       );
       await expect(
-        controller.verify(mockUser, brandId, validAuthData),
+        controller.verify(mockUser, { authData: validAuthData, brandId }),
       ).rejects.toThrow(HttpException);
     });
 
@@ -139,12 +142,12 @@ describe('TelegramController', () => {
         ),
       );
       await expect(
-        controller.verify(mockUser, brandId, validAuthData),
+        controller.verify(mockUser, { authData: validAuthData, brandId }),
       ).rejects.toThrow(HttpException);
     });
 
     it('should pass identity.userId as userId', async () => {
-      await controller.verify(mockUser, brandId, validAuthData);
+      await controller.verify(mockUser, { authData: validAuthData, brandId });
       const callArgs = telegramService.verifyAndSaveAuth.mock
         .calls[0] as unknown[];
       expect(callArgs[2]).toBe(userId);

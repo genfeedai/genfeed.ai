@@ -1572,9 +1572,6 @@
     "conversation": "Conversation",
     "exitFullPage": "Back to the orchestrator and threads",
     "hideThreads": "Hide threads",
-    "layoutBoard": "Board",
-    "layoutFocus": "Focus",
-    "layoutStudio": "Studio",
     "orchestrator": "Orchestrator",
     "showThreads": "Show threads",
     "start": {
@@ -1590,8 +1587,6 @@
   },
   "agentOutput": {
     "agent": "Agent",
-    "board": "Board",
-    "brand": "Brand",
     "collapseOutput": "Show agent",
     "context": "Context",
     "expandOutput": "Full size",

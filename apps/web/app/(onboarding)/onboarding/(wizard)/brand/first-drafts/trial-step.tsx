@@ -4,7 +4,6 @@ import {
   STARTER_PAY_USD,
   STARTER_VALUE_USD,
 } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
-import { ONBOARDING_DRAFT_PLATFORMS } from '@genfeedai/contracts/constants';
 import { formatPrice } from '@genfeedai/pricing';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
@@ -12,16 +11,17 @@ import { Skeleton } from '@ui/primitives/skeleton';
 import Spinner from '@ui/primitives/spinner';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { BrandPreviewSurface } from '@/features/brands/components/brand-kit/BrandKitLocalPreview';
 import type { FirstDraftsTrialProps } from '@/features/onboarding/props/first-drafts.props';
-import PostSlot from './post-slot';
+import BrandKitCard from './brand-kit-card';
 import StepHeader from './step-header';
 
 /**
  * The first payment: $5 buys $10 of credits, paid while the brand kit is read.
- * The plan tiles sit on the left; the kit being read and the three posts the
- * payment makes sit on the right. Pay is the page's action, and there is no
- * Skip: nothing in Genfeed runs without credits.
+ * The plan tiles sit on the left and the kit being read sits on the right. The
+ * posts are not drawn here: they are written, and shown, only after the payment. Pay sits at the end of the page, after everything the member
+ * reads, and there is no Skip: nothing in Genfeed runs without credits. The kit shows what the link
+ * says; the tone line is written from the scan's voice read and stays blank
+ * until the first payment.
  */
 export default function TrialStep({
   brandName,
@@ -110,46 +110,10 @@ export default function TrialStep({
             </span>
           </div>
           {isReady && summary ? (
-            <BrandPreviewSurface
-              colors={[
-                ...(summary.primaryColor
-                  ? [{ key: 'primary' as const, value: summary.primaryColor }]
-                  : []),
-                ...(summary.secondaryColor
-                  ? [
-                      {
-                        key: 'secondary' as const,
-                        value: summary.secondaryColor,
-                      },
-                    ]
-                  : []),
-              ]}
-              description={summary.description ?? ''}
-              fontFamily="inherit"
-              label={summary.name || brandName}
-              logoUrl={summary.logoUrl}
-              sample={summary.tone ?? ''}
-              slug={link}
-              socialLinks={[]}
-              template="cover"
-            />
+            <BrandKitCard brandName={brandName} link={link} summary={summary} />
           ) : (
             <Skeleton className="aspect-video w-full" />
           )}
-        </div>
-        <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">{t('postsLabel')}</h2>
-          <div className="grid grid-cols-3 gap-4">
-            {ONBOARDING_DRAFT_PLATFORMS.map((platform) => (
-              <PostSlot
-                avatarUrl={summary?.logoUrl}
-                brandName={brandName}
-                key={platform}
-                label={t('slotPending')}
-                platform={platform}
-              />
-            ))}
-          </div>
         </div>
       </div>
     </section>

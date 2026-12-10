@@ -19,7 +19,6 @@ export {
 export { AgentIconStrip } from '@genfeedai/agent/components/AgentIconStrip';
 export { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
 export { AgentInputRequestOverlay } from '@genfeedai/agent/components/AgentInputRequestOverlay';
-export { AgentOutputsBoardView } from '@genfeedai/agent/components/AgentOutputsBoardView';
 export { AgentOutputsPanel } from '@genfeedai/agent/components/AgentOutputsPanel';
 export { AgentPanel } from '@genfeedai/agent/components/AgentPanel';
 export { AgentRunsList } from '@genfeedai/agent/components/AgentRunsList';
@@ -189,7 +188,6 @@ export { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 export { AgentStrategyApiService } from '@genfeedai/agent/services/agent-strategy-api.service';
 export type {
   AgentChatStore,
-  AgentOutputLayoutMode,
   PendingAcpPermission,
 } from '@genfeedai/agent/stores/agent-chat.store';
 // Stores

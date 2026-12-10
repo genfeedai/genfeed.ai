@@ -451,7 +451,7 @@ async function mockMasterAndThreads(
 }
 
 /**
- * /agent opens on the Brand project; the Threads panel takes the right side
+ * /agent opens with the right column closed; the Threads panel takes the right side
  * once the panel toggle in the top bar is pressed.
  */
 async function openThreadsPanel(page: Page): Promise<void> {
@@ -563,6 +563,75 @@ test.describe('Agent master thread and Threads panel', () => {
     await page.getByTestId('topbar-context-toggle').click();
     await expect(panel).toBeVisible();
     expect(pageErrors).toEqual([]);
+  });
+
+  test('controls the right column with icons only: no view menu, expand and close from the top bar', async ({
+    authenticatedPage: page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await mockMasterAndThreads(page);
+
+    await page.goto(`${ORG}/agent`);
+    await assertNoErrorBoundaryFallback(page);
+
+    // No view dropdown (Studio, Board, Focus) anywhere on the page.
+    await expect(
+      page.getByRole('button', { name: /^(Studio|Board|Focus)$/ }),
+    ).toHaveCount(0);
+
+    // The right column is closed first: one panel icon, nothing to expand.
+    const toggle = page.getByTestId('topbar-panel-toggle');
+    const topbarExpand = page.getByTestId('topbar-panel-expand');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(topbarExpand).toHaveCount(0);
+
+    await openThreadsPanel(page);
+    const agent = page.getByTestId('agent-output-agent-pane');
+    await expect(topbarExpand).toBeVisible();
+    // One expand icon: the top bar's. The column draws none of its own.
+    await expect(page.getByTestId('agent-output-expand-output')).toHaveCount(0);
+
+    // The top bar's icon takes the column to the full page and gives it back.
+    await topbarExpand.click();
+    await expect(agent).toBeHidden();
+    await expect(topbarExpand).toHaveAccessibleName('Show agent');
+    await topbarExpand.click();
+    await expect(agent).toBeVisible();
+
+    // The panel icon closes the column, and the conversation takes the page.
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('agent-right-column-closed')).toBeAttached();
+    await expect(page.getByTestId('agent-output-output-pane')).toBeHidden();
+    await expect(topbarExpand).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('on a small screen the panel icon switches panes, with no dropdown', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 1024 });
+    await mockMasterAndThreads(page);
+    await page.goto(`${ORG}/agent`);
+    await assertNoErrorBoundaryFallback(page);
+
+    const agent = page.getByTestId('agent-output-agent-pane');
+    const output = page.getByTestId('agent-output-output-pane');
+    await expect(agent).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^(Orchestrator|Output)$/ }),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('topbar-panel-expand')).toBeHidden();
+
+    await openThreadsPanel(page);
+    await expect(output).toBeVisible();
+    await expect(agent).toBeHidden();
+
+    await page.getByTestId('topbar-panel-toggle').click();
+    await expect(agent).toBeVisible();
+    await expect(output).toBeHidden();
   });
 
   test('opens a thread full size with the thread list on the left and goes back to the two columns', async ({

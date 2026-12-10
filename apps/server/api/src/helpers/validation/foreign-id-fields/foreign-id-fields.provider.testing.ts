@@ -8,6 +8,12 @@
 export interface ProviderIdFieldRule {
   pattern: RegExp;
   reason: string;
+  /**
+   * Limits the rule to the DTO classes whose name matches. For a property such
+   * as `campaignId` that names one of our rows in most DTOs and a platform's
+   * campaign in a few.
+   */
+  onlyIn?: RegExp;
 }
 
 export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
@@ -28,6 +34,17 @@ export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
     pattern: /^optionIds$/,
     reason:
       'keys of the options an agent offered in an input request; they name no row',
+  },
+  {
+    onlyIn: /^AdsGateway[A-Za-z]*Dto$/,
+    pattern: /^(campaignId|adSetId|videoId)$/,
+    reason:
+      'the id of a campaign, ad set or video on the ad platform the gateway writes to; the credential that reaches it is checked against the organization',
+  },
+  {
+    pattern: /^(publicationId|boardId|siteId)$/,
+    reason:
+      'an id of a publication, board or site on a publishing platform, used with the key or token the caller sends',
   },
   {
     pattern: /^(clientRequestId|requestId|parentCorrelationId)$/,

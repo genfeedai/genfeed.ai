@@ -3,6 +3,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { ByokService } from '@api/services/byok/byok.service';
+import { OpenAiOAuthVerifyDto } from '@api/services/integrations/openai-llm/dto/openai-oauth-verify.dto';
 import { OpenAiOAuthService } from '@api/services/integrations/openai-llm/services/openai-oauth.service';
 import { ApiKeyScope, ByokProvider } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -55,10 +56,7 @@ export class OpenAiOAuthController {
   @Post('verify')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.OK)
-  async verify(
-    @CurrentUser() user: User,
-    @Body() body: { code: string; state: string },
-  ) {
+  async verify(@CurrentUser() user: User, @Body() body: OpenAiOAuthVerifyDto) {
     try {
       const { code, state } = body;
 

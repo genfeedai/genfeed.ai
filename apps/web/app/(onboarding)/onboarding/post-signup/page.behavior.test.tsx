@@ -621,7 +621,7 @@ describe('PostSignupPage behavior', () => {
     }
   });
 
-  it('starts an EE plan checkout from a post-signup plan query', async () => {
+  it('keeps a post-signup plan for the payment step instead of opening checkout', async () => {
     hasOrganizationBillingMock.mockReturnValue(true);
     isSelfHostedMock.mockReturnValue(false);
     searchParamsState.value = new URLSearchParams('plan=price_123');
@@ -629,15 +629,12 @@ describe('PostSignupPage behavior', () => {
     render(<PostSignupPage />);
 
     await waitFor(() => {
-      expect(createCheckoutSessionMock).toHaveBeenCalledWith({
-        cancelUrl: 'http://localhost/onboarding/providers',
-        quantity: null,
-        stripePriceId: 'price_123',
-        successUrl:
-          'http://localhost/onboarding/brand?checkout=completed&checkoutKind=plan',
-      });
+      expect(locationState.href).toBe('/onboarding/brand');
     });
-    expect(locationState.href).toBe('https://checkout.stripe.test/session');
+    expect(localStorage.getItem(ONBOARDING_STORAGE_KEYS.selectedPlan)).toBe(
+      'price_123',
+    );
+    expect(createCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
   it('drops malformed credit handoff values and continues normal onboarding routing', async () => {
@@ -852,7 +849,7 @@ describe('PostSignupPage behavior', () => {
     });
   });
 
-  it('returns SaaS plan checkout to the onboarding page', async () => {
+  it('sends a SaaS plan signup to the brand step and keeps the plan', async () => {
     isSaaSMock.mockReturnValue(true);
     hasOrganizationBillingMock.mockReturnValue(true);
     isSelfHostedMock.mockReturnValue(false);
@@ -871,15 +868,12 @@ describe('PostSignupPage behavior', () => {
     render(<PostSignupPage />);
 
     await waitFor(() => {
-      expect(createCheckoutSessionMock).toHaveBeenCalledWith({
-        cancelUrl: 'http://localhost/onboarding/providers',
-        quantity: null,
-        stripePriceId: 'price_123',
-        successUrl:
-          'http://localhost/onboarding/brand?checkout=completed&checkoutKind=plan',
-      });
+      expect(locationState.href).toBe('/onboarding/brand');
     });
-    expect(locationState.href).toBe('https://checkout.stripe.test/session');
+    expect(createCheckoutSessionMock).not.toHaveBeenCalled();
+    expect(localStorage.getItem(ONBOARDING_STORAGE_KEYS.selectedPlan)).toBe(
+      'price_123',
+    );
     // genfeedai/genfeed.ai#4969: a real paid plan handoff must still count
     // as plan intent — the payg fix must not also silence genuine intent.
     expect(captureAnalyticsEventMock).toHaveBeenCalledWith('signup_completed', {

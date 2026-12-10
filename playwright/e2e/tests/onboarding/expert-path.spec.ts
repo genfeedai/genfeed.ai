@@ -56,7 +56,7 @@ test.describe('Expert Path Onboarding', () => {
     // desktop step shows on Mac browsers only.
     for (const platform of ['instagram', 'tiktok', 'twitter', 'linkedin']) {
       await expect(
-        expertOnboardingPage.getByTestId(`connect-card-${platform}`),
+        expertOnboardingPage.getByTestId(`connect-row-${platform}`),
       ).toBeVisible();
     }
     await expertOnboardingPage

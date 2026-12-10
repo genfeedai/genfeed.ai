@@ -96,24 +96,12 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/endpoints/webhooks/argil/webhooks.argil.controller.ts',
   },
   {
-    count: 4,
-    file: 'apps/server/api/src/services/ads-gateway/ads-gateway-write.controller.ts',
-  },
-  {
     count: 3,
     file: 'apps/server/api/src/services/bot-gateway/bot-gateway.controller.ts',
   },
   {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/beehiiv/controllers/beehiiv.controller.ts',
-  },
-  {
     count: 2,
     file: 'apps/server/api/src/services/integrations/facebook/controllers/facebook.controller.ts',
-  },
-  {
-    count: 2,
-    file: 'apps/server/api/src/services/integrations/ghost/controllers/ghost.controller.ts',
   },
   {
     count: 1,
@@ -133,27 +121,7 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   },
   {
     count: 1,
-    file: 'apps/server/api/src/services/integrations/openai-llm/controllers/openai-oauth.controller.ts',
-  },
-  {
-    count: 1,
     file: 'apps/server/api/src/services/integrations/opuspro/controllers/opuspro.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/pinterest/controllers/pinterest.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/shopify/controllers/shopify.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/telegram/controllers/telegram-group-connect.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/telegram/controllers/telegram.controller.ts',
   },
   {
     count: 2,
@@ -162,14 +130,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
     count: 2,
     file: 'apps/server/api/src/services/integrations/whatsapp/controllers/whatsapp.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/wordpress/controllers/wordpress.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/telegram-bot/telegram-bot.controller.ts',
   },
 ];
 

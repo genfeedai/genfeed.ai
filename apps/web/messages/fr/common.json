@@ -2018,9 +2018,6 @@
     "conversation": "Conversation",
     "exitFullPage": "Retour à l'orchestrateur et aux fils",
     "hideThreads": "Masquer les fils",
-    "layoutBoard": "Tableau",
-    "layoutFocus": "Focus",
-    "layoutStudio": "Studio",
     "orchestrator": "Orchestrateur",
     "showThreads": "Afficher les fils",
     "start": {
@@ -2036,8 +2033,6 @@
   },
   "agentOutput": {
     "agent": "Agent",
-    "board": "Tableau",
-    "brand": "Marque",
     "collapseOutput": "Afficher l'agent",
     "context": "Contexte",
     "expandOutput": "Pleine taille",

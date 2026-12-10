@@ -244,6 +244,7 @@ export function useFirstDrafts(): FirstDraftsState {
         const stillUnpaid = token ? await readIsNeverPaid(token) : false;
         if (signal.aborted) return;
         if (!stillUnpaid) {
+          localStorage.removeItem(ONBOARDING_STORAGE_KEYS.selectedPlan);
           setIsNeverPaid(false);
           setIsPaymentPending(false);
           await startRef.current(context ?? undefined, { isPaidStart: true });

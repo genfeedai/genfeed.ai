@@ -24,7 +24,6 @@ import {
 import {
   type AgentChatAcpOutputActions,
   type AgentChatAcpOutputState,
-  type AgentOutputLayoutMode,
   createAgentChatAcpOutputSlice,
   type PendingAcpPermission,
 } from '@genfeedai/agent/stores/agent-chat-acp-output.slice';
@@ -52,7 +51,7 @@ import {
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
 import { create } from 'zustand';
 
-export type { AgentOutputLayoutMode, PendingAcpPermission };
+export type { PendingAcpPermission };
 
 const AGENT_PANEL_OPEN_KEY = 'genfeed-agent-panel-open';
 

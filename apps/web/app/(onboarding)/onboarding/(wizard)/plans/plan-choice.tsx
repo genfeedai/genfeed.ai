@@ -20,6 +20,7 @@ import type {
   PlanChoiceTilesProps,
 } from '@/features/onboarding/props/plan-choice.props';
 import { useStartCheckout } from '@/hooks/data/subscription/use-start-checkout/use-start-checkout';
+import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 
 /** What the $5 start costs, and the credits it buys with its bonus. */
 export const STARTER_PAY_USD =
@@ -27,6 +28,22 @@ export const STARTER_PAY_USD =
 export const STARTER_CREDITS =
   ONBOARDING_STARTER_PACK.credits + (ONBOARDING_STARTER_PACK.bonus ?? 0);
 export const STARTER_VALUE_USD = STARTER_CREDITS / PAYG_CREDITS_PER_USD;
+
+/**
+ * The plan the member picked before signing up, kept in storage through the
+ * brand step so the payment step opens with it selected. It is the Stripe price
+ * the pricing page handed over; anything else, or nothing, is the $5 start.
+ */
+export function readStoredPlanChoice(): PlanChoice {
+  if (typeof window === 'undefined') return 'starter';
+  const priceId = window.localStorage
+    .getItem(ONBOARDING_STORAGE_KEYS.selectedPlan)
+    ?.trim();
+  if (!priceId) return 'starter';
+  for (const tier of ['creator', 'pro', 'scale'] as const)
+    if (getPlanByTier(tier).stripePriceId === priceId) return tier;
+  return 'starter';
+}
 
 /**
  * The plan choice shared by the onboarding's trial step and the plans page:

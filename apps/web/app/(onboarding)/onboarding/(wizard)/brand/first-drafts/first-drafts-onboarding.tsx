@@ -1,5 +1,6 @@
 'use client';
 import {
+  readStoredPlanChoice,
   STARTER_CREDITS,
   usePlanChoice,
 } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
@@ -9,7 +10,10 @@ import {
   APP_ROUTES,
   ONBOARDING_DRAFT_PLATFORMS,
 } from '@genfeedai/contracts/constants';
-import type { OnboardingDraftPlatform } from '@genfeedai/contracts/interfaces';
+import type {
+  OnboardingDraftPlatform,
+  SignupPrefillSummary,
+} from '@genfeedai/contracts/interfaces';
 import { useThemeLogo } from '@hooks/ui/use-theme-logo/use-theme-logo';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
@@ -35,6 +39,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
+import BrandKitCard from './brand-kit-card';
 import ChannelsStep from './channels-step';
 import ConnectLink from './connect-link';
 import ContextForm from './context-form';
@@ -57,7 +62,8 @@ export default function FirstDraftsOnboarding() {
   const logoUrl = useThemeLogo();
   const plans = usePlanChoice();
   const [skipOpen, setSkipOpen] = useState(false);
-  const [planChoice, setPlanChoice] = useState<PlanChoice>('starter');
+  const [planChoice, setPlanChoice] =
+    useState<PlanChoice>(readStoredPlanChoice);
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
   const [checkoutFailed, setCheckoutFailed] = useState(false);
   const [connectedCount, setConnectedCount] = useState(0);
@@ -89,6 +95,19 @@ export default function FirstDraftsOnboarding() {
       : phase === 'channels'
         ? 'max-w-3xl'
         : 'max-w-2xl';
+  // The kit shown beside the campaign image: the scan while it is in memory,
+  // otherwise the saved brand, which is all there is after Checkout returns.
+  const kit: SignupPrefillSummary | undefined =
+    state.scan?.summary ??
+    (selectedBrand
+      ? {
+          description: selectedBrand.description,
+          logoUrl: selectedBrand.logoUrl,
+          name: selectedBrand.label,
+          primaryColor: selectedBrand.primaryColor,
+          secondaryColor: selectedBrand.secondaryColor,
+        }
+      : undefined);
   const brandName =
     state.scan?.summary?.name || selectedBrand?.label || t('brandFallback');
   const campaignImageUrls = [
@@ -133,7 +152,6 @@ export default function FirstDraftsOnboarding() {
               className="dark:invert"
             />
           )}
-          <span className="text-xs font-semibold">{t('appName')}</span>
         </div>
         <nav aria-label={t('progress')} className="hidden md:block">
           <Stepper
@@ -273,6 +291,45 @@ export default function FirstDraftsOnboarding() {
                     </AlertDescription>
                   </Alert>
                 )}
+              {(kit || result) && (
+                <div className="grid grid-cols-[minmax(0,1fr)] items-stretch gap-4 md:grid-cols-2">
+                  {kit && (
+                    <BrandKitCard
+                      brandName={brandName}
+                      summary={kit}
+                      tone={kit.tone ?? ''}
+                    />
+                  )}
+                  {result && (
+                    <Card padding={CardPadding.MD}>
+                      <div className="flex h-full flex-col gap-4 sm:flex-row sm:items-center">
+                        {result.imageUrl ? (
+                          <Image
+                            src={result.imageUrl}
+                            alt={t('masterAlt', { brand: brandName })}
+                            width={320}
+                            height={320}
+                            unoptimized
+                            className="aspect-square w-full max-w-40 shrink-0 rounded-md object-cover"
+                          />
+                        ) : (
+                          <div className="flex aspect-square w-full max-w-40 shrink-0 items-center justify-center rounded-md bg-muted">
+                            {state.isGenerating ? <Spinner /> : null}
+                          </div>
+                        )}
+                        <div className="flex flex-col gap-2">
+                          <h2 className="text-sm font-medium">
+                            {t('review.masterTitle')}
+                          </h2>
+                          <p className="text-sm text-muted-foreground">
+                            {t('review.masterDescription')}
+                          </p>
+                        </div>
+                      </div>
+                    </Card>
+                  )}
+                </div>
+              )}
               <UnderstoodLine
                 canRedo={state.canRetry && Boolean(result)}
                 isBusy={
@@ -374,34 +431,6 @@ export default function FirstDraftsOnboarding() {
                     />
                   </div>
                 )}
-              {result && (
-                <Card padding={CardPadding.MD}>
-                  <div className="grid grid-cols-[120px_1fr] items-center gap-5 md:grid-cols-[160px_1fr]">
-                    {result.imageUrl ? (
-                      <Image
-                        src={result.imageUrl}
-                        alt={t('masterAlt', { brand: brandName })}
-                        width={320}
-                        height={320}
-                        unoptimized
-                        className="aspect-square w-full rounded-md object-cover"
-                      />
-                    ) : (
-                      <div className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
-                        {state.isGenerating ? <Spinner /> : null}
-                      </div>
-                    )}
-                    <div className="flex flex-col gap-2">
-                      <h2 className="text-sm font-medium">
-                        {t('review.masterTitle')}
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        {t('review.masterDescription')}
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              )}
               {result && !state.isGenerating && (
                 <p className="text-sm text-muted-foreground">
                   {t(
@@ -508,11 +537,9 @@ export default function FirstDraftsOnboarding() {
               {t('errors.checkout')}
             </p>
           )}
-        </main>
-        {hasActionBar && (
-          <footer className="border-t border-border bg-background px-4 py-3 md:px-7">
+          {hasActionBar && (
             <div
-              className={`mx-auto flex flex-wrap items-center gap-2 ${contentWidth}`}
+              className={`mx-auto mt-8 flex flex-wrap items-center gap-2 ${contentWidth}`}
               role="toolbar"
               aria-label={t('actions.label')}
             >
@@ -571,8 +598,8 @@ export default function FirstDraftsOnboarding() {
                 )}
               </div>
             </div>
-          </footer>
-        )}
+          )}
+        </main>
       </div>
       <Dialog open={skipOpen} onOpenChange={setSkipOpen}>
         <DialogContent>

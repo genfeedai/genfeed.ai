@@ -1,19 +1,7 @@
 import { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@genfeedai/agent/components/AgentMediaArtifactPreview', () => ({
-  AgentMediaArtifactPreview: ({ title }: { title?: string }) => (
-    <div data-testid="media-preview">{title}</div>
-  ),
-}));
-
-vi.mock('@genfeedai/agent/components/AgentTextArtifactPreview', () => ({
-  AgentTextArtifactPreview: ({ data }: { data: { content: string } }) => (
-    <div data-testid="text-preview">{data.content}</div>
-  ),
-}));
+import { beforeEach, describe, expect, it } from 'vitest';
 
 describe('AgentInlineVariationStrip', () => {
   beforeEach(() => {
@@ -42,27 +30,11 @@ describe('AgentInlineVariationStrip', () => {
     });
   });
 
-  it('renders an inline interactive carousel in Focus mode and switches to Board on demand', () => {
-    useAgentChatStore.setState({ outputLayoutMode: 'focus' });
-    render(<AgentInlineVariationStrip />);
-
-    expect(
-      screen.getByTestId('agent-inline-variation-carousel'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Variant 1 copy')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Next variation' }));
-    expect(screen.getByText('Variant 2 copy')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-    expect(useAgentChatStore.getState().outputLayoutMode).toBe('board');
-  });
-
-  it('renders compact output focus chips in Studio mode', () => {
-    useAgentChatStore.setState({ outputLayoutMode: 'studio' });
+  it('renders compact output chips that focus the output on the stage', () => {
     render(<AgentInlineVariationStrip />);
 
     expect(screen.getByTestId('agent-inline-output-chips')).toBeInTheDocument();
+    expect(screen.queryByTestId('agent-inline-variation-carousel')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Launch copy/i }));
     expect(useAgentChatStore.getState().focusedOutputId).toBe('m1:a1');
   });

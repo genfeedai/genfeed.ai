@@ -145,7 +145,9 @@ describe('AnalyticsTwitterCollectionService', () => {
   });
 
   it('collects and finalizes exactly one action item', async () => {
-    const harness = createHarness(new Map([['tweet-1', { views: 42 }]]));
+    const harness = createHarness(
+      new Map([['tweet-1', { followersCount: 840, views: 42 }]]),
+    );
 
     expect(
       await harness.service.collect(
@@ -160,7 +162,7 @@ describe('AnalyticsTwitterCollectionService', () => {
 
     expect(harness.postAnalytics.processTwitterAnalytics).toHaveBeenCalledWith(
       'post-1',
-      { views: 42 },
+      { followersCount: 840, views: 42 },
       {
         brandId: 'brand-1',
         credentialId: 'credential-1',
@@ -176,6 +178,7 @@ describe('AnalyticsTwitterCollectionService', () => {
     expect(harness.accountSnapshots.upsertDailySnapshot).toHaveBeenCalledWith(
       expect.objectContaining({
         credentialId: 'credential-1',
+        followers: 840,
         organizationId: 'org-1',
         platform: CredentialPlatform.TWITTER,
       }),

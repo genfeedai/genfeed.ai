@@ -3,6 +3,7 @@ import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.s
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
+import { Models3dController } from '@api/endpoints/v1/models3d/models3d.controller';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
@@ -273,6 +274,93 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
         routeContext('DELETE', CredentialsController, credentialsDelete),
       ),
     ).rejects.toThrow(new UnauthorizedException('Insufficient permissions'));
+  });
+
+  describe('route-dedicated scopes (#9200)', () => {
+    const MODELS3D_READ = [ApiKeyScope.MODELS3D_READ];
+    const MODELS3D_WRITE = [
+      ApiKeyScope.MODELS3D_READ,
+      ApiKeyScope.MODELS3D_WRITE,
+    ];
+
+    it.each([
+      ['models3d:read', MODELS3D_READ, 'GET'],
+      ['models3d:read', MODELS3D_READ, 'HEAD'],
+      ['models3d:write', MODELS3D_WRITE, 'GET'],
+      ['models3d:write', MODELS3D_WRITE, 'POST'],
+      ['models3d:write', MODELS3D_WRITE, 'DELETE'],
+    ])(
+      'refuses a key limited to %s on %s of a route that names no scope',
+      async (_label, scopes, method) => {
+        const guard = buildGuard(keyWithScopes(scopes));
+
+        await expect(
+          guard.canActivate(
+            routeContext(method, UndecoratedController, undecorated),
+          ),
+        ).rejects.toThrow(
+          new UnauthorizedException('Insufficient permissions'),
+        );
+      },
+    );
+
+    it('refuses the same models3d key on a route that names an unrelated scope', async () => {
+      const guard = buildGuard(keyWithScopes(MODELS3D_WRITE));
+
+      await expect(
+        guard.canActivate(
+          routeContext('POST', UndecoratedController, videosCreate),
+        ),
+      ).rejects.toThrow(new UnauthorizedException('Insufficient permissions'));
+    });
+
+    it.each([
+      ['GET', 'get', MODELS3D_READ],
+      ['GET', 'file', MODELS3D_READ],
+      ['POST', 'create', MODELS3D_WRITE],
+      ['POST', 'build', MODELS3D_WRITE],
+    ] as const)(
+      'still lets a models3d key reach %s Models3dController.%s',
+      async (method, handlerName, scopes) => {
+        const guard = buildGuard(keyWithScopes([...scopes]));
+
+        await expect(
+          guard.canActivate(
+            routeContext(
+              method,
+              Models3dController,
+              Models3dController.prototype[handlerName],
+            ),
+          ),
+        ).resolves.toBe(true);
+      },
+    );
+
+    it('keeps a read-only models3d key off the models3d write routes', async () => {
+      const guard = buildGuard(keyWithScopes(MODELS3D_READ));
+
+      await expect(
+        guard.canActivate(
+          routeContext(
+            'POST',
+            Models3dController,
+            Models3dController.prototype.create,
+          ),
+        ),
+      ).rejects.toThrow(new UnauthorizedException('Insufficient permissions'));
+    });
+
+    it('still lets a models3d scope ride along with a broad scope on undecorated routes', async () => {
+      const guard = buildGuard(
+        keyWithScopes([...READ, ApiKeyScope.MODELS3D_READ]),
+      );
+
+      await expect(
+        guard.canActivate(
+          routeContext('GET', UndecoratedController, undecorated),
+        ),
+      ).resolves.toBe(true);
+    });
   });
 
   describe('partner keys', () => {
