@@ -61,6 +61,7 @@ function titleCase(value: string): string {
 
 function providerLabel(provider: string): string {
   if (provider === 'fal') return 'fal.ai';
+  if (provider === 'beatapi') return 'BeatAPI';
   if (provider === 'fliq') return 'Fliq';
   if (provider === 'replicate') return 'Replicate';
   if (provider === 'elevenlabs') return 'ElevenLabs';

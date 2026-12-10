@@ -164,8 +164,14 @@ export function buildPublicModelProviders(
     };
   });
 
-  const pricedActive = offers.filter(
+  // Prices in different billing units (per output, per second) never compare.
+  const priced = offers.filter(
     (offer) => offer.isActive && offer.minUnitPriceUsd !== null,
+  );
+  const comparisonUnit =
+    (priced.find((offer) => offer.isPrimary) ?? priced[0])?.billingUnit ?? null;
+  const pricedActive = priced.filter(
+    (offer) => offer.billingUnit === comparisonUnit,
   );
   if (pricedActive.length > 0) {
     const lowest = Math.min(
