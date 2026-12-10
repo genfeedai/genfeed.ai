@@ -214,6 +214,8 @@ export class VideoGenerationService {
         if (accepted) {
           if (
             accepted.isDeleted ||
+            (accepted.status === IngredientStatus.PROCESSING &&
+              !accepted.metadata?.externalId) ||
             (accepted.status !== IngredientStatus.PROCESSING &&
               accepted.status !== IngredientStatus.GENERATED &&
               accepted.status !== IngredientStatus.VALIDATED)

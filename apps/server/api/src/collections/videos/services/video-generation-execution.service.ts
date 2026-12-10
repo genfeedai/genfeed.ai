@@ -149,24 +149,27 @@ export class VideoGenerationExecutionService {
         );
       }
     } catch (error: unknown) {
-      await this.failPendingOutputs(context, error, accepted, outputErrors);
-      if (
-        accepted.size === 0 &&
-        !context.pendingIngredientIds.some(
-          (id) =>
-            this.submissions.hasUnresolvedStartedAttempt(
-              context,
-              id,
-              outputErrors?.get(id) ?? error,
-            ) ||
-            this.submissions.hasUncertainCinemaSubmission(
-              context,
-              [id],
-              outputErrors?.get(id) ?? error,
-            ),
+      try {
+        await this.failPendingOutputs(context, error, accepted, outputErrors);
+      } finally {
+        if (
+          accepted.size === 0 &&
+          !context.pendingIngredientIds.some(
+            (id) =>
+              this.submissions.hasUnresolvedStartedAttempt(
+                context,
+                id,
+                outputErrors?.get(id) ?? error,
+              ) ||
+              this.submissions.hasUncertainCinemaSubmission(
+                context,
+                [id],
+                outputErrors?.get(id) ?? error,
+              ),
+          )
         )
-      )
-        await this.dispatchClaims.releaseFailed(context);
+          await this.dispatchClaims.releaseFailed(context);
+      }
       throw toVideoDispatchException(error);
     }
   }
@@ -177,19 +180,22 @@ export class VideoGenerationExecutionService {
   ): Promise<never> {
     try {
       await this.failPendingOutputs(context, error);
-      await this.dispatchClaims.releaseFailed(context);
     } finally {
-      // This producer calls here before execute/output binding. Close unused
-      // admission through the existing durable group fence; already bound or
-      // ambiguous provider work still requires its normal terminal evidence.
-      if (
-        context.request &&
-        !(error instanceof VideoGenerationAlreadyClaimedError) &&
-        !this.submissions.hasStarted(context)
-      )
-        await this.generationBilling.releasePool(
-          context.request as unknown as GenerationBillingRequest,
-        );
+      try {
+        await this.dispatchClaims.releaseFailed(context);
+      } finally {
+        // This producer calls here before execute/output binding. Close unused
+        // admission through the existing durable group fence; already bound or
+        // ambiguous provider work still requires its normal terminal evidence.
+        if (
+          context.request &&
+          !(error instanceof VideoGenerationAlreadyClaimedError) &&
+          !this.submissions.hasStarted(context)
+        )
+          await this.generationBilling.releasePool(
+            context.request as unknown as GenerationBillingRequest,
+          );
+      }
     }
     throw error;
   }
@@ -499,7 +505,7 @@ export class VideoGenerationExecutionService {
       reviewedProviderContractVersion?: string | null;
     },
     target: { endpoint: string },
-    quoteRateVersion: string | undefined,
+    quoteRateVersion: string | null | undefined,
   ): void {
     const version =
       'rateVersion' in target

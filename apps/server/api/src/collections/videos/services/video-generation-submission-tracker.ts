@@ -1,6 +1,5 @@
 import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
 import { isKnownVideoDispatchFailure } from '@api/collections/videos/services/video-generation-dispatch-error.util';
-import { HiggsFieldProviderError } from '@api/services/integrations/higgsfield/errors/higgsfield-provider.error';
 import { isCinemaStudioModel } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
 
 export type SubmissionAttemptOutcome = {
@@ -67,13 +66,9 @@ export class VideoGenerationSubmissionTracker {
     ingredientIds: readonly string[],
     error: unknown,
   ): boolean {
-    const isRejected =
-      error instanceof HiggsFieldProviderError &&
-      error.statusCode !== undefined &&
-      [400, 401, 403, 404, 422, 429].includes(error.statusCode);
     return (
       isCinemaStudioModel(context.model) &&
-      !isRejected &&
+      !isKnownVideoDispatchFailure(error) &&
       ingredientIds.some((id) => this.submissionStarted.get(context)?.has(id))
     );
   }

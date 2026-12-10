@@ -1,19 +1,12 @@
 import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
 import {
-  generationQuoteGroupMetadataSchema,
-  generationQuoteGroupReceiptSchema,
-} from '@api/helpers/utils/credits/generation-quote-group.schema';
-import {
   generationUsageReceiptSchema,
   submittedGenerationMetadataSchema,
 } from '@api/helpers/utils/credits/generation-submission-evidence.schema';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
-import {
-  MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
-  MEDIA_GENERATION_WORKLOAD_TYPE,
-} from '@genfeedai/contracts/constants';
+import { MEDIA_GENERATION_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
 import type {
   Ingredient,
   Prisma,
@@ -72,11 +65,13 @@ export class VideoGenerationDispatchClaimService {
     if (
       claim &&
       this.isNeverDispatched(claim) &&
-      outputs.length > 0 &&
-      outputs.every((output) => output.status === IngredientStatus.FAILED)
+      outputs.every(
+        (output) =>
+          output.status === IngredientStatus.FAILED || output.isDeleted,
+      )
     ) {
-      await this.release(claim);
-      return null;
+      if (await this.release(claim, claim.ingredientIds)) return null;
+      return { ingredientIds: ids };
     }
     const allOutputsPresent = claim
       ? outputs.length === ids.length && ids.length >= claim.expectedOutputs
@@ -118,16 +113,21 @@ export class VideoGenerationDispatchClaimService {
       VideoGenerationDispatch,
       'organizationId' | 'sourceActionId' | 'ingredientId'
     >,
-  ): Promise<void> {
-    await this.prisma.videoGenerationDispatch.updateMany({
+    expectedIngredientIds?: readonly string[],
+  ): Promise<boolean> {
+    const released = await this.prisma.videoGenerationDispatch.updateMany({
       where: {
         organizationId: claim.organizationId,
         sourceActionId: claim.sourceActionId,
         ingredientId: claim.ingredientId,
         state: 'active',
+        ingredientIds: expectedIngredientIds
+          ? { equals: [...expectedIngredientIds] }
+          : undefined,
       },
       data: { state: 'failed' },
     });
+    return released.count === 1;
   }
 
   private async readOutputs(
@@ -136,7 +136,7 @@ export class VideoGenerationDispatchClaimService {
   ) {
     const outputs = new Map<
       string,
-      Pick<Ingredient, 'id' | 'status' | 'generationBilling'>
+      Pick<Ingredient, 'id' | 'status' | 'generationBilling' | 'isDeleted'>
     >();
     for (const isDeleted of [false, true]) {
       let cursor: string | undefined;
@@ -147,7 +147,12 @@ export class VideoGenerationDispatchClaimService {
             category: IngredientCategory.VIDEO,
             isDeleted,
           }),
-          select: { id: true, status: true, generationBilling: true },
+          select: {
+            id: true,
+            status: true,
+            generationBilling: true,
+            isDeleted: true,
+          },
           orderBy: { id: 'asc' },
           take: 100,
           cursor: cursor ? { id: cursor } : undefined,
@@ -177,35 +182,15 @@ export class VideoGenerationDispatchClaimService {
         usage.data.submissionIntentProvider
     )
       return true;
-    const group = generationQuoteGroupReceiptSchema.safeParse(
-      output.generationBilling,
-    );
+    // Group settlement markers also record timeouts and cancellations; they
+    // are not provider proof that makes another paid submission safe.
     const hold = await this.prisma.creditReservation.findFirst({
       where: scopedWhere(organizationId, {
-        ...(group.success
-          ? {
-              id: group.data.reservationId,
-              workloadType: MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
-            }
-          : {
-              workloadId: output.id,
-              workloadType: MEDIA_GENERATION_WORKLOAD_TYPE,
-            }),
+        workloadId: output.id,
+        workloadType: MEDIA_GENERATION_WORKLOAD_TYPE,
       }),
       select: { metadata: true },
     });
-    if (group.success) {
-      const metadata = generationQuoteGroupMetadataSchema.safeParse(
-        hold?.metadata,
-      );
-      return (
-        metadata.success &&
-        metadata.data.failedOutputIds.includes(output.id) &&
-        !metadata.data.completedArtifacts.some(
-          (artifact) => artifact.ingredientId === output.id,
-        )
-      );
-    }
     const metadata = submittedGenerationMetadataSchema.safeParse(
       hold?.metadata,
     );
@@ -230,6 +215,7 @@ export class VideoGenerationDispatchClaimService {
       ingredientIds: [ingredientId],
       expectedOutputs: context.createVideoDto.outputs || 1,
       state: 'active',
+      createdAt: new Date(),
     };
     const inserted = await this.prisma.videoGenerationDispatch.createMany({
       data: [data],

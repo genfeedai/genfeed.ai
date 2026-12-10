@@ -660,7 +660,7 @@ describe('VideoGenerationService', () => {
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
   });
 
-  it('replays an aged source action after a lost provider response without creating another billable job', async () => {
+  it('refuses an aged source action without provider acceptance without creating another billable job', async () => {
     const { klingAIService, service, sharedService, videosService } =
       createService();
     videosService.findOne.mockResolvedValue({
@@ -670,16 +670,18 @@ describe('VideoGenerationService', () => {
       status: IngredientStatus.PROCESSING,
     });
 
-    const response = await service.generateVideo(
-      buildUser(),
-      baseDto({
-        sourceActionId: 'generation-card-orphaned',
-        waitForCompletion: false,
-      }),
-      buildRequest(),
-    );
-
-    expect(response).toMatchObject({ data: { id: 'video-orphaned' } });
+    await expect(
+      service.generateVideo(
+        buildUser(),
+        baseDto({
+          sourceActionId: 'generation-card-orphaned',
+          waitForCompletion: false,
+        }),
+        buildRequest(),
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+    });
     expect(videosService.patch).not.toHaveBeenCalled();
     expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
@@ -749,7 +751,7 @@ describe('VideoGenerationService', () => {
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
   });
 
-  it('reuses a fresh source-action placeholder while provider dispatch may still be in flight without closing its credit hold', async () => {
+  it('keeps a fresh unresolved source-action credit hold open without claiming provider acceptance', async () => {
     const { klingAIService, service, sharedService, videosService } =
       createService();
     videosService.findOne.mockResolvedValue({
@@ -766,16 +768,18 @@ describe('VideoGenerationService', () => {
       },
     });
 
-    const response = await service.generateVideo(
-      buildUser(),
-      baseDto({
-        sourceActionId: 'generation-card-in-flight',
-        waitForCompletion: false,
-      }),
-      request,
-    );
-
-    expect(response).toMatchObject({ data: { id: 'video-in-flight' } });
+    await expect(
+      service.generateVideo(
+        buildUser(),
+        baseDto({
+          sourceActionId: 'generation-card-in-flight',
+          waitForCompletion: false,
+        }),
+        request,
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+    });
     expect(
       (
         request as unknown as {

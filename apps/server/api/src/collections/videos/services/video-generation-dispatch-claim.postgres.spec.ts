@@ -37,7 +37,7 @@ describe('durable video dispatch ownership', () => {
     const url = new URL(connectionString);
     if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
       throw new Error('Only loopback PostgreSQL fixtures allowed');
-    pool = new Pool({ connectionString });
+    pool = new Pool({ connectionString, options: '-c timezone=UTC' });
     const migration = readFileSync(
       new URL(
         '../../../../../../../packages/prisma/prisma/migrations/20261210190000_video_generation_dispatch_claim/migration.sql',
@@ -60,7 +60,7 @@ describe('durable video dispatch ownership', () => {
     await pool.query(
       `CREATE TABLE "${schema}"."credit_reservations" ("id" TEXT PRIMARY KEY, "organizationId" TEXT, "workloadId" TEXT, "workloadType" TEXT DEFAULT 'media-generation', "metadata" JSONB, "isDeleted" BOOLEAN DEFAULT false)`,
     );
-    url.searchParams.set('options', `-c search_path=${schema}`);
+    url.searchParams.set('options', `-c timezone=UTC -c search_path=${schema}`);
     prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
     });
@@ -393,6 +393,124 @@ describe('durable video dispatch ownership', () => {
     });
     expect(
       await claims.claim(context('bound-duplicate', 'bound-timeout')),
+    ).toBe(false);
+  });
+
+  it('does not release a stale unbound snapshot after its owner binds an output', async () => {
+    const owner = context('race-root', 'bind-race');
+    await output('race-root', IngredientStatus.FAILED);
+    expect(await claims.claim(owner)).toBe(true);
+    await pool.query(
+      `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'bind-race'`,
+    );
+    const stale = await prisma.videoGenerationDispatch.findUniqueOrThrow({
+      where: {
+        organizationId_sourceActionId: {
+          organizationId: 'org-1',
+          sourceActionId: 'bind-race',
+        },
+      },
+    });
+    await claims.bindOutputs(owner, ['race-root']);
+    const snapshotRead = vi
+      .spyOn(prisma.videoGenerationDispatch, 'findUnique')
+      .mockResolvedValueOnce(stale);
+    try {
+      expect(await claims.findReplay('org-1', 'bind-race')).not.toBeNull();
+      expect(await claims.claim(context('race-duplicate', 'bind-race'))).toBe(
+        false,
+      );
+    } finally {
+      snapshotRead.mockRestore();
+    }
+  });
+
+  it.each(['soft', 'hard'])(
+    'recovers an expired never-bound claim after %s deletion',
+    async (deletion) => {
+      const sourceActionId = `deleted-unbound-${deletion}`;
+      const owner = context(sourceActionId, sourceActionId);
+      await output(sourceActionId);
+      expect(await claims.claim(owner)).toBe(true);
+      await pool.query(
+        `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = $1`,
+        [sourceActionId],
+      );
+      await pool.query(
+        deletion === 'soft'
+          ? `UPDATE "${schema}"."ingredients" SET "isDeleted" = true WHERE "id" = $1`
+          : `DELETE FROM "${schema}"."ingredients" WHERE "id" = $1`,
+        [sourceActionId],
+      );
+      expect(await claims.findReplay('org-1', sourceActionId)).toBeNull();
+      expect(
+        await claims.claim(context(`${sourceActionId}-retry`, sourceActionId)),
+      ).toBe(true);
+    },
+  );
+
+  it('starts a new grace period when retrying a failed old claim', async () => {
+    const owner = context('old-grace', 'new-grace');
+    expect(await claims.claim(owner)).toBe(true);
+    await pool.query(
+      `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'new-grace'`,
+    );
+    await claims.releaseFailed(owner);
+    const next = context('fresh-grace', 'new-grace');
+    await output('fresh-grace', IngredientStatus.FAILED);
+    expect(await claims.claim(next)).toBe(true);
+    expect(await claims.findReplay('org-1', 'new-grace')).toEqual({
+      ingredientIds: ['fresh-grace'],
+    });
+  });
+
+  it('does not treat a quote-group timeout marker as provider failure proof', async () => {
+    const owner = context('group-timeout', 'group-timeout');
+    await output('group-timeout', IngredientStatus.FAILED);
+    expect(await claims.claim(owner)).toBe(true);
+    await claims.bindOutputs(owner, ['group-timeout']);
+    const quote = quoteModelBillablePricing(
+      billableProfile(),
+      {
+        modelKey: 'test/model',
+        provider: 'replicate',
+        outputs: 1,
+        requests: 1,
+      },
+      1,
+      new Date().toISOString(),
+    );
+    if (quote.status !== 'priced') throw new Error(quote.reason);
+    await pool.query(
+      `UPDATE "${schema}"."ingredients" SET "generationBilling" = $1 WHERE "id" = 'group-timeout'`,
+      [
+        {
+          kind: 'quote-group',
+          reservationId: 'group-timeout-hold',
+          outputIndex: 0,
+        },
+      ],
+    );
+    await pool.query(
+      `INSERT INTO "${schema}"."credit_reservations" ("id", "organizationId", "workloadType", "metadata") VALUES ($1, $2, $3, $4)`,
+      [
+        'group-timeout-hold',
+        'org-1',
+        'media-generation-group',
+        {
+          modelQuote: quote.snapshot,
+          boundOutputIds: ['group-timeout'],
+          failedOutputIds: ['group-timeout'],
+          dispatchClosed: true,
+          completedArtifacts: [],
+        },
+      ],
+    );
+    expect(await claims.findReplay('org-1', 'group-timeout')).toEqual({
+      ingredientIds: ['group-timeout'],
+    });
+    expect(
+      await claims.claim(context('group-timeout-duplicate', 'group-timeout')),
     ).toBe(false);
   });
 
