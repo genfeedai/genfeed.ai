@@ -1,7 +1,7 @@
-import { act, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import HomeAgents from '@web-components/home/_agents';
 import type { ImgHTMLAttributes } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/image', () => ({
   default: ({
@@ -11,35 +11,6 @@ vi.mock('next/image', () => ({
     <span data-src={typeof props.src === 'string' ? props.src : undefined} />
   ),
 }));
-
-/** The share of the scene that has to show before it plays. */
-const SCENE_THRESHOLD = 0.35;
-
-let notify: (isIntersecting: boolean) => void = () => undefined;
-
-function stubObserver(): void {
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(
-        callback: IntersectionObserverCallback,
-        options?: IntersectionObserverInit,
-      ) {
-        // Next's Link makes observers of its own; only the scene's is driven.
-        if (options?.threshold === SCENE_THRESHOLD) {
-          notify = (isIntersecting) =>
-            callback(
-              [{ isIntersecting } as IntersectionObserverEntry],
-              this as unknown as IntersectionObserver,
-            );
-        }
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-}
 
 describe('HomeAgents', () => {
   it('tells visitors to start in their agent and review in the dashboard', () => {
@@ -78,43 +49,5 @@ describe('HomeAgents', () => {
       'home-agents-heading',
     );
     expect(screen.getAllByRole('listitem')).toHaveLength(8);
-  });
-
-  it('marks no agent as connected at rest', () => {
-    render(<HomeAgents />);
-
-    expect(
-      screen
-        .getAllByRole('listitem')
-        .filter((item) => item.hasAttribute('data-connected')),
-    ).toHaveLength(0);
-  });
-
-  describe('when it plays', () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-      stubObserver();
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-      vi.unstubAllGlobals();
-    });
-
-    const connected = () =>
-      screen
-        .getAllByRole('listitem')
-        .filter((item) => item.getAttribute('data-connected') === 'true')
-        .map((item) => item.textContent);
-
-    it('connects the agents one after another', () => {
-      render(<HomeAgents />);
-
-      act(() => notify(true));
-      expect(connected()).toEqual([expect.stringContaining('Claude')]);
-
-      act(() => vi.advanceTimersByTime(1400));
-      expect(connected()).toEqual([expect.stringContaining('OpenAI')]);
-    });
   });
 });

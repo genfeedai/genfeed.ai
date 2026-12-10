@@ -108,11 +108,3 @@ export interface HomeReviewRow {
   state: string;
   variant: 'outline' | 'success' | 'info';
 }
-
-/** One agent family on the homepage grid, with its install page. */
-export interface HomeAgentItem {
-  description: string;
-  href: string;
-  logo: string;
-  name: string;
-}
