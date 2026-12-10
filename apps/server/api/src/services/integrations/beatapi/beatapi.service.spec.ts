@@ -3,6 +3,7 @@ import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  BeatApiConfirmedFailureError,
   BeatApiService,
   BeatApiSubmissionUncertainError,
 } from './beatapi.service';
@@ -62,16 +63,21 @@ describe('BeatAPI video generation', () => {
     ).rejects.toThrow('not configured');
     expect(fetch).not.toHaveBeenCalled();
   });
-  it('allows fallback on a confirmed failed task', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(envelope({ status: 'failed', output: null })),
-    );
-    await expect(service().generateVideo('seedance-2', input)).rejects.toThrow(
-      'generation failed',
-    );
-  });
   it.each([
+    Response.json({}, { status: 422 }),
+    envelope({ status: 'failed', output: null }),
+  ])(
+    'classifies an explicit rejection or terminal failure as confirmed',
+    async (response) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+      await expect(
+        service().generateVideo('seedance-2', input),
+      ).rejects.toBeInstanceOf(BeatApiConfirmedFailureError);
+    },
+  );
+  it.each([
+    Response.json({}, { status: 408 }),
+    Response.json({}, { status: 409 }),
     Response.json({}, { status: 503 }),
     Response.json({ id: 'wrong-envelope' }),
     envelope({

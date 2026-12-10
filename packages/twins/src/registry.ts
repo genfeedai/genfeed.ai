@@ -4,6 +4,7 @@ import { createFliqTwin } from './twins/fliq/index.js';
 import { createLlmTwin } from './twins/llm/index.js';
 import { createReplicateTwin } from './twins/replicate/index.js';
 import {
+  CDN_HOST,
   createStorageTwin,
   MEDIA_PREFIX,
   type StorageFixture,
@@ -24,6 +25,14 @@ export interface ProviderTwinConfig {
   cdnOrigin?: string;
   /** Files the CDN bucket starts with, under `twin-media/`. */
   mediaFixtures?: readonly StorageFixture[];
+}
+
+/** The files service downloads directly from this origin, outside the proxy. */
+export function localCdn(port: number) {
+  return {
+    listener: { host: CDN_HOST, https: true, port, twin: 'storage' },
+    origin: `https://localhost:${port}`,
+  };
 }
 
 /**
