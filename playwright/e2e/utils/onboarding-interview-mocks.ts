@@ -18,10 +18,15 @@ interface InterviewAnswerRequest {
   isOnboarding: boolean;
 }
 
-export async function setupOnboardingInterviewMocks(page: Page) {
+export async function setupOnboardingInterviewMocks(
+  page: Page,
+  options: { isFinalResponseLost?: boolean } = {},
+) {
   const answerRequests: InterviewAnswerRequest[] = [];
   const answers: Record<string, BrandInterviewAnswerValue> = {};
   let started = false;
+  let hasLostResponse = false;
+  const startRequests: string[] = [];
   const progress = () => ({
     totalFields: 5,
     answeredFields: Object.keys(answers).length,
@@ -32,10 +37,15 @@ export async function setupOnboardingInterviewMocks(page: Page) {
       ? BrandInterviewStatus.COMPLETED
       : BrandInterviewStatus.IN_PROGRESS;
   await page.route(
-    createPlaywrightMockApiRoutePattern('brands/[^/]+/interview/active$'),
+    createPlaywrightMockApiRoutePattern(
+      'brands/[^/]+/interview/active(?:\\?.*)?$',
+    ),
     async (route) => {
       const active: IActiveBrandInterview | null =
-        started && status() === BrandInterviewStatus.IN_PROGRESS
+        started &&
+        (status() === BrandInterviewStatus.IN_PROGRESS ||
+          new URL(route.request().url()).searchParams.get('isOnboarding') ===
+            'true')
           ? {
               id: 'interview-1',
               brandId: 'brand-1',
@@ -56,6 +66,7 @@ export async function setupOnboardingInterviewMocks(page: Page) {
     createPlaywrightMockApiRoutePattern('brands/[^/]+/interview$'),
     async (route) => {
       started = true;
+      startRequests.push(route.request().url());
       const result: IBrandInterviewStartResult = {
         interviewId: 'interview-1',
         brandId: 'brand-1',
@@ -92,8 +103,17 @@ export async function setupOnboardingInterviewMocks(page: Page) {
         steps: [],
         answeredFields: answers,
       };
+      if (
+        result.isComplete &&
+        options.isFinalResponseLost &&
+        !hasLostResponse
+      ) {
+        hasLostResponse = true;
+        await route.abort('failed');
+        return;
+      }
       await route.fulfill({ json: result });
     },
   );
-  return { answerRequests };
+  return { answerRequests, startRequests };
 }

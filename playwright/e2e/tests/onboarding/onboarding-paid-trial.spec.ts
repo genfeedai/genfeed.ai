@@ -270,4 +270,39 @@ test.describe('Paid trial onboarding', () => {
       fullPage: true,
     });
   });
+  test('recovers a committed final answer after losing its response without starting another interview', async ({
+    neverPaidOnboardingPage: page,
+  }) => {
+    const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
+    const { answerRequests, startRequests } =
+      await setupOnboardingInterviewMocks(page, { isFinalResponseLost: true });
+    await page.reload();
+    await page.getByRole('button', { name: 'Right here in Genfeed' }).click();
+    await page
+      .getByRole('button', { name: 'Tell us about your brand' })
+      .click();
+    await page.getByRole('button', { name: 'Start brand interview' }).click();
+    for (const name of [
+      'A service business',
+      'Solo founders',
+      'Friendly',
+      'Find customers',
+      'Three times a week',
+    ]) {
+      await page.getByRole('button', { name, exact: true }).click();
+    }
+    await expect.poll(() => answerRequests.length).toBe(5);
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Review/ })).toBeVisible();
+    await page.getByRole('button', { name: /Review/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Your brand kit', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Pay $5', exact: true }),
+    ).toBeEnabled();
+    expect(startRequests).toHaveLength(1);
+    expect(answerRequests).toHaveLength(5);
+    expect(draftRequests).toHaveLength(0);
+  });
 });
