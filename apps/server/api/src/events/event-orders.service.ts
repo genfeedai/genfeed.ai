@@ -60,7 +60,7 @@ export interface EventOrderView {
 }
 
 /** One photo of a checkout, for the live "making your photos" page. */
-export interface EventCheckoutPhoto {
+interface EventCheckoutPhoto {
   height: number | null;
   lookKey: string;
   position: number;
