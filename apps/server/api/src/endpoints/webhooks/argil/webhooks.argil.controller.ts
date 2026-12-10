@@ -24,7 +24,7 @@ export class ArgilWebhookController {
   @HttpCode(200)
   @Post('callback')
   async handleCallback(
-    @Body() body: ArgilWebhookPayload,
+    @Body() body: ArgilWebhookPayload, // body-validation-audit: ignore - data.videoId is checked as a string and the signed token asserted before the service reads the provider fields
     @Query('token') token?: string,
   ) {
     const videoId = body?.data?.videoId;

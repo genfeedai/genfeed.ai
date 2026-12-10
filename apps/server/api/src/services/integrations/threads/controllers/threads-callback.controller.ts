@@ -25,7 +25,7 @@ export class ThreadsCallbackController {
   @Post('deauthorize')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async deauthorize(
-    @Body('signed_request') signedRequest: unknown,
+    @Body('signed_request') signedRequest: unknown, // body-validation-audit: ignore - the service requires a string and verifies its HMAC signature
   ): Promise<{ success: true }> {
     await this.threadsCallbackService.handleDeauthorization(signedRequest);
     return { success: true };
@@ -34,7 +34,9 @@ export class ThreadsCallbackController {
   @HttpCode(200)
   @Post('data-deletion')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  dataDeletion(@Body('signed_request') signedRequest: unknown) {
+  dataDeletion(
+    @Body('signed_request') signedRequest: unknown, // body-validation-audit: ignore - the service requires a string and verifies its HMAC signature
+  ) {
     return this.threadsCallbackService.handleDataDeletion(signedRequest);
   }
 

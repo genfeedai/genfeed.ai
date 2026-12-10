@@ -6,12 +6,12 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { returnBadRequest } from '@api/helpers/utils/response/response.util';
+import {
+  WhatsappSendMessageDto,
+  WhatsappSendTemplateDto,
+} from '@api/services/integrations/whatsapp/dto/whatsapp-send.dto';
 import { WhatsappService } from '@api/services/integrations/whatsapp/services/whatsapp.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
-import type {
-  IWhatsappSendMessageParams,
-  IWhatsappSendTemplateParams,
-} from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
@@ -31,17 +31,10 @@ export class WhatsappController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async sendMessage(
     @CurrentUser() user: User,
-    @Body() body: IWhatsappSendMessageParams & { brandId: string },
+    @Body() body: WhatsappSendMessageDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url, { to: body.to });
-
-    if (!body.brandId) {
-      return returnBadRequest({
-        detail: 'Brand ID is required',
-        title: 'Invalid payload',
-      });
-    }
 
     const brand = await this.brandsService.findOneSelect(
       { id: body.brandId, organizationId: user.organizationId },
@@ -68,20 +61,13 @@ export class WhatsappController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async sendTemplateMessage(
     @CurrentUser() user: User,
-    @Body() body: IWhatsappSendTemplateParams & { brandId: string },
+    @Body() body: WhatsappSendTemplateDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url, {
       templateSid: body.templateSid,
       to: body.to,
     });
-
-    if (!body.brandId) {
-      return returnBadRequest({
-        detail: 'Brand ID is required',
-        title: 'Invalid payload',
-      });
-    }
 
     const brand = await this.brandsService.findOneSelect(
       { id: body.brandId, organizationId: user.organizationId },

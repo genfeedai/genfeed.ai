@@ -79,7 +79,7 @@ export class WebhooksController {
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async triggerWebhook(
     @Param('webhookId') webhookIdSuffix: string,
-    @Body() payload: WebhookPayload,
+    @Body() payload: WebhookPayload, // body-validation-audit: ignore - free-form workflow input by design; the secret or bearer check runs before the payload is used
     @Headers('x-webhook-secret') secretHeader?: string,
     @Headers('authorization') authHeader?: string,
     @Headers('idempotency-key') idempotencyKeyHeader?: string,
