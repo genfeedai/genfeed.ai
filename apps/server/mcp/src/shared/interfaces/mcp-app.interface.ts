@@ -15,7 +15,8 @@ export type McpCardLayout =
   | 'cards'
   | 'media'
   | 'organizations'
-  | 'posts';
+  | 'posts'
+  | 'versions';
 
 /**
  * A connected social account as the app shows it: its picture with the

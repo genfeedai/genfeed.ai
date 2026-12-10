@@ -410,6 +410,7 @@ describe('cards the app already builds, shown over MCP', () => {
     it('shows a card per version, why it is on brand, and a button for more', () => {
       const view = buildCardView('show_versions', {}, [versions]);
 
+      expect(view?.layout).toBe('versions');
       expect(view?.cards).toHaveLength(3);
       const [ready, processing, more] = view?.cards ?? [];
       expect(ready.facts).toContainEqual({
@@ -420,7 +421,7 @@ describe('cards the app already builds, shown over MCP', () => {
       expect(ready.actions?.map((action) => action.label)).toEqual([
         'Use this',
         'Make variations',
-        'Save as draft',
+        'Save draft',
         'Schedule',
       ]);
       expect(processing.facts).toContainEqual({

@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
-import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentUiAction,
+  AgentVersionTile,
+} from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
@@ -1758,12 +1761,13 @@ describe('follow-up feedback on a summary card', () => {
 });
 
 describe('follow-ups on a finished result', () => {
+  // The pick first, the equal-width row next, the paid one as a quiet link.
   const FOLLOW_UP_LABELS = [
     'Use this',
-    'Make variations',
     'Animate',
-    'Save as draft',
+    'Save draft',
     'Schedule',
+    'Make variations',
   ];
   const image = {
     id: 'asset-1',
@@ -1798,9 +1802,9 @@ describe('follow-ups on a finished result', () => {
 
     expect(followUpButtons().map((button) => button.textContent)).toEqual([
       'Use this',
-      'Make variations',
-      'Save as draft',
+      'Save draft',
       'Schedule',
+      'Make variations',
     ]);
   });
 
@@ -1847,7 +1851,9 @@ describe('follow-ups on a finished result', () => {
   it('offers retry in place when the host refuses a follow-up', async () => {
     result('generate', image);
 
-    followUpButtons()[1]?.click();
+    followUpButtons()
+      .find((button) => button.textContent === 'Make variations')
+      ?.click();
     await vi.advanceTimersByTimeAsync(0);
     const call = vi
       .mocked(window.parent.postMessage)
@@ -1868,7 +1874,131 @@ describe('follow-ups on a finished result', () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(
       'Request was not accepted',
     );
-    expect(followUpButtons()[1]?.textContent).toBe('Retry make variations');
+    expect(
+      followUpButtons().find((button) =>
+        button.textContent?.includes('make variations'),
+      )?.textContent,
+    ).toBe('Retry make variations');
+  });
+});
+
+describe('versions review', () => {
+  const versionsView = (versions: AgentVersionTile[]) =>
+    buildCardView('show_versions', {}, [
+      {
+        type: 'versions_card',
+        id: 'versions-example-r1',
+        briefId: 'example',
+        rounds: 1,
+        title: 'Versions',
+        versions,
+      },
+    ]);
+  const ready = {
+    assetId: 'ready-video',
+    assetKind: 'video',
+    id: 'v1',
+    label: 'Version 1',
+    round: 1,
+    status: 'ready',
+    url: 'https://cdn.genfeed.ai/version.mp4',
+  } satisfies AgentVersionTile;
+  const pending = {
+    assetId: 'pending-image',
+    assetKind: 'image',
+    id: 'v2',
+    label: 'Version 2',
+    round: 1,
+    status: 'processing',
+  } satisfies AgentVersionTile;
+  const picker = () => [
+    ...document.querySelectorAll<HTMLButtonElement>('fieldset button'),
+  ];
+
+  it('reviews one version at a time in a split card with an aligned button row', () => {
+    message('ui/notifications/tool-result', {
+      structuredContent: { genfeedCards: versionsView([ready, pending]) },
+    });
+
+    expect(
+      document.querySelectorAll('[data-testid="version-review"]'),
+    ).toHaveLength(1);
+    expect(document.querySelector('video')?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/version.mp4',
+    );
+    expect(picker().map((button) => button.textContent)).toEqual([
+      'Version 1',
+      'Version 2 · Generating',
+    ]);
+    expect(
+      picker().map((button) => button.getAttribute('aria-pressed')),
+    ).toEqual(['true', 'false']);
+    expect(
+      [...document.querySelectorAll('[data-testid="follow-ups"] button')].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(['Use this', 'Save draft', 'Schedule', 'Make variations']);
+    expect(document.body.textContent).toContain('2 versions');
+    expect(document.body.textContent).toContain('Generate more');
+  });
+
+  it('shows no picker for a single version', () => {
+    message('ui/notifications/tool-result', {
+      structuredContent: { genfeedCards: versionsView([ready]) },
+    });
+
+    expect(picker()).toHaveLength(0);
+    expect(document.body.textContent).toContain('1 version');
+  });
+
+  it('replaces a pending version with its media without allowing early acceptance', async () => {
+    message('ui/notifications/tool-result', {
+      structuredContent: { genfeedCards: versionsView([ready, pending]) },
+    });
+    picker()[1]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const review = document.querySelector('[data-testid="version-review"]');
+    expect(review?.textContent).toContain('Version 2');
+    expect(review?.querySelector('[data-testid="follow-ups"]')).toBeNull();
+    expect(review?.querySelector('video')).toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(hostCalls('tools/call').at(-1)?.params).toEqual({
+      name: 'get_job_status',
+      arguments: { jobId: 'pending-image' },
+    });
+    reply(hostCalls('tools/call').at(-1)?.id, {
+      structuredContent: {
+        genfeedCards: buildCardView('get_job_status', {
+          id: 'pending-image',
+          category: 'IMAGE',
+          status: 'COMPLETED',
+          url: 'https://cdn.genfeed.ai/version.png',
+        }),
+      },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const done = document.querySelector('[data-testid="version-review"]');
+    expect(done?.querySelector('h2')?.textContent).toContain('Version 2');
+    expect(done?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/version.png',
+    );
+    expect(
+      done?.querySelector('[data-testid="follow-ups"]')?.textContent,
+    ).toContain('Use this');
+    expect(picker()[1]?.textContent).toBe('Version 2');
+    picker()[0]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    picker()[1]?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(
+      document
+        .querySelector('[data-testid="version-review"] img')
+        ?.getAttribute('src'),
+    ).toBe('https://cdn.genfeed.ai/version.png');
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(hostCalls('tools/call')).toHaveLength(1);
   });
 });
 
@@ -1907,11 +2037,13 @@ it('plays ready versions inline and replaces a pending version without allowing 
   expect(document.querySelector('video')?.getAttribute('src')).toBe(
     'https://cdn.genfeed.ai/version.mp4',
   );
-  const pending = document.querySelectorAll('article.media-card')[1];
+  document.querySelectorAll<HTMLButtonElement>('fieldset button')[1]?.click();
+  await vi.advanceTimersByTimeAsync(0);
+  const pending = document.querySelector('[data-testid="version-review"]');
   expect(pending?.textContent).toContain('Version 2');
   expect(pending?.querySelector('[data-testid="follow-ups"]')).toBeNull();
   expect(document.querySelectorAll('[data-testid="follow-ups"]')).toHaveLength(
-    1,
+    0,
   );
   await vi.advanceTimersByTimeAsync(5000);
   expect(hostCalls('tools/call').at(-1)?.params).toEqual({
