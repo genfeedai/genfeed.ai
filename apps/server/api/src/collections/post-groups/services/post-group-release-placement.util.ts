@@ -29,8 +29,10 @@ export function placedAtOrBeforePublish(
  * earliest schedule of the targets that will actually go out.
  *
  * The group's value stays authoritative where it is a deliberate placement:
- * a live release, and a queued one already past due, are the two cases the
- * calendar lets an operator move "card only" without touching the targets.
+ * a live release, and an overdue queued one moved forward from its targets,
+ * are the cases the calendar lets an operator move "card only". A group slot
+ * earlier than every active target is stale after rescheduling, even once
+ * that old slot is past due.
  */
 export function releasePlacement(
   group: SchedulerPostGroup,
@@ -73,16 +75,18 @@ export function releasePlacement(
   if (queuedTimes.length === 0) {
     return group.scheduledAt;
   }
+  const earliestQueuedTime = Math.min(...queuedTimes);
 
   const isQueued =
     status === ReleaseStatus.SCHEDULED || status === ReleaseStatus.PAUSED;
   if (
     isQueued &&
     group.scheduledAt &&
-    group.scheduledAt.getTime() <= now.getTime()
+    group.scheduledAt.getTime() <= now.getTime() &&
+    group.scheduledAt.getTime() >= earliestQueuedTime
   ) {
     return group.scheduledAt;
   }
 
-  return new Date(Math.min(...queuedTimes));
+  return new Date(earliestQueuedTime);
 }
