@@ -1,9 +1,11 @@
 'use client';
 import { useOnboarding } from '@contexts/onboarding/onboarding-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { getBrandOrganizationAccountType } from '@contexts/user/brand-context/brand-context.helpers';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import {
   APP_ROUTES,
+  isExpertAccountType,
   ONBOARDING_CAMPAIGN_IMAGE_SLOTS,
   ONBOARDING_DRAFT_PLATFORMS,
   ONBOARDING_MAX_DRAFT_REWRITES,
@@ -11,6 +13,7 @@ import {
   ONBOARDING_MAX_MEDIA_RETRIES,
 } from '@genfeedai/contracts/constants';
 import type {
+  BrandInterviewAnswerValue,
   IOnboardingDraftContext,
   IOnboardingDraftRun,
   IOnboardingFirstDraft,
@@ -44,6 +47,16 @@ import {
   useCompleteOnboarding,
 } from '../../_expert/use-complete-onboarding.hook';
 import { isValidOnboardingLink, toOnboardingLink } from './first-drafts.util';
+import {
+  readCheckout,
+  readContext,
+  readHasBrandInput,
+  readInterviewView,
+  readScannedTone,
+  readScanUnderstood,
+  readUnderstood,
+  resolveResumePhase,
+} from './first-drafts-view.util';
 
 const FULL_REWRITES = Object.fromEntries(
   ONBOARDING_DRAFT_PLATFORMS.map((platform) => [
@@ -51,8 +64,6 @@ const FULL_REWRITES = Object.fromEntries(
     ONBOARDING_MAX_DRAFT_REWRITES,
   ]),
 ) as FirstDraftsState['draftRewritesRemaining'];
-
-const RESUMABLE_PHASES: readonly FirstDraftsPhase[] = ['channels', 'desktop'];
 
 /** How long the wallet gets to show a payment before the member is told to retry. */
 const PAYMENT_POLL_ATTEMPTS = 30;
@@ -62,7 +73,8 @@ function toStepId(
   phase: FirstDraftsPhase,
   workingStep: FirstDraftsWorkingStep,
 ): FirstDraftsStepId {
-  if (phase === 'url' || phase === 'context') return 'brand';
+  if (phase === 'url' || phase === 'context' || phase === 'interview')
+    return 'brand';
   if (phase === 'working')
     return workingStep === 'scanning' ? 'brand' : 'posts';
   return phase === 'review' ? 'posts' : phase;
@@ -82,98 +94,10 @@ function waitFor(milliseconds: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-function readCheckout(value: string | null): FirstDraftsCheckout | null {
-  return value === 'success' || value === 'cancelled' ? value : null;
-}
-
-/**
- * The step a member left from or was sent back to (an account provider's
- * return URL, a link from the workspace). Only the steps after the drafts can
- * resume, and only once a run exists.
- */
-function resolveResumePhase(
-  step: string | null,
-  view: unknown,
-): FirstDraftsPhase | null {
-  const saved =
-    typeof view === 'object' &&
-    view !== null &&
-    'phase' in view &&
-    typeof view.phase === 'string'
-      ? view.phase
-      : null;
-  return (
-    RESUMABLE_PHASES.find((phase) => phase === step) ??
-    RESUMABLE_PHASES.find((phase) => phase === saved) ??
-    null
-  );
-}
-
-/** The answers a member gave in place of a link; they wait for the payment. */
-function readContext(view: unknown): IOnboardingDraftContext | null {
-  if (typeof view !== 'object' || view === null || !('context' in view))
-    return null;
-  const saved = view.context;
-  if (typeof saved !== 'object' || saved === null) return null;
-  const offer =
-    'offer' in saved && typeof saved.offer === 'string' ? saved.offer : '';
-  const audience =
-    'audience' in saved && typeof saved.audience === 'string'
-      ? saved.audience
-      : '';
-  return offer || audience
-    ? { ...(audience ? { audience } : {}), ...(offer ? { offer } : {}) }
-    : null;
-}
-
-function readHasBrandInput(view: unknown): boolean {
-  return (
-    typeof view === 'object' &&
-    view !== null &&
-    'hasBrandInput' in view &&
-    view.hasBrandInput === true
-  );
-}
-
-function readUnderstood(view: unknown): FirstDraftsUnderstood | null {
-  if (typeof view !== 'object' || view === null || !('understood' in view))
-    return null;
-  const saved = view.understood;
-  if (typeof saved !== 'object' || saved === null) return null;
-  const offer =
-    'offer' in saved && typeof saved.offer === 'string' ? saved.offer : '';
-  const audience =
-    'audience' in saved && typeof saved.audience === 'string'
-      ? saved.audience
-      : '';
-  return offer || audience
-    ? { ...(audience ? { audience } : {}), ...(offer ? { offer } : {}) }
-    : null;
-}
-
-function readScannedTone(view: unknown): string | null {
-  if (typeof view !== 'object' || view === null || !('tone' in view))
-    return null;
-  return typeof view.tone === 'string' && view.tone.trim()
-    ? view.tone.trim()
-    : null;
-}
-
-/** The first offer and audience the scan found on the site, if it found any. */
-function readScanUnderstood(
-  scan: IOnboardingScanResult,
-): FirstDraftsUnderstood | null {
-  const suggestions = scan.summary?.suggestions;
-  const offer = suggestions?.offers[0];
-  const audience = suggestions?.audiences[0];
-  return offer || audience
-    ? { ...(audience ? { audience } : {}), ...(offer ? { offer } : {}) }
-    : null;
-}
-
 export function useFirstDrafts(): FirstDraftsState {
   const { getToken } = useAuthIdentity();
-  const { brandId, organizationId, isBrandScopeResolved } = useBrand();
+  const { brandId, organizationId, isBrandScopeResolved, selectedBrand } =
+    useBrand();
   const { currentUser, isLoading } = useCurrentUser();
   const { handleStepComplete, steps } = useOnboarding();
   const completeOnboarding = useCompleteOnboarding();
@@ -181,8 +105,20 @@ export function useFirstDrafts(): FirstDraftsState {
   const { replace } = useRouter();
   const [url, setUrl] = useState('');
   const [savedPhase, setPhase] = useState<FirstDraftsPhase>('url');
+  const interviewLifetime = useRef({ phase: savedPhase, version: 0 });
+  if (interviewLifetime.current.phase !== savedPhase) {
+    interviewLifetime.current = {
+      phase: savedPhase,
+      version: interviewLifetime.current.version + 1,
+    };
+  }
+  const interviewVersion = interviewLifetime.current.version;
   const [isNeverPaid, setIsNeverPaid] = useState(false);
   const [hasBrandInput, setHasBrandInput] = useState(false);
+  const [isInterview, setIsInterview] = useState(false);
+  const [interviewAnswers, setInterviewAnswers] = useState<
+    Record<string, BrandInterviewAnswerValue>
+  >({});
   const [isScanning, setIsScanning] = useState(false);
   const [isPaymentPending, setIsPaymentPending] = useState(false);
   const [savedContext, setSavedContext] =
@@ -316,6 +252,8 @@ export function useFirstDrafts(): FirstDraftsState {
     setError(null);
     setPhase('url');
     setHasBrandInput(false);
+    setIsInterview(false);
+    setInterviewAnswers({});
     setIsScanning(false);
     setIsPaymentPending(false);
     setSavedContext(null);
@@ -359,6 +297,9 @@ export function useFirstDrafts(): FirstDraftsState {
         setUnderstood(readUnderstood(view));
         const savedInput = readHasBrandInput(view);
         setHasBrandInput(savedInput);
+        const interviewView = readInterviewView(view);
+        setIsInterview(interviewView.isInterview);
+        setInterviewAnswers(interviewView.answers);
         returnedContext = readContext(view);
         setSavedContext(returnedContext);
         const returned = readCheckout(searchParams.get('checkout'));
@@ -381,6 +322,11 @@ export function useFirstDrafts(): FirstDraftsState {
           setIsPaymentPending(true);
           isPaidReturn = true;
         } else if (returned === 'cancelled') setPhase('trial');
+        else if (
+          interviewView.isInterview &&
+          (interviewView.isPending || !savedInput)
+        )
+          setPhase('interview');
         else if (
           neverPaid &&
           savedInput &&
@@ -407,7 +353,10 @@ export function useFirstDrafts(): FirstDraftsState {
       )
         await startAfterPayment(controller.signal, returnedContext);
     })();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      interviewLifetime.current.version += 1;
+    };
   }, [
     brandId,
     currentUser?.id,
@@ -430,6 +379,8 @@ export function useFirstDrafts(): FirstDraftsState {
         storageKey,
         JSON.stringify({
           context: savedContext,
+          isInterview,
+          interviewAnswers,
           hasBrandInput,
           phase: savedPhase,
           tone: scannedTone,
@@ -440,6 +391,8 @@ export function useFirstDrafts(): FirstDraftsState {
     } catch {}
   }, [
     hasBrandInput,
+    isInterview,
+    interviewAnswers,
     isRestoring,
     resolvedScope,
     savedContext,
@@ -609,6 +562,8 @@ export function useFirstDrafts(): FirstDraftsState {
     setIsScanning(true);
     setHasBrandInput(true);
     setPhase('trial');
+    setIsInterview(false);
+    setInterviewAnswers({});
     scanPromise.current = (async () => {
       try {
         const scanned = await (await getService()).scanBrand(
@@ -853,7 +808,9 @@ export function useFirstDrafts(): FirstDraftsState {
   const stepIndex = stepIds.indexOf(toStepId(phase, workingStep));
   const phaseOf = (stepId: FirstDraftsStepId): FirstDraftsPhase =>
     stepId === 'brand'
-      ? 'url'
+      ? isInterview && !result
+        ? 'interview'
+        : 'url'
       : stepId === 'posts'
         ? result || (hasTrial && isPaid)
           ? 'review'
@@ -931,7 +888,13 @@ export function useFirstDrafts(): FirstDraftsState {
         onStart();
         return;
       }
-      if (!brandId || phase === 'working' || phase === 'context') return;
+      if (
+        !brandId ||
+        phase === 'working' ||
+        phase === 'context' ||
+        phase === 'interview'
+      )
+        return;
       if (!isStepOpen(stepIds[stepIndex + 1]) && !result) return;
       const next = stepIds[stepIndex + 1];
       if (searchParams.get('step')) replace(APP_ROUTES.ONBOARDING.BRAND);
@@ -950,7 +913,47 @@ export function useFirstDrafts(): FirstDraftsState {
     onRetryMedia: () => void retryMedia(),
     onRewrite: (platform) => void rewriteDraft(platform),
     onVerdict,
-    onSkipLink: () => setPhase('context'),
+    onSkipLink: () => {
+      if (isExpertAccountType(getBrandOrganizationAccountType(selectedBrand))) {
+        void handleStepComplete(
+          'brand',
+          undefined,
+          () => liveScope.current === scopeKey,
+        ).catch((caught) => {
+          logger.error('Failed to continue Expert onboarding', caught);
+          if (liveScope.current === scopeKey) setError('continue');
+        });
+        return;
+      }
+      controllerRef.current?.abort();
+      scanPromise.current = null;
+      scannedUrl.current = '';
+      setIsScanning(false);
+      setScan(null);
+      setScannedTone(null);
+      setUnderstood(null);
+      setSavedContext(null);
+      setHasBrandInput(false);
+      setError(null);
+      setIsInterview(true);
+      setPhase('interview');
+    },
+    isInterview,
+    interviewAnswers,
+    onInterviewComplete: (answers) => {
+      if (
+        liveScope.current !== scopeKey ||
+        interviewLifetime.current.phase !== 'interview' ||
+        interviewLifetime.current.version !== interviewVersion
+      )
+        return;
+      setInterviewAnswers(answers);
+      setSavedContext(null);
+      setHasBrandInput(true);
+      setError(null);
+      if (isFirstPaidRun) setPhase('trial');
+      else void startGeneration(undefined, { isPaidStart: true });
+    },
     onStart,
     onSubmitContext: (context) => {
       if (!isFirstPaidRun) {

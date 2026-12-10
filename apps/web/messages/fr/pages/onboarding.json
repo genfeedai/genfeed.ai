@@ -408,7 +408,62 @@
       "useHere": "Utiliser Genfeed ici à la place"
     },
     "stepOf": "{current} sur {total}",
-    "railLabel": "Applications"
+    "railLabel": "Applications",
+    "interview": {
+      "title": "Construisons votre marque",
+      "description": "Choisissez une réponse à chaque question. Ajoutez vos mots en sélectionnant Saisir.",
+      "start": "Commencer l’entretien",
+      "input": "Saisir",
+      "save": "Enregistrer la réponse",
+      "saving": "Enregistrement…",
+      "limit": "{count} caractères maximum. Enregistrés dans ce champ.",
+      "review": "Voir mon kit de marque",
+      "error": "Impossible d’enregistrer votre réponse. Réessayez.",
+      "kitTitle": "Votre kit de marque",
+      "kitDescription": "Enregistré à partir de vos réponses. Lancez votre essai pour créer vos premières publications.",
+      "fields": {
+        "description": {
+          "question": "Que fait votre marque ?",
+          "options": {
+            "0": "Un logiciel",
+            "1": "Une entreprise de services",
+            "2": "Une marque de créateur"
+          }
+        },
+        "audience": {
+          "question": "À qui vous adressez-vous ?",
+          "options": {
+            "0": "Entrepreneurs indépendants",
+            "1": "Dirigeants de petites entreprises",
+            "2": "Professionnels créatifs"
+          }
+        },
+        "tone": {
+          "question": "Quel ton doit avoir votre marque ?",
+          "options": {
+            "0": "Professionnel",
+            "1": "Chaleureux",
+            "2": "Audacieux"
+          }
+        },
+        "goals": {
+          "question": "Quel est votre objectif ?",
+          "options": {
+            "0": "Développer mon audience",
+            "1": "Trouver des clients",
+            "2": "Renforcer mon expertise"
+          }
+        },
+        "frequency": {
+          "question": "À quelle fréquence souhaitez-vous publier ?",
+          "options": {
+            "0": "Chaque jour",
+            "1": "Trois fois par semaine",
+            "2": "Chaque semaine"
+          }
+        }
+      }
+    }
   },
   "plans": {
     "title": "Choisissez comment commencer.",

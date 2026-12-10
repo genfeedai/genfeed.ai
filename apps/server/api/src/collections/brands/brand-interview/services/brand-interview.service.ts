@@ -18,7 +18,13 @@ import {
   BrandInterviewStatus,
   OrganizationCategory,
 } from '@genfeedai/contracts';
-import { isExpertPositioningFieldKey } from '@genfeedai/contracts/constants';
+import {
+  isExpertPositioningFieldKey,
+  isOnboardingBrandInterviewField,
+  ONBOARDING_BRAND_INTERVIEW_FIELDS,
+  ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT,
+  ONBOARDING_BRAND_INTERVIEW_OPTIONS,
+} from '@genfeedai/contracts/constants';
 import type {
   BrandInterviewAnswerValue,
   IActiveBrandInterview,
@@ -44,8 +50,12 @@ import {
   resolveInterviewFieldKeys,
   resolveInterviewQuestionCatalog,
 } from '../constants/brand-interview-question-catalog.constant';
-
-const ANSWER_SEPARATOR_PATTERN = /[\n,]+/;
+import {
+  normalizeInterviewAnswer,
+  readInterviewAnswers,
+  resolveInterviewAnswerQuestion,
+  withInterviewAnswerLock,
+} from './brand-interview-answer.util';
 
 @Traced()
 @Injectable()
@@ -206,33 +216,66 @@ export class BrandInterviewService {
     userId: string,
     answer: string,
     fieldKeyOverride?: string,
+    isOnboarding = false,
   ): Promise<IBrandInterviewAnswerResult> {
-    const session = await this.loadActiveSession(interviewId, organizationId);
+    const save = () =>
+      this.saveAnswer(
+        interviewId,
+        organizationId,
+        answer,
+        fieldKeyOverride,
+        isOnboarding,
+      );
+    const { session, result } = await withInterviewAnswerLock(
+      this.prisma,
+      organizationId,
+      interviewId,
+      save,
+    );
+    const positioningScore = result.isComplete
+      ? await this.generatePositioningDraft(session, userId)
+      : undefined;
+    return positioningScore ? { ...result, positioningScore } : result;
+  }
+
+  private async saveAnswer(
+    interviewId: string,
+    organizationId: string,
+    answer: string,
+    fieldKeyOverride?: string,
+    isOnboarding = false,
+  ): Promise<{ session: BrandInterview; result: IBrandInterviewAnswerResult }> {
+    const session = await this.loadActiveSession(
+      interviewId,
+      organizationId,
+      isOnboarding,
+    );
+    if (session.status === BrandInterviewStatus.COMPLETED) {
+      return {
+        session,
+        result: this.buildAnswerResult(session, {
+          completenessScore:
+            session.completenessAfter ?? session.completenessBefore,
+          isComplete: true,
+          nextFieldKey: null,
+          status: BrandInterviewStatus.COMPLETED,
+        }),
+      };
+    }
     const { brandId } = session;
-    const answeredFields = this.readAnsweredFields(session);
+    const answeredFields = readInterviewAnswers(session);
 
-    const requestedKey = fieldKeyOverride?.trim() || session.currentFieldKey;
-    if (!requestedKey) {
-      throw new BadRequestException(
-        'No current question — this interview is already complete or has no remaining gaps.',
-      );
-    }
-
+    const question = resolveInterviewAnswerQuestion(
+      session,
+      fieldKeyOverride,
+      isOnboarding,
+    );
+    const requestedKey = question.fieldKey;
     const isCurrent = requestedKey === session.currentFieldKey;
-    const isPastAnswer = Object.hasOwn(answeredFields, requestedKey);
 
-    if (!isCurrent && !isPastAnswer) {
-      throw new BadRequestException(
-        'You can only answer the current question or re-save a previously answered step.',
-      );
-    }
-
-    const question = CATALOG_BY_FIELD_KEY[requestedKey];
-    if (!question) {
-      throw new BadRequestException(`Unknown field key: ${requestedKey}`);
-    }
-
-    const normalized = this.normalizeAnswer(answer, question);
+    if (isOnboarding)
+      this.assertOnboardingAnswer(session, requestedKey, answer);
+    const normalized = normalizeInterviewAnswer(answer, question);
 
     await this.writeFieldToBrand(
       brandId,
@@ -248,22 +291,30 @@ export class BrandInterviewService {
       [requestedKey]: normalized,
     };
 
-    // Re-saving a past answer updates brand + ledger but keeps the session
-    // cursor on the frontier so the user can return via the steps sidebar.
-    if (!isCurrent) {
+    // Answering an explicit non-frontier step updates brand + ledger and marks
+    // the key asked while keeping the linear frontier intact.
+    if (!isCurrent && !isOnboarding) {
+      const existingAsked = session.askedFieldKeys ?? [];
+      const nextAskedFieldKeys = existingAsked.includes(requestedKey)
+        ? existingAsked
+        : [...existingAsked, requestedKey];
       const updated = await this.prisma.brandInterview.update({
         data: {
           answeredFields: updatedAnsweredFields as Prisma.InputJsonValue,
+          askedFieldKeys: nextAskedFieldKeys,
         },
         where: scopedWhere(organizationId, { id: interviewId }),
       });
 
-      return this.buildAnswerResult(updated, {
-        completenessScore: session.completenessBefore,
-        isComplete: false,
-        nextFieldKey: session.currentFieldKey,
-        status: BrandInterviewStatus.IN_PROGRESS,
-      });
+      return {
+        session: updated,
+        result: this.buildAnswerResult(updated, {
+          completenessScore: session.completenessBefore,
+          isComplete: false,
+          nextFieldKey: session.currentFieldKey,
+          status: BrandInterviewStatus.IN_PROGRESS,
+        }),
+      };
     }
 
     const askedFieldKeys = [...(session.askedFieldKeys ?? []), requestedKey];
@@ -288,12 +339,16 @@ export class BrandInterviewService {
     const answeredInSession = new Set(Object.keys(updatedAnsweredFields));
     const askedSet = new Set(askedFieldKeys);
     const nextFieldKey =
-      resolveInterviewFieldKeys(session.isExpertPositioning).find(
-        (k) =>
-          this.isFieldIncomplete(k, incompleteKeys) &&
-          !answeredInSession.has(k) &&
-          !askedSet.has(k),
-      ) ?? null;
+      (isOnboarding
+        ? ONBOARDING_BRAND_INTERVIEW_FIELDS.find(
+            (key) => !answeredInSession.has(key),
+          )
+        : resolveInterviewFieldKeys(session.isExpertPositioning).find(
+            (k) =>
+              this.isFieldIncomplete(k, incompleteKeys) &&
+              !answeredInSession.has(k) &&
+              !askedSet.has(k),
+          )) ?? null;
 
     const isComplete = nextFieldKey === null;
     const newStatus = isComplete
@@ -312,17 +367,15 @@ export class BrandInterviewService {
       where: scopedWhere(organizationId, { id: interviewId }),
     });
 
-    const positioningScore = isComplete
-      ? await this.generatePositioningDraft(updated, userId)
-      : undefined;
-
-    return this.buildAnswerResult(updated, {
-      completenessScore: completeness.overallScore,
-      isComplete,
-      nextFieldKey,
-      positioningScore,
-      status: newStatus,
-    });
+    return {
+      session: updated,
+      result: this.buildAnswerResult(updated, {
+        completenessScore: completeness.overallScore,
+        isComplete,
+        nextFieldKey,
+        status: newStatus,
+      }),
+    };
   }
 
   /**
@@ -343,7 +396,7 @@ export class BrandInterviewService {
     }
 
     const handledKeys = new Set([
-      ...Object.keys(this.readAnsweredFields(session)),
+      ...Object.keys(readInterviewAnswers(session)),
       ...(session.askedFieldKeys ?? []),
     ]);
     const pendingExpertKey = EXPERT_INTERVIEW_FIELD_KEYS.find(
@@ -501,17 +554,28 @@ export class BrandInterviewService {
   async getActiveForBrand(
     brandId: string,
     organizationId: string,
+    isOnboarding = false,
   ): Promise<IActiveBrandInterview | null> {
-    const session = await this.prisma.brandInterview.findFirst({
+    let session = await this.prisma.brandInterview.findFirst({
       where: scopedWhere(organizationId, {
         brandId,
         status: BrandInterviewStatus.IN_PROGRESS,
       }),
     });
 
-    if (!session) {
-      return null;
+    if (!session && isOnboarding) {
+      const completed = await this.prisma.brandInterview.findFirst({
+        where: scopedWhere(organizationId, {
+          brandId,
+          status: BrandInterviewStatus.COMPLETED,
+          isExpertPositioning: false,
+        }),
+        orderBy: { createdAt: 'desc' },
+      });
+      if (completed && this.isCompletedOnboarding(completed))
+        session = completed;
     }
+    if (!session) return null;
 
     return this.buildActiveResult(session);
   }
@@ -544,6 +608,33 @@ export class BrandInterviewService {
   }
 
   // Private helpers
+
+  private assertOnboardingAnswer(
+    session: BrandInterview,
+    requestedKey: string,
+    answer: string,
+  ): void {
+    if (
+      session.isExpertPositioning ||
+      !isOnboardingBrandInterviewField(requestedKey)
+    ) {
+      throw new BadRequestException('Choose an onboarding interview field.');
+    }
+    const value = answer.trim();
+    if (requestedKey === 'description' || requestedKey === 'audience') {
+      if (!value || value.length > ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT) {
+        throw new BadRequestException(
+          'Interview input must contain 1 to 200 characters.',
+        );
+      }
+    } else if (
+      !ONBOARDING_BRAND_INTERVIEW_OPTIONS[requestedKey].some(
+        (option) => option === value,
+      )
+    ) {
+      throw new BadRequestException('Choose one of the preset answers.');
+    }
+  }
 
   private async isExpertOrganization(organizationId: string): Promise<boolean> {
     const organization = await this.prisma.organization.findFirst({
@@ -623,9 +714,21 @@ export class BrandInterviewService {
     }
   }
 
+  private isCompletedOnboarding(session: BrandInterview): boolean {
+    const answers = readInterviewAnswers(session);
+    return (
+      session.status === BrandInterviewStatus.COMPLETED &&
+      !session.isExpertPositioning &&
+      ONBOARDING_BRAND_INTERVIEW_FIELDS.every((key) =>
+        Boolean(answers[key]?.length),
+      )
+    );
+  }
+
   private async loadActiveSession(
     interviewId: string,
     organizationId: string,
+    isCompletedOnboardingAllowed = false,
   ): Promise<BrandInterview> {
     const session = await this.prisma.brandInterview.findFirst({
       where: scopedWhere(organizationId, { id: interviewId }),
@@ -635,46 +738,16 @@ export class BrandInterviewService {
       throw new NotFoundException('BrandInterview', interviewId);
     }
 
-    if (session.status !== BrandInterviewStatus.IN_PROGRESS) {
+    if (
+      session.status !== BrandInterviewStatus.IN_PROGRESS &&
+      !(isCompletedOnboardingAllowed && this.isCompletedOnboarding(session))
+    ) {
       throw new BadRequestException(
         `Interview is not in progress (current status: ${session.status}).`,
       );
     }
 
     return session;
-  }
-
-  private normalizeAnswer(
-    raw: string,
-    question: IBrandInterviewQuestion,
-  ): string | string[] {
-    if (question.answerType === 'list') {
-      const items = raw
-        .split(ANSWER_SEPARATOR_PATTERN)
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0);
-      if (items.length === 0) {
-        throw new BadRequestException('Answer must contain at least one item.');
-      }
-      return items;
-    }
-
-    if (question.answerType === 'enum') {
-      const trimmed = raw.trim();
-      if (!question.enumOptions?.includes(trimmed)) {
-        throw new BadRequestException(
-          `Invalid option "${trimmed}". Valid options: ${question.enumOptions?.join(', ')}.`,
-        );
-      }
-      return trimmed;
-    }
-
-    // text
-    const trimmed = raw.trim();
-    if (trimmed.length === 0) {
-      throw new BadRequestException('Answer cannot be empty.');
-    }
-    return trimmed;
   }
 
   /**
@@ -745,28 +818,6 @@ export class BrandInterviewService {
     ]);
   }
 
-  private readAnsweredFields(
-    session: BrandInterview,
-  ): Record<string, BrandInterviewAnswerValue> {
-    const raw = (session.answeredFields as Record<string, unknown>) ?? {};
-    const out: Record<string, BrandInterviewAnswerValue> = {};
-
-    for (const [key, value] of Object.entries(raw)) {
-      if (typeof value === 'string') {
-        out[key] = value;
-        continue;
-      }
-      if (
-        Array.isArray(value) &&
-        value.every((item) => typeof item === 'string')
-      ) {
-        out[key] = value;
-      }
-    }
-
-    return out;
-  }
-
   private formatAnswerPreview(value: BrandInterviewAnswerValue): string {
     if (Array.isArray(value)) {
       return value.filter(Boolean).join(', ');
@@ -775,7 +826,7 @@ export class BrandInterviewService {
   }
 
   private buildSteps(session: BrandInterview): IBrandInterviewStep[] {
-    const answeredFields = this.readAnsweredFields(session);
+    const answeredFields = readInterviewAnswers(session);
     const answeredKeys = new Set(Object.keys(answeredFields));
     const askedKeys = new Set(session.askedFieldKeys ?? []);
     const currentKey = session.currentFieldKey;
@@ -816,7 +867,7 @@ export class BrandInterviewService {
   }
 
   private buildProgress(session: BrandInterview): IBrandInterviewProgress {
-    const answered = Object.keys(this.readAnsweredFields(session)).length;
+    const answered = Object.keys(readInterviewAnswers(session)).length;
     const total = resolveInterviewFieldKeys(session.isExpertPositioning).length;
 
     return {
@@ -840,7 +891,7 @@ export class BrandInterviewService {
       ...(opts.positioningScore
         ? { positioningScore: opts.positioningScore }
         : {}),
-      answeredFields: this.readAnsweredFields(session),
+      answeredFields: readInterviewAnswers(session),
       completenessScore: opts.completenessScore,
       interviewId: session.id,
       isComplete: opts.isComplete,
@@ -865,7 +916,7 @@ export class BrandInterviewService {
     const progress = this.buildProgress(session);
 
     return {
-      answeredFields: this.readAnsweredFields(session),
+      answeredFields: readInterviewAnswers(session),
       brandId: session.brandId,
       completenessScore: session.completenessBefore,
       creditsCharged,
@@ -889,7 +940,7 @@ export class BrandInterviewService {
         ? (CATALOG_BY_FIELD_KEY[session.currentFieldKey] ?? null)
         : null;
 
-    const answeredFields = this.readAnsweredFields(session);
+    const answeredFields = readInterviewAnswers(session);
 
     return {
       answeredCount: Object.keys(answeredFields).length,

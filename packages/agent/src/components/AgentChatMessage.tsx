@@ -71,6 +71,8 @@ interface AgentChatMessageProps {
   deferNextSteps?: boolean;
   /** Archived thread — strip mutating card actions and retry/regenerate. */
   isReadOnly?: boolean;
+  /** Structured interview messages have no timeline metadata or actions. */
+  showFooter?: boolean;
   messageAnchorId?: string;
   isHighlighted?: boolean;
   /** Only the user turn that owns the terminal failed run may be retried. */
@@ -98,6 +100,7 @@ function AgentChatMessageInner({
   isBusy = false,
   deferNextSteps = false,
   isReadOnly = false,
+  showFooter = true,
   messageAnchorId,
   isHighlighted = false,
   isRetryableUserPrompt = false,
@@ -430,7 +433,8 @@ function AgentChatMessageInner({
 
       {/* A reply that is only a card (a plan, a result) lets the card own its
           chrome; a text reply gets the time and actions row. */}
-      {isUser || shouldRenderMessageContent || shouldShowAssistantActions ? (
+      {showFooter &&
+      (isUser || shouldRenderMessageContent || shouldShowAssistantActions) ? (
         <AgentChatMessageFooter
           isUser={isUser}
           createdAt={message.createdAt}
