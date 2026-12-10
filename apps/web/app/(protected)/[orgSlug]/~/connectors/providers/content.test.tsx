@@ -204,10 +204,14 @@ describe('SettingsIntegrationsPage', () => {
     expect(screen.getByTestId('integrations-list')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(
-      within(screen.getByTestId('provider-replicate')).getByTitle('Acme'),
+      within(screen.getByTestId('provider-replicate')).getByTestId(
+        'provider-key-organization',
+      ),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByTestId('provider-openai')).queryByTitle('Acme'),
+      within(screen.getByTestId('provider-openai')).queryByTestId(
+        'provider-key-organization',
+      ),
     ).not.toBeInTheDocument();
     expect(screen.getByText('Replicate')).toBeInTheDocument();
     expect(screen.getByText('r8_****1234')).toBeInTheDocument();

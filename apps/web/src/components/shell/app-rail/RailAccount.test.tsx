@@ -55,6 +55,20 @@ vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
   }),
 }));
 
+const settings = vi.hoisted(() => ({
+  open: vi.fn(),
+  pageId: null as string | null,
+}));
+
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModal: () => ({
+    close: vi.fn(),
+    open: settings.open,
+    pageId: settings.pageId,
+    select: vi.fn(),
+  }),
+}));
+
 vi.mock('next/navigation', () => ({
   usePathname: () => route.pathname,
 }));
@@ -108,6 +122,8 @@ describe('RailAccount', () => {
     apps.hasAppsBeyondDashboard = true;
     route.pathname = '/acme/~/workspace/overview';
     connectors.open.mockReset();
+    settings.open.mockReset();
+    settings.pageId = null;
     connectors.section = null;
     auth.isSignedIn = true;
     auth.user = {
@@ -117,13 +133,10 @@ describe('RailAccount', () => {
     };
   });
 
-  it('shows Help and only the avatar, never the name or email', () => {
+  it('shows only the avatar, never the name or email, and no Help link', () => {
     render(<RailAccount />);
 
-    expect(screen.getByTestId('app-rail-help')).toHaveAttribute(
-      'href',
-      '/settings/help',
-    );
+    expect(screen.queryByTestId('app-rail-help')).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Open account menu' }),
     ).toHaveTextContent('V');
@@ -186,46 +199,41 @@ describe('RailAccount', () => {
     expect(connectors.open).toHaveBeenCalledWith('socials');
   });
 
-  it('pins Settings above Help and links it to the organization settings', () => {
-    render(<RailAccount />);
+  it('opens the Settings modal on the organization General page and marks it pressed while it is open', () => {
+    const { rerender } = render(<RailAccount />);
 
-    const settings = screen.getByRole('link', { name: 'Settings' });
-    expect(settings).toHaveAttribute('href', '/acme/~/settings/general');
-    expect(settings).not.toHaveAttribute('aria-current');
-    expect(
-      settings.compareDocumentPosition(screen.getByTestId('app-rail-help')) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
+    const button = screen.getByRole('button', { name: 'Settings' });
+    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
+    expect(button).toHaveAttribute('aria-pressed', 'false');
 
-  it('marks Settings current on a settings page', () => {
-    route.pathname = '/acme/~/settings/brands';
+    fireEvent.click(button);
+    expect(settings.open).toHaveBeenCalledWith('organization/general');
 
-    render(<RailAccount />);
+    settings.pageId = 'brand/profile';
+    rerender(<RailAccount />);
 
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
   });
 
-  it('has no Settings link without an organization', () => {
+  it('opens Settings on the personal page without an organization', () => {
     orgScope.orgSlug = undefined;
 
     render(<RailAccount />);
 
-    expect(
-      screen.queryByRole('link', { name: 'Settings' }),
-    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(settings.open).toHaveBeenCalledWith('personal/personal');
   });
 
-  it('keeps Help but drops the avatar when signed out', () => {
+  it('drops the avatar when signed out', () => {
     auth.isSignedIn = false;
     auth.user = null;
 
     render(<RailAccount />);
 
-    expect(screen.getByTestId('app-rail-help')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Open account menu' }),
     ).not.toBeInTheDocument();

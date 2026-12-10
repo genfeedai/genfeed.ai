@@ -125,17 +125,16 @@ export default function ByokProviderRow({
       trailing={
         <div className="flex items-center gap-2">
           {isConnected && organization ? (
-            <span
-              data-testid="provider-key-organization"
-              title={organization.label}
-            >
-              <BrandAvatar
-                alt={organization.label}
-                name={organization.label}
-                size="xs"
-                src={organization.logoUrl}
-              />
-            </span>
+            <SimpleTooltip label={organization.label}>
+              <span data-testid="provider-key-organization">
+                <BrandAvatar
+                  alt={organization.label}
+                  name={organization.label}
+                  size="xs"
+                  src={organization.logoUrl}
+                />
+              </span>
+            </SimpleTooltip>
           ) : null}
           {!isConnected && canAddKey ? (
             <Button

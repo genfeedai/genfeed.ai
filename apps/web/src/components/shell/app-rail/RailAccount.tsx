@@ -13,21 +13,15 @@ import {
   TooltipTrigger,
 } from '@ui/primitives/tooltip';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import {
-  CircleQuestionMark,
-  type LucideIcon,
-  Plug,
-  Puzzle,
-  Settings,
-} from 'lucide-react';
+import { type LucideIcon, Plug, Puzzle, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
 import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
+import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
 
-const SETTINGS_PATH_PATTERN = /\/settings(?:\/|$)/;
 /** `/:org/~/apps` and `/:org/:brand/apps`, the page that lists every app. */
 const APPS_PATH_PATTERN = /^\/[^/]+\/[^/]+\/apps(?:\/|$)/;
 
@@ -128,12 +122,12 @@ export default function RailAccount() {
   const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
   const isAppsActive = APPS_PATH_PATTERN.test(pathname ?? '');
   const connectors = useConnectorsModal();
+  const settings = useSettingsModal();
   // Socials are a brand's own accounts: Connectors opens on them once a brand is
   // in scope, and on Agents at organization scope, where Socials has no section.
   const hasBrandScope = Boolean(brandSlug);
   const { isSignedIn } = useAuthIdentity();
   const { user } = useAuthUser();
-  const isSettingsActive = SETTINGS_PATH_PATTERN.test(pathname ?? '');
 
   const emailAddress = user?.primaryEmailAddress?.emailAddress ?? '';
 
@@ -158,20 +152,14 @@ export default function RailAccount() {
         onClick={() => connectors.open(hasBrandScope ? 'socials' : 'agents')}
         testId="app-rail-connectors"
       />
-      {orgSlug ? (
-        <RailLink
-          href={orgHref(APP_ROUTES.SETTINGS.GENERAL)}
-          icon={Settings}
-          isActive={isSettingsActive}
-          label={translate('settings')}
-          testId="app-rail-settings"
-        />
-      ) : null}
       <RailLink
-        href={APP_ROUTES.SETTINGS.HELP}
-        icon={CircleQuestionMark}
-        label={translate('help')}
-        testId="app-rail-help"
+        icon={Settings}
+        isActive={settings.pageId !== null}
+        label={translate('settings')}
+        onClick={() =>
+          settings.open(orgSlug ? 'organization/general' : 'personal/personal')
+        }
+        testId="app-rail-settings"
       />
       {user && isSignedIn ? (
         <div className="flex size-8 items-center justify-center">
