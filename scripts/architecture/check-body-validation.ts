@@ -148,14 +148,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/services/integrations/shopify/controllers/shopify.controller.ts',
   },
   {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/telegram/controllers/telegram-group-connect.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/integrations/telegram/controllers/telegram.controller.ts',
-  },
-  {
     count: 2,
     file: 'apps/server/api/src/services/integrations/threads/controllers/threads-callback.controller.ts',
   },
@@ -166,10 +158,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
   {
     count: 1,
     file: 'apps/server/api/src/services/integrations/wordpress/controllers/wordpress.controller.ts',
-  },
-  {
-    count: 1,
-    file: 'apps/server/api/src/services/telegram-bot/telegram-bot.controller.ts',
   },
 ];
 

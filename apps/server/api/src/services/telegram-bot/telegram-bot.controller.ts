@@ -34,7 +34,7 @@ export class TelegramBotController {
   @Post('webhook')
   @HttpCode(200)
   async webhook(
-    @Body() update: unknown,
+    @Body() update: unknown, // body-validation-audit: ignore - secret header checked first; grammy owns the Update shape
     @Headers('x-telegram-bot-api-secret-token') secretToken?: string,
   ) {
     if (

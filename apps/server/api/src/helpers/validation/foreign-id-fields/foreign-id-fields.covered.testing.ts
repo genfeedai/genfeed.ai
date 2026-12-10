@@ -31,6 +31,12 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'agent-context/agent-scope-context.service.spec.ts',
     },
     {
+      // The brand is looked up inside the caller's organization before a
+      // Telegram group link is made or an account is verified and saved.
+      fields: ['TelegramGroupConnectDto.brandId', 'TelegramVerifyDto.brandId'],
+      spec: 'services/integrations/telegram/controllers/telegram-group-connect.controller.spec.ts',
+    },
+    {
       // The ingredient is looked up inside the caller's organization: one of
       // another organization is not found and no card is sent.
       fields: ['DebugDiscordCardDto.ingredientId'],

@@ -2,10 +2,8 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import {
-  type TelegramAuthData,
-  TelegramService,
-} from '@api/services/integrations/telegram/services/telegram.service';
+import { TelegramVerifyDto } from '@api/services/integrations/telegram/dto/telegram-connect.dto';
+import { TelegramService } from '@api/services/integrations/telegram/services/telegram.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   Body,
@@ -31,9 +29,9 @@ export class TelegramController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @CurrentUser() user: AuthenticatedUser,
-    @Body('brandId') brandId: string,
-    @Body('authData') authData: TelegramAuthData,
+    @Body() body: TelegramVerifyDto,
   ) {
+    const { authData, brandId } = body;
     const organizationId = user.organizationId;
     const brand = await this.brandsService.findOneSelect(
       { id: brandId, organizationId },
