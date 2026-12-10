@@ -13,8 +13,8 @@ describe('CONNECTORS_MENU_ITEMS', () => {
     ).toEqual([
       ['', 'Socials', 'socials'],
       ['', 'Agents', 'agents'],
-      ['', 'Provider keys', 'providers'],
-      ['', 'Genfeed API keys', 'api-keys'],
+      ['', 'Integrations', 'providers'],
+      ['', 'API keys', 'api-keys'],
       ['', 'Webhooks', 'webhooks'],
     ]);
   });

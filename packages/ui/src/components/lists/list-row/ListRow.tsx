@@ -1,6 +1,9 @@
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import type { ListRowProps } from '@genfeedai/props/ui/lists/list-row.props';
+import type {
+  ListRowFrameProps,
+  ListRowProps,
+} from '@genfeedai/props/ui/lists/list-row.props';
 import { Button as BaseButton } from '@ui/primitives/button';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
@@ -116,6 +119,25 @@ export function ListRow(props: ListRowProps): ReactElement {
         title={title}
         trailing={trailing}
       />
+    </div>
+  );
+}
+
+/**
+ * The bordered frame a list of rows sits in: rounded border, card surface,
+ * rows divided by their own bottom border. For things you can add or open
+ * (providers, agents), never records: records use the shared table.
+ */
+export function ListRowFrame({
+  children,
+  'data-testid': dataTestId,
+}: ListRowFrameProps): ReactElement {
+  return (
+    <div
+      className="overflow-hidden rounded-card border border-border bg-card"
+      data-testid={dataTestId}
+    >
+      {children}
     </div>
   );
 }

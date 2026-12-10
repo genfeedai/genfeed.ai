@@ -6,8 +6,11 @@ import { getBrandOrganizationSlug } from '@genfeedai/contexts/user/brand-context
 import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
+  CONNECTORS_MODAL_PARAM,
   createBrandAppRoute,
   creatorProfilePath,
+  SETTINGS_MODAL_PARAM,
+  withModalParam,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
@@ -28,7 +31,7 @@ import {
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
-import { ChevronsUpDown, Settings, UserRound, X } from 'lucide-react';
+import { ChevronsUpDown, Plug, Settings, UserRound, X } from 'lucide-react';
 import { type MouseEvent, useCallback, useState } from 'react';
 import type { BrandSwitcherProps } from '@/props/social/brand-switcher.props';
 
@@ -118,22 +121,44 @@ export default function MenuBrandSwitcher({
           orgSlug && b.slug
             ? {
                 ariaLabel: `Open ${b.label ?? 'brand'} settings`,
-                href: createBrandAppRoute(
-                  orgSlug,
-                  b.slug,
-                  APP_ROUTES.SETTINGS.PROFILE,
+                href: withModalParam(
+                  createBrandAppRoute(
+                    orgSlug,
+                    b.slug,
+                    APP_ROUTES.WORKSPACE.OVERVIEW,
+                  ),
+                  SETTINGS_MODAL_PARAM,
+                  'brand/profile',
                 ),
                 icon: Settings,
-                onAction: () => undefined,
+                onAction: (): void => undefined,
               }
             : undefined,
         extraTrailingActions: b.slug
           ? [
+              ...(orgSlug
+                ? [
+                    {
+                      ariaLabel: `Open ${b.label ?? 'brand'} connectors`,
+                      href: withModalParam(
+                        createBrandAppRoute(
+                          orgSlug,
+                          b.slug,
+                          APP_ROUTES.WORKSPACE.OVERVIEW,
+                        ),
+                        CONNECTORS_MODAL_PARAM,
+                        'socials',
+                      ),
+                      icon: Plug,
+                      onAction: (): void => undefined,
+                    },
+                  ]
+                : []),
               {
                 ariaLabel: `Open ${b.label ?? 'brand'} public profile`,
                 href: `${EnvironmentService.apps.website}${creatorProfilePath(b.slug)}`,
                 icon: UserRound,
-                onAction: () => undefined,
+                onAction: (): void => undefined,
                 target: '_blank' as const,
               },
             ]

@@ -51,3 +51,8 @@ export interface ListRowsSkeletonProps {
   size?: 'default' | 'media' | 'single' | 'tall';
   'data-testid'?: string;
 }
+
+export interface ListRowFrameProps {
+  children: ReactNode;
+  'data-testid'?: string;
+}

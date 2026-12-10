@@ -116,7 +116,6 @@
   "openProfile": "Ouvrir {account}",
   "openProfileAria": "Ouvrir {account} sur {platform}",
   "settings": "Paramètres",
-  "settingsDialogTitle": "Paramètres de {account}",
   "settingsSections": {
     "health": "État",
     "import": "Import",

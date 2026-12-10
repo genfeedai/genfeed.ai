@@ -544,8 +544,8 @@ describe('AccountsTable', () => {
     ).toBeEnabled();
   });
 
-  it('opens an account summary with the row actions in the sidebar', () => {
-    const onReconnect = vi.fn();
+  it('opens the account page when its row is clicked, with no side panel', () => {
+    const onOpenSettings = vi.fn();
     const connection = buildConnection({ handle: '@genfeed', name: 'Genfeed' });
 
     render(
@@ -556,8 +556,8 @@ describe('AccountsTable', () => {
           onConnectAccount={noop}
           onDisconnect={noop}
           onGoLive={noop}
-          onOpenSettings={noop}
-          onReconnect={onReconnect}
+          onOpenSettings={onOpenSettings}
+          onReconnect={noop}
           reconnectingCredentialId={null}
           unavailablePlatforms={new Set()}
         />
@@ -567,9 +567,7 @@ describe('AccountsTable', () => {
 
     fireEvent.click(screen.getByText('@genfeed'));
 
-    const rail = within(screen.getByTestId('rail'));
-    expect(rail.getByText('Platform')).toBeInTheDocument();
-    fireEvent.click(rail.getByRole('button', { name: 'Reconnect' }));
-    expect(onReconnect).toHaveBeenCalledWith(connection);
+    expect(onOpenSettings).toHaveBeenCalledWith(connection);
+    expect(screen.queryByTestId('rail')).toBeEmptyDOMElement();
   });
 });

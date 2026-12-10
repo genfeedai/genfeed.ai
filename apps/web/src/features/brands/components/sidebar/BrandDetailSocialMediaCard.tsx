@@ -44,7 +44,7 @@ import {
   useState,
 } from 'react';
 import AccountHistoryImportOffers from '@/features/brands/components/integrations/AccountHistoryImportOffers';
-import AccountSettingsDialog from '@/features/brands/components/integrations/AccountSettingsDialog';
+import AccountSettingsPage from '@/features/brands/components/integrations/AccountSettingsPage';
 import AccountsTable from '@/features/brands/components/integrations/AccountsTable';
 import ApiKeyConnectDialog from '@/features/brands/components/integrations/ApiKeyConnectDialog';
 import {
@@ -59,6 +59,7 @@ import ConnectAccountModal from '@/features/brands/components/integrations/Conne
 import FacebookLiveDialog from '@/features/brands/components/integrations/FacebookLiveDialog';
 import BrandDetailConnectedAccount from '@/features/brands/components/sidebar/BrandDetailConnectedAccount';
 import SocialWarmupProgram from '@/features/brands/components/sidebar/social-warmup/SocialWarmupProgram';
+import { ConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
 import {
   rememberOAuthConnectContext,
   rememberOAuthReturnTo,
@@ -446,6 +447,7 @@ export default function BrandDetailSocialMediaCard({
         translate('accountDisconnected'),
       );
       setDisconnectTarget(null);
+      setSettingsTarget(null);
       // The connection list is owned by the page, so the removed row only
       // disappears once the brand is reloaded. Brand context (agent sidebar,
       // publishing gates) reads credentials from the bootstrap, so drop its
@@ -616,6 +618,32 @@ export default function BrandDetailSocialMediaCard({
     />
   );
 
+  // On the page variant, the account whose page is open: the one being
+  // disconnected (its confirmation shows there) or the one whose settings
+  // were opened from its row.
+  const pageAccount = isPageVariant
+    ? (disconnectTarget ?? settingsTarget)
+    : null;
+  // Names the open page in the Connectors modal's breadcrumb; its section
+  // crumb goes back to the table.
+  const modalTrail = isPageVariant ? (
+    <ConnectorsModalTrail
+      onBack={() => {
+        setIsApiKeyConnectOpen(false);
+        setIsConnectAccountModalOpen(false);
+        setSettingsTarget(null);
+        setDisconnectTarget(null);
+      }}
+      trail={
+        isConnectAccountModalOpen || isApiKeyConnectOpen
+          ? [{ label: translate('connectAccount') }]
+          : pageAccount
+            ? [{ label: getConnectionLabel(pageAccount) }]
+            : []
+      }
+    />
+  ) : null;
+
   const importOffers = (
     <Suspense fallback={null}>
       <AccountHistoryImportOffers brandId={brandId} connections={connections} />
@@ -639,6 +667,68 @@ export default function BrandDetailSocialMediaCard({
   }
 
   if (isPageVariant) {
+    // A page inside the Connectors modal: Connect account and one account's
+    // settings replace the table in place, never a dialog over the modal.
+    if (isApiKeyConnectOpen) {
+      return (
+        <>
+          {modalTrail}
+          <ApiKeyConnectDialog
+            brandId={brandId}
+            inline
+            onConnected={async () => {
+              await Promise.all([onRefresh?.(), refreshBrands()]);
+            }}
+            onOpenChange={setIsApiKeyConnectOpen}
+            open
+            target={apiKeyConnectTarget}
+          />
+        </>
+      );
+    }
+
+    if (isConnectAccountModalOpen) {
+      return (
+        <>
+          {modalTrail}
+          <ConnectAccountModal
+            connectingPlatform={connectingPlatform}
+            inline
+            onConnect={(item) => void handleConnectPlatform(item)}
+            onOpenChange={setIsConnectAccountModalOpen}
+            open
+            platformConnections={platformConnections}
+            platformGroups={allPlatformGroups}
+          />
+        </>
+      );
+    }
+
+    if (pageAccount) {
+      return (
+        <>
+          {modalTrail}
+          <AccountSettingsPage
+            brandId={brandId}
+            connection={pageAccount}
+            health={healthRows.find(
+              (summary) => summary.credentialId === pageAccount.credentialId,
+            )}
+            isConfirmingDisconnect={disconnectTarget !== null}
+            isDisconnecting={isDisconnecting}
+            isReconnectDisabled={
+              unavailablePlatforms.has(pageAccount.platform) ||
+              reconnectingCredentialId === pageAccount.credentialId
+            }
+            onCancelDisconnect={() => setDisconnectTarget(null)}
+            onConfirmDisconnect={() => void handleConfirmDisconnect()}
+            onReconnect={handleReconnect}
+            onRequestDisconnect={() => setDisconnectTarget(pageAccount)}
+          />
+        </>
+      );
+    }
+
     return (
       <>
         {importOffers}
@@ -662,32 +752,6 @@ export default function BrandDetailSocialMediaCard({
           onOpenChange={setIsLiveOpen}
           open={isLiveOpen}
         />
-
-        <ConnectAccountModal
-          connectingPlatform={connectingPlatform}
-          onConnect={(item) => void handleConnectPlatform(item)}
-          onOpenChange={setIsConnectAccountModalOpen}
-          open={isConnectAccountModalOpen}
-          platformConnections={platformConnections}
-          platformGroups={allPlatformGroups}
-        />
-
-        <AccountSettingsDialog
-          brandId={brandId}
-          connection={settingsTarget}
-          health={healthRows.find(
-            (summary) => summary.credentialId === settingsTarget?.credentialId,
-          )}
-          onOpenChange={(open) => {
-            if (!open) {
-              setSettingsTarget(null);
-            }
-          }}
-          onReconnect={handleReconnect}
-        />
-
-        {disconnectDialog}
-        {apiKeyConnectDialog}
       </>
     );
   }

@@ -3,10 +3,6 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
-import {
-  ContextSidebarProvider,
-  useContextSidebar,
-} from '@contexts/ui/context-sidebar-context';
 import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import { ApiKey } from '@genfeedai/models/auth/api-key.model';
 import '@testing-library/jest-dom/vitest';
@@ -19,8 +15,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { DialogInlineProvider } from '@ui/primitives/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import SettingsApiKeysPage from './content';
 
 vi.mock('next-intl', async () => {
@@ -42,7 +38,6 @@ const mocks = vi.hoisted(() => ({
   loggerError: vi.fn(),
   notificationsError: vi.fn(),
   notificationsSuccess: vi.fn(),
-  openConfirm: vi.fn(),
   organizationId: 'org-1',
   patchApiKey: vi.fn(),
   revokeApiKey: vi.fn(),
@@ -109,15 +104,6 @@ vi.mock(
       confirmedOrganizationSlug: mocks.confirmedSlug,
       isRouteConfirmed: mocks.confirmed,
       status: mocks.status,
-    }),
-  }),
-);
-vi.mock(
-  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
-  () => ({
-    useConfirmModal: () => ({
-      closeConfirm: vi.fn(),
-      openConfirm: mocks.openConfirm,
     }),
   }),
 );
@@ -192,25 +178,22 @@ function apiKeys() {
   ];
 }
 
-/** The row panel opens in the context sidebar, so the page needs one beside it. */
-function SidebarHost() {
-  const sidebar = useContextSidebar();
-  if (!sidebar?.selection) return null;
-  return (
-    <WorkspaceContextSidebarRail contextSidebar={sidebar} isTopbarHosted />
-  );
-}
-
-function renderPage(client: QueryClient = createTestQueryClient()) {
+function renderPage(
+  client: QueryClient = createTestQueryClient(),
+  { inline = false }: { inline?: boolean } = {},
+) {
   const Wrapper = queryClientWrapper(client);
   // A new element each time, or React skips the render and nothing re-reads
   // the mocked organization.
   const tree = () => (
     <Wrapper>
-      <ContextSidebarProvider>
+      {inline ? (
+        <DialogInlineProvider>
+          <SettingsApiKeysPage />
+        </DialogInlineProvider>
+      ) : (
         <SettingsApiKeysPage />
-        <SidebarHost />
-      </ContextSidebarProvider>
+      )}
     </Wrapper>
   );
   const view = render(tree());
@@ -508,6 +491,34 @@ describe('SettingsApiKeysPage', () => {
     });
   });
 
+  describe('inside the Connectors modal', () => {
+    it('opens a key in place of the table, with its tail under the name and no description', async () => {
+      renderPage(createTestQueryClient(), { inline: true });
+
+      const table = await screen.findByRole('table');
+      expect(within(table).queryByText(/^Key$/)).not.toBeInTheDocument();
+      expect(within(table).getByText('gf_••••x9Lm')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText('Weekly batch'));
+
+      expect(await screen.findByTestId('api-key-panel')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('shows Create key in place, never as a dialog over the modal', async () => {
+      renderPage(createTestQueryClient(), { inline: true });
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Create key' }),
+      );
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.getByRole('region')).toBeInTheDocument();
+    });
+  });
+
   describe('the key panel', () => {
     it('shows the last 4 characters and nothing more of the key', async () => {
       renderPage();
@@ -649,18 +660,17 @@ describe('SettingsApiKeysPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
 
       expect(mocks.revokeApiKey).not.toHaveBeenCalled();
-      expect(mocks.openConfirm).toHaveBeenCalledWith(
-        expect.objectContaining({
-          confirmLabel: 'Revoke',
-          label: 'Revoke Old CI key?',
-        }),
-      );
+      const confirm = await screen.findByRole('dialog', {
+        name: 'Revoke Old CI key?',
+      });
 
       mocks.findAllApiKeys.mockResolvedValue(
         paginatedResponse(apiKeys().slice(0, 2)),
       );
       await act(async () => {
-        await mocks.openConfirm.mock.calls[0][0].onConfirm();
+        fireEvent.click(
+          within(confirm).getByRole('button', { name: 'Revoke' }),
+        );
       });
 
       expect(mocks.revokeApiKey).toHaveBeenCalledWith('key-expired');

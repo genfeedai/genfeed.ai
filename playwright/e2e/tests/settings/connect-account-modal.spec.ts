@@ -8,7 +8,9 @@ import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 /**
- * E2E tests for the Connect account modal in the Socials section of the Connectors modal.
+ * E2E tests for Connect account in the Socials section of the Connectors
+ * modal. It opens as a page in place of the accounts table, never as a
+ * dialog over the modal.
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
@@ -58,7 +60,12 @@ async function mockBrandWithXAccount(page: Page): Promise<void> {
   );
 }
 
-test.describe('Connect account modal', () => {
+/** The Connect account page inside the Connectors modal. */
+function connectAccountPage(page: Page) {
+  return page.getByTestId('connect-account-page');
+}
+
+test.describe('Connect account page', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
@@ -79,12 +86,33 @@ test.describe('Connect account modal', () => {
       .click();
   });
 
+  test('replaces the accounts table inside the Connectors modal, never a dialog on top', async ({
+    authenticatedPage,
+  }) => {
+    await expect(connectAccountPage(authenticatedPage)).toBeVisible();
+    await expect(authenticatedPage.getByRole('dialog')).toHaveCount(1);
+    await expect(
+      authenticatedPage
+        .getByTestId('connectors-modal-header')
+        .getByText('Connect account'),
+    ).toBeVisible();
+
+    await authenticatedPage
+      .getByTestId('connectors-modal-header')
+      .getByRole('button', { name: 'Socials' })
+      .click();
+    await expect(connectAccountPage(authenticatedPage)).toHaveCount(0);
+    await expect(
+      authenticatedPage
+        .getByRole('button', { name: 'Connect account' })
+        .first(),
+    ).toBeVisible();
+  });
+
   test('lists platforms by category as tiles, with X instead of Twitter', async ({
     authenticatedPage,
   }) => {
-    const dialog = authenticatedPage.getByRole('dialog', {
-      name: 'Connect account',
-    });
+    const dialog = connectAccountPage(authenticatedPage);
 
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Social networks')).toBeVisible();
@@ -97,9 +125,7 @@ test.describe('Connect account modal', () => {
   test('marks a platform that already has an account as connected', async ({
     authenticatedPage,
   }) => {
-    const dialog = authenticatedPage.getByRole('dialog', {
-      name: 'Connect account',
-    });
+    const dialog = connectAccountPage(authenticatedPage);
 
     await expect(dialog.getByText('1 connected')).toBeVisible();
     await expect(dialog.getByText('X', { exact: true })).toBeVisible();
@@ -108,9 +134,7 @@ test.describe('Connect account modal', () => {
   test('narrows the tiles with search and explains an empty result', async ({
     authenticatedPage,
   }) => {
-    const dialog = authenticatedPage.getByRole('dialog', {
-      name: 'Connect account',
-    });
+    const dialog = connectAccountPage(authenticatedPage);
     const search = dialog.getByRole('textbox', { name: 'Search platforms' });
 
     await search.fill('youtube');
@@ -137,11 +161,9 @@ test.describe('Connect account modal', () => {
     await expect(
       authenticatedPage.getByText('Import existing posts?'),
     ).toBeVisible();
-    // The Connectors modal stays open behind the prompt; only the Connect
-    // account dialog is closed.
-    await expect(
-      authenticatedPage.getByRole('dialog', { name: 'Connect account' }),
-    ).toHaveCount(0);
+    // The Connectors modal stays open on the accounts table; the Connect
+    // account page is closed.
+    await expect(connectAccountPage(authenticatedPage)).toHaveCount(0);
     await expect(
       authenticatedPage
         .getByRole('button', { name: 'Connect account' })
@@ -192,9 +214,7 @@ test.describe('Connect account modal', () => {
         },
       );
     }
-    const dialog = authenticatedPage.getByRole('dialog', {
-      name: 'Connect account',
-    });
+    const dialog = connectAccountPage(authenticatedPage);
 
     await expect(dialog.getByText('Messaging')).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Discord/ })).toBeVisible();
@@ -226,9 +246,7 @@ test.describe('Connect account modal', () => {
         });
       },
     );
-    const dialog = authenticatedPage.getByRole('dialog', {
-      name: 'Connect account',
-    });
+    const dialog = connectAccountPage(authenticatedPage);
 
     await expect(
       dialog.getByRole('button', { name: /Telegram/ }),
@@ -267,9 +285,7 @@ test.describe('Connect account modal', () => {
         });
       },
     );
-    const dialog = authenticatedPage.getByRole('dialog', {
-      name: 'Connect account',
-    });
+    const dialog = connectAccountPage(authenticatedPage);
 
     await expect(dialog.getByText('Publishing')).toBeVisible();
     await dialog
@@ -277,7 +293,7 @@ test.describe('Connect account modal', () => {
       .fill('ghost');
     await dialog.getByRole('button', { name: /Ghost/ }).click();
 
-    const form = authenticatedPage.getByRole('dialog', {
+    const form = authenticatedPage.getByRole('region', {
       name: 'Connect Ghost',
     });
     await expect(form).toBeVisible();

@@ -14,8 +14,9 @@ import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail'
 
 /**
  * A brand's connected accounts as a table. Connect account is the page's main
- * button; the connect dialog, reconnect and per-account settings are the same
- * ones the brand profile used to carry.
+ * button. Connect account and an account's settings open as pages in place
+ * of the table, so the modal never stacks a dialog on itself; the modal hides
+ * the button while one of them is open.
  */
 export default function BrandSocials() {
   const t = useTranslations('pages.brandSocialMedia');

@@ -25,13 +25,17 @@ import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useRef, useState } from 'react';
 import {
   getApiKeyConnectFormFields,
   resolveApiKeyConnectErrorMessageKey,
 } from '@/features/brands/components/integrations/api-key-connect-form.util';
 
 const TRAILING_SLASHES_PATTERN = /\/+$/;
+
+function InlineFooter({ children }: { children: ReactNode }) {
+  return <div className="flex justify-end gap-2">{children}</div>;
+}
 
 /**
  * Ghost, dev.to and Beehiiv authenticate with an API key, not an OAuth
@@ -40,6 +44,7 @@ const TRAILING_SLASHES_PATTERN = /\/+$/;
  */
 export default function ApiKeyConnectDialog({
   brandId,
+  inline = false,
   onConnected,
   onOpenChange,
   open,
@@ -143,6 +148,109 @@ export default function ApiKeyConnectDialog({
     }
   };
 
+  const Footer = inline ? InlineFooter : DialogFooter;
+  const form = (
+    <Form onSubmit={handleSubmit}>
+      {fields.hasSiteUrl ? (
+        <Field
+          htmlFor="api-key-connect-site-url"
+          isRequired
+          label={translate(`${messages}.urlLabel`)}
+        >
+          <Input
+            autoComplete="off"
+            inputMode="url"
+            name="ghostUrl"
+            onChange={(event) => setSiteUrl(event.target.value)}
+            placeholder={translate(`${messages}.urlPlaceholder`)}
+            // `url` would refuse `myblog.com`, which the server accepts.
+            type="text"
+            value={siteUrl}
+          />
+        </Field>
+      ) : null}
+
+      <Field
+        helpText={translate(`${messages}.apiKeyHelp`)}
+        htmlFor="api-key-connect-key"
+        isRequired
+        label={translate(`${messages}.apiKeyLabel`)}
+      >
+        <Input
+          autoComplete="off"
+          name="apiKey"
+          onChange={(event) => setApiKey(event.target.value)}
+          placeholder={translate(`${messages}.apiKeyPlaceholder`)}
+          type="password"
+          value={apiKey}
+        />
+      </Field>
+
+      {fields.hasPublicationId ? (
+        <Field
+          helpText={translate(`${messages}.publicationIdHelp`)}
+          htmlFor="api-key-connect-publication-id"
+          label={translate(`${messages}.publicationIdLabel`)}
+        >
+          <Input
+            autoComplete="off"
+            name="publicationId"
+            onChange={(event) => setPublicationId(event.target.value)}
+            placeholder={translate(`${messages}.publicationIdPlaceholder`)}
+            value={publicationId}
+          />
+        </Field>
+      ) : null}
+
+      {errorMessageKey ? (
+        <Alert variant="destructive">
+          {translate(`apiKeyConnect.${errorMessageKey}`)}
+        </Alert>
+      ) : null}
+
+      <Footer>
+        <Button
+          onClick={() => handleOpenChange(false)}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.GHOST}
+        >
+          {translate('cancel')}
+        </Button>
+        <Button
+          isDisabled={!canSubmit}
+          isLoading={isSubmitting}
+          size={ButtonSize.SM}
+          type="submit"
+          variant={ButtonVariant.DEFAULT}
+        >
+          {translate(`${messages}.submit`)}
+        </Button>
+      </Footer>
+    </Form>
+  );
+
+  // Inside the Connectors modal the form is a page of its own, never a
+  // dialog over the modal.
+  if (inline) {
+    return open ? (
+      <section
+        aria-labelledby="api-key-connect-title"
+        className="flex flex-col gap-4"
+        data-testid="api-key-connect-page"
+      >
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-medium" id="api-key-connect-title">
+            {translate(`${messages}.title`)}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {translate(`${messages}.description`)}
+          </p>
+        </div>
+        {form}
+      </section>
+    ) : null;
+  }
+
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>
       <DialogContent>
@@ -153,87 +261,7 @@ export default function ApiKeyConnectDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <DialogBody>
-          <Form onSubmit={handleSubmit}>
-            {fields.hasSiteUrl ? (
-              <Field
-                htmlFor="api-key-connect-site-url"
-                isRequired
-                label={translate(`${messages}.urlLabel`)}
-              >
-                <Input
-                  autoComplete="off"
-                  inputMode="url"
-                  name="ghostUrl"
-                  onChange={(event) => setSiteUrl(event.target.value)}
-                  placeholder={translate(`${messages}.urlPlaceholder`)}
-                  // `url` would refuse `myblog.com`, which the server accepts.
-                  type="text"
-                  value={siteUrl}
-                />
-              </Field>
-            ) : null}
-
-            <Field
-              helpText={translate(`${messages}.apiKeyHelp`)}
-              htmlFor="api-key-connect-key"
-              isRequired
-              label={translate(`${messages}.apiKeyLabel`)}
-            >
-              <Input
-                autoComplete="off"
-                name="apiKey"
-                onChange={(event) => setApiKey(event.target.value)}
-                placeholder={translate(`${messages}.apiKeyPlaceholder`)}
-                type="password"
-                value={apiKey}
-              />
-            </Field>
-
-            {fields.hasPublicationId ? (
-              <Field
-                helpText={translate(`${messages}.publicationIdHelp`)}
-                htmlFor="api-key-connect-publication-id"
-                label={translate(`${messages}.publicationIdLabel`)}
-              >
-                <Input
-                  autoComplete="off"
-                  name="publicationId"
-                  onChange={(event) => setPublicationId(event.target.value)}
-                  placeholder={translate(
-                    `${messages}.publicationIdPlaceholder`,
-                  )}
-                  value={publicationId}
-                />
-              </Field>
-            ) : null}
-
-            {errorMessageKey ? (
-              <Alert variant="destructive">
-                {translate(`apiKeyConnect.${errorMessageKey}`)}
-              </Alert>
-            ) : null}
-
-            <DialogFooter>
-              <Button
-                onClick={() => handleOpenChange(false)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.GHOST}
-              >
-                {translate('cancel')}
-              </Button>
-              <Button
-                isDisabled={!canSubmit}
-                isLoading={isSubmitting}
-                size={ButtonSize.SM}
-                type="submit"
-                variant={ButtonVariant.DEFAULT}
-              >
-                {translate(`${messages}.submit`)}
-              </Button>
-            </DialogFooter>
-          </Form>
-        </DialogBody>
+        <DialogBody>{form}</DialogBody>
       </DialogContent>
     </Dialog>
   );

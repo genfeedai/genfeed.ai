@@ -3,13 +3,11 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
-import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   applyApiKeyPermissionLevel,
   MAX_ACTIVE_API_KEYS_PER_USER,
-  readApiKeyAllowedBrandIds,
   resolveApiKeyPermissionLevels,
   resolveApiKeyPermissionScopes,
 } from '@genfeedai/contracts/constants';
@@ -43,6 +41,7 @@ import Spinner from '@ui/primitives/spinner';
 import { Brush, Key, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
 import type {
   AuthorizedApiKeysContentProps,
   ProductApiKeyForm,
@@ -54,6 +53,7 @@ import ApiKeyCreateDialog from './api-key-create-dialog';
 import { isApiKeyLimitReached } from './api-key-create-error';
 import ApiKeyPanel from './api-key-panel';
 import ApiKeyRevealDialog from './api-key-reveal-dialog';
+import ApiKeyRevokeDialog from './api-key-revoke-dialog';
 import ApiKeyRotateDialog from './api-key-rotate-dialog';
 import {
   type ApiKeyStatus,
@@ -120,21 +120,6 @@ function resolveLevels(apiKey: ApiKey) {
   return resolveApiKeyPermissionLevels(apiKey.scopes);
 }
 
-function formatBrandsText(
-  apiKey: ApiKey,
-  brands: readonly { id: string; label: string }[],
-  allBrandsLabel: string,
-): string {
-  const brandIds = readApiKeyAllowedBrandIds(apiKey.metadata);
-  if (!brandIds) {
-    return allBrandsLabel;
-  }
-
-  return brandIds
-    .map((id) => brands.find((brand) => brand.id === id)?.label ?? id)
-    .join(', ');
-}
-
 export default function SettingsApiKeysPage() {
   const { organizationId, isReady } = useBrand();
   const {
@@ -180,7 +165,6 @@ function AuthorizedApiKeysContent({
 }: AuthorizedApiKeysContentProps) {
   const translate = useTranslations('common.settings.apiKeys');
   const { brands, isReady } = useBrand();
-  const { openConfirm } = useConfirmModal();
   const loadErrorMessage = translate('errors.load');
 
   const [plainKey, setPlainKey] = useState<ProductPlainKey | null>(null);
@@ -188,15 +172,14 @@ function AuthorizedApiKeysContent({
     | { type: 'create' }
     | { type: 'rotate'; apiKey: ApiKey }
     | { type: 'cleanup' }
+    | { type: 'revoke'; apiKey: ApiKey }
     | null
   >(null);
+  // The key whose page is open in place of the table.
+  const [openKeyId, setOpenKeyId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [isCleaning, setIsCleaning] = useState(false);
   const [mutatingKeyId, setMutatingKeyId] = useState<string | null>(null);
-  // The table keeps a record open after a reload drops it from the rows. A
-  // revoked or rotated key is gone for good, so the table starts over to close
-  // its panel instead of leaving Rotate and Revoke on a dead key.
-  const [tableGeneration, setTableGeneration] = useState(0);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [accessFilter, setAccessFilter] = useState<string[]>([]);
@@ -359,7 +342,7 @@ function AuthorizedApiKeysContent({
       const key = getVisibleKey(rotatedKey);
 
       setDialog(null);
-      setTableGeneration((generation) => generation + 1);
+      setOpenKeyId(null);
       if (key) {
         setPlainKey({
           key,
@@ -401,7 +384,8 @@ function AuthorizedApiKeysContent({
       if (!service || !isCurrent()) return;
       await service.revokeApiKey(apiKey.id);
       if (!isCurrent()) return;
-      setTableGeneration((generation) => generation + 1);
+      setDialog(null);
+      setOpenKeyId(null);
       await removeFromCache([apiKey.id]);
       await refreshApiKeys();
       if (!isCurrent()) return;
@@ -415,16 +399,8 @@ function AuthorizedApiKeysContent({
     }
   };
 
-  const confirmRevoke = (apiKey: ApiKey) => {
-    const label = apiKey.label ?? translate('list.untitled');
-    openConfirm({
-      confirmLabel: translate('actions.revoke'),
-      isError: true,
-      label: translate('revoke.title', { label }),
-      message: translate('revoke.message'),
-      onConfirm: () => handleRevoke(apiKey),
-    });
-  };
+  const confirmRevoke = (apiKey: ApiKey) =>
+    setDialog({ apiKey, type: 'revoke' });
 
   // The API revokes one key per call; a failed one stays in the list.
   const handleRevokeMany = async (ids: string[]) => {
@@ -443,7 +419,7 @@ function AuthorizedApiKeysContent({
       );
       await removeFromCache(revokedIds);
       setDialog(null);
-      setTableGeneration((generation) => generation + 1);
+      setOpenKeyId(null);
       await refreshApiKeys();
       if (!isCurrent()) return;
       if (revokedIds.length === ids.length) {
@@ -524,6 +500,29 @@ function AuthorizedApiKeysContent({
     });
   }, [accessFilter, apiKeys, search, statusFilter]);
 
+  // A key, its form or its new secret opens as a page in place of the table,
+  // named in the Connectors modal's breadcrumb: never a dialog over the modal.
+  // The modal hides the search and Create key while a page is open.
+  const openKey = apiKeys.find((apiKey) => apiKey.id === openKeyId) ?? null;
+  const keyLabel = (apiKey: ApiKey) =>
+    apiKey.label ?? translate('list.untitled');
+  const trail = plainKey
+    ? [{ label: plainKey.label }]
+    : dialog?.type === 'create'
+      ? [{ label: translate('actions.create') }]
+      : dialog?.type === 'cleanup'
+        ? [{ label: translate('actions.cleanUp') }]
+        : dialog?.type === 'rotate' || dialog?.type === 'revoke'
+          ? [{ label: keyLabel(dialog.apiKey) }]
+          : openKey
+            ? [{ label: keyLabel(openKey) }]
+            : [];
+  const closeSubPage = () => {
+    setPlainKey(null);
+    setDialog(null);
+    setOpenKeyId(null);
+  };
+
   if (!isReady) {
     return (
       <div className="flex min-h-40 items-center justify-center">
@@ -564,6 +563,54 @@ function AuthorizedApiKeysContent({
       values: accessFilter,
     },
   ];
+
+  const subPage = plainKey ? (
+    <ApiKeyRevealDialog
+      label={plainKey.label}
+      onClose={() => setPlainKey(null)}
+      secret={plainKey.key}
+      title={plainKey.title}
+    />
+  ) : dialog?.type === 'create' ? (
+    <ApiKeyCreateDialog
+      brands={brands}
+      isCreating={isCreating}
+      onClose={() => setDialog(null)}
+      onCreate={handleCreate}
+    />
+  ) : dialog?.type === 'rotate' ? (
+    <ApiKeyRotateDialog
+      apiKey={dialog.apiKey}
+      isRotating={mutatingKeyId === dialog.apiKey.id}
+      onCancel={() => setDialog(null)}
+      onConfirm={() => void handleRotate(dialog.apiKey)}
+    />
+  ) : dialog?.type === 'revoke' ? (
+    <ApiKeyRevokeDialog
+      apiKey={dialog.apiKey}
+      isRevoking={mutatingKeyId === dialog.apiKey.id}
+      onCancel={() => setDialog(null)}
+      onConfirm={() => void handleRevoke(dialog.apiKey)}
+    />
+  ) : dialog?.type === 'cleanup' ? (
+    <ApiKeyCleanupDialog
+      apiKeys={apiKeys}
+      isRevoking={isCleaning}
+      onClose={() => setDialog(null)}
+      onRevoke={(ids) => void handleRevokeMany(ids)}
+    />
+  ) : openKey ? (
+    // Keyed on the saved scopes, so a refetch resets the page's toggles.
+    <ApiKeyPanel
+      apiKey={openKey}
+      brands={brands}
+      isMutating={mutatingKeyId === openKey.id}
+      key={`${openKey.id}:${[...openKey.scopes].sort().join(',')}`}
+      onLevelChange={handleLevelChange}
+      onRevoke={confirmRevoke}
+      onRotate={(target) => setDialog({ apiKey: target, type: 'rotate' })}
+    />
+  ) : null;
 
   return (
     <Container
@@ -623,152 +670,99 @@ function AuthorizedApiKeysContent({
       }
       titleVisibility="sr-only"
     >
-      <AppTable<ApiKey>
-        key={tableGeneration}
-        columns={[
-          {
-            header: translate('columns.name'),
-            key: 'label',
-            render: (apiKey) => (
-              <span className="font-medium">
-                {apiKey.label ?? translate('list.untitled')}
-              </span>
-            ),
-            sortValue: (apiKey) => apiKey.label ?? '',
-            subtext: (apiKey) => apiKey.description,
-          },
-          {
-            header: translate('columns.key'),
-            key: 'keyLastFour',
-            render: (apiKey) => (
-              <code className="font-mono text-xs text-muted-foreground">
-                {formatApiKeyTail(apiKey.keyLastFour)}
-              </code>
-            ),
-            sortable: false,
-          },
-          {
-            header: translate('columns.access'),
-            key: 'scopes',
-            render: (apiKey) => {
-              const levels = resolveLevels(apiKey);
-              const preset = matchApiKeyPreset(levels);
-              return (
-                <Badge variant="secondary">
-                  {preset
-                    ? translate(`presets.${preset}`)
-                    : translate('presets.custom', {
-                        count: countGrantedResources(levels),
-                      })}
-                </Badge>
-              );
-            },
-            sortable: false,
-          },
-          {
-            header: translate('columns.lastUsed'),
-            key: 'lastUsedAt',
-            render: (apiKey) => (
-              <span className="text-sm">
-                {formatShortDate(apiKey.lastUsedAt) || translate('list.never')}
-              </span>
-            ),
-            sortable: false,
-          },
-          {
-            header: translate('columns.status'),
-            key: 'status',
-            render: (apiKey) => {
-              const status = getApiKeyStatus(apiKey);
-              return (
-                <Badge variant={STATUS_VARIANT[status]}>
-                  {translate(`status.${status}`)}
-                </Badge>
-              );
-            },
-            sortable: false,
-          },
-        ]}
-        empty={{
-          action: {
-            label: translate('actions.create'),
-            onClick: () => setDialog({ type: 'create' }),
-          },
-          description: translate('empty.description'),
-          icon: Key,
-          title: translate(
-            apiKeys.length === 0 ? 'empty.title' : 'empty.noMatch',
-          ),
-        }}
-        getRowKey={(apiKey) => apiKey.id}
-        isLoading={keysQuery.isPending}
-        items={rows}
-        rowSidebar={{
-          getId: (apiKey) => apiKey.id,
-          getSubtitle: (apiKey) =>
-            formatBrandsText(apiKey, brands, translate('fields.allBrands')),
-          getTitle: (apiKey) => apiKey.label ?? translate('list.untitled'),
-          kind: 'record',
-          // Keyed on the saved scopes, so a refetch resets the panel's toggles.
-          render: (apiKey) => (
-            <ApiKeyPanel
-              apiKey={apiKey}
-              brands={brands}
-              isMutating={mutatingKeyId === apiKey.id}
-              key={`${apiKey.id}:${[...apiKey.scopes].sort().join(',')}`}
-              onLevelChange={handleLevelChange}
-              onRevoke={confirmRevoke}
-              onRotate={(target) =>
-                setDialog({ apiKey: target, type: 'rotate' })
-              }
-            />
-          ),
-        }}
-      />
-      <p className="mt-4 text-xs text-muted-foreground">
-        {isFull
-          ? translate('list.countFull', {
-              count: apiKeys.length,
-              max: MAX_ACTIVE_API_KEYS_PER_USER,
-            })
-          : translate('list.count', {
-              count: apiKeys.length,
-              max: MAX_ACTIVE_API_KEYS_PER_USER,
-            })}
-      </p>
-
-      {dialog?.type === 'create' ? (
-        <ApiKeyCreateDialog
-          brands={brands}
-          isCreating={isCreating}
-          onClose={() => setDialog(null)}
-          onCreate={handleCreate}
-        />
-      ) : null}
-      {dialog?.type === 'rotate' ? (
-        <ApiKeyRotateDialog
-          apiKey={dialog.apiKey}
-          isRotating={mutatingKeyId === dialog.apiKey.id}
-          onCancel={() => setDialog(null)}
-          onConfirm={() => void handleRotate(dialog.apiKey)}
-        />
-      ) : null}
-      {dialog?.type === 'cleanup' ? (
-        <ApiKeyCleanupDialog
-          apiKeys={apiKeys}
-          isRevoking={isCleaning}
-          onClose={() => setDialog(null)}
-          onRevoke={(ids) => void handleRevokeMany(ids)}
-        />
-      ) : null}
-      {plainKey ? (
-        <ApiKeyRevealDialog
-          label={plainKey.label}
-          onClose={() => setPlainKey(null)}
-          secret={plainKey.key}
-          title={plainKey.title}
-        />
-      ) : null}
+      <ConnectorsModalTrail onBack={closeSubPage} trail={trail} />
+      {subPage ?? (
+        <>
+          <AppTable<ApiKey>
+            columns={[
+              {
+                header: translate('columns.name'),
+                key: 'label',
+                render: (apiKey) => (
+                  <span className="font-medium">
+                    {apiKey.label ?? translate('list.untitled')}
+                  </span>
+                ),
+                sortValue: (apiKey) => apiKey.label ?? '',
+                // The key's tail sits under its name: no description, no Key column.
+                subtext: (apiKey) => (
+                  <code className="font-mono text-xs">
+                    {formatApiKeyTail(apiKey.keyLastFour)}
+                  </code>
+                ),
+              },
+              {
+                header: translate('columns.access'),
+                key: 'scopes',
+                render: (apiKey) => {
+                  const levels = resolveLevels(apiKey);
+                  const preset = matchApiKeyPreset(levels);
+                  return (
+                    <Badge variant="secondary">
+                      {preset
+                        ? translate(`presets.${preset}`)
+                        : translate('presets.custom', {
+                            count: countGrantedResources(levels),
+                          })}
+                    </Badge>
+                  );
+                },
+                sortable: false,
+              },
+              {
+                header: translate('columns.lastUsed'),
+                key: 'lastUsedAt',
+                render: (apiKey) => (
+                  <span className="text-sm">
+                    {formatShortDate(apiKey.lastUsedAt) ||
+                      translate('list.never')}
+                  </span>
+                ),
+                sortable: false,
+              },
+              {
+                header: translate('columns.status'),
+                key: 'status',
+                render: (apiKey) => {
+                  const status = getApiKeyStatus(apiKey);
+                  return (
+                    <Badge variant={STATUS_VARIANT[status]}>
+                      {translate(`status.${status}`)}
+                    </Badge>
+                  );
+                },
+                sortable: false,
+              },
+            ]}
+            empty={{
+              action: {
+                label: translate('actions.create'),
+                onClick: () => setDialog({ type: 'create' }),
+              },
+              description: translate('empty.description'),
+              icon: Key,
+              title: translate(
+                apiKeys.length === 0 ? 'empty.title' : 'empty.noMatch',
+              ),
+            }}
+            getRowKey={(apiKey) => apiKey.id}
+            isLoading={keysQuery.isPending}
+            items={rows}
+            onRowClick={(apiKey) => setOpenKeyId(apiKey.id)}
+          />
+          <p className="mt-4 text-xs text-muted-foreground">
+            {isFull
+              ? translate('list.countFull', {
+                  count: apiKeys.length,
+                  max: MAX_ACTIVE_API_KEYS_PER_USER,
+                })
+              : translate('list.count', {
+                  count: apiKeys.length,
+                  max: MAX_ACTIVE_API_KEYS_PER_USER,
+                })}
+          </p>
+        </>
+      )}
     </Container>
   );
 }

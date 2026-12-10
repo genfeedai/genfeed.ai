@@ -8,6 +8,7 @@ import {
   render as rtlRender,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,6 +40,15 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     settings: { subscriptionTier: mocks.subscriptionTier },
   }),
 }));
+
+vi.mock(
+  '@genfeedai/contexts/user/organization-context/organization-context',
+  () => ({
+    useRoutedOrganization: () => ({
+      organizations: [{ id: 'org-1', label: 'Acme', logoUrl: null }],
+    }),
+  }),
+);
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -104,9 +114,11 @@ vi.mock('lucide-react', () => ({
   ChevronRight: () => <span data-testid="hi-chevron-right" />,
   Clipboard: () => <span data-testid="hi-clipboard-document" />,
   Clock3: () => <span data-testid="hi-clock" />,
+  Ellipsis: () => <span data-testid="hi-ellipsis" />,
   Eye: () => <span data-testid="hi-eye" />,
   Info: () => <span data-testid="hi-info" />,
   ListTodo: () => <span data-testid="hi-list-todo" />,
+  LoaderCircle: () => <span data-testid="hi-loader" />,
   Lock: () => <span data-testid="hi-lock" />,
   Pause: () => <span data-testid="hi-pause" />,
   Play: () => <span data-testid="hi-play" />,
@@ -185,10 +197,22 @@ describe('SettingsIntegrationsPage', () => {
     mocks.validateByokProviderKey.mockResolvedValue({ isValid: true });
   });
 
-  it('loads provider cards without a page blurb', async () => {
+  it('lists providers in a bordered list, the key under the name and the organization avatar beside it', async () => {
     render(<SettingsIntegrationsPage />);
 
     expect(await screen.findByText('OpenAI')).toBeInTheDocument();
+    expect(screen.getByTestId('integrations-list')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('provider-replicate')).getByTestId(
+        'provider-key-organization',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('provider-openai')).queryByTestId(
+        'provider-key-organization',
+      ),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Replicate')).toBeInTheDocument();
     expect(screen.getByText('r8_****1234')).toBeInTheDocument();
     expect(
@@ -200,11 +224,16 @@ describe('SettingsIntegrationsPage', () => {
     render(<SettingsIntegrationsPage />);
 
     await screen.findByText('OpenAI');
-    fireEvent.click(screen.getByRole('button', { name: 'Add Key' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add OpenAI key' }));
+    // The key form opens in place, never as a dialog over the modal.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Add OpenAI key' }),
+    ).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText('Enter API key...'), {
       target: { value: 'sk-test' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Validate & Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Validate and save' }));
 
     await waitFor(() => {
       expect(mocks.validateByokProviderKey).toHaveBeenCalled();
@@ -229,15 +258,17 @@ describe('SettingsIntegrationsPage', () => {
       ]);
     render(<SettingsIntegrationsPage />);
     await screen.findByText('Vexqo');
-    fireEvent.click(screen.getByRole('button', { name: 'Add Key' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Vexqo key' }));
     fireEvent.change(screen.getByPlaceholderText('Enter API key...'), {
       target: { value: 'fixture-key' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Validate & Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Validate and save' }));
     expect(await screen.findByText('fixture-****')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Remove Vexqo key' }),
+      screen.getByRole('button', { name: 'Vexqo key actions' }),
     ).toBeInTheDocument();
+    // The form closes once the key is saved.
+    expect(screen.queryByTestId('provider-key-form')).not.toBeInTheDocument();
   });
 
   it('shows the Scale upgrade prompt and blocks new keys on the free tier', async () => {
@@ -254,13 +285,16 @@ describe('SettingsIntegrationsPage', () => {
       '/acme/~/settings/subscription',
     );
     expect(
-      screen.queryByRole('button', { name: 'Add Key' }),
+      screen.queryByRole('button', { name: 'Add OpenAI key' }),
+    ).not.toBeInTheDocument();
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Replicate key actions' }),
+    );
+    expect(
+      screen.queryByRole('menuitem', { name: 'Replace key' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Replace Key' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Remove Replicate key' }),
+      screen.getByRole('menuitem', { name: 'Remove key' }),
     ).toBeInTheDocument();
   });
 
@@ -274,7 +308,9 @@ describe('SettingsIntegrationsPage', () => {
     expect(
       screen.queryByText('Bring your own keys is included with Scale'),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add Key' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add OpenAI key' }),
+    ).toBeInTheDocument();
   });
 
   it('renders desktop server settings without waiting for organization readiness', () => {
@@ -328,9 +364,10 @@ describe('SettingsIntegrationsPage', () => {
     render(<SettingsIntegrationsPage />);
 
     await screen.findByText('r8_****1234');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Remove Replicate key' }),
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Replicate key actions' }),
     );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove key' }));
 
     await waitFor(() =>
       expect(screen.queryByText('r8_****1234')).not.toBeInTheDocument(),

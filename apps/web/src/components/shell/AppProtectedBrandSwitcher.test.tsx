@@ -41,6 +41,7 @@ vi.mock('@genfeedai/contracts', () => ({
 }));
 
 vi.mock('@genfeedai/contracts/constants', () => ({
+  carryModalParams: (href: string) => href,
   APP_DISPLAY_LABELS: {
     admin: 'Admin',
     agent: 'Agent',

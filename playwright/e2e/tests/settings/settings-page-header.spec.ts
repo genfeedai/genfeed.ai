@@ -29,34 +29,28 @@ async function right(locator: Locator): Promise<number> {
 test.describe('Settings page header', () => {
   test.setTimeout(90_000);
 
-  test('Socials puts Connect account right of the title, on the same row', async ({
+  test('Socials puts Connect account in its page, never in the modal header', async ({
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(brandPath(getConnectorsLandingPath('socials')));
 
-    // Socials opens in the Connectors modal, over the conversation's own
-    // page header, so scope to the modal's header.
-    const header = authenticatedPage
-      .getByTestId('connectors-modal')
-      .getByTestId('page-header');
-    const title = header.getByTestId('page-header-title');
-    const button = header
+    // The modal header holds where you are and icon buttons only; the
+    // section's main button sits at the right of its controls row.
+    const modal = authenticatedPage.getByTestId('connectors-modal');
+    const header = modal.getByTestId('connectors-modal-header');
+    await expect(header.getByText('Socials', { exact: true })).toBeVisible();
+    await expect(
+      header.getByRole('button', { name: /^Connect account/i }),
+    ).toHaveCount(0);
+
+    const controls = modal.getByTestId('connectors-modal-controls');
+    const button = controls
       .getByTestId('page-header-primary')
       .getByRole('button', { name: /^Connect account/i });
-    await expect(title).toBeVisible();
     await expect(button).toBeVisible();
-
-    expect(Math.abs((await top(button)) - (await top(title)))).toBeLessThan(24);
-    expect((await button.boundingBox())?.x ?? 0).toBeGreaterThan(
-      await right(title),
-    );
-    // No search on this page, so no second row.
-    await expect(header.getByTestId('page-header-tools')).toHaveCount(1);
-    expect(
-      (await header.getByTestId('page-header-tools').boundingBox())?.height ??
-        0,
-    ).toBeLessThan(2);
+    expect(await top(button)).toBeGreaterThan(await top(header));
+    expect(await right(button)).toBeGreaterThan((await right(controls)) - 64);
   });
 
   test('Knowledge keeps its buttons right of the title and a full-width search under it', async ({

@@ -61,6 +61,7 @@ vi.mock('next/image', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => mockPathname,
   useParams: () => mockParams,
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({
     prefetch: mockPrefetch,
     push: mockPush,
@@ -309,7 +310,12 @@ describe('OrganizationSwitcher', () => {
       'New Organization',
     ]);
 
-    expect(capturedItems[0]?.trailingAction?.href).toBe('/acme-org/~/settings');
+    expect(capturedItems[0]?.trailingAction?.href).toBe(
+      '/acme-org/~/workspace/overview?settings=organization%2Fgeneral',
+    );
+    expect(capturedItems[0]?.extraTrailingActions?.[0]?.href).toBe(
+      '/acme-org/~/workspace/overview?connectors=agents',
+    );
     expect(capturedItems[0]?.trailingAction?.target).toBeUndefined();
   });
 

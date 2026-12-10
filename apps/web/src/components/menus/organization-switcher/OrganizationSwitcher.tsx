@@ -5,8 +5,12 @@ import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-con
 import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
+  CONNECTORS_MODAL_PARAM,
+  carryModalParams,
   createOrganizationAppRoute,
   getOrgSwitchHref,
+  SETTINGS_MODAL_PARAM,
+  withModalParam,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
@@ -21,9 +25,9 @@ import {
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import { ChevronsUpDown, Settings } from 'lucide-react';
+import { ChevronsUpDown, Plug, Settings } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
@@ -55,6 +59,7 @@ export default function OrganizationSwitcher({
   const { isLoading: isAccessLoading, isSuperAdmin } = useAccessState();
   const pathname = usePathname() ?? APP_ROUTES.ROOT;
   const { prefetch, push } = useRouter();
+  const searchString = useSearchParams()?.toString() ?? '';
   const {
     confirmedOrganizationId,
     organizations: orgs,
@@ -104,10 +109,18 @@ export default function OrganizationSwitcher({
       // Prepare the destination while the activate call runs, so the address
       // can change the moment the switch is confirmed instead of waiting on a
       // server render.
-      prefetch(getOrgSwitchHref(target.slug, pathname));
+      prefetch(
+        carryModalParams(getOrgSwitchHref(target.slug, pathname), searchString),
+      );
       const confirmedSlug = await switchOrganization(orgId);
       if (confirmedSlug) {
-        push(getOrgSwitchHref(confirmedSlug, pathname));
+        // An open Settings or Connectors modal stays open across the switch.
+        push(
+          carryModalParams(
+            getOrgSwitchHref(confirmedSlug, pathname),
+            searchString,
+          ),
+        );
       }
     },
     [
@@ -117,6 +130,7 @@ export default function OrganizationSwitcher({
       pathname,
       prefetch,
       push,
+      searchString,
       switchOrganization,
     ],
   );
@@ -143,9 +157,28 @@ export default function OrganizationSwitcher({
           trailingAction: {
             ariaLabel: `Open ${o.label} settings`,
             icon: Settings,
-            href: createOrganizationAppRoute(o.slug, '/settings'),
+            href: withModalParam(
+              createOrganizationAppRoute(o.slug, APP_ROUTES.WORKSPACE.OVERVIEW),
+              SETTINGS_MODAL_PARAM,
+              'organization/general',
+            ),
             onAction: () => {},
           },
+          extraTrailingActions: [
+            {
+              ariaLabel: `Open ${o.label} connectors`,
+              icon: Plug,
+              href: withModalParam(
+                createOrganizationAppRoute(
+                  o.slug,
+                  APP_ROUTES.WORKSPACE.OVERVIEW,
+                ),
+                CONNECTORS_MODAL_PARAM,
+                'agents',
+              ),
+              onAction: () => {},
+            },
+          ],
         }))}
         renderTrigger={({ isOpen }) => (
           // Same h-8 chip as the brand switcher. The old size-9 rail tile

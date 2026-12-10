@@ -82,9 +82,10 @@ export const semanticColorTokens = {
     menu: { hex: '#050505', hsl: '0 0% 2%' },
     border: { hex: '#262626', hsl: '0 0% 15%' },
     borderStrong: { hex: '#3D3D3D', hsl: '0 0% 24%' },
-    // The card plane, one clear step above the pure-black canvas (Codex). A
-    // #0A0A0A card measured 1.06:1 on black and read as no surface at all.
-    card: { hex: '#121212', hsl: '0 0% 7%' },
+    // The card and table plane: a quiet step above the black canvas and the
+    // 2% menu, with its border doing the separating. Vincent found the 7%
+    // card too grey next to the menu (2026-12-10) and approved 4.5%.
+    card: { hex: '#0B0B0B', hsl: '0 0% 4.5%' },
     cardForeground: { hex: '#EDEDED', hsl: '0 0% 93%' },
     // #DC2626 only reaches 4.10:1 on this canvas — fails AA as text.
     destructive: { hex: '#FF6166', hsl: '358 100% 69%' },

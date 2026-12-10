@@ -4,9 +4,7 @@ import type { FullConfig } from '@playwright/test';
 
 async function globalSetup(config: FullConfig): Promise<void> {
   console.log('\n=== Playwright E2E Test Setup ===');
-  console.log(
-    `Base URL: ${config.projects[0]?.use?.baseURL || 'Not configured'}`,
-  );
+  console.log(`Base URL: ${config.projects[0]?.use?.baseURL || 'unset'}`);
   console.log(`Workers: ${config.workers}`);
   console.log(`Projects: ${config.projects.map((p) => p.name).join(', ')}`);
   console.log('================================\n');

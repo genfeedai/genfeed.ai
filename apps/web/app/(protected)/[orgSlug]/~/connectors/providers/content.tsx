@@ -2,6 +2,7 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { hasOrganizationBillingHint } from '@genfeedai/config/license';
+import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IByokProviderStatus } from '@genfeedai/contracts/interfaces';
@@ -13,7 +14,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { useQueryClient } from '@tanstack/react-query';
-import CollectionGrid from '@ui/collection/CollectionGrid';
+import { ListRowFrame } from '@ui/lists/list-row/ListRow';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
@@ -27,7 +28,9 @@ import type {
   IntegrationsState,
 } from '@/features/settings/props/integrations-content.props';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
-import ByokProviderCard from '../api-keys/byok-provider-card';
+import ByokProviderRow, {
+  ByokProviderKeyForm,
+} from '../api-keys/byok-provider-row';
 
 const BYOK_PROVIDERS_KEY = 'organization-byok-providers';
 const EMPTY_PROVIDER_STATUSES: IByokProviderStatus[] = [];
@@ -90,12 +93,19 @@ function integrationsReducer(
   }
 }
 
-/** Provider BYOK keys — OpenAI, Replicate, etc. (not Genfeed product API keys). */
+/**
+ * Integrations: the providers an organization can bring its own key for
+ * (OpenAI, Replicate, etc.; not Genfeed's own API keys), as a bordered list.
+ * Adding or replacing a key opens its form in place above the list.
+ */
 export default function SettingsIntegrationsPage() {
   const translateText = useTranslations('pages.connectors.providers');
 
   const translate = useTranslations('common.settings.integrations');
   const { organizationId, isReady, settings } = useBrand();
+  const { organizations } = useRoutedOrganization();
+  const organization =
+    organizations.find((entry) => entry.id === organizationId) ?? null;
   const { orgHref } = useOrgUrl();
   const desktop = useIsDesktopClient();
   // Cosmetic mirror of the server gate in ByokService: billed deployments
@@ -128,6 +138,9 @@ export default function SettingsIntegrationsPage() {
     service: (token: string) => OrganizationsService.getInstance(token),
   });
   const providerStatuses = providersQuery.data ?? EMPTY_PROVIDER_STATUSES;
+  const editingStatus =
+    providerStatuses.find((status) => status.provider === expandedProvider) ??
+    null;
   const isLoading = providersQuery.isPending;
   const loadError = providersQuery.error;
   const reportedLoadErrorRef = useRef<Error | null>(null);
@@ -266,52 +279,57 @@ export default function SettingsIntegrationsPage() {
         </Alert>
       ) : null}
 
+      {editingStatus ? (
+        <ByokProviderKeyForm
+          apiKeyValue={apiKeyInputs[editingStatus.provider] ?? ''}
+          apiSecretValue={apiSecretInputs[editingStatus.provider] ?? ''}
+          isSaving={savingProvider === editingStatus.provider}
+          isValidating={validatingProvider === editingStatus.provider}
+          key={editingStatus.provider}
+          onApiKeyChange={(value) =>
+            dispatch({
+              type: 'SET_API_KEY_INPUT',
+              payload: { provider: editingStatus.provider, value },
+            })
+          }
+          onApiSecretChange={(value) =>
+            dispatch({
+              type: 'SET_API_SECRET_INPUT',
+              payload: { provider: editingStatus.provider, value },
+            })
+          }
+          onCancel={() =>
+            dispatch({ type: 'SET_EXPANDED_PROVIDER', payload: null })
+          }
+          onValidateAndSave={() =>
+            handleValidateAndSave(
+              editingStatus.provider,
+              editingStatus.requiresSecret || false,
+            )
+          }
+          providerStatus={editingStatus}
+        />
+      ) : null}
+
       {isReady && !isLoading ? (
-        <CollectionGrid maxColumns={3}>
+        <ListRowFrame data-testid="integrations-list">
           {providerStatuses.map((providerStatus) => (
-            <ByokProviderCard
-              key={providerStatus.provider}
-              providerStatus={providerStatus}
+            <ByokProviderRow
               canAddKey={canAddKey}
-              cardState={{
-                isExpanded: expandedProvider === providerStatus.provider,
-                isRemoving: removingProvider === providerStatus.provider,
-                isValidating: validatingProvider === providerStatus.provider,
-                isSaving: savingProvider === providerStatus.provider,
-              }}
-              apiKeyValue={apiKeyInputs[providerStatus.provider] ?? ''}
-              apiSecretValue={apiSecretInputs[providerStatus.provider] ?? ''}
-              onToggleExpand={() =>
+              isRemoving={removingProvider === providerStatus.provider}
+              key={providerStatus.provider}
+              onAddKey={() =>
                 dispatch({
                   type: 'SET_EXPANDED_PROVIDER',
-                  payload:
-                    expandedProvider === providerStatus.provider
-                      ? null
-                      : providerStatus.provider,
+                  payload: providerStatus.provider,
                 })
-              }
-              onApiKeyChange={(value) =>
-                dispatch({
-                  type: 'SET_API_KEY_INPUT',
-                  payload: { provider: providerStatus.provider, value },
-                })
-              }
-              onApiSecretChange={(value) =>
-                dispatch({
-                  type: 'SET_API_SECRET_INPUT',
-                  payload: { provider: providerStatus.provider, value },
-                })
-              }
-              onValidateAndSave={() =>
-                handleValidateAndSave(
-                  providerStatus.provider,
-                  providerStatus.requiresSecret || false,
-                )
               }
               onRemoveKey={() => handleRemoveKey(providerStatus.provider)}
+              organization={organization}
+              providerStatus={providerStatus}
             />
           ))}
-        </CollectionGrid>
+        </ListRowFrame>
       ) : null}
     </div>
   );

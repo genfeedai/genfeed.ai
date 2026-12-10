@@ -2,44 +2,68 @@
   "title": "Connectors",
   "sectionErrorTitle": "This section could not load",
   "sectionErrorDescription": "Your other Connectors sections still work.",
-  "agentsSearchLabel": "Search agents",
-  "agentsSearchPlaceholder": "Search agents",
-  "agentsSectionLabel": "Agents",
-  "agentsNoMatch": "No agent matches \"{search}\".",
   "apiKeys": {
     "connected": "Connected",
-    "replaceKey": "Replace Key",
-    "addKey": "Add Key",
+    "replaceKey": "Replace key",
+    "addKey": "Add key",
     "apiKey": "API Key",
     "enterApiKey": "Enter API key...",
     "apiSecret": "API Secret",
     "enterApiSecret": "Enter API secret...",
     "getApiKey": "Get API key",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "removeKey": "Remove key",
+    "addKeyFor": "Add {provider} key",
+    "keyActions": "{provider} key actions",
+    "addKeyTitle": "Add {provider} key",
+    "replaceKeyTitle": "Replace {provider} key",
+    "validateAndSave": "Validate and save"
   },
   "providers": {
     "integrations": "Integrations"
   },
   "webhooks": {
-    "outboundWebhookEndpoint": "Outbound Webhook Endpoint",
-    "enableEndpoint": "Enable endpoint",
-    "disabledEndpointsDoNotReceive": "Disabled endpoints do not receive publish webhook events.",
-    "endpointUrl": "Endpoint URL",
     "httpsExampleComWebhooksGenfeed": "https://example.com/webhooks/genfeed",
     "signingSecret": "Signing secret",
     "leaveBlankToKeepThe": "Leave blank to keep the existing secret",
     "events": "Events",
-    "noSelectionMeansEveryEvent": "No selection means every event",
     "save": "Save",
-    "testDelivery": "Test delivery",
     "saveAnEnabledEndpointBefore": "Save an enabled endpoint before sending a test.",
-    "deliveryStatus": "Delivery Status",
-    "event": "Event",
-    "deliveryId": "Delivery ID",
-    "queued": "Queued",
-    "completed": "Completed",
-    "attempt": "Attempt",
-    "httpStatus": "HTTP status",
-    "error": "Error"
+    "endpoints": "Endpoints",
+    "columns": {
+      "organization": "Organization",
+      "events": "Events",
+      "lastDelivery": "Last delivery",
+      "status": "Status"
+    },
+    "allEvents": "All",
+    "noEndpointYet": "No endpoint yet",
+    "endpointState": {
+      "on": "On",
+      "off": "Off",
+      "notSetUp": "Not set up"
+    },
+    "edit": "Edit",
+    "editEndpoint": "Edit {organization} endpoint",
+    "endpoint": "Endpoint",
+    "sendEvents": "Send events",
+    "whenOffNoEventsAreSent": "When off, no events are sent.",
+    "url": "URL",
+    "noneTickedSendsEveryEvent": "None ticked sends every event.",
+    "eventGroups": {
+      "releases": "Releases",
+      "targets": "Targets",
+      "generations": "Generations",
+      "workflows": "Workflows"
+    },
+    "eventNames": {
+      "published": "Published",
+      "partiallyPublished": "Partially published",
+      "failed": "Failed",
+      "completed": "Completed"
+    },
+    "lastDelivery": "Last delivery {date} · {status}",
+    "nothingSentYet": "Nothing sent yet",
+    "sendTest": "Send test"
   }
 }

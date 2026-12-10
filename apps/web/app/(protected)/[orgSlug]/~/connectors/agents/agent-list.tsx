@@ -1,22 +1,14 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
 import {
   CONNECT_CLIENTS,
   type ConnectClientTabId,
 } from '@genfeedai/helpers/integrations/connect-genfeed-clients.helper';
 import type { ConnectorsAgentListProps } from '@genfeedai/props/pages/connectors-agent-list.props';
-import {
-  ConversationSidebarSearch,
-  ConversationSidebarSection,
-  conversationSidebarRowClassName,
-} from '@genfeedai/ui';
-import { cn } from '@helpers/formatting/cn/cn.util';
 import ConnectClientMarks from '@ui/feedback/connect-client-marks/ConnectClientMarks';
-import { Button } from '@ui/primitives/button';
+import { ListRow, ListRowFrame } from '@ui/lists/list-row/ListRow';
 import { Bot, SquareTerminal } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import type { ReactElement } from 'react';
 
 /** Clients without an application mark get a generic icon. */
 const FALLBACK_ICONS: Partial<
@@ -26,78 +18,48 @@ const FALLBACK_ICONS: Partial<
   'other-clients': Bot,
 };
 
+function ConnectorsAgentMark({
+  id,
+}: {
+  id: ConnectClientTabId;
+}): ReactElement | null {
+  const client = CONNECT_CLIENTS.find((entry) => entry.id === id);
+  const Fallback = FALLBACK_ICONS[id];
+
+  if (client && client.marks.length > 0) {
+    return <ConnectClientMarks marks={client.marks} />;
+  }
+  return Fallback ? (
+    <Fallback aria-hidden="true" className="size-5 text-muted-foreground" />
+  ) : null;
+}
+
 /**
- * The second column of the Agents page, built like the Messages inbox list: a
- * search field, then one row per agent. The list is the same
- * `CONNECT_CLIENTS` the MCP setup page tabs read.
+ * Every agent Genfeed connects to, as a bordered list: an agent is something
+ * you can set up, not a record, so it is never a table. A row opens that
+ * agent's setup steps in place. The list is the same `CONNECT_CLIENTS` the
+ * MCP setup page reads.
  */
 export default function ConnectorsAgentList({
-  selected,
   onSelect,
 }: ConnectorsAgentListProps) {
-  const translate = useTranslations('pages.connectors');
-  const [search, setSearch] = useState('');
-  const query = search.trim().toLowerCase();
-  const rows = CONNECT_CLIENTS.filter(
-    (client) =>
-      query === '' ||
-      `${client.label} ${client.summary}`.toLowerCase().includes(query),
-  );
-
   return (
-    <div className="flex w-full shrink-0 flex-col rounded border border-border py-3 md:w-[20rem]">
-      <ConversationSidebarSearch
-        ariaLabel={translate('agentsSearchLabel')}
-        onChange={setSearch}
-        placeholder={translate('agentsSearchPlaceholder')}
-        value={search}
-      />
-      <ConversationSidebarSection
-        count={rows.length}
-        label={translate('agentsSectionLabel')}
-      >
-        {rows.map((client) => {
-          const Fallback = FALLBACK_ICONS[client.id];
-          const isSelected = client.id === selected;
-
-          return (
-            <Button
-              aria-pressed={isSelected}
-              ariaLabel={client.label}
-              className={cn(
-                conversationSidebarRowClassName({ isSelected }),
-                'flex items-start gap-2.5 px-2.5 py-2 text-left normal-case',
-              )}
-              key={client.id}
-              onClick={() => onSelect(client.id)}
-              variant={ButtonVariant.UNSTYLED}
-              withWrapper={false}
-            >
-              <span className="mt-0.5">
-                {client.marks.length > 0 ? (
-                  <ConnectClientMarks marks={client.marks} />
-                ) : Fallback ? (
-                  <Fallback
-                    aria-hidden="true"
-                    className="size-5 text-muted-foreground"
-                  />
-                ) : null}
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <span className="text-sm font-medium">{client.label}</span>
-                <span className="text-xs text-muted-foreground">
-                  {client.summary}
-                </span>
-              </span>
-            </Button>
-          );
-        })}
-        {rows.length === 0 ? (
-          <p className="px-2.5 py-4 text-sm text-muted-foreground">
-            {translate('agentsNoMatch', { search })}
-          </p>
-        ) : null}
-      </ConversationSidebarSection>
-    </div>
+    <ListRowFrame data-testid="connectors-agent-list">
+      {CONNECT_CLIENTS.map((client) => (
+        <ListRow
+          ariaLabel={client.label}
+          density="compact"
+          description={client.summary}
+          key={client.id}
+          leading={
+            <span className="mt-0.5">
+              <ConnectorsAgentMark id={client.id} />
+            </span>
+          }
+          onClick={() => onSelect(client.id)}
+          title={client.label}
+        />
+      ))}
+    </ListRowFrame>
   );
 }

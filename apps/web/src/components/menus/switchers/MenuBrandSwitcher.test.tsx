@@ -223,10 +223,14 @@ describe('MenuBrandSwitcher', () => {
     );
 
     expect(capturedItems[0]?.trailingAction?.href).toBe(
-      '/test-org/test-brand/settings/profile',
+      '/test-org/test-brand/workspace/overview?settings=brand%2Fprofile',
     );
     expect(capturedItems[0]?.trailingAction?.target).toBeUndefined();
     expect(capturedItems[0]?.extraTrailingActions?.[0]).toMatchObject({
+      ariaLabel: 'Open Test Brand connectors',
+      href: '/test-org/test-brand/workspace/overview?connectors=socials',
+    });
+    expect(capturedItems[0]?.extraTrailingActions?.[1]).toMatchObject({
       ariaLabel: 'Open Test Brand public profile',
       href: `${EnvironmentService.apps.website}/@test-brand`,
       target: '_blank',

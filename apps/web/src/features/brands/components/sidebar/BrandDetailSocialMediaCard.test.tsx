@@ -530,9 +530,9 @@ describe('BrandDetailSocialMediaCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
 
-    expect(
-      screen.getByRole('heading', { name: 'Genfeed settings' }),
-    ).toBeInTheDocument();
+    // The account opens as a page in place of the table, not a dialog.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('account-settings-page')).toBeInTheDocument();
     expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
       'credential-1',
     );
@@ -637,7 +637,7 @@ describe('BrandDetailSocialMediaCard', () => {
     },
   );
 
-  it('lets the page header own the Connect account modal', () => {
+  it('shows Connect account in place of the table when the page header opens it', () => {
     const onConnectAccountModalOpenChange = vi.fn();
     render(
       <BrandDetailSocialMediaCard
@@ -651,11 +651,11 @@ describe('BrandDetailSocialMediaCard', () => {
     );
 
     expect(screen.getByText('Instagram')).toBeInTheDocument();
-
-    fireEvent.keyDown(document.activeElement ?? document.body, {
-      key: 'Escape',
-    });
-    expect(onConnectAccountModalOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.getByTestId('connect-account-page')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('table', { name: 'Connected accounts' }),
+    ).not.toBeInTheDocument();
   });
 
   it('offers Fanvue under Creator in the connect modal and omits unavailable X Ads', () => {
@@ -694,8 +694,9 @@ describe('BrandDetailSocialMediaCard', () => {
 
     expect(postConnect).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('dialog', { name: 'Connect Ghost' }),
+      screen.getByRole('region', { name: 'Connect Ghost' }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Site URL/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Admin API key/)).toBeInTheDocument();
   });

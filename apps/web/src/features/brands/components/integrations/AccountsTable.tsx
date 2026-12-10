@@ -1,18 +1,11 @@
 'use client';
-import {
-  ButtonSize,
-  ButtonVariant,
-  CredentialPlatform,
-  formatPlatformLabel,
-} from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 import type { AccountsTableProps } from '@props/pages/brand-integrations.props';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 
-import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
-import { Button } from '@ui/primitives/button';
 import {
   Link2,
   MessageSquareWarning,
@@ -25,9 +18,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
-import DirectMessageReconnectNotice from '@/features/messages/components/DirectMessageReconnectNotice';
 import AccountCell from './AccountCell';
-import AccountStatusBadge from './AccountStatusBadge';
 import AccountStatusIcons from './AccountStatusIcons';
 import {
   getAccountConnectionStatus,
@@ -36,8 +27,6 @@ import {
   needsDirectMessageReconnect,
   RECONNECT_REASON_MESSAGE_KEYS,
 } from './account-connection-status.util';
-
-const LEADING_AT_SIGN_PATTERN = /^@/;
 
 function sortConnections(
   connections: BrandDetailSocialConnection[],
@@ -197,87 +186,6 @@ export default function AccountsTable({
     ],
   );
 
-  const rowSidebar = useMemo(
-    () =>
-      createSummaryRowSidebar<BrandDetailSocialConnection>({
-        getBadges: (connection) => (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <AccountStatusBadge
-              connection={connection}
-              health={healthByCredentialId.get(connection.credentialId)}
-            />
-          </div>
-        ),
-        getFacts: (connection) => [
-          {
-            id: 'platform',
-            label: translate('accountsTablePlatform'),
-            value: formatPlatformLabel(connection.platform),
-          },
-        ],
-        getId: (connection) => connection.credentialId,
-        getSubtitle: (connection) =>
-          connection.handle
-            ? `@${connection.handle.replace(LEADING_AT_SIGN_PATTERN, '')}`
-            : undefined,
-        getTitle: getConnectionLabel,
-        kind: 'account',
-        renderExtra: (connection) => (
-          <div className="flex flex-col gap-3">
-            {needsDirectMessageReconnect(connection) ? (
-              <DirectMessageReconnectNotice
-                accounts={[
-                  {
-                    credentialId: connection.credentialId,
-                    label: getConnectionLabel(connection),
-                  },
-                ]}
-                isDisabled={unavailablePlatforms.has(connection.platform)}
-                onReconnect={() => onReconnect(connection)}
-                reconnectingCredentialId={reconnectingCredentialId}
-              />
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                icon={<RefreshCw aria-hidden="true" className="size-3.5" />}
-                isDisabled={
-                  unavailablePlatforms.has(connection.platform) ||
-                  reconnectingCredentialId === connection.credentialId
-                }
-                label={translate('reconnect')}
-                onClick={() => onReconnect(connection)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              />
-              <Button
-                icon={<Settings aria-hidden="true" className="size-3.5" />}
-                label={translate('settings')}
-                onClick={() => onOpenSettings(connection)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              />
-              <Button
-                icon={<Unlink aria-hidden="true" className="size-3.5" />}
-                label={translate('disconnect')}
-                onClick={() => onDisconnect(connection)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.DESTRUCTIVE}
-              />
-            </div>
-          </div>
-        ),
-      }),
-    [
-      healthByCredentialId,
-      onDisconnect,
-      onOpenSettings,
-      onReconnect,
-      reconnectingCredentialId,
-      translate,
-      unavailablePlatforms,
-    ],
-  );
-
   return (
     <AppTable<BrandDetailSocialConnection>
       actions={actions}
@@ -296,7 +204,7 @@ export default function AccountsTable({
       getRowKey={(connection) => connection.credentialId}
       hideHeader
       items={sortedConnections}
-      rowSidebar={rowSidebar}
+      onRowClick={onOpenSettings}
     />
   );
 }

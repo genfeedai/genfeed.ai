@@ -31,11 +31,14 @@ export interface AccountSettingsSectionsProps {
   onReconnect: (connection: BrandDetailSocialConnection) => void;
 }
 
-export interface AccountSettingsDialogProps
-  extends Omit<AccountSettingsSectionsProps, 'connection'> {
-  /** The account whose settings are open; `null` closes the dialog. */
-  connection: BrandDetailSocialConnection | null;
-  onOpenChange: (isOpen: boolean) => void;
+export interface AccountSettingsPageProps extends AccountSettingsSectionsProps {
+  /** Disconnect was asked for; the page shows the confirmation in place. */
+  isConfirmingDisconnect: boolean;
+  isDisconnecting: boolean;
+  isReconnectDisabled: boolean;
+  onCancelDisconnect: () => void;
+  onConfirmDisconnect: () => void;
+  onRequestDisconnect: () => void;
 }
 
 export interface AccountHistoryImportPanelProps {
@@ -110,6 +113,11 @@ export interface ConnectAccountPlatformGroup {
 
 export interface ConnectAccountModalProps {
   connectingPlatform: string | null;
+  /**
+   * Render the list in place, as a page inside a modal, instead of a dialog.
+   * `open` and `onOpenChange` are then the caller's to honour.
+   */
+  inline?: boolean;
   onConnect: (item: ConnectAccountPlatform) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
@@ -142,6 +150,8 @@ export interface ApiKeyConnectFormFields {
 
 export interface ApiKeyConnectDialogProps {
   brandId: string;
+  /** A page in place (inside the Connectors modal) instead of a dialog. */
+  inline?: boolean;
   /** Runs after the credential is stored, to reload the brand's accounts. */
   onConnected: () => void | Promise<void>;
   onOpenChange: (open: boolean) => void;

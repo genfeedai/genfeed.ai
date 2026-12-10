@@ -6,6 +6,7 @@ import {
   CONNECTORS_MODAL_PARAM,
   type ConnectorsModalSection,
   isConnectorsModalSection,
+  SETTINGS_MODAL_PARAM,
 } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -23,7 +24,9 @@ function buildConnectorsModalHref(
 ): string {
   const params = new URLSearchParams(searchString);
   params.delete(CONNECTORS_AGENT_PARAM);
+  // One modal at a time: opening Connectors closes Settings.
   if (section) {
+    params.delete(SETTINGS_MODAL_PARAM);
     params.set(CONNECTORS_MODAL_PARAM, section);
   } else {
     params.delete(CONNECTORS_MODAL_PARAM);

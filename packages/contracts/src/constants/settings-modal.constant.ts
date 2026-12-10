@@ -1,0 +1,73 @@
+/**
+ * The query parameter that holds the open Settings page, `<scope>/<page>`
+ * (`organization/general`, `brand/profile`, `personal/notifications`).
+ */
+export const SETTINGS_MODAL_PARAM = 'settings';
+
+export const SETTINGS_MODAL_SCOPES = [
+  'organization',
+  'brand',
+  'personal',
+] as const;
+
+export type SettingsModalScope = (typeof SETTINGS_MODAL_SCOPES)[number];
+
+/** The id of a Settings page: its scope and the last segment of its path. */
+export function getSettingsModalPageId(
+  scope: SettingsModalScope,
+  page: string,
+): string {
+  return `${scope}/${page}`;
+}
+
+/** Splits `organization/general`; `null` when it is not shaped like one. */
+export function parseSettingsModalPageId(
+  value: string | null | undefined,
+): { page: string; scope: SettingsModalScope } | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const [scope, page, ...rest] = value.split('/');
+  if (
+    !page ||
+    rest.length > 0 ||
+    !(SETTINGS_MODAL_SCOPES as readonly string[]).includes(scope)
+  ) {
+    return null;
+  }
+
+  return { page, scope: scope as SettingsModalScope };
+}
+
+/**
+ * A path that opens a modal over it: `path` with `param=value`, for the
+ * switchers' gear (Settings) and plug (Connectors) on an organization or
+ * brand that is not the one the person is in.
+ */
+export function withModalParam(
+  path: string,
+  param: string,
+  value: string,
+): string {
+  const separator = path.includes('?') ? '&' : '?';
+
+  return `${path}${separator}${new URLSearchParams({ [param]: value }).toString()}`;
+}
+
+/**
+ * `href` with the open modal of `searchString` (`?settings=` or
+ * `?connectors=`) kept, so switching organization or brand from inside a
+ * modal does not close it.
+ */
+export function carryModalParams(href: string, searchString: string): string {
+  const source = new URLSearchParams(searchString);
+  let result = href;
+  for (const param of [SETTINGS_MODAL_PARAM, 'connectors']) {
+    const value = source.get(param);
+    if (value) {
+      result = withModalParam(result, param, value);
+    }
+  }
+
+  return result;
+}
