@@ -6,12 +6,18 @@ import type {
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { fal } from '@fal-ai/client';
+import type { VideoProviderRequestState } from '@genfeedai/contracts/queue';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
+import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
+import { z } from 'zod';
+import { encodeFalRequestRef, parseFalRequestRef } from './fal-request-ref';
+
+const HTTPS_PROTOCOL = /^https$/;
 
 /** Our wait for a fal request ran out; the request itself may still be running. */
 class FalWaitTimeoutError extends Error {}
@@ -167,6 +173,103 @@ export class FalService {
    * @param input - Model input params
    * @returns Video result with URL
    */
+  async submitVideo(
+    modelId: string,
+    input: Record<string, unknown>,
+    apiKeyOverride?: string,
+    onStarted?: () => void,
+  ): Promise<string> {
+    const apiKey =
+      apiKeyOverride ?? this.configService.get<string>('FAL_API_KEY');
+    if (!apiKey) throw new Error('fal is not configured');
+    onStarted?.();
+    const response = await firstValueFrom(
+      this.httpService.post(`https://queue.fal.run/${modelId}`, input, {
+        headers: { Authorization: `Key ${apiKey}` },
+        timeout: 30_000,
+      }),
+    );
+    const data = z
+      .object({ request_id: z.string().min(1) })
+      .parse(response.data);
+    return encodeFalRequestRef({
+      endpoint: modelId,
+      requestId: data.request_id,
+    });
+  }
+
+  async readVideoRequest(
+    externalId: string,
+    apiKeyOverride?: string,
+  ): Promise<VideoProviderRequestState> {
+    const ref = parseFalRequestRef(externalId);
+    if (!ref) throw new Error('Invalid fal video request reference');
+    const apiKey =
+      apiKeyOverride ?? this.configService.get<string>('FAL_API_KEY');
+    if (!apiKey) throw new Error('fal is not configured');
+    const base = this.requestUrl(ref);
+    const options = {
+      headers: { Authorization: `Key ${apiKey}` },
+      timeout: 30_000,
+    };
+    const response = await firstValueFrom(
+      this.httpService.get(`${base}/status`, options),
+    );
+    const status = z
+      .object({ status: z.string(), error: z.string().optional() })
+      .parse(response.data);
+    if (['FAILED', 'CANCELLED', 'CANCELED'].includes(status.status))
+      return {
+        state: 'failed',
+        reason: status.error ?? 'fal video generation failed',
+      };
+    if (status.status !== 'COMPLETED') return { state: 'pending' };
+    if (status.error) return { state: 'failed', reason: status.error };
+    const result = await firstValueFrom(
+      this.httpService.get(base, options),
+    ).catch((error: unknown) => {
+      if (isAxiosError(error)) {
+        const failure = z
+          .object({ detail: z.unknown(), error_type: z.string().optional() })
+          .safeParse(error.response?.data);
+        if (
+          failure.success &&
+          ([422, 499].includes(error.response?.status ?? 0) ||
+            ([500, 504].includes(error.response?.status ?? 0) &&
+              failure.data.error_type === 'request_timeout'))
+        )
+          return { data: { error: 'fal could not render this video' } };
+      }
+      throw error;
+    });
+    const failure = z.object({ error: z.string() }).safeParse(result.data);
+    if (failure.success) return { state: 'failed', reason: failure.data.error };
+    const asset = z
+      .object({ url: z.url({ protocol: HTTPS_PROTOCOL }) })
+      .passthrough();
+    const body = z
+      .object({
+        video: asset.optional(),
+        videos: z.array(asset).optional(),
+        url: z.string().optional(),
+      })
+      .passthrough()
+      .parse(result.data);
+    const output = body.video ?? body.videos?.[0] ?? asset.parse(body);
+    const quantities = z
+      .object({
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+        duration: z.number().positive(),
+      })
+      .safeParse(output);
+    return {
+      state: 'completed',
+      videoUrl: output.url,
+      ...(quantities.success ? { quantities: quantities.data } : {}),
+    };
+  }
+
   async generateVideo(
     modelId: string,
     input: Record<string, unknown>,
@@ -280,17 +383,26 @@ export class FalService {
     return result.data as Record<string, unknown>;
   }
 
-  /**
-   * Asks fal to cancel a queued or running request. True only when fal
-   * accepted the cancel; a request that already finished, a missing key or a
-   * network error is false, so the caller never claims a job stopped when fal
-   * did not say so.
-   */
-  async cancelRequest(ref: FalRequestRef): Promise<boolean> {
-    if (!this.configured) return false;
+  /** A signal sent to a running model is not confirmation that it stopped. */
+  async cancelRequest(
+    ref: FalRequestRef,
+    apiKeyOverride?: string,
+  ): Promise<boolean> {
+    const apiKey =
+      apiKeyOverride ?? this.configService.get<string>('FAL_API_KEY');
+    if (!apiKey) return false;
     try {
-      await fal.queue.cancel(ref.endpoint, { requestId: ref.requestId });
-      return true;
+      const response = await firstValueFrom(
+        this.httpService.put(
+          `${this.requestUrl(ref)}/cancel`,
+          {},
+          {
+            headers: { Authorization: `Key ${apiKey}` },
+            timeout: 30_000,
+          },
+        ),
+      );
+      return response.status === 200 && response.data?.status === 'OK';
     } catch (error: unknown) {
       this.loggerService.warn(
         `${this.logContext} cancelRequest not confirmed`,
@@ -302,6 +414,12 @@ export class FalService {
       );
       return false;
     }
+  }
+
+  private requestUrl(ref: FalRequestRef): string {
+    // Queue lookups use owner/app, even when submission uses a nested model path.
+    const app = ref.endpoint.split('/').slice(0, 2).join('/');
+    return `https://queue.fal.run/${app}/requests/${ref.requestId}`;
   }
 
   /**
@@ -365,7 +483,7 @@ export class FalService {
         () =>
           firstValueFrom(
             this.httpService.get(
-              `https://queue.fal.run/${modelId}/requests/${requestId}/status`,
+              `${this.requestUrl({ endpoint: modelId, requestId })}/status`,
               { headers: { Authorization: `Key ${apiKey}` } },
             ),
           ).then((res) => res.data as { status?: string; error?: string }),
@@ -391,12 +509,9 @@ export class FalService {
     }
 
     const resultRes = await firstValueFrom(
-      this.httpService.get(
-        `https://queue.fal.run/${modelId}/requests/${requestId}`,
-        {
-          headers: { Authorization: `Key ${apiKey}` },
-        },
-      ),
+      this.httpService.get(this.requestUrl({ endpoint: modelId, requestId }), {
+        headers: { Authorization: `Key ${apiKey}` },
+      }),
     );
     return resultRes.data;
   }
@@ -405,9 +520,7 @@ export class FalService {
    * Our wait for a request ran out, which says nothing about the request.
    * Ask fal what became of it so the caller is not left guessing:
    * - finished: use the output, or fail it for good when fal reports an error;
-   * - still queued: cancel it, and fail it for good when fal removed it;
-   * - still running: ask it to stop, but fal may still finish and bill it, so
-   *   the original timeout stands and the caller keeps the funding held.
+   * - still queued or running: leave it running; a local deadline is not a provider failure.
    * Any lookup that fails also leaves the original timeout in place.
    */
   private async settleTimedOutRequest(
@@ -415,7 +528,7 @@ export class FalService {
     apiKey: string,
     timeoutError: Error,
   ): Promise<FalResponseData> {
-    const base = `https://queue.fal.run/${ref.endpoint}/requests/${ref.requestId}`;
+    const base = this.requestUrl(ref);
     const headers = { Authorization: `Key ${apiKey}` };
     try {
       const status = (
@@ -433,21 +546,6 @@ export class FalService {
         }
         return (await firstValueFrom(this.httpService.get(base, { headers })))
           .data as FalResponseData;
-      }
-      const cancel = await firstValueFrom(
-        this.httpService.put(`${base}/cancel`, undefined, {
-          headers,
-          validateStatus: () => true,
-        }),
-      );
-      // 200: removed from the queue and never runs. 202: it is running and may
-      // still complete. 400: it finished while we asked.
-      if (cancel.status === 200 && status?.status === 'IN_QUEUE') {
-        throw new FalRequestFailedError(
-          ref.endpoint,
-          ref.requestId,
-          'was removed from the queue before it ran',
-        );
       }
     } catch (error: unknown) {
       if (error instanceof FalRequestFailedError) throw error;

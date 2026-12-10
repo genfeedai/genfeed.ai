@@ -95,14 +95,14 @@ describe('HiggsFieldPollProcessor', () => {
     expect(scheduled).toEqual([]);
   });
 
-  it('fails the ingredient once the polling ceiling passes with the request still running', async () => {
+  it('keeps a still-running request unconfirmed at the polling ceiling', async () => {
     const { ingredient, run, scheduled } = harness({ state: 'pending' });
 
     await run(HIGGSFIELD_POLL_MAX_ATTEMPTS);
 
     expect(ingredient).toMatchObject({
-      error: 'Higgsfield polling timed out',
-      status: IngredientStatus.FAILED,
+      error: '',
+      status: IngredientStatus.PROCESSING,
     });
     expect(scheduled).toEqual([]);
   });

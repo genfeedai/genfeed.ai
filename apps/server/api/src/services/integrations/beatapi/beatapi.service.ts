@@ -1,18 +1,11 @@
 import { createHash } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
-import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
+import type { VideoProviderRequestState } from '@genfeedai/contracts/queue';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { z } from 'zod';
 
 const API = 'https://api.beatapi.io/v1';
-/**
- * BeatAPI reports 9 in 10 Seedance 2.0 and 2.5 tasks finishing within 10 minutes
- * (docs.beatapi.io/api-reference/video-api/seedance-2, measured to 2026-12-06),
- * so the wait needs room above that or slow jobs are lost after BeatAPI bills them.
- */
-const JOB_TIMEOUT_MS = 1_200_000;
 const taskEnvelope = z.object({
   data: z.object({
     id: z.string().min(1),
@@ -35,29 +28,18 @@ export class BeatApiSubmissionUncertainError extends ServiceUnavailableException
 @Traced()
 @Injectable()
 export class BeatApiService {
-  constructor(
-    private readonly config: ConfigService,
-    private readonly polling: PollUntilService,
-  ) {}
+  constructor(private readonly config: ConfigService) {}
 
-  async generateVideo(
+  async submitVideo(
     model: string,
     input: Record<string, unknown>,
     onStarted?: () => void,
-    signal?: AbortSignal,
     idempotencyKey?: string,
-    onQueued?: (taskId: string) => Promise<void> | void,
   ): Promise<string> {
     const key = this.config.get<string>('BEATAPI_API_KEY');
     if (!key)
       throw new ServiceUnavailableException('BeatAPI is not configured');
-    signal?.throwIfAborted();
-    const deadline = AbortSignal.any([
-      AbortSignal.timeout(JOB_TIMEOUT_MS),
-      ...(signal ? [signal] : []),
-    ]);
-    const timeout = () =>
-      AbortSignal.any([deadline, AbortSignal.timeout(30_000)]);
+    const timeout = () => AbortSignal.timeout(30_000);
     const headers = { Authorization: `Bearer ${key}` };
     const body = JSON.stringify({ ...input, model });
     onStarted?.();
@@ -93,58 +75,26 @@ export class BeatApiService {
       throw new BeatApiSubmissionUncertainError();
     }
 
-    let task: z.infer<typeof taskEnvelope>['data'];
-    try {
-      let current = taskEnvelope.parse(await response.json()).data;
-      const id = current.id;
-      // The accepted task is billable. Keep its id where a retry can see it,
-      // and try again on every poll until the write lands. Recording it must
-      // never fail a task the provider already accepted.
-      let isRecorded = !onQueued;
-      const record = async () => {
-        if (isRecorded) return;
-        try {
-          await onQueued?.(id);
-          isRecorded = true;
-        } catch {
-          // Try again on the next poll.
-        }
-      };
-      await record();
-      const result = await this.polling.poll(
-        async () => {
-          if (current.status === 'queued' || current.status === 'processing') {
-            await delay((current.poll_after_seconds ?? 8) * 1000, undefined, {
-              signal: deadline,
-            });
-            await record();
-            const poll = await fetch(`${API}/tasks/${encodeURIComponent(id)}`, {
-              headers,
-              redirect: 'error',
-              signal: timeout(),
-            }).catch((error: unknown) => {
-              // The deadline or a caller abort is final. A dropped poll is not.
-              if (deadline.aborted) throw error;
-              return null;
-            });
-            if (!poll || poll.status === 429 || poll.status >= 500)
-              return current;
-            if (!poll.ok) throw new BeatApiSubmissionUncertainError();
-            current = taskEnvelope.parse(await poll.json()).data;
-            if (current.id !== id) throw new BeatApiSubmissionUncertainError();
-          }
-          return current;
-        },
-        (value) => value.status === 'succeeded' || value.status === 'failed',
-        { signal: deadline, intervalMs: 0, timeoutMs: JOB_TIMEOUT_MS },
-      );
-      task = result.value;
-    } catch {
-      throw new BeatApiSubmissionUncertainError();
-    }
+    const task = taskEnvelope.parse(await response.json()).data;
+    return task.id;
+  }
+
+  async readVideoRequest(id: string): Promise<VideoProviderRequestState> {
+    const key = this.config.get<string>('BEATAPI_API_KEY');
+    if (!key)
+      throw new ServiceUnavailableException('BeatAPI is not configured');
+    const response = await fetch(`${API}/tasks/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${key}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) throw new BeatApiSubmissionUncertainError();
+    const task = taskEnvelope.parse(await response.json()).data;
+    if (task.id !== id) throw new BeatApiSubmissionUncertainError();
     if (task.status === 'failed')
-      throw new BeatApiConfirmedFailureError('BeatAPI video generation failed');
-    if (!task.output) throw new BeatApiSubmissionUncertainError();
-    return task.output.url;
+      return { state: 'failed', reason: 'BeatAPI video generation failed' };
+    if (task.status !== 'succeeded' || !task.output)
+      return { state: 'pending' };
+    return { state: 'completed', videoUrl: task.output.url };
   }
 }

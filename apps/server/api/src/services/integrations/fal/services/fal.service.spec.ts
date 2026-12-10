@@ -3,7 +3,7 @@ import type { PollUntilService } from '@api/shared/services/poll-until/poll-unti
 import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { HttpService } from '@nestjs/axios';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { FalRequestFailedError } from '../errors/fal-request-failed.error';
 
 const falConfig = vi.fn();
@@ -18,6 +18,8 @@ vi.mock('@fal-ai/client', () => ({
   },
 }));
 
+// Exercise the real transport-error guard rather than the global axios mock.
+vi.unmock('axios');
 const { FalService } = await import('./fal.service');
 
 function createHarness(apiKey: string | null = 'env-key') {
@@ -507,30 +509,44 @@ describe('FalService request tracking and cancel', () => {
     expect(falSubscribe).not.toHaveBeenCalled();
   });
 
-  it('confirms a cancel only when fal accepts it', async () => {
-    const { service } = createHarness();
-    falCancel.mockResolvedValueOnce(undefined);
+  it.each([
+    [200, 'OK', true],
+    [202, 'CANCELLATION_REQUESTED', false],
+    [400, 'ALREADY_COMPLETED', false],
+  ])(
+    'confirms cancellation only for removed queue work (%i)',
+    async (status, result, confirmed) => {
+      const { put, service } = createHarness();
+      put.mockReturnValue(of({ status, data: { status: result } }));
+      await expect(
+        service.cancelRequest({
+          endpoint: 'fal-ai/flux/schnell',
+          requestId: 'req-1',
+        }),
+      ).resolves.toBe(confirmed);
+      expect(put).toHaveBeenCalledWith(
+        'https://queue.fal.run/fal-ai/flux/requests/req-1/cancel',
+        {},
+        expect.objectContaining({ headers: { Authorization: 'Key env-key' } }),
+      );
+    },
+  );
 
+  it('does not confirm a cancellation without credentials or a response', async () => {
+    const missing = createHarness(null);
     await expect(
-      service.cancelRequest({ endpoint: 'fal-ai/flux', requestId: 'req-1' }),
-    ).resolves.toBe(true);
-    expect(falCancel).toHaveBeenCalledWith('fal-ai/flux', {
-      requestId: 'req-1',
-    });
-  });
-
-  it('does not claim a cancel fal refused or that never reached it', async () => {
-    const { loggerService, service } = createHarness();
-    falCancel.mockRejectedValueOnce(new Error('request already completed'));
-
-    await expect(
-      service.cancelRequest({ endpoint: 'fal-ai/flux', requestId: 'req-1' }),
+      missing.service.cancelRequest({
+        endpoint: 'fal-ai/flux',
+        requestId: 'r',
+      }),
     ).resolves.toBe(false);
-    expect(loggerService.warn).toHaveBeenCalled();
-
-    const { service: unconfigured } = createHarness(null);
+    expect(missing.put).not.toHaveBeenCalled();
+    const failed = createHarness();
+    failed.put.mockImplementation(() => {
+      throw new Error('unreachable');
+    });
     await expect(
-      unconfigured.cancelRequest({ endpoint: 'fal-ai/flux', requestId: 'r' }),
+      failed.service.cancelRequest({ endpoint: 'fal-ai/flux', requestId: 'r' }),
     ).resolves.toBe(false);
   });
 });
@@ -591,19 +607,13 @@ describe('FalService generateVideo when the wait for fal runs out', () => {
     });
   });
 
-  it('fails the request for good when fal removes it from the queue', async () => {
+  it('does not cancel a queued request when only the local wait expired', async () => {
     const harness = createHarness();
     harness.get.mockReturnValue(of({ data: { status: 'IN_QUEUE' } }));
-    harness.put.mockReturnValue(of({ data: { status: 'OK' }, status: 200 }));
-
     const thrown = await runStuckVideo(harness);
-
-    expect(thrown).toBeInstanceOf(FalRequestFailedError);
-    expect(harness.put).toHaveBeenCalledWith(
-      'https://queue.fal.run/fal-ai/happy-wan/requests/req-1/cancel',
-      undefined,
-      expect.objectContaining({ headers: { Authorization: 'Key env-key' } }),
-    );
+    expect(thrown).not.toBeInstanceOf(FalRequestFailedError);
+    expect((thrown as Error).message).toMatch(/timed out after 240000ms/);
+    expect(harness.put).not.toHaveBeenCalled();
   });
 
   it('keeps the timeout while fal may still finish the request', async () => {
@@ -629,5 +639,98 @@ describe('FalService generateVideo when the wait for fal runs out', () => {
 
     expect(thrown).not.toBeInstanceOf(FalRequestFailedError);
     expect((thrown as Error).message).toMatch(/timed out after 240000ms/);
+  });
+});
+
+describe('FalService durable video requests', () => {
+  beforeEach(() => vi.clearAllMocks());
+  it('returns the accepted reference without waiting or cancelling', async () => {
+    const { service, post, get, put } = createHarness();
+    post.mockReturnValue(of({ data: { request_id: 'req-1' } }));
+    await expect(
+      service.submitVideo(
+        'fal-ai/kling-video/v3/pro',
+        { prompt: 'test' },
+        'org-key',
+      ),
+    ).resolves.toBe('fal-request:fal-ai/kling-video/v3/pro:req-1');
+    expect(post).toHaveBeenCalledWith(
+      'https://queue.fal.run/fal-ai/kling-video/v3/pro',
+      { prompt: 'test' },
+      expect.objectContaining({ headers: { Authorization: 'Key org-key' } }),
+    );
+    expect(get).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+  it.each([
+    { width: 1920, height: 1080, duration: 5 },
+    {},
+    { width: 0, height: 1080, duration: 5 },
+  ])(
+    'retains the output with optional actual billing quantities %j',
+    async (dimensions) => {
+      const { service, get } = createHarness();
+      get
+        .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+        .mockReturnValueOnce(
+          of({
+            data: {
+              video: { url: 'https://cdn.example/video.mp4', ...dimensions },
+            },
+          }),
+        );
+      const result = await service.readVideoRequest(
+        'fal-request:fal-ai/kling-video/v3/pro:req-1',
+      );
+      expect(result).toEqual({
+        state: 'completed',
+        videoUrl: 'https://cdn.example/video.mp4',
+        ...(dimensions.width === 1920 ? { quantities: dimensions } : {}),
+      });
+      expect(get).toHaveBeenCalledWith(
+        'https://queue.fal.run/fal-ai/kling-video/requests/req-1/status',
+        expect.anything(),
+      );
+    },
+  );
+  it('keeps processing work pending without cancelling it', async () => {
+    const { service, get, put } = createHarness();
+    get.mockReturnValue(of({ data: { status: 'IN_PROGRESS' } }));
+    await expect(
+      service.readVideoRequest('fal-request:fal-ai/wan:req-1'),
+    ).resolves.toEqual({ state: 'pending' });
+    expect(put).not.toHaveBeenCalled();
+  });
+});
+
+describe('fal completed result failure proof', () => {
+  it.each([422, 499, 500, 504])(
+    'recognizes a provider terminal result error (%i)',
+    async (status) => {
+      const { service, get } = createHarness();
+      get
+        .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+        .mockReturnValueOnce(
+          throwError(() => ({
+            isAxiosError: true,
+            response: {
+              status,
+              data: { detail: 'render failed', error_type: 'request_timeout' },
+            },
+          })),
+        );
+      await expect(
+        service.readVideoRequest('fal-request:fal-ai/wan:req-1'),
+      ).resolves.toMatchObject({ state: 'failed' });
+    },
+  );
+  it('does not turn a transient result fetch error into provider failure', async () => {
+    const { service, get } = createHarness();
+    get
+      .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+      .mockReturnValueOnce(throwError(() => new Error('connection lost')));
+    await expect(
+      service.readVideoRequest('fal-request:fal-ai/wan:req-1'),
+    ).rejects.toThrow('connection lost');
   });
 });

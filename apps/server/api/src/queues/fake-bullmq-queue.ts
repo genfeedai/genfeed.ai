@@ -38,6 +38,7 @@ export class FakeBullQueue {
     const record = this.jobs.get(jobId);
     if (!record) return undefined;
     return {
+      data: record.data,
       getState: async () => record.state,
       id: jobId,
       remove: async () => {

@@ -13,9 +13,9 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('VideoGenerationProviderDispatchService', () => {
-  const beatApiService = { generateVideo: vi.fn() };
+  const beatApiService = { submitVideo: vi.fn() };
   const falService = {
-    generateVideo: vi.fn(),
+    submitVideo: vi.fn(),
   };
   const klingAIService = {
     queueGenerateTextToVideo: vi.fn(),
@@ -29,7 +29,7 @@ describe('VideoGenerationProviderDispatchService', () => {
     waitForVideoCompletion: vi.fn(),
   };
   const heyGenService = {
-    generateModelVideo: vi.fn(),
+    submitModelVideo: vi.fn(),
   };
 
   const service = new VideoGenerationProviderDispatchService(
@@ -39,7 +39,7 @@ describe('VideoGenerationProviderDispatchService', () => {
     new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
     new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
     new BeatApiVideoGenerationProviderAdapter(beatApiService as never),
-    new FliqVideoGenerationProviderAdapter({ generateVideo: vi.fn() } as never),
+    new FliqVideoGenerationProviderAdapter({ submitVideo: vi.fn() } as never),
     new VoyagerVideoGenerationProviderAdapter({ submitJob: vi.fn() } as never),
   );
 
@@ -63,7 +63,7 @@ describe('VideoGenerationProviderDispatchService', () => {
     vi.clearAllMocks();
   });
 
-  it('dispatches a reviewed BeatAPI offer with a platform credential and remote output', async () => {
+  it('dispatches a reviewed BeatAPI offer with a platform credential and accepted request', async () => {
     const params = buildParams({
       model: 'beatapi/seedance-2',
       modelEndpoint: 'seedance-2',
@@ -72,9 +72,9 @@ describe('VideoGenerationProviderDispatchService', () => {
       isRoutedOffer: true,
     });
     const url = 'https://media.example.com/clip.mp4';
-    beatApiService.generateVideo.mockResolvedValue(url);
+    beatApiService.submitVideo.mockResolvedValue(url);
     await expect(service.dispatch(params)).resolves.toEqual({
-      completion: 'remote-output',
+      completion: 'polling',
       externalId: url,
       provider: 'beatapi',
     });
@@ -87,9 +87,19 @@ describe('VideoGenerationProviderDispatchService', () => {
         imageUrl: 'https://media.example.com/frame.png',
       }),
     ).rejects.toThrow('text-to-video');
-    expect(beatApiService.generateVideo).toHaveBeenCalledTimes(1);
+    expect(beatApiService.submitVideo).toHaveBeenCalledTimes(1);
   });
 
+  it('rejects native Kling BYOK before spending the platform credential', async () => {
+    const onProviderSubmissionStarted = vi.fn();
+    await expect(
+      service.dispatch(
+        buildParams({ apiKeyOverride: 'org-key', onProviderSubmissionStarted }),
+      ),
+    ).rejects.toThrow('BYOK');
+    expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
+    expect(onProviderSubmissionStarted).not.toHaveBeenCalled();
+  });
   it('routes KlingAI models with the existing queue payload', async () => {
     klingAIService.queueGenerateTextToVideo.mockResolvedValue('kling-job');
 
@@ -109,23 +119,23 @@ describe('VideoGenerationProviderDispatchService', () => {
       undefined,
       undefined,
     );
-    expect(falService.generateVideo).not.toHaveBeenCalled();
+    expect(falService.submitVideo).not.toHaveBeenCalled();
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
   });
 
-  it('routes FAL models and normalizes the returned URL', async () => {
-    falService.generateVideo.mockResolvedValue({
-      url: 'https://fal.example.com/video.mp4',
-    });
+  it('routes FAL models and retains the accepted request', async () => {
+    falService.submitVideo.mockResolvedValue(
+      'https://fal.example.com/video.mp4',
+    );
     const params = buildParams({ model: MODEL_KEYS.FAL_KLING_VIDEO_V3_PRO });
 
     await expect(service.dispatch(params)).resolves.toEqual({
-      completion: 'remote-output',
+      completion: 'polling',
       externalId: 'https://fal.example.com/video.mp4',
       provider: 'fal',
     });
 
-    expect(falService.generateVideo).toHaveBeenCalledWith(
+    expect(falService.submitVideo).toHaveBeenCalledWith(
       MODEL_KEYS.FAL_KLING_VIDEO_V3_PRO,
       {
         duration: 8,
@@ -140,9 +150,9 @@ describe('VideoGenerationProviderDispatchService', () => {
   });
 
   it('forwards a resolved BYOK apiKeyOverride to the Fal dispatch call (#5294)', async () => {
-    falService.generateVideo.mockResolvedValue({
-      url: 'https://fal.example.com/video.mp4',
-    });
+    falService.submitVideo.mockResolvedValue(
+      'https://fal.example.com/video.mp4',
+    );
     const params = buildParams({
       apiKeyOverride: 'org-fal-key',
       model: MODEL_KEYS.FAL_KLING_VIDEO_V3_PRO,
@@ -150,7 +160,7 @@ describe('VideoGenerationProviderDispatchService', () => {
 
     await service.dispatch(params);
 
-    expect(falService.generateVideo).toHaveBeenCalledWith(
+    expect(falService.submitVideo).toHaveBeenCalledWith(
       MODEL_KEYS.FAL_KLING_VIDEO_V3_PRO,
       expect.anything(),
       'org-fal-key',
@@ -159,7 +169,7 @@ describe('VideoGenerationProviderDispatchService', () => {
   });
 
   it('omits absent optional FAL inputs', async () => {
-    falService.generateVideo.mockResolvedValue({ url: 'fal-job' });
+    falService.submitVideo.mockResolvedValue('fal-job');
 
     await service.dispatch(
       buildParams({
@@ -169,7 +179,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       }),
     );
 
-    expect(falService.generateVideo).toHaveBeenCalledWith(
+    expect(falService.submitVideo).toHaveBeenCalledWith(
       MODEL_KEYS.FAL_PIXVERSE_V6,
       {
         prompt: 'A cinematic sunrise',
@@ -180,9 +190,7 @@ describe('VideoGenerationProviderDispatchService', () => {
   });
 
   it('routes a non-prefix Fal partner endpoint by provider identity', async () => {
-    falService.generateVideo.mockResolvedValue({
-      url: 'https://fal.example.com/h3.mp4',
-    });
+    falService.submitVideo.mockResolvedValue('https://fal.example.com/h3.mp4');
 
     await service.dispatch(
       buildParams({
@@ -192,7 +200,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       }),
     );
 
-    expect(falService.generateVideo).toHaveBeenCalledWith(
+    expect(falService.submitVideo).toHaveBeenCalledWith(
       'minimax/h3/text-to-video',
       expect.objectContaining({ prompt: 'A cinematic sunrise' }),
       undefined,
@@ -218,7 +226,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       undefined,
       undefined,
     );
-    expect(falService.generateVideo).not.toHaveBeenCalled();
+    expect(falService.submitVideo).not.toHaveBeenCalled();
   });
 
   it('uses Replicate as the fallback with the existing prompt parameters', async () => {
@@ -237,7 +245,7 @@ describe('VideoGenerationProviderDispatchService', () => {
       undefined,
       undefined,
     );
-    expect(falService.generateVideo).not.toHaveBeenCalled();
+    expect(falService.submitVideo).not.toHaveBeenCalled();
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
   });
 
@@ -258,7 +266,7 @@ describe('VideoGenerationProviderDispatchService', () => {
     );
   });
 
-  it('routes Higgsfield DoP video and resolves the polled video URL', async () => {
+  it('routes Higgsfield DoP video to background polling', async () => {
     higgsFieldService.generateImageToVideo.mockResolvedValue({
       requestId: 'higgsfield-req-1',
     });
@@ -271,8 +279,8 @@ describe('VideoGenerationProviderDispatchService', () => {
     });
 
     await expect(service.dispatch(params)).resolves.toEqual({
-      completion: 'remote-output',
-      externalId: 'https://higgsfield.example.com/video.mp4',
+      completion: 'polling',
+      externalId: 'higgsfield-req-1',
       provider: 'higgsfield',
     });
 
@@ -283,31 +291,28 @@ describe('VideoGenerationProviderDispatchService', () => {
       organizationId: 'org-1',
       prompt: 'A cinematic sunrise',
     });
-    expect(higgsFieldService.waitForVideoCompletion).toHaveBeenCalledWith(
-      'higgsfield-req-1',
-      { organizationId: 'org-1' },
-    );
-    expect(falService.generateVideo).not.toHaveBeenCalled();
+    expect(higgsFieldService.waitForVideoCompletion).not.toHaveBeenCalled();
+    expect(falService.submitVideo).not.toHaveBeenCalled();
     expect(klingAIService.queueGenerateTextToVideo).not.toHaveBeenCalled();
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
   });
 
   it('routes HeyGen Video through HeyGen and not Replicate', async () => {
-    heyGenService.generateModelVideo.mockResolvedValue({
-      videoUrl: 'https://heygen.example.com/video.mp4',
-    });
+    heyGenService.submitModelVideo.mockResolvedValue(
+      'https://heygen.example.com/video.mp4',
+    );
     const params = buildParams({
       model: MODEL_KEYS.HEYGEN_VIDEO,
       modelProvider: ModelProvider.REPLICATE,
     });
 
     await expect(service.dispatch(params)).resolves.toEqual({
-      completion: 'remote-output',
+      completion: 'polling',
       externalId: 'https://heygen.example.com/video.mp4',
       provider: 'heygen',
     });
-    expect(heyGenService.generateModelVideo).toHaveBeenCalled();
+    expect(heyGenService.submitModelVideo).toHaveBeenCalled();
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
-    expect(falService.generateVideo).not.toHaveBeenCalled();
+    expect(falService.submitVideo).not.toHaveBeenCalled();
   });
 });

@@ -117,7 +117,9 @@ export class GenerationHoldRecoveryService {
     // Release only on positive provider failure, or when nothing was ever
     // submitted. A provider we could not read may still have a finished video,
     // so the hold stays reserved for an operator (admin credit-holds control).
-    const isReleasable = status ? status.status === 'failed' : true;
+    const isReleasable = status
+      ? status.status === 'failed'
+      : !ingredient && !externalId;
     const isUnknownExpired =
       !isCompleted &&
       !isReleasable &&

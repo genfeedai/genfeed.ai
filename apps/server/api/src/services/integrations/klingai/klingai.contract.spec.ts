@@ -55,11 +55,15 @@ describe('KlingAIService (contract)', () => {
 
   beforeEach(async () => {
     httpService = {
-      post: vi
-        .fn()
-        .mockReturnValue(
-          of({ data: { request_id: 'kling-req-1' }, status: 200 }),
-        ),
+      post: vi.fn().mockReturnValue(
+        of({
+          data: {
+            request_id: 'kling-req-1',
+            data: { task_id: 'kling-task-1' },
+          },
+          status: 200,
+        }),
+      ),
     };
     logger = { error: vi.fn(), log: vi.fn() };
 
@@ -120,7 +124,7 @@ describe('KlingAIService (contract)', () => {
         width: 1080,
       });
 
-      expect(id).toBe('kling-req-1');
+      expect(id).toBe('kling-task-1');
       expect(httpService.post).toHaveBeenCalledWith(
         'https://api.klingai.com/v1/videos/text2video',
         {

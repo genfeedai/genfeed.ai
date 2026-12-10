@@ -83,6 +83,7 @@ export const REPLICATE_WEBHOOK_QUEUE = 'replicate-webhook';
 export const HIGGSFIELD_POLL_QUEUE = 'higgsfield-poll';
 /** Resumes accepted Voyager video jobs after the submitting process is gone. */
 export const VOYAGER_POLL_QUEUE = 'voyager-poll';
+export const VIDEO_PROVIDER_POLL_QUEUE = 'video-provider-poll';
 /**
  * Durable background execution and polling for image generation requests.
  * The API validates inputs, reserves credits, and creates the initial
@@ -132,6 +133,7 @@ export const ALL_QUEUE_NAMES = [
   REPLICATE_WEBHOOK_QUEUE,
   HIGGSFIELD_POLL_QUEUE,
   VOYAGER_POLL_QUEUE,
+  VIDEO_PROVIDER_POLL_QUEUE,
   IMAGE_GENERATION_QUEUE,
   CREDIT_DEDUCTION_QUEUE,
   MEDIA_PERCEPTION_QUEUE,

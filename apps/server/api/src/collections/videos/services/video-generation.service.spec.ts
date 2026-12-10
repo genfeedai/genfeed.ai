@@ -169,9 +169,9 @@ describe('VideoGenerationService', () => {
       generateTextToVideo: vi.fn().mockResolvedValue('replicate-gen'),
     };
     const falService = {
-      generateVideo: vi
+      submitVideo: vi
         .fn()
-        .mockResolvedValue({ url: 'https://fal/generated.mp4' }),
+        .mockResolvedValue('fal-request:fal-ai/video:request-1'),
     };
     const higgsFieldService = {
       generateImageToVideo: vi.fn(),
@@ -179,7 +179,7 @@ describe('VideoGenerationService', () => {
       waitForCompletion: vi.fn(),
     };
     const heyGenService = {
-      generateModelVideo: vi.fn(),
+      submitModelVideo: vi.fn(),
     };
     const providerDispatchService = new VideoGenerationProviderDispatchService(
       new KlingAiVideoGenerationProviderAdapter(klingAIService as never),
@@ -188,10 +188,10 @@ describe('VideoGenerationService', () => {
       new HiggsFieldVideoGenerationProviderAdapter(higgsFieldService as never),
       new HeyGenVideoGenerationProviderAdapter(heyGenService as never),
       new BeatApiVideoGenerationProviderAdapter({
-        generateVideo: vi.fn(),
+        submitVideo: vi.fn(),
       } as never),
       new FliqVideoGenerationProviderAdapter({
-        generateVideo: vi.fn(),
+        submitVideo: vi.fn(),
       } as never),
       new VoyagerVideoGenerationProviderAdapter({
         submitJob: vi.fn(),
@@ -329,6 +329,7 @@ describe('VideoGenerationService', () => {
       { schedule: vi.fn() } as never,
       { schedule: vi.fn() } as never,
       videoDispatchClaimsFixture() as never,
+      { schedule: vi.fn() } as never,
     );
     const completionService = new VideoGenerationCompletionService(
       bookmarksService as never,
@@ -963,11 +964,10 @@ describe('VideoGenerationService', () => {
         buildRequest(),
       );
 
-      expect(falService.generateVideo).toHaveBeenCalledWith(
+      expect(falService.submitVideo).toHaveBeenCalledWith(
         FAL_ENDPOINT,
         expect.any(Object),
         undefined,
-        expect.any(Function),
         expect.any(Function),
       );
       expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
@@ -1764,7 +1764,7 @@ describe('VideoGenerationService', () => {
         expect.objectContaining({ references: [sameTenantUrl] }),
         ORG,
       );
-      expect(JSON.stringify(falService.generateVideo.mock.calls)).toContain(
+      expect(JSON.stringify(falService.submitVideo.mock.calls)).toContain(
         sameTenantUrl,
       );
     });
@@ -1818,8 +1818,8 @@ describe('VideoGenerationService', () => {
         expect.objectContaining({ references: [] }),
         ORG,
       );
-      expect(falService.generateVideo).toHaveBeenCalled();
-      expect(JSON.stringify(falService.generateVideo.mock.calls)).not.toContain(
+      expect(falService.submitVideo).toHaveBeenCalled();
+      expect(JSON.stringify(falService.submitVideo.mock.calls)).not.toContain(
         foreignId,
       );
     });
@@ -1835,8 +1835,8 @@ describe('VideoGenerationService', () => {
         expect.objectContaining({ references: [] }),
         ORG,
       );
-      expect(falService.generateVideo).toHaveBeenCalled();
-      expect(JSON.stringify(falService.generateVideo.mock.calls)).not.toContain(
+      expect(falService.submitVideo).toHaveBeenCalled();
+      expect(JSON.stringify(falService.submitVideo.mock.calls)).not.toContain(
         deletedId,
       );
     });

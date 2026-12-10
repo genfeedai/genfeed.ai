@@ -1,3 +1,4 @@
+import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 /**
  * Queues Module
  *
@@ -26,6 +27,7 @@ import {
   PLATFORM_SYSTEM_WORKFLOW_QUEUE,
   REPLICATE_POLL_QUEUE,
   SCHEDULED_PUBLISH_QUEUE,
+  VIDEO_PROVIDER_POLL_QUEUE,
   VOYAGER_POLL_QUEUE,
   WORKFLOW_BACKGROUND_QUEUE,
   WORKFLOW_EXECUTION_QUEUE,
@@ -46,6 +48,7 @@ import { Module } from '@nestjs/common';
     HeygenPollQueueService,
     HiggsFieldPollQueueService,
     VoyagerPollQueueService,
+    VideoProviderPollQueueService,
     ReplicatePollQueueService,
     ScheduledPostWorkflowQueueService,
     QueueService,
@@ -159,6 +162,7 @@ import { Module } from '@nestjs/common';
         },
         name: VOYAGER_POLL_QUEUE,
       },
+      { name: VIDEO_PROVIDER_POLL_QUEUE },
     ),
   ],
   controllers: [QueueDiagnosticsController],
@@ -168,6 +172,7 @@ import { Module } from '@nestjs/common';
     HeygenPollQueueService,
     HiggsFieldPollQueueService,
     VoyagerPollQueueService,
+    VideoProviderPollQueueService,
     ReplicatePollQueueService,
     ScheduledPostWorkflowQueueService,
     WorkflowExecutionQueueService,

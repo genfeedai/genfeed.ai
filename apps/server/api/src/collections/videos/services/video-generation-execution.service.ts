@@ -38,6 +38,7 @@ import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generati
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
+import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
 import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-queue.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
@@ -95,6 +96,7 @@ export class VideoGenerationExecutionService {
     private readonly higgsFieldPollQueueService: HiggsFieldPollQueueService,
     private readonly voyagerPollQueueService: VoyagerPollQueueService,
     private readonly dispatchClaims: VideoGenerationDispatchClaimService,
+    private readonly videoProviderPollQueueService: VideoProviderPollQueueService,
   ) {}
 
   async execute(context: VideoGenerationContext): Promise<void> {
@@ -712,42 +714,71 @@ export class VideoGenerationExecutionService {
       );
       return;
     }
-    if (
-      generation.completion === 'polling' &&
-      generation.provider === 'higgsfield'
-    ) {
-      await this.higgsFieldPollQueueService.schedule({
+    try {
+      if (
+        generation.completion === 'polling' &&
+        (generation.provider === 'fal' ||
+          generation.provider === 'heygen' ||
+          generation.provider === 'fliq' ||
+          generation.provider === 'beatapi' ||
+          generation.provider === 'klingai')
+      ) {
+        await this.videoProviderPollQueueService.schedule({
+          externalId: generation.externalId,
+          ingredientId,
+          organizationId: context.user.organizationId,
+          provider: generation.provider,
+          isByok: Boolean(this.resolveByokApiKeyOverride(context)),
+        });
+        return;
+      }
+      if (
+        generation.completion === 'polling' &&
+        generation.provider === 'higgsfield'
+      ) {
+        await this.higgsFieldPollQueueService.schedule({
+          externalId: generation.externalId,
+          ingredientId,
+          organizationId: context.user.organizationId,
+        });
+        return;
+      }
+      if (
+        generation.completion === 'polling' &&
+        generation.provider === 'voyager'
+      ) {
+        await this.voyagerPollQueueService.schedule({
+          externalId: generation.externalId,
+          ingredientId,
+          organizationId: context.user.organizationId,
+        });
+        return;
+      }
+      if (
+        generation.completion !== 'polling' ||
+        generation.provider !== 'replicate'
+      ) {
+        return;
+      }
+      await this.replicatePollQueueService.schedule({
+        category: IngredientCategory.VIDEO,
         externalId: generation.externalId,
         ingredientId,
+        ...(this.resolveByokApiKeyOverride(context) ? { isByok: true } : {}),
         organizationId: context.user.organizationId,
+        ...(outputIndex === undefined ? {} : { outputIndex }),
       });
-      return;
+    } catch (error: unknown) {
+      this.loggerService.error(
+        'Accepted video polling enqueue failed; recovery sweep will resume it',
+        error,
+        {
+          ingredientId,
+          provider: generation.provider,
+          externalId: generation.externalId,
+        },
+      );
     }
-    if (
-      generation.completion === 'polling' &&
-      generation.provider === 'voyager'
-    ) {
-      await this.voyagerPollQueueService.schedule({
-        externalId: generation.externalId,
-        ingredientId,
-        organizationId: context.user.organizationId,
-      });
-      return;
-    }
-    if (
-      generation.completion !== 'polling' ||
-      generation.provider !== 'replicate'
-    ) {
-      return;
-    }
-    await this.replicatePollQueueService.schedule({
-      category: IngredientCategory.VIDEO,
-      externalId: generation.externalId,
-      ingredientId,
-      ...(this.resolveByokApiKeyOverride(context) ? { isByok: true } : {}),
-      organizationId: context.user.organizationId,
-      ...(outputIndex === undefined ? {} : { outputIndex }),
-    });
   }
 
   private resolveByokApiKeyOverride(

@@ -1,4 +1,4 @@
-import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
+import type { VideoProviderRequestState } from '@genfeedai/contracts/queue';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
@@ -7,8 +7,8 @@ import { z } from 'zod';
 const FLIQ_API_URL = 'https://api.letsfliq.com/api/v3';
 const REQUEST_TIMEOUT_MS = 30_000;
 const IMAGE_TIMEOUT_MS = 120_000;
-const JOB_TIMEOUT_MS = 600_000;
-const POLL_INTERVAL_MS = 3_000;
+
+const HTTPS_PROTOCOL = /^https$/;
 
 /** Create answers with the task id (`id`, as the official Seedance API does). */
 const createdTask = z
@@ -42,78 +42,68 @@ const imageResult = z.object({
  * request fields. Result links expire after 24 hours; the caller downloads the
  * output right away, as it does for every remote-output provider.
  */
+export class FliqSubmissionRejectedError extends ServiceUnavailableException {}
+
 @Traced()
 @Injectable()
 export class FliqService {
-  constructor(
-    private readonly config: ConfigService,
-    private readonly polling: PollUntilService,
-  ) {}
+  constructor(private readonly config: ConfigService) {}
 
-  async generateVideo(
+  async submitVideo(
     model: string,
     input: Record<string, unknown>,
     onStarted?: () => void,
-    signal?: AbortSignal,
   ): Promise<string> {
     const apiKey = this.config.get<string>('FLIQ_API_KEY');
     if (!apiKey)
       throw new ServiceUnavailableException('Fliq is not configured');
-    const headers = {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    };
-    const timeout = () =>
-      AbortSignal.any([
-        AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        ...(signal ? [signal] : []),
-      ]);
     onStarted?.();
-    const submitted = await fetch(
-      `${FLIQ_API_URL}/contents/generations/tasks`,
+    const response = await fetch(`${FLIQ_API_URL}/contents/generations/tasks`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(this.createBody(model, input)),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      redirect: 'error',
+    });
+    if (!response.ok) {
+      const message = `Fliq submission returned ${response.status}`;
+      if ([400, 401, 403, 404, 422, 429].includes(response.status))
+        throw new FliqSubmissionRejectedError(message);
+      throw new ServiceUnavailableException(message);
+    }
+    const task = createdTask.parse(await response.json());
+    return task.id ?? task.task_id ?? '';
+  }
+
+  async readVideoRequest(id: string): Promise<VideoProviderRequestState> {
+    const apiKey = this.config.get<string>('FLIQ_API_KEY');
+    if (!apiKey)
+      throw new ServiceUnavailableException('Fliq is not configured');
+    const response = await fetch(
+      `${FLIQ_API_URL}/contents/generations/tasks/${encodeURIComponent(id)}`,
       {
-        body: JSON.stringify(this.createBody(model, input)),
-        headers,
-        method: 'POST',
-        signal: timeout(),
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        redirect: 'error',
       },
     );
-    if (!submitted.ok)
+    if (!response.ok)
       throw new ServiceUnavailableException(
-        `Fliq submission returned ${submitted.status}`,
+        `Fliq polling returned ${response.status}`,
       );
-    const created = createdTask.parse(await submitted.json());
-    const taskId = created.id ?? created.task_id ?? '';
-    const result = await this.polling.poll(
-      async () => {
-        const response = await fetch(
-          `${FLIQ_API_URL}/contents/generations/tasks/${encodeURIComponent(taskId)}`,
-          { headers, signal: timeout() },
-        );
-        if (!response.ok)
-          throw new ServiceUnavailableException(
-            `Fliq polling returned ${response.status}`,
-          );
-        const task = taskStatus.parse(await response.json());
-        if (
-          task.status === 'failed' ||
-          task.status === 'cancelled' ||
-          task.status === 'expired'
-        )
-          throw new ServiceUnavailableException(
-            `Fliq generation ${task.status}`,
-          );
-        return task;
-      },
-      (task) => task.status === 'succeeded',
-      { intervalMs: POLL_INTERVAL_MS, signal, timeoutMs: JOB_TIMEOUT_MS },
-    );
-    const output = result.value.content?.video_url;
-    if (!output || new URL(output).protocol !== 'https:')
-      throw new ServiceUnavailableException(
-        'Fliq returned an invalid output URL',
-      );
-    return output;
+    const task = taskStatus.parse(await response.json());
+    if (task.id && task.id !== id)
+      throw new Error('Fliq returned a different task');
+    if (['failed', 'cancelled', 'expired'].includes(task.status))
+      return { state: 'failed', reason: `Fliq generation ${task.status}` };
+    if (task.status !== 'succeeded') return { state: 'pending' };
+    const videoUrl = z
+      .url({ protocol: HTTPS_PROTOCOL })
+      .parse(task.content?.video_url);
+    return { state: 'completed', videoUrl };
   }
 
   /**

@@ -795,4 +795,20 @@ describe('media hold provider and operator recovery', () => {
       );
     });
   });
+  it('does not release an accepted job merely because its provider is not readable at the ceiling', async () => {
+    holds = [
+      makeHold({
+        expiresAt: new Date(Date.now() - DAY - 3_600_000),
+        metadata: {
+          ...HEYGEN,
+          submissionIntent: { provider: 'fal', version: 1 },
+        },
+      }),
+    ];
+    await expect(
+      service.recoverAtCeiling('org', 'hold'),
+    ).resolves.toBeUndefined();
+    expect(hold().status).toBe(CreditReservationStatus.RESERVED);
+    expect(releases).toEqual([]);
+  });
 });

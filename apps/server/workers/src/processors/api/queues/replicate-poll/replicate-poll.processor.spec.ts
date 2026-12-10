@@ -101,16 +101,14 @@ describe('ReplicatePollProcessor', () => {
     );
   });
 
-  it('fails a BYOK generation instead of polling with the platform key once the org key is gone', async () => {
+  it('retains a BYOK generation when its org key is gone', async () => {
     byok.lookupApiKey.mockResolvedValue(undefined);
 
     await processor.process(buildJob({ isByok: true }));
 
     expect(replicate.getPrediction).not.toHaveBeenCalled();
-    expect(webhooks.handleFailedGenerationForIngredient).toHaveBeenCalledWith(
-      'ingredient-1',
-      expect.stringContaining('Replicate key'),
-    );
+    expect(webhooks.handleFailedGenerationForIngredient).not.toHaveBeenCalled();
+    expect(pollQueue.schedule).toHaveBeenCalled();
   });
 
   it('polls again instead of failing the generation when the BYOK key lookup errors', async () => {
@@ -125,7 +123,7 @@ describe('ReplicatePollProcessor', () => {
     );
   });
 
-  it('times out a BYOK generation whose key lookup keeps erroring past the polling ceiling', async () => {
+  it('retains a BYOK generation when lookup errors at the polling ceiling', async () => {
     byok.lookupApiKey.mockRejectedValue(new Error('database unavailable'));
 
     await processor.process(
@@ -133,10 +131,7 @@ describe('ReplicatePollProcessor', () => {
     );
 
     expect(pollQueue.schedule).not.toHaveBeenCalled();
-    expect(webhooks.handleFailedGenerationForIngredient).toHaveBeenCalledWith(
-      'ingredient-1',
-      'Replicate polling timed out',
-    );
+    expect(webhooks.handleFailedGenerationForIngredient).not.toHaveBeenCalled();
   });
 
   it('reschedules a non-terminal prediction', async () => {
@@ -222,26 +217,21 @@ describe('ReplicatePollProcessor', () => {
 
     await processor.process(buildJob());
 
-    expect(webhooks.handleFailedGenerationForIngredient).toHaveBeenCalledWith(
-      'ingredient-1',
-      'Replicate generation did not complete',
-    );
-    expect(logger.error).toHaveBeenCalledWith(
+    expect(webhooks.handleFailedGenerationForIngredient).not.toHaveBeenCalled();
+    expect(pollQueue.schedule).toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
       'ReplicatePollProcessor: unexpected prediction status',
       { providerStatus: 'unknown' },
     );
   });
 
-  it('marks a prediction failed after the polling ceiling', async () => {
+  it('keeps a live prediction pending after the polling ceiling', async () => {
     replicate.getPrediction.mockResolvedValue({ status: 'queued' });
 
     await processor.process(buildJob({ attempt: REPLICATE_POLL_MAX_ATTEMPTS }));
 
     expect(pollQueue.schedule).not.toHaveBeenCalled();
-    expect(webhooks.handleFailedGenerationForIngredient).toHaveBeenCalledWith(
-      'ingredient-1',
-      'Replicate polling timed out',
-    );
+    expect(webhooks.handleFailedGenerationForIngredient).not.toHaveBeenCalled();
   });
 
   it.each(['succeeded', 'failed'])(

@@ -15,6 +15,7 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
+import { z } from 'zod';
 
 @Processor(REPLICATE_POLL_QUEUE, {
   concurrency: 5,
@@ -71,34 +72,38 @@ export class ReplicatePollProcessor extends WorkerHost {
           externalId: job.data.externalId,
           ingredientId: job.data.ingredientId,
         });
-        await this.pollAgainOrTimeOut(job.data, isProcessingTimeout);
+        await this.pollAgainOrTimeOut(job.data);
         return;
       }
       apiKeyOverride = byokKey?.apiKey;
       if (!apiKeyOverride) {
-        if (isProcessingTimeout) {
-          this.logger.warn(
-            `${this.logContext}: timed-out provider outcome is unconfirmed without its BYOK key; retain funding`,
-            {
-              ingredientId: job.data.ingredientId,
-              organizationId: job.data.organizationId,
-            },
-          );
-          return;
-        }
-        await this.webhooks.handleFailedGenerationForIngredient(
-          job.data.ingredientId,
-          'The Replicate key that started this generation is no longer available',
+        this.logger.warn(
+          `${this.logContext}: accepted BYOK prediction key unavailable; retain funding`,
+          { ingredientId: job.data.ingredientId },
         );
-        await this.abandonChain(job.data);
+        await this.pollAgainOrTimeOut(job.data);
         return;
       }
     }
 
-    const prediction = (await this.replicate.getPrediction(
-      job.data.externalId,
-      apiKeyOverride,
-    )) as Record<string, unknown>;
+    let prediction: Record<string, unknown>;
+    try {
+      prediction = z
+        .record(z.string(), z.unknown())
+        .parse(
+          await this.replicate.getPrediction(
+            job.data.externalId,
+            apiKeyOverride,
+          ),
+        );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `${this.logContext}: prediction read failed; retain funding`,
+        { error, ingredientId: job.data.ingredientId },
+      );
+      await this.pollAgainOrTimeOut(job.data);
+      return;
+    }
     const status =
       typeof prediction.status === 'string' ? prediction.status : '';
     const hasCompleted = status === 'succeeded' || status === 'completed';
@@ -107,13 +112,12 @@ export class ReplicatePollProcessor extends WorkerHost {
       status === 'canceled' ||
       status === 'cancelled' ||
       status === 'aborted';
-    if (
-      status === 'starting' ||
-      status === 'processing' ||
-      status === 'queued' ||
-      (isProcessingTimeout && !hasCompleted && !isExpectedFailure)
-    ) {
-      await this.pollAgainOrTimeOut(job.data, isProcessingTimeout);
+    if (!hasCompleted && !isExpectedFailure) {
+      if (!['starting', 'processing', 'queued'].includes(status))
+        this.logger.warn(`${this.logContext}: unexpected prediction status`, {
+          providerStatus: 'unknown',
+        });
+      await this.pollAgainOrTimeOut(job.data);
       return;
     }
 
@@ -163,33 +167,18 @@ export class ReplicatePollProcessor extends WorkerHost {
           providerStatus: status,
         },
       );
-    } else {
-      this.logger.error(`${this.logContext}: unexpected prediction status`, {
-        providerStatus: 'unknown',
-      });
     }
   }
 
-  private async pollAgainOrTimeOut(
-    data: ReplicatePollJobData,
-    isProcessingTimeout: boolean,
-  ): Promise<void> {
+  private async pollAgainOrTimeOut(data: ReplicatePollJobData): Promise<void> {
     if (data.attempt >= REPLICATE_POLL_MAX_ATTEMPTS) {
-      if (isProcessingTimeout) {
-        this.logger.warn(
-          `${this.logContext}: provider outcome remains unconfirmed at the polling ceiling; retain funding`,
-          {
-            ingredientId: data.ingredientId,
-            organizationId: data.organizationId,
-          },
-        );
-        return;
-      }
-      await this.webhooks.handleFailedGenerationForIngredient(
-        data.ingredientId,
-        'Replicate polling timed out',
+      this.logger.warn(
+        `${this.logContext}: provider outcome unconfirmed at polling ceiling; retain funding`,
+        {
+          ingredientId: data.ingredientId,
+          organizationId: data.organizationId,
+        },
       );
-      await this.abandonChain(data);
       return;
     }
     await this.pollQueue.schedule({ ...data, attempt: data.attempt + 1 });

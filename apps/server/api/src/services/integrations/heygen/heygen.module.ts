@@ -10,7 +10,6 @@ import { HeyGenTwinService } from '@api/services/integrations/heygen/services/he
 import { HeyGenVideoToolsService } from '@api/services/integrations/heygen/services/heygen-video-tools.service';
 import { HeyGenVoiceCatalogService } from '@api/services/integrations/heygen/services/heygen-voice-catalog.service';
 import { createServiceModule } from '@api/shared/service-module.factory';
-import { PollUntilModule } from '@api/shared/services/poll-until/poll-until.module';
 import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 
@@ -18,7 +17,6 @@ const BaseModule = createServiceModule(HeyGenService, {
   additionalImports: [
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     ApiKeyHelperModule,
-    PollUntilModule,
     ByokModule,
   ],
 });

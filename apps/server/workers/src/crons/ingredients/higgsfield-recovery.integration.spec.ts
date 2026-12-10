@@ -10,7 +10,10 @@ import { VideoGenerationExecutionService } from '@api/collections/videos/service
 import type { AggregatePaginateResult } from '@api/helpers/types/aggregate-paginate-result';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
-import type { HiggsFieldPollJobData } from '@genfeedai/contracts/queue';
+import {
+  HIGGSFIELD_POLL_MAX_ATTEMPTS,
+  type HiggsFieldPollJobData,
+} from '@genfeedai/contracts/queue';
 import type { Prisma } from '@genfeedai/prisma';
 import { CronIngredientsService } from '@workers/crons/ingredients/cron.ingredients.service';
 import { HiggsFieldPollProcessor } from '@workers/processors/api/queues/higgsfield-poll/higgsfield-poll.processor';
@@ -46,6 +49,7 @@ const persistedIngredientSchema = z.object({
   category: z.literal(IngredientCategory.VIDEO),
   organizationId: z.string(),
   status: z.string(),
+  generationError: z.string().optional(),
   isDeleted: z.boolean(),
   metadata: z.object({
     model: z.string(),
@@ -110,7 +114,13 @@ async function recoveryHarness(
         provider === undefined ||
         provider === ingredient.metadata.externalProvider;
       const docs =
-        !isExcluded && isMatchingProvider && where?.status === ingredient.status
+        !isExcluded &&
+        isMatchingProvider &&
+        (where?.status === ingredient.status ||
+          (Array.isArray(where?.OR) &&
+            where.OR.some(
+              (condition) => condition.status === ingredient.status,
+            )))
           ? [ingredient]
           : [];
       return { docs } as unknown as AggregatePaginateResult<IngredientEntity>;
@@ -137,6 +147,8 @@ async function recoveryHarness(
       logger as never,
       { schedule: async () => undefined } as never,
       pollQueue,
+      { recover: async () => undefined } as never,
+      { schedule: async () => undefined } as never,
     );
   }
   async function submit() {
@@ -177,6 +189,7 @@ async function recoveryHarness(
       pollQueue,
       {} as never,
       videoDispatchClaimsFixture() as never,
+      { schedule: vi.fn() } as never,
     );
     await execution.execute({
       brand: { id: 'fixture-brand', organizationId: 'fixture-org' },
@@ -247,9 +260,7 @@ describe.skipIf(!isRedisAvailable)(
       const add = vi
         .spyOn(queue, 'add')
         .mockRejectedValueOnce(new Error('injected first enqueue outage'));
-      await expect(state.submit()).rejects.toThrow(
-        'injected first enqueue outage',
-      );
+      await expect(state.submit()).resolves.toBeUndefined();
       expect(await state.readIngredient()).toMatchObject({
         status: IngredientStatus.PROCESSING,
         metadata: {
@@ -262,7 +273,9 @@ describe.skipIf(!isRedisAvailable)(
       await state.freshProcess().checkStuckProcessingIngredients();
       expect(await queue.getDelayedCount()).toBe(1);
       expect(await queue.getWaitingCount()).toBe(0);
-      const job = await queue.getJob('higgsfield-poll-fixture-video-1');
+      const job = await queue.getJob(
+        `higgsfield-poll-fixture-video-${HIGGSFIELD_POLL_MAX_ATTEMPTS}`,
+      );
       expect(job?.data.externalId).toBe('fixture-request');
       await job?.promote();
       const queueEvents = new QueueEvents(queue.name, { connection });

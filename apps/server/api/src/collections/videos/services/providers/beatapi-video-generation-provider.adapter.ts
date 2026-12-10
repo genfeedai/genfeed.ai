@@ -29,17 +29,15 @@ export class BeatApiVideoGenerationProviderAdapter
       );
     if (!params.isRoutedOffer || params.imageUrl)
       throw new Error('BeatAPI requires a reviewed text-to-video offer');
-    const url = await this.beatapi.generateVideo(
+    const externalId = await this.beatapi.submitVideo(
       params.modelEndpoint ?? params.model,
       params.promptParams,
       params.onProviderSubmissionStarted,
-      params.abortSignal,
       params.idempotencyKey,
-      params.onProviderJobQueued,
     );
     return {
-      completion: 'remote-output',
-      externalId: url,
+      completion: 'polling',
+      externalId,
       provider: this.provider,
     };
   }

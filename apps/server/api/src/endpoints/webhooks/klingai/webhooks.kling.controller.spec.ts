@@ -97,6 +97,18 @@ describe('KlingWebhookController', () => {
     );
   });
 
+  it.each(['submitted', 'processing'])(
+    'keeps %s callbacks nonterminal',
+    async (status) => {
+      await controller.handleCallback(tokenRequest(WEBHOOK_SECRET), {
+        task_id: 'accepted-task',
+        task_status: status,
+      });
+      expect(failures).toEqual([]);
+      expect(mediaWrites).toEqual([]);
+    },
+  );
+
   it('records a failed task against its external id', async () => {
     const result = await controller.handleCallback(
       tokenRequest(WEBHOOK_SECRET),

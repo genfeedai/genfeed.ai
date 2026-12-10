@@ -146,7 +146,7 @@ describe('HeyGenService', () => {
     expect(httpServiceMock.get).toHaveBeenCalled();
   });
 
-  it('creates HeyGen Video on v3 and returns the completed video URL', async () => {
+  it('returns an accepted HeyGen id before retrieving the completed video', async () => {
     httpServiceMock.post.mockReturnValueOnce(
       of({
         data: { data: { status: 'pending', video_id: 'vid_1' } },
@@ -166,13 +166,15 @@ describe('HeyGenService', () => {
     );
 
     await expect(
-      service.generateModelVideo({
+      service.submitModelVideo({
         duration: 8,
         imageUrls: ['https://cdn.test/face.png'],
         prompt: 'a presenter walks toward camera',
         resolution: '768p',
       }),
-    ).resolves.toEqual({
+    ).resolves.toBe('vid_1');
+    await expect(service.readVideoRequest('vid_1')).resolves.toEqual({
+      state: 'completed',
       videoUrl: 'https://files.heygen.ai/vid_1.mp4',
     });
 

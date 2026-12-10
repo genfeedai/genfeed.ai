@@ -2,6 +2,7 @@ import { PlatformSettingsService } from '@api/collections/platform-settings/serv
 import { encodeJwtToken } from '@api/helpers/utils/jwt/jwt.util';
 import { createConcurrencyLimit } from '@api/shared/utils/create-concurrency-limit.util';
 import { appendWebhookToken } from '@api/webhooks/webhook-token.util';
+import type { VideoProviderRequestState } from '@genfeedai/contracts/queue';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -9,8 +10,13 @@ import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
+import { z } from 'zod';
 
 // https://app.klingai.com/global/dev/document-api/apiReference/model/skillsMap.
+
+const HTTPS_PROTOCOL = /^https$/;
+
+export class KlingSubmissionRejectedError extends Error {}
 
 @Traced()
 @Injectable()
@@ -63,6 +69,41 @@ export class KlingAIService {
 
   private enqueue<T>(fn: () => Promise<T>): Promise<T> {
     return this.limit(fn);
+  }
+
+  async readVideoRequest(id: string): Promise<VideoProviderRequestState> {
+    const response = await firstValueFrom(
+      this.httpService.get(
+        `${this.endpoint}/videos/text2video/${encodeURIComponent(id)}`,
+        { headers: this.getHeadersWithOverride(), timeout: 30_000 },
+      ),
+    );
+    const data = z
+      .object({
+        data: z.object({
+          task_id: z.string(),
+          task_status: z.string(),
+          task_status_msg: z.string().nullish(),
+          task_result: z
+            .object({
+              videos: z
+                .array(z.object({ url: z.url({ protocol: HTTPS_PROTOCOL }) }))
+                .nullish(),
+            })
+            .nullish(),
+        }),
+      })
+      .parse(response.data).data;
+    if (data.task_id !== id) throw new Error('Kling returned a different task');
+    if (data.task_status === 'failed')
+      return {
+        state: 'failed',
+        reason: data.task_status_msg ?? 'Kling video generation failed',
+      };
+    const output = data.task_result?.videos?.[0];
+    if (data.task_status === 'succeed' && output)
+      return { state: 'completed', videoUrl: output.url };
+    return { state: 'pending' };
   }
 
   public queueGenerateImage(
@@ -199,7 +240,9 @@ export class KlingAIService {
         throw new Error('KlingAI API returned non-200 status');
       }
 
-      return res.data.request_id;
+      return z
+        .object({ data: z.object({ task_id: z.string().min(1) }) })
+        .parse(res.data).data.task_id;
     } catch (error: unknown) {
       const axiosError = error as {
         response?: { status?: number; data?: unknown; statusText?: string };
@@ -212,7 +255,7 @@ export class KlingAIService {
           data: axiosError?.response?.data,
           status: axiosError?.response?.status,
         });
-        throw new Error('KlingAI authorization failed');
+        throw new KlingSubmissionRejectedError('KlingAI authorization failed');
       }
 
       this.loggerService.error(`${url} failed`, {

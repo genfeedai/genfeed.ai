@@ -132,6 +132,7 @@ describe('VideoGenerationExecutionService', () => {
       higgsFieldPollQueueService as never,
       voyagerPollQueueService as never,
       dispatchClaims as never,
+      { schedule: vi.fn() } as never,
     );
 
     return {
@@ -151,6 +152,31 @@ describe('VideoGenerationExecutionService', () => {
     };
   }
 
+  it('returns an accepted placeholder when the first poll enqueue is unavailable', async () => {
+    const state = createHarness();
+    state.providerDispatchService.dispatch.mockResolvedValue({
+      completion: 'polling',
+      externalId: 'accepted-request',
+      provider: 'replicate',
+    });
+    state.replicatePollQueueService.schedule.mockRejectedValue(
+      new Error('Redis unavailable'),
+    );
+    await expect(
+      state.service.execute(buildContext()),
+    ).resolves.toBeUndefined();
+    expect(state.metadataService.patch).toHaveBeenCalledWith(
+      'metadata-1',
+      expect.objectContaining({
+        externalId: 'accepted-request',
+        externalProvider: 'replicate',
+      }),
+    );
+    expect(state.generationBilling.releaseOutput).not.toHaveBeenCalled();
+    expect(
+      state.failedGenerationService.notifyFailedGeneration,
+    ).not.toHaveBeenCalled();
+  });
   it('retries once with the frozen fallback and completes the same admitted output', async () => {
     const state = createHarness();
     const priced = quoteModelBillablePricing(

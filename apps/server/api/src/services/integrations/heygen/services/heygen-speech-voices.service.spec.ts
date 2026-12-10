@@ -2,7 +2,6 @@ import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.servic
 import { ByokService } from '@api/services/byok/byok.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/services/heygen-speech-voices.service';
-import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException } from '@nestjs/common';
@@ -46,7 +45,6 @@ describe('HeyGenSpeechVoicesService', () => {
       { error: vi.fn(), log: vi.fn() } as unknown as LoggerService,
       httpServiceMock as unknown as HttpService,
       apiKeyHelperMock as unknown as ApiKeyHelperService,
-      {} as PollUntilService,
       byok as unknown as ByokService,
     );
     speechService = new HeyGenSpeechVoicesService(

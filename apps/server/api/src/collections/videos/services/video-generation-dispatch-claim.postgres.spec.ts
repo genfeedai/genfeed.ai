@@ -228,6 +228,7 @@ describe('durable video dispatch ownership', () => {
         {} as never,
         {} as never,
         durableClaims,
+        { schedule: vi.fn() } as never,
       );
       return new VideoGenerationService(
         {} as never,

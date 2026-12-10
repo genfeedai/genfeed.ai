@@ -9,8 +9,6 @@ const HEYGEN_VIDEO_DEFAULT_RESOLUTION = '768p';
 const HEYGEN_VIDEO_MAX_IMAGES = 9;
 const HEYGEN_VIDEO_MAX_VIDEOS = 3;
 const HEYGEN_VIDEO_MAX_REFERENCES = 12;
-export const HEYGEN_VIDEO_POLL_INTERVAL_MS = 5_000;
-export const HEYGEN_VIDEO_POLL_TIMEOUT_MS = 600_000;
 
 const HEYGEN_VIDEO_RESOLUTIONS = ['480p', '768p'] as const;
 const HEYGEN_VIDEO_ASPECT_RATIOS = [
@@ -214,10 +212,4 @@ export function readHeyGenVideoStatus(payload: unknown): HeyGenVideoStatus {
       ? { videoUrl: record.video_url }
       : {}),
   };
-}
-
-export function isHeyGenVideoTerminal(status: string): boolean {
-  return (
-    status === 'completed' || status === 'failed' || status === 'cancelled'
-  );
 }

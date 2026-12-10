@@ -25,15 +25,14 @@ export class FliqVideoGenerationProviderAdapter
   ): Promise<VideoGenerationProviderResult> {
     if (params.apiKeyOverride)
       throw new Error('Provider-bound credentials cannot be forwarded to Fliq');
-    const url = await this.fliq.generateVideo(
+    const externalId = await this.fliq.submitVideo(
       params.modelEndpoint ?? params.model,
       params.promptParams,
       params.onProviderSubmissionStarted,
-      params.abortSignal,
     );
     return {
-      completion: 'remote-output',
-      externalId: url,
+      completion: 'polling',
+      externalId,
       provider: this.provider,
     };
   }

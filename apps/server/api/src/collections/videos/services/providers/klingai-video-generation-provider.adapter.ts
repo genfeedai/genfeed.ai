@@ -24,6 +24,8 @@ export class KlingAiVideoGenerationProviderAdapter
   async generate(
     params: DispatchVideoGenerationParams,
   ): Promise<VideoGenerationProviderResult> {
+    if (params.apiKeyOverride)
+      throw new Error('Native Kling video does not support BYOK credentials');
     const externalId = await this.klingAiService.queueGenerateTextToVideo(
       params.prompt,
       {

@@ -26,6 +26,22 @@ describe('HiggsFieldVideoGenerationProviderAdapter', () => {
     );
   }
 
+  it('returns an accepted DoP request for background completion without waiting for the render', async () => {
+    const adapter = buildAdapter({
+      generateImageToVideo: async () => ({ requestId: 'accepted-dop' }),
+      waitForVideoCompletion: async () => {
+        throw new Error('render must outlive the submitting request');
+      },
+    });
+    await expect(
+      adapter.generate(buildParams({ imageUrl: 'https://cdn.test/start.png' })),
+    ).resolves.toEqual({
+      completion: 'polling',
+      externalId: 'accepted-dop',
+      provider: 'higgsfield',
+    });
+  });
+
   describe('supports', () => {
     it('matches every DoP quality tier', () => {
       const adapter = buildAdapter({});
@@ -96,7 +112,7 @@ describe('HiggsFieldVideoGenerationProviderAdapter', () => {
         prompt: 'swap the mug',
         videoUrl: 'https://cdn.test/desk.mp4',
       });
-      expect(result.externalId).toBe('https://cdn.test/swap.mp4');
+      expect(result.externalId).toBe('req-swap');
     });
 
     it('sends restyle with the preset and optional stills', async () => {
@@ -131,7 +147,7 @@ describe('HiggsFieldVideoGenerationProviderAdapter', () => {
         resolution: '480p',
         videoUrl: 'https://cdn.test/walk.mp4',
       });
-      expect(result.externalId).toBe('https://cdn.test/style.mp4');
+      expect(result.externalId).toBe('req-style');
     });
 
     it('rejects restyle without a preset before calling Higgsfield', async () => {
@@ -259,7 +275,7 @@ describe('HiggsFieldVideoGenerationProviderAdapter', () => {
       expect(generateImageToVideo).not.toHaveBeenCalled();
     });
 
-    it('queues the image-to-video job, polls to completion, and returns the resolved video URL', async () => {
+    it('queues the image-to-video job and returns its provider request id', async () => {
       const generateImageToVideo = vi
         .fn()
         .mockResolvedValue({ requestId: 'req-123' });
@@ -286,12 +302,9 @@ describe('HiggsFieldVideoGenerationProviderAdapter', () => {
         organizationId: 'org-1',
         prompt: 'a dog running on the beach',
       });
-      expect(waitForVideoCompletion).toHaveBeenCalledWith('req-123', {
-        organizationId: 'org-1',
-      });
       expect(result).toEqual({
-        completion: 'remote-output',
-        externalId: 'https://cdn.test/out.mp4',
+        completion: 'polling',
+        externalId: 'req-123',
         provider: 'higgsfield',
       });
     });
@@ -335,8 +348,8 @@ describe('HiggsFieldVideoGenerationProviderAdapter', () => {
         videoUrl: 'https://cdn.test/walk.mp4',
       });
       expect(result).toEqual({
-        completion: 'remote-output',
-        externalId: 'https://cdn.test/gen.mp4',
+        completion: 'polling',
+        externalId: 'req-gen',
         provider: 'higgsfield',
       });
     });
