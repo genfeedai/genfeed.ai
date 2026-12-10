@@ -918,6 +918,24 @@
       "title": "Sprache",
       "label": "Standardsprache",
       "placeholder": "Sprache auswählen"
+    },
+    "multiOrg": {
+      "allOrganizationsLabel": "Alle Organisationen ({count})",
+      "appliedAll": "Auf {count} Organisationen angewendet",
+      "appliedPartial": "Auf {succeeded} von {total} Organisationen angewendet",
+      "applying": "Wird angewendet…",
+      "cancel": "Abbrechen",
+      "confirmAction": "Auf {count} Organisationen anwenden",
+      "confirmDescription": "Diese Änderung wird auf die folgenden Organisationen angewendet:",
+      "confirmTitle": "Auf {count} Organisationen anwenden",
+      "dismissFailures": "Schließen",
+      "editAll": "Alle Organisationen bearbeiten",
+      "failedAll": "Konnte nicht auf {count} Organisationen angewendet werden",
+      "failureReportTitle": "Fehlgeschlagen für {count, plural, one {# Organisation} other {# Organisationen}}",
+      "loadFailureSummary": "Einstellungen konnten für {count, plural, one {# Organisation} other {# Organisationen}} nicht geladen werden: {names}",
+      "mixed": "Gemischt",
+      "requestFailed": "Anfrage fehlgeschlagen",
+      "scopeSummary": "Einstellungen werden für {count} Organisationen bearbeitet. Felder mit unterschiedlichen Werten sind als Gemischt markiert."
     }
   },
   "sidebar": {

@@ -2,12 +2,17 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { MemberRole } from '@genfeedai/contracts';
+import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { logger } from '@services/core/logger.service';
+import { OrganizationsService } from '@services/organization/organizations.service';
 import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import MixedBadge from '@/features/settings/modal/MixedBadge';
+import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type {
   AutomationSettingField,
   AutomationSettingKey,
@@ -30,18 +35,57 @@ const AUTOMATION_SETTING_FIELDS: AutomationSettingField[] = [
 export default function OrganizationAutomationCard() {
   const translate = useTranslations('common.settings.organizationAutomation');
   const { organizationId } = useBrand();
-  const { isLoading, settings, updateSettings } = useOrganization();
+  const {
+    isLoading: isSingleLoading,
+    settings,
+    updateSettings,
+  } = useOrganization();
+  const modalScope = useOptionalModalOrganizationScope();
+  const isAllOrganizations = Boolean(modalScope?.isAllOrganizations);
+  const allSettings = modalScope?.fulfilledSettings ?? [];
+  const getOrganizationsService = useAuthedService((token: string) =>
+    OrganizationsService.getInstance(token),
+  );
   const role = useUserRole();
-  const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
+  const canManage =
+    isAllOrganizations ||
+    role === MemberRole.OWNER ||
+    role === MemberRole.ADMIN;
   const [pending, setPending] = useState<AutomationSettingKey | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const isAvailable = Boolean(organizationId && settings && !isLoading);
-  const isResponsesEnabled = settings?.isBreakoutResponsesEnabled === true;
+  const isLoading = isAllOrganizations
+    ? Boolean(modalScope?.isLoadingAllSettings)
+    : isSingleLoading;
+  const isAvailable = isAllOrganizations
+    ? !isLoading && allSettings.length > 0
+    : Boolean(organizationId && settings && !isLoading);
+  const isResponsesEnabled = isAllOrganizations
+    ? allSettings.some((entry) => entry.isBreakoutResponsesEnabled === true)
+    : settings?.isBreakoutResponsesEnabled === true;
 
   async function change(key: AutomationSettingKey, isEnabled: boolean) {
     if (!canManage || !isAvailable || pending) return;
+    if (isAllOrganizations && modalScope) {
+      setPending(key);
+      setError(null);
+      setNotice(null);
+      try {
+        await modalScope.confirmMultiOrgWrite({
+          execute: async (organization) => {
+            const service = await getOrganizationsService();
+            return service.patchSettings(organization.id, {
+              [key]: isEnabled,
+            });
+          },
+        });
+      } finally {
+        setPending(null);
+      }
+      return;
+    }
+
     setPending(key);
     setError(null);
     setNotice(null);
@@ -69,8 +113,25 @@ export default function OrganizationAutomationCard() {
           const label = translate(`${field.messageKey}.label`);
           const isAutoPublishWaiting =
             field.key === 'isBreakoutAutoPublishEnabled' && !isResponsesEnabled;
+          const fieldState = isAllOrganizations
+            ? resolveMultiOrgField(
+                allSettings,
+                (entry) => entry[field.key] === true,
+              )
+            : null;
+          const isMixed = fieldState?.kind === 'mixed';
+          const isChecked = isAllOrganizations
+            ? fieldState?.kind === 'uniform'
+              ? fieldState.value
+              : false
+            : settings?.[field.key] === true;
           return (
             <SettingsRow
+              badge={
+                isMixed ? (
+                  <MixedBadge testId={`mixed-badge-${field.key}`} />
+                ) : null
+              }
               description={
                 <>
                   {translate(`${field.messageKey}.description`)}
@@ -92,7 +153,7 @@ export default function OrganizationAutomationCard() {
               <Switch
                 aria-label={label}
                 data-agent-confirm={translate(`${field.messageKey}.confirm`)}
-                isChecked={settings?.[field.key] === true}
+                isChecked={isChecked}
                 isDisabled={
                   !canManage ||
                   !isAvailable ||

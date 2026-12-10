@@ -12,6 +12,7 @@ import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import AgentModelLockNotice from '@/features/settings/components/agent-model-lock-notice/AgentModelLockNotice';
+import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type {
   AdvancedRoutingCardProps,
   ModelOverridePickerProps,
@@ -102,8 +103,12 @@ export default function AdvancedRoutingCard({
   generationModelOptions,
   generationModelOverride,
   generationModelOverrideUnresolvedKey,
+  isAllowAdvancedOverridesMixed = false,
+  isGenerationModelOverrideMixed = false,
   isModelCatalogLoading,
+  isReviewModelOverrideMixed = false,
   isSaving,
+  isThinkingModelOverrideMixed = false,
   modelCostEstimates,
   onAllowAdvancedOverridesChange,
   onGenerationModelOverrideChange,
@@ -125,6 +130,11 @@ export default function AdvancedRoutingCard({
   return (
     <SettingsSection title={translate('cardLabel')}>
       <SettingsRow
+        badge={
+          isAllowAdvancedOverridesMixed ? (
+            <MixedBadge testId="mixed-badge-allow-advanced-overrides" />
+          ) : null
+        }
         description={translate('exposeDescription')}
         label={translate('exposeLabel')}
       >
@@ -141,6 +151,11 @@ export default function AdvancedRoutingCard({
       {allowAdvancedOverrides ? (
         <>
           <SettingsRow
+            badge={
+              isThinkingModelOverrideMixed ? (
+                <MixedBadge testId="mixed-badge-thinking-model-override" />
+              ) : null
+            }
             description={translate('thinkingModelDescription')}
             label={translate('thinkingModelLabel')}
           >
@@ -171,6 +186,11 @@ export default function AdvancedRoutingCard({
           </SettingsRow>
 
           <SettingsRow
+            badge={
+              isGenerationModelOverrideMixed ? (
+                <MixedBadge testId="mixed-badge-generation-model-override" />
+              ) : null
+            }
             description={translate('generationModelDescription')}
             label={translate('generationModelLabel')}
           >
@@ -191,6 +211,11 @@ export default function AdvancedRoutingCard({
           </SettingsRow>
 
           <SettingsRow
+            badge={
+              isReviewModelOverrideMixed ? (
+                <MixedBadge testId="mixed-badge-review-model-override" />
+              ) : null
+            }
             description={translate('reviewModelDescription')}
             label={translate('reviewModelLabel')}
           >

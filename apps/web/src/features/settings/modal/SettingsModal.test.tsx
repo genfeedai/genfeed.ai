@@ -20,11 +20,22 @@ vi.mock('./use-settings-modal', () => ({
 
 const scope = vi.hoisted(() => ({
   brandSlug: 'moonrise' as string | undefined,
+  isAllOrganizations: false,
   orgSlug: 'acme' as string | undefined,
 }));
 
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ brandSlug: scope.brandSlug, orgSlug: scope.orgSlug }),
+}));
+
+vi.mock('@/components/shell/modal-organization-scope.context', () => ({
+  ModalOrganizationScopeProvider: ({ children }: { children: ReactNode }) => (
+    <>{children}</>
+  ),
+  MultiOrgScopeBanner: () => null,
+  useModalOrganizationScope: () => ({
+    isAllOrganizations: scope.isAllOrganizations,
+  }),
 }));
 
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
@@ -57,6 +68,7 @@ describe('SettingsModal', () => {
     modal.select.mockReset();
     modal.pageId = 'organization/general';
     scope.brandSlug = 'moonrise';
+    scope.isAllOrganizations = false;
     scope.orgSlug = 'acme';
   });
 
@@ -135,5 +147,18 @@ describe('SettingsModal', () => {
     render(<SettingsModal />);
 
     expect(screen.getByTestId('page-stub')).toHaveTextContent('personal');
+  });
+
+  it('hides single-org and brand pages in All organizations mode and falls back to General', () => {
+    scope.isAllOrganizations = true;
+    modal.pageId = 'organization/members';
+    render(<SettingsModal />);
+
+    const menu = within(screen.getByTestId('settings-modal-menu'));
+    expect(menu.getByRole('button', { name: 'General' })).toBeInTheDocument();
+    expect(menu.queryByRole('button', { name: 'Members' })).toBeNull();
+    expect(menu.queryByRole('button', { name: 'Profile' })).toBeNull();
+    expect(menu.getByRole('button', { name: 'Help' })).toBeInTheDocument();
+    expect(screen.getByTestId('page-stub')).toHaveTextContent('general');
   });
 });

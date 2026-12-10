@@ -30,11 +30,15 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 
 describe('Organization settings authorized path reads (#6176)', () => {
-  async function setup(isMissingSettings = false) {
+  async function setup(
+    isMissingSettings = false,
+    options: { allowTargetRoles?: boolean } = {},
+  ) {
     // Each read records its arguments when issued and the tenant scope it
     // actually ran in when awaited, like a lazy Prisma query.
     const reads: unknown[][] = [];
     const selfHeals: unknown[][] = [];
+    const patches: unknown[][] = [];
     const executedIn: ReturnType<typeof getTenantContext>[] = [];
     const capture = (context: ReturnType<typeof getTenantContext>) => {
       executedIn.push(context);
@@ -58,7 +62,23 @@ describe('Organization settings authorized path reads (#6176)', () => {
       selfHeals.push(args);
       return lazyTenantResult(settingsRow, capture);
     };
-    const settingsService = { ensureForOrganization: ensure, findOne: read };
+    const patchWithModelOverrides = (...args: unknown[]) => {
+      patches.push(args);
+      return lazyTenantResult(settingsRow, capture);
+    };
+    const settingsService = {
+      ensureForOrganization: ensure,
+      findOne: read,
+      patchWithModelOverrides,
+      prepareModelSave: () =>
+        lazyTenantResult({ enabledModelIds: [], overrides: null }, capture),
+    };
+    const assertRoles = async () => {
+      if (options.allowTargetRoles === false) {
+        throw new ForbiddenException('User is not a member of organization');
+      }
+      return true;
+    };
     const module = await Test.createTestingModule({
       controllers: [OrganizationsSettingsController],
       providers: [
@@ -66,14 +86,23 @@ describe('Organization settings authorized path reads (#6176)', () => {
         { provide: PublishingQuotaTierService, useValue: {} },
         { provide: BrandsService, useValue: { findOne: read } },
         { provide: IngredientsService, useValue: {} },
-        { provide: AgentPolicyOverridesService, useValue: {} },
+        {
+          provide: AgentPolicyOverridesService,
+          useValue: {
+            normalizeOverrides: (dto: unknown) => dto,
+            validateOverrides: async () => undefined,
+          },
+        },
         { provide: SUBSCRIPTIONS_SERVICE, useValue: { findOne: read } },
         { provide: ByokService, useValue: { getStatus: byok } },
         { provide: VoyagerOrgModelsService, useValue: {} },
         { provide: WebhookDispatchService, useValue: {} },
-        { provide: AccessBootstrapCacheService, useValue: {} },
+        {
+          provide: AccessBootstrapCacheService,
+          useValue: { invalidateForOrganization: async () => undefined },
+        },
         { provide: EventEmitter2, useValue: { emitAsync: async () => [] } },
-        { provide: RolesGuard, useValue: { assertRoles: async () => true } },
+        { provide: RolesGuard, useValue: { assertRoles } },
         {
           provide: LoggerService,
           useValue: {
@@ -85,12 +114,12 @@ describe('Organization settings authorized path reads (#6176)', () => {
       ],
     })
       .overrideGuard(RolesGuard)
-      .useValue({ assertRoles: async () => true, canActivate: () => true })
+      .useValue({ assertRoles, canActivate: () => true })
       .compile();
     const controller = module.get<OrganizationsSettingsController>(
       OrganizationsSettingsController,
     );
-    return { controller, executedIn, reads, selfHeals };
+    return { controller, executedIn, patches, reads, selfHeals };
   }
 
   it('reads foreign settings without creating or patching them', async () => {
@@ -179,8 +208,10 @@ describe('Organization settings authorized path reads (#6176)', () => {
         new Set(executedIn.map((context) => context?.organizationId)),
       ).toEqual(new Set([targetOrganizationId]));
     });
-    it('rejects a member foreign path before executing a read', async () => {
-      const { controller, executedIn, reads } = await setup();
+    it('rejects a foreign path without target-organization authorization before executing a read', async () => {
+      const { controller, executedIn, reads } = await setup(false, {
+        allowTargetRoles: false,
+      });
       await expect(invoke(controller, memberUser)).rejects.toThrow(
         ForbiddenException,
       );
@@ -194,5 +225,88 @@ describe('Organization settings authorized path reads (#6176)', () => {
         new Set(executedIn.map((context) => context?.organizationId)),
       ).toEqual(new Set([sessionOrganizationId]));
     });
+  });
+
+  describe('multi-organization settings fan-out (#12762)', () => {
+    it('runs a verified member settings read in the target organization tenant context and restores the session scope', async () => {
+      const { controller, executedIn, reads } = await setup(false, {
+        allowTargetRoles: true,
+      });
+      await runWithTenantContext(
+        { organizationId: sessionOrganizationId },
+        async () => {
+          await controller.getSettings(
+            tenantReadRequest(memberUser),
+            targetOrganizationId,
+          );
+          expect(getTenantContext()).toEqual({
+            organizationId: sessionOrganizationId,
+          });
+        },
+      );
+      expect(reads).toHaveLength(1);
+      expect(
+        new Set(executedIn.map((context) => context?.organizationId)),
+      ).toEqual(new Set([targetOrganizationId]));
+    });
+
+    it('runs a verified owner/admin settings patch in the target organization tenant context and restores the session scope', async () => {
+      const { controller, executedIn, patches } = await setup(false, {
+        allowTargetRoles: true,
+      });
+      await runWithTenantContext(
+        { organizationId: sessionOrganizationId },
+        async () => {
+          await controller.updateSettings(
+            tenantReadRequest(memberUser),
+            targetOrganizationId,
+            { defaultLocale: 'fr' },
+          );
+          expect(getTenantContext()).toEqual({
+            organizationId: sessionOrganizationId,
+          });
+        },
+      );
+      expect(patches).toHaveLength(1);
+      expect(
+        new Set(executedIn.map((context) => context?.organizationId)),
+      ).toEqual(new Set([targetOrganizationId]));
+    });
+
+    it('rejects an API key addressing another organization before executing a read', async () => {
+      const { controller, executedIn, reads } = await setup(false, {
+        allowTargetRoles: true,
+      });
+      const apiKeyUser = { ...memberUser, isApiKey: true };
+      await expect(
+        controller.getSettings(
+          tenantReadRequest(apiKeyUser),
+          targetOrganizationId,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(reads).toEqual([]);
+      expect(executedIn).toEqual([]);
+    });
+
+    it.each(['fleet', 'subscription'] as const)(
+      'keeps %s pinned to the active organization for non-superadmins',
+      async (route) => {
+        const { controller, executedIn, reads } = await setup(false, {
+          allowTargetRoles: true,
+        });
+        const request = tenantReadRequest(memberUser);
+        const call =
+          route === 'fleet'
+            ? controller.getFleetCapabilities(
+                request,
+                targetOrganizationId,
+                targetBrandId,
+              )
+            : controller.findOneSubscription(request, targetOrganizationId);
+        await expect(call).rejects.toThrow(ForbiddenException);
+        expect(reads).toEqual([]);
+        expect(executedIn).toEqual([]);
+      },
+    );
   });
 });

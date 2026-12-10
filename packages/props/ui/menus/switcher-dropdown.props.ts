@@ -13,6 +13,10 @@ export interface SwitcherDropdownItem {
   id: string;
   label: string;
   isActive: boolean;
+  /** Keep this row pinned above alphabetically sorted items. */
+  isPinned?: boolean;
+  /** Optional icon rendered in place of the avatar when no logo applies. */
+  icon?: IconComponent;
   imageUrl?: string;
   trailingAction?: SwitcherDropdownTrailingAction;
   /** Rendered after `trailingAction`, in order. */

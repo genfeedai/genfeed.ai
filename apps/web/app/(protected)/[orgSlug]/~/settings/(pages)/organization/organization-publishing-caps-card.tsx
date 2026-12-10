@@ -7,8 +7,10 @@ import {
   resolveEffectivePublishingQuota,
   resolvePublishingQuotaCeiling,
 } from '@genfeedai/contracts/constants';
+import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { NotificationsService } from '@services/core/notifications.service';
+import { OrganizationsService } from '@services/organization/organizations.service';
 import {
   Alert,
   AlertActions,
@@ -23,6 +25,9 @@ import { Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import MixedBadge from '@/features/settings/modal/MixedBadge';
+import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type {
   PublishingCapField,
   PublishingCapKey,
@@ -43,7 +48,9 @@ const UNMETERED_SLIDER_MAX = 100;
 
 export default function OrganizationPublishingCapsCard() {
   const { organizationId } = useBrand();
-  return <PublishingCapsForm key={organizationId} />;
+  const modalScope = useOptionalModalOrganizationScope();
+  const formKey = modalScope?.isAllOrganizations ? 'all' : organizationId;
+  return <PublishingCapsForm key={formKey} />;
 }
 
 function PublishingCapsForm() {
@@ -51,15 +58,50 @@ function PublishingCapsForm() {
   const notifications = NotificationsService.getInstance();
   const { orgHref } = useOrgUrl();
   const { settings, updateSettings } = useOrganization();
+  const modalScope = useOptionalModalOrganizationScope();
+  const isAllOrganizations = Boolean(modalScope?.isAllOrganizations);
+  const allSettings = modalScope?.fulfilledSettings ?? [];
+  const getOrganizationsService = useAuthedService((token: string) =>
+    OrganizationsService.getInstance(token),
+  );
   const { enqueueSave, isSaving } = useSaveQueue();
   const [drafts, setDrafts] = useState<Partial<PublishingCapsFormState>>({});
   const pendingCaps = useRef(new Map<PublishingCapKey, { value: number }>());
 
   // A tier the server could not verify is shown with the credit ceilings.
-  const tier: PublishingQuotaTier = settings?.publishingQuotaTier ?? 'credits';
-  const isLocked = tier === 'trial';
+  const tier: PublishingQuotaTier = isAllOrganizations
+    ? allSettings.some((entry) => entry.publishingQuotaTier === 'unmetered')
+      ? 'unmetered'
+      : allSettings.some((entry) => entry.publishingQuotaTier === 'plan')
+        ? 'plan'
+        : allSettings.some((entry) => entry.publishingQuotaTier === 'credits')
+          ? 'credits'
+          : (settings?.publishingQuotaTier ?? 'credits')
+    : (settings?.publishingQuotaTier ?? 'credits');
+  const isLocked = isAllOrganizations
+    ? allSettings.length > 0 &&
+      allSettings.every(
+        (entry) => (entry.publishingQuotaTier ?? 'credits') === 'trial',
+      )
+    : tier === 'trial';
 
   const saveCap = (key: PublishingCapKey, value: number) => {
+    if (isAllOrganizations && modalScope) {
+      void enqueueSave(async () => {
+        const outcome = await modalScope.confirmMultiOrgWrite({
+          execute: async (organization) => {
+            const service = await getOrganizationsService();
+            return service.patchSettings(organization.id, { [key]: value });
+          },
+        });
+        setDrafts((current) => ({ ...current, [key]: undefined }));
+        if (outcome.cancelled) {
+          return;
+        }
+      });
+      return;
+    }
+
     const pending = pendingCaps.current.get(key);
     if (value === pending?.value) {
       return;
@@ -91,8 +133,32 @@ function PublishingCapsForm() {
     });
   };
 
-  const readValue = (key: PublishingCapKey): number =>
-    drafts[key] ?? resolveEffectivePublishingQuota(tier, key, settings?.[key]);
+  const readFieldState = (key: PublishingCapKey) =>
+    isAllOrganizations
+      ? resolveMultiOrgField(allSettings, (entry) =>
+          resolveEffectivePublishingQuota(
+            entry.publishingQuotaTier ?? 'credits',
+            key,
+            entry[key],
+          ),
+        )
+      : null;
+
+  const readValue = (key: PublishingCapKey): number => {
+    if (drafts[key] !== undefined) {
+      return drafts[key];
+    }
+    if (isAllOrganizations) {
+      const state = readFieldState(key);
+      if (state?.kind === 'uniform') {
+        return state.value;
+      }
+      if (state?.kind === 'mixed') {
+        return state.values[0];
+      }
+    }
+    return resolveEffectivePublishingQuota(tier, key, settings?.[key]);
+  };
 
   const readMax = (key: PublishingCapKey): number =>
     tier === 'unmetered'
@@ -121,8 +187,16 @@ function PublishingCapsForm() {
     >
       {PUBLISHING_CAP_FIELDS.map((field) => {
         const value = readValue(field.key);
+        const isMixed =
+          drafts[field.key] === undefined &&
+          readFieldState(field.key)?.kind === 'mixed';
         return (
           <SettingsRow
+            badge={
+              isMixed ? (
+                <MixedBadge testId={`mixed-badge-${field.key}`} />
+              ) : null
+            }
             description={
               <span className="flex items-center gap-1">
                 {isLocked ? <Lock aria-hidden className="size-3.5" /> : null}
@@ -158,7 +232,7 @@ function PublishingCapsForm() {
           </SettingsRow>
         );
       })}
-      {tier === 'trial' ? (
+      {!isAllOrganizations && tier === 'trial' ? (
         <Alert variant="note">
           <AlertDescription>{translate('notice.trial')}</AlertDescription>
           <AlertActions>
@@ -170,7 +244,7 @@ function PublishingCapsForm() {
           </AlertActions>
         </Alert>
       ) : null}
-      {tier === 'credits' ? (
+      {!isAllOrganizations && tier === 'credits' ? (
         <Alert variant="info">
           <AlertTitle>{translate('notice.creditsTitle')}</AlertTitle>
           <AlertDescription>{translate('notice.creditsBody')}</AlertDescription>

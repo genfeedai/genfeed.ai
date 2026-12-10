@@ -8,6 +8,7 @@ import {
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
+import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type { MediaSectionProps } from '@/features/settings/props/organization-generation-defaults-media-section.props';
 
 export default function OrganizationGenerationDefaultsMediaSection({
@@ -18,6 +19,7 @@ export default function OrganizationGenerationDefaultsMediaSection({
   defaultVideoModel,
   defaultImageToVideoModel,
   defaultMusicModel,
+  mixedFields,
   onDefaultImageModelChange,
   onDefaultVideoModelChange,
   onDefaultImageToVideoModelChange,
@@ -26,6 +28,12 @@ export default function OrganizationGenerationDefaultsMediaSection({
   const translate = useTranslations(
     'pages.organizationSettings.generationDefaults',
   );
+  const translateMultiOrg = useTranslations('common.settings.multiOrg');
+
+  const isImageMixed = Boolean(mixedFields?.has('defaultImageModel'));
+  const isVideoMixed = Boolean(mixedFields?.has('defaultVideoModel'));
+  const isI2vMixed = Boolean(mixedFields?.has('defaultImageToVideoModel'));
+  const isMusicMixed = Boolean(mixedFields?.has('defaultMusicModel'));
 
   return (
     <SettingsSection
@@ -34,6 +42,11 @@ export default function OrganizationGenerationDefaultsMediaSection({
       title={translate('media')}
     >
       <SettingsRow
+        badge={
+          isImageMixed ? (
+            <MixedBadge testId="mixed-badge-defaultImageModel" />
+          ) : null
+        }
         htmlFor="org-default-image-model"
         label={translate('defaultImageModel')}
       >
@@ -41,10 +54,16 @@ export default function OrganizationGenerationDefaultsMediaSection({
           onValueChange={(value) =>
             onDefaultImageModelChange(value === 'none' ? '' : value)
           }
-          value={defaultImageModel || 'none'}
+          value={isImageMixed ? '' : defaultImageModel || 'none'}
         >
           <SelectTrigger id="org-default-image-model" className="w-full">
-            <SelectValue placeholder={translate('selectAnImageModel')} />
+            <SelectValue
+              placeholder={
+                isImageMixed
+                  ? translateMultiOrg('mixed')
+                  : translate('selectAnImageModel')
+              }
+            />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">
@@ -60,6 +79,11 @@ export default function OrganizationGenerationDefaultsMediaSection({
       </SettingsRow>
 
       <SettingsRow
+        badge={
+          isVideoMixed ? (
+            <MixedBadge testId="mixed-badge-defaultVideoModel" />
+          ) : null
+        }
         htmlFor="org-default-video-model"
         label={translate('defaultVideoModel')}
       >
@@ -67,10 +91,16 @@ export default function OrganizationGenerationDefaultsMediaSection({
           onValueChange={(value) =>
             onDefaultVideoModelChange(value === 'none' ? '' : value)
           }
-          value={defaultVideoModel || 'none'}
+          value={isVideoMixed ? '' : defaultVideoModel || 'none'}
         >
           <SelectTrigger id="org-default-video-model" className="w-full">
-            <SelectValue placeholder={translate('selectAVideoModel')} />
+            <SelectValue
+              placeholder={
+                isVideoMixed
+                  ? translateMultiOrg('mixed')
+                  : translate('selectAVideoModel')
+              }
+            />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">
@@ -86,6 +116,11 @@ export default function OrganizationGenerationDefaultsMediaSection({
       </SettingsRow>
 
       <SettingsRow
+        badge={
+          isI2vMixed ? (
+            <MixedBadge testId="mixed-badge-defaultImageToVideoModel" />
+          ) : null
+        }
         htmlFor="org-default-image-to-video-model"
         label={translate('defaultImageToVideoModel')}
       >
@@ -93,13 +128,19 @@ export default function OrganizationGenerationDefaultsMediaSection({
           onValueChange={(value) =>
             onDefaultImageToVideoModelChange(value === 'none' ? '' : value)
           }
-          value={defaultImageToVideoModel || 'none'}
+          value={isI2vMixed ? '' : defaultImageToVideoModel || 'none'}
         >
           <SelectTrigger
             id="org-default-image-to-video-model"
             className="w-full"
           >
-            <SelectValue placeholder={translate('selectAnImageToVideo')} />
+            <SelectValue
+              placeholder={
+                isI2vMixed
+                  ? translateMultiOrg('mixed')
+                  : translate('selectAnImageToVideo')
+              }
+            />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">
@@ -115,6 +156,11 @@ export default function OrganizationGenerationDefaultsMediaSection({
       </SettingsRow>
 
       <SettingsRow
+        badge={
+          isMusicMixed ? (
+            <MixedBadge testId="mixed-badge-defaultMusicModel" />
+          ) : null
+        }
         htmlFor="org-default-music-model"
         label={translate('defaultMusicModel')}
       >
@@ -122,10 +168,16 @@ export default function OrganizationGenerationDefaultsMediaSection({
           onValueChange={(value) =>
             onDefaultMusicModelChange(value === 'none' ? '' : value)
           }
-          value={defaultMusicModel || 'none'}
+          value={isMusicMixed ? '' : defaultMusicModel || 'none'}
         >
           <SelectTrigger id="org-default-music-model" className="w-full">
-            <SelectValue placeholder={translate('selectAMusicModel')} />
+            <SelectValue
+              placeholder={
+                isMusicMixed
+                  ? translateMultiOrg('mixed')
+                  : translate('selectAMusicModel')
+              }
+            />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">
