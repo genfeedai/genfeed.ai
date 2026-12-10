@@ -21,7 +21,7 @@ import { logger } from '@services/core/logger.service';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
 import dynamic from 'next/dynamic';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import '@/components/agent/page-controls-bridge';
@@ -574,16 +574,12 @@ function AppProtectedLayoutContent({
   initialBootstrap,
 }: AppProtectedLayoutProps) {
   const rawPathname = usePathname();
-  const searchParams = useSearchParams();
-  const isSettingsModalOpen = Boolean(searchParams.get('settings'));
   const pathname = useMemo(
     () => normalizeProtectedPathname(rawPathname),
     [rawPathname],
   );
   const isEditorCanvasRoute = isProtectedEditorCanvasRoute(pathname);
   const isWorkspaceRoute = isProtectedWorkspaceRoute(pathname);
-  const includeCatalogProviders =
-    !isEditorCanvasRoute && (!isWorkspaceRoute || isSettingsModalOpen);
   const translatePending = useTranslations('pages.organizationRouting.pending');
   const translateSessionFailure = useTranslations(
     'pages.organizationRouting.sessionFailure',
@@ -608,9 +604,9 @@ function AppProtectedLayoutContent({
         renderModal={renderAppGlobalModal}
         includeAssetSelectionProvider={!isEditorCanvasRoute}
         includeApiStatusCheck={false}
-        includeElementsProvider={includeCatalogProviders}
+        includeElementsProvider={!isEditorCanvasRoute && !isWorkspaceRoute}
         initialBootstrap={initialBootstrap}
-        includePromptBarProvider={includeCatalogProviders}
+        includePromptBarProvider={!isEditorCanvasRoute && !isWorkspaceRoute}
       >
         <InstalledAppsProvider>
           <RailPreferencesProvider>

@@ -2,6 +2,8 @@
 
 import AppPageIntlProvider from '@app-i18n/AppPageIntlProvider';
 import organizationMessages from '@app-i18n/page-scopes/organization-settings';
+import ElementsProvider from '@providers/elements/elements.provider';
+import PromptBarProvider from '@providers/promptbar/promptbar.provider';
 import dynamic from 'next/dynamic';
 import type { ReactElement } from 'react';
 import type { SettingsOrganizationSubscriptionRouteProps } from '@/features/settings/props/subscription-page.props';
@@ -123,7 +125,13 @@ function renderPage(
     case 'earnings':
       return <EarningsPage params={params} />;
     case 'general':
-      return <GeneralPage />;
+      return (
+        <ElementsProvider enabled>
+          <PromptBarProvider enabled>
+            <GeneralPage />
+          </PromptBarProvider>
+        </ElementsProvider>
+      );
     case 'members':
       return <MembersPage />;
     case 'memory':
