@@ -33,10 +33,23 @@ vi.mock('./use-connectors-modal', () => ({
   }),
 }));
 
-const scope = vi.hoisted(() => ({ brandSlug: 'moonrise' as string }));
+const scope = vi.hoisted(() => ({
+  brandSlug: 'moonrise' as string,
+  isAllOrganizations: false,
+}));
 
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ brandSlug: scope.brandSlug }),
+}));
+
+vi.mock('@/components/shell/modal-organization-scope.context', () => ({
+  ModalOrganizationScopeProvider: ({ children }: { children: ReactNode }) => (
+    <>{children}</>
+  ),
+  MultiOrgScopeBanner: () => null,
+  useModalOrganizationScope: () => ({
+    isAllOrganizations: scope.isAllOrganizations,
+  }),
 }));
 
 vi.mock('@/components/shell/ModalScopeSwitchers', () => ({
@@ -120,6 +133,7 @@ describe('ConnectorsModal', () => {
     modal.selectedRow = false;
     modal.subPage = false;
     scope.brandSlug = 'moonrise';
+    scope.isAllOrganizations = false;
   });
 
   it('renders nothing while no section is open', () => {
@@ -239,5 +253,20 @@ describe('ConnectorsModal', () => {
         'modal-scope-switchers',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('hides Socials and API keys in All organizations mode and falls back to Providers', () => {
+    scope.isAllOrganizations = true;
+    modal.section = 'socials';
+    render(<ConnectorsModal />);
+
+    const menu = within(screen.getByTestId('connectors-modal-menu'));
+    expect(menu.queryByRole('button', { name: 'Socials' })).toBeNull();
+    expect(menu.queryByRole('button', { name: 'API keys' })).toBeNull();
+    expect(menu.getByRole('button', { name: 'Integrations' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(menu.getByRole('button', { name: 'Webhooks' })).toBeInTheDocument();
   });
 });

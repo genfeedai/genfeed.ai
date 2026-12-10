@@ -26,6 +26,8 @@ type QualityTierOption = {
 
 export type AgentPolicyCardProps = {
   autonomyDefault: AgentAutonomyMode;
+  isAutonomyMixed?: boolean;
+  isQualityTierMixed?: boolean;
   isSaving: boolean;
   onAutonomyDefaultChange: (value: AgentAutonomyMode) => void;
   onQualityTierDefaultChange: (
@@ -38,6 +40,8 @@ export type AgentPolicyCardProps = {
 export type CreditGovernanceCardProps = {
   agentDailyCreditCap: string;
   brandDailyCreditCap: string;
+  isAgentDailyCreditCapMixed?: boolean;
+  isBrandDailyCreditCapMixed?: boolean;
   onAgentDailyCreditCapChange: (value: string) => void;
   onBrandDailyCreditCapChange: (value: string) => void;
 };

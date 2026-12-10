@@ -6,6 +6,7 @@ import { hasOrganizationBillingHint } from '@genfeedai/config/license';
 import { SettingsSurface } from '@genfeedai/contracts';
 import {
   getSettingsModalPageId,
+  MULTI_ORG_SETTINGS_PAGE_IDS,
   parseSettingsModalPageId,
   type SettingsModalScope,
 } from '@genfeedai/contracts/constants';
@@ -39,6 +40,11 @@ import {
 } from 'react';
 import MenuItem from '@/components/menus/item/MenuItem';
 import ModalScopeSwitchers from '@/components/shell/ModalScopeSwitchers';
+import {
+  ModalOrganizationScopeProvider,
+  MultiOrgScopeBanner,
+  useModalOrganizationScope,
+} from '@/components/shell/modal-organization-scope.context';
 import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import { translateMenuLabel } from '@/config/menu-labels';
 import { buildSettingsMenuItems } from '@/config/settings-menu-items.config';
@@ -86,10 +92,12 @@ function buildItems({
   hasBrand,
   hasModules,
   hasOrganization,
+  isAllOrganizations,
 }: {
   hasBrand: boolean;
   hasModules: boolean;
   hasOrganization: boolean;
+  isAllOrganizations: boolean;
 }): Array<{
   group: string;
   id: string;
@@ -99,7 +107,7 @@ function buildItems({
 }> {
   const scopes: SettingsModalScope[] = [
     ...(hasOrganization ? (['organization'] as const) : []),
-    ...(hasBrand ? (['brand'] as const) : []),
+    ...(!isAllOrganizations && hasBrand ? (['brand'] as const) : []),
     'personal',
   ];
 
@@ -123,6 +131,9 @@ function buildItems({
       .filter(
         (item) =>
           SETTINGS_MODAL_PAGE_IDS[scope].includes(item.page) &&
+          (!isAllOrganizations ||
+            scope !== 'organization' ||
+            MULTI_ORG_SETTINGS_PAGE_IDS.includes(item.page)) &&
           (hasModules ||
             !(scope === 'organization' && item.page === 'modules')),
       )
@@ -172,9 +183,31 @@ function ScopePage({
  */
 export default function SettingsModal(): ReactElement | null {
   const { close, pageId, select } = useSettingsModal();
+
+  if (!pageId) {
+    return null;
+  }
+
+  return (
+    <ModalOrganizationScopeProvider>
+      <SettingsModalDialog close={close} pageId={pageId} select={select} />
+    </ModalOrganizationScopeProvider>
+  );
+}
+
+function SettingsModalDialog({
+  close,
+  pageId,
+  select,
+}: {
+  close: () => void;
+  pageId: string;
+  select: (pageId: string) => void;
+}): ReactElement | null {
   const translate = useTranslations('common.appRail');
   const translateMenu = useTranslations('common.menu');
   const { brandSlug, orgSlug } = useOrgUrl();
+  const { isAllOrganizations } = useModalOrganizationScope();
   const hasModules = useHasAppsBeyondDashboard();
   const [slot, setSlot] = useState<PageHeaderSlotValue>(EMPTY_SLOT);
 
@@ -202,13 +235,10 @@ export default function SettingsModal(): ReactElement | null {
         hasBrand: Boolean(brandSlug),
         hasModules,
         hasOrganization: Boolean(orgSlug),
+        isAllOrganizations,
       }),
-    [brandSlug, hasModules, orgSlug],
+    [brandSlug, hasModules, isAllOrganizations, orgSlug],
   );
-
-  if (!pageId) {
-    return null;
-  }
 
   // A link to a page this workspace has no scope for opens on the first one.
   const activeItem = items.find((item) => item.id === pageId) ?? items[0];
@@ -324,6 +354,7 @@ export default function SettingsModal(): ReactElement | null {
                         ref={slotRefs.primaryElement}
                       />
                     </div>
+                    <MultiOrgScopeBanner />
                     <DialogInlineProvider>
                       <Suspense fallback={null}>
                         <ScopePage

@@ -1,8 +1,16 @@
 import { MembersService } from '@api/collections/members/services/members.service';
-import { SKIP_ROLES_KEY } from '@api/helpers/decorators/roles/roles.decorator';
+import {
+  ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY,
+  ROLES_KEY,
+  SKIP_ROLES_KEY,
+} from '@api/helpers/decorators/roles/roles.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import {
+  getTenantContext,
+  runWithTenantContext,
+} from '@libs/prisma/tenant-context';
 import {
   type ExecutionContext,
   HttpException,
@@ -456,5 +464,157 @@ describe('RolesGuard', () => {
     });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  describe('@AllowTargetOrganizationMembership (#12762)', () => {
+    const mockAllowTarget = (requiredRoles?: (string | MemberRole)[]) => {
+      vi.spyOn(reflector, 'get').mockImplementation((metadataKey: unknown) => {
+        if (metadataKey === ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY) {
+          return true;
+        }
+        if (metadataKey === ROLES_KEY) {
+          return requiredRoles;
+        }
+        return undefined;
+      });
+    };
+
+    it('checks live membership in the target organization for a signed-in user active in another org', async () => {
+      mockAllowTarget(undefined);
+      let observedTenantContext: ReturnType<typeof getTenantContext>;
+      mockMembersService.findOne.mockImplementation(async () => {
+        observedTenantContext = getTenantContext();
+        return { id: 'member-target', role: { key: MemberRole.USER } };
+      });
+
+      const context = createContext(
+        {
+          organizationId: TOKEN_ORGANIZATION_ID,
+          userId: USER_ID,
+        },
+        { params: { organizationId: REQUEST_ORGANIZATION_ID } },
+      );
+
+      await runWithTenantContext(
+        { organizationId: TOKEN_ORGANIZATION_ID },
+        async () => {
+          await expect(guard.canActivate(context)).resolves.toBe(true);
+          expect(getTenantContext()).toEqual({
+            organizationId: TOKEN_ORGANIZATION_ID,
+          });
+        },
+      );
+
+      expect(observedTenantContext).toEqual({
+        organizationId: REQUEST_ORGANIZATION_ID,
+      });
+      expect(mockMembersService.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isActive: true,
+          isDeleted: false,
+          organizationId: REQUEST_ORGANIZATION_ID,
+          userId: USER_ID,
+        }),
+        expect.any(Array),
+      );
+    });
+
+    it('refuses a non-member of the target organization with 403', async () => {
+      mockAllowTarget(undefined);
+      mockMembersService.findOne.mockResolvedValue(null);
+
+      const context = createContext(
+        {
+          organizationId: TOKEN_ORGANIZATION_ID,
+          userId: USER_ID,
+        },
+        { params: { organizationId: REQUEST_ORGANIZATION_ID } },
+      );
+
+      await expectForbidden(guard.canActivate(context));
+    });
+
+    it('enforces required roles against the target organization membership', async () => {
+      mockAllowTarget(['superadmin', MemberRole.OWNER, MemberRole.ADMIN]);
+      mockMembersService.findOne.mockResolvedValue({
+        id: 'member-target',
+        role: { key: MemberRole.USER },
+      });
+
+      const context = createContext(
+        {
+          organizationId: TOKEN_ORGANIZATION_ID,
+          userId: USER_ID,
+        },
+        { params: { organizationId: REQUEST_ORGANIZATION_ID } },
+      );
+
+      await expectForbidden(guard.canActivate(context));
+    });
+
+    it('allows an owner or admin of the target organization when write roles are required', async () => {
+      mockAllowTarget(['superadmin', MemberRole.OWNER, MemberRole.ADMIN]);
+      mockMembersService.findOne.mockResolvedValue({
+        id: 'member-target',
+        role: { key: MemberRole.ADMIN },
+      });
+
+      const context = createContext(
+        {
+          organizationId: TOKEN_ORGANIZATION_ID,
+          userId: USER_ID,
+        },
+        { params: { organizationId: REQUEST_ORGANIZATION_ID } },
+      );
+
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    });
+
+    it('keeps API keys strictly bound to their issuing organization', async () => {
+      mockAllowTarget(['superadmin', MemberRole.OWNER, MemberRole.ADMIN]);
+
+      const context = createContext(
+        {
+          isApiKey: true,
+          organizationId: TOKEN_ORGANIZATION_ID,
+          scopes: [ApiKeyScope.ADMIN],
+          userId: USER_ID,
+        },
+        { params: { organizationId: REQUEST_ORGANIZATION_ID } },
+      );
+
+      await expectForbidden(guard.canActivate(context));
+      expect(mockMembersService.findOne).not.toHaveBeenCalled();
+    });
+
+    it('reuses a verified target-organization check on the same request without duplicating lookups', async () => {
+      mockMembersService.findOne.mockResolvedValue({
+        id: 'member-target',
+        role: { key: MemberRole.OWNER },
+      });
+      const req = {
+        body: {},
+        params: { organizationId: REQUEST_ORGANIZATION_ID },
+        user: {
+          organizationId: TOKEN_ORGANIZATION_ID,
+          userId: USER_ID,
+        },
+      } as unknown as Parameters<RolesGuard['assertRoles']>[0];
+      const requiredRoles = ['superadmin', MemberRole.OWNER, MemberRole.ADMIN];
+
+      await expect(
+        guard.assertRoles(req, requiredRoles, false, {
+          allowTargetOrganizationMembership: true,
+          targetOrganizationId: REQUEST_ORGANIZATION_ID,
+        }),
+      ).resolves.toBe(true);
+      await expect(
+        guard.assertRoles(req, requiredRoles, false, {
+          allowTargetOrganizationMembership: true,
+          targetOrganizationId: REQUEST_ORGANIZATION_ID,
+        }),
+      ).resolves.toBe(true);
+      expect(mockMembersService.findOne).toHaveBeenCalledTimes(1);
+    });
   });
 });

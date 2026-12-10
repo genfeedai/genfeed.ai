@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { useId } from 'react';
 
 export interface SettingsRowProps {
+  /** Optional status pill placed next to the label (e.g. a Mixed badge). */
+  badge?: ReactNode;
   /** The control: Select, Switch, Input, Button. */
   children: ReactNode;
   className?: string;
@@ -31,6 +33,7 @@ export interface SettingsRowProps {
  * background, and the section above it owns the spacing between rows.
  */
 export default function SettingsRow({
+  badge,
   children,
   className,
   description,
@@ -53,11 +56,14 @@ export default function SettingsRow({
       )}
     >
       <div className="flex min-w-0 flex-col gap-1">
-        {htmlFor ? (
-          <Label htmlFor={htmlFor}>{label}</Label>
-        ) : (
-          <p className="text-sm font-medium leading-none">{label}</p>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {htmlFor ? (
+            <Label htmlFor={htmlFor}>{label}</Label>
+          ) : (
+            <p className="text-sm font-medium leading-none">{label}</p>
+          )}
+          {badge}
+        </div>
         {description ? (
           <p
             className="text-xs leading-snug text-muted-foreground"

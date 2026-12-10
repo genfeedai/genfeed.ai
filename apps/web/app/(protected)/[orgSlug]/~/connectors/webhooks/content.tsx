@@ -30,7 +30,13 @@ import { Text } from '@ui/typography/text';
 import { Pencil, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 import { ConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
+import MixedBadge from '@/features/settings/modal/MixedBadge';
+import {
+  areStringSetsEqual,
+  resolveMultiOrgField,
+} from '@/features/settings/modal/multi-org-settings.util';
 import type {
   WebhookFormState,
   WebhookRow,
@@ -154,14 +160,24 @@ function formatHttpStatus(status?: IWebhookDeliveryStatus | null): string {
 /**
  * Webhooks: one endpoint per organization, as a table (an endpoint is a
  * record). Its row opens the edit page in place: the endpoint, the events
- * grouped by what they are about, then Send test and Save.
+ * grouped by what they are about, then Send test and Save. In "All
+ * organizations" mode, the table lists every organization and offers bulk
+ * editing with Mixed indicators and confirmation (#12762).
  */
 export default function SettingsWebhooksPage() {
   const translate = useTranslations('pages.connectors.webhooks');
+  const translateMultiOrg = useTranslations('common.settings.multiOrg');
 
   const { organizationId, isReady } = useBrand();
   const { organizations } = useRoutedOrganization();
-  const [isEditing, setIsEditing] = useState(false);
+  const modalScope = useOptionalModalOrganizationScope();
+  const isAllOrganizations = Boolean(modalScope?.isAllOrganizations);
+  const allSettings = modalScope?.fulfilledSettings ?? [];
+  // null = table view, 'all' = bulk edit all orgs, or an org id for single-org edit.
+  const [editingTarget, setEditingTarget] = useState<string | null>(null);
+  const [editedMultiOrgFields, setEditedMultiOrgFields] = useState<
+    Set<keyof WebhookFormState>
+  >(() => new Set());
   const queryClient = useQueryClient();
   // The settings read through React Query, so coming back to the page paints
   // the cached endpoint at once and refreshes it in the background.
@@ -169,27 +185,91 @@ export default function SettingsWebhooksPage() {
     OrganizationsService,
     IOrganizationSetting
   >({
-    enabled: Boolean(organizationId) && isReady,
+    enabled: !isAllOrganizations && Boolean(organizationId) && isReady,
     queryFn: (service) => service.getSettings(organizationId),
     queryKey: webhookSettingsQueryKey(organizationId),
     service: (token: string) => OrganizationsService.getInstance(token),
   });
-  const settings = settingsQuery.data ?? null;
-  const isLoading = settingsQuery.isPending;
+
+  const isEditingAll = isAllOrganizations && editingTarget === 'all';
+  const editingOrgId =
+    editingTarget && editingTarget !== 'all'
+      ? editingTarget
+      : isAllOrganizations
+        ? ''
+        : organizationId;
+  const settings = isAllOrganizations
+    ? editingOrgId
+      ? (modalScope?.getSettingsForOrganization(editingOrgId) ?? null)
+      : null
+    : (settingsQuery.data ?? null);
+  const isLoading = isAllOrganizations
+    ? Boolean(modalScope?.isLoadingAllSettings)
+    : settingsQuery.isPending;
   const { error: loadError } = settingsQuery;
+
+  const multiOrgWebhookState = useMemo(() => {
+    if (!isAllOrganizations) {
+      return null;
+    }
+    return {
+      isWebhookEnabled: resolveMultiOrgField(allSettings, (entry) =>
+        Boolean(entry.isWebhookEnabled),
+      ),
+      webhookEndpoint: resolveMultiOrgField(
+        allSettings,
+        (entry) => entry.webhookEndpoint ?? '',
+      ),
+      webhookEventTypes: resolveMultiOrgField(
+        allSettings,
+        (entry) => entry.webhookEventTypes ?? [],
+        areStringSetsEqual,
+      ),
+    };
+  }, [allSettings, isAllOrganizations]);
+
+  const toMultiOrgForm = useCallback((): WebhookFormState => {
+    if (!multiOrgWebhookState) {
+      return initialForm;
+    }
+    return {
+      isWebhookEnabled:
+        multiOrgWebhookState.isWebhookEnabled.kind === 'uniform'
+          ? multiOrgWebhookState.isWebhookEnabled.value
+          : false,
+      webhookEndpoint:
+        multiOrgWebhookState.webhookEndpoint.kind === 'uniform'
+          ? multiOrgWebhookState.webhookEndpoint.value
+          : '',
+      webhookEventTypes:
+        multiOrgWebhookState.webhookEventTypes.kind === 'uniform'
+          ? multiOrgWebhookState.webhookEventTypes.value
+          : [],
+      webhookSecret: '',
+    };
+  }, [multiOrgWebhookState]);
 
   const [form, setForm] = useState<WebhookFormState>(() => toForm(settings));
   // The settings the form was last seeded from. Fresh settings re-seed the
   // form while it is untouched, so a background refresh never wipes what the
   // user is typing; another organization always re-seeds it.
-  const [formSource, setFormSource] = useState({ organizationId, settings });
+  const [formSource, setFormSource] = useState({
+    editingTarget,
+    organizationId,
+    settings,
+  });
   if (
     formSource.settings !== settings ||
-    formSource.organizationId !== organizationId
+    formSource.organizationId !== organizationId ||
+    formSource.editingTarget !== editingTarget
   ) {
-    setFormSource({ organizationId, settings });
-    if (
+    setFormSource({ editingTarget, organizationId, settings });
+    if (isEditingAll) {
+      setForm(toMultiOrgForm());
+      setEditedMultiOrgFields(new Set());
+    } else if (
       formSource.organizationId !== organizationId ||
+      formSource.editingTarget !== editingTarget ||
       isSameForm(form, toForm(formSource.settings))
     ) {
       setForm(toForm(settings));
@@ -216,31 +296,121 @@ export default function SettingsWebhooksPage() {
 
   // use-effect-audit: ignore reports a load failure to the logger and notifications
   useEffect(() => {
-    if (!loadError) {
+    if (!loadError || isAllOrganizations) {
       return;
     }
     logger.error('Failed to load webhook settings', loadError);
     NotificationsService.getInstance().error('Failed to load webhook settings');
-  }, [loadError]);
+  }, [isAllOrganizations, loadError]);
 
-  const toggleEvent = useCallback((event: OrganizationWebhookEventType) => {
-    setForm((current) => {
-      const eventSet = new Set(current.webhookEventTypes);
-      if (eventSet.has(event)) {
-        eventSet.delete(event);
-      } else {
-        eventSet.add(event);
-      }
+  const markMultiOrgFieldEdited = useCallback(
+    (field: keyof WebhookFormState) => {
+      setEditedMultiOrgFields((current) => {
+        if (current.has(field)) {
+          return current;
+        }
+        const next = new Set(current);
+        next.add(field);
+        return next;
+      });
+    },
+    [],
+  );
 
-      return {
-        ...current,
-        webhookEventTypes: [...eventSet],
-      };
-    });
-  }, []);
+  const toggleEvent = useCallback(
+    (event: OrganizationWebhookEventType) => {
+      markMultiOrgFieldEdited('webhookEventTypes');
+      setForm((current) => {
+        const eventSet = new Set(current.webhookEventTypes);
+        if (eventSet.has(event)) {
+          eventSet.delete(event);
+        } else {
+          eventSet.add(event);
+        }
+
+        return {
+          ...current,
+          webhookEventTypes: [...eventSet],
+        };
+      });
+    },
+    [markMultiOrgFieldEdited],
+  );
+
+  const isEnabledMixed =
+    isEditingAll &&
+    multiOrgWebhookState?.isWebhookEnabled.kind === 'mixed' &&
+    !editedMultiOrgFields.has('isWebhookEnabled');
+  const isEndpointMixed =
+    isEditingAll &&
+    multiOrgWebhookState?.webhookEndpoint.kind === 'mixed' &&
+    !editedMultiOrgFields.has('webhookEndpoint');
+  const isEventsMixed =
+    isEditingAll &&
+    multiOrgWebhookState?.webhookEventTypes.kind === 'mixed' &&
+    !editedMultiOrgFields.has('webhookEventTypes');
 
   const saveSettings = useCallback(async () => {
-    if (!organizationId) {
+    if (isEditingAll && modalScope) {
+      const payload: Partial<IOrganizationSetting> = {};
+      if (!isEnabledMixed) {
+        payload.isWebhookEnabled = form.isWebhookEnabled;
+      }
+      if (!isEndpointMixed) {
+        payload.webhookEndpoint = form.webhookEndpoint.trim() || undefined;
+      }
+      if (!isEventsMixed) {
+        payload.webhookEventTypes = form.webhookEventTypes;
+      }
+      const secret = form.webhookSecret.trim();
+      if (secret) {
+        payload.webhookSecret = secret;
+      }
+
+      if (!isEndpointMixed && !isEnabledMixed) {
+        const parsed = webhookSettingsSchema.safeParse({
+          isWebhookEnabled: form.isWebhookEnabled,
+          webhookEndpoint: form.webhookEndpoint,
+          webhookEventTypes: form.webhookEventTypes,
+        });
+        if (!parsed.success) {
+          NotificationsService.getInstance().error(
+            parsed.error.issues[0]?.message ?? 'Webhook settings are invalid',
+          );
+          return;
+        }
+      }
+
+      if (Object.keys(payload).length === 0) {
+        return;
+      }
+
+      setIsSaving(true);
+      try {
+        const service =
+          (await getOrganizationsService()) as OrganizationsService;
+        const outcome = await modalScope.confirmMultiOrgWrite({
+          execute: (org) => service.patchSettings(org.id, payload),
+        });
+        if (!outcome.cancelled) {
+          for (const entry of outcome.succeeded) {
+            queryClient.setQueriesData<IOrganizationSetting>(
+              { queryKey: webhookSettingsQueryKey(entry.organization.id) },
+              entry.result,
+            );
+          }
+          if (outcome.succeeded.length > 0 && outcome.failed.length === 0) {
+            setEditingTarget(null);
+          }
+        }
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
+
+    const targetOrgId = editingOrgId;
+    if (!targetOrgId) {
       return;
     }
 
@@ -272,14 +442,17 @@ export default function SettingsWebhooksPage() {
         payload.webhookSecret = secret;
       }
 
-      const nextSettings = await service.patchSettings(organizationId, payload);
+      const nextSettings = await service.patchSettings(targetOrgId, payload);
       queryClient.setQueriesData<IOrganizationSetting>(
-        { queryKey: webhookSettingsQueryKey(organizationId) },
+        { queryKey: webhookSettingsQueryKey(targetOrgId) },
         nextSettings,
       );
+      if (isAllOrganizations && modalScope) {
+        await modalScope.refreshAllSettings();
+      }
       // The saved settings become the form, which also clears the secret.
       setForm(toForm(nextSettings));
-      setIsEditing(false);
+      setEditingTarget(null);
       NotificationsService.getInstance().success('Webhook settings saved');
     } catch (error) {
       logger.error('Failed to save webhook settings', error);
@@ -289,10 +462,22 @@ export default function SettingsWebhooksPage() {
     } finally {
       setIsSaving(false);
     }
-  }, [form, getOrganizationsService, organizationId, queryClient]);
+  }, [
+    editingOrgId,
+    form,
+    getOrganizationsService,
+    isAllOrganizations,
+    isEditingAll,
+    isEnabledMixed,
+    isEndpointMixed,
+    isEventsMixed,
+    modalScope,
+    queryClient,
+  ]);
 
   const testDelivery = useCallback(async () => {
-    if (!organizationId) {
+    const targetOrgId = editingOrgId;
+    if (!targetOrgId || isEditingAll) {
       return;
     }
 
@@ -300,11 +485,11 @@ export default function SettingsWebhooksPage() {
 
     try {
       const service = (await getOrganizationsService()) as OrganizationsService;
-      const status = await service.testWebhookDelivery(organizationId, {
+      const status = await service.testWebhookDelivery(targetOrgId, {
         event: form.webhookEventTypes[0],
       });
       queryClient.setQueriesData<IOrganizationSetting>(
-        { queryKey: webhookSettingsQueryKey(organizationId) },
+        { queryKey: webhookSettingsQueryKey(targetOrgId) },
         (current) =>
           current
             ? {
@@ -313,6 +498,9 @@ export default function SettingsWebhooksPage() {
               }
             : current,
       );
+      if (isAllOrganizations && modalScope) {
+        await modalScope.refreshAllSettings();
+      }
       NotificationsService.getInstance().success('Webhook test queued');
     } catch (error) {
       logger.error('Failed to test webhook delivery', error);
@@ -338,30 +526,56 @@ export default function SettingsWebhooksPage() {
       setIsTesting(false);
     }
   }, [
+    editingOrgId,
     form.webhookEventTypes,
     getOrganizationsService,
-    organizationId,
+    isAllOrganizations,
+    isEditingAll,
+    modalScope,
     queryClient,
   ]);
 
-  const organization =
-    organizations.find((entry) => entry.id === organizationId) ?? null;
-  const organizationLabel = organization?.label ?? '';
-  const row: WebhookRow | null = organizationId
-    ? {
+  const rows: WebhookRow[] = useMemo(() => {
+    if (isAllOrganizations && modalScope) {
+      return modalScope.organizations.map((org) => ({
+        id: org.id,
+        label: org.label,
+        logoUrl: org.logoUrl ?? null,
+        settings: modalScope.getSettingsForOrganization(org.id),
+      }));
+    }
+    const organization =
+      organizations.find((entry) => entry.id === organizationId) ?? null;
+    if (!organizationId || !settings) {
+      return [];
+    }
+    return [
+      {
         id: organizationId,
-        label: organizationLabel,
+        label: organization?.label ?? '',
         logoUrl: organization?.logoUrl ?? null,
         settings,
-      }
-    : null;
+      },
+    ];
+  }, [isAllOrganizations, modalScope, organizationId, organizations, settings]);
 
-  if (isEditing && row) {
+  const editingRow =
+    editingTarget && editingTarget !== 'all'
+      ? (rows.find((entry) => entry.id === editingTarget) ?? null)
+      : null;
+
+  if (isEditingAll || editingRow) {
+    const trailLabel = isEditingAll
+      ? translateMultiOrg('allOrganizationsLabel', {
+          count: modalScope?.organizations.length ?? 0,
+        })
+      : (editingRow?.label ?? '');
+
     return (
       <>
         <ConnectorsModalTrail
-          onBack={() => setIsEditing(false)}
-          trail={[{ label: organizationLabel }]}
+          onBack={() => setEditingTarget(null)}
+          trail={[{ label: trailLabel }]}
         />
         <div
           className="flex flex-col gap-10"
@@ -370,30 +584,49 @@ export default function SettingsWebhooksPage() {
         >
           <SettingsSection title={translate('endpoint')}>
             <SettingsRow
+              badge={
+                isEnabledMixed ? (
+                  <MixedBadge testId="mixed-badge-webhook-enabled" />
+                ) : null
+              }
               description={translate('whenOffNoEventsAreSent')}
               label={translate('sendEvents')}
             >
               <Switch
                 aria-label={translate('sendEvents')}
                 isChecked={form.isWebhookEnabled}
-                onCheckedChange={(checked) =>
+                onCheckedChange={(checked) => {
+                  markMultiOrgFieldEdited('isWebhookEnabled');
                   setForm((current) => ({
                     ...current,
                     isWebhookEnabled: checked,
-                  }))
-                }
+                  }));
+                }}
               />
             </SettingsRow>
-            <SettingsRow htmlFor="webhook-endpoint" label={translate('url')}>
+            <SettingsRow
+              badge={
+                isEndpointMixed ? (
+                  <MixedBadge testId="mixed-badge-webhook-endpoint" />
+                ) : null
+              }
+              htmlFor="webhook-endpoint"
+              label={translate('url')}
+            >
               <Input
                 id="webhook-endpoint"
-                onChange={(event) =>
+                onChange={(event) => {
+                  markMultiOrgFieldEdited('webhookEndpoint');
                   setForm((current) => ({
                     ...current,
                     webhookEndpoint: event.target.value,
-                  }))
+                  }));
+                }}
+                placeholder={
+                  isEndpointMixed
+                    ? translateMultiOrg('mixed')
+                    : translate('httpsExampleComWebhooksGenfeed')
                 }
-                placeholder={translate('httpsExampleComWebhooksGenfeed')}
                 value={form.webhookEndpoint}
               />
             </SettingsRow>
@@ -418,7 +651,14 @@ export default function SettingsWebhooksPage() {
 
           <SettingsSection
             description={translate('noneTickedSendsEveryEvent')}
-            title={translate('events')}
+            title={
+              <span className="inline-flex items-center gap-2">
+                {translate('events')}
+                {isEventsMixed ? (
+                  <MixedBadge testId="mixed-badge-webhook-events" />
+                ) : null}
+              </span>
+            }
           >
             {WEBHOOK_EVENT_GROUPS.map((group) => (
               <SettingsRow
@@ -441,31 +681,37 @@ export default function SettingsWebhooksPage() {
           </SettingsSection>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-6">
-            <Text as="span" className="text-sm text-muted-foreground">
-              {deliveryStatus
-                ? translate('lastDelivery', {
-                    date: formatDate(
-                      deliveryStatus.completedAt ?? deliveryStatus.queuedAt,
-                    ),
-                    status: formatHttpStatus(deliveryStatus),
-                  })
-                : translate('nothingSentYet')}
-            </Text>
+            {isEditingAll ? (
+              <span />
+            ) : (
+              <Text as="span" className="text-sm text-muted-foreground">
+                {deliveryStatus
+                  ? translate('lastDelivery', {
+                      date: formatDate(
+                        deliveryStatus.completedAt ?? deliveryStatus.queuedAt,
+                      ),
+                      status: formatHttpStatus(deliveryStatus),
+                    })
+                  : translate('nothingSentYet')}
+              </Text>
+            )}
             <div className="flex items-center gap-2">
-              <Button
-                icon={<Send />}
-                isDisabled={!isWebhookConfigured}
-                isLoading={isTesting}
-                label={translate('sendTest')}
-                onClick={testDelivery}
-                size={ButtonSize.SM}
-                tooltip={
-                  isWebhookConfigured
-                    ? undefined
-                    : translate('saveAnEnabledEndpointBefore')
-                }
-                variant={ButtonVariant.SECONDARY}
-              />
+              {isEditingAll ? null : (
+                <Button
+                  icon={<Send />}
+                  isDisabled={!isWebhookConfigured}
+                  isLoading={isTesting}
+                  label={translate('sendTest')}
+                  onClick={testDelivery}
+                  size={ButtonSize.SM}
+                  tooltip={
+                    isWebhookConfigured
+                      ? undefined
+                      : translate('saveAnEnabledEndpointBefore')
+                  }
+                  variant={ButtonVariant.SECONDARY}
+                />
+              )}
               <Button
                 isLoading={isSaving}
                 label={translate('save')}
@@ -480,87 +726,109 @@ export default function SettingsWebhooksPage() {
   }
 
   return (
-    <AppTable<WebhookRow>
-      actions={[
-        {
-          ariaLabel: (item) =>
-            translate('editEndpoint', { organization: item.label }),
-          icon: <Pencil aria-hidden="true" />,
-          onClick: () => setIsEditing(true),
-          tooltip: translate('edit'),
-        },
-      ]}
-      ariaLabel={translate('endpoints')}
-      columns={[
-        {
-          header: translate('columns.organization'),
-          key: 'label',
-          render: (item) => (
-            <span className="flex items-center gap-2">
-              <BrandAvatar
-                alt={item.label}
-                name={item.label}
-                size="xs"
-                src={item.logoUrl}
-              />
-              <span className="font-medium">{item.label}</span>
-            </span>
-          ),
-          sortable: false,
-          subtext: (item) =>
-            item.settings?.webhookEndpoint ? (
-              <code className="font-mono text-xs">
-                {item.settings.webhookEndpoint}
-              </code>
-            ) : (
-              translate('noEndpointYet')
+    <div className="flex flex-col gap-4">
+      {isAllOrganizations ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="multi-org-scope-summary"
+          >
+            {translateMultiOrg('scopeSummary', {
+              count: rows.length,
+            })}
+          </p>
+          <Button
+            data-testid="webhooks-edit-all"
+            icon={<Pencil aria-hidden="true" className="size-3.5" />}
+            label={translateMultiOrg('editAll')}
+            onClick={() => setEditingTarget('all')}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.SECONDARY}
+          />
+        </div>
+      ) : null}
+      <AppTable<WebhookRow>
+        actions={[
+          {
+            ariaLabel: (item) =>
+              translate('editEndpoint', { organization: item.label }),
+            icon: <Pencil aria-hidden="true" />,
+            onClick: (item) => setEditingTarget(item.id),
+            tooltip: translate('edit'),
+          },
+        ]}
+        ariaLabel={translate('endpoints')}
+        columns={[
+          {
+            header: translate('columns.organization'),
+            key: 'label',
+            render: (item) => (
+              <span className="flex items-center gap-2">
+                <BrandAvatar
+                  alt={item.label}
+                  name={item.label}
+                  size="xs"
+                  src={item.logoUrl}
+                />
+                <span className="font-medium">{item.label}</span>
+              </span>
             ),
-        },
-        {
-          header: translate('columns.events'),
-          key: 'events',
-          render: (item) => (
-            <span className="text-sm">
-              {item.settings?.webhookEndpoint
-                ? (item.settings.webhookEventTypes?.length ?? 0) === 0
-                  ? translate('allEvents')
-                  : String(item.settings.webhookEventTypes?.length)
-                : '-'}
-            </span>
-          ),
-          sortable: false,
-        },
-        {
-          header: translate('columns.lastDelivery'),
-          key: 'lastDelivery',
-          render: (item) => {
-            const status = item.settings?.webhookDeliveryStatus;
-            return status ? (
-              <TableDateCell value={status.completedAt ?? status.queuedAt} />
-            ) : (
-              <span className="text-sm text-muted-foreground">-</span>
-            );
+            sortable: false,
+            subtext: (item) =>
+              item.settings?.webhookEndpoint ? (
+                <code className="font-mono text-xs">
+                  {item.settings.webhookEndpoint}
+                </code>
+              ) : (
+                translate('noEndpointYet')
+              ),
           },
-          sortable: false,
-        },
-        {
-          header: translate('columns.status'),
-          key: 'status',
-          render: (item) => {
-            const state = getEndpointState(item.settings);
-            return (
-              <Badge variant={ENDPOINT_STATE_VARIANT[state]}>
-                {translate(`endpointState.${state}`)}
-              </Badge>
-            );
+          {
+            header: translate('columns.events'),
+            key: 'events',
+            render: (item) => (
+              <span className="text-sm">
+                {item.settings?.webhookEndpoint
+                  ? (item.settings.webhookEventTypes?.length ?? 0) === 0
+                    ? translate('allEvents')
+                    : String(item.settings.webhookEventTypes?.length)
+                  : '-'}
+              </span>
+            ),
+            sortable: false,
           },
-          sortable: false,
-        },
-      ]}
-      getRowKey={(item) => item.id}
-      isLoading={isLoading}
-      items={row && settings ? [row] : []}
-      onRowClick={() => setIsEditing(true)}
-    />
+          {
+            header: translate('columns.lastDelivery'),
+            key: 'lastDelivery',
+            render: (item) => {
+              const status = item.settings?.webhookDeliveryStatus;
+              return status ? (
+                <TableDateCell value={status.completedAt ?? status.queuedAt} />
+              ) : (
+                <span className="text-sm text-muted-foreground">-</span>
+              );
+            },
+            sortable: false,
+          },
+          {
+            header: translate('columns.status'),
+            key: 'status',
+            render: (item) => {
+              const state = getEndpointState(item.settings);
+              return (
+                <Badge variant={ENDPOINT_STATE_VARIANT[state]}>
+                  {translate(`endpointState.${state}`)}
+                </Badge>
+              );
+            },
+            sortable: false,
+          },
+        ]}
+        getRowKey={(item) => item.id}
+        isLoading={isLoading}
+        items={rows}
+        onRowClick={(item) => setEditingTarget(item.id)}
+      />
+    </div>
   );
 }

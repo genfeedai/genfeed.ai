@@ -4,6 +4,19 @@
  */
 export const SETTINGS_MODAL_PARAM = 'settings';
 
+/** Switcher item id representing the client-side "All organizations" scope (#12762). */
+export const ALL_ORGANIZATIONS_SCOPE_ID = 'all';
+
+/**
+ * Organization settings pages that back onto `/organizations/:organizationId/settings`
+ * and therefore support the client-side "All organizations" fan-out scope.
+ */
+export const MULTI_ORG_SETTINGS_PAGE_IDS: readonly string[] = [
+  'general',
+  'agents',
+  'modules',
+];
+
 export const SETTINGS_MODAL_SCOPES = [
   'organization',
   'brand',

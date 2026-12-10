@@ -12,7 +12,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 import { useAgentModelAccess } from '@/features/settings/hooks/use-agent-model-access/use-agent-model-access';
+import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type {
   AgentPolicyState,
   OverrideCategoryModels,
@@ -181,6 +183,40 @@ function buildAgentPolicyPayload(
   };
 }
 
+function mergeAgentPolicyFieldsForOrganization(
+  existing: AgentPolicyState | null | undefined,
+  next: PolicyFormState,
+  changedFields: ReadonlySet<keyof PolicyFormState>,
+  categoryModels: OverrideCategoryModels,
+  isCatalogLoaded: boolean,
+): AgentPolicyState {
+  const base: PolicyFormState = {
+    agentDailyCreditCap:
+      existing?.creditGovernance?.agentDailyCreditCap?.toString() ?? '',
+    allowAdvancedOverrides: existing?.allowAdvancedOverrides ?? false,
+    autonomyDefault: normalizeAgentAutonomyMode(existing?.autonomyDefault),
+    brandDailyCreditCap:
+      existing?.creditGovernance?.brandDailyCreditCap?.toString() ?? '',
+    generationModelOverride: existing?.generationModelOverride ?? '',
+    isSaving: false,
+    qualityTierDefault: existing?.qualityTierDefault ?? 'balanced',
+    reviewModelOverride: existing?.reviewModelOverride ?? '',
+    thinkingModelOverride: existing?.thinkingModelOverride ?? '',
+  };
+  const merged: PolicyFormState = { ...base };
+  for (const field of changedFields) {
+    if (field !== 'isSaving') {
+      (merged as Record<string, unknown>)[field] = next[field];
+    }
+  }
+  return buildAgentPolicyPayload(
+    merged,
+    categoryModels,
+    isCatalogLoaded,
+    changedFields,
+  );
+}
+
 /** Loading placeholder for a section whose fields are not yet safe to render or edit. */
 function SettingsCardSkeleton() {
   return (
@@ -194,7 +230,17 @@ function SettingsCardSkeleton() {
 export default function SettingsAgentsPage() {
   const translate = useTranslations('pages.organizationSettings.policy');
   const { organizationId } = useBrand();
-  const { isLoading: isSettingsLoading, refresh, settings } = useOrganization();
+  const {
+    isLoading: isSingleSettingsLoading,
+    refresh,
+    settings,
+  } = useOrganization();
+  const modalScope = useOptionalModalOrganizationScope();
+  const isAllOrganizations = Boolean(modalScope?.isAllOrganizations);
+  const allSettings = modalScope?.fulfilledSettings ?? [];
+  const isSettingsLoading = isAllOrganizations
+    ? Boolean(modalScope?.isLoadingAllSettings)
+    : isSingleSettingsLoading;
   const [state, dispatch] = useReducer(
     policyFormReducer,
     initialPolicyFormState,
@@ -246,6 +292,49 @@ export default function SettingsAgentsPage() {
     queryKey: ['settings-agent-model-catalog', organizationId],
   });
 
+  const multiOrgPolicy = useMemo(() => {
+    if (!isAllOrganizations) {
+      return null;
+    }
+    return {
+      agentDailyCreditCap: resolveMultiOrgField(
+        allSettings,
+        (entry) =>
+          entry.agentPolicy?.creditGovernance?.agentDailyCreditCap?.toString() ??
+          '',
+      ),
+      allowAdvancedOverrides: resolveMultiOrgField(
+        allSettings,
+        (entry) => entry.agentPolicy?.allowAdvancedOverrides ?? false,
+      ),
+      autonomyDefault: resolveMultiOrgField(allSettings, (entry) =>
+        normalizeAgentAutonomyMode(entry.agentPolicy?.autonomyDefault),
+      ),
+      brandDailyCreditCap: resolveMultiOrgField(
+        allSettings,
+        (entry) =>
+          entry.agentPolicy?.creditGovernance?.brandDailyCreditCap?.toString() ??
+          '',
+      ),
+      generationModelOverride: resolveMultiOrgField(
+        allSettings,
+        (entry) => entry.agentPolicy?.generationModelOverride ?? '',
+      ),
+      qualityTierDefault: resolveMultiOrgField(
+        allSettings,
+        (entry) => entry.agentPolicy?.qualityTierDefault ?? 'balanced',
+      ),
+      reviewModelOverride: resolveMultiOrgField(
+        allSettings,
+        (entry) => entry.agentPolicy?.reviewModelOverride ?? '',
+      ),
+      thinkingModelOverride: resolveMultiOrgField(
+        allSettings,
+        (entry) => entry.agentPolicy?.thinkingModelOverride ?? '',
+      ),
+    };
+  }, [allSettings, isAllOrganizations]);
+
   // use-effect-audit: ignore seeds the policy form from the loaded settings
   useEffect(() => {
     // Wait for the real settings — initialPolicyFormState's empty defaults
@@ -253,6 +342,48 @@ export default function SettingsAgentsPage() {
     // value to initialize the form from. Dispatching them here would let an
     // early control change persist a blank policy over whatever is stored.
     if (isSettingsLoading) {
+      return;
+    }
+    if (isAllOrganizations && multiOrgPolicy) {
+      dispatch({
+        payload: {
+          agentDailyCreditCap:
+            multiOrgPolicy.agentDailyCreditCap.kind === 'uniform'
+              ? multiOrgPolicy.agentDailyCreditCap.value
+              : '',
+          allowAdvancedOverrides:
+            multiOrgPolicy.allowAdvancedOverrides.kind === 'uniform'
+              ? multiOrgPolicy.allowAdvancedOverrides.value
+              : false,
+          autonomyDefault:
+            multiOrgPolicy.autonomyDefault.kind === 'uniform'
+              ? multiOrgPolicy.autonomyDefault.value
+              : AgentAutonomyMode.SUPERVISED,
+          brandDailyCreditCap:
+            multiOrgPolicy.brandDailyCreditCap.kind === 'uniform'
+              ? multiOrgPolicy.brandDailyCreditCap.value
+              : '',
+          generationModelOverride:
+            multiOrgPolicy.generationModelOverride.kind === 'uniform'
+              ? multiOrgPolicy.generationModelOverride.value
+              : '',
+          isSaving: false,
+          qualityTierDefault:
+            multiOrgPolicy.qualityTierDefault.kind === 'uniform'
+              ? multiOrgPolicy.qualityTierDefault.value
+              : 'balanced',
+          reviewModelOverride:
+            multiOrgPolicy.reviewModelOverride.kind === 'uniform'
+              ? multiOrgPolicy.reviewModelOverride.value
+              : '',
+          thinkingModelOverride:
+            multiOrgPolicy.thinkingModelOverride.kind === 'uniform'
+              ? multiOrgPolicy.thinkingModelOverride.value
+              : '',
+        },
+        type: 'INIT_FROM_SETTINGS',
+      });
+      hasInitializedRef.current = true;
       return;
     }
     const agentPolicy = settings?.agentPolicy;
@@ -275,7 +406,12 @@ export default function SettingsAgentsPage() {
       type: 'INIT_FROM_SETTINGS',
     });
     hasInitializedRef.current = true;
-  }, [isSettingsLoading, settings?.agentPolicy]);
+  }, [
+    isAllOrganizations,
+    isSettingsLoading,
+    multiOrgPolicy,
+    settings?.agentPolicy,
+  ]);
 
   // use-effect-audit: ignore releases timers, requests or subscriptions on unmount
   useEffect(() => {
@@ -332,7 +468,37 @@ export default function SettingsAgentsPage() {
       // and skeletoned) until settings load, but this is the one place that
       // actually sends a PATCH, so it refuses on its own too rather than
       // trusting the UI gate alone.
-      if (!organizationId || !hasInitializedRef.current) {
+      if (!hasInitializedRef.current) {
+        return;
+      }
+
+      if (isAllOrganizations && modalScope) {
+        dispatch({ payload: true, type: 'SET_IS_SAVING' });
+        try {
+          await modalScope.confirmMultiOrgWrite({
+            execute: async (organization) => {
+              const service = await getOrganizationsService();
+              const existingSettings = modalScope.getSettingsForOrganization(
+                organization.id,
+              );
+              return service.patchSettings(organization.id, {
+                agentPolicy: mergeAgentPolicyFieldsForOrganization(
+                  existingSettings?.agentPolicy,
+                  next,
+                  changedFields,
+                  categoryModels,
+                  isCatalogLoaded,
+                ),
+              });
+            },
+          });
+        } finally {
+          dispatch({ payload: false, type: 'SET_IS_SAVING' });
+        }
+        return;
+      }
+
+      if (!organizationId) {
         return;
       }
 
@@ -357,7 +523,9 @@ export default function SettingsAgentsPage() {
     [
       categoryModels,
       getOrganizationsService,
+      isAllOrganizations,
       isCatalogLoaded,
+      modalScope,
       organizationId,
       refresh,
     ],
@@ -500,6 +668,8 @@ export default function SettingsAgentsPage() {
     <div className="flex flex-col gap-10">
       <AgentPolicyCard
         autonomyDefault={autonomyDefault}
+        isAutonomyMixed={multiOrgPolicy?.autonomyDefault.kind === 'mixed'}
+        isQualityTierMixed={multiOrgPolicy?.qualityTierDefault.kind === 'mixed'}
         isSaving={isSaving}
         onAutonomyDefaultChange={(value) =>
           updateAndPersist({ autonomyDefault: value })
@@ -518,6 +688,12 @@ export default function SettingsAgentsPage() {
       <CreditGovernanceCard
         agentDailyCreditCap={agentDailyCreditCap}
         brandDailyCreditCap={brandDailyCreditCap}
+        isAgentDailyCreditCapMixed={
+          multiOrgPolicy?.agentDailyCreditCap.kind === 'mixed'
+        }
+        isBrandDailyCreditCapMixed={
+          multiOrgPolicy?.brandDailyCreditCap.kind === 'mixed'
+        }
         onAgentDailyCreditCapChange={(value) =>
           updateCreditField({ agentDailyCreditCap: value })
         }
@@ -535,7 +711,19 @@ export default function SettingsAgentsPage() {
           generationCategoryModels,
         )}
         generationModelOverrideUnresolvedKey={generationOverrideUnresolvedKey}
+        isAllowAdvancedOverridesMixed={
+          multiOrgPolicy?.allowAdvancedOverrides.kind === 'mixed'
+        }
+        isGenerationModelOverrideMixed={
+          multiOrgPolicy?.generationModelOverride.kind === 'mixed'
+        }
         isModelCatalogLoading={isCatalogPending}
+        isReviewModelOverrideMixed={
+          multiOrgPolicy?.reviewModelOverride.kind === 'mixed'
+        }
+        isThinkingModelOverrideMixed={
+          multiOrgPolicy?.thinkingModelOverride.kind === 'mixed'
+        }
         modelCostEstimates={modelCosts}
         isSaving={isSaving}
         onAllowAdvancedOverridesChange={(value) =>

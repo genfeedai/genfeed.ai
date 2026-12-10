@@ -22,3 +22,16 @@ export const ANY_MEMBER_WRITE_KEY = 'anyMemberWrite';
  * is closed to read-only roles by `ReadOnlyRoleGuard`.
  */
 export const AnyMemberWrite = () => SetMetadata(ANY_MEMBER_WRITE_KEY, true);
+
+export const ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY =
+  'allowTargetOrganizationMembership';
+
+/**
+ * Allows a signed-in user (never an API key) to address another organization
+ * named by `:organizationId` after `RolesGuard` verifies live membership and
+ * required role in that target organization. Used for multi-organization
+ * Settings and Connectors fan-out (#12762); all other routes keep switch-first
+ * active-organization enforcement.
+ */
+export const AllowTargetOrganizationMembership = () =>
+  SetMetadata(ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY, true);

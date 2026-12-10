@@ -367,4 +367,25 @@ describe('SwitcherDropdown', () => {
     // Dropdown should not open when disabled
     expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
   });
+
+  it('keeps pinned items above alphabetically sorted rows', () => {
+    renderDropdown({
+      items: [
+        { id: 'acme', isActive: true, label: 'Acme' },
+        {
+          id: 'all',
+          isActive: false,
+          isPinned: true,
+          label: 'All organizations',
+        },
+        { id: 'beta', isActive: false, label: 'Beta' },
+      ],
+    });
+    fireEvent.click(screen.getByText('Open'));
+
+    const optionIds = screen
+      .getAllByRole('option')
+      .map((option) => option.getAttribute('data-value'));
+    expect(optionIds).toEqual(['all', 'acme', 'beta']);
+  });
 });

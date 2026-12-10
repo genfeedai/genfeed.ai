@@ -1,4 +1,5 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import type { IOrganizationSetting } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
@@ -8,9 +9,11 @@ import { OrganizationsService } from '@services/organization/organizations.servi
 import { Button } from '@ui/primitives/button';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import RetiredModelAlert from '@/components/models/RetiredModelAlert';
+import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
+import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type {
   ExtendedOrganizationSettings,
   GenerationDefaultsState,
@@ -18,6 +21,24 @@ import type {
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import OrganizationGenerationDefaultsMediaSection from './organization-generation-defaults-media-section';
 import OrganizationGenerationDefaultsTextSection from './organization-generation-defaults-text-section';
+
+const GENERATION_DEFAULT_KEYS: ReadonlyArray<keyof GenerationDefaultsState> = [
+  'defaultModel',
+  'defaultModelReview',
+  'defaultModelUpdate',
+  'defaultImageModel',
+  'defaultVideoModel',
+  'defaultImageToVideoModel',
+  'defaultMusicModel',
+];
+
+function readGenerationField(
+  entry: IOrganizationSetting,
+  key: keyof GenerationDefaultsState,
+): string {
+  const extended = entry as IOrganizationSetting & ExtendedOrganizationSettings;
+  return extended[key] ?? '';
+}
 
 export default function OrganizationGenerationDefaultsCard() {
   const translate = useTranslations(
@@ -27,33 +48,117 @@ export default function OrganizationGenerationDefaultsCard() {
   const notifications = NotificationsService.getInstance();
   const { organizationId } = useBrand();
   const { refresh, settings } = useOrganization();
+  const modalScope = useOptionalModalOrganizationScope();
+  const isAllOrganizations = Boolean(modalScope?.isAllOrganizations);
+  const allSettings = modalScope?.fulfilledSettings ?? [];
   const settingsWithContentDefaults = settings as
     | (typeof settings & ExtendedOrganizationSettings)
     | undefined;
   const { imageModels, musicModels, videoModels } = useElements();
-  const enabledModelIds = settingsWithContentDefaults?.enabledModelIds ?? [];
+  const enabledModelIds = useMemo(() => {
+    if (!isAllOrganizations) {
+      return settingsWithContentDefaults?.enabledModelIds ?? [];
+    }
+    const merged = new Set<string>();
+    for (const entry of allSettings) {
+      for (const id of entry.enabledModelIds ?? []) {
+        merged.add(id);
+      }
+    }
+    return [...merged];
+  }, [
+    allSettings,
+    isAllOrganizations,
+    settingsWithContentDefaults?.enabledModelIds,
+  ]);
   const { getRetiredModel } = useRetiredModels();
   const getOrganizationsService = useAuthedService((token: string) =>
     OrganizationsService.getInstance(token),
   );
 
-  const getDefaultsFromSettings = (): GenerationDefaultsState => ({
-    defaultImageModel: settingsWithContentDefaults?.defaultImageModel ?? '',
-    defaultImageToVideoModel:
-      settingsWithContentDefaults?.defaultImageToVideoModel ?? '',
-    defaultModel: settingsWithContentDefaults?.defaultModel ?? '',
-    defaultModelReview: settingsWithContentDefaults?.defaultModelReview ?? '',
-    defaultModelUpdate: settingsWithContentDefaults?.defaultModelUpdate ?? '',
-    defaultMusicModel: settingsWithContentDefaults?.defaultMusicModel ?? '',
-    defaultVideoModel: settingsWithContentDefaults?.defaultVideoModel ?? '',
-  });
+  const multiOrgStates = useMemo(() => {
+    if (!isAllOrganizations) {
+      return null;
+    }
+    return Object.fromEntries(
+      GENERATION_DEFAULT_KEYS.map((key) => [
+        key,
+        resolveMultiOrgField(allSettings, (entry) =>
+          readGenerationField(entry, key),
+        ),
+      ]),
+    ) as Record<
+      keyof GenerationDefaultsState,
+      ReturnType<typeof resolveMultiOrgField<string>>
+    >;
+  }, [allSettings, isAllOrganizations]);
+
+  const getDefaultsFromSettings = (): GenerationDefaultsState => {
+    if (isAllOrganizations && multiOrgStates) {
+      return {
+        defaultImageModel:
+          multiOrgStates.defaultImageModel.kind === 'uniform'
+            ? multiOrgStates.defaultImageModel.value
+            : '',
+        defaultImageToVideoModel:
+          multiOrgStates.defaultImageToVideoModel.kind === 'uniform'
+            ? multiOrgStates.defaultImageToVideoModel.value
+            : '',
+        defaultModel:
+          multiOrgStates.defaultModel.kind === 'uniform'
+            ? multiOrgStates.defaultModel.value
+            : '',
+        defaultModelReview:
+          multiOrgStates.defaultModelReview.kind === 'uniform'
+            ? multiOrgStates.defaultModelReview.value
+            : '',
+        defaultModelUpdate:
+          multiOrgStates.defaultModelUpdate.kind === 'uniform'
+            ? multiOrgStates.defaultModelUpdate.value
+            : '',
+        defaultMusicModel:
+          multiOrgStates.defaultMusicModel.kind === 'uniform'
+            ? multiOrgStates.defaultMusicModel.value
+            : '',
+        defaultVideoModel:
+          multiOrgStates.defaultVideoModel.kind === 'uniform'
+            ? multiOrgStates.defaultVideoModel.value
+            : '',
+      };
+    }
+    return {
+      defaultImageModel: settingsWithContentDefaults?.defaultImageModel ?? '',
+      defaultImageToVideoModel:
+        settingsWithContentDefaults?.defaultImageToVideoModel ?? '',
+      defaultModel: settingsWithContentDefaults?.defaultModel ?? '',
+      defaultModelReview: settingsWithContentDefaults?.defaultModelReview ?? '',
+      defaultModelUpdate: settingsWithContentDefaults?.defaultModelUpdate ?? '',
+      defaultMusicModel: settingsWithContentDefaults?.defaultMusicModel ?? '',
+      defaultVideoModel: settingsWithContentDefaults?.defaultVideoModel ?? '',
+    };
+  };
   const [defaults, setDefaults] = useState<GenerationDefaultsState>(
     getDefaultsFromSettings,
   );
+  const [dirtyFields, setDirtyFields] = useState<
+    Set<keyof GenerationDefaultsState>
+  >(() => new Set());
   const [isSaving, setIsSaving] = useState(false);
+
+  const multiOrgResetKey = isAllOrganizations
+    ? allSettings
+        .map((entry) =>
+          GENERATION_DEFAULT_KEYS.map((key) =>
+            readGenerationField(entry, key),
+          ).join('|'),
+        )
+        .join(';')
+    : null;
 
   useResetOnChange(
     [
+      isAllOrganizations,
+      multiOrgResetKey,
       settingsWithContentDefaults?.defaultModel,
       settingsWithContentDefaults?.defaultModelReview,
       settingsWithContentDefaults?.defaultModelUpdate,
@@ -64,10 +169,65 @@ export default function OrganizationGenerationDefaultsCard() {
     ],
     () => {
       setDefaults(getDefaultsFromSettings());
+      setDirtyFields(new Set());
     },
   );
 
+  const updateField = useCallback(
+    (key: keyof GenerationDefaultsState, value: string) => {
+      setDefaults((current) => ({ ...current, [key]: value }));
+      setDirtyFields((current) => {
+        const next = new Set(current);
+        next.add(key);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const mixedFields = useMemo(() => {
+    const result = new Set<keyof GenerationDefaultsState>();
+    if (!isAllOrganizations || !multiOrgStates) {
+      return result;
+    }
+    for (const key of GENERATION_DEFAULT_KEYS) {
+      if (multiOrgStates[key].kind === 'mixed' && !dirtyFields.has(key)) {
+        result.add(key);
+      }
+    }
+    return result;
+  }, [dirtyFields, isAllOrganizations, multiOrgStates]);
+
   const handleSave = useCallback(async () => {
+    if (isAllOrganizations && modalScope) {
+      const payload: Partial<IOrganizationSetting> = {};
+      for (const key of GENERATION_DEFAULT_KEYS) {
+        if (!mixedFields.has(key)) {
+          (payload as Record<string, string | null>)[key] =
+            defaults[key] || null;
+        }
+      }
+      if (Object.keys(payload).length === 0) {
+        return;
+      }
+
+      setIsSaving(true);
+      try {
+        const outcome = await modalScope.confirmMultiOrgWrite({
+          execute: async (organization) => {
+            const service = await getOrganizationsService();
+            return service.patchSettings(organization.id, payload);
+          },
+        });
+        if (!outcome.cancelled && outcome.succeeded.length > 0) {
+          setDirtyFields(new Set());
+        }
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
+
     if (!organizationId) {
       notifications.error('Organization context is unavailable');
       return;
@@ -97,6 +257,9 @@ export default function OrganizationGenerationDefaultsCard() {
   }, [
     defaults,
     getOrganizationsService,
+    isAllOrganizations,
+    mixedFields,
+    modalScope,
     notifications,
     organizationId,
     refresh,
@@ -121,32 +284,51 @@ export default function OrganizationGenerationDefaultsCard() {
     ),
   ];
 
+  const textMixedFields = useMemo(
+    () =>
+      new Set(
+        (
+          ['defaultModel', 'defaultModelReview', 'defaultModelUpdate'] as const
+        ).filter((key) => mixedFields.has(key)),
+      ),
+    [mixedFields],
+  );
+  const mediaMixedFields = useMemo(
+    () =>
+      new Set(
+        (
+          [
+            'defaultImageModel',
+            'defaultVideoModel',
+            'defaultImageToVideoModel',
+            'defaultMusicModel',
+          ] as const
+        ).filter((key) => mixedFields.has(key)),
+      ),
+    [mixedFields],
+  );
+
   return (
     <SettingsSection title={translate('generationDefaults')}>
       <div className="flex flex-col gap-10">
-        {retiredDefaults.map((model) => (
-          <RetiredModelAlert key={model.key} modelLabel={model.label} />
-        ))}
+        {isAllOrganizations
+          ? null
+          : retiredDefaults.map((model) => (
+              <RetiredModelAlert key={model.key} modelLabel={model.label} />
+            ))}
 
         <OrganizationGenerationDefaultsTextSection
           enabledModelIds={enabledModelIds}
           defaultModel={defaults.defaultModel}
           defaultModelReview={defaults.defaultModelReview}
           defaultModelUpdate={defaults.defaultModelUpdate}
-          onDefaultModelChange={(value) =>
-            setDefaults((current) => ({ ...current, defaultModel: value }))
-          }
+          mixedFields={textMixedFields}
+          onDefaultModelChange={(value) => updateField('defaultModel', value)}
           onDefaultModelReviewChange={(value) =>
-            setDefaults((current) => ({
-              ...current,
-              defaultModelReview: value,
-            }))
+            updateField('defaultModelReview', value)
           }
           onDefaultModelUpdateChange={(value) =>
-            setDefaults((current) => ({
-              ...current,
-              defaultModelUpdate: value,
-            }))
+            updateField('defaultModelUpdate', value)
           }
         />
 
@@ -158,29 +340,18 @@ export default function OrganizationGenerationDefaultsCard() {
           defaultVideoModel={defaults.defaultVideoModel}
           defaultImageToVideoModel={defaults.defaultImageToVideoModel}
           defaultMusicModel={defaults.defaultMusicModel}
+          mixedFields={mediaMixedFields}
           onDefaultImageModelChange={(value) =>
-            setDefaults((current) => ({
-              ...current,
-              defaultImageModel: value,
-            }))
+            updateField('defaultImageModel', value)
           }
           onDefaultVideoModelChange={(value) =>
-            setDefaults((current) => ({
-              ...current,
-              defaultVideoModel: value,
-            }))
+            updateField('defaultVideoModel', value)
           }
           onDefaultImageToVideoModelChange={(value) =>
-            setDefaults((current) => ({
-              ...current,
-              defaultImageToVideoModel: value,
-            }))
+            updateField('defaultImageToVideoModel', value)
           }
           onDefaultMusicModelChange={(value) =>
-            setDefaults((current) => ({
-              ...current,
-              defaultMusicModel: value,
-            }))
+            updateField('defaultMusicModel', value)
           }
         />
 

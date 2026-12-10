@@ -918,6 +918,24 @@
       "title": "Langue",
       "label": "Langue par défaut",
       "placeholder": "Sélectionner une langue"
+    },
+    "multiOrg": {
+      "allOrganizationsLabel": "Toutes les organisations ({count})",
+      "appliedAll": "Appliqué à {count} organisations",
+      "appliedPartial": "Appliqué à {succeeded} sur {total} organisations",
+      "applying": "Application…",
+      "cancel": "Annuler",
+      "confirmAction": "Appliquer à {count} organisations",
+      "confirmDescription": "Cette modification sera appliquée aux organisations suivantes :",
+      "confirmTitle": "Appliquer à {count} organisations",
+      "dismissFailures": "Ignorer",
+      "editAll": "Modifier toutes les organisations",
+      "failedAll": "Impossible d’appliquer à {count} organisations",
+      "failureReportTitle": "Échec pour {count, plural, one {# organisation} other {# organisations}}",
+      "loadFailureSummary": "Impossible de charger les paramètres pour {count, plural, one {# organisation} other {# organisations}} : {names}",
+      "mixed": "Mixte",
+      "requestFailed": "Échec de la requête",
+      "scopeSummary": "Modification des paramètres sur {count} organisations. Les champs aux valeurs différentes sont marqués Mixte."
     }
   },
   "sidebar": {
