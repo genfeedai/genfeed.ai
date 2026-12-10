@@ -188,6 +188,54 @@ it('shows credits rounded to two decimals with the trend as a badge', () => {
   expect(text).not.toContain('10230.381278999994');
 });
 
+it('shows stored article HTML as readable text in a Genfeed post card', () => {
+  result('get_posts', {
+    posts: [
+      {
+        id: 'article-post',
+        label: 'A brand is a brief, not a prompt',
+        platform: 'genfeed',
+        description:
+          '<p>A brand belongs in <strong>data</strong>.</p><p><img src="https://raw.githubusercontent.com/example/image.gif" alt="Demo"></p><p>Prompt, generate, approve. Q&amp;A.</p><script>bad()</script>',
+      },
+    ],
+  });
+
+  const card = document.querySelector('article.post');
+  expect(card?.querySelector('.description')?.textContent).toBe(
+    'A brand belongs in data.\n\nPrompt, generate, approve. Q&A.',
+  );
+  expect(card?.textContent).not.toContain('<p>');
+  expect(card?.textContent).not.toContain('raw.githubusercontent.com');
+  expect(card?.textContent).not.toContain('bad()');
+  expect(card?.querySelector('script')).toBeNull();
+});
+
+it('reads article HTML without showing tags in the card or full reader', async () => {
+  result('get_articles', {
+    id: 'article-1',
+    title: 'A brand is a brief',
+    content:
+      '<h2>Brand memory</h2><p>Read the <em>brief</em>.</p><p>Q&amp;A.</p>',
+  });
+
+  expect(document.querySelector('article .description')?.textContent).toBe(
+    'Brand memory\n\nRead the brief.\n\nQ&A.',
+  );
+  document
+    .querySelector<HTMLButtonElement>(
+      'button[aria-label="Read the full article"]',
+    )
+    ?.click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    'Brand memory\n\nRead the brief.\n\nQ&A.',
+  );
+  expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain(
+    '<p>',
+  );
+});
+
 it('shows every generated caption in the existing post grid as safe text', () => {
   result('generate_content', {
     content: 'First caption',
@@ -211,7 +259,7 @@ it('shows every generated caption in the existing post grid as safe text', () =>
       document.querySelectorAll('article.post .description'),
       (node) => node.textContent,
     ),
-  ).toEqual(['First caption', '<img src=x onerror=alert(1)> Second caption']);
+  ).toEqual(['First caption', 'Second caption']);
   expect(document.querySelector('article img')).toBeNull();
 });
 
@@ -493,7 +541,7 @@ it('renders the content calendar with gap days and draft counts', () => {
   );
   const days = document.querySelectorAll('section.day');
   expect(days).toHaveLength(2);
-  expect(days[0]?.querySelector('.slot p')?.textContent).toBe('<b>Launch</b>');
+  expect(days[0]?.querySelector('.slot p')?.textContent).toBe('Launch');
   expect(days[0]?.querySelector('b')).toBeNull();
   expect(days[1]?.textContent).toContain('Nothing scheduled');
   expect(days[1]?.textContent).toContain('Nothing scheduled');
