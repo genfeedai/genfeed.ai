@@ -104,7 +104,7 @@ export default function ChristmasLanding({
             <p className="mt-5 max-w-md text-lg text-foreground/70">
               {copy.hero.lead}
             </p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+            <div className="mt-7 flex flex-col items-start gap-3">
               <OpenChristmasFlowButton
                 className="w-full sm:w-auto"
                 data-landing-hero-cta
