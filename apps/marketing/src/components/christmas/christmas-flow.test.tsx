@@ -106,14 +106,14 @@ describe('Christmas upload flow', () => {
     fireEvent.click(next);
     // The 3-photo pack is chosen first, with the first three looks: $4.99.
     const toCheckout = await screen.findByRole('button', {
-      name: new RegExp(`${copy.looksStep.continue}.*\\$4\\.99`),
+      name: new RegExp(`${copy.looksStep.continue}.*(?:4,99|\\$4\\.99)`),
     });
     fireEvent.click(toCheckout);
 
     fireEvent.change(await screen.findByLabelText(copy.checkout.emailLabel), {
       target: { value: ' buyer@example.com ' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /4\.99/ }));
+    fireEvent.click(screen.getByRole('button', { name: /4,99/ }));
 
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith('https://checkout.example/session'),
@@ -181,7 +181,7 @@ describe('Christmas upload flow', () => {
     expect(uploadEventPhoto).not.toHaveBeenCalled();
   });
 
-  it('asks for an email before paying', async () => {
+  it('keeps Pay off until there is a valid email', async () => {
     const copy = renderFlow();
     fireEvent.click(screen.getByRole('button', { name: copy.hero.cta }));
     choosePhoto(new File(['x'], 'me.png', { type: 'image/png' }));
@@ -194,14 +194,15 @@ describe('Christmas upload flow', () => {
       }),
     );
 
-    fireEvent.change(await screen.findByLabelText(copy.checkout.emailLabel), {
-      target: { value: 'not-an-email' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /4\.99/ }));
+    const email = await screen.findByLabelText(copy.checkout.emailLabel);
+    const pay = screen.getByRole('button', { name: /4\.99/ });
+    expect(pay).toBeDisabled();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      copy.checkout.emailError,
-    );
+    fireEvent.change(email, { target: { value: 'not-an-email' } });
+    expect(pay).toBeDisabled();
+
+    fireEvent.change(email, { target: { value: 'me@example.com' } });
+    expect(pay).toBeEnabled();
     expect(startEventCheckout).not.toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@ import {
   CardVariant,
 } from '@genfeedai/contracts';
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import PublicShell from '@ui/shell/PublicShell';
@@ -21,10 +22,11 @@ import {
   OpenChristmasResendButton,
 } from './christmas-flow-buttons';
 import {
-  formatUsd,
+  formatPrice,
   lookText,
   MOST_POPULAR_PACK_PHOTOS,
   packPrice,
+  packsFor,
 } from './christmas-format';
 import {
   ChristmasGalleryProvider,
@@ -43,6 +45,11 @@ export interface ChristmasLandingProps {
   isStandalone?: boolean;
   locale: MarketingLocale;
 }
+
+/** Christmas photo behind the closing call to action. */
+const BAND_BACKGROUND_URL = cdnAsset('/assets/events/christmas-band.webp');
+const BAND_GRADIENT =
+  'linear-gradient(135deg, #6e0b1a, #c8102e 55%, #e9b949)'; /* design-system-allow-content-color -- Christmas campaign band */
 
 const SECTION = 'container mx-auto px-6 pb-16 md:pb-24';
 
@@ -105,7 +112,7 @@ export default function ChristmasLanding({
               </OpenChristmasFlowButton>
               <p className="text-sm text-foreground/70">
                 {fillCopy(copy.hero.priceNote, {
-                  price: packPrice(config, 1),
+                  price: packPrice(config, 1, locale),
                 })}
               </p>
             </div>
@@ -186,27 +193,29 @@ export default function ChristmasLanding({
         <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
           {copy.pricing.title}
         </h2>
-        <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-          {config.pricing.packs.map((pack) => {
+        <ul className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+          {packsFor(config, locale).map((pack) => {
             const isPopular = pack.photos === MOST_POPULAR_PACK_PHOTOS;
             return (
               <Card
                 as="li"
                 isSelected={isPopular}
                 key={pack.photos}
-                padding={CardPadding.XL}
+                padding={CardPadding.MD}
                 variant={CardVariant.BORDERED}
               >
-                <p className="text-4xl font-semibold tracking-[-0.02em]">
-                  {formatUsd(pack.cents)}
+                <p className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
+                  {formatPrice(pack.cents, locale)}
                 </p>
-                <p className="mt-2 text-foreground/70">{photos(pack.photos)}</p>
+                <p className="mt-1 text-sm text-foreground/70">
+                  {photos(pack.photos)}
+                </p>
                 {isPopular ? (
                   <Badge
                     casing="normal"
-                    className="mt-3"
+                    className="mt-2"
                     shape="pill"
-                    size="lg"
+                    size="sm"
                     variant="overlay"
                   >
                     {copy.looksStep.popular}
@@ -221,7 +230,11 @@ export default function ChristmasLanding({
 
       <section className="container mx-auto px-6 pb-16">
         <div
-          className="rounded-3xl bg-gradient-to-br from-[#6e0b1a] via-[#c8102e] to-[#e9b949] px-6 py-12 text-center text-white md:py-16" /* design-system-allow-content-color -- Christmas campaign band */
+          className="rounded-3xl bg-cover bg-center px-6 py-12 text-center text-white md:py-16" /* design-system-allow-content-color -- Christmas campaign band */
+          style={{
+            // The photo sits over the red and gold gradient, which stays while it loads.
+            backgroundImage: `url(${BAND_BACKGROUND_URL}), ${BAND_GRADIENT}`,
+          }}
         >
           <p className="text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
             {copy.band.titleLines[0]}

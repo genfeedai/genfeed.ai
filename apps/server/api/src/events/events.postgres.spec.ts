@@ -247,17 +247,24 @@ describe.skipIf(!connectionString)(
     }
 
     /** Starts a checkout and returns the order id and the Stripe session it made. */
-    async function startCheckout(lookKeys: string[], photos = 3) {
+    async function startCheckout(
+      lookKeys: string[],
+      photos = 3,
+      locale?: 'de' | 'en' | 'es' | 'fr',
+    ) {
       sessionsCreate.mockClear();
       await checkout.createCheckout('christmas', {
         attribution: { utmCampaign: 'xmas', utmSource: 'meta' },
         email,
+        locale,
         lookKeys,
         photos,
         uploadId: await newUpload(),
       });
       const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
-        line_items: Array<{ price_data: { unit_amount: number } }>;
+        line_items: Array<{
+          price_data: { currency: string; unit_amount: number };
+        }>;
         metadata: Record<string, string>;
         success_url: string;
       };
@@ -280,8 +287,12 @@ describe.skipIf(!connectionString)(
       } as unknown as StripeCheckoutSession;
     }
 
-    async function payFor(lookKeys: string[], photos = 3) {
-      const { params, session } = await startCheckout(lookKeys, photos);
+    async function payFor(
+      lookKeys: string[],
+      photos = 3,
+      locale?: 'de' | 'en' | 'es' | 'fr',
+    ) {
+      const { params, session } = await startCheckout(lookKeys, photos, locale);
       await fulfilment.handleCheckoutCompleted(
         paidSession(
           session.id,
@@ -867,6 +878,38 @@ describe.skipIf(!connectionString)(
       expect(single.params.line_items[0].price_data.unit_amount).toBe(299);
       const ten = await startCheckout([LOOK_A, LOOK_B, LOOK_C], 10);
       expect(ten.params.line_items[0].price_data.unit_amount).toBe(799);
+    });
+
+    it('sells in euros on the French, German and Spanish pages and in dollars elsewhere', async () => {
+      for (const locale of ['fr', 'de', 'es'] as const) {
+        const { params } = await startCheckout([LOOK_A], 3, locale);
+        expect(params.line_items[0].price_data).toMatchObject({
+          currency: 'eur',
+          unit_amount: 499,
+        });
+      }
+      const english = await startCheckout([LOOK_A], 3, 'en');
+      expect(english.params.line_items[0].price_data.currency).toBe('usd');
+    });
+
+    it('keeps a further pack in the currency the order was first paid in', async () => {
+      const { orderId } = await payFor([LOOK_A], 1, 'fr');
+      await settle(orderId);
+      const order = await prisma.eventOrder.findUniqueOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.currency).toBe('eur');
+
+      sessionsCreate.mockClear();
+      await checkout.addLooks(links.tokenFor(orderId), {
+        lookKeys: [LOOK_A, LOOK_B],
+        photos: 3,
+        locale: 'en',
+      });
+      const params = sessionsCreate.mock.calls[0]?.[0] as unknown as {
+        line_items: Array<{ price_data: { currency: string } }>;
+      };
+      expect(params.line_items[0].price_data.currency).toBe('eur');
     });
 
     it('puts every purchase of an address on one named Stripe customer and one named product', async () => {

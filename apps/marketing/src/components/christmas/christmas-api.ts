@@ -117,8 +117,10 @@ export async function fetchEventConfig(
       return EVENT_PAGES[slug];
     }
     const served = (await response.json()) as EventPageConfig;
-    // An API that has not shipped packs yet serves the old price shape.
-    return Array.isArray(served.pricing?.packs) ? served : EVENT_PAGES[slug];
+    // An API that has not shipped per-currency prices yet serves an older shape.
+    return served.pricing?.prices?.eur && served.pricing.prices.usd
+      ? served
+      : EVENT_PAGES[slug];
   } catch {
     return EVENT_PAGES[slug];
   }

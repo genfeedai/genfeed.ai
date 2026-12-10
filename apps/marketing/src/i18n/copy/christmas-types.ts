@@ -12,7 +12,6 @@ export interface ChristmasLookCopy {
 export interface ChristmasCopy {
   band: { cta: string; titleLines: readonly [string, string] };
   checkout: {
-    emailError: string;
     emailLabel: string;
     emailPlaceholder: string;
     failed: string;

@@ -9,6 +9,7 @@ import {
 import type { EventPageConfig } from '@genfeedai/contracts/constants';
 import { ClipboardService } from '@services/core/clipboard.service';
 import Card from '@ui/card/Card';
+import Masonry from '@ui/display/masonry/Masonry';
 import ImageLightbox from '@ui/layouts/lightbox/ImageLightbox';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
@@ -247,50 +248,44 @@ export default function ChristmasPhotos({
         </div>
       ) : null}
 
-      {order?.looks.map((look, lookIndex) => {
-        const text = lookText(copy, { ...look, description: '' });
-        const firstIndex = order.looks
-          .slice(0, lookIndex)
-          .reduce((count, earlier) => count + earlier.images.length, 0);
-        return (
-          <section className="mt-8" key={look.key}>
-            <h2 className="mb-2 text-base font-semibold">
-              {text.label || look.label}
-            </h2>
-            {look.images.length > 0 ? (
-              <ul className="grid grid-cols-3 gap-2">
-                {look.images.map((image, index) => (
-                  <li
-                    className="overflow-hidden rounded-lg bg-card"
-                    key={image.url}
-                  >
-                    <button
-                      className="block size-full cursor-zoom-in"
-                      onClick={() => setViewerIndex(firstIndex + index)}
-                      type="button"
-                    >
-                      {/* Signed, short-lived URLs from the events API: not optimizable by the image loader. */}
-                      {/* biome-ignore lint/performance/noImgElement: signed URL */}
-                      <img
-                        alt={`${text.label || look.label} ${index + 1}`}
-                        className="aspect-[4/5] size-full object-cover"
-                        height={image.height}
-                        loading="lazy"
-                        src={image.url}
-                        width={image.width}
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : order.status === 'failed' ? (
-              <p className="text-sm text-foreground/70">
-                {copy.photos.failedLook}
-              </p>
-            ) : null}
-          </section>
-        );
-      })}
+      {order && viewerItems.length > 0 ? (
+        <div className="mt-8">
+          <Masonry maxColumns={3} minColumnWidth={150}>
+            {viewerItems.map((item, index) => (
+              <div
+                className="relative overflow-hidden rounded-xl bg-card"
+                key={item.src}
+              >
+                <Button
+                  className="block size-full cursor-zoom-in"
+                  onClick={() => setViewerIndex(index)}
+                  type="button"
+                  variant={ButtonVariant.UNSTYLED}
+                  withWrapper={false}
+                >
+                  {/* Signed, short-lived URLs from the events API: not optimizable by the image loader. */}
+                  {/* biome-ignore lint/performance/noImgElement: signed URL */}
+                  <img
+                    alt={item.alt}
+                    className="block h-auto w-full"
+                    height={item.height}
+                    loading="lazy"
+                    src={item.src}
+                    style={{ aspectRatio: `${item.width} / ${item.height}` }}
+                    width={item.width}
+                  />
+                </Button>
+              </div>
+            ))}
+          </Masonry>
+        </div>
+      ) : null}
+
+      {order?.status === 'failed' && viewerItems.length === 0 ? (
+        <p className="mt-8 text-sm text-foreground/70">
+          {copy.photos.failedLook}
+        </p>
+      ) : null}
 
       <ImageLightbox
         index={viewerIndex ?? 0}

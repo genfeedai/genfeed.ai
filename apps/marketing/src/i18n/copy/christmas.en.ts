@@ -6,7 +6,6 @@ export const CHRISTMAS_COPY_EN: ChristmasCopy = {
     titleLines: ['Your Christmas photos', 'start with one photo'],
   },
   checkout: {
-    emailError: 'Enter your email so we can send your photos',
     emailLabel: 'Email for your photos',
     emailPlaceholder: 'you@example.com',
     failed: 'Checkout did not start. Try again.',

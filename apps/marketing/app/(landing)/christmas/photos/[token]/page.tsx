@@ -25,7 +25,7 @@ export default async function ChristmasPhotosPage({
   const config = await fetchEventConfig('christmas');
 
   return (
-    <ChristmasPageFrame copy={copy} isStandalone surface="photos">
+    <ChristmasPageFrame isStandalone>
       <ChristmasPhotos config={config} copy={copy} locale="en" token={token} />
     </ChristmasPageFrame>
   );

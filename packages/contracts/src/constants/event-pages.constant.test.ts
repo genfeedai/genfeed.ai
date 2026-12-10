@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   EVENT_PAGES,
   findEventPack,
+  getEventCurrency,
   getEventPackMaxLooks,
+  getEventPacks,
   isEventSlug,
   splitEventPhotos,
 } from './event-pages.constant';
@@ -32,26 +34,41 @@ describe('EVENT_PAGES', () => {
   it('gives every look a cover on the public CDN named after its key', () => {
     for (const look of EVENT_PAGES.christmas.looks) {
       expect(look.coverUrl).toBe(
-        `https://cdn.genfeed.ai/assets/cards/presets/${look.key}.webp`,
+        `https://cdn.genfeed.ai/assets/cards/presets/${look.key}-2.webp`,
       );
     }
   });
 
-  it('sells packs of 1, 3 and 10 photos at $2.99, $4.99 and $7.99', () => {
+  it('sells packs of 1, 3 and 10 photos at 2.99, 4.99 and 7.99 in dollars and in euros', () => {
     const config = EVENT_PAGES.christmas;
-    expect(config.pricing.packs).toEqual([
-      { cents: 299, photos: 1 },
-      { cents: 499, photos: 3 },
-      { cents: 799, photos: 10 },
+    for (const currency of ['usd', 'eur'] as const) {
+      expect(getEventPacks(config, currency)).toEqual([
+        { cents: 299, photos: 1 },
+        { cents: 499, photos: 3 },
+        { cents: 799, photos: 10 },
+      ]);
+      expect(findEventPack(config, 3, currency)?.cents).toBe(499);
+      expect(findEventPack(config, 5, currency)).toBeUndefined();
+    }
+  });
+
+  it('sells in euros on the French, German and Spanish pages and in dollars elsewhere', () => {
+    expect(['fr', 'de', 'es'].map(getEventCurrency)).toEqual([
+      'eur',
+      'eur',
+      'eur',
     ]);
-    expect(findEventPack(config, 3)?.cents).toBe(499);
-    expect(findEventPack(config, 5)).toBeUndefined();
+    expect(['en', 'it', ''].map(getEventCurrency)).toEqual([
+      'usd',
+      'usd',
+      'usd',
+    ]);
   });
 
   it('lets a pack cover as many looks as it has photos, up to every look', () => {
     const config = EVENT_PAGES.christmas;
     const max = (photos: number) => {
-      const pack = findEventPack(config, photos);
+      const pack = findEventPack(config, photos, 'usd');
       return pack ? getEventPackMaxLooks(config, pack) : 0;
     };
     expect(max(1)).toBe(1);

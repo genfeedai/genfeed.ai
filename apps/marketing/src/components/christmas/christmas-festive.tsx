@@ -35,7 +35,7 @@ export function ChristmasLights({
         return (
           <span
             className={cn(
-              'block h-3.5 w-2.5 rounded-b-full motion-safe:animate-pulse',
+              'block h-3.5 w-2.5 rounded-b-full',
               index % 2 === 0 ? 'mt-0' : 'mt-1.5',
             )}
             key={`bulb-${index}`}

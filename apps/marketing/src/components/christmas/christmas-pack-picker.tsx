@@ -5,7 +5,11 @@ import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { countLabel } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
-import { formatUsd, MOST_POPULAR_PACK_PHOTOS } from './christmas-format';
+import {
+  formatPrice,
+  MOST_POPULAR_PACK_PHOTOS,
+  packsFor,
+} from './christmas-format';
 
 export interface ChristmasPackPickerProps {
   config: EventPageConfig;
@@ -31,7 +35,7 @@ export default function ChristmasPackPicker({
       onValueChange={(next) => onChange(Number(next))}
       value={String(value)}
     >
-      {config.pricing.packs.map((pack) => (
+      {packsFor(config, locale).map((pack) => (
         <OptionTile
           description={
             pack.photos === MOST_POPULAR_PACK_PHOTOS
@@ -43,7 +47,7 @@ export default function ChristmasPackPicker({
           title={countLabel(copy, 'photos', pack.photos, locale)}
           trailing={
             <span className="text-base font-semibold text-foreground">
-              {formatUsd(pack.cents)}
+              {formatPrice(pack.cents, locale)}
             </span>
           }
           value={String(pack.photos)}

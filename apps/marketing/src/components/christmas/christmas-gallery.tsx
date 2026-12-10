@@ -1,7 +1,9 @@
 'use client';
 
+import { ButtonVariant } from '@genfeedai/contracts';
 import type { ImageLightboxItem } from '@genfeedai/props/layout/image-lightbox.props';
 import ImageLightbox from '@ui/layouts/lightbox/ImageLightbox';
+import { Button } from '@ui/primitives/button';
 import {
   createContext,
   type ReactNode,
@@ -87,13 +89,15 @@ export function ChristmasLookTile({
   }
 
   return (
-    <button
+    <Button
       aria-label={label}
       className="block w-full cursor-zoom-in text-left"
       onClick={() => actions.openLook(lookKey)}
       type="button"
+      variant={ButtonVariant.UNSTYLED}
+      withWrapper={false}
     >
       {tile}
-    </button>
+    </Button>
   );
 }

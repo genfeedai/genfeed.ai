@@ -1,9 +1,12 @@
 'use client';
 
+import { ButtonVariant } from '@genfeedai/contracts';
 import type { EventLook } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
 import type { ImageLightboxItem } from '@genfeedai/props/layout/image-lightbox.props';
+import Masonry from '@ui/display/masonry/Masonry';
 import ImageLightbox from '@ui/layouts/lightbox/ImageLightbox';
+import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import { useState } from 'react';
@@ -60,70 +63,74 @@ export default function ChristmasReveal({
 
   return (
     <>
-      <ul className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {photos.map((photo) => {
-          const key = photoKey(photo);
-          const url = urls[key];
-          const label = labelOf(photo.lookKey);
-          if (url) {
-            const index = viewable.findIndex(
-              (candidate) => photoKey(candidate) === key,
-            );
-            return (
-              <li
-                className="relative aspect-[4/5] overflow-hidden rounded-xl bg-card"
-                key={key}
-              >
-                <button
-                  className="block size-full cursor-zoom-in"
-                  onClick={() => setViewerIndex(index)}
-                  type="button"
+      <div className="mt-6">
+        <Masonry maxColumns={3} minColumnWidth={150}>
+          {photos.map((photo) => {
+            const key = photoKey(photo);
+            const url = urls[key];
+            const label = labelOf(photo.lookKey);
+            if (url) {
+              const index = viewable.findIndex(
+                (candidate) => photoKey(candidate) === key,
+              );
+              return (
+                <div
+                  className="relative aspect-[4/5] overflow-hidden rounded-xl bg-card"
+                  key={key}
                 >
-                  {/* Signed, short-lived URLs from the events API: not optimizable by the image loader. */}
-                  {/* biome-ignore lint/performance/noImgElement: signed URL */}
-                  <img
-                    alt={label}
-                    className={cn(
-                      'size-full object-cover transition-all duration-700 motion-reduce:transition-none',
-                      loaded[key]
-                        ? 'scale-100 opacity-100'
-                        : 'scale-105 opacity-0',
-                    )}
-                    height={photo.height ?? undefined}
-                    onLoad={() =>
-                      setLoaded((prev) => ({ ...prev, [key]: true }))
+                  <Button
+                    className="block size-full cursor-zoom-in"
+                    onClick={() => setViewerIndex(index)}
+                    type="button"
+                    variant={ButtonVariant.UNSTYLED}
+                    withWrapper={false}
+                  >
+                    {/* Signed, short-lived URLs from the events API: not optimizable by the image loader. */}
+                    {/* biome-ignore lint/performance/noImgElement: signed URL */}
+                    <img
+                      alt={label}
+                      className={cn(
+                        'size-full object-cover transition-all duration-700 motion-reduce:transition-none',
+                        loaded[key]
+                          ? 'scale-100 opacity-100'
+                          : 'scale-105 opacity-0',
+                      )}
+                      height={photo.height ?? undefined}
+                      onLoad={() =>
+                        setLoaded((prev) => ({ ...prev, [key]: true }))
+                      }
+                      src={url}
+                      width={photo.width ?? undefined}
+                    />
+                  </Button>
+                </div>
+              );
+            }
+            return (
+              <div key={key}>
+                <div className="relative">
+                  <ChristmasTile
+                    caption={
+                      photo.status === 'failed'
+                        ? copy.thanks.failedPhoto
+                        : label
                     }
-                    src={url}
-                    width={photo.width ?? undefined}
+                    className={cn(
+                      photo.status === 'failed' && 'opacity-40 grayscale',
+                    )}
+                    lookKey={photo.lookKey}
                   />
-                </button>
-              </li>
-            );
-          }
-          return (
-            <li key={key}>
-              <div className="relative">
-                <ChristmasTile
-                  caption={
-                    photo.status === 'failed' ? copy.thanks.failedPhoto : label
-                  }
-                  className={cn(
-                    photo.status === 'failed'
-                      ? 'opacity-40 grayscale'
-                      : 'motion-safe:animate-pulse',
+                  {photo.status === 'failed' ? null : (
+                    <span className="pointer-events-none absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-full bg-background/70">
+                      <Spinner className="size-4" />
+                    </span>
                   )}
-                  lookKey={photo.lookKey}
-                />
-                {photo.status === 'failed' ? null : (
-                  <span className="pointer-events-none absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-full bg-background/70">
-                    <Spinner className="size-4" />
-                  </span>
-                )}
+                </div>
               </div>
-            </li>
-          );
-        })}
-      </ul>
+            );
+          })}
+        </Masonry>
+      </div>
       <ImageLightbox
         index={viewerIndex ?? 0}
         items={viewerItems}

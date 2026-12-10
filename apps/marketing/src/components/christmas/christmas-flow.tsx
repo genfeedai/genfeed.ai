@@ -44,6 +44,7 @@ import {
   PHOTO_MAX_BYTES,
   PHOTO_TYPES,
   packPrice,
+  packsFor,
 } from './christmas-format';
 import ChristmasLookPicker from './christmas-look-picker';
 import ChristmasPackPicker from './christmas-pack-picker';
@@ -99,10 +100,10 @@ export function ChristmasFlowProvider({
   const [uploadId, setUploadId] = useState<string | null>(null);
   const [photos, setPhotos] = useState(
     () =>
-      config.pricing.packs.find(
+      packsFor(config, locale).find(
         (pack) => pack.photos === MOST_POPULAR_PACK_PHOTOS,
       )?.photos ??
-      config.pricing.packs[0]?.photos ??
+      packsFor(config, locale)[0]?.photos ??
       1,
   );
   const [selected, setSelected] = useState<string[]>(() =>
@@ -166,11 +167,7 @@ export function ChristmasFlowProvider({
   async function handlePay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = email.trim();
-    if (!EMAIL_PATTERN.test(trimmed)) {
-      setCheckoutError(copy.checkout.emailError);
-      return;
-    }
-    if (!uploadId || isPaying) {
+    if (!isEmailValid || !uploadId || isPaying) {
       return;
     }
     setCheckoutError('');
@@ -211,8 +208,9 @@ export function ChristmasFlowProvider({
     }
   }
 
-  const price = packPrice(config, photos);
-  const maxLooks = maxLooksFor(config, photos);
+  const isEmailValid = EMAIL_PATTERN.test(email.trim());
+  const price = packPrice(config, photos, locale);
+  const maxLooks = maxLooksFor(config, photos, locale);
 
   /** A pack covers at most `maxLooks` looks: the newest picks stay. */
   function chooseLooks(keys: string[]) {
@@ -221,7 +219,9 @@ export function ChristmasFlowProvider({
 
   function choosePack(next: number) {
     setPhotos(next);
-    setSelected((current) => current.slice(0, maxLooksFor(config, next)));
+    setSelected((current) =>
+      current.slice(0, maxLooksFor(config, next, locale)),
+    );
   }
   const isUploading = uploadState === 'uploading';
 
@@ -230,8 +230,14 @@ export function ChristmasFlowProvider({
       {children}
       <Dialog open={isFlowOpen} onOpenChange={setIsFlowOpen}>
         <DialogContent
-          className="h-dvh max-h-dvh max-w-none gap-0 rounded-none p-0 sm:h-[min(860px,94dvh)] sm:max-w-md sm:rounded-2xl"
+          className={cn(
+            'gap-0 p-0',
+            step === 'checkout'
+              ? 'h-auto rounded-2xl'
+              : 'h-dvh max-h-dvh max-w-none rounded-none sm:h-[min(860px,94dvh)] sm:max-w-md sm:rounded-2xl',
+          )}
           showCloseButton={false}
+          size={step === 'checkout' ? 'sm' : 'md'}
         >
           <ChristmasLights className="shrink-0" />
           <div className="flex shrink-0 items-center gap-1 px-3 pt-3">
@@ -258,8 +264,8 @@ export function ChristmasFlowProvider({
 
           {step === 'upload' ? (
             <>
-              <DialogBody className="px-5 pb-6 pt-2">
-                <DialogTitle className="text-3xl font-semibold leading-tight">
+              <DialogBody className="px-5 pb-4 pt-1">
+                <DialogTitle className="text-2xl font-semibold leading-tight">
                   {copy.upload.title}
                 </DialogTitle>
                 <DialogDescription className="mt-1.5 text-base">
@@ -436,7 +442,7 @@ export function ChristmasFlowProvider({
                 <DialogDescription className="sr-only">
                   {copy.checkout.note}
                 </DialogDescription>
-                <div className="mt-4 rounded-xl border border-border p-4">
+                <div className="mt-3 rounded-xl border border-border p-3">
                   <p className="flex justify-between font-semibold">
                     <span>{copy.checkout.order}</span>
                     <span>{price}</span>
@@ -446,7 +452,7 @@ export function ChristmasFlowProvider({
                     {countLabel(copy, 'looks', selected.length, locale)}
                   </p>
                 </div>
-                <div className="mt-5">
+                <div className="mt-4">
                   <Input
                     autoComplete="email"
                     hasError={Boolean(checkoutError)}
@@ -469,10 +475,10 @@ export function ChristmasFlowProvider({
                   {copy.checkout.note}
                 </p>
               </DialogBody>
-              <DialogFooter className="border-t border-border p-5">
+              <DialogFooter className="border-t border-border p-4">
                 <Button
                   className={cn('w-full')}
-                  disabled={isPaying}
+                  disabled={isPaying || !isEmailValid}
                   size={ButtonSize.PUBLIC}
                   type="submit"
                 >

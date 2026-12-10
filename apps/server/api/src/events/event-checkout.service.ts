@@ -11,10 +11,12 @@ import { StripeService } from '@api/services/integrations/stripe/services/stripe
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   EVENT_PAGES,
+  type EventCurrency,
   type EventPack,
   type EventPageConfig,
   type EventSlug,
   findEventPack,
+  getEventCurrency,
   getEventPackMaxLooks,
   isEventSlug,
 } from '@genfeedai/contracts/constants';
@@ -64,8 +66,9 @@ function resolveEventPack(
   config: EventPageConfig,
   photos: number,
   lookKeys: readonly string[],
+  currency: EventCurrency,
 ): EventPack {
-  const pack = findEventPack(config, photos);
+  const pack = findEventPack(config, photos, currency);
   if (!pack) {
     throw new BadRequestException('That pack is not available.');
   }
@@ -104,7 +107,9 @@ export class EventCheckoutService {
 
     const email = normalizeEventEmail(dto.email);
     const orderId = randomUUID();
-    const pack = resolveEventPack(config, dto.photos, lookKeys);
+    // Pages in French, German and Spanish sell in euros, the rest in dollars.
+    const currency = getEventCurrency(dto.locale ?? DEFAULT_EVENT_LOCALE);
+    const pack = resolveEventPack(config, dto.photos, lookKeys, currency);
     const amountCents = pack.cents;
     const now = Date.now();
 
@@ -115,7 +120,7 @@ export class EventCheckoutService {
         checkouts: {
           create: { amountCents, lookKeys, photos: pack.photos },
         },
-        currency: config.pricing.currency,
+        currency,
         email,
         expiresAt: new Date(now + config.linkTtlDays * 24 * 60 * 60_000),
         id: orderId,
@@ -134,6 +139,7 @@ export class EventCheckoutService {
       cancelUrl: this.links.pageUrl(config.slug, locale),
       checkoutId: checkout.id,
       config,
+      currency,
       email,
       orderId,
       photos: pack.photos,
@@ -168,7 +174,9 @@ export class EventCheckoutService {
 
     const config = resolveEventConfig(order.slug);
     const lookKeys = resolveEventLookKeys(config, dto.lookKeys);
-    const pack = resolveEventPack(config, dto.photos, lookKeys);
+    // A further pack is sold in the currency the order was first paid in.
+    const currency = order.currency === 'eur' ? 'eur' : 'usd';
+    const pack = resolveEventPack(config, dto.photos, lookKeys, currency);
     const amountCents = pack.cents;
     // tenant-scope-ignore: the checkout belongs to an event order, which belongs to no organization.
     const checkout = await this.prisma.eventOrderCheckout.create({
@@ -185,6 +193,7 @@ export class EventCheckoutService {
       cancelUrl: photosUrl,
       checkoutId: checkout.id,
       config,
+      currency,
       email: order.email,
       orderId: order.id,
       photos: pack.photos,
@@ -198,6 +207,7 @@ export class EventCheckoutService {
     cancelUrl: string;
     checkoutId: string;
     config: EventPageConfig;
+    currency: EventCurrency;
     email: string;
     orderId: string;
     photos: number;
@@ -217,7 +227,7 @@ export class EventCheckoutService {
       line_items: [
         {
           price_data: {
-            currency: config.pricing.currency,
+            currency: input.currency,
             product: await this.ensureProductId(config),
             unit_amount: input.amountCents,
           },

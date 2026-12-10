@@ -176,6 +176,8 @@ test.describe('Website Christmas page', () => {
     await expect(page.getByRole('radio', { name: /3 photos/ })).toBeChecked();
     await expect(page.getByText('$4.99').first()).toBeVisible();
     await page.getByRole('button', { name: /Continue/ }).click();
+    // Pay stays off until there is an email.
+    await expect(page.getByRole('button', { name: /^Pay / })).toBeDisabled();
     await page.getByLabel('Email for your photos').fill('buyer@example.com');
     await page.getByRole('button', { name: /^Pay / }).click();
 
@@ -228,6 +230,17 @@ test.describe('Website Christmas page', () => {
     ).toBeVisible();
     await expect(page.getByText('1 of 3 photos ready')).toBeVisible();
     await expect(page.getByText('Payment received')).toHaveCount(0);
+    // The logo leads back to the Christmas page; Genfeed is only the footer line.
+    await expect(page.getByRole('link', { name: /home$/ })).toHaveAttribute(
+      'href',
+      '/christmas',
+    );
+    await expect(
+      page.locator('header').getByRole('link', { name: 'Discover Genfeed' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('link', { name: 'Discover Genfeed' }),
+    ).toHaveAttribute('href', /utm_source=event-christmas/);
   });
 
   test('keeps the photos page private and puts "Add more looks" first', async ({
@@ -307,6 +320,9 @@ test.describe('Website Christmas page', () => {
       await expect(
         page.getByRole('heading', { level: 1, name: heading }),
       ).toBeVisible();
+      // The same price points, in euros: never a dollar conversion.
+      await expect(page.getByText(/4,99\s€/).first()).toBeVisible();
+      await expect(page.getByText('$4.99')).toHaveCount(0);
     }
   });
 });

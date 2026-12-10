@@ -29,10 +29,12 @@ export interface EventPack {
   photos: number;
 }
 
+/** A currency an event sells in. Each has its own price points: euros are never a conversion of dollars. */
+export type EventCurrency = 'eur' | 'usd';
+
 export interface EventPagePricing {
-  currency: 'usd';
-  /** Smallest pack first. */
-  packs: readonly EventPack[];
+  /** Per currency, smallest pack first. */
+  prices: Record<EventCurrency, readonly EventPack[]>;
 }
 
 export interface EventPageConfig {
@@ -49,12 +51,18 @@ export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
     slug: 'christmas',
     label: 'Christmas',
     pricing: {
-      currency: 'usd',
-      packs: [
-        { cents: 299, photos: 1 },
-        { cents: 499, photos: 3 },
-        { cents: 799, photos: 10 },
-      ],
+      prices: {
+        eur: [
+          { cents: 299, photos: 1 },
+          { cents: 499, photos: 3 },
+          { cents: 799, photos: 10 },
+        ],
+        usd: [
+          { cents: 299, photos: 1 },
+          { cents: 499, photos: 3 },
+          { cents: 799, photos: 10 },
+        ],
+      },
     },
     linkTtlDays: 30,
     looks: [
@@ -63,42 +71,42 @@ export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
         label: 'Christmas card',
         description: 'Red and gold studio portrait',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-card.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-card-2.webp',
       },
       {
         key: 'christmas-fireside',
         label: 'Cozy fireside',
         description: 'Warm light, knit blanket',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-fireside.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-fireside-2.webp',
       },
       {
         key: 'christmas-santa-hat-selfie',
         label: 'Santa hat selfie',
         description: 'Bright, playful, made to share',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-santa-hat-selfie.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-santa-hat-selfie-2.webp',
       },
       {
         key: 'christmas-snow-globe',
         label: 'Snow globe',
         description: 'You inside a winter scene',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-snow-globe.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-snow-globe-2.webp',
       },
       {
         key: 'christmas-ugly-sweater',
         label: 'Ugly sweater',
         description: 'The family chat favourite',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-ugly-sweater.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-ugly-sweater-2.webp',
       },
       {
         key: 'christmas-winter-walk',
         label: 'Winter walk',
         description: 'Snowy street at dusk',
         coverUrl:
-          'https://cdn.genfeed.ai/assets/cards/presets/christmas-winter-walk.webp',
+          'https://cdn.genfeed.ai/assets/cards/presets/christmas-winter-walk-2.webp',
       },
     ],
   },
@@ -111,12 +119,28 @@ export function isEventSlug(value: string): value is EventSlug {
   return slugs.includes(value);
 }
 
+/** The pages in these languages sell in euros; every other page sells in dollars. */
+const EURO_LOCALES: readonly string[] = ['de', 'es', 'fr'];
+
+export function getEventCurrency(locale: string): EventCurrency {
+  return EURO_LOCALES.includes(locale) ? 'eur' : 'usd';
+}
+
+/** The packs sold in this currency, smallest first. */
+export function getEventPacks(
+  config: EventPageConfig,
+  currency: EventCurrency,
+): readonly EventPack[] {
+  return config.pricing.prices[currency];
+}
+
 /** The pack with exactly this many photos, or undefined when the event does not sell one. */
 export function findEventPack(
   config: EventPageConfig,
   photos: number,
+  currency: EventCurrency,
 ): EventPack | undefined {
-  return config.pricing.packs.find((pack) => pack.photos === photos);
+  return getEventPacks(config, currency).find((pack) => pack.photos === photos);
 }
 
 /** Most looks a pack can cover: one photo per look at least, and never more looks than the event has. */

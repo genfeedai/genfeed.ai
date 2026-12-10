@@ -46,7 +46,7 @@ export default async function LocaleChristmasPhotosPage({
   const copy = getChristmasCopy(locale);
 
   return (
-    <ChristmasPageFrame copy={copy} isStandalone={false} surface="photos">
+    <ChristmasPageFrame isStandalone={false}>
       <ChristmasPhotos
         config={config}
         copy={copy}

@@ -7,8 +7,9 @@ import Link from 'next/link';
 import { type ReactNode, useEffect, useState } from 'react';
 
 export interface LandingTopbarProps {
-  ctaHref: string;
-  ctaLabel: string;
+  /** Without a CTA (and no `primaryAction`) the bar is just the logo. */
+  ctaHref?: string;
+  ctaLabel?: string;
   /**
    * CSS selector of an in-page CTA. While it is on screen the topbar CTA is
    * hidden at every breakpoint, because the hero button already owns the tap;
@@ -83,23 +84,24 @@ export default function LandingTopbar({
             </Button>
           ) : null}
 
-          {primaryAction ?? (
-            <Button
-              size={ButtonSize.PUBLIC}
-              asChild
-              className="h-11 px-2 text-xs tracking-label sm:px-5 sm:text-sm"
-            >
-              <Link
-                href={ctaHref}
-                target={ctaHref.startsWith('/') ? undefined : '_blank'}
-                rel={
-                  ctaHref.startsWith('/') ? undefined : 'noopener noreferrer'
-                }
+          {primaryAction ??
+            (ctaHref && ctaLabel ? (
+              <Button
+                size={ButtonSize.PUBLIC}
+                asChild
+                className="h-11 px-2 text-xs tracking-label sm:px-5 sm:text-sm"
               >
-                {ctaLabel}
-              </Link>
-            </Button>
-          )}
+                <Link
+                  href={ctaHref}
+                  target={ctaHref.startsWith('/') ? undefined : '_blank'}
+                  rel={
+                    ctaHref.startsWith('/') ? undefined : 'noopener noreferrer'
+                  }
+                >
+                  {ctaLabel}
+                </Link>
+              </Button>
+            ) : null)}
         </div>
       </div>
     </header>

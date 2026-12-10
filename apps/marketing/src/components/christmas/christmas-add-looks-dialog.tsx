@@ -22,6 +22,7 @@ import {
   MOST_POPULAR_PACK_PHOTOS,
   maxLooksFor,
   packPrice,
+  packsFor,
 } from './christmas-format';
 import ChristmasLookPicker from './christmas-look-picker';
 import ChristmasPackPicker from './christmas-pack-picker';
@@ -46,17 +47,17 @@ export default function ChristmasAddLooksDialog({
 }: ChristmasAddLooksDialogProps): React.ReactElement {
   const [photos, setPhotos] = useState(
     () =>
-      config.pricing.packs.find(
+      packsFor(config, locale).find(
         (pack) => pack.photos === MOST_POPULAR_PACK_PHOTOS,
       )?.photos ??
-      config.pricing.packs[0]?.photos ??
+      packsFor(config, locale)[0]?.photos ??
       1,
   );
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [isPaying, setIsPaying] = useState(false);
-  const maxLooks = maxLooksFor(config, photos);
-  const total = packPrice(config, photos);
+  const maxLooks = maxLooksFor(config, photos, locale);
+  const total = packPrice(config, photos, locale);
 
   /** A pack covers at most `maxLooks` looks: the newest picks stay. */
   function chooseLooks(keys: string[]) {
@@ -65,7 +66,9 @@ export default function ChristmasAddLooksDialog({
 
   function choosePack(next: number) {
     setPhotos(next);
-    setSelected((current) => current.slice(0, maxLooksFor(config, next)));
+    setSelected((current) =>
+      current.slice(0, maxLooksFor(config, next, locale)),
+    );
   }
 
   async function handleAdd() {

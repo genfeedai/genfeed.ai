@@ -20,7 +20,7 @@ export default async function ChristmasThanksPage({
   const { session_id: sessionId } = await searchParams;
 
   return (
-    <ChristmasPageFrame copy={copy} isStandalone surface="thanks">
+    <ChristmasPageFrame isStandalone>
       <ChristmasThanks copy={copy} locale="en" sessionId={sessionId} />
     </ChristmasPageFrame>
   );

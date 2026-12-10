@@ -6,7 +6,6 @@ export const CHRISTMAS_COPY_ES: ChristmasCopy = {
     titleLines: ['Tus fotos de Navidad', 'empiezan con una foto'],
   },
   checkout: {
-    emailError: 'Escribe tu correo para que podamos enviarte las fotos',
     emailLabel: 'Correo para tus fotos',
     emailPlaceholder: 'tu@ejemplo.com',
     failed: 'El pago no se inició. Inténtalo de nuevo.',

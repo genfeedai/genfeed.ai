@@ -84,14 +84,15 @@ describe('Christmas photos page', () => {
     });
   });
 
-  it('shows the photos grouped by look under the private link', async () => {
+  it('shows every photo in one grid under the private link', async () => {
     const copy = renderPage();
 
     expect(
-      await screen.findByRole('heading', { name: 'Christmas card' }),
+      await screen.findByRole('button', { name: 'Christmas card 1' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Snow globe' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Snow globe 3' })).toBeVisible();
     expect(screen.getAllByRole('img')).toHaveLength(6);
+    expect(screen.queryByRole('heading', { name: 'Snow globe' })).toBeNull();
     expect(screen.getByText(copy.photos.badge)).toBeVisible();
     expect(getEventOrder).toHaveBeenCalledWith('tok_123');
   });
