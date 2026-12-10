@@ -38,6 +38,7 @@ import {
   useState,
 } from 'react';
 import MenuItem from '@/components/menus/item/MenuItem';
+import ModalScopeSwitchers from '@/components/shell/ModalScopeSwitchers';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { CONNECTORS_MENU_ITEMS } from '@/config/connectors-menu-items.config';
 import { translateMenuLabel } from '@/config/menu-labels';
@@ -181,6 +182,7 @@ function ConnectorsModalControls({
       data-testid="connectors-modal-controls"
     >
       <div className="sr-only" ref={slotRefs.titleElement} />
+      <ModalScopeSwitchers />
       <div
         className="flex min-w-0 flex-1 items-center gap-2 empty:hidden [&>*]:min-w-0 [&>*]:flex-1"
         data-testid="page-header-tools"

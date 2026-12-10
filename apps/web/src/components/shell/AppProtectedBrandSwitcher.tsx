@@ -7,9 +7,12 @@ import {
   getBrandOrganizationSlug,
 } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { createOrganizationAppRoute } from '@genfeedai/contracts/constants';
+import {
+  carryModalParams,
+  createOrganizationAppRoute,
+} from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef } from 'react';
 import { isPersonalSettingsPage } from '@/components/layouts/protected/app-protected-layout.settings-scope';
@@ -42,6 +45,8 @@ export default function AppProtectedBrandSwitcher({
 }: AppProtectedBrandSwitcherProps) {
   const pathname = usePathname() ?? '';
   const { push } = useRouter();
+  // An open Settings or Connectors modal stays open across the switch.
+  const searchString = useSearchParams()?.toString() ?? '';
   const translate = useTranslations('common.sidebar');
   const {
     brandId,
@@ -93,15 +98,26 @@ export default function AppProtectedBrandSwitcher({
         // Stay on the surface (agent, studio, …) but drop a selected
         // conversation — that thread belongs to the previous brand.
         push(
-          getBrandSwitchHref({
-            nextBrandSlug: nextBrand.slug,
-            nextOrgSlug,
-            pathname,
-          }),
+          carryModalParams(
+            getBrandSwitchHref({
+              nextBrandSlug: nextBrand.slug,
+              nextOrgSlug,
+              pathname,
+            }),
+            searchString,
+          ),
         );
       }
     },
-    [brands, effectiveOrgSlug, pathname, push, setBrandId, setOrganizationId],
+    [
+      brands,
+      effectiveOrgSlug,
+      pathname,
+      push,
+      searchString,
+      setBrandId,
+      setOrganizationId,
+    ],
   );
 
   // A logo that fails to load is usually an expired signed URL held in the
@@ -124,13 +140,16 @@ export default function AppProtectedBrandSwitcher({
       // brand-only settings (publishing, voice, …) fall back to org brands
       // instead of a 404 on /:org/~/settings/publishing.
       push(
-        createOrganizationAppRoute(
-          effectiveOrgSlug,
-          resolveOrganizationScopePath(getCurrentBrandScopedPath(pathname)),
+        carryModalParams(
+          createOrganizationAppRoute(
+            effectiveOrgSlug,
+            resolveOrganizationScopePath(getCurrentBrandScopedPath(pathname)),
+          ),
+          searchString,
         ),
       );
     }
-  }, [effectiveOrgSlug, pathname, push, setBrandId]);
+  }, [effectiveOrgSlug, pathname, push, searchString, setBrandId]);
 
   // The page itself (never the session-backfilled useOrgUrl slugs) decides
   // whether this is a personal-account settings page, flat or org-scoped copy,

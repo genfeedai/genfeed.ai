@@ -43,6 +43,7 @@ import {
   useState,
 } from 'react';
 import MenuItem from '@/components/menus/item/MenuItem';
+import ModalScopeSwitchers from '@/components/shell/ModalScopeSwitchers';
 import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import { translateMenuLabel } from '@/config/menu-labels';
 import { buildSettingsMenuItems } from '@/config/settings-menu-items.config';
@@ -308,10 +309,11 @@ export default function SettingsModal(): ReactElement | null {
                 <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                   <div className="mx-auto flex w-full max-w-3xl flex-col">
                     <div
-                      className="flex items-center gap-2 px-6 pt-6 empty:hidden"
+                      className="flex items-center gap-2 px-6 pt-6"
                       data-testid="settings-modal-controls"
                     >
                       <div className="sr-only" ref={slotRefs.titleElement} />
+                      <ModalScopeSwitchers />
                       <div
                         className="flex min-w-0 flex-1 items-center gap-2 empty:hidden [&>*]:min-w-0 [&>*]:flex-1"
                         ref={slotRefs.toolsElement}

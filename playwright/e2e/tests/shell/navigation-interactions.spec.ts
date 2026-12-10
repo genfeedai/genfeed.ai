@@ -337,17 +337,18 @@ test.describe('Shell — navigation interactions', () => {
 
     const settings = desktopRail
       .getByTestId('app-rail-account')
-      .getByRole('link', { name: 'Settings' });
+      .getByRole('button', { name: 'Settings' });
     await expect(settings).toBeVisible();
     await settings.click();
-    await authenticatedPage.waitForURL(/\/settings(?:[/?#]|$)/, {
+    await authenticatedPage.waitForURL(/[?&]settings=/, {
       timeout: 30_000,
     });
+    await expect(authenticatedPage.getByTestId('settings-modal')).toBeVisible();
     await expect(
       desktopRail
         .getByTestId('app-rail-account')
-        .getByRole('link', { name: 'Settings' }),
-    ).toHaveAttribute('aria-current', 'page');
+        .getByRole('button', { name: 'Settings' }),
+    ).toHaveAttribute('aria-pressed', 'true');
 
     await assertHealthy(authenticatedPage);
   });
@@ -376,7 +377,7 @@ test.describe('Shell — navigation interactions', () => {
     await expect(
       desktopRail
         .getByTestId('app-rail-account')
-        .getByRole('link', { name: 'Settings' }),
+        .getByRole('button', { name: 'Settings' }),
     ).toBeVisible();
 
     await more.click();

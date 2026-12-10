@@ -39,6 +39,10 @@ vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ brandSlug: scope.brandSlug }),
 }));
 
+vi.mock('@/components/shell/ModalScopeSwitchers', () => ({
+  default: () => <div data-testid="modal-scope-switchers" />,
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -225,5 +229,15 @@ describe('ConnectorsModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(modal.close).toHaveBeenCalled();
+  });
+
+  it('puts the organization and brand dropdowns at the left of the controls row', () => {
+    render(<ConnectorsModal />);
+
+    expect(
+      within(screen.getByTestId('connectors-modal-controls')).getByTestId(
+        'modal-scope-switchers',
+      ),
+    ).toBeInTheDocument();
   });
 });

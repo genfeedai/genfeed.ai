@@ -31,6 +31,10 @@ vi.mock('@/components/shell/use-available-rail-apps', () => ({
   useHasAppsBeyondDashboard: () => false,
 }));
 
+vi.mock('@/components/shell/ModalScopeSwitchers', () => ({
+  default: () => <div data-testid="modal-scope-switchers" />,
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -95,6 +99,16 @@ describe('SettingsModal', () => {
     expect(menu.queryByRole('button', { name: 'Models' })).toBeNull();
     expect(menu.queryByRole('button', { name: 'Modules' })).toBeNull();
     expect(screen.getByTestId('page-stub')).toHaveTextContent('org general');
+  });
+
+  it('puts the organization and brand dropdowns at the left of the controls row', () => {
+    render(<SettingsModal />);
+
+    expect(
+      within(screen.getByTestId('settings-modal-controls')).getByTestId(
+        'modal-scope-switchers',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('switches page from the menu', () => {
