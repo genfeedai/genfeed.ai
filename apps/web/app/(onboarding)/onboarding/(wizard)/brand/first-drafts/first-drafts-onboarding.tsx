@@ -148,7 +148,12 @@ export default function FirstDraftsOnboarding() {
         ? 'max-w-3xl'
         : 'max-w-2xl';
   // The kit shown beside the campaign image: the scan while it is in memory,
-  // otherwise the saved brand, which is all there is after Checkout returns.
+  // otherwise the saved brand (with its saved voice tone or the scanned tone
+  // carried across Checkout).
+  const savedTone =
+    selectedBrand?.agentConfig?.voice?.tone?.trim() ||
+    state.scannedTone ||
+    undefined;
   const kit: SignupPrefillSummary | undefined =
     state.scan?.summary ??
     (selectedBrand
@@ -158,6 +163,7 @@ export default function FirstDraftsOnboarding() {
           name: selectedBrand.label,
           primaryColor: selectedBrand.primaryColor,
           secondaryColor: selectedBrand.secondaryColor,
+          ...(savedTone ? { tone: savedTone } : {}),
         }
       : undefined);
   const brandName =
