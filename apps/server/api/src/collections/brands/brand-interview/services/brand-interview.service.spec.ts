@@ -103,6 +103,7 @@ describe('BrandInterviewService', () => {
     checkOrganizationCreditsAvailable: ReturnType<typeof vi.fn>;
     deductCreditsFromOrganization: ReturnType<typeof vi.fn>;
     getOrganizationCreditsBalance: ReturnType<typeof vi.fn>;
+    isNeverPaid: ReturnType<typeof vi.fn>;
   };
   let cacheService: {
     invalidate: ReturnType<typeof vi.fn>;
@@ -131,6 +132,7 @@ describe('BrandInterviewService', () => {
       checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
       deductCreditsFromOrganization: vi.fn().mockResolvedValue(undefined),
       getOrganizationCreditsBalance: vi.fn().mockResolvedValue(1000),
+      isNeverPaid: vi.fn().mockResolvedValue(false),
     };
     cacheService = {
       invalidate: vi.fn().mockResolvedValue(undefined),
@@ -286,6 +288,59 @@ describe('BrandInterviewService', () => {
       await expect(
         service.start('nonexistent', 'org-1', 'user-1'),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('starts the first interview session for free when the organization has never paid', async () => {
+      brandDelegate.findFirst.mockResolvedValue(makeEmptyBrand());
+      interviewDelegate.findFirst
+        .mockResolvedValueOnce(null) // no active session
+        .mockResolvedValueOnce(null); // no prior session for org
+      creditsService.isNeverPaid.mockResolvedValue(true);
+      creditsService.checkOrganizationCreditsAvailable.mockResolvedValue(false);
+      creditsService.getOrganizationCreditsBalance.mockResolvedValue(0);
+      interviewDelegate.create.mockImplementation(({ data }) =>
+        Promise.resolve(makeSession({ ...data, id: 'never-paid-1' })),
+      );
+
+      const result = await service.start('brand-1', 'org-1', 'user-1');
+
+      expect(result.interviewId).toBe('never-paid-1');
+      expect(result.creditsCharged).toBe(0);
+      expect(interviewDelegate.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          creditsCharged: 0,
+          organizationId: 'org-1',
+        }),
+      });
+      expect(
+        creditsService.checkOrganizationCreditsAvailable,
+      ).not.toHaveBeenCalled();
+      expect(
+        creditsService.deductCreditsFromOrganization,
+      ).not.toHaveBeenCalled();
+      expect(interviewDelegate.findFirst).toHaveBeenNthCalledWith(2, {
+        select: { id: true },
+        where: { isDeleted: false, organizationId: 'org-1' },
+      });
+    });
+
+    it('charges credits for a second interview session when a never-paid organization already had one', async () => {
+      brandDelegate.findFirst.mockResolvedValue(makeEmptyBrand());
+      interviewDelegate.findFirst
+        .mockResolvedValueOnce(null) // no active session
+        .mockResolvedValueOnce({ id: 'earlier-session' }); // prior org session exists
+      creditsService.isNeverPaid.mockResolvedValue(true);
+      creditsService.checkOrganizationCreditsAvailable.mockResolvedValue(false);
+      creditsService.getOrganizationCreditsBalance.mockResolvedValue(0);
+
+      await expect(
+        service.start('brand-2', 'org-1', 'user-1'),
+      ).rejects.toBeInstanceOf(InsufficientCreditsException);
+
+      expect(interviewDelegate.create).not.toHaveBeenCalled();
+      expect(
+        creditsService.deductCreditsFromOrganization,
+      ).not.toHaveBeenCalled();
     });
   });
 

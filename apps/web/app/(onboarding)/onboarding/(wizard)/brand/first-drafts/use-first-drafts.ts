@@ -151,6 +151,14 @@ function readUnderstood(view: unknown): FirstDraftsUnderstood | null {
     : null;
 }
 
+function readScannedTone(view: unknown): string | null {
+  if (typeof view !== 'object' || view === null || !('tone' in view))
+    return null;
+  return typeof view.tone === 'string' && view.tone.trim()
+    ? view.tone.trim()
+    : null;
+}
+
 /** The first offer and audience the scan found on the site, if it found any. */
 function readScanUnderstood(
   scan: IOnboardingScanResult,
@@ -193,6 +201,7 @@ export function useFirstDrafts(): FirstDraftsState {
   const [workingStep, setWorkingStep] =
     useState<FirstDraftsWorkingStep>('scanning');
   const [scan, setScan] = useState<IOnboardingScanResult | null>(null);
+  const [scannedTone, setScannedTone] = useState<string | null>(null);
   const [result, setResult] = useState<IOnboardingFirstDraftsResult | null>(
     null,
   );
@@ -301,6 +310,7 @@ export function useFirstDrafts(): FirstDraftsState {
     setSavingPostIds([]);
     pendingFeedback.current.clear();
     setScan(null);
+    setScannedTone(null);
     setUnderstood(null);
     setRound(0);
     setError(null);
@@ -345,6 +355,7 @@ export function useFirstDrafts(): FirstDraftsState {
             ? view.url
             : '';
         setUrl(storedUrl || resolved.websiteUrl || '');
+        setScannedTone(readScannedTone(view));
         setUnderstood(readUnderstood(view));
         const savedInput = readHasBrandInput(view);
         setHasBrandInput(savedInput);
@@ -421,6 +432,7 @@ export function useFirstDrafts(): FirstDraftsState {
           context: savedContext,
           hasBrandInput,
           phase: savedPhase,
+          tone: scannedTone,
           understood,
           url,
         }),
@@ -431,6 +443,7 @@ export function useFirstDrafts(): FirstDraftsState {
     isRestoring,
     resolvedScope,
     savedContext,
+    scannedTone,
     scopeKey,
     storageKey,
     understood,
@@ -515,6 +528,7 @@ export function useFirstDrafts(): FirstDraftsState {
           );
           if (controller.signal.aborted || liveScope.current !== epoch) return;
           setScan(scanned);
+          setScannedTone(scanned.summary?.tone?.trim() || null);
           setUnderstood(readScanUnderstood(scanned));
           if (scanned.status !== 'scanned') {
             setPhase('context');
@@ -591,6 +605,7 @@ export function useFirstDrafts(): FirstDraftsState {
     const link = url;
     setError(null);
     setScan(null);
+    setScannedTone(null);
     setIsScanning(true);
     setHasBrandInput(true);
     setPhase('trial');
@@ -604,6 +619,7 @@ export function useFirstDrafts(): FirstDraftsState {
         if (controller.signal.aborted || liveScope.current !== epoch)
           return false;
         setScan(scanned);
+        setScannedTone(scanned.summary?.tone?.trim() || null);
         setUnderstood(readScanUnderstood(scanned));
         if (scanned.status === 'scanned') {
           scannedUrl.current = link;
@@ -963,6 +979,7 @@ export function useFirstDrafts(): FirstDraftsState {
     result,
     round,
     scan,
+    scannedTone,
     understood,
     url,
     verdicts,
