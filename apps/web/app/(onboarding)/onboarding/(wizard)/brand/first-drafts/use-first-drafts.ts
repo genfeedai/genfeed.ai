@@ -1013,6 +1013,7 @@ export function useFirstDrafts(): FirstDraftsState {
     isInterview,
     interviewAnswers,
     onInterviewComplete: (answers) => {
+      if (liveScope.current !== scopeKey) return;
       setInterviewAnswers(answers);
       setSavedContext(null);
       setHasBrandInput(true);
