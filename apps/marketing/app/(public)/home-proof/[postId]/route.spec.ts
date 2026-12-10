@@ -1,6 +1,6 @@
 import { HOME_PROOF_BRANDS } from '@data/home-proof.data';
 import { testId } from '@genfeedai/helpers/testing/test-id.helper';
-import type { NextRequest } from 'next/server';
+import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route';
 
@@ -46,13 +46,24 @@ function stubApi(document: unknown, status = 200) {
   );
 }
 
-function call(postId: string) {
-  return GET({} as NextRequest, { params: Promise.resolve({ postId }) });
+function call(postId: string, query = '') {
+  return GET(
+    new NextRequest(`https://genfeed.ai/home-proof/${postId}${query}`),
+    {
+      params: Promise.resolve({ postId }),
+    },
+  );
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+const findPublicProfileBySlug = vi.hoisted(() => vi.fn());
+
+vi.mock('@services/external/public.service', () => ({
+  PublicService: { getInstance: () => ({ findPublicProfileBySlug }) },
+}));
 
 describe('home proof picture route', () => {
   it('redirects to the first picture of one of our posts, cached for less than the signature lasts', async () => {
@@ -96,5 +107,50 @@ describe('home proof picture route', () => {
     stubApi({ errors: [] }, 404);
 
     expect((await call(POST_ID)).status).toBe(404);
+  });
+
+  describe('the brand picture', () => {
+    const LOGO = 'https://cdn.genfeed.ai/logos/brand-one?Expires=1&Signature=s';
+
+    it('redirects to the picture of the brand that posted, from the same cache window', async () => {
+      stubApi(postDocument({}));
+      findPublicProfileBySlug.mockResolvedValue({ logoUrl: LOGO });
+
+      const response = await call(POST_ID, '?picture=avatar');
+
+      expect(findPublicProfileBySlug).toHaveBeenCalledWith(
+        HOME_PROOF_BRANDS[0].slug,
+      );
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(LOGO);
+      expect(response.headers.get('cache-control')).toBe(
+        'public, max-age=60, s-maxage=300',
+      );
+    });
+
+    it('refuses a brand picture that is not on the CDN', async () => {
+      stubApi(postDocument({}));
+      findPublicProfileBySlug.mockResolvedValue({
+        logoUrl: 'https://evil.example/logo.png',
+      });
+
+      expect((await call(POST_ID, '?picture=avatar')).status).toBe(404);
+    });
+
+    it('answers 404 when the brand has no picture or the profile cannot be read', async () => {
+      stubApi(postDocument({}));
+      findPublicProfileBySlug.mockResolvedValue({ logoUrl: null });
+      expect((await call(POST_ID, '?picture=avatar')).status).toBe(404);
+
+      findPublicProfileBySlug.mockRejectedValue(new Error('down'));
+      expect((await call(POST_ID, '?picture=avatar')).status).toBe(404);
+    });
+
+    it('never shows the picture of a brand that is not ours', async () => {
+      stubApi(postDocument({ brandId: 'a-customers-brand' }));
+
+      expect((await call(POST_ID, '?picture=avatar')).status).toBe(404);
+      expect(findPublicProfileBySlug).not.toHaveBeenCalled();
+    });
   });
 });

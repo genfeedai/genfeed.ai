@@ -29,6 +29,12 @@ export interface HomeScreenCopy {
   caption: string;
 }
 
+/** One ad the trend-to-ad scene makes: its line and the trend it came from. */
+export interface HomeTrendAdCopy {
+  cta: string;
+  headline: string;
+}
+
 export interface HomeAskCopy {
   ask: string;
   hrefLabel: string;
@@ -92,6 +98,10 @@ export interface HomeCopy {
     title: string;
   };
   market: {
+    /** The Ads window of the trend-to-ad scene: what the brand's own ads are called. */
+    adsCaption: string;
+    /** The three ads the scene makes from the three trends it picks, in order. */
+    ads: readonly [HomeTrendAdCopy, HomeTrendAdCopy, HomeTrendAdCopy];
     body: string;
     /** Takes the free scan limit, written in this language. */
     everyAccountBody: (freeScans: string) => string;
@@ -100,8 +110,14 @@ export interface HomeCopy {
     /** Takes the Pro and the Scale scan limits. */
     planBody: (proScans: string, scaleScans: string) => string;
     planTitle: string;
+    /** The small chip on an ad made from a trend. */
+    remixedChip: string;
     seePlans: string;
     title: string;
+    /** The caption of the Trends window. */
+    trendsCaption: string;
+    /** The label over the wall of trending videos. */
+    trendsLabel: string;
   };
   meta: {
     description: string;
@@ -121,8 +137,9 @@ export interface HomeCopy {
     text: (planPrice: string, packPrice: string) => string;
   };
   pricing: {
-    /** The small line over each of the four columns of the strip. */
+    /** The small line over each of the five columns of the strip. */
     subtitles: {
+      creator: string;
       enterprise: string;
       payg: string;
       pro: string;
@@ -132,14 +149,31 @@ export interface HomeCopy {
     viewAll: string;
   };
   product: {
-    ads: HomeBoardPieceCopy;
-    articles: HomeBoardPieceCopy & { headline: string };
+    ads: HomeBoardPieceCopy & { cta: string; headline: string };
+    articles: HomeBoardPieceCopy & {
+      dek: string;
+      headline: string;
+      readTime: string;
+    };
     badge: string;
     body: string;
     eyebrow: string;
     images: HomeBoardPieceCopy;
-    newsletters: HomeBoardPieceCopy & { subject: string; subjectLabel: string };
-    posts: HomeBoardPieceCopy & { text: string };
+    newsletters: HomeBoardPieceCopy & {
+      body: string;
+      cta: string;
+      preview: string;
+      subject: string;
+      subjectLabel: string;
+    };
+    posts: HomeBoardPieceCopy & {
+      /** The brand the drafts are written for, and its handle. */
+      handle: string;
+      name: string;
+      /** The second draft, written for LinkedIn. */
+      professionalText: string;
+      text: string;
+    };
     presenter: HomeBoardPieceCopy;
     request: string;
     title: string;
@@ -154,9 +188,7 @@ export interface HomeCopy {
     title: string;
   };
   screens: {
-    ads: HomeScreenCopy;
     postDraft: HomeScreenCopy;
     postScheduled: HomeScreenCopy;
-    trends: HomeScreenCopy;
   };
 }

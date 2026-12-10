@@ -1,10 +1,13 @@
 import { HOME_PROOF_BRANDS } from '@data/home-proof.data';
 import { EnvironmentService } from '@services/core/environment.service';
+import { PublicService } from '@services/external/public.service';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
  * The first picture of one of our own public posts, as a redirect to a freshly
- * signed CDN address. The API signs media for about 20 minutes, so the homepage
+ * signed CDN address. With `?picture=avatar` it is the picture of the brand
+ * that posted it instead, which is signed the same way and so cannot be held
+ * by the page either. The API signs media for about 20 minutes, so the homepage
  * (which is rendered ahead of time) cannot hold those addresses; it points
  * its images here instead, and the redirect is cached for less than the
  * signature lasts.
@@ -40,7 +43,7 @@ function isCdnUrl(value: string): boolean {
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ postId: string }> },
 ): Promise<NextResponse> {
   const { postId } = await params;
@@ -58,8 +61,23 @@ export async function GET(
   const document = (await response.json()) as PostDocument;
 
   const brandId = document.data?.relationships?.brand?.data?.id;
-  if (!HOME_PROOF_BRANDS.some((brand) => brand.id === brandId)) {
+  const brand = HOME_PROOF_BRANDS.find((item) => item.id === brandId);
+  if (!brand) {
     return notFound();
+  }
+
+  if (request.nextUrl.searchParams.get('picture') === 'avatar') {
+    const profile = await PublicService.getInstance()
+      .findPublicProfileBySlug(brand.slug)
+      .catch(() => null);
+    const logo = profile?.logoUrl;
+    if (!logo || !isCdnUrl(logo)) {
+      return notFound();
+    }
+    return NextResponse.redirect(logo, {
+      headers: { 'Cache-Control': REDIRECT_CACHE },
+      status: 302,
+    });
   }
 
   const firstId = document.data?.relationships?.ingredients?.data?.[0]?.id;

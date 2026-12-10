@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { HomeProofFallback, HomeProofView } from '@web-components/home/_proof';
 import type { ImgHTMLAttributes } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ vi.mock('next/image', () => ({
 
 const POST = {
   brandName: 'Koro',
+  brandSlug: 'koropompom',
   caption: 'New hire at my desk',
   id: 'post-one-aaaaaaaaaaaaaaaaaaaa',
   label: 'Koro sofa day carousel',
@@ -38,10 +39,10 @@ describe('HomeProofView', () => {
   it('opens each post on its platform and loads its picture through the proof route', () => {
     render(<HomeProofView articles={[]} posts={[POST]} />);
 
-    const list = screen.getByRole('list', {
-      name: 'Posts published with Genfeed',
-    });
-    const links = within(list).getAllByRole('link');
+    const links = screen
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('target') === '_blank');
+    expect(links.length).toBeGreaterThan(0);
     for (const link of links) {
       expect(link).toHaveAttribute('href', POST.url);
       expect(link).toHaveAttribute('target', '_blank');
@@ -51,6 +52,22 @@ describe('HomeProofView', () => {
       screen.getByRole('img', { name: /Koro: Koro sofa day carousel/ }),
     ).toHaveAttribute('data-src', `/home-proof/${POST.id}`);
     expect(screen.getByText('26 Nov 2026')).toBeInTheDocument();
+  });
+
+  it('shows who posted and on which network on each post', () => {
+    render(<HomeProofView articles={[]} posts={[POST]} />);
+
+    expect(screen.getByText('@koropompom on Instagram')).toBeInTheDocument();
+  });
+
+  it('lays the posts and the articles out in one masonry grid', () => {
+    const { container } = render(
+      <HomeProofView articles={[ARTICLE]} posts={[POST]} />,
+    );
+
+    const grid = container.querySelector('[data-masonry-layout="ordered"]');
+    expect(grid).not.toBeNull();
+    expect(grid?.querySelectorAll('[data-masonry-item]')).toHaveLength(2);
   });
 
   it('shows no view, like or follower number', () => {

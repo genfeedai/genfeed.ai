@@ -30,7 +30,7 @@ export const HOME_PROOF_BRANDS: readonly HomeProofBrand[] = [
 export const HOME_PROOF_ARTICLE_BRAND = HOME_PROOF_BRANDS[2];
 
 /** Posts shown per brand, so no one brand fills the row. */
-export const HOME_PROOF_POSTS_PER_BRAND = 2;
+export const HOME_PROOF_POSTS_PER_BRAND = 3;
 export const HOME_PROOF_ARTICLE_COUNT = 3;
 
 /** The list is cached by the API for 10 minutes; the page follows it. */
@@ -38,6 +38,8 @@ export const HOME_PROOF_REVALIDATE_SECONDS = 600;
 
 export interface HomeProofPost {
   brandName: string;
+  /** The brand's profile slug, which is its handle. */
+  brandSlug: string;
   caption: string;
   id: string;
   label: string;
@@ -149,6 +151,7 @@ export function parseProofPosts(
     }
     posts.push({
       brandName: brand.name,
+      brandSlug: brand.slug,
       caption: toProofCaption(text(attributes.description)),
       id,
       label: text(attributes.label),

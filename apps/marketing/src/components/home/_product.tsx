@@ -5,6 +5,7 @@ import type {
   HomeBoardTextProps,
   HomeOutputAsset,
 } from '@props/website/home.props';
+import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { buttonVariants } from '@ui/primitives/button.variants';
 import {
@@ -14,8 +15,12 @@ import {
 } from '@ui/primitives/grid-frame';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import { localizeOutputAssets } from '@web-components/home/_assets';
+import {
+  HOME_AD_RATIOS,
+  localizeOutputAssets,
+} from '@web-components/home/_assets';
 import { getHomeCopy } from '@website-src/i18n/copy/home';
+import type { HomeCopy } from '@website-src/i18n/copy/home-types';
 import {
   DEFAULT_MARKETING_LOCALE,
   type MarketingLocale,
@@ -86,6 +91,128 @@ function PieceCaption({
   );
 }
 
+/** One draft post as the editor shows it: who writes it, where it goes, the words. */
+function PostDraft({
+  className,
+  handle,
+  name,
+  network,
+  text,
+}: {
+  className?: string;
+  handle: string;
+  name: string;
+  network: string;
+  text: string;
+}): React.ReactElement {
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <div className="flex items-center gap-2">
+        <Avatar name={name} size="sm" />
+        <Text as="span" size="xs" weight="semibold">
+          {name}
+        </Text>
+        <Text as="span" className="hidden sm:inline" color="muted" size="xs">
+          {handle}
+        </Text>
+        <Badge className="ml-auto" isMono variant="outline">
+          {network}
+        </Badge>
+      </div>
+      <Text as="p" className="line-clamp-3 leading-5 lg:line-clamp-2" size="sm">
+        {text}
+      </Text>
+    </div>
+  );
+}
+
+/**
+ * The ad in the three ratios an ad account takes, side by side. Each frame
+ * is as wide as its ratio needs at one shared height, so the three read as
+ * one ad cut three ways. The headline sits on the two that are big enough to
+ * hold it.
+ */
+function AdsPiece({
+  copy,
+}: {
+  copy: HomeCopy['product']['ads'];
+}): React.ReactElement {
+  const frame = 'relative overflow-hidden rounded-md bg-tertiary outline-media';
+  const headline = (
+    <>
+      <div
+        className={
+          'pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/75 to-transparent' /* design-system-allow-content-color -- legibility scrim over image */
+        }
+      />
+      <Text
+        as="p"
+        className={
+          'absolute inset-x-2 bottom-2 line-clamp-2 text-xs font-semibold leading-tight text-white' /* design-system-allow-content-color -- headline over ad image */
+        }
+      >
+        {copy.headline}
+      </Text>
+    </>
+  );
+
+  return (
+    <GridFrameCell
+      as="li"
+      className={cn(TILE, 'col-span-2 flex flex-col justify-between gap-4')}
+      data-reveal="scale"
+      padding="sm"
+    >
+      <span className="absolute right-3 top-3 z-10">
+        <Badge isMono variant="outline">
+          9:16 · 1:1 · 16:9
+        </Badge>
+      </span>
+      <div className="flex items-end gap-2 pt-7">
+        <div className={cn(frame, 'aspect-[9/16] h-24 sm:h-28 lg:h-36')}>
+          <Image
+            alt=""
+            className="object-cover"
+            fill
+            sizes="80px"
+            src={HOME_AD_RATIOS.portrait}
+          />
+        </div>
+        <div className={cn(frame, 'aspect-square h-24 sm:h-28 lg:h-36')}>
+          <Image
+            alt=""
+            className="object-cover"
+            fill
+            sizes="160px"
+            src={HOME_AD_RATIOS.square}
+          />
+          {headline}
+        </div>
+        <div className={cn(frame, 'hidden aspect-video h-28 sm:block lg:h-32')}>
+          <Image
+            alt=""
+            className="object-cover"
+            fill
+            sizes="280px"
+            src={HOME_AD_RATIOS.landscape}
+          />
+          {headline}
+          <span className="absolute right-2 top-2">
+            <Badge casing="normal" variant="overlay">
+              {copy.cta}
+            </Badge>
+          </span>
+        </div>
+      </div>
+      <PieceCaption
+        destination={copy.destination}
+        isOverMedia={false}
+        label={copy.label}
+      />
+    </GridFrameCell>
+  );
+}
+
 function MediaPiece({
   asset,
   className = '',
@@ -153,9 +280,7 @@ function TextPiece({
       data-reveal="scale"
       padding="sm"
     >
-      <div aria-hidden="true" className="flex min-h-0 flex-col gap-2.5">
-        {children}
-      </div>
+      <div className="flex min-h-0 flex-col gap-2.5">{children}</div>
       <PieceCaption
         destination={destination}
         isOverMedia={false}
@@ -273,7 +398,7 @@ export default function HomeProduct({
 
           <GridFrameRow
             as="ul"
-            className="grid-flow-dense auto-rows-[13rem] grid-cols-2 lg:auto-rows-[15rem] lg:grid-cols-4"
+            className="grid-flow-dense auto-rows-[15rem] grid-cols-2 lg:auto-rows-[17rem] lg:grid-cols-4"
           >
             <MediaPiece
               asset={assetFor(assets, 'Short-form video')}
@@ -288,17 +413,19 @@ export default function HomeProduct({
               destination={product.posts.destination}
               label={product.posts.label}
             >
-              <Badge
-                casing="normal"
-                className="self-start"
-                isMono
-                variant="outline"
-              >
-                @genfeed
-              </Badge>
-              <Text as="p" className="line-clamp-4 leading-6" size="sm">
-                {product.posts.text}
-              </Text>
+              <PostDraft
+                handle={product.posts.handle}
+                name={product.posts.name}
+                network="X"
+                text={product.posts.text}
+              />
+              <PostDraft
+                className="hidden lg:flex"
+                handle={product.posts.handle}
+                name={product.posts.name}
+                network="LinkedIn"
+                text={product.posts.professionalText}
+              />
             </TextPiece>
 
             <MediaPiece
@@ -321,42 +448,61 @@ export default function HomeProduct({
               destination={product.articles.destination}
               label={product.articles.label}
             >
-              <div className="flex items-baseline gap-2 border-b border-border pb-3">
-                <Text className="font-mono" color="muted" size="sm">
-                  #
-                </Text>
-                <Text
-                  as="p"
-                  className="line-clamp-3 leading-snug"
-                  size="base"
-                  weight="semibold"
-                >
-                  {product.articles.headline}
-                </Text>
-              </div>
+              <Text
+                as="p"
+                className="line-clamp-3 leading-snug lg:line-clamp-2 lg:text-lg"
+                size="base"
+                weight="semibold"
+              >
+                {product.articles.headline}
+              </Text>
+              <Text
+                as="p"
+                className="line-clamp-2 leading-5"
+                color="muted"
+                size="sm"
+              >
+                {product.articles.dek}
+              </Text>
+              <Text as="p" variant="meta">
+                {product.articles.readTime}
+              </Text>
             </TextPiece>
 
             <TextPiece
               destination={product.newsletters.destination}
               label={product.newsletters.label}
             >
-              <div className="flex flex-col gap-1 border-b border-border pb-3">
+              <div className="flex flex-col gap-0.5 border-b border-border pb-2">
                 <Text as="p" variant="eyebrow">
                   {product.newsletters.subjectLabel}
                 </Text>
-                <Text as="p" size="sm" weight="semibold">
+                <Text as="p" size="base" weight="semibold">
                   {product.newsletters.subject}
                 </Text>
+                <Text as="p" color="muted" size="xs">
+                  {product.newsletters.preview}
+                </Text>
               </div>
+              <Text
+                as="p"
+                className="line-clamp-2 leading-5 max-sm:hidden"
+                size="sm"
+              >
+                {product.newsletters.body}
+              </Text>
+              <span
+                className={buttonVariants({
+                  className: 'pointer-events-none self-start',
+                  size: ButtonSize.SM,
+                  variant: ButtonVariant.DEFAULT,
+                })}
+              >
+                {product.newsletters.cta}
+              </span>
             </TextPiece>
 
-            <MediaPiece
-              asset={assetFor(assets, 'Ads')}
-              className="col-span-2"
-              destination={product.ads.destination}
-              detail="9:16 · 1:1 · 16:9"
-              label={product.ads.label}
-            />
+            <AdsPiece copy={product.ads} />
 
             <TextPiece
               className="col-span-2"

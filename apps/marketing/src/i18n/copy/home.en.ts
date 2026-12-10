@@ -127,6 +127,12 @@ export const HOME_COPY_EN: HomeCopy = {
     title: 'It does not stop at the file',
   },
   market: {
+    adsCaption: 'Ads: the same trends, on your brand',
+    ads: [
+      { cta: 'Shop now', headline: 'Glass skin starts with water' },
+      { cta: 'Shop the set', headline: 'Skin cycling, made simple' },
+      { cta: 'Learn more', headline: 'Barrier care for tonight' },
+    ],
     body: 'See what is trending in your market and which ads your competitors keep running. Pick one, and Genfeed remixes it on your brand.',
     everyAccountBody: (freeScans) =>
       `The shared market trends feed, a trend scan and a competitor ad scan of your own (${freeScans} each), and saving and remixing what they find.`,
@@ -135,8 +141,11 @@ export const HOME_COPY_EN: HomeCopy = {
     planBody: (proScans, scaleScans) =>
       `More scans: ${proScans} on Pro, ${scaleScans} on Scale. Watched competitors rescanned for you, and trend videos that play inside Genfeed.`,
     planTitle: 'On a plan',
+    remixedChip: 'On your brand',
     seePlans: 'See plans',
     title: 'Start from what is already working',
+    trendsCaption: 'Trends: what is working in your niche',
+    trendsLabel: 'Trending in skincare',
   },
   meta: {
     description:
@@ -182,9 +191,10 @@ export const HOME_COPY_EN: HomeCopy = {
   },
   pricing: {
     subtitles: {
+      creator: 'Solo creators',
       enterprise: 'Retainer',
       payg: 'Credits only',
-      pro: 'Creators',
+      pro: 'Brands',
       scale: 'Agencies',
     },
     title: 'What it costs',
@@ -192,13 +202,17 @@ export const HOME_COPY_EN: HomeCopy = {
   },
   product: {
     ads: {
+      cta: 'Shop now',
       destination: 'Every ratio, ready for the ad account',
+      headline: 'Eight hours of hydration. One step.',
       label: 'Ads',
     },
     articles: {
       destination: 'Your blog',
+      dek: 'Dry skin is rarely a moisturizer problem. It starts one step earlier.',
       headline: 'Why hydration starts before moisturizer',
       label: 'Articles',
+      readTime: '5 min read',
     },
     badge: '8 drafts ready for review',
     body: 'Ask once and the whole campaign comes back: video, images, ads, posts, articles, newsletters and voice. On your brand, sized for each channel, ready for review.',
@@ -208,14 +222,21 @@ export const HOME_COPY_EN: HomeCopy = {
       label: 'Images',
     },
     newsletters: {
+      body: 'Hi Anna, the Dune Hydra Serum ships Friday. Here is what is inside.',
+      cta: 'Shop the serum',
       destination: 'Your list',
       label: 'Newsletters',
+      preview: 'Eight hours of hydration, in one step.',
       subject: 'The serum lands Friday',
       subjectLabel: 'Subject',
     },
     posts: {
       destination: 'X, LinkedIn, Threads',
+      handle: '@maisondune',
       label: 'Posts',
+      name: 'Maison Dune',
+      professionalText:
+        'The Dune Hydra Serum is out Friday. Eight hours of hydration, one step.',
       text: 'Your skin drinks first. Eight hours of hydration in one step. Out Friday.',
     },
     presenter: {
@@ -241,10 +262,6 @@ export const HOME_COPY_EN: HomeCopy = {
     title: 'Every model, no choosing',
   },
   screens: {
-    ads: {
-      alt: 'The Ads page of the Genfeed app: a wall of skincare ads from a scan, shown with demo data for a fictional brand.',
-      caption: 'Ads: what your competitors keep running',
-    },
     postDraft: {
       alt: 'A skincare serum post in the Genfeed app, still a draft, open in the editor, shown with demo data for a fictional brand.',
       caption: 'A draft, written on your brand',
@@ -252,10 +269,6 @@ export const HOME_COPY_EN: HomeCopy = {
     postScheduled: {
       alt: 'A skincare serum post in the Genfeed app, scheduled to publish on a connected channel, shown with demo data for a fictional brand.',
       caption: 'The same post, scheduled to publish',
-    },
-    trends: {
-      alt: 'The Trends page of the Genfeed app, showing the result of a niche scan, shown with demo data for a fictional skincare brand.',
-      caption: 'Trends: the result of a niche scan',
     },
   },
 };

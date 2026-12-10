@@ -18,11 +18,12 @@ import {
 } from '@website-src/i18n/locale-codes';
 import { localizeHref } from '@website-src/i18n/marketing-locales';
 import Link from 'next/link';
-import HomeAppScreenFigure from './_app-screen';
-import { localizeAppScreens } from './_assets';
+import { HOME_TREND_ADS, HOME_TREND_WALL } from './_assets';
+import HomeTrendScene from './_trend-scene';
 
 /**
- * The real Trends and Ads pages, then what a scan limit means.
+ * A wall of what is trending in the niche and the ads made from it, then
+ * what a scan limit means.
  * What each side holds matches the rows of the pricing page's compare table:
  * every account gets the shared market trends feed, a few scans and the saving
  * and remixing of what they find; a plan adds more scans, rescans of watched
@@ -35,7 +36,6 @@ export default function HomeMarket({
   locale?: MarketingLocale;
 }): React.ReactElement {
   const copy = getHomeCopy(locale);
-  const screens = localizeAppScreens(copy.screens);
   const { scans } = getPricingTokens(locale);
   const writeScans = getPricingCopy(locale).compare.words.scans;
 
@@ -57,10 +57,15 @@ export default function HomeMarket({
           </Text>
         </div>
 
-        <div className="mt-12 grid gap-6 lg:grid-cols-2">
-          <HomeAppScreenFigure screen={screens.trends} />
-          <HomeAppScreenFigure screen={screens.ads} />
-        </div>
+        <HomeTrendScene
+          adImages={HOME_TREND_ADS}
+          ads={copy.market.ads}
+          adsCaption={copy.market.adsCaption}
+          remixedChip={copy.market.remixedChip}
+          tiles={HOME_TREND_WALL}
+          trendsCaption={copy.market.trendsCaption}
+          trendsLabel={copy.market.trendsLabel}
+        />
 
         <GridFrame className="mt-12" data-reveal="up">
           <GridFrameRow columns={2}>

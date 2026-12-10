@@ -47,9 +47,50 @@ describe('HomeProduct', () => {
     expect(screen.getByText(destination)).toBeInTheDocument();
   });
 
-  it('uses the existing generated stills for the media pieces', () => {
+  it('uses the existing generated stills for the media pieces, and the ad in three ratios', () => {
     render(<HomeProduct />);
 
-    expect(screen.getAllByRole('img')).toHaveLength(4);
+    // Three media stills (video, images, presenter) and three ad frames.
+    expect(screen.getAllByRole('img')).toHaveLength(6);
+  });
+
+  it('writes the post, article and newsletter out in full instead of leaving the tile bare', () => {
+    render(<HomeProduct />);
+
+    expect(
+      screen.getByText(
+        'Your skin drinks first. Eight hours of hydration in one step. Out Friday.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        'The Dune Hydra Serum is out Friday. Eight hours of hydration, one step.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Maison Dune')).toHaveLength(2);
+    expect(
+      screen.getByText('Why hydration starts before moisturizer'),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        'Dry skin is rarely a moisturizer problem. It starts one step earlier.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('5 min read')).toBeVisible();
+    expect(screen.getByText('The serum lands Friday')).toBeVisible();
+    expect(
+      screen.getByText('Eight hours of hydration, in one step.'),
+    ).toBeVisible();
+    expect(screen.getByText('Shop the serum')).toBeVisible();
+  });
+
+  it('gives the ad its own words, on the frames big enough to hold them', () => {
+    render(<HomeProduct />);
+
+    expect(
+      screen.getAllByText('Eight hours of hydration. One step.'),
+    ).toHaveLength(2);
+    expect(screen.getByText('Shop now')).toBeInTheDocument();
+    expect(screen.getByText('9:16 · 1:1 · 16:9')).toBeInTheDocument();
   });
 });

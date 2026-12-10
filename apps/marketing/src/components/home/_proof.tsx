@@ -12,12 +12,14 @@ import {
   CardPadding,
 } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
+import Masonry from '@ui/display/masonry/Masonry';
 import { Button } from '@ui/primitives/button';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import Image from 'next/image';
 import Link from 'next/link';
+import CreatorNetworkStack from '../creator/CreatorNetworkStack';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -35,27 +37,38 @@ function ProofPost({ post }: { post: HomeProofPost }): React.ReactElement {
   const platform = platformLabel(post.platform);
   return (
     <Card
-      as="li"
       className="overflow-hidden"
       gap={CardGap.NONE}
       isInteractive
       padding={CardPadding.NONE}
     >
-      <a
-        className="group relative block aspect-[4/5] overflow-hidden bg-tertiary"
-        href={post.url}
-        rel="noopener noreferrer"
-        target="_blank"
-      >
-        <Image
-          alt={`${post.brandName}: ${post.label}, first picture of the ${platform} post`}
-          className="object-cover outline-media transition-transform duration-300 group-hover:scale-[1.02]"
-          fill
-          sizes="(min-width: 1024px) 16vw, (min-width: 640px) 33vw, 50vw"
-          src={`/home-proof/${post.id}`}
-          unoptimized
-        />
-      </a>
+      <div className="relative">
+        <a
+          className="group relative block aspect-[4/5] overflow-hidden bg-tertiary"
+          href={post.url}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <Image
+            alt={`${post.brandName}: ${post.label}, first picture of the ${platform} post`}
+            className="object-cover outline-media transition-transform duration-300 group-hover:scale-[1.02]"
+            fill
+            sizes="(min-width: 1024px) 24vw, (min-width: 640px) 33vw, 50vw"
+            src={`/home-proof/${post.id}`}
+            unoptimized
+          />
+        </a>
+        {/* The poster's own picture with the network's logo on its corner, as
+            the public profile cards show it. */}
+        <span className="pointer-events-none absolute left-3 top-3">
+          <CreatorNetworkStack
+            avatarUrl={`/home-proof/${post.id}?picture=avatar`}
+            handle={post.brandSlug}
+            networks={[{ platform: post.platform, url: post.url }]}
+            size="lg"
+          />
+        </span>
+      </div>
       <div className="flex flex-col items-start gap-1 p-4">
         <Text as="p" size="sm" weight="semibold">
           {post.brandName}
@@ -96,25 +109,24 @@ function ProofArticle({
   article: HomeProofArticle;
 }): React.ReactElement {
   return (
-    <Card as="li" isInteractive padding={CardPadding.NONE}>
-      <Link
-        className="group flex items-center gap-4 p-3"
-        href={article.url}
-        prefetch={false}
-      >
+    <Card gap={CardGap.NONE} isInteractive padding={CardPadding.NONE}>
+      <Link className="group flex flex-col" href={article.url} prefetch={false}>
         {article.coverImageUrl ? (
-          <span className="relative block aspect-[3/2] w-28 shrink-0 overflow-hidden rounded-md bg-tertiary">
+          <span className="relative block aspect-[3/2] overflow-hidden bg-tertiary">
             <Image
               alt=""
               className="object-cover outline-media"
               fill
-              sizes="112px"
+              sizes="(min-width: 1024px) 24vw, (min-width: 640px) 33vw, 50vw"
               src={article.coverImageUrl}
               unoptimized
             />
           </span>
         ) : null}
-        <span className="flex flex-col gap-1">
+        <span className="flex flex-col gap-1 p-4">
+          <Text as="span" variant="eyebrow">
+            Article
+          </Text>
           <Text
             className="underline-offset-4 group-hover:underline"
             size="sm"
@@ -127,6 +139,29 @@ function ProofArticle({
       </Link>
     </Card>
   );
+}
+
+/**
+ * One article after every second post, so the tiles of different heights
+ * alternate instead of the shorter ones piling up at the end.
+ */
+function interleave(
+  posts: readonly HomeProofPost[],
+  articles: readonly HomeProofArticle[],
+): React.ReactElement[] {
+  const waiting = [...articles];
+  const tiles: React.ReactElement[] = [];
+  posts.forEach((post, index) => {
+    tiles.push(<ProofPost key={post.id} post={post} />);
+    const article = index % 2 === 0 ? waiting.shift() : undefined;
+    if (article) {
+      tiles.push(<ProofArticle article={article} key={article.id} />);
+    }
+  });
+  for (const article of waiting) {
+    tiles.push(<ProofArticle article={article} key={article.id} />);
+  }
+  return tiles;
 }
 
 /** What the section shows; split from the loader so it renders without the API. */
@@ -159,30 +194,11 @@ export function HomeProofView({
           </Text>
         </div>
 
-        {posts.length ? (
-          <ul
-            aria-label="Posts published with Genfeed"
-            className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]"
-            data-reveal="up"
-          >
-            {posts.map((post) => (
-              <ProofPost key={post.id} post={post} />
-            ))}
-          </ul>
-        ) : null}
-
-        {articles.length ? (
-          <div className="mt-14 flex flex-col gap-5" data-reveal="up">
-            <Text as="p" size="sm" weight="semibold">
-              Latest articles, written and published with Genfeed
-            </Text>
-            <ul className="grid gap-4 md:grid-cols-3">
-              {articles.map((article) => (
-                <ProofArticle key={article.id} article={article} />
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        <div className="mt-12" data-reveal="up">
+          <Masonry gap={16} isList maxColumns={4} minColumnWidth={150}>
+            {interleave(posts, articles)}
+          </Masonry>
+        </div>
       </div>
     </section>
   );

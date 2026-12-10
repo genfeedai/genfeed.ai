@@ -1,5 +1,9 @@
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
-import type { HomeAppScreen, HomeOutputAsset } from '@props/website/home.props';
+import type {
+  HomeAppScreen,
+  HomeOutputAsset,
+  HomeTrendTile,
+} from '@props/website/home.props';
 import type { HomeCopy } from '@website-src/i18n/copy/home-types';
 
 // Homepage marketing media is served from the Genfeed CDN
@@ -113,11 +117,6 @@ const appScreen = (
 });
 
 export const HOME_APP_SCREENS = {
-  ads: appScreen(
-    'ads',
-    'The Ads page of the Genfeed app: a wall of skincare ads from a scan, shown with demo data for a fictional brand.',
-    'Ads: what your competitors keep running',
-  ),
   postDraft: appScreen(
     'post-draft',
     'A skincare serum post in the Genfeed app, still a draft, open in the editor, shown with demo data for a fictional brand.',
@@ -128,11 +127,80 @@ export const HOME_APP_SCREENS = {
     'A skincare serum post in the Genfeed app, scheduled to publish on a connected channel, shown with demo data for a fictional brand.',
     'The same post, scheduled to publish',
   ),
-  trends: appScreen(
-    'trends',
-    'The Trends page of the Genfeed app, showing the result of a niche scan, shown with demo data for a fictional skincare brand.',
-    'Trends: the result of a niche scan',
-  ),
+} as const;
+
+/**
+ * The wall of trending videos in the trend-to-ad scene. Demo data for a
+ * fictional skincare brand, like the app captures above: the views are not a
+ * claim about any real video. The three tiles with a `pick` are the ones the
+ * scene turns into the three ads below, in that order.
+ */
+const trendImage = (name: string) => home(`trends/${name}.webp`);
+
+export const HOME_TREND_WALL: readonly HomeTrendTile[] = [
+  { id: 'cafe', platform: 'instagram', src: trendImage('cafe'), views: '1.8M' },
+  {
+    id: 'dropper',
+    pick: 0,
+    platform: 'tiktok',
+    src: trendImage('dropper'),
+    views: '2.4M',
+  },
+  { id: 'face', platform: 'youtube', src: trendImage('face'), views: '640K' },
+  {
+    id: 'street',
+    platform: 'tiktok',
+    src: trendImage('street'),
+    views: '910K',
+  },
+  {
+    id: 'spray',
+    pick: 1,
+    platform: 'instagram',
+    src: trendImage('spray'),
+    views: '1.3M',
+  },
+  { id: 'bed', platform: 'instagram', src: trendImage('bed'), views: '520K' },
+  {
+    id: 'stick',
+    platform: 'tiktok',
+    src: trendImage('stick'),
+    views: '860K',
+  },
+  {
+    id: 'notebook',
+    platform: 'youtube',
+    src: trendImage('notebook'),
+    views: '280K',
+  },
+  { id: 'car', platform: 'instagram', src: trendImage('car'), views: '730K' },
+  {
+    id: 'serum-dark',
+    platform: 'tiktok',
+    src: trendImage('serum-dark'),
+    views: '460K',
+  },
+  {
+    id: 'pump',
+    pick: 2,
+    platform: 'tiktok',
+    src: home('ads/pump.webp'),
+    views: '1.6M',
+  },
+] as const;
+
+/** The three ads the scene makes, in the order of the picks above. */
+export const HOME_TREND_ADS: readonly string[] = [
+  home('ads/serum.webp'),
+  home('ads/cream.webp'),
+  home('ads/tube.webp'),
+];
+
+/** The ad in each of the three ratios the Ads tile shows. */
+export const HOME_AD_RATIOS = {
+  landscape: home('ads/pump.webp'),
+  portrait: home('ads/tube.webp'),
+  square: home('ads/cream.webp'),
 } as const;
 
 /** The rail's cards with their words in the page's language; the clips are the same. */
@@ -152,12 +220,10 @@ export function localizeAppScreens(
   screens: HomeCopy['screens'],
 ): typeof HOME_APP_SCREENS {
   return {
-    ads: { ...HOME_APP_SCREENS.ads, ...screens.ads },
     postDraft: { ...HOME_APP_SCREENS.postDraft, ...screens.postDraft },
     postScheduled: {
       ...HOME_APP_SCREENS.postScheduled,
       ...screens.postScheduled,
     },
-    trends: { ...HOME_APP_SCREENS.trends, ...screens.trends },
   };
 }

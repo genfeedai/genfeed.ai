@@ -75,6 +75,7 @@ describe('parseProofPosts', () => {
 
     expect(Object.keys(first).sort()).toEqual([
       'brandName',
+      'brandSlug',
       'caption',
       'id',
       'label',

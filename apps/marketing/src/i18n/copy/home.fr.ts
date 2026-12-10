@@ -131,6 +131,13 @@ export const HOME_COPY_FR: HomeCopy = {
     title: 'Il ne s’arrête pas au fichier',
   },
   market: {
+    adsCaption:
+      'Publicités : les mêmes tendances, aux couleurs de votre marque',
+    ads: [
+      { cta: 'Acheter', headline: 'Le glass skin commence par l’eau' },
+      { cta: 'Voir le coffret', headline: 'Le skin cycling, simplifié' },
+      { cta: 'En savoir plus', headline: 'Une routine barrière pour ce soir' },
+    ],
     body: 'Voyez ce qui est en tendance sur votre marché et quelles publicités vos concurrents diffusent en continu. Choisissez-en une, et Genfeed la remixe aux couleurs de votre marque.',
     everyAccountBody: (freeScans) =>
       `Le flux partagé des tendances du marché, une analyse de tendances et une analyse des publicités concurrentes à vous (${freeScans} chacune), et l’enregistrement et le remix de ce qu’elles trouvent.`,
@@ -139,8 +146,11 @@ export const HOME_COPY_FR: HomeCopy = {
     planBody: (proScans, scaleScans) =>
       `Plus d’analyses : ${proScans} avec Pro, ${scaleScans} avec Scale. Les concurrents que vous suivez sont réanalysés pour vous, et les vidéos tendance se lisent dans Genfeed.`,
     planTitle: 'Avec une offre',
+    remixedChip: 'Votre marque',
     seePlans: 'Voir les offres',
     title: 'Partez de ce qui marche déjà',
+    trendsCaption: 'Tendances : ce qui marche dans votre niche',
+    trendsLabel: 'Tendance en soin de la peau',
   },
   meta: {
     description:
@@ -186,9 +196,10 @@ export const HOME_COPY_FR: HomeCopy = {
   },
   pricing: {
     subtitles: {
+      creator: 'Créateurs solo',
       enterprise: 'Accompagnement',
       payg: 'Crédits seulement',
-      pro: 'Créateurs',
+      pro: 'Marques',
       scale: 'Agences',
     },
     title: 'Ce que ça coûte',
@@ -196,13 +207,17 @@ export const HOME_COPY_FR: HomeCopy = {
   },
   product: {
     ads: {
+      cta: 'Acheter',
       destination: 'Chaque format, prêt pour le compte publicitaire',
+      headline: 'Huit heures d’hydratation. Un seul geste.',
       label: 'Publicités',
     },
     articles: {
       destination: 'Votre blog',
+      dek: 'La peau sèche vient rarement de la crème. Tout commence une étape plus tôt.',
       headline: 'Pourquoi l’hydratation commence avant la crème',
       label: 'Articles',
+      readTime: '5 min de lecture',
     },
     badge: '8 brouillons prêts à relire',
     body: 'Demandez une fois et toute la campagne revient : vidéo, images, publicités, posts, articles, newsletters et voix. Aux couleurs de votre marque, au bon format pour chaque canal, prête à relire.',
@@ -212,14 +227,21 @@ export const HOME_COPY_FR: HomeCopy = {
       label: 'Images',
     },
     newsletters: {
+      body: 'Bonjour Anna, le sérum Dune Hydra part vendredi. Voici ce qu’il contient.',
+      cta: 'Voir le sérum',
       destination: 'Votre liste',
       label: 'Newsletters',
+      preview: 'Huit heures d’hydratation, en un geste.',
       subject: 'Le sérum arrive vendredi',
       subjectLabel: 'Objet',
     },
     posts: {
       destination: 'X, LinkedIn, Threads',
+      handle: '@maisondune',
       label: 'Posts',
+      name: 'Maison Dune',
+      professionalText:
+        'Le sérum Dune Hydra sort vendredi. Huit heures d’hydratation, un geste.',
       text: 'Votre peau boit en premier. Huit heures d’hydratation en un seul geste. Dès vendredi.',
     },
     presenter: {
@@ -245,10 +267,6 @@ export const HOME_COPY_FR: HomeCopy = {
     title: 'Tous les modèles, sans choisir',
   },
   screens: {
-    ads: {
-      alt: 'La page Publicités de l’application Genfeed : un mur de publicités de soin de la peau issu d’une analyse, avec des données de démonstration pour une marque fictive.',
-      caption: 'Publicités : ce que vos concurrents diffusent en continu',
-    },
     postDraft: {
       alt: 'Un post pour un sérum de soin dans l’application Genfeed, encore à l’état de brouillon, ouvert dans l’éditeur, avec des données de démonstration pour une marque fictive.',
       caption: 'Un brouillon, écrit aux couleurs de votre marque',
@@ -256,10 +274,6 @@ export const HOME_COPY_FR: HomeCopy = {
     postScheduled: {
       alt: 'Un post pour un sérum de soin dans l’application Genfeed, planifié pour publication sur un canal connecté, avec des données de démonstration pour une marque fictive.',
       caption: 'Le même post, planifié pour publication',
-    },
-    trends: {
-      alt: 'La page Tendances de l’application Genfeed, avec le résultat d’une analyse de niche, et des données de démonstration pour une marque fictive de soin de la peau.',
-      caption: 'Tendances : le résultat d’une analyse de niche',
     },
   },
 };
