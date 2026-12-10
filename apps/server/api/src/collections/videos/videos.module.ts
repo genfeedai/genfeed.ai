@@ -45,6 +45,7 @@ import { VideoExtensionExecutionService } from '@api/collections/videos/services
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
+import { VideoGenerationDispatchClaimService } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { VideoGenerationPreparationService } from '@api/collections/videos/services/video-generation-preparation.service';
 import { VideoGenerationProviderDispatchService } from '@api/collections/videos/services/video-generation-provider-dispatch.service';
@@ -182,6 +183,7 @@ import { Module } from '@nestjs/common';
     VideoGenerationCompletionService,
     VideoGenerationCreditsService,
     VideoGenerationExecutionService,
+    VideoGenerationDispatchClaimService,
     VideoGenerationPreparationService,
     VideoGenerationProviderDispatchService,
     VideoGenerationService,

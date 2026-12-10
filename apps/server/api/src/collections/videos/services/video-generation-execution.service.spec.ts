@@ -1,4 +1,6 @@
 import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
+import { videoDispatchClaimsFixture } from '@api/collections/videos/services/video-generation-dispatch-claim.fixture';
+import { VideoGenerationAlreadyClaimedError } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
@@ -35,6 +37,27 @@ function buildContext(
 }
 
 describe('VideoGenerationExecutionService', () => {
+  it('leaves the winning concurrent request credit pool open', async () => {
+    const state = createHarness();
+    const pool = { isOpen: true };
+    state.generationBilling.releasePool.mockImplementation(async () => {
+      pool.isOpen = false;
+    });
+    const context = buildContext({
+      request: {} as never,
+      pendingIngredientIds: ['losing-output'],
+    });
+    await expect(
+      state.service.failPlaceholderBeforeDispatch(
+        context,
+        new VideoGenerationAlreadyClaimedError(),
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'VIDEO_SUBMISSION_UNRESOLVED' },
+    });
+    expect(pool.isOpen).toBe(true);
+  });
+
   function createHarness() {
     const activitiesService = {
       record: vi.fn().mockResolvedValue({ id: 'activity-1' }),
@@ -103,6 +126,7 @@ describe('VideoGenerationExecutionService', () => {
       mediaReceipts as never,
       higgsFieldPollQueueService as never,
       voyagerPollQueueService as never,
+      videoDispatchClaimsFixture() as never,
     );
 
     return {
