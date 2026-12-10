@@ -80,7 +80,10 @@ describe('BeatAPI video generation', () => {
         envelope({ status: 'succeeded', output: { url } }),
       );
     vi.stubGlobal('fetch', fetch);
-    const onQueued = vi.fn().mockRejectedValue(new Error('metadata down'));
+    const onQueued = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('metadata down'))
+      .mockResolvedValue(undefined);
     await expect(
       service().generateVideo(
         'seedance-2',
@@ -91,7 +94,9 @@ describe('BeatAPI video generation', () => {
         onQueued,
       ),
     ).resolves.toBe(url);
-    expect(onQueued).toHaveBeenCalledExactlyOnceWith('task_1');
+    // A failed write is repeated on the next poll, then not again.
+    expect(onQueued).toHaveBeenCalledTimes(2);
+    expect(onQueued).toHaveBeenCalledWith('task_1');
     expect(fetch).toHaveBeenCalledTimes(3);
   });
   it('fails before submitting without a platform key', async () => {

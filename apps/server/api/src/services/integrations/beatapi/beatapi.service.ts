@@ -97,18 +97,27 @@ export class BeatApiService {
     try {
       let current = taskEnvelope.parse(await response.json()).data;
       const id = current.id;
-      // The accepted task is billable. Keep its id where a retry can see it.
-      try {
-        await onQueued?.(id);
-      } catch {
-        // Recording the id must never fail a task the provider already accepted.
-      }
+      // The accepted task is billable. Keep its id where a retry can see it,
+      // and try again on every poll until the write lands. Recording it must
+      // never fail a task the provider already accepted.
+      let isRecorded = !onQueued;
+      const record = async () => {
+        if (isRecorded) return;
+        try {
+          await onQueued?.(id);
+          isRecorded = true;
+        } catch {
+          // Try again on the next poll.
+        }
+      };
+      await record();
       const result = await this.polling.poll(
         async () => {
           if (current.status === 'queued' || current.status === 'processing') {
             await delay((current.poll_after_seconds ?? 8) * 1000, undefined, {
               signal: deadline,
             });
+            await record();
             const poll = await fetch(`${API}/tasks/${encodeURIComponent(id)}`, {
               headers,
               redirect: 'error',
