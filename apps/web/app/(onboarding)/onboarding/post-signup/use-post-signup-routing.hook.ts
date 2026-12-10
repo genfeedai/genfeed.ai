@@ -551,59 +551,14 @@ export function usePostSignupRouting(): PostSignupRoutingState {
       }
 
       if (selectedPlan?.trim()) {
-        localStorage.removeItem(ONBOARDING_STORAGE_KEYS.selectedPlan);
-
-        if (isFreePlanHandoff(selectedPlan)) {
-          await redirectToOnboarding();
-          return;
+        // A free handoff, or an install with no billing, has nothing to carry.
+        // A paid plan stays in storage through the brand step and is
+        // preselected on the payment step, which opens its checkout once the
+        // brand is read and the member presses Pay.
+        if (isFreePlanHandoff(selectedPlan) || !hasOrganizationBillingHint()) {
+          localStorage.removeItem(ONBOARDING_STORAGE_KEYS.selectedPlan);
         }
-
-        if (!hasOrganizationBillingHint()) {
-          await redirectToOnboarding();
-          return;
-        }
-
-        try {
-          const onboardingHref = await resolveCheckoutReturnHref();
-          const successPath = appendCheckoutReturnParams(
-            onboardingHref,
-            'plan-checkout',
-          );
-          const token = await resolveAuthToken(getToken);
-          if (!token) {
-            redirectTo('/onboarding/providers');
-            return;
-          }
-
-          const service = StripeService.getInstance(token);
-          const result = await service.createCheckoutSession({
-            cancelUrl: `${window.location.origin}/onboarding/providers`,
-            quantity: null,
-            stripePriceId: selectedPlan,
-            successUrl: `${window.location.origin}${successPath}`,
-          });
-
-          if (result?.url) {
-            captureAnalyticsEvent(ANALYTICS_EVENTS.CHECKOUT_STARTED, {
-              checkoutKind: 'plan',
-              handoffSource: 'post_signup',
-            });
-            redirectTo(result.url);
-            return;
-          }
-        } catch (error) {
-          if (signal.aborted) {
-            return;
-          }
-
-          logger.error(
-            'Failed to create checkout session from post-signup',
-            error,
-          );
-        }
-
-        // Fallback: if checkout creation failed, go to plan page
-        redirectTo('/onboarding/providers');
+        await redirectToOnboarding();
         return;
       }
 

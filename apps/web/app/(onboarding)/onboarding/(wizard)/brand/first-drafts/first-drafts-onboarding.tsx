@@ -1,5 +1,6 @@
 'use client';
 import {
+  readStoredPlanChoice,
   STARTER_CREDITS,
   usePlanChoice,
 } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
@@ -57,7 +58,8 @@ export default function FirstDraftsOnboarding() {
   const logoUrl = useThemeLogo();
   const plans = usePlanChoice();
   const [skipOpen, setSkipOpen] = useState(false);
-  const [planChoice, setPlanChoice] = useState<PlanChoice>('starter');
+  const [planChoice, setPlanChoice] =
+    useState<PlanChoice>(readStoredPlanChoice);
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
   const [checkoutFailed, setCheckoutFailed] = useState(false);
   const [connectedCount, setConnectedCount] = useState(0);

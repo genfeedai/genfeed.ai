@@ -16,6 +16,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 import FirstDraftsOnboarding from './first-drafts-onboarding';
 
 const mocks = vi.hoisted(() => ({
@@ -712,6 +713,18 @@ describe('FirstDraftsOnboarding', () => {
       expect(
         screen.getByRole('button', { name: 'Pay $5' }),
       ).toBeInTheDocument();
+    });
+
+    it('opens with the plan picked before signup selected', async () => {
+      mocks.isNeverPaid = true;
+      localStorage.setItem(ONBOARDING_STORAGE_KEYS.selectedPlan, 'price_pro');
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByRole('heading', { name: 'Start your trial' });
+      expect(screen.getByRole('radio', { name: /^Pro/ })).toBeChecked();
+      expect(
+        screen.getByRole('radio', { name: /Start with \$5/ }),
+      ).not.toBeChecked();
     });
 
     it('has no Skip until the payment: only Pay, and a way to sign out', async () => {
