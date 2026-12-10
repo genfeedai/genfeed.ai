@@ -17,6 +17,8 @@ export type LocalControlPlaneFetch = (
 ) => Promise<{
   headers: { get(name: string): string | null };
   status: number;
+  /** Optional streaming body; when present SSE responses are relayed incrementally. */
+  body?: ReadableStream<Uint8Array> | null;
   text(): Promise<string>;
 }>;
 
@@ -39,6 +41,8 @@ export const FORWARDED_REQUEST_HEADERS = [
   'accept',
   'content-type',
   'last-event-id',
+  'mcp-method',
+  'mcp-name',
   'mcp-protocol-version',
   'mcp-session-id',
 ] as const;

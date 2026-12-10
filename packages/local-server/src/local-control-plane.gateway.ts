@@ -30,7 +30,15 @@ import {
 } from './mcp-output-extractor';
 import type { RemoteExchangeResult } from './remote-session-auth';
 
+/** How often an open SSE stream re-validates its bearer token. */
+const STREAM_REAUTH_INTERVAL_MS = 5_000;
+
 export function serveEphemeralStreamRequest(params: {
+  /**
+   * Closers for every open SSE stream. The server drains this set on shutdown
+   * so `server.close()` is not held open by long-lived subscribers.
+   */
+  activeStreams?: Set<() => void>;
   authorize: () => boolean;
   method: string;
   outputHub: EphemeralOutputHub;
@@ -38,7 +46,15 @@ export function serveEphemeralStreamRequest(params: {
   request: IncomingMessage;
   response: ServerResponse;
 }): void {
-  const { authorize, method, outputHub, pathname, request, response } = params;
+  const {
+    activeStreams,
+    authorize,
+    method,
+    outputHub,
+    pathname,
+    request,
+    response,
+  } = params;
   if (!authorize()) {
     writeJson(response, 401, { error: 'Unauthorized.' });
     return;
@@ -68,23 +84,53 @@ export function serveEphemeralStreamRequest(params: {
     connection: 'keep-alive',
     'content-type': 'text/event-stream; charset=utf-8',
   });
+  // Send the headers now so subscribers see the stream open before any output.
+  response.flushHeaders();
   for (const chunk of buffered) {
     response.write(`data: ${JSON.stringify(chunk)}\n\n`);
   }
-  const unsubscribe = outputHub.subscribe(turnId, (chunk) => {
-    if (!response.writableEnded) {
-      response.write(`data: ${JSON.stringify(chunk)}\n\n`);
+  let isClosed = false;
+  let reauthTimer: ReturnType<typeof setInterval> | null = null;
+  let unsubscribe: () => void = () => undefined;
+  const closeStream = (): void => {
+    if (isClosed) {
+      return;
     }
-  });
-  request.once('close', () => {
+    isClosed = true;
     unsubscribe();
+    if (reauthTimer) {
+      clearInterval(reauthTimer);
+      reauthTimer = null;
+    }
+    activeStreams?.delete(closeStream);
     if (!response.writableEnded) {
       response.end();
     }
+  };
+  activeStreams?.add(closeStream);
+  unsubscribe = outputHub.subscribe(turnId, (chunk) => {
+    if (isClosed || response.writableEnded) {
+      return;
+    }
+    // The token was only checked at open; re-check so a revoked or expired
+    // session stops receiving output immediately.
+    if (!authorize()) {
+      closeStream();
+      return;
+    }
+    response.write(`data: ${JSON.stringify(chunk)}\n\n`);
   });
+  reauthTimer = setInterval(() => {
+    if (!authorize()) {
+      closeStream();
+    }
+  }, STREAM_REAUTH_INTERVAL_MS);
+  reauthTimer.unref?.();
+  request.once('close', closeStream);
 }
 
 export async function proxyMcpGatewayRequest(params: {
+  activeStreams?: Set<() => void>;
   fetchImpl: LocalControlPlaneFetch;
   gateway: McpGatewayRegistry;
   log?: (level: 'error' | 'info', message: string) => void;
@@ -95,6 +141,7 @@ export async function proxyMcpGatewayRequest(params: {
   upstreamTimeoutMs: number;
 }): Promise<void> {
   const {
+    activeStreams,
     fetchImpl,
     gateway,
     log,
@@ -116,6 +163,35 @@ export async function proxyMcpGatewayRequest(params: {
     return;
   }
 
+  const initialBinding = gateway.resolveByToken(presentedToken);
+  if (!initialBinding) {
+    writeJson(response, 401, {
+      error: 'Unknown or revoked gateway turn token.',
+    });
+    return;
+  }
+
+  if (!isAllowedUpstreamUrl(initialBinding.upstreamEndpoint)) {
+    writeJson(response, 502, {
+      error: 'Invalid upstream Genfeed MCP endpoint.',
+    });
+    return;
+  }
+
+  let requestBody: string | undefined;
+  if (method === 'POST') {
+    try {
+      requestBody = await readRequestBody(request);
+    } catch {
+      if (!response.headersSent) {
+        writeJson(response, 400, { error: 'Invalid request body.' });
+      }
+      return;
+    }
+  }
+
+  // The turn may have been revoked while the body was uploading. Re-resolve so
+  // a revoked token never reaches the upstream with the injected credential.
   const binding = gateway.resolveByToken(presentedToken);
   if (!binding) {
     writeJson(response, 401, {
@@ -123,16 +199,6 @@ export async function proxyMcpGatewayRequest(params: {
     });
     return;
   }
-
-  if (!isAllowedUpstreamUrl(binding.upstreamEndpoint)) {
-    writeJson(response, 502, {
-      error: 'Invalid upstream Genfeed MCP endpoint.',
-    });
-    return;
-  }
-
-  const requestBody =
-    method === 'POST' ? await readRequestBody(request) : undefined;
   const toolNamesByRequestId = requestBody
     ? indexMcpToolCallRequests(requestBody)
     : new Map<string, string>();
@@ -160,7 +226,6 @@ export async function proxyMcpGatewayRequest(params: {
   request.once('close', onRequestClose);
 
   let upstreamResponse: Awaited<ReturnType<LocalControlPlaneFetch>>;
-  let responseBody: string;
   try {
     const combinedSignal = AbortSignal.any([
       abortController.signal,
@@ -172,6 +237,107 @@ export async function proxyMcpGatewayRequest(params: {
       method,
       signal: combinedSignal,
     });
+  } catch (error) {
+    request.off('close', onRequestClose);
+    const message =
+      error instanceof Error ? error.message : 'Upstream MCP request failed.';
+    log?.(
+      'error',
+      `local MCP gateway upstream failure turn=${binding.turnId}: ${message}`,
+    );
+    if (!response.headersSent) {
+      writeJson(response, 502, {
+        error: 'Genfeed MCP upstream request failed.',
+      });
+    }
+    return;
+  }
+
+  const responseContentType =
+    upstreamResponse.headers.get('content-type') ?? 'application/json';
+  const isEventStream = responseContentType
+    .toLowerCase()
+    .includes('text/event-stream');
+
+  const outHeaders: Record<string, string | number> = {};
+  for (const headerName of FORWARDED_RESPONSE_HEADERS) {
+    const value = upstreamResponse.headers.get(headerName);
+    if (value) {
+      outHeaders[headerName] = value;
+    }
+  }
+
+  const recordOutputs = (bodyText: string): void => {
+    if (
+      upstreamResponse.status < 200 ||
+      upstreamResponse.status >= 300 ||
+      bodyText.length === 0
+    ) {
+      return;
+    }
+    const extracted = extractMcpOutputsFromHttpResponse({
+      bodyText,
+      contentType: responseContentType,
+      toolNamesByRequestId,
+    });
+    if (extracted.length > 0) {
+      const persisted = store.getRun(binding.turnId)
+        ? store.recordRunOutputs(binding.turnId, binding.threadId, extracted)
+        : extracted;
+      if (persisted.length > 0) {
+        binding.onOutputs?.(persisted);
+      }
+    }
+  };
+
+  // Relay SSE incrementally so progress/notification frames reach the CLI
+  // agent as they happen instead of after the upstream stream completes.
+  if (isEventStream && upstreamResponse.body) {
+    const reader = upstreamResponse.body.getReader();
+    const decoder = new TextDecoder();
+    let accumulated = '';
+    let isClientClosed = false;
+    const closeRelay = (): void => {
+      isClientClosed = true;
+      abortController.abort();
+    };
+    activeStreams?.add(closeRelay);
+    response.writeHead(upstreamResponse.status, outHeaders);
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        // Stop relaying the moment the turn token is revoked mid-stream.
+        if (isClientClosed || !gateway.resolveByToken(presentedToken)) {
+          abortController.abort();
+          break;
+        }
+        accumulated += decoder.decode(value, { stream: true });
+        response.write(Buffer.from(value));
+      }
+      accumulated += decoder.decode();
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Upstream MCP stream failed.';
+      log?.(
+        'error',
+        `local MCP gateway upstream stream failure turn=${binding.turnId}: ${message}`,
+      );
+    } finally {
+      activeStreams?.delete(closeRelay);
+      request.off('close', onRequestClose);
+      if (!response.writableEnded) {
+        response.end();
+      }
+    }
+    recordOutputs(accumulated);
+    return;
+  }
+
+  let responseBody: string;
+  try {
     responseBody = await upstreamResponse.text();
   } catch (error) {
     const message =
@@ -190,37 +356,8 @@ export async function proxyMcpGatewayRequest(params: {
     request.off('close', onRequestClose);
   }
 
-  const responseContentType =
-    upstreamResponse.headers.get('content-type') ?? 'application/json';
-  if (
-    upstreamResponse.status >= 200 &&
-    upstreamResponse.status < 300 &&
-    responseBody.length > 0
-  ) {
-    const extracted = extractMcpOutputsFromHttpResponse({
-      bodyText: responseBody,
-      contentType: responseContentType,
-      toolNamesByRequestId,
-    });
-    if (extracted.length > 0) {
-      const persisted = store.getRun(binding.turnId)
-        ? store.recordRunOutputs(binding.turnId, binding.threadId, extracted)
-        : extracted;
-      if (persisted.length > 0) {
-        binding.onOutputs?.(persisted);
-      }
-    }
-  }
-
-  const outHeaders: Record<string, string | number> = {
-    'content-length': Buffer.byteLength(responseBody, 'utf8'),
-  };
-  for (const headerName of FORWARDED_RESPONSE_HEADERS) {
-    const value = upstreamResponse.headers.get(headerName);
-    if (value) {
-      outHeaders[headerName] = value;
-    }
-  }
+  recordOutputs(responseBody);
+  outHeaders['content-length'] = Buffer.byteLength(responseBody, 'utf8');
   response.writeHead(upstreamResponse.status, outHeaders);
   response.end(responseBody);
 }

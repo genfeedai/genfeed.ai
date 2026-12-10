@@ -107,4 +107,81 @@ describe('LocalRunStore', () => {
       reopened.close();
     }
   });
+  it('does not carry a session id or model across a runtime change', () => {
+    const store = new LocalRunStore(':memory:');
+    try {
+      store.upsertThreadBinding({
+        activeModel: 'claude-sonnet',
+        activeRuntimeKey: 'local/claude-cli',
+        activeSessionId: 'claude-session-1',
+        threadId: 'thread-switch',
+      });
+      // Same runtime without new values keeps the existing session and model.
+      store.upsertThreadBinding({
+        activeRuntimeKey: 'local/claude-cli',
+        threadId: 'thread-switch',
+      });
+      expect(store.getThreadLineage('thread-switch')).toMatchObject({
+        activeModel: 'claude-sonnet',
+        activeRuntimeKey: 'local/claude-cli',
+        activeSessionId: 'claude-session-1',
+      });
+
+      store.upsertThreadBinding({
+        activeRuntimeKey: 'local/codex-cli',
+        threadId: 'thread-switch',
+      });
+      const switched = store.getThreadLineage('thread-switch');
+      expect(switched.activeRuntimeKey).toBe('local/codex-cli');
+      expect(switched.activeSessionId).toBeNull();
+      expect(switched.activeModel).toBeNull();
+    } finally {
+      store.close();
+    }
+  });
+
+  it('refuses to fork or delegate onto a thread id owned by another thread', () => {
+    const store = new LocalRunStore(':memory:');
+    try {
+      store.upsertThreadBinding({
+        activeRuntimeKey: 'local/claude-cli',
+        threadId: 'victim',
+      });
+      store.upsertThreadBinding({
+        activeRuntimeKey: 'local/claude-cli',
+        parentThreadId: 'other-parent',
+        threadId: 'owned-child',
+      });
+
+      expect(() =>
+        store.forkThread({ childThreadId: 'victim', parentThreadId: 'p' }),
+      ).toThrow(/already bound/);
+      expect(() =>
+        store.forkThread({ childThreadId: 'fresh-child', parentThreadId: 'p' }),
+      ).not.toThrow();
+      expect(() =>
+        store.forkThread({
+          childThreadId: 'owned-child',
+          parentThreadId: 'p',
+        }),
+      ).toThrow(/already bound/);
+      expect(() =>
+        store.forkThread({ childThreadId: 'p', parentThreadId: 'p' }),
+      ).toThrow();
+      expect(() =>
+        store.createDelegation({
+          brief: 'b',
+          childThreadId: 'owned-child',
+          parentThreadId: 'p',
+          role: 'social_copywriter',
+          title: 't',
+        }),
+      ).toThrow(/already bound/);
+      expect(store.getThreadLineage('owned-child').parentThreadId).toBe(
+        'other-parent',
+      );
+    } finally {
+      store.close();
+    }
+  });
 });
