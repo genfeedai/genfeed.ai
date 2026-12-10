@@ -11,6 +11,9 @@ import {
 import { VideoEaseCurve } from '@genfeedai/contracts';
 import { Injectable } from '@nestjs/common';
 
+const END_FRAME_COMPARE_SIZE = 128;
+const SSIM_ALL_PATTERN = /All:([0-9.]+)/;
+
 /**
  * FFmpegService - Facade for all FFmpeg operations.
  *
@@ -65,12 +68,17 @@ export class FFmpegService {
       blackDurationSeconds: number;
       freezeDurationSeconds: number;
       contactSheetPath?: string;
+      /** The requested last frame: its similarity to the clip's last frame is measured. */
+      endFramePath?: string;
+      /** Adds cropdetect to the detect pass so bars and gutters show in the log. */
+      isBorderCheckEnabled?: boolean;
     },
   ): Promise<{
     probeJson: string;
     detectLog: string;
     loudnessLog: string | null;
     decodeOk: boolean;
+    endFrameSsim: number | null;
   }> {
     let probeJson = '{}';
     let decodeOk = false;
@@ -101,7 +109,7 @@ export class FFmpegService {
       '-i',
       inputPath,
       '-vf',
-      `blackdetect=d=${options.blackDurationSeconds}:pix_th=0.10,freezedetect=n=0.003:d=${options.freezeDurationSeconds}`,
+      `blackdetect=d=${options.blackDurationSeconds}:pix_th=0.10,freezedetect=n=0.003:d=${options.freezeDurationSeconds}${options.isBorderCheckEnabled ? ',cropdetect=limit=24:round=2:reset=0' : ''}`,
       '-an',
       '-f',
       'null',
@@ -141,12 +149,47 @@ export class FFmpegService {
       }
     }
 
+    const endFrameSsim =
+      options.endFramePath && decodeOk
+        ? await this.measureEndFrameSimilarity(inputPath, options.endFramePath)
+        : null;
+
     return {
       decodeOk,
       detectLog: detect.stderr,
+      endFrameSsim,
       loudnessLog,
       probeJson,
     };
+  }
+
+  /**
+   * SSIM of the clip's last frames against a requested end frame, both
+   * scaled to a small grey square so framing and layout count and noise
+   * does not. 1 is identical; an unrelated image scores well under 0.3.
+   */
+  private async measureEndFrameSimilarity(
+    inputPath: string,
+    endFramePath: string,
+  ): Promise<number | null> {
+    const result = await this.core.executeFFmpegCapture([
+      '-hide_banner',
+      '-sseof',
+      '-0.1',
+      '-i',
+      inputPath,
+      '-i',
+      endFramePath,
+      '-filter_complex',
+      `[0:v]scale=${END_FRAME_COMPARE_SIZE}:${END_FRAME_COMPARE_SIZE},format=gray[main];[1:v]scale=${END_FRAME_COMPARE_SIZE}:${END_FRAME_COMPARE_SIZE},format=gray[ref];[main][ref]ssim`,
+      '-an',
+      '-f',
+      'null',
+      '-',
+    ]);
+    const match = SSIM_ALL_PATTERN.exec(result.stderr);
+    const value = match ? Number(match[1]) : Number.NaN;
+    return Number.isFinite(value) ? value : null;
   }
 
   // ============================================================

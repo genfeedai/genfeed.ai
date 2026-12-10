@@ -350,10 +350,13 @@ export class FilesProcessingController {
       isContactSheetEnabled?: boolean;
       blackDurationSeconds?: number;
       freezeDurationSeconds?: number;
+      endFrameUrl?: string;
+      isBorderCheckEnabled?: boolean;
     },
   ) {
     let videoTempPath: string | undefined;
     let contactSheetPath: string | undefined;
+    let endFrameTempPath: string | undefined;
 
     try {
       const { videoUrl, isContactSheetEnabled = false } = body;
@@ -388,6 +391,10 @@ export class FilesProcessingController {
         this.configService,
       );
 
+      endFrameTempPath = await this.downloadEndFrame(
+        body.endFrameUrl,
+        path.resolve(tmpDir, `end_${timestamp}_${randomSuffix}.frame`),
+      );
       if (isContactSheetEnabled) {
         contactSheetPath = path.resolve(
           tmpDir,
@@ -400,7 +407,9 @@ export class FilesProcessingController {
         {
           blackDurationSeconds,
           contactSheetPath,
+          endFramePath: endFrameTempPath,
           freezeDurationSeconds,
+          isBorderCheckEnabled: body.isBorderCheckEnabled === true,
         },
       );
 
@@ -428,6 +437,7 @@ export class FilesProcessingController {
         contactSheetUrl,
         decodeOk: inspection.decodeOk,
         detectLog: inspection.detectLog,
+        endFrameSsim: inspection.endFrameSsim,
         loudnessLog: inspection.loudnessLog,
         probeJson: inspection.probeJson,
       };
@@ -446,9 +456,11 @@ export class FilesProcessingController {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     } finally {
-      const filesToClean = [videoTempPath, contactSheetPath].filter(
-        (file): file is string => Boolean(file),
-      );
+      const filesToClean = [
+        videoTempPath,
+        contactSheetPath,
+        endFrameTempPath,
+      ].filter((file): file is string => Boolean(file));
       await Promise.all(
         filesToClean.map(async (file) => {
           try {
@@ -468,5 +480,20 @@ export class FilesProcessingController {
         }),
       );
     }
+  }
+
+  /** Downloads the requested end frame; no URL means no end-frame check. */
+  private async downloadEndFrame(
+    url: string | undefined,
+    targetPath: string,
+  ): Promise<string | undefined> {
+    if (typeof url !== 'string' || !url) return undefined;
+    await downloadPublicMediaToFile(
+      url,
+      targetPath,
+      IMAGE_DOWNLOAD_LIMIT_BYTES,
+      this.configService,
+    );
+    return targetPath;
   }
 }

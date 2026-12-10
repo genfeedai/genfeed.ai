@@ -105,6 +105,41 @@ export interface GenerationHarnessReceipt {
    * check was not turned off for the request.
    */
   adDialogue?: GenerationAdDialogueReceipt;
+  /** The end frame the request asked the clip to land on, kept so the output can be compared with it. */
+  requestedEndFrameId?: string;
+  /**
+   * The free checks run on a finished video (#12701): decode, black frames,
+   * freezes, bars or gutters, and the last frame against the requested end
+   * frame. Advisory: nothing is rendered again on its own.
+   */
+  judge?: GenerationJudgeVerdict;
+}
+
+export type GenerationJudgeCheckCode =
+  | 'decode'
+  | 'black_frames'
+  | 'freeze'
+  | 'borders'
+  | 'end_frame';
+
+export interface GenerationJudgeCheck {
+  code: GenerationJudgeCheckCode;
+  passed: boolean;
+  /** What was found, in a sentence a person can act on. */
+  message: string;
+  /** Where in the clip, in seconds, when the check points at a moment. */
+  timestamp?: number;
+  /** A measured score the check compared with its threshold, such as end-frame similarity. */
+  score?: number;
+  threshold?: number;
+}
+
+export interface GenerationJudgeVerdict {
+  version: 1;
+  /** `unavailable` when the checks could not run; it never fails the generation. */
+  state: 'passed' | 'failed' | 'unavailable';
+  checks: GenerationJudgeCheck[];
+  checkedAt: string;
 }
 
 /**

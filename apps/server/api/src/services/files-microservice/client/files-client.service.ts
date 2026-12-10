@@ -12,6 +12,10 @@ import {
   FilesRetryPolicy,
   sendFilesRequest,
 } from '@api/services/files-microservice/client/files-request-retry.util';
+import type {
+  VideoQaInspection,
+  VideoQaInspectionParams,
+} from '@api/services/files-microservice/client/video-qa-inspection.types';
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import { FileInputType } from '@genfeedai/contracts';
 import {
@@ -481,18 +485,9 @@ export class FilesClientService {
    * Run deterministic video QA (ffprobe + blackdetect/freezedetect/ebur128).
    * Matches POST /v1/files/processing/video-qa.
    */
-  async inspectVideoQa(params: {
-    videoUrl: string;
-    isContactSheetEnabled: boolean;
-    blackDurationSeconds: number;
-    freezeDurationSeconds: number;
-  }): Promise<{
-    probeJson: string;
-    detectLog: string;
-    loudnessLog: string | null;
-    decodeOk: boolean;
-    contactSheetUrl: string | null;
-  }> {
+  async inspectVideoQa(
+    params: VideoQaInspectionParams,
+  ): Promise<VideoQaInspection> {
     try {
       const response = await this.send('inspectVideoQa', () =>
         this.httpService.post(
