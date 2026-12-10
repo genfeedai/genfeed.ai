@@ -1,4 +1,14 @@
+import {
+  EVENT_LINK_EMAIL_COPY,
+  EVENT_READY_EMAIL_COPY,
+  eventEmailLocale,
+} from '@api/events/event-email.copy';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
+import {
+  buildEventReadyEmailHtml,
+  EVENT_READY_EMAIL_MAX_PHOTOS,
+  type EventReadyEmailPhoto,
+} from '@api/events/event-ready-email.template';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
 import {
   buildSystemEmailHtml,
@@ -15,29 +25,6 @@ export interface EventDeliveryEmailOrder {
   slug: string;
 }
 
-type EventEmailKind = 'ready' | 'link';
-
-const COPY: Record<
-  EventEmailKind,
-  { action: string; lines: string[]; preheader: string; subject: string }
-> = {
-  link: {
-    action: 'See your photos',
-    lines: ['Here is your private link.', 'Your photos are waiting inside.'],
-    preheader: 'Your private photo link is inside.',
-    subject: 'Your private photo link',
-  },
-  ready: {
-    action: 'See your photos',
-    lines: [
-      'Your photos are ready.',
-      'Open your private link to see them and download.',
-    ],
-    preheader: 'Your photos are ready.',
-    subject: 'Your photos are ready',
-  },
-};
-
 /** The two emails an event order sends: photos ready, and the link again. */
 @Traced()
 @Injectable()
@@ -50,30 +37,50 @@ export class EventDeliveryEmailService {
 
   /**
    * `idempotencyKey` makes a retried send harmless: the same key never
-   * delivers twice.
+   * delivers twice. The ready email shows up to three of the first photos
+   * inline; the link email is plain.
    */
   async send(
-    kind: EventEmailKind,
+    kind: 'link' | 'ready',
     order: EventDeliveryEmailOrder,
     idempotencyKey: string,
+    photos: readonly EventReadyEmailPhoto[] = [],
   ): Promise<void> {
-    const copy = COPY[kind];
+    const locale = eventEmailLocale(order.locale);
     const url = this.links.photosUrl(order.slug, order.id, order.locale);
 
-    await this.notifications.deliverEmail({
-      html: buildSystemEmailHtml({
-        action: { label: copy.action, url },
-        bodyHtml: copy.lines.map(buildSystemEmailParagraph).join(''),
-        fallbackUrl: url,
-        footerNote: 'This link is private. Keep it to yourself.',
-        preheader: copy.preheader,
-        title: copy.subject,
-      }),
-      idempotencyKey,
-      subject: copy.subject,
-      text: [...copy.lines, '', url].join('\n'),
-      to: order.email,
-    });
+    if (kind === 'ready') {
+      const copy = EVENT_READY_EMAIL_COPY[locale];
+      await this.notifications.deliverEmail({
+        html: buildEventReadyEmailHtml({
+          copy,
+          photos: photos.slice(0, EVENT_READY_EMAIL_MAX_PHOTOS),
+          url,
+        }),
+        idempotencyKey,
+        subject: copy.subject,
+        text: [copy.title, '', copy.body, '', url, '', copy.footerNote].join(
+          '\n',
+        ),
+        to: order.email,
+      });
+    } else {
+      const copy = EVENT_LINK_EMAIL_COPY[locale];
+      await this.notifications.deliverEmail({
+        html: buildSystemEmailHtml({
+          action: { label: copy.action, url },
+          bodyHtml: copy.lines.map(buildSystemEmailParagraph).join(''),
+          fallbackUrl: url,
+          footerNote: EVENT_READY_EMAIL_COPY[locale].footerNote,
+          preheader: copy.preheader,
+          title: copy.subject,
+        }),
+        idempotencyKey,
+        subject: copy.subject,
+        text: [...copy.lines, '', url].join('\n'),
+        to: order.email,
+      });
+    }
 
     this.loggerService.log('Event order email sent', {
       kind,

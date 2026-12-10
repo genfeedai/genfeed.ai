@@ -5,6 +5,10 @@ import {
 } from '@api/events/event-image-generator.service';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import { findEventLookGeneration } from '@api/events/event-look-generation';
+import {
+  EVENT_READY_EMAIL_MAX_PHOTOS,
+  type EventReadyEmailPhoto,
+} from '@api/events/event-ready-email.template';
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
@@ -33,6 +37,7 @@ const DAY_MS = 24 * 60 * 60_000;
  * attempts, up to this many.
  */
 const MAX_THROTTLE_WAITS = 10;
+const EMAIL_PHOTO_TTL_SECONDS = 6 * 24 * 60 * 60;
 
 function isThrottled(error: unknown): boolean {
   return error instanceof ReplicateProviderError && error.isRetryable;
@@ -474,6 +479,57 @@ export class EventFulfilmentService {
     }
   }
 
+  /**
+   * The first photos for the ready email, one per look before a second of any
+   * look. Their links last 6 days, so the pictures show for as long as the
+   * email is fresh; the private page always works.
+   */
+  private async emailPhotos(order: {
+    id: string;
+    lookKeys: string[];
+    slug: string;
+  }): Promise<EventReadyEmailPhoto[]> {
+    try {
+      // sql-risk-audit: ignore unbounded-read -- Bounded by one order's images.
+      const ready = await this.prisma.eventOrderImage.findMany({
+        where: {
+          orderId: order.id,
+          status: 'ready',
+          storageKey: { not: null },
+        },
+      });
+      const labels = isEventSlug(order.slug)
+        ? new Map(
+            EVENT_PAGES[order.slug].looks.map((look) => [look.key, look.label]),
+          )
+        : new Map<string, string>();
+      const picked = [...ready]
+        .sort(
+          (a, b) =>
+            a.position - b.position ||
+            order.lookKeys.indexOf(a.lookKey) -
+              order.lookKeys.indexOf(b.lookKey),
+        )
+        .slice(0, EVENT_READY_EMAIL_MAX_PHOTOS);
+      return await Promise.all(
+        picked.map(async (image) => ({
+          alt: labels.get(image.lookKey) ?? image.lookKey,
+          url: await this.filesClient.getPresignedDownloadUrlForObjectKey(
+            image.storageKey as string,
+            EMAIL_PHOTO_TTL_SECONDS,
+          ),
+        })),
+      );
+    } catch (error: unknown) {
+      // The email still goes out, with the button and no pictures.
+      this.loggerService.warn('Event email photos unavailable', {
+        message: error instanceof Error ? error.message : String(error),
+        orderId: order.id,
+      });
+      return [];
+    }
+  }
+
   private async sendReadyEmail(orderId: string): Promise<void> {
     // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
     const order = await this.prisma.eventOrder.findUniqueOrThrow({
@@ -487,6 +543,7 @@ export class EventFulfilmentService {
         'ready',
         order,
         `events/ready/${orderId}/${paidCheckouts}`,
+        await this.emailPhotos(order),
       );
       // tenant-scope-ignore: event orders belong to no organization; the order is addressed by its own id.
       await this.prisma.eventOrder.update({

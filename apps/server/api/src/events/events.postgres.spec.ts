@@ -154,6 +154,7 @@ describe.skipIf(!connectionString)(
     } as unknown as EventImageGeneratorService;
 
     const sentEmails: Array<{
+      html?: string;
       idempotencyKey?: string;
       subject: string;
       text?: string;
@@ -162,6 +163,7 @@ describe.skipIf(!connectionString)(
     const notifications = {
       deliverEmail: vi.fn(
         async (payload: {
+          html?: string;
           idempotencyKey?: string;
           subject: string;
           text?: string;
@@ -515,7 +517,11 @@ describe.skipIf(!connectionString)(
       const ready = sentEmails.filter((mail) => mail.to === email);
       expect(ready.length).toBeGreaterThanOrEqual(1);
       const mail = ready.at(-1);
-      expect(mail?.subject).toBe('Your photos are ready');
+      expect(mail?.subject).toBe('Your Christmas photos are ready');
+      // The first photos show inline, linked to the private page.
+      expect(mail?.html?.match(/<img [^>]*alt="Christmas card"/g)).toHaveLength(
+        3,
+      );
       const token = links.tokenFor(orderId);
       expect(mail?.text).toContain(
         `https://genfeed.test/christmas/photos/${token}`,
