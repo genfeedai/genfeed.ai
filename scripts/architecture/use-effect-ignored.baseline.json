@@ -122,7 +122,6 @@
     "apps/web/app/(protected)/[orgSlug]/~/connectors/providers/content.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/~/connectors/webhooks/content.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/~/discovery/discovery-org-brand-gate.tsx": 1,
-    "apps/web/app/(protected)/[orgSlug]/~/settings/(pages)/organization/credits/trial-card-claim-card.tsx": 2,
     "apps/web/app/(protected)/[orgSlug]/~/settings/(pages)/organization/earnings/content.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/~/settings/(pages)/organization/members/members-list.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/~/settings/(pages)/organization/memory/content.tsx": 1,
