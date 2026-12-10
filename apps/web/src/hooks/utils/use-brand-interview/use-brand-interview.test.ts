@@ -539,4 +539,15 @@ describe('useBrandInterview', () => {
       expect(result.current.isLoading).toBe(true);
     });
   });
+  it('keeps cancelled interview operations out of the error UI', async () => {
+    mockStartInterview.mockRejectedValue({ isCancelled: true, silent: true });
+    const { result } = renderHook(() => useBrandInterview('brand-1'), {
+      wrapper: queryClientWrapper(),
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await result.current.startInterview();
+    });
+    expect(result.current.error).toBeNull();
+  });
 });

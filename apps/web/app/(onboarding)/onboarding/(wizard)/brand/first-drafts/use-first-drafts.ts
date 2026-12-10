@@ -11,6 +11,7 @@ import {
   ONBOARDING_MAX_MEDIA_RETRIES,
 } from '@genfeedai/contracts/constants';
 import type {
+  BrandInterviewAnswerValue,
   IOnboardingDraftContext,
   IOnboardingDraftRun,
   IOnboardingFirstDraft,
@@ -62,7 +63,8 @@ function toStepId(
   phase: FirstDraftsPhase,
   workingStep: FirstDraftsWorkingStep,
 ): FirstDraftsStepId {
-  if (phase === 'url' || phase === 'context') return 'brand';
+  if (phase === 'url' || phase === 'context' || phase === 'interview')
+    return 'brand';
   if (phase === 'working')
     return workingStep === 'scanning' ? 'brand' : 'posts';
   return phase === 'review' ? 'posts' : phase;
@@ -126,6 +128,35 @@ function readContext(view: unknown): IOnboardingDraftContext | null {
     : null;
 }
 
+function readInterviewView(view: unknown): {
+  isInterview: boolean;
+  answers: Record<string, BrandInterviewAnswerValue>;
+} {
+  if (
+    typeof view !== 'object' ||
+    view === null ||
+    !('isInterview' in view) ||
+    view.isInterview !== true
+  )
+    return { isInterview: false, answers: {} };
+  const answers: Record<string, BrandInterviewAnswerValue> = {};
+  if (
+    'interviewAnswers' in view &&
+    typeof view.interviewAnswers === 'object' &&
+    view.interviewAnswers !== null
+  ) {
+    for (const [key, value] of Object.entries(view.interviewAnswers)) {
+      if (
+        typeof value === 'string' ||
+        (Array.isArray(value) &&
+          value.every((item) => typeof item === 'string'))
+      )
+        answers[key] = value;
+    }
+  }
+  return { isInterview: true, answers };
+}
+
 function readHasBrandInput(view: unknown): boolean {
   return (
     typeof view === 'object' &&
@@ -183,6 +214,10 @@ export function useFirstDrafts(): FirstDraftsState {
   const [savedPhase, setPhase] = useState<FirstDraftsPhase>('url');
   const [isNeverPaid, setIsNeverPaid] = useState(false);
   const [hasBrandInput, setHasBrandInput] = useState(false);
+  const [isInterview, setIsInterview] = useState(false);
+  const [interviewAnswers, setInterviewAnswers] = useState<
+    Record<string, BrandInterviewAnswerValue>
+  >({});
   const [isScanning, setIsScanning] = useState(false);
   const [isPaymentPending, setIsPaymentPending] = useState(false);
   const [savedContext, setSavedContext] =
@@ -316,6 +351,8 @@ export function useFirstDrafts(): FirstDraftsState {
     setError(null);
     setPhase('url');
     setHasBrandInput(false);
+    setIsInterview(false);
+    setInterviewAnswers({});
     setIsScanning(false);
     setIsPaymentPending(false);
     setSavedContext(null);
@@ -359,6 +396,9 @@ export function useFirstDrafts(): FirstDraftsState {
         setUnderstood(readUnderstood(view));
         const savedInput = readHasBrandInput(view);
         setHasBrandInput(savedInput);
+        const interviewView = readInterviewView(view);
+        setIsInterview(interviewView.isInterview);
+        setInterviewAnswers(interviewView.answers);
         returnedContext = readContext(view);
         setSavedContext(returnedContext);
         const returned = readCheckout(searchParams.get('checkout'));
@@ -381,6 +421,8 @@ export function useFirstDrafts(): FirstDraftsState {
           setIsPaymentPending(true);
           isPaidReturn = true;
         } else if (returned === 'cancelled') setPhase('trial');
+        else if (interviewView.isInterview && !savedInput)
+          setPhase('interview');
         else if (
           neverPaid &&
           savedInput &&
@@ -430,6 +472,8 @@ export function useFirstDrafts(): FirstDraftsState {
         storageKey,
         JSON.stringify({
           context: savedContext,
+          isInterview,
+          interviewAnswers,
           hasBrandInput,
           phase: savedPhase,
           tone: scannedTone,
@@ -440,6 +484,8 @@ export function useFirstDrafts(): FirstDraftsState {
     } catch {}
   }, [
     hasBrandInput,
+    isInterview,
+    interviewAnswers,
     isRestoring,
     resolvedScope,
     savedContext,
@@ -609,6 +655,8 @@ export function useFirstDrafts(): FirstDraftsState {
     setIsScanning(true);
     setHasBrandInput(true);
     setPhase('trial');
+    setIsInterview(false);
+    setInterviewAnswers({});
     scanPromise.current = (async () => {
       try {
         const scanned = await (await getService()).scanBrand(
@@ -853,7 +901,9 @@ export function useFirstDrafts(): FirstDraftsState {
   const stepIndex = stepIds.indexOf(toStepId(phase, workingStep));
   const phaseOf = (stepId: FirstDraftsStepId): FirstDraftsPhase =>
     stepId === 'brand'
-      ? 'url'
+      ? isInterview && !result
+        ? 'interview'
+        : 'url'
       : stepId === 'posts'
         ? result || (hasTrial && isPaid)
           ? 'review'
@@ -931,7 +981,13 @@ export function useFirstDrafts(): FirstDraftsState {
         onStart();
         return;
       }
-      if (!brandId || phase === 'working' || phase === 'context') return;
+      if (
+        !brandId ||
+        phase === 'working' ||
+        phase === 'context' ||
+        phase === 'interview'
+      )
+        return;
       if (!isStepOpen(stepIds[stepIndex + 1]) && !result) return;
       const next = stepIds[stepIndex + 1];
       if (searchParams.get('step')) replace(APP_ROUTES.ONBOARDING.BRAND);
@@ -950,7 +1006,20 @@ export function useFirstDrafts(): FirstDraftsState {
     onRetryMedia: () => void retryMedia(),
     onRewrite: (platform) => void rewriteDraft(platform),
     onVerdict,
-    onSkipLink: () => setPhase('context'),
+    onSkipLink: () => {
+      setIsInterview(true);
+      setPhase('interview');
+    },
+    isInterview,
+    interviewAnswers,
+    onInterviewComplete: (answers) => {
+      setInterviewAnswers(answers);
+      setSavedContext(null);
+      setHasBrandInput(true);
+      setError(null);
+      if (isFirstPaidRun) setPhase('trial');
+      else void startGeneration(undefined, { isPaidStart: true });
+    },
     onStart,
     onSubmitContext: (context) => {
       if (!isFirstPaidRun) {

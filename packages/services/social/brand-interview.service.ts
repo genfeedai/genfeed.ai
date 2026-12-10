@@ -58,12 +58,13 @@ export class BrandInterviewService extends HTTPBaseService {
   public async submitAnswer(
     interviewId: string,
     answer: string,
-    opts?: { fieldKey?: string; signal?: AbortSignal },
+    opts?: { fieldKey?: string; isOnboarding?: boolean; signal?: AbortSignal },
   ): Promise<IBrandInterviewAnswerResult> {
     const response = await this.instance.post<IBrandInterviewAnswerResult>(
       `/interview/${interviewId}/answer`,
       {
         answer,
+        ...(opts?.isOnboarding ? { isOnboarding: true } : {}),
         ...(opts?.fieldKey ? { fieldKey: opts.fieldKey } : {}),
       },
       { signal: opts?.signal },

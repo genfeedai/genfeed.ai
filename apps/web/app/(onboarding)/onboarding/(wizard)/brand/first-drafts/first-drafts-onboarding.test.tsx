@@ -248,6 +248,26 @@ vi.mock('next/navigation', () => ({
 }));
 // The rail and its account menu have their own tests; here they only mark
 // where they sit.
+vi.mock('./brand-interview-step', () => ({
+  default: ({
+    onComplete,
+  }: import('@/features/onboarding/props/first-drafts.props').FirstDraftsInterviewProps) => (
+    <button
+      type="button"
+      onClick={() =>
+        onComplete({
+          description: 'Calendar software',
+          audience: ['Founders'],
+          tone: 'Friendly',
+          goals: ['Find customers'],
+          frequency: 'Weekly',
+        })
+      }
+    >
+      Complete interview
+    </button>
+  ),
+}));
 vi.mock('./onboarding-rail', () => ({
   default: () => <aside data-testid="onboarding-rail" />,
   OnboardingAccountMenu: () => <span data-testid="onboarding-account-menu" />,
@@ -946,31 +966,31 @@ describe('FirstDraftsOnboarding', () => {
       expect(mocks.generateDrafts).not.toHaveBeenCalled();
     });
 
-    it('goes to the trial from the answers when there is no link, and the payment writes from them', async () => {
+    it('goes to in-chat payment after the saved interview and generates without context overrides', async () => {
       mocks.isNeverPaid = true;
+      mocks.selectedBrand = {
+        label: 'Acme',
+        description: 'Calendar software',
+        primaryColor: '#222222',
+        secondaryColor: '#eeeeee',
+      };
       render(<FirstDraftsOnboarding />);
       await chooseGenfeedHere();
       await screen.findByRole('textbox');
       fireEvent.click(
         screen.getByRole('button', { name: 'Tell us about your brand' }),
       );
-      fireEvent.change(
-        await screen.findByRole('textbox', {
-          name: 'What do you sell or offer?',
-        }),
-        { target: { value: 'Calendar software' } },
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Complete interview' }),
       );
-      fireEvent.change(
-        screen.getByRole('textbox', { name: 'Who are the posts for?' }),
-        { target: { value: 'Founders' } },
-      );
-      fireEvent.click(screen.getByRole('button', { name: /Posts$/ }));
       expect(
         await screen.findByRole('heading', { name: 'Start your trial' }),
       ).toBeInTheDocument();
       expect(mocks.scanBrand).not.toHaveBeenCalled();
       expect(mocks.generateDrafts).not.toHaveBeenCalled();
-      expect(screen.getByText('Built from your answers')).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Your brand kit' }),
+      ).toBeInTheDocument();
 
       cleanup();
       mocks.isNeverPaid = false;
@@ -979,7 +999,7 @@ describe('FirstDraftsOnboarding', () => {
       await screen.findByText('twitter draft text');
       expect(mocks.generateDrafts).toHaveBeenCalledWith(
         'brand-1',
-        { context: { audience: 'Founders', offer: 'Calendar software' } },
+        {},
         expect.any(AbortSignal),
       );
     });

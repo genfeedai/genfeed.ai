@@ -1445,6 +1445,9 @@ model BrandInterview {
   completenessBefore Int                  @default(0)
   completenessAfter  Int?
   creditsCharged     Int                  @default(0)
+  /// Atomic per-session agent budget. Request ids make reservations retry-safe.
+  agentTurnCount      Int                  @default(0)
+  agentTurnRequestIds String[]             @default([])
   /// Expert Path session: asks the positioning section before brand gaps.
   isExpertPositioning Boolean             @default(false)
   isDeleted          Boolean              @default(false)

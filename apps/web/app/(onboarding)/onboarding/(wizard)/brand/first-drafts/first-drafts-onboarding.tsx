@@ -42,6 +42,8 @@ import { useRef, useState } from 'react';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
 import AgentConnect from './agent-connect';
 import AgentPicker from './agent-picker';
+import BrandInterviewCheckout from './brand-interview-checkout';
+import BrandInterviewStep from './brand-interview-step';
 import BrandKitCard from './brand-kit-card';
 import ChannelsStep from './channels-step';
 import ConnectLink from './connect-link';
@@ -119,7 +121,7 @@ export default function FirstDraftsOnboarding() {
         ? canPickAgent
           ? () => setAgentEntry('choose')
           : null
-        : phase === 'context' && !result
+        : (phase === 'context' || phase === 'interview') && !result
           ? state.onCancelRedo
           : phase === 'trial' ||
               phase === 'channels' ||
@@ -140,7 +142,12 @@ export default function FirstDraftsOnboarding() {
           (phase === 'channels' && (connectedCount > 0 || isLastStep)) ||
           phase === 'desktop');
   const hasActionBar =
-    !loading && phase !== 'url' && phase !== 'working' && phase !== 'context';
+    !loading &&
+    phase !== 'url' &&
+    phase !== 'working' &&
+    phase !== 'context' &&
+    phase !== 'interview' &&
+    !(phase === 'trial' && state.isInterview);
   const contentWidth =
     phase === 'review' || phase === 'desktop' || phase === 'trial'
       ? 'max-w-5xl'
@@ -158,12 +165,19 @@ export default function FirstDraftsOnboarding() {
     state.scan?.summary ??
     (selectedBrand
       ? {
-          description: selectedBrand.description,
+          description:
+            typeof state.interviewAnswers.description === 'string'
+              ? state.interviewAnswers.description
+              : selectedBrand.description,
           logoUrl: selectedBrand.logoUrl,
           name: selectedBrand.label,
           primaryColor: selectedBrand.primaryColor,
           secondaryColor: selectedBrand.secondaryColor,
-          ...(savedTone ? { tone: savedTone } : {}),
+          ...(typeof state.interviewAnswers.tone === 'string'
+            ? { tone: state.interviewAnswers.tone }
+            : savedTone
+              ? { tone: savedTone }
+              : {}),
         }
       : undefined);
   const brandName =
@@ -392,6 +406,12 @@ export default function FirstDraftsOnboarding() {
                   })}
                 </ol>
               </div>
+            ) : phase === 'interview' && brandId ? (
+              <BrandInterviewStep
+                brandId={brandId}
+                initialAnswers={state.interviewAnswers}
+                onComplete={state.onInterviewComplete}
+              />
             ) : phase === 'context' ? (
               <div className="mx-auto max-w-xl">
                 <ContextForm
@@ -409,6 +429,22 @@ export default function FirstDraftsOnboarding() {
                   onSubmit={state.onSubmitContext}
                 />
               </div>
+            ) : phase === 'trial' && state.isInterview && kit ? (
+              <BrandInterviewCheckout
+                answers={state.interviewAnswers}
+                brandName={brandName}
+                summary={kit}
+                checkout={state.checkout}
+                choice={planChoice}
+                onChoiceChange={setPlanChoice}
+                options={plans.options}
+                pickedChoice={pickedOnPricing}
+                isStartingCheckout={isStartingCheckout}
+                onCheckout={() => {
+                  setCheckoutFailed(false);
+                  void startCheckout();
+                }}
+              />
             ) : phase === 'trial' ? (
               <TrialStep
                 brandName={brandName}

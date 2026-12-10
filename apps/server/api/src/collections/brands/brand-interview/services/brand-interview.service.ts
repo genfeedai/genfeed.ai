@@ -18,7 +18,13 @@ import {
   BrandInterviewStatus,
   OrganizationCategory,
 } from '@genfeedai/contracts';
-import { isExpertPositioningFieldKey } from '@genfeedai/contracts/constants';
+import {
+  isExpertPositioningFieldKey,
+  isOnboardingBrandInterviewField,
+  ONBOARDING_BRAND_INTERVIEW_FIELDS,
+  ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT,
+  ONBOARDING_BRAND_INTERVIEW_OPTIONS,
+} from '@genfeedai/contracts/constants';
 import type {
   BrandInterviewAnswerValue,
   IActiveBrandInterview,
@@ -206,6 +212,7 @@ export class BrandInterviewService {
     userId: string,
     answer: string,
     fieldKeyOverride?: string,
+    isOnboarding = false,
   ): Promise<IBrandInterviewAnswerResult> {
     const session = await this.loadActiveSession(interviewId, organizationId);
     const { brandId } = session;
@@ -220,10 +227,13 @@ export class BrandInterviewService {
 
     const isCurrent = requestedKey === session.currentFieldKey;
     const isPastAnswer = Object.hasOwn(answeredFields, requestedKey);
+    const isInSessionScope = resolveInterviewFieldKeys(
+      session.isExpertPositioning,
+    ).includes(requestedKey);
 
-    if (!isCurrent && !isPastAnswer) {
+    if (!isCurrent && !isPastAnswer && !(isOnboarding && isInSessionScope)) {
       throw new BadRequestException(
-        'You can only answer the current question or re-save a previously answered step.',
+        'You can only answer an in-scope interview question or re-save a previously answered step.',
       );
     }
 
@@ -232,6 +242,28 @@ export class BrandInterviewService {
       throw new BadRequestException(`Unknown field key: ${requestedKey}`);
     }
 
+    if (isOnboarding) {
+      if (
+        session.isExpertPositioning ||
+        !isOnboardingBrandInterviewField(requestedKey)
+      ) {
+        throw new BadRequestException('Choose an onboarding interview field.');
+      }
+      const value = answer.trim();
+      if (requestedKey === 'description' || requestedKey === 'audience') {
+        if (!value || value.length > ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT) {
+          throw new BadRequestException(
+            'Interview input must contain 1 to 200 characters.',
+          );
+        }
+      } else if (
+        !ONBOARDING_BRAND_INTERVIEW_OPTIONS[requestedKey].some(
+          (option) => option === value,
+        )
+      ) {
+        throw new BadRequestException('Choose one of the preset answers.');
+      }
+    }
     const normalized = this.normalizeAnswer(answer, question);
 
     await this.writeFieldToBrand(
@@ -248,12 +280,17 @@ export class BrandInterviewService {
       [requestedKey]: normalized,
     };
 
-    // Re-saving a past answer updates brand + ledger but keeps the session
-    // cursor on the frontier so the user can return via the steps sidebar.
-    if (!isCurrent) {
+    // Answering an explicit non-frontier step updates brand + ledger and marks
+    // the key asked while keeping the linear frontier intact.
+    if (!isCurrent && !isOnboarding) {
+      const existingAsked = session.askedFieldKeys ?? [];
+      const nextAskedFieldKeys = existingAsked.includes(requestedKey)
+        ? existingAsked
+        : [...existingAsked, requestedKey];
       const updated = await this.prisma.brandInterview.update({
         data: {
           answeredFields: updatedAnsweredFields as Prisma.InputJsonValue,
+          askedFieldKeys: nextAskedFieldKeys,
         },
         where: scopedWhere(organizationId, { id: interviewId }),
       });
@@ -288,12 +325,16 @@ export class BrandInterviewService {
     const answeredInSession = new Set(Object.keys(updatedAnsweredFields));
     const askedSet = new Set(askedFieldKeys);
     const nextFieldKey =
-      resolveInterviewFieldKeys(session.isExpertPositioning).find(
-        (k) =>
-          this.isFieldIncomplete(k, incompleteKeys) &&
-          !answeredInSession.has(k) &&
-          !askedSet.has(k),
-      ) ?? null;
+      (isOnboarding
+        ? ONBOARDING_BRAND_INTERVIEW_FIELDS.find(
+            (key) => !answeredInSession.has(key),
+          )
+        : resolveInterviewFieldKeys(session.isExpertPositioning).find(
+            (k) =>
+              this.isFieldIncomplete(k, incompleteKeys) &&
+              !answeredInSession.has(k) &&
+              !askedSet.has(k),
+          )) ?? null;
 
     const isComplete = nextFieldKey === null;
     const newStatus = isComplete

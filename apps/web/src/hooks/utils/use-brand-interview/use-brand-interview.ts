@@ -32,7 +32,11 @@ export interface UseBrandInterviewReturn {
   steps: IBrandInterviewStep[];
   answeredFields: Record<string, BrandInterviewAnswerValue>;
   startInterview: () => Promise<void>;
-  submitAnswer: (answer: string, fieldKey?: string) => Promise<void>;
+  submitAnswer: (
+    answer: string,
+    fieldKey?: string,
+    isOnboarding?: boolean,
+  ) => Promise<IBrandInterviewAnswerResult | undefined>;
   skipQuestion: () => Promise<void>;
 }
 
@@ -101,7 +105,13 @@ function toAnswerSession(
 }
 
 function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === 'AbortError';
+  return (
+    (error instanceof Error && error.name === 'AbortError') ||
+    (typeof error === 'object' &&
+      error !== null &&
+      'isCancelled' in error &&
+      error.isCancelled === true)
+  );
 }
 
 /**
@@ -235,7 +245,7 @@ export function useBrandInterview(
   const interviewId = session?.interviewId ?? null;
 
   const submitAnswer = useCallback(
-    async (answer: string, fieldKey?: string) => {
+    async (answer: string, fieldKey?: string, isOnboarding?: boolean) => {
       if (!interviewId) {
         return;
       }
@@ -247,6 +257,7 @@ export function useBrandInterview(
         const service = await getInterviewService();
         const result = await service.submitAnswer(interviewId, answer, {
           fieldKey,
+          isOnboarding,
         });
 
         await applySession(toAnswerSession(result), result.isComplete);
@@ -255,6 +266,7 @@ export function useBrandInterview(
           id: result.interviewId,
           isComplete: result.isComplete,
         });
+        return result;
       } catch (err: unknown) {
         if (!isAbortError(err)) {
           logger.error('Failed to submit interview answer', err);

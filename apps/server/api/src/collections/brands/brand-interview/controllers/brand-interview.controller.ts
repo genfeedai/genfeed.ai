@@ -149,6 +149,7 @@ export class BrandInterviewController {
       userId,
       dto.answer,
       dto.fieldKey,
+      dto.isOnboarding,
     );
   }
 

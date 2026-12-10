@@ -408,7 +408,62 @@
       "useHere": "Usar Genfeed aquí"
     },
     "stepOf": "{current} de {total}",
-    "railLabel": "Aplicaciones"
+    "railLabel": "Aplicaciones",
+    "interview": {
+      "title": "Construyamos tu marca",
+      "description": "Elige una respuesta para cada pregunta. Añade tus palabras solo al elegir Escribir.",
+      "start": "Empezar la entrevista",
+      "input": "Escribir",
+      "save": "Guardar respuesta",
+      "saving": "Guardando tu respuesta…",
+      "limit": "Hasta {count} caracteres. Se guardan en este campo.",
+      "review": "Ver mi kit de marca",
+      "error": "No se pudo guardar tu respuesta. Inténtalo de nuevo.",
+      "kitTitle": "Tu kit de marca",
+      "kitDescription": "Guardado a partir de tus respuestas. Inicia tu prueba para crear tus primeras publicaciones.",
+      "fields": {
+        "description": {
+          "question": "¿A qué se dedica tu marca?",
+          "options": {
+            "0": "Un producto de software",
+            "1": "Una empresa de servicios",
+            "2": "Una marca de creador"
+          }
+        },
+        "audience": {
+          "question": "¿Quién es tu público?",
+          "options": {
+            "0": "Emprendedores independientes",
+            "1": "Dueños de pequeñas empresas",
+            "2": "Profesionales creativos"
+          }
+        },
+        "tone": {
+          "question": "¿Cómo debería sonar tu marca?",
+          "options": {
+            "0": "Profesional",
+            "1": "Cercana",
+            "2": "Atrevida"
+          }
+        },
+        "goals": {
+          "question": "¿Qué quieres lograr con tu contenido?",
+          "options": {
+            "0": "Ampliar mi audiencia",
+            "1": "Encontrar clientes",
+            "2": "Construir autoridad"
+          }
+        },
+        "frequency": {
+          "question": "¿Con qué frecuencia quieres publicar?",
+          "options": {
+            "0": "A diario",
+            "1": "Tres veces por semana",
+            "2": "Semanalmente"
+          }
+        }
+      }
+    }
   },
   "plans": {
     "title": "Elige cómo empezar.",
