@@ -552,6 +552,10 @@ export class AgentMediaAssetGenerationService {
       requestedSkillSlugs: params.requestedSkillSlugs,
       resolution:
         typeof params.resolution === 'string' ? params.resolution : undefined,
+      sourceVideoId:
+        typeof params.sourceVideoId === 'string'
+          ? params.sourceVideoId
+          : undefined,
       videoReferences: readMediaReferenceStrings(params.videoReferences, 10),
     });
     const promptPreview = rawPrompt.substring(0, 80);
@@ -810,6 +814,7 @@ export class AgentMediaAssetGenerationService {
     prompt: string;
     requestedSkillSlugs?: unknown;
     resolution?: string;
+    sourceVideoId?: string;
     videoReferences?: string[];
   }): Record<string, unknown> {
     const body: Record<string, unknown> = {
@@ -829,6 +834,7 @@ export class AgentMediaAssetGenerationService {
       ...(params.ctx.strategyId
         ? { agentStrategyId: params.ctx.strategyId }
         : {}),
+      ...(params.sourceVideoId ? { sourceVideoId: params.sourceVideoId } : {}),
       ...(params.endFrame ? { endFrame: params.endFrame } : {}),
       ...(params.isDraft ? { isDraft: true } : {}),
       ...(params.requestedSkillSlugs
@@ -839,6 +845,10 @@ export class AgentMediaAssetGenerationService {
         ? { videoReferences: params.videoReferences }
         : {}),
     };
+    if (params.sourceVideoId && (params.audioUrl || params.imageUrl))
+      throw new Error(
+        'Source-video edits cannot use imageUrl or audioUrl. Use references for identity images.',
+      );
     if (params.audioUrl && params.imageUrl) {
       // Avatar mode is selected only for the paired image + audio payload.
       body.model = 'kwaivgi/kling-avatar-v2';

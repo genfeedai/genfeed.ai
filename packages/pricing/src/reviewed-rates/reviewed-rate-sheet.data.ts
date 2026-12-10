@@ -3300,12 +3300,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
   {
     endpoint: 'kwaivgi/kling-v4.0',
     provider: 'replicate',
-    // Replicate bills $0.157/s (720p) and $0.235/s (1080p) for text, keyframe or
-    // reference-image input. A reference video moves the request to a tier of
-    // $0.094/s (720p) and $0.141/s (1080p) per billed second, where billed
-    // seconds are 2x the output if the input is shorter than the output and
-    // input + output otherwise. Dispatch quotes the 2x case, which is exact
-    // unless the reference video is longer than the output.
+    // Verified 2026-12-10: output + max(total input video, output) seconds.
     rates: [
       {
         component: 'output',
@@ -3330,7 +3325,8 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.188,
+        unitPriceUsd: 0.094,
+        durationFormula: 'output-plus-max-input-output',
         when: {
           model_variant: 'video-input',
           resolution: '720p',
@@ -3340,7 +3336,8 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.282,
+        unitPriceUsd: 0.141,
+        durationFormula: 'output-plus-max-input-output',
         when: {
           model_variant: 'video-input',
           resolution: '1080p',
@@ -3388,17 +3385,12 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://replicate.com/kwaivgi/kling-v4.0',
-    verifiedAt: '2026-10-29T13:20:00.000Z',
+    verifiedAt: '2026-12-10T09:00:00.000Z',
   },
   {
     endpoint: 'kwaivgi/kling-v4-flash',
     provider: 'replicate',
-    // Replicate bills $0.094/s for text, first-frame or reference-image input,
-    // at 720p only (read 2026-12-06). A reference video moves the request to a
-    // $0.063 tier per billed second: 2x the output if the input is shorter
-    // than the output, input + output otherwise. Dispatch quotes the 2x case,
-    // $0.126 per output second, exact unless the reference video is longer
-    // than the output.
+    // Verified 2026-12-10: output + max(total input video, output) seconds.
     rates: [
       {
         component: 'output',
@@ -3412,7 +3404,8 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.126,
+        unitPriceUsd: 0.063,
+        durationFormula: 'output-plus-max-input-output',
         when: {
           model_variant: 'video-input',
         },
@@ -3459,7 +3452,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://replicate.com/kwaivgi/kling-v4-flash',
-    verifiedAt: '2026-12-06T22:30:00.000Z',
+    verifiedAt: '2026-12-10T09:00:00.000Z',
   },
   {
     endpoint: 'bytedance/video-upscaler',

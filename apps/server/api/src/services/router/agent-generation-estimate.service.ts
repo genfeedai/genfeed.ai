@@ -487,6 +487,16 @@ export class AgentGenerationEstimateService {
     provider: string,
   ) {
     if (input.category === 'video') {
+      if (input.preparedVideo)
+        return {
+          duration: input.duration,
+          providerInput: input.preparedVideo.providerInput,
+          inputDuration: input.preparedVideo.inputDuration,
+          selectors: buildVideoQuoteSelectors({
+            resolution: input.resolution,
+            isAudioEnabled: input.isAudioEnabled,
+          }),
+        };
       const duration = input.duration ?? DEFAULT_AGENT_VIDEO_DURATION_SECONDS;
       let providerInput = await this.buildVideoProviderInput(modelKey, {
         ...dimensions,

@@ -46,6 +46,15 @@ function build(options?: {
 }
 
 describe('AgentVideoPieceGateService', () => {
+  it('lets an edit of an existing source through as a version of that clip', async () => {
+    const { gate } = build({ clips: 1 });
+    expect(
+      await gate.refusal(
+        { sourceVideoId: 'original', prompt: 'Change the outfit' },
+        ctx,
+      ),
+    ).toBeNull();
+  });
   it('lets the first clip through and counts it', async () => {
     const { cache, gate } = build();
 

@@ -1836,9 +1836,11 @@ describe('native reference proof at the manual dispatch boundary', () => {
       };
       const failure = new Error('Native reference validation failed');
       const preparation = {
-        resolve: vi
-          .fn()
-          .mockResolvedValue({ model: `fal/${endpoint}`, user: context.user }),
+        resolve: vi.fn().mockResolvedValue({
+          createVideoDto: {},
+          model: `fal/${endpoint}`,
+          user: context.user,
+        }),
         prepare: vi.fn().mockResolvedValue(context),
         assertFreshNativeVideoReferences:
           change === 'stale-bytes'

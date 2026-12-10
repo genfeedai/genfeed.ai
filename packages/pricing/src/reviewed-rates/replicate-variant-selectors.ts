@@ -98,7 +98,7 @@ export const REPLICATE_VARIANT_SELECTORS: Readonly<
   'bytedance/seedance-2.0-mini': seedance,
   'bytedance/seedance-2.5': seedance,
   // Public schema and billingConfig, 2026-10-29: video input is priced as its
-  // own tier. We send `reference_videos` but never `base_video`.
+  // own tier, for reference_videos and source-video base_video edits.
   'kwaivgi/kling-v4.0': [
     {
       criterionTitle: 'model variant',

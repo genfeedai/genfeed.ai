@@ -10,7 +10,7 @@ import {
   MEDIA_GENERATION_TYPE_PARAMETERS,
   MEDIA_GENERATION_TYPES,
 } from './media-generation';
-import { getToolByName } from './tool-registry';
+import { getToolByName, getToolsForSurface } from './tool-registry';
 
 describe('draft applicability (#7727)', () => {
   it('accepts isDraft on a video', () => {
@@ -254,5 +254,38 @@ describe('generate tool schema', () => {
     );
 
     expect([...declared].sort()).toEqual([...accepted].sort());
+  });
+});
+
+describe('source-video edit surface', () => {
+  it('exposes an explicit source on the connected MCP media action', () => {
+    const media = getToolsForSurface('mcp').find(
+      (tool) => tool.name === 'generate_media',
+    );
+    expect(media?.parameters.properties.input).toMatchObject({
+      anyOf: expect.arrayContaining([
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            sourceVideoId: expect.objectContaining({
+              type: 'string',
+              description: expect.stringContaining('Owned Library video'),
+            }),
+          }),
+        }),
+      ]),
+    });
+    expect(
+      getToolByName('generate')?.parameters.properties.videoReferences,
+    ).toMatchObject({ description: expect.stringContaining('reference') });
+    expect(
+      findInapplicableMediaGenerationParameters('video', {
+        sourceVideoId: 'owned-source',
+      }),
+    ).toEqual([]);
+    expect(
+      findInapplicableMediaGenerationParameters('image', {
+        sourceVideoId: 'owned-source',
+      }),
+    ).toEqual(['sourceVideoId']);
   });
 });

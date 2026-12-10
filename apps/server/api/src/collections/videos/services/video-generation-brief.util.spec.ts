@@ -13,6 +13,7 @@ describe('collectGenerationSourceIds', () => {
   it('lists every reference once, in reference, end frame, video, audio order', () => {
     const dto = {
       audioReferences: ['audio-1'],
+      sourceVideoId: 'video-1',
       endFrame: 'img-2',
       videoReferences: ['video-1', 'img-1'],
     } as CreateVideoDto;
@@ -36,7 +37,12 @@ describe('prepareGenerationBrief reference videos', () => {
   async function prepare(
     model: string,
     duration = 5,
-    options: { height?: number; videoIds?: string[]; width?: number } = {},
+    options: {
+      height?: number;
+      videoIds?: string[];
+      width?: number;
+      isSourceEdit?: boolean;
+    } = {},
   ) {
     const copyInS3 = vi.fn().mockResolvedValue(undefined);
     const getPresignedDownloadUrlForObjectKey = vi
@@ -75,7 +81,19 @@ describe('prepareGenerationBrief reference videos', () => {
       height: 1280,
       resolved: {
         audioReferenceUrls: new Map(),
-        createVideoDto: { videoReferences: options.videoIds ?? ['video-1'] },
+        createVideoDto: {
+          ...(options.isSourceEdit ? { sourceVideoId: 'video-1' } : {}),
+          videoReferences:
+            options.videoIds ?? (options.isSourceEdit ? [] : ['video-1']),
+        },
+        sourceVideo: options.isSourceEdit
+          ? {
+              assetId: 'video-1',
+              durationSeconds: duration,
+              width: options.width ?? 720,
+              height: options.height ?? 1280,
+            }
+          : undefined,
         grantedAvatarOwners: new Map(),
         model,
         referenceIds: [],
@@ -85,6 +103,21 @@ describe('prepareGenerationBrief reference videos', () => {
     });
     return { copyInS3, getPresignedDownloadUrlForObjectKey, result };
   }
+
+  it('resolves the owned source into base_video and bills its exact duration', async () => {
+    const { result } = await prepare(
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+      5.25,
+      { isSourceEdit: true },
+    );
+    expect(result.compiledDispatch?.base_video).toBe(
+      'https://storage.test/provider-inputs/videos/video-1.mp4?Signature=x',
+    );
+    expect(result.compiledDispatch).not.toHaveProperty('reference_videos');
+    expect(result.compiledDispatch).not.toHaveProperty('duration');
+    expect(result.referenceVideoSeconds).toBe(5.25);
+    expect(result.evidence.actionVerb).toBe('edit');
+  });
 
   it.each([
     MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
@@ -157,7 +190,7 @@ describe('prepareGenerationBrief reference videos', () => {
   it('sends a block-out and a turnaround to Kling 4.0 together', async () => {
     const { result } = await prepare(
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
-      30,
+      15,
       {
         videoIds: ['video-1', 'video-2'],
       },

@@ -878,8 +878,7 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
     },
     // Kling 4.0 (https://replicate.com/kwaivgi/kling-v4.0): 3-30 s, 720p or
     // 1080p, start/middle/end keyframes, up to 10 images in total and
-    // reference videos (3-30 s each; the schema sets no count, Genfeed sends
-    // up to three). No audio or negative-prompt input.
+    // reference/source videos (3-30 s each, 30 s combined, up to five). No audio or negative-prompt input.
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4]: {
       aspectRatios: ASPECT_RATIOS.KLING_4,
       category: ModelCategory.VIDEO,
@@ -896,12 +895,12 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 10,
-      maxVideoReferences: 3,
+      maxVideoReferences: 5,
     },
     // Kling 4.0 Flash (https://replicate.com/kwaivgi/kling-v4-flash): the
     // faster, cheaper 4.0 at 720p only, 3-20 s. It takes a first frame and up
     // to 10 images in total and reference videos (3-20 s each, 20 s in
-    // total; Genfeed sends up to three), but no end frame, middle images or
+    // total; up to five including the source), but no end frame, middle images or
     // resolution.
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH]: {
       aspectRatios: ASPECT_RATIOS.KLING_4,
@@ -916,7 +915,7 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 10,
-      maxVideoReferences: 3,
+      maxVideoReferences: 5,
     },
     [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_OMNI_VIDEO]: {
       aspectRatios: ASPECT_RATIOS.KLING,

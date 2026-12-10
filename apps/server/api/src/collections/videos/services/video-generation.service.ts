@@ -21,6 +21,7 @@ import type { RequestWithContext as Request } from '@api/common/middleware/reque
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import { getProviderVideoInputLimits } from '@api/services/generation-brief/provider-video-input-limits';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
@@ -63,6 +64,13 @@ export class VideoGenerationService {
     onCreditsPrepared?: () => Promise<void>,
     runReferences?: readonly GenerationBriefReference[],
   ): Promise<JsonApiSingleResponse> {
+    if (
+      createVideoDto.sourceVideoId &&
+      !getProviderVideoInputLimits(createVideoDto.model ?? '')
+    )
+      throw new BadRequestException(
+        'Source-video editing requires Kling 4.0 or Flash on Replicate.',
+      );
     if (createVideoDto.model?.startsWith('crun/')) {
       if (createVideoDto.adPreset)
         throw new BadRequestException({
@@ -156,13 +164,14 @@ export class VideoGenerationService {
             context.preparedFalDispatch?.input.video_urls,
           );
         await this.creditsService.ensureDeferredCredits(
-          createVideoDto,
+          resolved.createVideoDto,
           resolved.model,
           resolved.user.organizationId,
           request,
           context.preparedFalDispatch?.input ?? context.promptParams,
           referenceEvidence ??
-            (billsMinimaxH3ReferenceSeconds(resolved.model)
+            (billsMinimaxH3ReferenceSeconds(resolved.model) ||
+            getProviderVideoInputLimits(resolved.model)
               ? { inputDuration: context.referenceVideoSeconds ?? 0 }
               : undefined),
         );

@@ -130,7 +130,10 @@ const VARIANTS: Variant[] = REVIEWED_RATE_SHEET_ENTRIES.flatMap((entry) => {
 function quantitiesFor(variant: Variant): Array<keyof ProviderQuoteDimensions> {
   return [
     ...new Set(
-      variant.entry.rates.flatMap((rate) => UNIT_QUANTITIES[rate.unit] ?? []),
+      variant.entry.rates.flatMap((rate) => [
+        ...(UNIT_QUANTITIES[rate.unit] ?? []),
+        ...(rate.durationFormula ? ['inputDuration' as const] : []),
+      ]),
     ),
   ];
 }

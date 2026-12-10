@@ -61,6 +61,19 @@ function unitsForRate(
     case 'output':
       return input.outputs ?? 1;
     case 'second':
+      if (rate.durationFormula) {
+        if (
+          !validQuantity(input.duration) ||
+          input.duration <= 0 ||
+          !validQuantity(input.inputDuration) ||
+          input.inputDuration <= 0
+        )
+          return null;
+        return sumDecimalPricing([
+          input.duration,
+          Math.max(input.duration, input.inputDuration),
+        ]);
+      }
       return input.duration ?? null;
     case 'input-second':
       return input.inputDuration ?? null;

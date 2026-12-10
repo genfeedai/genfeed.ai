@@ -24,8 +24,7 @@ export interface ProviderVideoInputLimits {
   /** Combined length of all reference videos, when the provider caps it. */
   referenceVideosTotalSeconds?: number;
   /**
-   * How many reference videos Genfeed sends. The provider schema sets no
-   * count; this is Genfeed's own cap until a paid probe shows more is safe.
+   * Total source and reference video count published in the provider README.
    */
   referenceVideoCount: number;
   /** Where the limits come from. */
@@ -52,8 +51,9 @@ const PROVIDER_VIDEO_INPUT_LIMITS: ReadonlyMap<
       clipSeconds: { max: 30, min: 3 },
       frameImage: KLING_FRAME_IMAGE,
       imagesInTotal: 10,
-      referenceVideoCount: 3,
+      referenceVideoCount: 5,
       referenceVideoSeconds: { max: 30, min: 3 },
+      referenceVideosTotalSeconds: 30,
       referenceVideoSidePx: { max: 4553, min: 700 },
       source: KLING_V4_SOURCE,
     },
@@ -64,7 +64,7 @@ const PROVIDER_VIDEO_INPUT_LIMITS: ReadonlyMap<
       clipSeconds: { max: 20, min: 3 },
       frameImage: KLING_FRAME_IMAGE,
       imagesInTotal: 10,
-      referenceVideoCount: 3,
+      referenceVideoCount: 5,
       referenceVideoSeconds: { max: 20, min: 3 },
       referenceVideoSidePx: { max: 4553, min: 700 },
       referenceVideosTotalSeconds: 20,
