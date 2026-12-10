@@ -22,7 +22,7 @@ export interface CreateBulkUploadInput {
 }
 
 /** One ad is made for every media, headline and body combination. */
-export const MAX_BULK_UPLOAD_PERMUTATIONS = 1000;
+const MAX_BULK_UPLOAD_PERMUTATIONS = 1000;
 
 @Traced()
 @Injectable()
