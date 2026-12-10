@@ -7,6 +7,12 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { z } from 'zod';
 
 const API = 'https://api.beatapi.io/v1';
+/**
+ * BeatAPI reports 9 in 10 Seedance 2.0 and 2.5 tasks finishing within 10 minutes
+ * (docs.beatapi.io/api-reference/video-api/seedance-2, measured to 2026-12-06),
+ * so the wait needs room above that or slow jobs are lost after BeatAPI bills them.
+ */
+const JOB_TIMEOUT_MS = 1_200_000;
 const taskEnvelope = z.object({
   data: z.object({
     id: z.string().min(1),
@@ -46,7 +52,7 @@ export class BeatApiService {
       throw new ServiceUnavailableException('BeatAPI is not configured');
     signal?.throwIfAborted();
     const deadline = AbortSignal.any([
-      AbortSignal.timeout(600_000),
+      AbortSignal.timeout(JOB_TIMEOUT_MS),
       ...(signal ? [signal] : []),
     ]);
     const timeout = () =>
@@ -109,7 +115,7 @@ export class BeatApiService {
           return current;
         },
         (value) => value.status === 'succeeded' || value.status === 'failed',
-        { signal: deadline, intervalMs: 0, timeoutMs: 600_000 },
+        { signal: deadline, intervalMs: 0, timeoutMs: JOB_TIMEOUT_MS },
       );
       task = result.value;
     } catch {

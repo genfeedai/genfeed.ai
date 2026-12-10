@@ -55,6 +55,20 @@ describe('BeatAPI video generation', () => {
     expect(poll).toBe('https://api.beatapi.io/v1/tasks/task_1');
     expect(read.headers).toEqual({ Authorization: 'Bearer twin-test' });
   });
+  it('waits longer than the 10 minutes in which BeatAPI finishes 9 in 10 Seedance 2 tasks', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(envelope({ status: 'succeeded', output: { url } })),
+    );
+    await service().generateVideo('seedance-2', input);
+    expect(Math.max(...timeout.mock.calls.map(([ms]) => ms))).toBeGreaterThan(
+      600_000,
+    );
+    timeout.mockRestore();
+  });
   it('fails before submitting without a platform key', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
