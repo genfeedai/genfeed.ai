@@ -5,6 +5,7 @@ import { firstPaymentRefusal } from './mcp-first-payment-refusal.util';
 const logger = { warn: vi.fn() };
 
 const refused: AgentToolResult = {
+  creditsUsed: 0,
   error: 'Insufficient credits: 12 required, 0 available',
   success: false,
 };
@@ -19,10 +20,15 @@ function clientFor(account: AgentToolResult | Error) {
 }
 
 const neverPaid: AgentToolResult = {
+  creditsUsed: 0,
   data: { profile: { needsFirstPayment: true } },
   success: true,
 };
-const paid: AgentToolResult = { data: { profile: {} }, success: true };
+const paid: AgentToolResult = {
+  creditsUsed: 0,
+  data: { profile: {} },
+  success: true,
+};
 
 describe('firstPaymentRefusal', () => {
   it('gives an organization that never paid the first-payment link instead of a top-up', async () => {
@@ -56,7 +62,7 @@ describe('firstPaymentRefusal', () => {
     const client = clientFor(neverPaid);
     expect(
       await firstPaymentRefusal(
-        { error: 'Brand not found', success: false },
+        { creditsUsed: 0, error: 'Brand not found', success: false },
         'generate_media',
         client,
         logger,
@@ -69,7 +75,7 @@ describe('firstPaymentRefusal', () => {
     const client = clientFor(neverPaid);
     expect(
       await firstPaymentRefusal(
-        { data: {}, success: true },
+        { creditsUsed: 0, data: {}, success: true },
         'generate_media',
         client,
         logger,
