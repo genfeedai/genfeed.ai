@@ -4,11 +4,15 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useConnectorsModalTrail } from './connectors-modal-trail.context';
+import { ConnectorsModalTrail } from './connectors-modal-trail.context';
 
 function SubPageStub() {
-  useConnectorsModalTrail([{ label: 'Connect account' }], modal.onBack);
-  return null;
+  return (
+    <ConnectorsModalTrail
+      onBack={modal.onBack}
+      trail={[{ label: 'Connect account' }]}
+    />
+  );
 }
 
 const modal = vi.hoisted(() => ({

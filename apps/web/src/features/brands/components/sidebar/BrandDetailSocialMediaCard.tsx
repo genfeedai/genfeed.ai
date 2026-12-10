@@ -59,7 +59,7 @@ import ConnectAccountModal from '@/features/brands/components/integrations/Conne
 import FacebookLiveDialog from '@/features/brands/components/integrations/FacebookLiveDialog';
 import BrandDetailConnectedAccount from '@/features/brands/components/sidebar/BrandDetailConnectedAccount';
 import SocialWarmupProgram from '@/features/brands/components/sidebar/social-warmup/SocialWarmupProgram';
-import { useConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
+import { ConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
 import {
   rememberOAuthConnectContext,
   rememberOAuthReturnTo,
@@ -624,19 +624,25 @@ export default function BrandDetailSocialMediaCard({
   const pageAccount = isPageVariant
     ? (disconnectTarget ?? settingsTarget)
     : null;
-  useConnectorsModalTrail(
-    (isConnectAccountModalOpen || isApiKeyConnectOpen) && isPageVariant
-      ? [{ label: translate('connectAccount') }]
-      : pageAccount
-        ? [{ label: getConnectionLabel(pageAccount) }]
-        : [],
-    () => {
-      setIsApiKeyConnectOpen(false);
-      setIsConnectAccountModalOpen(false);
-      setSettingsTarget(null);
-      setDisconnectTarget(null);
-    },
-  );
+  // Names the open page in the Connectors modal's breadcrumb; its section
+  // crumb goes back to the table.
+  const modalTrail = isPageVariant ? (
+    <ConnectorsModalTrail
+      onBack={() => {
+        setIsApiKeyConnectOpen(false);
+        setIsConnectAccountModalOpen(false);
+        setSettingsTarget(null);
+        setDisconnectTarget(null);
+      }}
+      trail={
+        isConnectAccountModalOpen || isApiKeyConnectOpen
+          ? [{ label: translate('connectAccount') }]
+          : pageAccount
+            ? [{ label: getConnectionLabel(pageAccount) }]
+            : []
+      }
+    />
+  ) : null;
 
   const importOffers = (
     <Suspense fallback={null}>
@@ -665,52 +671,61 @@ export default function BrandDetailSocialMediaCard({
     // settings replace the table in place, never a dialog over the modal.
     if (isApiKeyConnectOpen) {
       return (
-        <ApiKeyConnectDialog
-          brandId={brandId}
-          inline
-          onConnected={async () => {
-            await Promise.all([onRefresh?.(), refreshBrands()]);
-          }}
-          onOpenChange={setIsApiKeyConnectOpen}
-          open
-          target={apiKeyConnectTarget}
-        />
+        <>
+          {modalTrail}
+          <ApiKeyConnectDialog
+            brandId={brandId}
+            inline
+            onConnected={async () => {
+              await Promise.all([onRefresh?.(), refreshBrands()]);
+            }}
+            onOpenChange={setIsApiKeyConnectOpen}
+            open
+            target={apiKeyConnectTarget}
+          />
+        </>
       );
     }
 
     if (isConnectAccountModalOpen) {
       return (
-        <ConnectAccountModal
-          connectingPlatform={connectingPlatform}
-          inline
-          onConnect={(item) => void handleConnectPlatform(item)}
-          onOpenChange={setIsConnectAccountModalOpen}
-          open
-          platformConnections={platformConnections}
-          platformGroups={allPlatformGroups}
-        />
+        <>
+          {modalTrail}
+          <ConnectAccountModal
+            connectingPlatform={connectingPlatform}
+            inline
+            onConnect={(item) => void handleConnectPlatform(item)}
+            onOpenChange={setIsConnectAccountModalOpen}
+            open
+            platformConnections={platformConnections}
+            platformGroups={allPlatformGroups}
+          />
+        </>
       );
     }
 
     if (pageAccount) {
       return (
-        <AccountSettingsPage
-          brandId={brandId}
-          connection={pageAccount}
-          health={healthRows.find(
-            (summary) => summary.credentialId === pageAccount.credentialId,
-          )}
-          isConfirmingDisconnect={disconnectTarget !== null}
-          isDisconnecting={isDisconnecting}
-          isReconnectDisabled={
-            unavailablePlatforms.has(pageAccount.platform) ||
-            reconnectingCredentialId === pageAccount.credentialId
-          }
-          onCancelDisconnect={() => setDisconnectTarget(null)}
-          onConfirmDisconnect={() => void handleConfirmDisconnect()}
-          onReconnect={handleReconnect}
-          onRequestDisconnect={() => setDisconnectTarget(pageAccount)}
-        />
+        <>
+          {modalTrail}
+          <AccountSettingsPage
+            brandId={brandId}
+            connection={pageAccount}
+            health={healthRows.find(
+              (summary) => summary.credentialId === pageAccount.credentialId,
+            )}
+            isConfirmingDisconnect={disconnectTarget !== null}
+            isDisconnecting={isDisconnecting}
+            isReconnectDisabled={
+              unavailablePlatforms.has(pageAccount.platform) ||
+              reconnectingCredentialId === pageAccount.credentialId
+            }
+            onCancelDisconnect={() => setDisconnectTarget(null)}
+            onConfirmDisconnect={() => void handleConfirmDisconnect()}
+            onReconnect={handleReconnect}
+            onRequestDisconnect={() => setDisconnectTarget(pageAccount)}
+          />
+        </>
       );
     }
 

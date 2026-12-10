@@ -13,7 +13,6 @@ import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -41,10 +40,7 @@ import MenuItem from '@/components/menus/item/MenuItem';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { CONNECTORS_MENU_ITEMS } from '@/config/connectors-menu-items.config';
 import { translateMenuLabel } from '@/config/menu-labels';
-import {
-  ConnectorsModalTrailProvider,
-  useConnectorsModalTrailValue,
-} from './connectors-modal-trail.context';
+import { ConnectorsModalTrailProvider } from './connectors-modal-trail.context';
 import { useConnectorsModal } from './use-connectors-modal';
 
 const SECTION_FALLBACK_LOADING = () => null;
@@ -121,17 +117,14 @@ function ConnectorsModalSidebar(): ReactElement | null {
  */
 function ConnectorsModalHeader({
   onIconActionsElement,
-  onSelectSection,
+  onTrailElement,
   sectionLabel,
 }: {
   onIconActionsElement: (element: HTMLElement | null) => void;
-  onSelectSection: () => void;
+  onTrailElement: (element: HTMLElement | null) => void;
   sectionLabel: string;
 }): ReactElement {
   const translate = useTranslations('common.appRail');
-  const trailValue = useConnectorsModalTrailValue();
-  const trail = trailValue?.trail ?? [];
-  const onBack = trailValue?.onBack ?? null;
 
   return (
     <header
@@ -139,36 +132,24 @@ function ConnectorsModalHeader({
       data-testid="connectors-modal-header"
     >
       <DialogTitle className="sr-only">{translate('connectors')}</DialogTitle>
-      <Breadcrumb>
+      {/* A section's page fills the trail list with its own crumbs, which
+          take the place of the plain section crumb. */}
+      <Breadcrumb className="flex items-center gap-1.5 [&:has([data-connectors-trail]>*)_[data-connectors-section-crumb]]:hidden">
         <BreadcrumbList>
           <BreadcrumbItem>
             <span aria-hidden="true">{translate('connectors')}</span>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            {trail.length > 0 ? (
-              <BreadcrumbLink asChild>
-                <button
-                  className="cursor-pointer"
-                  onClick={() => (onBack ?? onSelectSection)()}
-                  type="button"
-                >
-                  {sectionLabel}
-                </button>
-              </BreadcrumbLink>
-            ) : (
-              <BreadcrumbPage>{sectionLabel}</BreadcrumbPage>
-            )}
+          <BreadcrumbItem data-connectors-section-crumb="">
+            <BreadcrumbPage>{sectionLabel}</BreadcrumbPage>
           </BreadcrumbItem>
-          {trail.map((crumb) => (
-            <Fragment key={crumb.label}>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </Fragment>
-          ))}
         </BreadcrumbList>
+        <BreadcrumbList
+          className="empty:hidden"
+          data-connectors-trail=""
+          data-testid="connectors-modal-trail"
+          ref={onTrailElement}
+        />
       </Breadcrumb>
       <div
         className="ml-auto flex items-center gap-1 empty:hidden"
@@ -195,6 +176,7 @@ function ConnectorsModalControls({
   return (
     <div
       className="flex items-center gap-2 px-6 pt-6"
+      data-connectors-controls=""
       data-testid="connectors-modal-controls"
     >
       <div className="sr-only" ref={slotRefs.titleElement} />
@@ -244,6 +226,7 @@ export default function ConnectorsModal(): ReactElement | null {
   const translateMenu = useTranslations('common.menu');
   const { brandSlug } = useOrgUrl();
   const [slot, setSlot] = useState<PageHeaderSlotValue>(EMPTY_SLOT);
+  const [trailElement, setTrailElement] = useState<HTMLElement | null>(null);
 
   // Stable ref callbacks: a new one on every render clears and sets the slot in a loop.
   const slotRefs = useMemo(() => {
@@ -281,6 +264,9 @@ export default function ConnectorsModal(): ReactElement | null {
   const section: ConnectorsModalSection =
     requestedSection === 'socials' && !brandSlug ? 'agents' : requestedSection;
   const activeItem = items.find((item) => item.section === section);
+  const sectionLabel = activeItem
+    ? translateMenuLabel(activeItem.label, translateMenu)
+    : '';
 
   return (
     <Dialog
@@ -317,21 +303,22 @@ export default function ConnectorsModal(): ReactElement | null {
               ))}
             </ul>
           </nav>
-          <ConnectorsModalTrailProvider key={section}>
+          <ConnectorsModalTrailProvider
+            element={trailElement}
+            sectionLabel={sectionLabel}
+          >
             <ContextSidebarProvider>
               <PageHeaderSlotContext.Provider value={slot}>
+                {/* While a section shows one of its pages (its crumbs fill the
+                    trail), its search and main button step aside. */}
                 <div
-                  className="flex min-w-0 flex-1 flex-col overflow-hidden"
+                  className="flex min-w-0 flex-1 flex-col overflow-hidden [&:has([data-connectors-trail]>*)_[data-connectors-controls]]:hidden"
                   data-testid="connectors-modal-page"
                 >
                   <ConnectorsModalHeader
                     onIconActionsElement={slotRefs.iconActionsElement}
-                    onSelectSection={() => select(section)}
-                    sectionLabel={
-                      activeItem
-                        ? translateMenuLabel(activeItem.label, translateMenu)
-                        : ''
-                    }
+                    onTrailElement={setTrailElement}
+                    sectionLabel={sectionLabel}
                   />
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <div className="mx-auto flex w-full max-w-3xl flex-col">
