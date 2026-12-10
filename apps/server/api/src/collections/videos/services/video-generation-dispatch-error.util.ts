@@ -1,3 +1,4 @@
+import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import {
   isReplicateSubmissionRejected,
@@ -68,4 +69,20 @@ export function toVideoDispatchException(error: unknown): unknown {
     },
     HttpStatus.BAD_GATEWAY,
   );
+}
+
+const DEFAULT_PRE_SUBMISSION_FAILURE =
+  'Generation failed before provider submission';
+
+/**
+ * Safe user-facing reason written to `generationError` when a video generation
+ * fails at submit and its hold is released.
+ */
+export function videoDispatchFailureReason(error: unknown): string {
+  const mapped = toVideoDispatchException(error);
+  if (mapped instanceof HttpException) {
+    const detail = readHttpExceptionDetail(mapped);
+    if (detail) return detail;
+  }
+  return DEFAULT_PRE_SUBMISSION_FAILURE;
 }

@@ -351,6 +351,44 @@ describe('OnboardingFirstDraftsService', () => {
       }
     });
 
+    it('writes drafts and image brief from saved interview answers when there is no scan or context', async () => {
+      brandsService.findOne.mockResolvedValueOnce({
+        agentConfig: {},
+        description:
+          'Small-batch botanical skincare made without synthetic fragrance.',
+        label: 'Meadow Botanicals',
+      });
+      brandDataMapper.readBrandAgentConfig.mockReturnValueOnce({
+        strategy: { goals: ['Grow my audience'] },
+        voice: {
+          audience: ['People with sensitive skin'],
+          messagingPillars: ['Ingredient transparency'],
+          tone: 'Warm and casual',
+          values: ['Simplicity'],
+        },
+      });
+
+      const result = await service.generate(user, 'brand_1', {});
+
+      expect(result.status).toBe('ready');
+      expect(brandsService.updateAgentConfig).not.toHaveBeenCalled();
+      const facts = postGeneration.generateDraftText.mock.calls.map(
+        ([, , , options]) => options.brandFacts as string,
+      );
+      expect(facts).toHaveLength(3);
+      for (const block of facts) {
+        expect(block).toContain('- Audience: "People with sensitive skin"');
+        expect(block).toContain('- Topics: "Ingredient transparency"');
+        expect(block).toContain('- Goals: "Grow my audience"');
+        expect(block).toContain('- Values: "Simplicity"');
+      }
+      const [imageInput] = vi.mocked(buildFirstRunOnboardingImageBody).mock
+        .calls[0];
+      expect(imageInput.slots?.style).toContain('candid, relaxed framing');
+      expect(imageInput.slots?.style).toContain('scroll-stopping contrast');
+      expect(imageInput.slots?.subject).toContain('physical products');
+    });
+
     it('sets a shortest finished post for each channel', async () => {
       await service.generate(user, 'brand_1', {});
 

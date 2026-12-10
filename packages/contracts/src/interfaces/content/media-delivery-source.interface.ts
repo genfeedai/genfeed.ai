@@ -13,6 +13,8 @@ export interface MediaDeliverySource {
   fileSize: number | null;
   mimeType: string | null;
   isPublic: boolean;
+  /** Ingredient lifecycle status, used to distinguish in-flight media (PENDING) from broken keys (FAILED). */
+  status?: string | null;
   /** Set once the retention sweep deleted the stored file; the key stays on the row. */
   storageExpiredAt?: Date | null;
 }

@@ -19,6 +19,7 @@ import type {
 } from '@api/common/interfaces/generation-placeholder-lifecycle.interface';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
+import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
@@ -101,16 +102,12 @@ export class VideoGenerationService {
         VIDEO_POPULATE,
       );
       if (accepted) {
-        const isFreshUndispatchedPlaceholder =
-          accepted.status === IngredientStatus.PROCESSING &&
-          !accepted.metadata?.externalId &&
-          accepted.createdAt instanceof Date &&
-          Date.now() - accepted.createdAt.getTime() <
-            PROVIDER_DISPATCH_GRACE_MS;
         const wasDispatched =
           accepted.status !== IngredientStatus.PROCESSING ||
           Boolean(accepted.metadata?.externalId) ||
-          isFreshUndispatchedPlaceholder;
+          (accepted.createdAt instanceof Date &&
+            Date.now() - accepted.createdAt.getTime() <
+              PROVIDER_DISPATCH_GRACE_MS);
         if (wasDispatched) {
           await this.creditsService.ensureDeferredCredits(
             createVideoDto,
@@ -119,9 +116,12 @@ export class VideoGenerationService {
             request,
           );
           await onCreditsPrepared?.();
+          const { creditsConfig }: GenerationCreditReservationRequest = request;
+          if (creditsConfig) creditsConfig.isPoolReleaseDeferred = true;
           return serializeSingle(request, VideoSerializer, accepted);
         }
         await this.videosService.patch(accepted.id, {
+          generationError: 'Generation failed before provider submission',
           status: IngredientStatus.FAILED,
         });
       }

@@ -438,18 +438,18 @@ describe('ReplicateWebhookController', () => {
       ]);
     });
 
-    it('fails the generation of a canceled prediction instead of leaving it processing', async () => {
-      const body = {
-        id: 'pred_canceled',
-        model: 'owner/model',
-        status: 'canceled',
-      };
+    it.each(['canceled', 'aborted'])(
+      'fails a %s prediction instead of leaving it processing',
+      async (status) => {
+        const body = { id: `pred_${status}`, model: 'owner/model', status };
 
-      await deliver(body);
-      await drainQueue();
+        await deliver(body, signedJson(body), 'continuation-terminal');
+        await drainQueue();
 
-      expect(failed).toEqual([[body, undefined]]);
-    });
+        expect(failed).toEqual([[body, 'continuation-terminal']]);
+        expect(completed).toEqual([]);
+      },
+    );
 
     it('defers a delivery whose prediction cannot be read from Replicate', async () => {
       const body = {

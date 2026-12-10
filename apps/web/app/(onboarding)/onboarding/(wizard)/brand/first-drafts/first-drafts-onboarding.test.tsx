@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   brandId: 'brand-1',
   selectedBrand: undefined as
     | {
+        agentConfig?: { voice?: { tone?: string } };
         description: string;
         label: string;
         logoUrl?: string;
@@ -1003,6 +1004,57 @@ describe('FirstDraftsOnboarding', () => {
       expect(
         kit.compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+    });
+
+    it('shows the saved brand voice tone in the kit card once Checkout returns paid', async () => {
+      mocks.search = new URLSearchParams('checkout=success');
+      mocks.isNeverPaid = false;
+      mocks.selectedBrand = {
+        agentConfig: { voice: { tone: 'Warm and plain-spoken' } },
+        description: 'Small-batch soy candles',
+        label: 'Acme Candles',
+        primaryColor: '#2f4a3a',
+        secondaryColor: '#d9a441',
+      };
+      mocks.generateDrafts.mockResolvedValue(drafts());
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('twitter draft text');
+      const kit = screen.getByTestId('brand-kit-preview-surface');
+      expect(
+        within(kit).getByText('Warm and plain-spoken'),
+      ).toBeInTheDocument();
+    });
+
+    it('persists the scanned voice tone across Checkout and shows it on the review step', async () => {
+      mocks.isNeverPaid = true;
+      mocks.scanBrand.mockResolvedValue({
+        status: 'scanned',
+        summary: {
+          description: 'Small-batch soy candles',
+          name: 'Acme Candles',
+          tone: 'Direct and grounded',
+        },
+      });
+      render(<FirstDraftsOnboarding />);
+      await chooseGenfeedHere();
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByText('Small-batch soy candles');
+      expect(screen.queryByText('Direct and grounded')).not.toBeInTheDocument();
+
+      cleanup();
+      mocks.isNeverPaid = false;
+      mocks.search = new URLSearchParams('checkout=success');
+      mocks.selectedBrand = {
+        description: 'Small-batch soy candles',
+        label: 'Acme Candles',
+        primaryColor: '#2f4a3a',
+        secondaryColor: '#d9a441',
+      };
+      mocks.generateDrafts.mockResolvedValue(drafts());
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('twitter draft text');
+      const kit = screen.getByTestId('brand-kit-preview-surface');
+      expect(within(kit).getByText('Direct and grounded')).toBeInTheDocument();
     });
 
     it('writes the three first posts when Checkout returns paid, without scanning again', async () => {
