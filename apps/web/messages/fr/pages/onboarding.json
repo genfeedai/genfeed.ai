@@ -342,9 +342,7 @@
       "kitReading": "Lecture de {link}…",
       "kitReadingManual": "Création de votre kit de marque…",
       "kitRead": "Lu depuis {link}",
-      "kitManual": "Créé à partir de vos réponses",
-      "postsLabel": "Créés dès que vous payez",
-      "slotPending": "Après le paiement"
+      "kitManual": "Créé à partir de vos réponses"
     },
     "desktop": {
       "title": "Obtenir l'app desktop",

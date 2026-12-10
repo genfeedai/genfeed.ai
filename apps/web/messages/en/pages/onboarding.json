@@ -342,9 +342,7 @@
       "kitReading": "Reading {link}…",
       "kitReadingManual": "Setting up your brand kit…",
       "kitRead": "Read from {link}",
-      "kitManual": "Built from your answers",
-      "postsLabel": "Made the moment you pay",
-      "slotPending": "After payment"
+      "kitManual": "Built from your answers"
     },
     "desktop": {
       "title": "Get the desktop app",

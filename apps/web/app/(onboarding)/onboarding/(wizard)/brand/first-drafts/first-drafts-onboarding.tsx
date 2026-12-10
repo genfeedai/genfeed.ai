@@ -246,6 +246,21 @@ export default function FirstDraftsOnboarding() {
               link={state.url}
               onChoiceChange={setPlanChoice}
               options={plans.options}
+              payAction={
+                selectedPlan && (
+                  <Button
+                    isDisabled={selectedPlan.isUnavailable}
+                    isLoading={isStartingCheckout}
+                    onClick={() => {
+                      setCheckoutFailed(false);
+                      void startCheckout();
+                    }}
+                  >
+                    {selectedPlan.cta}
+                    <ArrowRight className="size-4" />
+                  </Button>
+                )
+              }
               scan={state.scan}
             />
           ) : phase === 'channels' && result && brandId ? (
@@ -541,20 +556,6 @@ export default function FirstDraftsOnboarding() {
                       scrollTop();
                     }}
                   />
-                )}
-                {phase === 'trial' && !isPaid && selectedPlan && (
-                  <Button
-                    size={ButtonSize.SM}
-                    isDisabled={selectedPlan.isUnavailable}
-                    isLoading={isStartingCheckout}
-                    onClick={() => {
-                      setCheckoutFailed(false);
-                      void startCheckout();
-                    }}
-                  >
-                    {selectedPlan.cta}
-                    <ArrowRight className="size-4" />
-                  </Button>
                 )}
                 {canContinue && (
                   <Button

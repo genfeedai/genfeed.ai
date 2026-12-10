@@ -24,9 +24,9 @@ test.describe('Paid trial onboarding', () => {
       page.getByRole('radiogroup', { name: 'Plan' }).getByRole('radio'),
     ).toHaveCount(4);
     for (const platform of ['twitter', 'instagram', 'linkedin'])
-      await expect(
-        page.getByTestId(`onboarding-slot-${platform}`),
-      ).toBeVisible();
+      await expect(page.getByTestId(`onboarding-slot-${platform}`)).toHaveCount(
+        0,
+      );
     await expect(page.getByRole('button', { name: 'Pay $5' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Skip onboarding' }),

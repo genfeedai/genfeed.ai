@@ -342,9 +342,7 @@
       "kitReading": "{link} wird gelesen…",
       "kitReadingManual": "Dein Markenkit wird eingerichtet…",
       "kitRead": "Gelesen von {link}",
-      "kitManual": "Aus deinen Antworten erstellt",
-      "postsLabel": "Entstehen, sobald du zahlst",
-      "slotPending": "Nach der Zahlung"
+      "kitManual": "Aus deinen Antworten erstellt"
     },
     "desktop": {
       "title": "Desktop-App holen",

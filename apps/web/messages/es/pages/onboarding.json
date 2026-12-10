@@ -342,9 +342,7 @@
       "kitReading": "Leyendo {link}…",
       "kitReadingManual": "Preparando tu kit de marca…",
       "kitRead": "Leído desde {link}",
-      "kitManual": "Creado a partir de tus respuestas",
-      "postsLabel": "Se crean en cuanto pagas",
-      "slotPending": "Después del pago"
+      "kitManual": "Creado a partir de tus respuestas"
     },
     "desktop": {
       "title": "Descarga la app de escritorio",

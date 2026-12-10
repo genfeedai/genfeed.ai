@@ -660,7 +660,7 @@ describe('FirstDraftsOnboarding', () => {
     const checkoutUrls = (checkout: string) =>
       `${window.location.origin}/onboarding/brand?checkout=${checkout}`;
 
-    it('reads the link while the member picks how to pay, and writes nothing before the payment', async () => {
+    it('reads the link while the member picks how to pay, and shows and writes no posts before the payment', async () => {
       mocks.isNeverPaid = true;
       render(<FirstDraftsOnboarding />);
       await startFromLink('acme.co', 'Continue');
@@ -680,9 +680,38 @@ describe('FirstDraftsOnboarding', () => {
         expect(screen.getByRole('radio', { name })).toBeInTheDocument();
       for (const platform of ['twitter', 'instagram', 'linkedin'])
         expect(
-          screen.getByTestId(`onboarding-slot-${platform}`),
-        ).toBeInTheDocument();
+          screen.queryByTestId(`onboarding-slot-${platform}`),
+        ).not.toBeInTheDocument();
       expect(mocks.generateDrafts).not.toHaveBeenCalled();
+    });
+
+    it('puts Pay at the top beside the title and keeps the voice read out of the kit until the payment', async () => {
+      mocks.isNeverPaid = true;
+      mocks.scanBrand.mockResolvedValue({
+        status: 'scanned',
+        summary: {
+          description: 'Small-batch soy candles',
+          name: 'Acme',
+          tone: 'Warm and plain-spoken',
+        },
+      });
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByRole('heading', { name: 'Start your trial' });
+      expect(
+        await screen.findByText('Small-batch soy candles'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Warm and plain-spoken'),
+      ).not.toBeInTheDocument();
+      expect(
+        within(screen.getByRole('toolbar')).queryByRole('button', {
+          name: 'Pay $5',
+        }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Pay $5' }),
+      ).toBeInTheDocument();
     });
 
     it('has no Skip until the payment: only Pay, and a way to sign out', async () => {

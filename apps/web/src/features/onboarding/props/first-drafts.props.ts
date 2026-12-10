@@ -6,6 +6,7 @@ import type {
   IOnboardingScanResult,
   OnboardingDraftPlatform,
 } from '@genfeedai/contracts/interfaces';
+import type { ReactNode } from 'react';
 import type {
   PlanChoice,
   PlanChoiceOption,
@@ -198,6 +199,8 @@ export interface FirstDraftsTrialProps {
   link: string;
   onChoiceChange: (choice: PlanChoice) => void;
   options: readonly PlanChoiceOption[];
+  /** The Pay button, shown at the top of the step. */
+  payAction?: ReactNode;
   scan: IOnboardingScanResult | null;
 }
 
