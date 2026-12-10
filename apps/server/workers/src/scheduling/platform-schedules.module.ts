@@ -12,6 +12,7 @@ import { AdDialogueVerificationModule } from '@api/services/ad-dialogue-verifica
 import { AdminRecapModule } from '@api/services/admin-recap/admin-recap.module';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
 import { ByokModule } from '@api/services/byok/byok.module';
+import { GenerationJudgeModule } from '@api/services/generation-judge/generation-judge.module';
 import { CrunModule } from '@api/services/integrations/crun/crun.module';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
@@ -96,6 +97,7 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     WorkspaceTaskRollupModule,
     AgentTransferRollupModule,
     AdDialogueVerificationModule,
+    GenerationJudgeModule,
     BullModule.registerQueue(
       {
         defaultJobOptions: {
