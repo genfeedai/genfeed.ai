@@ -14,6 +14,7 @@ export {
   type Twin,
   UNROUTED_STATUS,
 } from './twin.js';
+export { BEATAPI_HOSTS, createBeatApiTwin } from './twins/beatapi/index.js';
 export { createFliqTwin, FLIQ_HOSTS } from './twins/fliq/index.js';
 export {
   COST_PER_TOKEN_USD,

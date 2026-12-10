@@ -1,3 +1,4 @@
+import { adaptBeatApiVideoRequest } from '@api/collections/models/utils/beatapi-video-offer.util';
 import { adaptFalHappyWanRequest } from '@api/collections/models/utils/fal-happy-wan-offer.util';
 import { adaptFalKlingV3Request } from '@api/collections/models/utils/fal-kling-v3-offer.util';
 import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-seedance-offer.util';
@@ -24,9 +25,14 @@ const ALIASES = [
 export function mapProviderOfferInput(
   schema: unknown,
   request: ModelCreditQuoteInput,
-  offer?: { endpoint?: string | null },
+  offer?: { endpoint?: string | null; provider?: string },
 ): Record<string, unknown> | null {
   if (!isRecord(schema) || !isRecord(schema.properties)) return null;
+  if (offer?.provider === 'beatapi') {
+    const adapted = adaptBeatApiVideoRequest(offer.endpoint, request);
+    if (!adapted) return null;
+    request = adapted;
+  }
   const falHappyWan = adaptFalHappyWanRequest(offer?.endpoint, request);
   if (falHappyWan === null) return null;
   if (falHappyWan) request = falHappyWan;

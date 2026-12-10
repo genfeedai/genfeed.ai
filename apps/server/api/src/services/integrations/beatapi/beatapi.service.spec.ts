@@ -1,0 +1,90 @@
+import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
+import type { ConfigService } from '@libs/config/config.service';
+import type { LoggerService } from '@libs/logger/logger.service';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  BeatApiService,
+  BeatApiSubmissionUncertainError,
+} from './beatapi.service';
+
+afterEach(() => vi.unstubAllGlobals());
+const url = 'https://media.example.com/video.mp4';
+const input = {
+  prompt: 'Waves',
+  duration: 8,
+  aspect_ratio: '16:9',
+  resolution: '720p',
+};
+function service(key = 'twin-test') {
+  return new BeatApiService(
+    { get: () => key } as unknown as ConfigService,
+    new PollUntilService({ log: vi.fn() } as unknown as LoggerService),
+  );
+}
+const envelope = (data: Record<string, unknown>) =>
+  Response.json({ data: { id: 'task_1', ...data } });
+
+describe('BeatAPI video generation', () => {
+  it('posts the flat video request once, then reads the primary output of the same task', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        envelope({ status: 'queued', poll_after_seconds: 1, output: null }),
+      )
+      .mockResolvedValueOnce(
+        envelope({ status: 'succeeded', output: { url } }),
+      );
+    vi.stubGlobal('fetch', fetch);
+    await expect(
+      service().generateVideo(
+        'seedance-2',
+        input,
+        undefined,
+        undefined,
+        'ingredient-1',
+      ),
+    ).resolves.toBe(url);
+    const [[create, init], [poll, read]] = fetch.mock.calls;
+    expect(create).toBe('https://api.beatapi.io/v1/videos/tasks');
+    expect(JSON.parse(init.body)).toEqual({ ...input, model: 'seedance-2' });
+    expect(init.headers).toMatchObject({
+      Authorization: 'Bearer twin-test',
+      'Idempotency-Key': expect.stringMatching(/^[a-f0-9]{64}$/u),
+    });
+    expect(poll).toBe('https://api.beatapi.io/v1/tasks/task_1');
+    expect(read.headers).toEqual({ Authorization: 'Bearer twin-test' });
+  });
+  it('fails before submitting without a platform key', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await expect(
+      service('').generateVideo('seedance-2', input),
+    ).rejects.toThrow('not configured');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('allows fallback on a confirmed failed task', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(envelope({ status: 'failed', output: null })),
+    );
+    await expect(service().generateVideo('seedance-2', input)).rejects.toThrow(
+      'generation failed',
+    );
+  });
+  it.each([
+    Response.json({}, { status: 503 }),
+    Response.json({ id: 'wrong-envelope' }),
+    envelope({
+      status: 'succeeded',
+      output: { url: 'http://media.example.com/video.mp4' },
+    }),
+  ])(
+    'prevents another billable attempt when submission or output is uncertain',
+    async (response) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+      await expect(
+        service().generateVideo('seedance-2', input),
+      ).rejects.toBeInstanceOf(BeatApiSubmissionUncertainError);
+    },
+  );
+});
