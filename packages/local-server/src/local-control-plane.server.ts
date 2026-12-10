@@ -4,10 +4,7 @@ import http, {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import {
-  type AgentExternalRuntimeKey,
-  isAgentExternalRuntimeKey,
-} from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import type { AgentExternalRuntimeKey } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import type {
   DesktopCreativeDecisionStatus,
   DesktopLocalDelegationStatus,
@@ -25,10 +22,7 @@ import type {
   IDesktopRemoteSessionRecord,
   IDesktopStudioStatus,
 } from '@genfeedai/contracts/desktop';
-import {
-  isContentSpecialistRole,
-  listContentSpecialists,
-} from './content-specialist-roster';
+import { listContentSpecialists } from './content-specialist-roster';
 import {
   type EphemeralOutputChunk,
   EphemeralOutputHub,
@@ -39,10 +33,6 @@ import {
   serveRemoteAuthRequest,
 } from './local-control-plane.gateway';
 import {
-  DECISION_ANSWER_PATH_PATTERN,
-  DECISION_WITHDRAW_PATH_PATTERN,
-  DELEGATION_CANCEL_PATH_PATTERN,
-  isDecisionStatus,
   isLocalRunStatus,
   type LocalControlPlaneFetch,
   parseJsonObject,
@@ -54,6 +44,7 @@ import {
   THREAD_LINEAGE_PATH_PATTERN,
   writeJson,
 } from './local-control-plane.http';
+import { serveStudioApiRequest } from './local-control-plane.studio-routes';
 import {
   type CreateCreativeDecisionInput,
   type ListLocalRunsOptions,
@@ -782,232 +773,27 @@ export class LocalControlPlaneServer {
     request: IncomingMessage,
     response: ServerResponse,
   ): Promise<void> {
-    const pathname = parsedUrl.pathname;
-
-    if (pathname === '/v1/studio/status' && method === 'GET') {
-      if (!this.authorizeApiRequest(request, 'studio:read')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      writeJson(response, 200, { status: this.getStatus() });
-      return;
-    }
-
-    if (pathname === '/v1/studio/specialists' && method === 'GET') {
-      if (!this.authorizeApiRequest(request, 'studio:read')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      writeJson(response, 200, { specialists: this.listSpecialists() });
-      return;
-    }
-
-    if (pathname.startsWith('/v1/studio/delegations')) {
-      await this.handleStudioDelegationsApiRequest(
-        method,
-        parsedUrl,
-        request,
-        response,
-      );
-      return;
-    }
-
-    if (pathname.startsWith('/v1/studio/decisions')) {
-      await this.handleStudioDecisionsApiRequest(
-        method,
-        parsedUrl,
-        request,
-        response,
-      );
-      return;
-    }
-
-    writeJson(response, 404, { error: 'Not found.' });
-  }
-
-  private async handleStudioDelegationsApiRequest(
-    method: string,
-    parsedUrl: URL,
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): Promise<void> {
-    const pathname = parsedUrl.pathname;
-    if (pathname === '/v1/studio/delegations') {
-      if (method === 'GET') {
-        if (!this.authorizeApiRequest(request, 'studio:read')) {
-          writeJson(response, 401, { error: 'Unauthorized.' });
-          return;
-        }
-        const parentThreadId =
-          parsedUrl.searchParams.get('parentThreadId') ?? undefined;
-        writeJson(response, 200, {
-          delegations: this.listDelegations(parentThreadId),
-        });
-        return;
-      }
-      if (method === 'POST') {
-        if (!this.authorizeApiRequest(request, 'studio:operate')) {
-          writeJson(response, 401, { error: 'Unauthorized.' });
-          return;
-        }
-        const delegationBody = await this.readAuthorizedBody(
-          request,
-          response,
-          'studio:operate',
-        );
-        if (delegationBody === null) {
-          return;
-        }
-        const body = parseJsonObject(delegationBody);
-        if (
-          !body ||
-          !isContentSpecialistRole(body.role) ||
-          typeof body.parentThreadId !== 'string' ||
-          typeof body.title !== 'string' ||
-          typeof body.brief !== 'string'
-        ) {
-          writeJson(response, 400, { error: 'Invalid delegation payload.' });
-          return;
-        }
-        const optStr = (value: unknown) =>
-          typeof value === 'string' ? value : undefined;
-        let delegation: IDesktopLocalDelegationRecord;
-        try {
-          delegation = this.delegateTask({
-            brandId: optStr(body.brandId),
-            brief: body.brief,
-            childThreadId: optStr(body.childThreadId),
-            model: optStr(body.model),
-            parentThreadId: body.parentThreadId,
-            role: body.role,
-            runtimeKey: isAgentExternalRuntimeKey(body.runtimeKey)
-              ? body.runtimeKey
-              : undefined,
-            title: body.title,
-            workflowSlug: optStr(body.workflowSlug),
-            workspaceFolder: optStr(body.workspaceFolder),
-          });
-        } catch (error) {
-          writeJson(response, 400, {
-            error:
-              error instanceof Error ? error.message : 'Invalid delegation.',
-          });
-          return;
-        }
-        writeJson(response, 201, { delegation });
-        return;
-      }
-      writeJson(response, 405, { error: 'Method not allowed.' });
-      return;
-    }
-
-    const cancelMatch = DELEGATION_CANCEL_PATH_PATTERN.exec(pathname);
-    if (cancelMatch?.[1] && method === 'POST') {
-      if (!this.authorizeApiRequest(request, 'studio:operate')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      const cancelled = this.cancelDelegation(
-        decodeURIComponent(cancelMatch[1]),
-      );
-      if (!cancelled) {
-        writeJson(response, 404, { error: 'Delegation not found.' });
-        return;
-      }
-      writeJson(response, 200, { delegation: cancelled });
-      return;
-    }
-
-    writeJson(response, 404, { error: 'Not found.' });
-  }
-
-  private async handleStudioDecisionsApiRequest(
-    method: string,
-    parsedUrl: URL,
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): Promise<void> {
-    const pathname = parsedUrl.pathname;
-    if (pathname === '/v1/studio/decisions' && method === 'GET') {
-      if (!this.authorizeApiRequest(request, 'studio:read')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      const statusParam = parsedUrl.searchParams.get('status');
-      const decisions = this.listDecisions(
-        isDecisionStatus(statusParam) ? statusParam : undefined,
-      );
-      writeJson(response, 200, { decisions });
-      return;
-    }
-
-    const answerMatch = DECISION_ANSWER_PATH_PATTERN.exec(pathname);
-    if (answerMatch?.[1] && method === 'POST') {
-      if (!this.authorizeApiRequest(request, 'studio:decide')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      const answerBody = await this.readAuthorizedBody(
-        request,
-        response,
-        'studio:decide',
-      );
-      if (answerBody === null) {
-        return;
-      }
-      const body = parseJsonObject(answerBody);
-      if (!body || typeof body.optionId !== 'string') {
-        writeJson(response, 400, { error: '`optionId` is required.' });
-        return;
-      }
-      try {
-        const answered = this.answerDecision({
-          decisionId: decodeURIComponent(answerMatch[1]),
-          optionId: body.optionId,
-          ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
-        });
-        if (!answered) {
-          writeJson(response, 404, { error: 'Pending decision not found.' });
-          return;
-        }
-        writeJson(response, 200, { decision: answered });
-      } catch (error) {
-        writeJson(response, 400, {
-          error:
-            error instanceof Error ? error.message : 'Invalid decision answer.',
-        });
-      }
-      return;
-    }
-
-    const withdrawMatch = DECISION_WITHDRAW_PATH_PATTERN.exec(pathname);
-    if (withdrawMatch?.[1] && method === 'POST') {
-      if (!this.authorizeApiRequest(request, 'studio:decide')) {
-        writeJson(response, 401, { error: 'Unauthorized.' });
-        return;
-      }
-      const withdrawBody = await this.readAuthorizedBody(
-        request,
-        response,
-        'studio:decide',
-      );
-      if (withdrawBody === null) {
-        return;
-      }
-      const body = parseJsonObject(withdrawBody) ?? {};
-      const withdrawn = this.withdrawDecision(
-        decodeURIComponent(withdrawMatch[1]),
-        typeof body.reason === 'string' ? body.reason : undefined,
-      );
-      if (!withdrawn) {
-        writeJson(response, 404, { error: 'Pending decision not found.' });
-        return;
-      }
-      writeJson(response, 200, { decision: withdrawn });
-      return;
-    }
-
-    writeJson(response, 404, { error: 'Not found.' });
+    await serveStudioApiRequest(
+      {
+        answerDecision: (input) => this.answerDecision(input),
+        authorizeApiRequest: (req, scope) =>
+          this.authorizeApiRequest(req, scope),
+        cancelDelegation: (id) => this.cancelDelegation(id),
+        delegateTask: (input) => this.delegateTask(input),
+        getStatus: () => this.getStatus(),
+        listDecisions: (status) => this.listDecisions(status),
+        listDelegations: (parentThreadId) =>
+          this.listDelegations(parentThreadId),
+        listSpecialists: () => this.listSpecialists(),
+        readAuthorizedBody: (req, res, scope) =>
+          this.readAuthorizedBody(req, res, scope),
+        withdrawDecision: (id, reason) => this.withdrawDecision(id, reason),
+      },
+      method,
+      parsedUrl,
+      request,
+      response,
+    );
   }
 
   private handleEphemeralStreamRequest(
