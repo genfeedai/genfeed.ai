@@ -1,3 +1,4 @@
+import type { VideoQaInspectionParams } from '@api/services/files-microservice/client/video-qa-inspection.types';
 import { GenerationJudgeService } from '@api/services/generation-judge/generation-judge.service';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -29,7 +30,9 @@ function build(options: {
           : options.endFrame,
     );
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-  const inspectVideoQa = vi.fn(
+  const inspectVideoQa = vi.fn<
+    (params: VideoQaInspectionParams) => Promise<unknown>
+  >(
     options.inspect ??
       (async () => ({
         contactSheetUrl: null,

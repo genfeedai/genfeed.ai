@@ -28,6 +28,7 @@ function verdict(inspection: {
   endFrameSsim?: number | null;
 }) {
   const full = {
+    contactSheetUrl: null,
     decodeOk: inspection.decodeOk ?? true,
     detectLog: inspection.detectLog ?? '',
     endFrameSsim: inspection.endFrameSsim ?? null,
