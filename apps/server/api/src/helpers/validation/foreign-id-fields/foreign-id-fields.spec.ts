@@ -96,10 +96,20 @@ function discoverStringIdFields(): string[] {
   );
 }
 
-function isProviderId(field: string): boolean {
-  const property = field.slice(field.indexOf('.') + 1);
+function appliesTo(
+  rule: (typeof PROVIDER_ID_FIELD_RULES)[number],
+  field: string,
+): boolean {
+  const dot = field.indexOf('.');
 
-  return PROVIDER_ID_FIELD_RULES.some((rule) => rule.pattern.test(property));
+  return (
+    rule.pattern.test(field.slice(dot + 1)) &&
+    (!rule.onlyIn || rule.onlyIn.test(field.slice(0, dot)))
+  );
+}
+
+function isProviderId(field: string): boolean {
+  return PROVIDER_ID_FIELD_RULES.some((rule) => appliesTo(rule, field));
 }
 
 function renderStringBaseline(fields: readonly string[]): string {
@@ -217,10 +227,7 @@ describe('foreign id fields on write DTOs', () => {
   it('keeps every provider rule used by at least one field', () => {
     expect(
       PROVIDER_ID_FIELD_RULES.filter(
-        (rule) =>
-          !discoveredStrings.some((field) =>
-            rule.pattern.test(field.slice(field.indexOf('.') + 1)),
-          ),
+        (rule) => !discoveredStrings.some((field) => appliesTo(rule, field)),
       ).map((rule) => rule.pattern.source),
     ).toEqual([]);
   });

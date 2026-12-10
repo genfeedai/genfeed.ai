@@ -10,17 +10,14 @@ import {
   isAcceptedCampaignStatus,
 } from '@api/services/ads-gateway/ads-campaign-status.util';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
+import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
 import {
-  type AdsGatewayAdapterContextInput,
-  AdsGatewayRequestContextService,
-} from '@api/services/ads-gateway/ads-gateway-request-context.service';
+  AdsGatewayCreateAdDto,
+  AdsGatewayCreateAdSetDto,
+  AdsGatewayCreateCampaignDto,
+  AdsGatewayUpdateCampaignDto,
+} from '@api/services/ads-gateway/dto/ads-gateway-write.dto';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
-import type {
-  CreateAdInput,
-  CreateAdSetInput,
-  CreateCampaignInput,
-  UpdateCampaignInput,
-} from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import {
@@ -36,11 +33,6 @@ import { ApiOperation } from '@nestjs/swagger';
 
 const ADS_WRITE_ROLES = [MemberRole.OWNER, MemberRole.ADMIN] as const;
 const ADS_WRITE_SCOPES = [ApiKeyScope.ADMIN] as const;
-
-type CreateCampaignBody = AdsGatewayAdapterContextInput & CreateCampaignInput;
-type UpdateCampaignBody = AdsGatewayAdapterContextInput & UpdateCampaignInput;
-type CreateAdSetBody = AdsGatewayAdapterContextInput & CreateAdSetInput;
-type CreateAdBody = AdsGatewayAdapterContextInput & CreateAdInput;
 
 @AutoSwagger()
 @OrganizationModule('discovery')
@@ -65,7 +57,7 @@ export class AdsGatewayWriteController {
   async createCampaign(
     @CurrentUser() user: User,
     @Param('platform') platform: string,
-    @Body() body: CreateCampaignBody,
+    @Body() body: AdsGatewayCreateCampaignDto,
   ) {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.logger.log(`${caller} started for ${platform}`);
@@ -94,7 +86,7 @@ export class AdsGatewayWriteController {
     @CurrentUser() user: User,
     @Param('platform') platform: string,
     @Param('campaignId') campaignId: string,
-    @Body() body: UpdateCampaignBody,
+    @Body() body: AdsGatewayUpdateCampaignDto,
   ) {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.logger.log(`${caller} started for ${platform}`);
@@ -122,7 +114,7 @@ export class AdsGatewayWriteController {
   async createAdSet(
     @CurrentUser() user: User,
     @Param('platform') platform: string,
-    @Body() body: CreateAdSetBody,
+    @Body() body: AdsGatewayCreateAdSetDto,
   ) {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.logger.log(`${caller} started for ${platform}`);
@@ -149,7 +141,7 @@ export class AdsGatewayWriteController {
   async createAd(
     @CurrentUser() user: User,
     @Param('platform') platform: string,
-    @Body() body: CreateAdBody,
+    @Body() body: AdsGatewayCreateAdDto,
   ) {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.logger.log(`${caller} started for ${platform}`);

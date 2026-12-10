@@ -31,6 +31,18 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'agent-context/agent-scope-context.service.spec.ts',
     },
     {
+      // The credential is looked up inside the caller's organization before
+      // any ad platform call: one of another organization is refused with 401.
+      fields: [
+        'AdsGatewayContextBodyDto.credentialId',
+        'AdsGatewayCreateAdDto.credentialId',
+        'AdsGatewayCreateAdSetDto.credentialId',
+        'AdsGatewayCreateCampaignDto.credentialId',
+        'AdsGatewayUpdateCampaignDto.credentialId',
+      ],
+      spec: 'services/ads-gateway/ads-gateway-request-context.service.spec.ts',
+    },
+    {
       // The brand is looked up inside the caller's organization before the
       // key is used; a brand of another organization is refused.
       fields: ['GhostConnectDto.brandId'],

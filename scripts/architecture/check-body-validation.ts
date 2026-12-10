@@ -96,10 +96,6 @@ export const BODY_VALIDATION_ALLOWANCES: readonly BodyValidationAllowance[] = [
     file: 'apps/server/api/src/endpoints/webhooks/argil/webhooks.argil.controller.ts',
   },
   {
-    count: 4,
-    file: 'apps/server/api/src/services/ads-gateway/ads-gateway-write.controller.ts',
-  },
-  {
     count: 3,
     file: 'apps/server/api/src/services/bot-gateway/bot-gateway.controller.ts',
   },
