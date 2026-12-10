@@ -62,6 +62,7 @@ export interface VideoGenerationPayload extends BaseGenerationPayload {
   resolution?: string;
   duration?: number;
   endFrame?: string;
+  sourceVideoId?: string;
   videoReferences?: string[];
   audioReferences?: string[];
 }

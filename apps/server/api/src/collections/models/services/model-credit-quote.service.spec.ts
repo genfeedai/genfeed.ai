@@ -1,6 +1,7 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/model-billable-quote.schema';
 import { ReplicateVideoBuilder } from '@api/services/prompt-builder/builders/replicate/replicate-video.builder';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
@@ -90,6 +91,65 @@ describe('ModelCreditQuoteService', () => {
       requests: 3,
     });
     expect(quote.pricingProfile.costPerUnit).toBe(1.5);
+  });
+  it('refuses a source-video edit that no reviewed input-plus-output tariff prices', async () => {
+    modelsService.findBillablePricingProfile.mockResolvedValue(
+      billableProfile({ pricingType: 'per-second', costPerUnit: 2 }),
+    );
+    await expect(
+      service.quoteSnapshotByKey('test/model', {
+        duration: 5,
+        outputs: 1,
+        providerInput: { base_video: 'https://example.test/source.mp4' },
+        requests: 1,
+      }),
+    ).rejects.toThrow(/input-plus-output tariff/);
+    const quote = await service.quoteSnapshotByKey('test/model', {
+      duration: 5,
+      outputs: 1,
+      requests: 1,
+    });
+    expect(quote.credits).toBeGreaterThan(0);
+  });
+  it('freezes the input-plus-output tariff of a source-video edit so a stored quote reprices the same way', async () => {
+    modelsService.findBillablePricingProfile.mockResolvedValue(
+      billableProfile({
+        pricingType: 'per-second',
+        costPerUnit: 2,
+        rateVersion: 'v1',
+        requiresReviewedRates: true,
+        reviewedPricing: {
+          currency: 'USD',
+          rates: [
+            {
+              component: 'video',
+              durationFormula: 'output-plus-max-input-output',
+              isPerOutput: true,
+              unit: 'second',
+              unitPriceUsd: 0.2,
+              when: {},
+            },
+          ],
+          reviewStatus: 'approved',
+          sourceUrl: 'https://example.test/rates',
+          verifiedAt: '2026-09-30T00:00:00.000Z',
+          version: 'v1',
+        },
+      }),
+    );
+    const quote = await service.quoteSnapshotByKey('test/model', {
+      duration: 5,
+      inputDuration: 5,
+      outputs: 1,
+      providerInput: { base_video: 'https://example.test/source.mp4' },
+      requests: 1,
+    });
+    const stored = modelBillableQuoteSnapshotSchema.parse(
+      JSON.parse(JSON.stringify(quote)),
+    );
+    expect(stored.pricingProfile.reviewedPricing?.rates[0]).toMatchObject({
+      durationFormula: 'output-plus-max-input-output',
+    });
   });
   it('freezes actual prepared duration and tariff selectors while excluding prompts and credentials', async () => {
     modelsService.findBillablePricingProfile.mockResolvedValue(

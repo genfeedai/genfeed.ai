@@ -225,12 +225,23 @@ export const imageGenerationBriefSchema = z
   })
   .strict();
 
+export const sourceVideoEditSchema = z
+  .object({
+    assetId: generationBriefIdSchema,
+    durationSeconds: z.number().finite().positive(),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+  })
+  .strict();
+export type SourceVideoEdit = z.infer<typeof sourceVideoEditSchema>;
+
 export const videoGenerationBriefSchema = z
   .object({
     ...generationBriefBaseShape,
     intent: videoGenerationBriefIntentSchema,
     audioReferences: z.array(generationBriefIdSchema).max(3).optional(),
     mediaKind: z.literal('video'),
+    sourceVideo: sourceVideoEditSchema.optional(),
     output: videoGenerationBriefOutputSchema,
     // 30 image + 10 video references (Cinema Studio); compilers enforce
     // each model's own cap.

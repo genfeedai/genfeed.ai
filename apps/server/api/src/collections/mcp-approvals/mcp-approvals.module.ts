@@ -6,6 +6,7 @@
  */
 
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
+import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { McpApprovalsController } from '@api/collections/mcp-approvals/controllers/mcp-approvals.controller';
 import { McpApprovalPolicyService } from '@api/collections/mcp-approvals/services/mcp-approval-policy.service';
 import { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
@@ -24,6 +25,7 @@ import { Module } from '@nestjs/common';
     McpApprovalPolicyService,
   ],
   imports: [
+    IngredientsModule,
     ActivityRecordingModule,
     BrandAccessModule,
     RouterModule,

@@ -89,7 +89,8 @@ describe.each(MODELS)(
         min: Number(sides?.[1]),
       });
       expect(limits?.referenceVideosTotalSeconds).toBe(
-        total ? Number(total[1]) : undefined,
+        // The current Kling README caps combined input at the clip maximum.
+        total ? Number(total[1]) : limits?.clipSeconds.max,
       );
     });
 

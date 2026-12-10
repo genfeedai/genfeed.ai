@@ -94,6 +94,7 @@ interface NormalizedProviderRate {
   includedUnits: number;
   isPerOutput: boolean;
   minimumUnits: number;
+  durationFormula?: 'output-plus-max-input-output';
   roundUnitsTo: number;
   unit: ProviderBillingUnit;
   unitPriceUsd: number;
@@ -106,6 +107,7 @@ function normalizeRate(rate: ReviewedProviderRate): NormalizedProviderRate {
     includedUnits: rate.includedUnits ?? 0,
     isPerOutput: rate.isPerOutput ?? false,
     minimumUnits: rate.minimumUnits ?? 0,
+    ...(rate.durationFormula ? { durationFormula: rate.durationFormula } : {}),
     roundUnitsTo: rate.roundUnitsTo ?? 0,
     unit: rate.unit,
     // Ten decimals keeps float noise from reading as a price change.
@@ -148,6 +150,9 @@ function termsOf(rate: ReviewedProviderRate) {
     includedUnits: normalized.includedUnits,
     isPerOutput: normalized.isPerOutput,
     minimumUnits: normalized.minimumUnits,
+    ...(normalized.durationFormula
+      ? { durationFormula: normalized.durationFormula }
+      : {}),
     roundUnitsTo: normalized.roundUnitsTo,
   };
 }

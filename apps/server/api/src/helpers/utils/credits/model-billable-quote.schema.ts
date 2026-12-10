@@ -107,6 +107,7 @@ const rate = z.object({
   isPerOutput: z.boolean().optional(),
   includedUnits: z.number().nonnegative().optional(),
   minimumUnits: z.number().nonnegative().optional(),
+  durationFormula: z.literal('output-plus-max-input-output').optional(),
   roundUnitsTo: z.number().nonnegative().optional(),
 });
 const profile = z.object({
