@@ -50,9 +50,16 @@ describe('EntityLeaderboardService', () => {
   }
 
   const captureSqlQuery = (
-    strings: TemplateStringsArray,
+    strings: TemplateStringsArray | SqlFragmentMock,
     values: unknown[],
   ): CapturedSqlQuery => {
+    if (isSqlFragment(strings)) {
+      return {
+        sql: strings.sql.replace(/\s+/g, ' ').trim(),
+        values: strings.values,
+      };
+    }
+
     const parts: string[] = [];
     const parameters: unknown[] = [];
 
@@ -1028,8 +1035,11 @@ describe('EntityLeaderboardService', () => {
     it('returns generations in the range and the owner last-active time', async () => {
       const capturedQueries: string[] = [];
       mockPrismaService.$queryRaw.mockImplementation(
-        (strings: TemplateStringsArray) => {
-          const sql = strings.join('?').replace(/\s+/g, ' ');
+        (
+          strings: TemplateStringsArray | SqlFragmentMock,
+          ...values: unknown[]
+        ) => {
+          const { sql } = captureSqlQuery(strings, values);
           capturedQueries.push(sql);
           if (sql.includes('SELECT e."id" AS entity_id')) {
             return Promise.resolve(rankRows('org-a', 'org-b'));
@@ -1740,6 +1750,52 @@ describe('EntityLeaderboardService', () => {
       await service.getBrandsLeaderboard();
 
       expect(mockPrismaService.organization.findMany).not.toHaveBeenCalled();
+    });
+
+    it('deduplicates daily snapshots, excludes deleted rows, and uses impressions fallback in current and previous analytics queries', async () => {
+      const capturedQueries = captureQueryRawCalls([
+        [
+          {
+            entity_id: 'brand-1',
+            metric_value: 100,
+            total_count: 1n,
+          },
+        ],
+        [],
+        [],
+        [],
+      ]);
+      mockBrandsService.findAll.mockResolvedValue({
+        docs: [brandDoc('brand-1', 'org-1')],
+      });
+      mockPrismaService.organization.findMany.mockResolvedValue([
+        { id: 'org-1', label: 'Org 1' },
+      ]);
+
+      await service.getBrandsLeaderboard(
+        '2026-11-10T00:00:00.000Z',
+        '2026-12-09T23:59:59.999Z',
+      );
+
+      const rankingQuery = capturedQueries.find((q) =>
+        q.sql.includes('SELECT e."id" AS entity_id'),
+      );
+      expect(rankingQuery?.sql).toContain('"isDeleted" = false');
+
+      const currentQuery = capturedQueries.find((q) =>
+        q.sql.includes('AS total_views'),
+      );
+      expect(currentQuery?.sql).toContain('DISTINCT ON');
+      expect(currentQuery?.sql).toContain('"isDeleted" = false');
+      expect(currentQuery?.sql).toContain('COALESCE("impressions", 0)');
+
+      const previousQuery = capturedQueries.find(
+        (q) =>
+          q.sql.includes('AS total_engagement') &&
+          !q.sql.includes('AS total_views'),
+      );
+      expect(previousQuery?.sql).toContain('DISTINCT ON');
+      expect(previousQuery?.sql).toContain('"isDeleted" = false');
     });
   });
 });

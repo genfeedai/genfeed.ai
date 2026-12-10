@@ -1514,7 +1514,7 @@ describe('TwitterService (coverage)', () => {
         }),
       );
       expect(mockV2Get).toHaveBeenCalledWith('users/me', {
-        'user.fields': 'pinned_tweet_id',
+        'user.fields': 'pinned_tweet_id,public_metrics',
       });
       expect(result.likes).toBe(10);
       expect(result.retweets).toBe(4);

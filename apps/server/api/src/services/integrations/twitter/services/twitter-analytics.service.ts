@@ -111,9 +111,10 @@ export class TwitterAnalyticsService {
     // public metrics, so request them again without the private fields.
     const returnedIds = new Set((response.data ?? []).map((tweet) => tweet.id));
     const missingIds = tweetIds.filter((id) => !returnedIds.has(id));
-    const pinnedTweetId = await this.fetchPinnedTweetId(client);
+    const { followersCount, pinnedTweetId } =
+      await this.fetchAuthenticatedUserSnapshot(client);
     if (missingIds.length === 0) {
-      return { ...response, pinnedTweetId };
+      return { ...response, followersCount, pinnedTweetId };
     }
 
     const fallback = await this.requestTweetMetrics(
@@ -123,6 +124,7 @@ export class TwitterAnalyticsService {
     );
     return {
       data: [...(response.data ?? []), ...(fallback.data ?? [])],
+      followersCount,
       includes: {
         media: [
           ...(response.includes?.media ?? []),
@@ -134,24 +136,36 @@ export class TwitterAnalyticsService {
   }
 
   /**
-   * Pinned posts are excluded from learning, so a failed lookup resolves to
-   * `undefined` (unknown) instead of failing the metrics collection.
+   * Pinned posts are excluded from learning and follower counts feed daily
+   * account snapshots. Both live on `users/me`, so a failed lookup leaves them
+   * unknown instead of failing post metrics collection.
    */
   @Traced()
-  private async fetchPinnedTweetId(
-    client: TwitterApi,
-  ): Promise<string | null | undefined> {
+  private async fetchAuthenticatedUserSnapshot(client: TwitterApi): Promise<{
+    followersCount?: number;
+    pinnedTweetId: string | null | undefined;
+  }> {
     try {
       const response = await client.v2.get<{
-        data?: { pinned_tweet_id?: string };
-      }>('users/me', { 'user.fields': 'pinned_tweet_id' });
-      return response.data?.pinned_tweet_id ?? null;
+        data?: {
+          pinned_tweet_id?: string;
+          public_metrics?: { followers_count?: number };
+        };
+      }>('users/me', { 'user.fields': 'pinned_tweet_id,public_metrics' });
+      const rawFollowers = response.data?.public_metrics?.followers_count;
+      return {
+        followersCount:
+          typeof rawFollowers === 'number' && Number.isFinite(rawFollowers)
+            ? rawFollowers
+            : undefined,
+        pinnedTweetId: response.data?.pinned_tweet_id ?? null,
+      };
     } catch (error: unknown) {
       this.loggerService.warn(
-        'Twitter pinned post lookup failed; pinned status stays unknown',
+        'Twitter user snapshot lookup failed; pinned status and followers stay unknown',
         error,
       );
-      return undefined;
+      return { pinnedTweetId: undefined };
     }
   }
 

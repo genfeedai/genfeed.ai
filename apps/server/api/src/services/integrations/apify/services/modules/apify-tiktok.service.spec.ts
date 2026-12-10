@@ -162,8 +162,29 @@ describe('ApifyTikTokService', () => {
 
       expect(mockBaseService.runActor).toHaveBeenCalledWith(
         'clockworks/tiktok-scraper',
-        expect.objectContaining({ resultsPerPage: 8 }),
+        expect.objectContaining({
+          oldestPostDateUnified: '30 days',
+          resultsPerPage: 8,
+        }),
       );
+    });
+
+    it('drops stale videos published more than 30 days ago', async () => {
+      const staleCreateTime = Math.floor(
+        new Date('2023-01-15T00:00:00Z').getTime() / 1000,
+      );
+      mockBaseService.runActor.mockResolvedValue([
+        makeTikTokVideo({
+          createTime: staleCreateTime,
+          id: 'stale-2023',
+          playCount: 99_000_000,
+        }),
+        makeTikTokVideo({ id: 'fresh-now', playCount: 50_000 }),
+      ]);
+
+      const result = await service.getTikTokVideos(10);
+
+      expect(result.map((video) => video.externalId)).toEqual(['fresh-now']);
     });
 
     it('returns the most viewed videos up to the limit', async () => {

@@ -23,6 +23,7 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { SelectInstagramAccountsDto } from '@api/services/integrations/instagram/dto/select-instagram-accounts.dto';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { InstagramAuthorizedSignalsService } from '@api/services/integrations/instagram/services/instagram-authorized-signals.service';
 import { InstagramConnectionResolverService } from '@api/services/integrations/instagram/services/instagram-connection-resolver.service';
@@ -335,7 +336,7 @@ export class InstagramController {
     @Req() request: Request,
     @CurrentUser() user: User,
     @Param('credentialId') credentialId: string,
-    @Body() body: { externalIds?: unknown },
+    @Body() body: SelectInstagramAccountsDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     const externalIds = Array.isArray(body?.externalIds)

@@ -476,6 +476,10 @@ describe('BeehiivController', () => {
       });
 
       expect(result).toHaveProperty('errors');
+      expect(brandsService.findOne).toHaveBeenCalledWith({
+        id: testId('brand'),
+        organizationId: mockUser.organizationId,
+      });
       expect(beehiivService.listPublications).not.toHaveBeenCalled();
     });
 

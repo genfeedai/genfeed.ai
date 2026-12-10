@@ -263,6 +263,53 @@ describe('PostAnalyticsService provider metric mapping', () => {
     },
   );
 
+  it('computes engagementRate from X impressions when views are unavailable', async () => {
+    const { service, upsert } = await createHarness({
+      brandId: 'brand_1',
+      id: 'post_1',
+      organizationId: 'org_1',
+      userId: 'user_1',
+    });
+    const analytics = new TwitterResponseMapper().mapAnalytics({
+      data: [
+        {
+          organic_metrics: { impression_count: 100 },
+          public_metrics: {
+            like_count: 6,
+            reply_count: 2,
+            retweet_count: 2,
+          },
+        },
+      ],
+    });
+
+    await service.processTwitterAnalytics(
+      'post_1',
+      analytics,
+      {
+        organizationId: 'org_1',
+        brandId: 'brand_1',
+        credentialId: 'credential_1',
+      },
+      analyticsCollectionAuthorizationFixture,
+    );
+
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          engagementRate: 10,
+          impressions: 100,
+          totalViews: 0,
+        }),
+        update: expect.objectContaining({
+          engagementRate: 10,
+          impressions: 100,
+          totalViews: 0,
+        }),
+      }),
+    );
+  });
+
   it('preserves X eligibility flags and bookmarks through persistence', async () => {
     const { service, upsert } = await createHarness({
       brandId: 'brand_1',

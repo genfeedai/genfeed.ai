@@ -1,6 +1,9 @@
 import {
   analyticsAccountPeriodSeriesSql,
   analyticsAccountTopPostsSql,
+  analyticsPeriodEngagementSql,
+  analyticsPeriodGrowthSeriesSql,
+  analyticsPeriodPlatformComparisonSql,
   analyticsPeriodSeriesSql,
   analyticsPeriodTotalsSql,
 } from '@api/endpoints/analytics/analytics-period-sql';
@@ -11,8 +14,14 @@ describe('active daily analytics SQL', () => {
     startDate: new Date('2026-01-01'),
     endDate: new Date('2026-01-31'),
   };
-  it.each([analyticsPeriodTotalsSql, analyticsPeriodSeriesSql])(
-    'excludes deleted observations before calculating period deltas',
+  it.each([
+    analyticsPeriodTotalsSql,
+    analyticsPeriodSeriesSql,
+    analyticsPeriodPlatformComparisonSql,
+    analyticsPeriodEngagementSql,
+    analyticsPeriodGrowthSeriesSql,
+  ])(
+    'excludes deleted observations and falls back to impressions when totalViews is zero',
     (builder) => {
       const query = builder({
         ...dates,
@@ -20,10 +29,19 @@ describe('active daily analytics SQL', () => {
         orgFilter: Prisma.sql`AND "organizationId" = ${'org'}`,
       });
       expect(query.sql).toContain('WHERE "isDeleted" = false');
+      expect(query.sql).toContain(
+        'CASE WHEN "totalViews" > 0 THEN "totalViews" ELSE COALESCE("impressions", 0) END',
+      );
       expect(query.values).toContain('org');
     },
   );
-  it.each([analyticsPeriodTotalsSql, analyticsPeriodSeriesSql])(
+  it.each([
+    analyticsPeriodTotalsSql,
+    analyticsPeriodSeriesSql,
+    analyticsPeriodPlatformComparisonSql,
+    analyticsPeriodEngagementSql,
+    analyticsPeriodGrowthSeriesSql,
+  ])(
     'reads the window plus one pre-window baseline row, not the whole history',
     (builder) => {
       const query = builder({

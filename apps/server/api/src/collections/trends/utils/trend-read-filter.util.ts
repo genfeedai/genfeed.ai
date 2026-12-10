@@ -75,3 +75,25 @@ export function isLiveTrend(trend: TrendReadShape): boolean {
     (!trend.expiresAt || new Date(trend.expiresAt).getTime() > Date.now())
   );
 }
+
+/**
+ * Merges tenant/brand-scoped trends with global trends so active scoped rows on
+ * one platform (e.g. X or LinkedIn) do not hide active global trends from other
+ * platforms. Scoped rows win on `(platform, normalized topic)` collisions.
+ */
+export function mergeScopedAndGlobalTrends<T extends TrendReadShape>(
+  scoped: readonly T[],
+  global: readonly T[],
+): T[] {
+  const seen = new Set<string>();
+  const merged: T[] = [];
+  for (const trend of [...scoped, ...global]) {
+    const key = `${trend.platform ?? ''}:${normalizeTopic(trend.topic)}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    merged.push(trend);
+  }
+  return merged;
+}

@@ -15,6 +15,36 @@ const LEADING_HASH_PATTERN = /^#/;
 const TREND_POSTS_RUN_KEY = 'instagram-trend-posts';
 /** Four seeds at five posts each: the 20 posts the global trends read. */
 const TREND_POSTS_PER_SEED = 5;
+/**
+ * Seed tags and ubiquitous discovery spam tags carry no signal about what is
+ * actually trending and would otherwise consume the entire trend limit before
+ * real co-occurring hashtags are emitted.
+ */
+const IGNORED_INSTAGRAM_TREND_HASHTAGS: ReadonlySet<string> = new Set([
+  'explore',
+  'explorepage',
+  'follow',
+  'foryou',
+  'foryoupage',
+  'funny',
+  'fyp',
+  'instadaily',
+  'instagood',
+  'instagram',
+  'like',
+  'likeforlike',
+  'love',
+  'photooftheday',
+  'reel',
+  'reelkarofeelkaro',
+  'reels',
+  'reelsinstagram',
+  'trending',
+  'trendingreels',
+  'viral',
+  'viralreels',
+  'viralvideos',
+]);
 
 /**
  * ApifyInstagramService
@@ -265,7 +295,11 @@ export class ApifyInstagramService {
           .map((hashtag) =>
             hashtag.replace(LEADING_HASH_PATTERN, '').trim().toLowerCase(),
           )
-          .filter(Boolean),
+          .filter(
+            (hashtag) =>
+              Boolean(hashtag) &&
+              !IGNORED_INSTAGRAM_TREND_HASHTAGS.has(hashtag),
+          ),
       );
 
       // A post without hashtags carries no hashtag trend.

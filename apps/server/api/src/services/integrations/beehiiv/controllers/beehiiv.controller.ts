@@ -16,6 +16,7 @@ import {
   classifyApiKeyConnectError,
   createApiKeyConnectException,
 } from '@api/services/integrations/_shared/api-key-connect-error.util';
+import { BeehiivConnectDto } from '@api/services/integrations/beehiiv/dto/beehiiv-connect.dto';
 import { CreateBeehiivSubscribersDto } from '@api/services/integrations/beehiiv/dto/create-beehiiv-subscribers.dto';
 import { BeehiivProviderError } from '@api/services/integrations/beehiiv/errors/beehiiv-provider.error';
 import { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
@@ -55,7 +56,7 @@ export class BeehiivController {
   async connect(
     @Req() request: Request,
     @CurrentUser() user: User,
-    @Body() body: { apiKey: string; brandId: string; publicationId?: string },
+    @Body() body: BeehiivConnectDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url, { brandId: body.brandId });

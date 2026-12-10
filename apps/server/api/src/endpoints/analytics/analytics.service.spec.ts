@@ -364,10 +364,16 @@ describe('AnalyticsService', () => {
         organizationId,
       );
 
-      expect(capturedQueries[0].sql).toContain('"date" >= ?');
-      expect(capturedQueries[0].sql).toContain('"date" <= ?');
-      expect(capturedQueries[0].sql).toContain('AND "brandId" = ?');
-      expect(capturedQueries[0].sql).toContain('AND "organizationId" = ?');
+      expect(capturedQueries[0].sql).toContain('pa."date" >= ?');
+      expect(capturedQueries[0].sql).toContain('pa."date" <= ?');
+      expect(capturedQueries[0].sql).toContain('AND pa."brandId" = ?');
+      expect(capturedQueries[0].sql).toContain('AND pa."organizationId" = ?');
+      expect(capturedQueries[0].sql).toContain(
+        'COALESCE("publishedAt", "date")',
+      );
+      expect(capturedQueries[0].sql).toContain(
+        'SELECT DISTINCT ON (pa."postId", pa."platform")',
+      );
       expect(capturedQueries[0].sql).not.toContain(brandId);
       expect(capturedQueries[0].sql).not.toContain(organizationId);
       expect(capturedQueries[0].values).toContain(brandId);
