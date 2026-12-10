@@ -7,7 +7,7 @@ import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
 import { takeCardActions } from '@mcp/ui/card-action-views';
-import { withCardResult } from '@mcp/ui/card-data';
+import { buildCardView, withCardResult } from '@mcp/ui/card-data';
 import * as Sentry from '@sentry/nestjs';
 
 /**
@@ -54,8 +54,9 @@ export async function finalizeMcpToolResult<T extends McpAppResult>(
   name: string,
   result: T,
   isAgentExecutor: boolean,
-  client: Pick<ClientService, 'evaluateMcpToolResult'>,
+  client: Pick<ClientService, 'evaluateMcpToolResult' | 'getJobStatus'>,
   logger: Pick<LoggerService, 'warn'>,
+  input: Record<string, unknown> = {},
 ) {
   if (
     !isAgentExecutor &&
@@ -90,5 +91,50 @@ export async function finalizeMcpToolResult<T extends McpAppResult>(
     }
   }
   const { actions, result: bare } = takeCardActions(result);
-  return withCardResult(name, bare, actions);
+  if (name === 'show_versions' && !bare.isError) {
+    const view = buildCardView(
+      name,
+      bare.structuredContent?.data,
+      actions,
+      input,
+    );
+    if (view) {
+      const cards = await Promise.all(
+        view.cards.map(async (card) => {
+          if (card.kind === 'summary') return card;
+          try {
+            const asset = await client.getJobStatus(card.id);
+            const media = buildCardView('get_job_status', asset)?.cards[0];
+            if (!media || media.id !== card.id) return card;
+            return {
+              ...media,
+              title: card.title,
+              facts: card.facts,
+              description: [card.description, media.description]
+                .filter(Boolean)
+                .join('\n'),
+              actions:
+                media.isPending ||
+                ['failed', 'error', 'cancelled', 'canceled'].includes(
+                  media.status.toLowerCase(),
+                )
+                  ? []
+                  : media.actions,
+            };
+          } catch {
+            // A transient read failure leaves an asset-backed tile that can poll.
+            return card;
+          }
+        }),
+      );
+      return {
+        ...bare,
+        structuredContent: {
+          ...bare.structuredContent,
+          genfeedCards: { ...view, cards },
+        },
+      };
+    }
+  }
+  return withCardResult(name, bare, actions, input);
 }

@@ -11,7 +11,8 @@ vi.mock('@sentry/nestjs', () => ({ metrics: { count: metricsCount } }));
 
 const client = {
   evaluateMcpToolResult: vi.fn<ClientService['evaluateMcpToolResult']>(),
-} satisfies Pick<ClientService, 'evaluateMcpToolResult'>;
+  getJobStatus: vi.fn<ClientService['getJobStatus']>(),
+} satisfies Pick<ClientService, 'evaluateMcpToolResult' | 'getJobStatus'>;
 const logger = { warn: vi.fn<LoggerService['warn']>() } satisfies Pick<
   LoggerService,
   'warn'
@@ -35,6 +36,134 @@ describe('finalizeMcpToolResult', () => {
     client.evaluateMcpToolResult.mockResolvedValue({
       content: 'adapter replacement',
       outcome: 'allowed',
+    });
+  });
+
+  it('resolves version assets through the scoped status reader and returns inline media', async () => {
+    client.getJobStatus.mockResolvedValueOnce({
+      id: 'asset-ready',
+      category: 'VIDEO',
+      status: 'COMPLETED',
+      url: 'https://cdn.genfeed.ai/version.mp4',
+      thumbnailUrl: 'https://cdn.genfeed.ai/version.jpg',
+    });
+    client.getJobStatus.mockResolvedValueOnce({
+      id: 'asset-pending',
+      category: 'IMAGE',
+      status: 'PROCESSING',
+      progress: 30,
+      stage: 'Creating image',
+    });
+    const raw = {
+      content: [],
+      _meta: {
+        'genfeed/uiActions': [
+          {
+            type: 'versions_card',
+            id: 'versions-example-r1',
+            briefId: 'example',
+            rounds: 1,
+            title: 'Versions',
+            versions: [
+              {
+                assetId: 'asset-ready',
+                assetKind: 'video',
+                id: 'v1',
+                label: 'Version 1',
+                round: 1,
+                status: 'ready',
+              },
+              {
+                assetId: 'asset-pending',
+                assetKind: 'image',
+                id: 'v2',
+                label: 'Version 2',
+                round: 1,
+                status: 'processing',
+              },
+            ],
+          },
+        ],
+      },
+      structuredContent: { data: { briefId: 'example' } },
+    };
+    const final = await finalizeMcpToolResult(
+      'show_versions',
+      raw,
+      true,
+      client,
+      logger,
+    );
+    expect(final).toMatchObject({
+      structuredContent: {
+        genfeedCards: {
+          cards: [
+            {
+              kind: 'video',
+              id: 'asset-ready',
+              title: 'Version 1',
+              url: 'https://cdn.genfeed.ai/version.mp4',
+              thumbnailUrl: 'https://cdn.genfeed.ai/version.jpg',
+              actions: expect.arrayContaining([
+                expect.objectContaining({ label: 'Use this' }),
+              ]),
+            },
+            {
+              kind: 'image',
+              id: 'asset-pending',
+              title: 'Version 2',
+              isPending: true,
+              progress: 30,
+              actions: [],
+            },
+            { title: 'More versions' },
+          ],
+        },
+      },
+    });
+  });
+
+  it('carries the quote request into the read-only card without changing its tool data', async () => {
+    const raw = {
+      content: [],
+      structuredContent: {
+        data: {
+          cost: { balance: 50, estimate: { credits: 10, status: 'estimated' } },
+          models: [
+            { key: 'example-model', label: 'Example model', type: 'video' },
+          ],
+        },
+      },
+    };
+    const final = await finalizeMcpToolResult(
+      'get_generation_options',
+      raw,
+      true,
+      client,
+      logger,
+      {
+        type: 'video',
+        modelKey: 'example-model',
+        duration: 8,
+        aspectRatio: '9:16',
+      },
+    );
+    expect(final).toMatchObject({
+      structuredContent: {
+        data: raw.structuredContent.data,
+        genfeedCards: {
+          cards: [
+            {
+              facts: [
+                { label: 'Model', value: 'Example model' },
+                { label: 'Format', value: 'Video' },
+                { label: 'Length', value: '8s' },
+                { label: 'Aspect ratio', value: '9:16' },
+              ],
+            },
+          ],
+        },
+      },
     });
   });
 

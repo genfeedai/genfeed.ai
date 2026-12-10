@@ -761,6 +761,7 @@ export function buildCardView(
   name: string,
   payload: unknown,
   actions: readonly AgentUiAction[] = [],
+  input: Record<string, unknown> = {},
 ): McpCardView | undefined {
   const baseKind = getMcpCardKind(name);
   if (!baseKind) return undefined;
@@ -779,7 +780,7 @@ export function buildCardView(
     return buildCapabilitiesView(payload);
   }
   if (name === 'validate_scheduler_target') return buildValidationView(payload);
-  const toolView = buildToolView(name, payload);
+  const toolView = buildToolView(name, payload, input);
   if (toolView === 'media') {
     return {
       cards: [card(uploadedMediaRow(data), 'media')],
@@ -864,13 +865,14 @@ export function withCardResult<T extends McpAppResult>(
   name: string,
   result: T,
   actions: readonly AgentUiAction[] = [],
+  input: Record<string, unknown> = {},
 ) {
   if (result.isError || !result.structuredContent) return result;
   // Discovery answers without a `data` envelope.
   const view =
     name === 'find_tools'
       ? buildToolDiscoveryView(record(result.structuredContent))
-      : buildCardView(name, result.structuredContent.data, actions);
+      : buildCardView(name, result.structuredContent.data, actions, input);
   if (!view) return result;
   return {
     ...result,

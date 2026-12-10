@@ -1,5 +1,6 @@
 import type {
   FactValueProps,
+  FollowUpState,
   MetricListProps,
   StatusBadgeProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
@@ -10,6 +11,35 @@ import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
+
+export function followUpLabel(label: string, state?: FollowUpState): string {
+  if (!state || label !== state.label) return label;
+  if (state.status === 'pending') return `${label} · Sending…`;
+  if (state.status === 'accepted') return `${label} · Accepted`;
+  if (state.status === 'failed') return `Retry ${label.toLowerCase()}`;
+  return `${label} · Awaiting confirmation`;
+}
+
+export function FollowUpFeedback({ state }: { state?: FollowUpState }) {
+  if (!state) return null;
+  return (
+    <Text
+      as="p"
+      size="xs"
+      color="muted"
+      role={state.status === 'failed' ? 'alert' : 'status'}
+      aria-live="polite"
+    >
+      {state.status === 'pending'
+        ? 'Sending your request…'
+        : state.status === 'accepted'
+          ? 'Accepted. Follow the next steps in the conversation.'
+          : state.status === 'failed'
+            ? 'Request was not accepted. Retry the selected action or choose another.'
+            : 'No confirmation received. Check the conversation before starting another request.'}
+    </Text>
+  );
+}
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
