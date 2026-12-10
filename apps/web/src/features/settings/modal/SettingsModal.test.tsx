@@ -40,35 +40,14 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
-vi.mock('@app-i18n/AppPageIntlProvider', () => ({
-  default: ({ children }: { children: ReactNode }) => <>{children}</>,
-}));
-
-vi.mock(
-  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-settings-shell',
-  () => ({
-    default: ({ children }: { children: ReactNode }) => <>{children}</>,
-  }),
-);
-
-vi.mock('./settings-modal-pages', () => {
-  const page = (name: string) =>
-    function PageStub() {
-      return <div data-testid="page-stub">{name}</div>;
+vi.mock('next/dynamic', () => ({
+  default: (load: () => Promise<unknown>) => {
+    void load;
+    return function ScopePagesStub({ page }: { page: string }) {
+      return <div data-testid="page-stub">{page}</div>;
     };
-
-  return {
-    SETTINGS_MODAL_PAGES: {
-      brand: { profile: page('brand profile'), usage: page('brand usage') },
-      organization: {
-        general: page('org general'),
-        members: page('org members'),
-        modules: page('org modules'),
-      },
-      personal: { help: page('help'), personal: page('personal') },
-    },
-  };
-});
+  },
+}));
 
 import SettingsModal from './SettingsModal';
 
@@ -98,7 +77,7 @@ describe('SettingsModal', () => {
     // Models and Modules have no page here.
     expect(menu.queryByRole('button', { name: 'Models' })).toBeNull();
     expect(menu.queryByRole('button', { name: 'Modules' })).toBeNull();
-    expect(screen.getByTestId('page-stub')).toHaveTextContent('org general');
+    expect(screen.getByTestId('page-stub')).toHaveTextContent('general');
   });
 
   it('puts the organization and brand dropdowns at the left of the controls row', () => {
@@ -133,7 +112,7 @@ describe('SettingsModal', () => {
     expect(screen.getByTestId('settings-modal-header')).toHaveTextContent(
       'Profile',
     );
-    expect(screen.getByTestId('page-stub')).toHaveTextContent('brand profile');
+    expect(screen.getByTestId('page-stub')).toHaveTextContent('profile');
   });
 
   it('leaves out brand pages without a brand and opens on the first page for an unknown id', () => {
@@ -146,7 +125,7 @@ describe('SettingsModal', () => {
         name: 'Profile',
       }),
     ).toBeNull();
-    expect(screen.getByTestId('page-stub')).toHaveTextContent('org general');
+    expect(screen.getByTestId('page-stub')).toHaveTextContent('general');
   });
 
   it('shows only the account pages without an organization', () => {

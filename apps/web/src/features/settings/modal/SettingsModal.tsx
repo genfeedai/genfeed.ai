@@ -1,10 +1,5 @@
 'use client';
 
-import AgentSettingsShell from '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-settings-shell';
-import AppPageIntlProvider from '@app-i18n/AppPageIntlProvider';
-import brandMessages from '@app-i18n/page-scopes/brand-settings';
-import organizationMessages from '@app-i18n/page-scopes/organization-settings';
-import personalMessages from '@app-i18n/page-scopes/personal-settings';
 import { ContextSidebarProvider } from '@contexts/ui/context-sidebar-context';
 import { isDesktopClient } from '@genfeedai/config/deployment';
 import { hasOrganizationBillingHint } from '@genfeedai/config/license';
@@ -33,11 +28,11 @@ import {
   PageHeaderSlotContext,
   type PageHeaderSlotValue,
 } from '@ui/primitives/page-header-slot.context';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import {
   Fragment,
   type ReactElement,
-  type ReactNode,
   Suspense,
   useMemo,
   useState,
@@ -47,8 +42,19 @@ import ModalScopeSwitchers from '@/components/shell/ModalScopeSwitchers';
 import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import { translateMenuLabel } from '@/config/menu-labels';
 import { buildSettingsMenuItems } from '@/config/settings-menu-items.config';
-import { SETTINGS_MODAL_PAGES } from './settings-modal-pages';
+import { SETTINGS_MODAL_PAGE_IDS } from './settings-modal-page-ids';
 import { useSettingsModal } from './use-settings-modal';
+
+const BrandSettingsPages = dynamic(() => import('./BrandSettingsPages'), {
+  loading: () => null,
+});
+const OrganizationSettingsPages = dynamic(
+  () => import('./OrganizationSettingsPages'),
+  { loading: () => null },
+);
+const PersonalSettingsPages = dynamic(() => import('./PersonalSettingsPages'), {
+  loading: () => null,
+});
 
 const SETTINGS_PATH_PREFIX = /^\/settings\//;
 
@@ -66,12 +72,6 @@ const SURFACE_BY_SCOPE: Record<SettingsModalScope, SettingsSurface> = {
   organization: SettingsSurface.ORGANIZATION,
   personal: SettingsSurface.PERSONAL,
 };
-
-const SCOPE_MESSAGES = {
-  brand: brandMessages,
-  organization: organizationMessages,
-  personal: personalMessages,
-} as const;
 
 type MenuIcon = NonNullable<
   ReturnType<typeof buildSettingsMenuItems>[number]['outline']
@@ -122,7 +122,7 @@ function buildItems({
       }))
       .filter(
         (item) =>
-          Boolean(SETTINGS_MODAL_PAGES[scope][item.page]) &&
+          SETTINGS_MODAL_PAGE_IDS[scope].includes(item.page) &&
           (hasModules ||
             !(scope === 'organization' && item.page === 'modules')),
       )
@@ -150,25 +150,18 @@ function ScopePage({
   if (!parsed) {
     return null;
   }
-  const Page = SETTINGS_MODAL_PAGES[scope][parsed.page];
-  if (!Page) {
+  if (!SETTINGS_MODAL_PAGE_IDS[scope].includes(parsed.page)) {
     return null;
   }
 
-  let content: ReactNode = <Page params={params} />;
-  // The brand agent pages sit in a shell of their own on their route.
-  if (scope === 'brand' && parsed.page === 'agent') {
-    content = <AgentSettingsShell>{content}</AgentSettingsShell>;
+  switch (scope) {
+    case 'brand':
+      return <BrandSettingsPages page={parsed.page} />;
+    case 'organization':
+      return <OrganizationSettingsPages page={parsed.page} params={params} />;
+    case 'personal':
+      return <PersonalSettingsPages page={parsed.page} />;
   }
-  if (scope === 'organization') {
-    content = <div className="space-y-4">{content}</div>;
-  }
-
-  return (
-    <AppPageIntlProvider pages={SCOPE_MESSAGES[scope]}>
-      {content}
-    </AppPageIntlProvider>
-  );
 }
 
 /**
