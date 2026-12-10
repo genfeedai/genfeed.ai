@@ -14,7 +14,6 @@ interface CreatorNetworkStackProps {
   /** Where the post went out, one picture each; `url` is its own post. */
   networks: readonly CreatorNetworkLink[];
   /** What the pictures and their logos are cut out with: the surface behind them. */
-  size?: 'lg' | 'md';
   surface?: 'media' | 'card';
 }
 
@@ -28,7 +27,6 @@ export default function CreatorNetworkStack({
   avatarUrl,
   handle,
   networks,
-  size = 'md',
   surface = 'media',
 }: CreatorNetworkStackProps): React.ReactElement {
   const isCollapsed = networks.length > MAX_STACKED_NETWORKS;
@@ -59,7 +57,7 @@ export default function CreatorNetworkStack({
               account={{ avatarUrl, handle, platform: network.platform }}
               className="ring-2 ring-[var(--avatar-gap)]"
               isDecorative
-              size={size}
+              size="md"
             />
           </span>
         ))}
