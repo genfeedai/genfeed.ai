@@ -360,7 +360,7 @@ export function accountToolText(
       );
     if (profile.needsFirstPayment === true)
       lines.push(
-        `Add $5 to test the agents: it buys $10 of credits and opens publishing and scheduling${
+        `Pay $5 to start: it buys $10 of credits, and the first X, Instagram and LinkedIn posts are written with them${
           options.firstPaymentUrl ? ` (${options.firstPaymentUrl})` : ''
         }.`,
       );

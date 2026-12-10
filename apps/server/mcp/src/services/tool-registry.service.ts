@@ -66,6 +66,7 @@ import {
   validateMcpCatalogDispatchCoverage,
 } from '@mcp/services/mcp-catalog-call.util';
 import { unavailableInConnectorMessage } from '@mcp/services/mcp-connector-message.util';
+import { firstPaymentRefusal } from '@mcp/services/mcp-first-payment-refusal.util';
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
@@ -534,6 +535,13 @@ export class ToolRegistryService implements OnModuleInit {
             : undefined,
           ...(timeoutMs === undefined ? [] : [timeoutMs]),
         );
+        const refusal = await firstPaymentRefusal(
+          result,
+          name,
+          this.clientService,
+          this.logger,
+        );
+        if (refusal) return refusal;
         return this.toMcpResult(
           await withAccountOrganizations(
             await nameBrands(result, name, this.clientService, this.logger),
