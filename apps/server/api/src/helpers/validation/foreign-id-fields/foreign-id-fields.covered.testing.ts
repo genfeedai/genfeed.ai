@@ -12,6 +12,10 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      fields: ['CreateVideoDto.sourceVideoId'],
+      spec: 'collections/videos/services/source-video-edit.util.spec.ts',
+    },
+    {
       // The credential is looked up inside the caller's organization before a
       // poll is queued: one of another organization is refused and no job is
       // queued.

@@ -41,6 +41,8 @@ export interface ReviewedProviderRate {
   isPerOutput?: boolean;
   includedUnits?: number;
   minimumUnits?: number;
+  /** Bill output + max(total input video, output) seconds at this rate. */
+  durationFormula?: 'output-plus-max-input-output';
   roundUnitsTo?: number;
 }
 

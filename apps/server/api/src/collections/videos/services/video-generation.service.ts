@@ -8,8 +8,16 @@ import {
   bindSeedanceVideoReferences,
   seedanceVideoReferenceLimit,
 } from '@api/collections/videos/services/seedance-reference-evidence.util';
+import type {
+  ResolvedVideoGenerationRequest,
+  VideoGenerationContext,
+} from '@api/collections/videos/services/video-generation.types';
 import { VideoGenerationCompletionService } from '@api/collections/videos/services/video-generation-completion.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
+import {
+  VideoGenerationAlreadyClaimedError,
+  VideoGenerationDispatchClaimService,
+} from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { VideoGenerationPreparationService } from '@api/collections/videos/services/video-generation-preparation.service';
 import { VideosService } from '@api/collections/videos/services/videos.service';
@@ -21,13 +29,18 @@ import type { RequestWithContext as Request } from '@api/common/middleware/reque
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import { getProviderVideoInputLimits } from '@api/services/generation-brief/provider-video-input-limits';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { VideoSerializer } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 
 const VIDEO_POPULATE = [
   PopulatePatterns.promptFull,
@@ -35,7 +48,6 @@ const VIDEO_POPULATE = [
   PopulatePatterns.userMinimal,
   PopulatePatterns.brandMinimal,
 ];
-const PROVIDER_DISPATCH_GRACE_MS = 5 * 60 * 1000;
 
 /**
  * Coordinates the stable video-generation stages. Validation/model resolution,
@@ -52,7 +64,34 @@ export class VideoGenerationService {
     private readonly preparationService: VideoGenerationPreparationService,
     private readonly videosService: VideosService,
     private readonly crun: CrunVideoGenerationService,
+    private readonly dispatchClaims: VideoGenerationDispatchClaimService,
   ) {}
+
+  private assertSourceVideoModel(createVideoDto: CreateVideoDto): void {
+    if (
+      createVideoDto.sourceVideoId &&
+      !getProviderVideoInputLimits(createVideoDto.model ?? '')
+    )
+      throw new BadRequestException(
+        'Source-video editing requires Kling 4.0 or Flash on Replicate.',
+      );
+  }
+
+  private assertPreparedDispatchReferences(
+    context: Pick<
+      VideoGenerationContext,
+      'modelEndpoint' | 'nativeVideoReferences' | 'preparedFalDispatch'
+    >,
+  ): void {
+    if (
+      seedanceVideoReferenceLimit(context.modelEndpoint ?? '') &&
+      context.preparedFalDispatch?.input.video_urls !== undefined
+    )
+      assertPreparedSeedanceReferenceUrls(
+        context.nativeVideoReferences ?? [],
+        context.preparedFalDispatch.input.video_urls,
+      );
+  }
 
   async generateVideo(
     user: User,
@@ -63,6 +102,7 @@ export class VideoGenerationService {
     onCreditsPrepared?: () => Promise<void>,
     runReferences?: readonly GenerationBriefReference[],
   ): Promise<JsonApiSingleResponse> {
+    this.assertSourceVideoModel(createVideoDto);
     if (createVideoDto.model?.startsWith('crun/')) {
       if (createVideoDto.adPreset)
         throw new BadRequestException({
@@ -84,48 +124,12 @@ export class VideoGenerationService {
       createVideoDto,
       request,
     );
-    if (createVideoDto.sourceActionId) {
-      const accepted = await this.videosService.findOne(
-        {
-          category: IngredientCategory.VIDEO,
-          isDeleted: false,
-          organizationId: user.organizationId,
-          sourceActionId: createVideoDto.sourceActionId,
-          status: {
-            in: [
-              IngredientStatus.PROCESSING,
-              IngredientStatus.GENERATED,
-              IngredientStatus.VALIDATED,
-            ],
-          },
-        },
-        VIDEO_POPULATE,
-      );
-      if (accepted) {
-        const wasDispatched =
-          accepted.status !== IngredientStatus.PROCESSING ||
-          Boolean(accepted.metadata?.externalId) ||
-          (accepted.createdAt instanceof Date &&
-            Date.now() - accepted.createdAt.getTime() <
-              PROVIDER_DISPATCH_GRACE_MS);
-        if (wasDispatched) {
-          await this.creditsService.ensureDeferredCredits(
-            createVideoDto,
-            resolved.model,
-            resolved.user.organizationId,
-            request,
-          );
-          await onCreditsPrepared?.();
-          const { creditsConfig }: GenerationCreditReservationRequest = request;
-          if (creditsConfig) creditsConfig.isPoolReleaseDeferred = true;
-          return serializeSingle(request, VideoSerializer, accepted);
-        }
-        await this.videosService.patch(accepted.id, {
-          generationError: 'Generation failed before provider submission',
-          status: IngredientStatus.FAILED,
-        });
-      }
-    }
+    const replay = await this.replaySourceAction(
+      { ...resolved, createVideoDto },
+      request,
+      onCreditsPrepared,
+    );
+    if (replay) return replay;
     const context = await this.preparationService.prepare(
       resolved,
       placeholderScope,
@@ -133,16 +137,14 @@ export class VideoGenerationService {
     );
     try {
       try {
+        if (!(await this.dispatchClaims.claim(context))) {
+          const { creditsConfig }: GenerationCreditReservationRequest = request;
+          if (creditsConfig) creditsConfig.isPoolReleaseDeferred = true;
+          throw new VideoGenerationAlreadyClaimedError();
+        }
         await onPlaceholderCreated?.(context.ingredientData.id.toString());
         this.executionService.prepareProviderDispatch(context);
-        if (
-          seedanceVideoReferenceLimit(context.modelEndpoint ?? '') &&
-          context.preparedFalDispatch?.input.video_urls !== undefined
-        )
-          assertPreparedSeedanceReferenceUrls(
-            context.nativeVideoReferences ?? [],
-            context.preparedFalDispatch.input.video_urls,
-          );
+        this.assertPreparedDispatchReferences(context);
         const referenceEvidence = context.nativeVideoReferences?.length
           ? bindSeedanceVideoReferences(
               context.modelEndpoint ?? '',
@@ -156,13 +158,14 @@ export class VideoGenerationService {
             context.preparedFalDispatch?.input.video_urls,
           );
         await this.creditsService.ensureDeferredCredits(
-          createVideoDto,
+          resolved.createVideoDto,
           resolved.model,
           resolved.user.organizationId,
           request,
           context.preparedFalDispatch?.input ?? context.promptParams,
           referenceEvidence ??
-            (billsMinimaxH3ReferenceSeconds(resolved.model)
+            (billsMinimaxH3ReferenceSeconds(resolved.model) ||
+            getProviderVideoInputLimits(resolved.model)
               ? { inputDuration: context.referenceVideoSeconds ?? 0 }
               : undefined),
         );
@@ -202,5 +205,63 @@ export class VideoGenerationService {
         context.pendingIngredientIds,
       );
     }
+  }
+  private async replaySourceAction(
+    resolved: ResolvedVideoGenerationRequest,
+    request: Request,
+    onCreditsPrepared?: () => Promise<void>,
+  ): Promise<JsonApiSingleResponse | null> {
+    const { createVideoDto, user } = resolved;
+    if (createVideoDto.sourceActionId) {
+      const replay = await this.dispatchClaims.findReplay(
+        user.organizationId,
+        createVideoDto.sourceActionId,
+      );
+      if (replay) {
+        const { creditsConfig }: GenerationCreditReservationRequest = request;
+        if (creditsConfig) creditsConfig.isPoolReleaseDeferred = true;
+        const accepted = await this.videosService.findOne(
+          {
+            category: IngredientCategory.VIDEO,
+            organizationId: user.organizationId,
+            id: { in: replay.ingredientIds },
+            isDeleted: false,
+            status: {
+              in: [
+                IngredientStatus.PROCESSING,
+                IngredientStatus.GENERATED,
+                IngredientStatus.VALIDATED,
+              ],
+            },
+          },
+          VIDEO_POPULATE,
+        );
+        if (accepted) {
+          if (
+            accepted.isDeleted ||
+            (accepted.status === IngredientStatus.PROCESSING &&
+              !accepted.metadata?.externalId) ||
+            (accepted.status !== IngredientStatus.PROCESSING &&
+              accepted.status !== IngredientStatus.GENERATED &&
+              accepted.status !== IngredientStatus.VALIDATED)
+          )
+            throw new ConflictException({
+              code: 'VIDEO_SUBMISSION_UNRESOLVED',
+            });
+          await this.creditsService.ensureDeferredCredits(
+            createVideoDto,
+            resolved.model,
+            resolved.user.organizationId,
+            request,
+          );
+          await onCreditsPrepared?.();
+          const { creditsConfig }: GenerationCreditReservationRequest = request;
+          if (creditsConfig) creditsConfig.isPoolReleaseDeferred = true;
+          return serializeSingle(request, VideoSerializer, accepted);
+        }
+        throw new ConflictException({ code: 'VIDEO_SUBMISSION_UNRESOLVED' });
+      }
+    }
+    return null;
   }
 }

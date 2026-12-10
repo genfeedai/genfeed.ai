@@ -71,7 +71,8 @@ export class AgentVideoPieceGateService {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): string | null {
-    if (isBriefId(params.briefId)) return null;
+    if (isBriefId(params.briefId) || readOptionalString(params.sourceVideoId))
+      return null;
     if (ctx.runId || ctx.strategyId || ctx.isProactive) return null;
     return this.cacheService.generateKey(
       CACHE_NAMESPACE,

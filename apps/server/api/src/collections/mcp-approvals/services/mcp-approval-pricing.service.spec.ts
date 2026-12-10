@@ -10,9 +10,12 @@ function build(credits = 2) {
   const estimate = vi
     .fn()
     .mockResolvedValue({ credits, isAvailable: true, modelKey: 'selected' });
-  const service = new McpApprovalPricingService({
-    estimateWithSnapshot: estimate,
-  } as unknown as AgentGenerationEstimateService);
+  const service = new McpApprovalPricingService(
+    {
+      estimateWithSnapshot: estimate,
+    } as unknown as AgentGenerationEstimateService,
+    {} as never,
+  );
   const context: ToolExecutionContext = {
     organizationId: 'org-1',
     userId: 'user-1',
@@ -55,6 +58,7 @@ describe('MCP approval selected-model pricing', () => {
       {
         estimateWithSnapshot: estimate,
       } as unknown as AgentGenerationEstimateService,
+      {} as never,
       { resolveApiKey } as unknown as ByokService,
     );
     const prepared = await service.prepare(

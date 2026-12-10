@@ -158,6 +158,15 @@ export class CreateMergedVideoDto {
 }
 
 export class CreateVideoDto extends CreateMediaGenerationDto {
+  @IsOptional()
+  @IsEntityId()
+  @ApiProperty({
+    description:
+      'Owned Library video to edit with Kling 4.0/Flash. Preserves source duration and aspect ratio; references remain identity images.',
+    required: false,
+  })
+  readonly sourceVideoId?: string;
+
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsObject()
   @ApiProperty({

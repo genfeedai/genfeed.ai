@@ -1947,6 +1947,33 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
     });
   });
 
+  it('passes an explicit edit source separately from identity and motion references', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockResolvedValue({
+      data: { attributes: { status: 'processing' }, id: 'edit-queued' },
+    });
+    await handler.generate(
+      {
+        type: 'video',
+        sourceVideoId: 'source',
+        model: 'kwaivgi/kling-v4-flash',
+        prompt: 'Change the outfit',
+        references: ['face', 'outfit'],
+        videoReferences: ['motion'],
+      },
+      context,
+    );
+    expect(gateway.generateVideo).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        sourceVideoId: 'source',
+        references: ['face', 'outfit'],
+        referenceUse: 'identity',
+        videoReferences: ['motion'],
+      }),
+      principal: context,
+    });
+  });
+
   it('marks references sent without an image as identity references, not a start frame', async () => {
     const { gateway, handler } = createHandler();
     gateway.generateVideo.mockResolvedValue({

@@ -26,6 +26,7 @@ import {
   seedanceVideoReferenceLimit,
 } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import { measureStoredSeedanceVideoReferences } from '@api/collections/videos/services/seedance-reference-measurement.util';
+import { resolveSourceVideoEdit } from '@api/collections/videos/services/source-video-edit.util';
 import type {
   PromptInput,
   ResolvedVideoGenerationRequest,
@@ -143,6 +144,7 @@ export class VideoGenerationPreparationService {
       );
     }
 
+    this.assertSourceVideoModelChosen(createVideoDto);
     const referenceIds = Array.isArray(createVideoDto.references)
       ? createVideoDto.references.map((id) => id.toString())
       : [];
@@ -179,6 +181,13 @@ export class VideoGenerationPreparationService {
           validationOrgId,
         )
       : undefined;
+    const edited = await this.applySourceVideoEdit(createVideoDto, {
+      brandId: brand.id,
+      model,
+      organizationId: user.organizationId,
+      provider: registeredModel?.provider,
+    });
+    createVideoDto = edited.createVideoDto;
     createVideoDto = await compileSubmittedAdPreset({
       dto: createVideoDto,
       ingredients: this.ingredientsService,
@@ -236,6 +245,7 @@ export class VideoGenerationPreparationService {
         : undefined;
 
     return {
+      sourceVideo: edited.sourceVideo,
       audioReferenceUrls,
       brand,
       createVideoDto,
@@ -399,6 +409,56 @@ export class VideoGenerationPreparationService {
       referenceImageUrls,
       referenceVideoSeconds,
       width,
+    };
+  }
+
+  private assertSourceVideoModelChosen(createVideoDto: CreateVideoDto): void {
+    if (
+      createVideoDto.sourceVideoId &&
+      (createVideoDto.autoSelectModel || !createVideoDto.model)
+    ) {
+      throw new HttpException(
+        'Choose Kling 4.0 or Flash explicitly for a source-video edit.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  /** A source-video edit takes its length, size and identity use from the owned source clip. */
+  private async applySourceVideoEdit(
+    createVideoDto: CreateVideoDto,
+    input: {
+      brandId: string;
+      model: string;
+      organizationId: string;
+      provider: string | undefined;
+    },
+  ): Promise<{
+    createVideoDto: CreateVideoDto;
+    sourceVideo?: Awaited<
+      ReturnType<typeof resolveSourceVideoEdit>
+    >['sourceVideo'];
+  }> {
+    if (!createVideoDto.sourceVideoId) return { createVideoDto };
+    const edit = await resolveSourceVideoEdit(this.ingredientsService, {
+      brandId: input.brandId,
+      dto: createVideoDto,
+      model: input.model,
+      organizationId: input.organizationId,
+    });
+    if (input.provider !== ModelProvider.REPLICATE)
+      throw new HttpException(
+        'Source-video editing requires the Replicate Kling 4 provider.',
+        HttpStatus.BAD_REQUEST,
+      );
+    return {
+      createVideoDto: Object.assign(new CreateVideoDto(), createVideoDto, {
+        duration: edit.sourceVideo.durationSeconds,
+        height: edit.sourceVideo.height,
+        referenceUse: 'identity',
+        width: edit.sourceVideo.width,
+      }),
+      sourceVideo: edit.sourceVideo,
     };
   }
 

@@ -2,6 +2,8 @@ import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard'
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { CrunVideoGenerationService } from '@api/collections/videos/services/crun-video-generation.service';
+import { videoDispatchClaimsFixture } from '@api/collections/videos/services/video-generation-dispatch-claim.fixture';
+import { VideoGenerationDispatchClaimService } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
@@ -572,6 +574,10 @@ describe('VideosController', () => {
         VideoGenerationCompletionService,
         VideoGenerationCreditsService,
         VideoGenerationExecutionService,
+        {
+          provide: VideoGenerationDispatchClaimService,
+          useValue: videoDispatchClaimsFixture(),
+        },
         {
           provide: MediaGenerationReceiptsService,
           useValue: {

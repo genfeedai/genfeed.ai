@@ -51,6 +51,7 @@ export {
 
 const aspectRatioSchema = z.string().regex(/^[1-9]\d{0,3}:[1-9]\d{0,3}$/);
 const videoActionVerbSchema = z.enum([
+  'edit',
   'generate',
   'interpolate',
   'reference_video',

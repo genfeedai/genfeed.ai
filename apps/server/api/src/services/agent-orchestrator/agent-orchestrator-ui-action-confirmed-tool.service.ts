@@ -578,6 +578,9 @@ export class AgentOrchestratorUiActionConfirmedToolService {
           : {
               ...commonToolPayload,
               ...(typeof duration === 'number' ? { duration } : {}),
+              ...(typeof params.payload?.sourceVideoId === 'string'
+                ? { sourceVideoId: params.payload.sourceVideoId }
+                : {}),
               ...(endFrame ? { endFrame } : {}),
               ...(params.payload?.isDraft === true ? { isDraft: true } : {}),
               ...(resolution ? { resolution } : {}),

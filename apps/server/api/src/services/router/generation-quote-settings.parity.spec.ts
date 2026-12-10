@@ -1,8 +1,10 @@
 import { ImageGenerationCreditsService } from '@api/collections/images/services/image-generation-credits.service';
 import { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
+import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationCostToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-cost-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { runVideoGenerationBrief } from '@api/services/generation-brief';
 import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
@@ -56,7 +58,20 @@ describe('generation quote settings (#8010)', () => {
     estimate,
     { estimateSpeech: vi.fn() } as never,
   );
-  const pricing = new McpApprovalPricingService(estimate);
+  const storedVideo = {
+    findOne: vi.fn().mockResolvedValue({
+      id: 'source',
+      s3Key: 'video/source',
+      metadata: {
+        duration: 5,
+        width: 720,
+        height: 1280,
+        size: 1_000_000,
+        extension: 'MP4',
+      },
+    }),
+  };
+  const pricing = new McpApprovalPricingService(estimate, storedVideo as never);
   const ctx = {
     brandId: 'brand-1',
     organizationId: 'org-1',
@@ -345,6 +360,149 @@ describe('generation quote settings (#8010)', () => {
           ctx,
         ),
       ).rejects.toThrow(/Video with reference media/);
+    });
+  });
+  describe('owned source-video edit consent', () => {
+    it.each([
+      [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH, undefined, 0.63],
+      [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4, '720p', 0.94],
+      [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4, '1080p', 1.41],
+    ])(
+      'quotes %s at %s from the actual source, then admits the identical frozen quote',
+      async (model, resolution, expectedUsd) => {
+        row = capturedRow(model, ModelCategory.VIDEO);
+        const args = {
+          type: 'video',
+          model,
+          sourceVideoId: 'source',
+          references: ['face', 'outfit'],
+          prompt: 'Change the outfit in @video_1 using @image_2',
+          duration: 20,
+          aspectRatio: '16:9',
+          resolution,
+        };
+        const consent = await pricing.prepare('generate', args, ctx);
+        expect(consent).toMatchObject({
+          snapshot: {
+            providerCostUsd: expectedUsd,
+            quantities: {
+              duration: 5,
+              inputDuration: 5,
+              width: 720,
+              height: 1280,
+              selectors: { model_variant: 'video-input' },
+            },
+          },
+        });
+        if (!consent) throw new Error('Missing consent');
+        const compiled = runVideoGenerationBrief({
+          model,
+          sourceVideo: {
+            assetId: 'source',
+            durationSeconds: 5,
+            width: 720,
+            height: 1280,
+          },
+          objective: args.prompt,
+          references: [
+            { assetId: 'face', role: 'character' },
+            { assetId: 'outfit', role: 'character' },
+          ],
+          surface: 'studio',
+          width: 720,
+          height: 1280,
+          resolution,
+        });
+        const videoAdmission = new VideoGenerationCreditsService(
+          {
+            checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
+          } as never,
+          models as never,
+          { resolveApiKey: vi.fn().mockResolvedValue(undefined) } as never,
+          quote,
+        );
+        const request = {
+          creditsConfig: {
+            deferred: true,
+            approvedGenerationQuote: {
+              model,
+              provider: 'replicate',
+              unitCredits: consent.snapshot.credits,
+              billingMode: 'credits',
+              maximumCredits: consent.credits,
+              pricingHash: consent.pricingHash,
+              quantities: consent.snapshot.quantities,
+            },
+          },
+        };
+        await videoAdmission.ensureDeferredCredits(
+          { duration: 5, width: 720, height: 1280, resolution },
+          model,
+          ctx.organizationId,
+          request as never,
+          compiled.dispatch,
+          { inputDuration: 5 },
+        );
+        expect(request.creditsConfig).toMatchObject({
+          amount: consent.credits,
+          deferred: false,
+        });
+      },
+    );
+    it('prices all video inputs, including references longer than the output', async () => {
+      const model = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+      row = capturedRow(model, ModelCategory.VIDEO);
+      const consent = await pricing.prepare(
+        'generate',
+        {
+          type: 'video',
+          model,
+          sourceVideoId: 'source',
+          videoReferences: ['motion-1', 'motion-2'],
+          prompt: 'Edit the source',
+        },
+        ctx,
+      );
+      expect(consent).toMatchObject({
+        snapshot: {
+          providerCostUsd: 1.26,
+          quantities: { duration: 5, inputDuration: 15 },
+        },
+      });
+    });
+    it('rejects source edits while the registry still has the old output-only tariff', async () => {
+      const model = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+      row = {
+        ...capturedRow(model, ModelCategory.VIDEO),
+        reviewedPricing: {
+          version: 'captured-v1',
+          currency: 'USD',
+          reviewStatus: 'approved',
+          sourceUrl: `https://replicate.com/${model}`,
+          verifiedAt: '2026-10-05T00:00:00Z',
+          rates: [
+            {
+              component: 'output',
+              unit: 'second',
+              unitPriceUsd: 0.126,
+              when: {},
+              isPerOutput: true,
+            },
+          ],
+        },
+      };
+      await expect(
+        pricing.prepare(
+          'generate',
+          {
+            type: 'video',
+            model,
+            sourceVideoId: 'source',
+            prompt: 'Edit the source',
+          },
+          ctx,
+        ),
+      ).rejects.toThrow('quote is unavailable');
     });
   });
 });

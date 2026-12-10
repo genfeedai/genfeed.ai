@@ -256,6 +256,20 @@ describe('raw reviewed provider pricing adapter', () => {
       ],
     });
   });
+  it('keeps the input-plus-output duration formula and rejects an unknown one', () => {
+    const [rate] = contract.pricing as unknown as Record<string, unknown>[];
+    const project = (durationFormula: string) =>
+      projectModelBillablePricingProfile(model, [
+        {
+          ...contract,
+          pricing: [{ ...rate, durationFormula }],
+        } as unknown as ModelProviderContract,
+      ]);
+    expect(
+      project('output-plus-max-input-output').reviewedPricing?.rates[0],
+    ).toMatchObject({ durationFormula: 'output-plus-max-input-output' });
+    expect(project('output-times-two').reviewedPricing).toBeNull();
+  });
   it.each([
     { reviewStatus: 'pending' },
     { mappingStatus: 'quarantined' },
