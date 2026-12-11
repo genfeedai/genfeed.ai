@@ -227,7 +227,7 @@ export class XaiDirectClient implements DirectMediaClient {
     validateContext(context);
     const prepared = validatePrepared(request);
     const body = JSON.stringify(prepared.body);
-    context.onProviderSubmissionStarted?.();
+    await context.onProviderSubmissionStarted?.();
     const response = record(
       await requestDirectMediaJson(this.transport, prepared.endpoint, {
         method: 'POST',

@@ -9652,6 +9652,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organizationId',
       'sourceActionId',
       'state',
+      'submission',
       'updatedAt',
     ],
     listFields: ['ingredientIds'],

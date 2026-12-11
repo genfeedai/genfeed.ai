@@ -1,3 +1,4 @@
+import { INGREDIENT_PROCESSING_TIMEOUT_MS } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import type { VideoGenerationContext } from '@api/collections/videos/services/video-generation.types';
 import {
   generationUsageReceiptSchema,
@@ -24,16 +25,13 @@ type DispatchContext = {
   ingredientData: Pick<VideoGenerationContext['ingredientData'], 'id'>;
 };
 
-/**
- * The ingredient timeout cron fails a placeholder after 30 minutes without a
- * provider job. A claim that never bound an output by then crashed before the
- * first provider POST.
- */
-const UNBOUND_CLAIM_RELEASE_AFTER_MS = 30 * 60 * 1000;
-
 export class VideoGenerationAlreadyClaimedError extends ConflictException {
   constructor() {
-    super({ code: 'VIDEO_SUBMISSION_UNRESOLVED' });
+    super({
+      code: 'VIDEO_SUBMISSION_UNRESOLVED',
+      message:
+        'This video request is already being processed or its provider outcome is unconfirmed. Start a new request to generate again.',
+    });
   }
 }
 
@@ -70,7 +68,13 @@ export class VideoGenerationDispatchClaimService {
           output.status === IngredientStatus.FAILED || output.isDeleted,
       )
     ) {
-      if (await this.release(claim, claim.ingredientIds)) return null;
+      if (
+        await this.release(claim, {
+          ingredientIds: claim.ingredientIds,
+          submission: claim.submission,
+        })
+      )
+        return null;
       return { ingredientIds: ids };
     }
     const allOutputsPresent = claim
@@ -94,17 +98,29 @@ export class VideoGenerationDispatchClaimService {
   }
 
   /**
-   * `bindOutputs` is the first step of every dispatch and always appends at
-   * least one id after the claim's own, so a claim still holding only its
-   * own id never reached a provider POST. Fresh claims stay protected: a batch
+   * `submission` records how far a claim got: `pending` (no provider POST has
+   * begun), `started` (a POST began, so only provider proof reopens it) or
+   * `untracked` (written before the marker existed).
+   *
+   * A `pending` claim never reached a provider POST: the POST is preceded by a
+   * durable `started` write, so a crash after output binding and before the
+   * POST leaves it `pending`. An `untracked` claim predates that marker, and
+   * only one still holding its own id (`bindOutputs` always appends at least
+   * one id) is known not to have bound. Fresh claims stay protected: a batch
    * may still be creating its first outputs.
    */
   private isNeverDispatched(
-    claim: Pick<VideoGenerationDispatch, 'ingredientIds' | 'createdAt'>,
+    claim: Pick<
+      VideoGenerationDispatch,
+      'ingredientIds' | 'createdAt' | 'submission'
+    >,
   ): boolean {
+    const neverSubmitted =
+      claim.submission === 'pending' ||
+      (claim.submission === 'untracked' && claim.ingredientIds.length <= 1);
     return (
-      claim.ingredientIds.length <= 1 &&
-      Date.now() - claim.createdAt.getTime() >= UNBOUND_CLAIM_RELEASE_AFTER_MS
+      neverSubmitted &&
+      Date.now() - claim.createdAt.getTime() >= INGREDIENT_PROCESSING_TIMEOUT_MS
     );
   }
 
@@ -113,7 +129,7 @@ export class VideoGenerationDispatchClaimService {
       VideoGenerationDispatch,
       'organizationId' | 'sourceActionId' | 'ingredientId'
     >,
-    expectedIngredientIds?: readonly string[],
+    expected?: { ingredientIds: readonly string[]; submission: string },
   ): Promise<boolean> {
     const released = await this.prisma.videoGenerationDispatch.updateMany({
       where: {
@@ -121,9 +137,10 @@ export class VideoGenerationDispatchClaimService {
         sourceActionId: claim.sourceActionId,
         ingredientId: claim.ingredientId,
         state: 'active',
-        ingredientIds: expectedIngredientIds
-          ? { equals: [...expectedIngredientIds] }
+        ingredientIds: expected
+          ? { equals: [...expected.ingredientIds] }
           : undefined,
+        submission: expected?.submission,
       },
       data: { state: 'failed' },
     });
@@ -215,6 +232,7 @@ export class VideoGenerationDispatchClaimService {
       ingredientIds: [ingredientId],
       expectedOutputs: context.createVideoDto.outputs || 1,
       state: 'active',
+      submission: 'pending',
       createdAt: new Date(),
     };
     const inserted = await this.prisma.videoGenerationDispatch.createMany({
@@ -249,6 +267,26 @@ export class VideoGenerationDispatchClaimService {
       data: { ingredientIds: { push: [...ingredientIds] } },
     });
     if (claimed.count !== 1) throw new VideoGenerationAlreadyClaimedError();
+  }
+
+  /**
+   * Durable record, written before the provider POST, that a submission is
+   * about to begin. Fails closed: when this claim no longer owns the source
+   * action, the POST must not be sent.
+   */
+  async markSubmissionStarted(context: DispatchContext): Promise<void> {
+    const sourceActionId = context.createVideoDto.sourceActionId;
+    if (!sourceActionId) return;
+    const marked = await this.prisma.videoGenerationDispatch.updateMany({
+      where: {
+        organizationId: context.user.organizationId,
+        sourceActionId,
+        ingredientId: context.ingredientData.id.toString(),
+        state: 'active',
+      },
+      data: { submission: 'started' },
+    });
+    if (marked.count !== 1) throw new VideoGenerationAlreadyClaimedError();
   }
 
   async releaseFailed(context: DispatchContext): Promise<void> {

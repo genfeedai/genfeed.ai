@@ -69,7 +69,7 @@ interface HiggsFieldGenjutsuEditParams {
   expectedCredentialFingerprint?: string;
   idempotencyKey?: string;
   imageUrls: readonly string[];
-  onProviderSubmissionStarted?: () => void;
+  onProviderSubmissionStarted?: () => void | Promise<void>;
   organizationId?: string;
   prompt?: string;
   resolution?: string;
@@ -85,7 +85,7 @@ interface HiggsFieldVideoSubmission {
 interface HiggsFieldRequestOptions {
   expectedCredentialFingerprint?: string;
   idempotencyKey?: string;
-  onProviderSubmissionStarted?: () => void;
+  onProviderSubmissionStarted?: () => void | Promise<void>;
   organizationId?: string;
   webhook?: HiggsFieldWebhook;
 }
@@ -285,7 +285,7 @@ export class HiggsFieldService {
     try {
       const submitUrl = this.buildSubmitUrl(endpointId, options.webhook);
       const headers = this.getHeaders(credentials, options.idempotencyKey);
-      options.onProviderSubmissionStarted?.();
+      await options.onProviderSubmissionStarted?.();
       const response = await firstValueFrom(
         this.httpService.post<HiggsFieldResponse>(submitUrl, input, {
           headers,
@@ -407,7 +407,7 @@ export class HiggsFieldService {
   async generateTextToImage(params: {
     modelKey?: string;
     prompt: string;
-    onProviderSubmissionStarted?: () => void;
+    onProviderSubmissionStarted?: () => void | Promise<void>;
     aspectRatio?: string;
     quality?: HiggsFieldSoulQuality;
     batchSize?: number;
@@ -466,7 +466,7 @@ export class HiggsFieldService {
    * documented body is `{ prompt, image_url }` on the model endpoint id.
    */
   async generateImageToVideo(params: {
-    onProviderSubmissionStarted?: () => void;
+    onProviderSubmissionStarted?: () => void | Promise<void>;
     modelKey: string;
     imageUrl: string;
     prompt: string;
@@ -688,7 +688,7 @@ export class HiggsFieldService {
     imageUrls?: readonly string[];
     language?: string;
     niche?: string;
-    onProviderSubmissionStarted?: () => void;
+    onProviderSubmissionStarted?: () => void | Promise<void>;
     organizationId?: string;
     prompt: string;
     targetAudience?: string;
@@ -776,7 +776,7 @@ export class HiggsFieldService {
     generateAudio?: boolean;
     idempotencyKey?: string;
     imageUrls?: readonly string[];
-    onProviderSubmissionStarted?: () => void;
+    onProviderSubmissionStarted?: () => void | Promise<void>;
     organizationId?: string;
     prompt: string;
     resolution?: string;

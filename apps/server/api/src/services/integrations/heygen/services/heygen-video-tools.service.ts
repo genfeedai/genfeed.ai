@@ -52,12 +52,12 @@ export class HeyGenVideoToolsService {
 
   public async generateVideoAgentVideo(params: {
     apiKeyOverride?: string;
-    onProviderSubmissionStarted?: () => void;
+    onProviderSubmissionStarted?: () => void | Promise<void>;
     prompt: string;
   }): Promise<{ videoUrl: string }> {
     const apiKey = await this.resolveApiKey(params.apiKeyOverride);
     const body = this.build(() => buildHeyGenVideoAgentBody(params.prompt));
-    params.onProviderSubmissionStarted?.();
+    await params.onProviderSubmissionStarted?.();
     const response = await this.post(apiKey, HEYGEN_VIDEO_AGENT_PATH, body);
     const session = readHeyGenVideoAgentSession(response);
     if (!session) {
@@ -97,12 +97,12 @@ export class HeyGenVideoToolsService {
   public async translateVideo(params: {
     apiKeyOverride?: string;
     languages: readonly string[];
-    onProviderSubmissionStarted?: () => void;
+    onProviderSubmissionStarted?: () => void | Promise<void>;
     videoUrl: string;
   }): Promise<{ outputs: HeyGenTranslatedVideo[] }> {
     const apiKey = await this.resolveApiKey(params.apiKeyOverride);
     const body = this.build(() => buildHeyGenVideoTranslationBody(params));
-    params.onProviderSubmissionStarted?.();
+    await params.onProviderSubmissionStarted?.();
     const response = await this.post(
       apiKey,
       HEYGEN_VIDEO_TRANSLATION_PATH,

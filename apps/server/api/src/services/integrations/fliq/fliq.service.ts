@@ -53,7 +53,7 @@ export class FliqService {
   async generateVideo(
     model: string,
     input: Record<string, unknown>,
-    onStarted?: () => void,
+    onStarted?: () => void | Promise<void>,
     signal?: AbortSignal,
   ): Promise<string> {
     const apiKey = this.config.get<string>('FLIQ_API_KEY');
@@ -68,7 +68,7 @@ export class FliqService {
         AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         ...(signal ? [signal] : []),
       ]);
-    onStarted?.();
+    await onStarted?.();
     const submitted = await fetch(
       `${FLIQ_API_URL}/contents/generations/tasks`,
       {
@@ -124,13 +124,13 @@ export class FliqService {
   async generateImage(
     model: string,
     input: Record<string, unknown>,
-    onStarted?: () => void,
+    onStarted?: () => void | Promise<void>,
     signal?: AbortSignal,
   ): Promise<string> {
     const apiKey = this.config.get<string>('FLIQ_API_KEY');
     if (!apiKey)
       throw new ServiceUnavailableException('Fliq is not configured');
-    onStarted?.();
+    await onStarted?.();
     const response = await fetch(`${FLIQ_API_URL}/images/generations`, {
       body: JSON.stringify({ model, ...input }),
       headers: {

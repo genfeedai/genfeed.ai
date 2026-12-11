@@ -402,6 +402,72 @@ describe('VideoGenerationExecutionService', () => {
     expect(claimed).toBe(false);
   });
 
+  it('records the durable submission marker before the provider POST', async () => {
+    const state = createHarness();
+    const order: string[] = [];
+    state.dispatchClaims.markSubmissionStarted.mockImplementation(async () => {
+      order.push('marker');
+    });
+    state.providerDispatchService.dispatch.mockImplementation(
+      async (params) => {
+        await params.onProviderSubmissionStarted();
+        order.push('post');
+        return {
+          completion: 'polling',
+          externalId: 'ext-marked',
+          provider: 'replicate',
+        };
+      },
+    );
+    await state.service.execute(
+      buildContext({ pendingIngredientIds: ['ingredient-1'] }),
+    );
+    expect(order).toEqual(['marker', 'post']);
+    expect(state.dispatchClaims.releaseFailed).not.toHaveBeenCalled();
+  });
+
+  it('never sends the provider POST when the submission marker cannot be written', async () => {
+    const state = createHarness();
+    let posted = false;
+    const markerFailure = new Error('claim database unavailable');
+    state.dispatchClaims.markSubmissionStarted.mockRejectedValue(markerFailure);
+    state.providerDispatchService.dispatch.mockImplementation(
+      async (params) => {
+        await params.onProviderSubmissionStarted();
+        posted = true;
+        throw new Error('unreachable');
+      },
+    );
+    await expect(
+      state.service.execute(
+        buildContext({ pendingIngredientIds: ['ingredient-1'] }),
+      ),
+    ).rejects.toBe(markerFailure);
+    expect(posted).toBe(false);
+    // Nothing reached a provider, so the claim reopens for a retry.
+    expect(state.dispatchClaims.releaseFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the dispatch error when releasing the claim fails', async () => {
+    const state = createHarness();
+    const failure = new Error('preflight failed');
+    state.dispatchClaims.releaseFailed.mockRejectedValue(
+      new Error('claim database unavailable'),
+    );
+    state.providerDispatchService.dispatch.mockRejectedValue(failure);
+    await expect(
+      state.service.execute(
+        buildContext({ pendingIngredientIds: ['ingredient-1'] }),
+      ),
+    ).rejects.toBe(failure);
+    await expect(
+      state.service.failPlaceholderBeforeDispatch(
+        buildContext({ pendingIngredientIds: ['ingredient-1'] }),
+        failure,
+      ),
+    ).rejects.toBe(failure);
+  });
+
   it('does not close a request after an ambiguous provider submission', async () => {
     const state = createHarness();
     const quote = quoteModelBillablePricing(

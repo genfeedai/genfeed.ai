@@ -61,7 +61,7 @@ interface VoyagerSubmitOptions {
   idempotencyKey?: string;
   signal?: AbortSignal;
   /** Called once the request is about to leave, so a failure after it is treated as possibly billed. */
-  onSubmissionStarted?: () => void;
+  onSubmissionStarted?: () => void | Promise<void>;
   /** Called with the job id as soon as Voyager accepted it, so a cancel can find it. */
   onQueued?: (jobId: string) => Promise<void> | void;
 }
@@ -94,7 +94,7 @@ export class VoyagerService {
     request: VoyagerJobRequest,
     options: VoyagerSubmitOptions,
   ): Promise<VoyagerSubmittedJob> {
-    options.onSubmissionStarted?.();
+    await options.onSubmissionStarted?.();
     const created = await this.createJob(request, options);
     await options.onQueued?.(created.id);
     if (!this.isTerminal(created)) return { jobId: created.id };
