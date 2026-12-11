@@ -165,8 +165,13 @@ her desk"). Each row carries the router's question and options; the option
 descriptions the router sends travel in `model-router-prompt-fit.descriptions.json`.
 `prompt-fit.fixture.spec.ts` keeps both in step with the router.
 
-The keyword table scores **22 of 81 (27%)** on it. That is a baseline for the
-fixture, not a production claim.
+The classifier scored **78 of 81 (96%)** on it (Jev, 2026-12-11, no abstains or
+errors). The keyword table the router falls back to scores **78 of 81** too,
+but only because it was tuned on these rows. The honest keyword number is the
+one on `model-router-prompt-fit.holdout.jsonl` (43 rows written afterwards, same
+shape, never used to tune): **32 of 43 (74%)**, up from 14 of 43 (33%) for the
+previous table. Neither figure is a production claim. Run the holdout through
+the classifier with the same command and `--fixture` pointed at it.
 
 ```bash
 bun run bench:typed-decisions -- \

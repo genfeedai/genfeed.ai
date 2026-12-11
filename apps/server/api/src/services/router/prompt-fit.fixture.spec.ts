@@ -67,15 +67,30 @@ describe('prompt-fit eval fixture', () => {
     }
   });
 
-  it('keeps the keyword table below the accuracy a classifier has to beat', () => {
-    const correct = rows.filter(
-      (row) =>
-        (analyzePrompt(row.state.prompt).detectedFeatures[0] ??
-          GENERAL_PROMPT_FIT) === row.expected,
-    ).length;
+  it('pins what the keyword fallback scores on the tuned rows and the held-out rows', () => {
+    const score = (file: string) => {
+      const data: FixtureRow[] = readFileSync(join(FIXTURE_DIR, file), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      const correct = data.filter(
+        (row) =>
+          (analyzePrompt(row.state.prompt).detectedFeatures[0] ??
+            GENERAL_PROMPT_FIT) === row.expected,
+      ).length;
+      return { correct, total: data.length };
+    };
 
-    // The baseline the README quotes: 22 of 81. A change that moves it should
-    // update the README's number with it.
-    expect(correct).toBe(22);
+    // The keyword table was tuned on the first set, so its 78 says little. The
+    // held-out set was written afterwards and is the number to trust. A change
+    // that moves either should update the fixture README with it.
+    expect(score('model-router-prompt-fit.jsonl')).toEqual({
+      correct: 78,
+      total: 81,
+    });
+    expect(score('model-router-prompt-fit.holdout.jsonl')).toEqual({
+      correct: 32,
+      total: 43,
+    });
   });
 });
