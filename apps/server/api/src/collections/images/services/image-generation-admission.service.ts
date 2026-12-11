@@ -26,7 +26,7 @@ import type {
 } from '@api/collections/personas/utils/character-admission.util';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generation-credit-cost.util';
+import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import { buildReferenceImageUrls } from '@api/helpers/utils/reference/reference.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
@@ -525,8 +525,8 @@ export class ImageGenerationAdmissionService {
 
   /** A request answered by an earlier submission must not close that submission's hold. */
   deferPoolRelease(request: Request): void {
-    const creditsConfig = (request as unknown as DeferredCreditsRequest)
-      .creditsConfig;
+    const { creditsConfig } =
+      request as unknown as GenerationCreditReservationRequest;
     if (creditsConfig) creditsConfig.isPoolReleaseDeferred = true;
   }
 
