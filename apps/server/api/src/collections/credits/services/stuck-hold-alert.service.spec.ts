@@ -4,6 +4,7 @@ import {
 } from '@api/collections/credits/services/stuck-hold-alert.service';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 
 const NOW = new Date('2026-12-09T20:00:00.000Z');
@@ -45,6 +46,10 @@ function createHarness(
     } as unknown as PrismaService,
     { dispatch } as unknown as ActivityRecorderService,
     logger,
+    {
+      get: (key: string) =>
+        key === 'GENFEEDAI_APP_URL' ? 'https://app.example.test/' : undefined,
+    } as unknown as ConfigService,
   );
   return { dispatch, findAdmins, findHolds, logger, service };
 }
@@ -78,6 +83,9 @@ describe('StuckHoldAlertService', () => {
       type: 'email',
     });
     expect(messages[0].message.payload.subject).toContain('450');
+    expect(messages[0].message.payload.html).toContain(
+      'href="https://app.example.test/admin/customers/subscriptions?creditHolds=org-1&amp;q=Acme+%3CStudio%3E"',
+    );
   });
 
   it('only looks at reserved media holds that outlived their lease by an hour', async () => {
@@ -142,7 +150,11 @@ describe('buildStuckHoldEmail', () => {
 
     expect(email.subject).toBe('Credits locked: 450 for Acme <Studio>');
     expect(email.html).toContain('hold-1');
-    expect(email.html).toContain('/v1/admin/organizations/org-1/credit-holds');
+    expect(email.html).not.toContain('/v1/admin/');
+    expect(email.html).toContain('Review credit hold');
+    expect(email.html).toContain(
+      'href="https://app.genfeed.ai/admin/customers/subscriptions?creditHolds=org-1&amp;q=Acme+%3CStudio%3E"',
+    );
     expect(email.html).toContain('Acme &lt;Studio&gt;');
     expect(email.html).not.toContain('<Studio>');
   });

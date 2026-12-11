@@ -2,12 +2,14 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
   MEDIA_GENERATION_WORKLOAD_TYPE,
 } from '@genfeedai/contracts/constants';
 import { buildSystemEmailHtml } from '@helpers/email/system-email.helper';
 import { buildEmailKeyValueRows } from '@helpers/email/system-email-blocks.helper';
 import { buildAlertEmailBody } from '@helpers/email/system-email-templates.helper';
+import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -18,6 +20,8 @@ const STUCK_AFTER_MS = 60 * 60 * 1000;
 const LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
 /** One sweep never mails more than this, so an old backlog arrives over a few runs. */
 const MAX_ALERTS_PER_SWEEP = 20;
+const DEFAULT_APP_URL = 'https://app.genfeed.ai';
+const TRAILING_SLASH_PATTERN = /\/+$/;
 
 /**
  * Emails the platform operators about a generation credit hold that outlived
@@ -34,6 +38,7 @@ export class StuckHoldAlertService {
     private readonly prisma: PrismaService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly logger: LoggerService,
+    private readonly config: ConfigService,
   ) {}
 
   /** Returns how many alerts it queued. Each hold alerts once: the key is its id. */
@@ -73,12 +78,16 @@ export class StuckHoldAlertService {
     const organizationById = new Map(
       organizations.map((organization) => [organization.id, organization]),
     );
+    const appUrl = (
+      this.config.get('GENFEEDAI_APP_URL') ?? DEFAULT_APP_URL
+    ).replace(TRAILING_SLASH_PATTERN, '');
     let queued = 0;
     for (const hold of holds) {
       try {
         const organization = organizationById.get(hold.organizationId);
         const email = buildStuckHoldEmail({
           amount: hold.amount,
+          appUrl,
           createdAt: hold.createdAt,
           expiresAt: hold.expiresAt,
           organizationId: hold.organizationId,
@@ -127,8 +136,26 @@ export class StuckHoldAlertService {
   }
 }
 
+/**
+ * The admin page for one organization's credit holds. It opens the holds panel
+ * for `organizationId`; the search term makes sure the organization is on the
+ * page the list shows.
+ */
+function buildCreditHoldsUrl(input: {
+  appUrl: string;
+  organizationId: string;
+  organizationLabel: string;
+}): string {
+  const query = new URLSearchParams({
+    creditHolds: input.organizationId,
+    q: input.organizationLabel,
+  });
+  return `${input.appUrl}${APP_ROUTES.ADMIN.CUSTOMERS.SUBSCRIPTIONS}?${query.toString()}`;
+}
+
 export function buildStuckHoldEmail(input: {
   amount: number;
+  appUrl?: string;
   createdAt: Date;
   expiresAt: Date;
   organizationId: string;
@@ -140,18 +167,26 @@ export function buildStuckHoldEmail(input: {
     : input.amount.toFixed(2);
   const subject = `Credits locked: ${credits} for ${input.organizationLabel}`;
   const summary =
-    'A generation hold is still reserved after its lease ran out. The provider outcome was unknown when it was kept. Release it if the output never arrived, or charge it if the output was delivered. Left alone, it is released 7 days after the lease ended.';
-  const route = `/v1/admin/organizations/${input.organizationId}/credit-holds`;
+    'A generation hold is still reserved after its lease ran out. The provider outcome was unknown when it was kept. Open the credit holds page to release it if the output never arrived, or charge it if the output was delivered. Left alone, it is released 7 days after the lease ended.';
+  const appUrl = input.appUrl ?? DEFAULT_APP_URL;
   const rows = [
     { label: 'Organization', value: input.organizationLabel },
     { label: 'Credits held', value: credits },
     { label: 'Reservation', value: input.reservationId },
     { label: 'Created', value: input.createdAt.toISOString() },
     { label: 'Lease ended', value: input.expiresAt.toISOString() },
-    { label: 'Admin route', value: route },
   ];
   return {
     html: buildSystemEmailHtml({
+      action: {
+        label: 'Review credit hold',
+        url: buildCreditHoldsUrl({
+          appUrl,
+          organizationId: input.organizationId,
+          organizationLabel: input.organizationLabel,
+        }),
+      },
+      appUrl,
       bodyHtml:
         buildAlertEmailBody({
           area: 'Credits',
