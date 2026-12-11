@@ -467,7 +467,7 @@ test.describe('Agent master thread and Threads panel', () => {
 
   test('shows the master and Threads side by side, and steers a thread from the panel', async ({
     authenticatedPage: page,
-  }) => {
+  }, testInfo) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.setViewportSize({ height: 900, width: 1440 });
@@ -504,6 +504,7 @@ test.describe('Agent master thread and Threads panel', () => {
     // The master never lists itself; its children sit in their groups.
     const panel = output.getByTestId('agent-threads-panel');
     await expect(panel).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('threads-open.png') });
     await expect(
       panel.getByTestId(`agent-threads-panel-thread-${MASTER_ID}`),
     ).toHaveCount(0);
@@ -521,11 +522,7 @@ test.describe('Agent master thread and Threads panel', () => {
     // One conversation design on both sides: no tab strip over the threads and
     // no "Master" header over the conversation.
     await expect(output.getByRole('tab')).toHaveCount(0);
-    // The pane keeps an empty bar so the divider lines meet; below xl it holds
-    // the Agent / Output switch, so only the visible text must be empty.
-    await expect(agent.locator(':scope > header')).toHaveText('', {
-      useInnerText: true,
-    });
+    await expect(agent.locator(':scope > header')).toHaveCount(0);
 
     // Open a thread: it reads in place, and the URL names it.
     await panel.getByTestId(`agent-threads-panel-thread-${REVIEW_ID}`).click();
@@ -555,12 +552,12 @@ test.describe('Agent master thread and Threads panel', () => {
     await expect(panel).toBeVisible();
     await expect(page).toHaveURL(/\/agent\/threads$/);
 
-    // Context opens from the topbar icon, swapping the right side, and the
-    // same icon brings the threads back.
-    await page.getByTestId('topbar-context-toggle').click();
-    await expect(output.getByTestId('workspace-agent-context')).toBeVisible();
+    // The Agent owns one right-column toggle, including Context; the shell
+    // does not add a separate Context button beside it.
+    await expect(page.getByTestId('topbar-context-toggle')).toHaveCount(0);
+    await page.getByTestId('topbar-panel-toggle').click();
     await expect(panel).toBeHidden();
-    await page.getByTestId('topbar-context-toggle').click();
+    await openThreadsPanel(page);
     await expect(panel).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
