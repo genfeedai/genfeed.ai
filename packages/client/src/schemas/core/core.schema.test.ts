@@ -187,13 +187,21 @@ describe('core schemas', () => {
 
     it('rejects invalid email', () => {
       expect(
-        inviteMemberSchema.safeParse({ email: 'bad', roleId: 'admin' }).success,
+        inviteMemberSchema.safeParse({
+          brandIds: [],
+          email: 'bad',
+          roleId: 'admin',
+        }).success,
       ).toBe(false);
     });
 
     it('rejects empty role', () => {
       expect(
-        inviteMemberSchema.safeParse({ email: 'a@b.com', roleId: '' }).success,
+        inviteMemberSchema.safeParse({
+          brandIds: [],
+          email: 'a@b.com',
+          roleId: '',
+        }).success,
       ).toBe(false);
     });
   });

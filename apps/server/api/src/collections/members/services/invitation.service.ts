@@ -671,6 +671,9 @@ export class InvitationService {
       return tx.member.update({
         data: {
           brands: { connect: grantedBrandConnections },
+          // A surviving invited brand becomes the current one, as for a new
+          // member; with none left the member keeps the brand they had.
+          ...(grantedBrands[0] ? { currentBrandId: grantedBrands[0].id } : {}),
           isActive: true,
           roleId: invitation.roleId,
           roleKey: invitation.roleKey,
