@@ -13,7 +13,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@ui/primitives/popover';
-import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
+import {
+  SHELL_CHROME_FOCUS_CLASS,
+  TOPBAR_ICON_BUTTON_CLASS,
+} from '@ui-constants/shell-chrome.constant';
 import { Download, Monitor, Puzzle } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -55,7 +58,7 @@ export default function TopbarAppsMenu({ orgSlug }: TopbarAppsMenuProps) {
       <PopoverTrigger asChild>
         <Button
           ariaLabel={translate('trigger')}
-          className={cn('size-8', SHELL_CHROME_FOCUS_CLASS)}
+          className={cn(TOPBAR_ICON_BUTTON_CLASS, SHELL_CHROME_FOCUS_CLASS)}
           data-testid="topbar-apps-menu"
           size={ButtonSize.ICON}
           tooltip={translate('trigger')}

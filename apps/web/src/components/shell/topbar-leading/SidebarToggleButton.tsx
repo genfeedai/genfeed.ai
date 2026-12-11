@@ -3,7 +3,10 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
-import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
+import {
+  SHELL_CHROME_FOCUS_CLASS,
+  TOPBAR_ICON_BUTTON_CLASS,
+} from '@ui-constants/shell-chrome.constant';
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -52,7 +55,11 @@ export default function SidebarToggleButton({
     <Button
       ariaLabel={label}
       aria-expanded={!isCollapsed}
-      className={cn('size-8 shrink-0', SHELL_CHROME_FOCUS_CLASS, className)}
+      className={cn(
+        TOPBAR_ICON_BUTTON_CLASS,
+        SHELL_CHROME_FOCUS_CLASS,
+        className,
+      )}
       data-testid={testId}
       onClick={onToggle}
       size={ButtonSize.ICON}

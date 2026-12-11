@@ -2,6 +2,8 @@
 
 import { useAgentDock } from '@contexts/ui/agent-dock-context';
 import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
+import { cn } from '@genfeedai/helpers';
+import { TOPBAR_CONTROL_GAP_CLASS } from '@ui-constants/shell-chrome.constant';
 import { BotMessageSquare, PanelRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import NotificationInboxToggle from '@/components/shell/NotificationInboxToggle';
@@ -104,7 +106,10 @@ export default function TopbarPanelToggles({
     : translateAgentDock('open');
 
   return (
-    <div className="flex items-center gap-1" data-testid="topbar-panel-toggles">
+    <div
+      className={cn('flex items-center', TOPBAR_CONTROL_GAP_CLASS)}
+      data-testid="topbar-panel-toggles"
+    >
       {hasNotifications ? (
         <NotificationInboxToggle
           isPressed={isNotificationsPressed}
