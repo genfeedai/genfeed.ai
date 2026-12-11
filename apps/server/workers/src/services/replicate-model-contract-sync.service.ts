@@ -34,9 +34,11 @@ import {
 
 export interface ReplicateSyncModelRecord {
   category: string;
+  cost?: number | null;
   endpoint: string;
   id: string;
   isActive: boolean;
+  isDiscovered?: boolean | null;
   isFree?: boolean;
   key?: string;
   lifecycle?: string | null;
@@ -44,6 +46,7 @@ export interface ReplicateSyncModelRecord {
   providerCostUsd?: number | null;
   providerSyncFailureCode?: string | null;
   providerSyncStatus?: string | null;
+  reviewStatus?: string | null;
   reviewedProviderContractVersion?: string | null;
 }
 

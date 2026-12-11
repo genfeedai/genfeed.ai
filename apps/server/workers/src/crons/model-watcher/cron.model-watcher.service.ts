@@ -281,9 +281,11 @@ export class CronModelWatcherService {
     const registryRows = await this.modelsService.prisma.model.findMany({
       select: {
         category: true,
+        cost: true,
         endpoint: true,
         id: true,
         isActive: true,
+        isDiscovered: true,
         isFree: true,
         key: true,
         lifecycle: true,
@@ -292,6 +294,7 @@ export class CronModelWatcherService {
         providerCostUsd: true,
         providerSyncFailureCode: true,
         providerSyncStatus: true,
+        reviewStatus: true,
         reviewedProviderContractVersion: true,
       },
       where: { isDeleted: false, organizationId: null },
@@ -458,6 +461,9 @@ export class CronModelWatcherService {
           : null,
       );
       const category = decision.category;
+
+      if (registryModel)
+        await this.correctPendingDraft(registryModel, decision);
 
       if (!registryModel) {
         const candidate = prepareReplicateModelContract(
@@ -784,6 +790,51 @@ export class CronModelWatcherService {
         ? { providerCostUsd: price.providerCostUsd }
         : {}),
     };
+  }
+
+  /**
+   * A draft nobody has approved yet carries whatever an earlier scan guessed:
+   * a category read from the description (recraft-v3 tagged video) and a credit
+   * price made up from it. The page's billing is the better source, so each scan
+   * rewrites an unapproved, inactive draft to the category it decides now and
+   * clears a credit price nobody reviewed. An approved or active row is the
+   * operator's answer and is never touched.
+   */
+  private async correctPendingDraft(
+    row: ReplicateSyncModelRecord,
+    decision: IModelCategoryDecision,
+  ): Promise<void> {
+    if (
+      row.isDiscovered !== true ||
+      row.reviewStatus !== 'pending' ||
+      row.isActive
+    )
+      return;
+    const categoryChanged = row.category !== decision.category;
+    const hasGuessedCost = typeof row.cost === 'number' && row.cost > 0;
+    if (!categoryChanged && !hasGuessedCost) return;
+    // Written straight to the row, not through `ModelsService.patch`, which
+    // would record the scan's correction as an operator override. The where
+    // clause repeats the guard, so a row approved since the registry was loaded
+    // is not rewritten.
+    await this.modelsService.prisma.model.updateMany({
+      data: {
+        category: decision.category,
+        ...(hasGuessedCost ? { cost: 0 } : {}),
+        ...(categoryChanged && decision.confidence !== undefined
+          ? { categoryConfidence: decision.confidence }
+          : {}),
+      },
+      where: {
+        id: row.id,
+        isActive: false,
+        isDeleted: false,
+        organizationId: null,
+        reviewStatus: 'pending',
+      },
+    });
+    row.category = decision.category;
+    if (hasGuessedCost) row.cost = 0;
   }
 
   /**

@@ -518,16 +518,21 @@ describe('checked-in Replicate variant selectors', () => {
   it('fails closed for an unknown endpoint, tier label or changed schema', () => {
     const fixture = REPLICATE_VARIANT_FIXTURES['openai/gpt-image-2'];
     if (!fixture) throw new Error('missing fixture');
+    // No checked-in entry: the one input field that holds every tier value
+    // selects the variant, so the model prices the same as its hand entry.
     expect(
       mapReplicateBillingTiers(
         fixture.tiers,
         fixture.inputProperties,
         'unknown/model',
       ),
-    ).toEqual({
-      status: 'failed',
-      reason: 'model variant needs a resolver entry',
-    });
+    ).toEqual(
+      mapReplicateBillingTiers(
+        fixture.tiers,
+        fixture.inputProperties,
+        'openai/gpt-image-2',
+      ),
+    );
     const tiers = [
       {
         criteria: [

@@ -82,6 +82,7 @@ describe('CronModelWatcherService', () => {
             prisma: {
               model: {
                 findMany: vi.fn().mockResolvedValue(mockExistingModels),
+                updateMany: vi.fn().mockResolvedValue({ count: 1 }),
               },
             },
           },
@@ -1021,6 +1022,75 @@ describe('CronModelWatcherService', () => {
       ).toBeLessThan(
         modelDiscoveryService.createDraftModel.mock.invocationCallOrder[0],
       );
+    });
+
+    describe('an unapproved draft an earlier scan mislabelled', () => {
+      const pendingDraft = (overrides: Record<string, unknown> = {}) =>
+        registryRow('recraft-ai/recraft-v3', {
+          category: ModelCategory.VIDEO,
+          cost: 1445,
+          isActive: false,
+          isDiscovered: true,
+          reviewStatus: 'pending',
+          ...overrides,
+        });
+      const writes = () =>
+        Reflect.get(
+          service,
+          'modelsService',
+        ).prisma.model.updateMany.mock.calls.map(
+          (call: unknown[]) => (call[0] as { data: unknown }).data,
+        );
+
+      it('takes the category the page billing decides now and clears the guessed credit price', async () => {
+        listModels(listed('recraft-ai', 'recraft-v3'));
+        rows(pendingDraft());
+        modelDiscoveryService.fetchReplicateBilling.mockResolvedValueOnce({
+          sourceUrl: 'https://replicate.com/recraft-ai/recraft-v3',
+          status: 'ok',
+          tiers: RECRAFT_V3_TIERS,
+        });
+        modelDiscoveryService.classifyCategory.mockResolvedValueOnce({
+          category: ModelCategory.IMAGE,
+          source: 'billing',
+        });
+
+        await service.discoverNewModels();
+
+        expect(writes()).toEqual([{ category: ModelCategory.IMAGE, cost: 0 }]);
+      });
+
+      it('leaves an approved or active row alone', async () => {
+        listModels(
+          listed('recraft-ai', 'recraft-v3'),
+          listed('google', 'imagen-4'),
+        );
+        rows(
+          pendingDraft({ reviewStatus: 'approved' }),
+          registryRow('google/imagen-4', { cost: 25, isDiscovered: true }),
+        );
+        modelDiscoveryService.classifyCategory.mockResolvedValue({
+          category: ModelCategory.IMAGE,
+          source: 'billing',
+        });
+
+        await service.discoverNewModels();
+
+        expect(writes()).toEqual([]);
+      });
+
+      it('writes nothing when the draft already carries the decided category and no credit price', async () => {
+        listModels(listed('recraft-ai', 'recraft-v3'));
+        rows(pendingDraft({ category: ModelCategory.IMAGE, cost: 0 }));
+        modelDiscoveryService.classifyCategory.mockResolvedValueOnce({
+          category: ModelCategory.IMAGE,
+          source: 'billing',
+        });
+
+        await service.discoverNewModels();
+
+        expect(writes()).toEqual([]);
+      });
     });
 
     it('drafts a model whose page lists no readable rate unpriced, with the reason', async () => {
