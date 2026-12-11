@@ -11,6 +11,30 @@ import {
 async function mockInbox(page: Page, label: string, slug: string) {
   let readAt: string | null = null;
   let failRead = true;
+  // A finished picture is read through the ingredient's media grant, never a
+  // URL built from its id.
+  await page.route('**/ingredients/batch**', async (route) => {
+    await route.fulfill({
+      json: {
+        data: [
+          {
+            attributes: {
+              category: 'IMAGE',
+              mediaDelivery: {
+                expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+                id: 'img-e2e-1',
+                purpose: 'preview',
+                state: 'READY',
+                url: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#img-e2e-1',
+              },
+            },
+            id: 'img-e2e-1',
+            type: 'ingredients',
+          },
+        ],
+      },
+    });
+  });
   await page.route('**/v1/users/me/notification-inbox**', async (route) => {
     const url = new URL(route.request().url());
     if (route.request().method() === 'PATCH') {
