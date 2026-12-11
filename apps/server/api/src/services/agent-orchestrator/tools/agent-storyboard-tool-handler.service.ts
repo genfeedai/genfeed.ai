@@ -250,6 +250,7 @@ export class AgentStoryboardToolHandler {
           await this.runs.create(organizationId, brandId, userId, {
             clientRequestId: input.clientRequestId,
             source: { kind: 'brief', brief: input.brief, length: 'long_form' },
+            ...(input.faceless ? { faceless: input.faceless } : {}),
           }),
         );
       case 'get':
@@ -414,6 +415,7 @@ function summarizeRun(run: StoryboardRun) {
     longForm: longForm
       ? {
           presenterId: longForm.presenterId ?? null,
+          ...(longForm.isFaceless ? { isFaceless: true } : {}),
           runtimeBudgetSeconds: longForm.runtimeBudgetSeconds,
           segments: longForm.segments.map((segment) => ({
             id: segment.id,

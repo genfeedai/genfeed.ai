@@ -1,4 +1,4 @@
-import type { StoryboardARollPresenter } from '@api/collections/content-runs/services/storyboard-a-roll-plan';
+import type { StoryboardARollSpeaker } from '@api/collections/content-runs/services/storyboard-a-roll-plan';
 import { estimateAvatarSpeechSeconds } from '@api/collections/videos/services/avatar-video-duration.util';
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
@@ -41,7 +41,7 @@ export class StoryboardAnimaticVoiceService {
   /** The presenter's saved voice as a catalog voice the speech models speak. */
   async resolve(
     organizationId: string,
-    presenter: StoryboardARollPresenter,
+    presenter: StoryboardARollSpeaker,
   ): Promise<AnimaticVoice> {
     const voice = await this.voices.findOne({
       id: presenter.voiceId,

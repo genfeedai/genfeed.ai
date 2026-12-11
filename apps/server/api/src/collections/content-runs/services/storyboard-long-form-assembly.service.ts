@@ -8,6 +8,7 @@ import {
 import {
   buildLongFormCaptions,
   buildLongFormTimeline,
+  coverFacelessTimeline,
   type LongFormTimeline,
 } from '@api/collections/content-runs/services/storyboard-long-form-timeline';
 import {
@@ -18,6 +19,11 @@ import { StoryboardRunStoreService } from '@api/collections/content-runs/service
 import { EditorProjectsService } from '@api/collections/editor-projects/editor-projects.service';
 import { wrapCompositionText } from '@api/collections/editor-projects/utils/remotion-composition.util';
 import { scopedWhere } from '@api/index';
+import {
+  readSpeechWordTimings,
+  SPEECH_WORD_TIMINGS_KEY,
+  type SpeechWordTiming,
+} from '@api/services/integrations/elevenlabs/elevenlabs-word-timings.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   categoryToPlural,
@@ -88,44 +94,47 @@ function captionTrack(
   chunks: readonly StoryboardARollChunk[],
   format: StoryboardVideoFormat,
   totalDurationFrames: number,
+  wordTimings: ReadonlyMap<string, readonly SpeechWordTiming[]>,
 ): IEditorTrack {
   const { width, height } = STORYBOARD_EDIT_SETTINGS[format];
   const lineCharacters = CAPTION_LINE_CHARACTERS[format];
-  const clips = buildLongFormCaptions(chunks, lineCharacters * 2).map(
-    (caption): IEditorClip => {
-      const startFrame = Math.min(
-        frames(caption.startSeconds),
-        totalDurationFrames - 1,
-      );
-      const durationFrames = Math.max(
-        1,
-        Math.min(
-          frames(caption.startSeconds + caption.durationSeconds),
-          totalDurationFrames,
-        ) - startFrame,
-      );
-      return {
-        id: randomUUID(),
-        ingredientId: '',
-        ingredientUrl: '',
-        startFrame,
-        durationFrames,
-        sourceStartFrame: 0,
-        sourceEndFrame: durationFrames,
-        effects: [],
-        textOverlay: {
-          text: wrapCompositionText(caption.text, lineCharacters),
-          position: { x: 50, y: 86 },
-          fontSize: Math.round(Math.min(width, height) * 0.046),
-          color: '#FFFFFF',
-          fontFamily: 'Arial',
-          fontWeight: 700,
-          backgroundColor: 'rgba(0, 0, 0, 0.6)',
-          padding: 12,
-        },
-      };
-    },
-  );
+  const clips = buildLongFormCaptions(
+    chunks,
+    lineCharacters * 2,
+    wordTimings,
+  ).map((caption): IEditorClip => {
+    const startFrame = Math.min(
+      frames(caption.startSeconds),
+      totalDurationFrames - 1,
+    );
+    const durationFrames = Math.max(
+      1,
+      Math.min(
+        frames(caption.startSeconds + caption.durationSeconds),
+        totalDurationFrames,
+      ) - startFrame,
+    );
+    return {
+      id: randomUUID(),
+      ingredientId: '',
+      ingredientUrl: '',
+      startFrame,
+      durationFrames,
+      sourceStartFrame: 0,
+      sourceEndFrame: durationFrames,
+      effects: [],
+      textOverlay: {
+        text: wrapCompositionText(caption.text, lineCharacters),
+        position: { x: 50, y: 86 },
+        fontSize: Math.round(Math.min(width, height) * 0.046),
+        color: '#FFFFFF',
+        fontFamily: 'Arial',
+        fontWeight: 700,
+        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        padding: 12,
+      },
+    };
+  });
   return {
     id: randomUUID(),
     type: EditorTrackType.TEXT,
@@ -189,8 +198,18 @@ export class StoryboardLongFormAssemblyService {
       throw new ConflictException(
         'Only a long-form storyboard is assembled this way.',
       );
-    const isDraft = track === 'animatic';
-    const chunks = this.readyChunks(plan, config[track]?.chunks, isDraft);
+    // A faceless video has no presenter render: its spoken narration is the
+    // voiceover of the finished edit, so both tracks open that one edit.
+    const isFaceless = plan.longForm.isFaceless === true;
+    const source = isFaceless ? 'animatic' : track;
+    const isDraft = !isFaceless && track === 'animatic';
+    const isSpeech = source === 'animatic';
+    const chunks = this.readyChunks(
+      plan,
+      config[source]?.chunks,
+      isSpeech,
+      isFaceless,
+    );
     const cutawayFootage = await this.readFootage(
       organizationId,
       brandId,
@@ -220,18 +239,37 @@ export class StoryboardLongFormAssemblyService {
       chunks,
     );
     // A draft has no picture joins to hide and may run ahead of its B-roll.
-    if (!isDraft && timeline.uncoveredJoins.length)
+    if (!isDraft && !isFaceless && timeline.uncoveredJoins.length)
       throw new ConflictException(
         `Add a cutaway with footage around ${timeline.uncoveredJoins.map(clock).join(', ')} to hide where the presenter renders meet.`,
       );
+    // Nothing but the cutaways is on screen in a faceless video, so they must
+    // cover the whole narration.
+    // A video shorter than its slot shows nothing for the rest of the slot.
+    const facelessCover = isFaceless
+      ? coverFacelessTimeline(
+          timeline,
+          new Map(
+            [...cutawayFootage].flatMap(([id, asset]) =>
+              asset.category !== 'IMAGE' && asset.durationSeconds !== undefined
+                ? [[id, asset.durationSeconds] as const]
+                : [],
+            ),
+          ),
+        )
+      : undefined;
+    if (facelessCover?.gaps.length)
+      throw new ConflictException(
+        `Add a cutaway with footage around ${facelessCover.gaps.map((gap) => clock(gap.atSeconds)).join(', ')}: nothing is on screen there.`,
+      );
 
-    const presenter = storyboardARollPresenter(plan);
+    const presenter = isDraft ? storyboardARollPresenter(plan) : undefined;
     const footage = await this.readFootage(organizationId, brandId, [
       ...timeline.aRoll.map((item) => item.assetId),
-      ...(isDraft ? [presenter.avatarAssetId] : []),
+      ...(presenter ? [presenter.avatarAssetId] : []),
     ]);
     for (const [id, asset] of cutawayFootage) footage.set(id, asset);
-    const presenterCategory = isDraft
+    const presenterCategory = isSpeech
       ? ['VOICE', 'AUDIO']
       : ['VIDEO', 'AVATAR', 'VIDEO_EDIT'];
     if (
@@ -243,21 +281,39 @@ export class StoryboardLongFormAssemblyService {
       )
     )
       throw new ConflictException(
-        isDraft
+        isSpeech
           ? 'The animatic narration must be speech.'
           : 'The presenter track must be video.',
       );
     const totalDurationFrames = frames(timeline.totalSeconds);
+    const wordTimings = isSpeech
+      ? await this.readWordTimings(
+          organizationId,
+          brandId,
+          chunks.flatMap((chunk) => (chunk.assetId ? [chunk.assetId] : [])),
+          chunks,
+        )
+      : new Map<string, SpeechWordTiming[]>();
     const tracks = [
-      ...(isDraft
-        ? this.buildDraftTracks(timeline, footage, presenter.avatarAssetId)
-        : this.buildTracks(timeline, footage)),
-      captionTrack(chunks, storyboardVideoFormat(plan), totalDurationFrames),
+      ...(facelessCover
+        ? this.buildFacelessTracks(
+            { ...timeline, cutaways: facelessCover.cutaways },
+            footage,
+          )
+        : presenter
+          ? this.buildDraftTracks(timeline, footage, presenter.avatarAssetId)
+          : this.buildTracks(timeline, footage)),
+      captionTrack(
+        chunks,
+        storyboardVideoFormat(plan),
+        totalDurationFrames,
+        wordTimings,
+      ),
     ];
     const project = await this.editorProjects.create({
       brandId,
       config: {
-        name: `${plan.title || 'Long-form video'}${isDraft ? ' (animatic)' : ''}`,
+        name: `${plan.title || (isFaceless ? 'Faceless video' : 'Long-form video')}${isDraft ? ' (animatic)' : ''}`,
         settings: {
           ...STORYBOARD_EDIT_SETTINGS[storyboardVideoFormat(plan)],
           backgroundColor: '#000000',
@@ -278,7 +334,8 @@ export class StoryboardLongFormAssemblyService {
   private readyChunks(
     plan: StoryboardPlan,
     rendered: readonly StoryboardARollChunk[] = [],
-    isDraft = false,
+    isSpeech = false,
+    isFaceless = false,
   ): StoryboardARollChunk[] {
     const matches = matchStoryboardARollChunks(
       planStoryboardARollChunks(plan),
@@ -293,9 +350,11 @@ export class StoryboardLongFormAssemblyService {
     );
     if (chunks.length !== matches.length)
       throw new ConflictException(
-        isDraft
-          ? 'Draft the animatic narration for the current script first.'
-          : 'Render the presenter track for the current narration first.',
+        isFaceless
+          ? 'Speak the narration for the current script first (stage animatic).'
+          : isSpeech
+            ? 'Draft the animatic narration for the current script first.'
+            : 'Render the presenter track for the current narration first.',
       );
     return chunks;
   }
@@ -353,10 +412,13 @@ export class StoryboardLongFormAssemblyService {
     const isStill = asset.category === 'IMAGE';
     // A clip shorter than its slot holds the slot only as long as it runs; a
     // still holds it for as long as it is needed.
+    // Both ends are rounded once, so back-to-back slots share a frame
+    // boundary and leave no frame uncovered.
+    const startFrame = frames(startSeconds);
     const durationFrames = Math.max(
       1,
       Math.min(
-        frames(durationSeconds),
+        frames(startSeconds + durationSeconds) - startFrame,
         !isStill && asset.durationSeconds !== undefined
           ? frames(asset.durationSeconds)
           : Number.POSITIVE_INFINITY,
@@ -366,7 +428,7 @@ export class StoryboardLongFormAssemblyService {
       id: randomUUID(),
       ingredientId: assetId,
       ingredientUrl: `${this.config.ingredientsEndpoint}/${categoryToPlural(asset.category)}/${assetId}`,
-      startFrame: frames(startSeconds),
+      startFrame,
       durationFrames,
       sourceStartFrame: 0,
       sourceEndFrame: durationFrames,
@@ -429,6 +491,80 @@ export class StoryboardLongFormAssemblyService {
   }
 
   /**
+   * A faceless video: the B-roll covering the whole video with the narration
+   * speaking over it. No presenter track.
+   */
+  private buildFacelessTracks(
+    timeline: LongFormTimeline,
+    footage: ReadonlyMap<string, FootageAsset>,
+  ): IEditorTrack[] {
+    const [, bRoll] = this.buildTracks({ ...timeline, aRoll: [] }, footage);
+    return [
+      ...(bRoll ? [{ ...bRoll, volume: 100 }] : []),
+      this.narrationTrack(timeline, footage),
+    ];
+  }
+
+  /** The spoken narration chunks, back to back on one audio track. */
+  private narrationTrack(
+    timeline: LongFormTimeline,
+    footage: ReadonlyMap<string, FootageAsset>,
+  ): IEditorTrack {
+    return {
+      id: randomUUID(),
+      type: EditorTrackType.AUDIO,
+      name: 'Narration',
+      isMuted: false,
+      isLocked: false,
+      volume: 100,
+      clips: timeline.aRoll.map((item) => {
+        const speech = footage.get(item.assetId);
+        if (!speech) throw new ConflictException('Narration is missing.');
+        return this.clip(
+          item.assetId,
+          speech,
+          item.startSeconds,
+          item.durationSeconds,
+          100,
+        );
+      }),
+    };
+  }
+
+  /** Word timings of each spoken chunk, where the speech provider reported them. */
+  private async readWordTimings(
+    organizationId: string,
+    brandId: string,
+    assetIds: readonly string[],
+    chunks: readonly StoryboardARollChunk[],
+  ): Promise<Map<string, SpeechWordTiming[]>> {
+    const rows = await this.prisma.ingredient.findMany({
+      where: scopedWhere(organizationId, {
+        brandId,
+        id: { in: [...new Set(assetIds)] },
+      }),
+      select: { id: true, providerData: true },
+    });
+    const byAsset = new Map<string, SpeechWordTiming[]>();
+    for (const row of rows) {
+      const data = row.providerData;
+      const words =
+        data && typeof data === 'object' && !Array.isArray(data)
+          ? readSpeechWordTimings(
+              (data as Record<string, unknown>)[SPEECH_WORD_TIMINGS_KEY],
+            )
+          : undefined;
+      if (words) byAsset.set(row.id, words);
+    }
+    const byChunk = new Map<string, SpeechWordTiming[]>();
+    for (const chunk of chunks) {
+      const words = chunk.assetId ? byAsset.get(chunk.assetId) : undefined;
+      if (words) byChunk.set(chunk.id, words);
+    }
+    return byChunk;
+  }
+
+  /**
    * The animatic: the presenter's photo for the whole video, the drafted
    * speech on an audio track, and whatever B-roll is ready above it.
    */
@@ -461,25 +597,7 @@ export class StoryboardLongFormAssemblyService {
         clips: [this.clip(avatarAssetId, photo, 0, timeline.totalSeconds, 100)],
       },
       ...(bRoll ? [bRoll] : []),
-      {
-        id: randomUUID(),
-        type: EditorTrackType.AUDIO,
-        name: 'Narration',
-        isMuted: false,
-        isLocked: false,
-        volume: 100,
-        clips: timeline.aRoll.map((item) => {
-          const speech = footage.get(item.assetId);
-          if (!speech) throw new ConflictException('Narration is missing.');
-          return this.clip(
-            item.assetId,
-            speech,
-            item.startSeconds,
-            item.durationSeconds,
-            100,
-          );
-        }),
-      },
+      this.narrationTrack(timeline, footage),
     ];
   }
 }

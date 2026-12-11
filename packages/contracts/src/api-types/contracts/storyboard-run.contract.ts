@@ -108,6 +108,17 @@ export const createStoryboardRunSchema = z
     clientRequestId: z.string().uuid(),
     source: storyboardSourceSelectorSchema,
     planSettings: storyboardPlanSettingsSchema.optional(),
+    /**
+     * A long-form video with no presenter on screen, spoken by this saved
+     * voice. Only a long-form brief can be faceless.
+     */
+    faceless: z
+      .object({
+        voiceId: storyboardIdSchema,
+        format: z.enum(['9:16', '16:9', '1:1']).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 /** Languages a long-form video can be remade in; the presenter voices speak all of them. */

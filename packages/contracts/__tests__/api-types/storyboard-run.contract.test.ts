@@ -83,6 +83,52 @@ describe('Canonical storyboard contract', () => {
       }).success,
     ).toBe(false);
   });
+  it('accepts a faceless long-form request with a voice and an optional shape', () => {
+    const source = {
+      kind: 'brief',
+      brief: 'A voice note.',
+      length: 'long_form',
+    };
+
+    expect(
+      createStoryboardRunSchema.safeParse({
+        clientRequestId: requestId,
+        source,
+        faceless: { voiceId: 'voice-1', format: '9:16' },
+      }).success,
+    ).toBe(true);
+    expect(
+      createStoryboardRunSchema.safeParse({
+        clientRequestId: requestId,
+        source,
+        faceless: {},
+      }).success,
+    ).toBe(false);
+    expect(
+      createStoryboardRunSchema.safeParse({
+        clientRequestId: requestId,
+        source,
+        faceless: { voiceId: 'voice-1', format: '4:5' },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('keeps the faceless flag on a long-form plan', () => {
+    const parsed = storyboardPlanSchema.parse({
+      ...plan,
+      format: '9:16',
+      cast: [{ id: 'presenter', name: 'Presenter', referenceAssetIds: [] }],
+      longForm: {
+        runtimeBudgetSeconds: 600,
+        presenterId: 'presenter',
+        isFaceless: true,
+        segments: [],
+      },
+    });
+
+    expect(parsed.longForm?.isFaceless).toBe(true);
+  });
+
   it('allows empty brief only with a seed and rejects overlong briefs', () => {
     for (const brief of ['', 'a'.repeat(2_001)])
       expect(

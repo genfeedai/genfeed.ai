@@ -2,6 +2,8 @@ import {
   matchStoryboardARollChunks,
   planStoryboardARollChunks,
   storyboardARollJoins,
+  storyboardARollPresenter,
+  storyboardARollSpeaker,
 } from '@api/collections/content-runs/services/storyboard-a-roll-plan';
 import type { StoryboardARollChunk } from '@genfeedai/contracts/api-types/contracts/storyboard-a-roll.contract';
 import type { StoryboardPlan } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
@@ -184,5 +186,61 @@ describe('storyboardARollJoins', () => {
         atSeconds: 220,
       },
     ]);
+  });
+});
+
+describe('a faceless presenter', () => {
+  function faceless(): StoryboardPlan {
+    const base = plan(['Hello all.']);
+    return {
+      ...base,
+      cast: [
+        {
+          id: 'presenter',
+          name: 'Presenter',
+          voiceId: 'voice-1',
+          referenceAssetIds: [],
+        },
+      ],
+      longForm: base.longForm && { ...base.longForm, isFaceless: true },
+    };
+  }
+
+  it('speaks the narration with a voice and no avatar image', () => {
+    expect(storyboardARollSpeaker(faceless())).toEqual({
+      presenterId: 'presenter',
+      voiceId: 'voice-1',
+    });
+    expect(planStoryboardARollChunks(faceless())).toHaveLength(1);
+  });
+
+  it('has no presenter to render on camera', () => {
+    expect(() => storyboardARollPresenter(faceless())).toThrow(
+      'has no presenter to render',
+    );
+  });
+
+  it('still needs an avatar image to render a presenter that is not faceless', () => {
+    const base = faceless();
+    const plain: StoryboardPlan = {
+      ...base,
+      longForm: base.longForm && { ...base.longForm, isFaceless: false },
+    };
+
+    expect(() => storyboardARollPresenter(plain)).toThrow(
+      'avatar image and a voice',
+    );
+    expect(planStoryboardARollChunks(plain)).toHaveLength(1);
+  });
+
+  it('needs a voice to speak at all', () => {
+    const base = faceless();
+
+    expect(() =>
+      storyboardARollSpeaker({
+        ...base,
+        cast: [{ id: 'presenter', name: 'Presenter', referenceAssetIds: [] }],
+      }),
+    ).toThrow(ConflictException);
   });
 });

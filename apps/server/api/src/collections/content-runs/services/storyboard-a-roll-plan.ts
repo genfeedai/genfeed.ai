@@ -82,28 +82,66 @@ function fitUnit(unit: SpeechUnit, max: number): SpeechUnit[] {
   return parts;
 }
 
-/** The presenter's avatar image and voice the chunks are rendered with. */
-export interface StoryboardARollPresenter {
+/**
+ * The presenter's voice the narration is spoken with, and the avatar image a
+ * HeyGen render needs. A faceless video has a voice and no avatar image.
+ */
+export interface StoryboardARollSpeaker {
   presenterId: string;
-  avatarAssetId: string;
+  avatarAssetId?: string;
   voiceId: string;
 }
 
-export function storyboardARollPresenter(
+/** A presenter that can be rendered on camera: it has an avatar image. */
+export interface StoryboardARollPresenter extends StoryboardARollSpeaker {
+  avatarAssetId: string;
+}
+
+/** The voice the narration is spoken with; the avatar image is optional. */
+export function storyboardARollSpeaker(
   plan: StoryboardPlan,
-): StoryboardARollPresenter {
+): StoryboardARollSpeaker {
   const presenter = plan.cast.find(
     (member) => member.id === plan.longForm?.presenterId,
   );
-  if (!presenter?.avatarAssetId || !presenter.voiceId)
+  if (!presenter?.voiceId)
+    throw new ConflictException('Give the presenter a voice before rendering.');
+  return {
+    presenterId: presenter.id,
+    voiceId: presenter.voiceId,
+    ...(presenter.avatarAssetId
+      ? { avatarAssetId: presenter.avatarAssetId }
+      : {}),
+  };
+}
+
+/** The presenter a HeyGen render needs: an avatar image and a voice. */
+export function storyboardARollPresenter(
+  plan: StoryboardPlan,
+): StoryboardARollPresenter {
+  if (plan.longForm?.isFaceless)
+    throw new ConflictException(
+      'A faceless video has no presenter to render. Its voiceover is the animatic.',
+    );
+  const speaker = storyboardARollSpeaker(plan);
+  if (!speaker.avatarAssetId)
     throw new ConflictException(
       'Give the presenter an avatar image and a voice before rendering.',
     );
-  return {
-    presenterId: presenter.id,
-    avatarAssetId: presenter.avatarAssetId,
-    voiceId: presenter.voiceId,
-  };
+  return { ...speaker, avatarAssetId: speaker.avatarAssetId };
+}
+
+/**
+ * Who speaks the animatic. A faceless video needs only a voice; a presenter
+ * video keeps the avatar requirement, so a draft cannot be spoken that the
+ * final render would refuse later.
+ */
+export function storyboardAnimaticSpeaker(
+  plan: StoryboardPlan,
+): StoryboardARollSpeaker {
+  return plan.longForm?.isFaceless
+    ? storyboardARollSpeaker(plan)
+    : storyboardARollPresenter(plan);
 }
 
 /**
@@ -118,7 +156,7 @@ export function planStoryboardARollChunks(
   const longForm = plan.longForm;
   if (!longForm?.segments.length)
     throw new ConflictException('This storyboard has no narration to render.');
-  const presenter = storyboardARollPresenter(plan);
+  const presenter = storyboardARollSpeaker(plan);
   const units = longForm.segments.flatMap((segment) =>
     sentenceUnits(segment.id, segment.narration).flatMap((unit) =>
       fitUnit(unit, maxCharacters),

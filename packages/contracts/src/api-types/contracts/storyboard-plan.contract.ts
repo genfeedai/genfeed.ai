@@ -158,6 +158,12 @@ export const storyboardLongFormSchema = z
       .max(STORYBOARD_LONG_FORM_LIMITS.maxRuntimeSeconds),
     /** Cast member who presents on camera and speaks the narration. */
     presenterId: storyboardIdSchema.optional(),
+    /**
+     * No presenter on screen: the spoken narration, the cutaways and the
+     * captions are the whole video. The presenter then needs a voice but no
+     * avatar image, and no HeyGen render is made.
+     */
+    isFaceless: z.boolean().optional(),
     segments: z
       .array(storyboardSegmentSchema)
       .max(STORYBOARD_LONG_FORM_LIMITS.maxSegments),

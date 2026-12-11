@@ -9,9 +9,15 @@ import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { readSpeechReceipt } from '@api/collections/voices/utils/elevenlabs-voice-binding.schema';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { scopedWhere } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { toElevenLabsActionableError } from '@api/services/integrations/elevenlabs/elevenlabs-error.util';
+import {
+  packSpeechWordTimings,
+  SPEECH_WORD_TIMINGS_KEY,
+  type SpeechWordTiming,
+} from '@api/services/integrations/elevenlabs/elevenlabs-word-timings.util';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import type { ResolvedElevenLabsConnection } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { countHeyGenSpeechCharacters } from '@api/services/integrations/heygen/helpers/heygen-speech';
@@ -82,6 +88,8 @@ type VoiceGenerationParams = {
 type GeneratedSpeech = {
   duration: number;
   s3Key?: string;
+  /** When each spoken word starts and ends, where the provider reports it. */
+  wordTimings?: SpeechWordTiming[];
 };
 
 /** Who pays for the speech; a workspace's own provider key is never debited. */
@@ -97,6 +105,19 @@ type SpeechBillingReceipt = {
 };
 
 const SPEECH_BILLING_KEY = 'speechBilling';
+
+/** What a finished speech keeps: its charge, and its word timings if known. */
+function speechProviderData(
+  receipt: SpeechBillingReceipt,
+  speech: GeneratedSpeech,
+) {
+  return {
+    [SPEECH_BILLING_KEY]: receipt,
+    ...(speech.wordTimings
+      ? { [SPEECH_WORD_TIMINGS_KEY]: packSpeechWordTimings(speech.wordTimings) }
+      : {}),
+  };
+}
 
 @Traced()
 @Injectable()
@@ -697,6 +718,7 @@ export class VoiceGenerationService implements OnModuleInit {
         throw new Error('Speech has no bound provider connection');
       }
 
+      await this.recordDuration(params, speech.duration);
       await this.voicesService.patchAll(
         {
           id: params.ingredientId,
@@ -713,7 +735,7 @@ export class VoiceGenerationService implements OnModuleInit {
                 }),
               }
             : {}),
-          providerData: { [SPEECH_BILLING_KEY]: receipt },
+          providerData: speechProviderData(receipt, speech),
           // The object key is the stored identity; the URL is derived on read.
           ...(speech.s3Key ? { s3Key: speech.s3Key } : {}),
           status: IngredientStatus.GENERATED,
@@ -765,6 +787,27 @@ export class VoiceGenerationService implements OnModuleInit {
     return completedIngredient;
   }
 
+  /**
+   * The ingredient's metadata row is where readers look up a clip's length;
+   * `patchAll` only writes the ingredient's own columns, so it is set here
+   * before the speech is marked generated.
+   */
+  private async recordDuration(
+    params: VoiceGenerationParams,
+    seconds: number,
+  ): Promise<void> {
+    if (!(seconds > 0)) return;
+    await this.voicesService.prisma.metadata.updateMany({
+      data: { duration: seconds },
+      where: {
+        ingredients: {
+          some: scopedWhere(params.organizationId, { id: params.ingredientId }),
+        },
+        isDeleted: false,
+      },
+    });
+  }
+
   /** Speaks the bound voice through the account that owns it. */
   private async generateElevenLabsSpeech(
     params: VoiceGenerationParams,
@@ -797,6 +840,7 @@ export class VoiceGenerationService implements OnModuleInit {
       ...(typeof result.uploadResult.s3Key === 'string'
         ? { s3Key: result.uploadResult.s3Key }
         : {}),
+      ...(result.wordTimings ? { wordTimings: result.wordTimings } : {}),
     };
   }
 

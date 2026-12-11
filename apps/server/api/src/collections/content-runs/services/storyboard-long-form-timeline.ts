@@ -2,6 +2,7 @@ import {
   storyboardARollJoins,
   storyboardSentenceStarts,
 } from '@api/collections/content-runs/services/storyboard-a-roll-plan';
+import type { SpeechWordTiming } from '@api/services/integrations/elevenlabs/elevenlabs-word-timings.util';
 import type { StoryboardARollChunk } from '@genfeedai/contracts/api-types/contracts/storyboard-a-roll.contract';
 import type {
   StoryboardCutaway,
@@ -32,7 +33,7 @@ interface LongFormARollPlacement {
   durationSeconds: number;
 }
 
-interface LongFormCutawayPlacement {
+export interface LongFormCutawayPlacement {
   cutawayId: string;
   segmentId: string;
   kind: StoryboardCutaway['kind'];
@@ -257,6 +258,91 @@ export function buildLongFormTimeline(
   };
 }
 
+/** A faceless video holds the picture through a gap this short; a longer gap is missing footage. */
+const FACELESS_FILL_SECONDS = 1.5;
+
+/** A stretch of a faceless video no cutaway covers. */
+export interface FacelessGap {
+  atSeconds: number;
+  seconds: number;
+}
+
+/**
+ * A faceless video shows nothing but its cutaways, so they must run back to
+ * back from the first second to the last. Cuts snap a fraction of a second
+ * after a sentence starts, which leaves small gaps: a gap of at most
+ * `FACELESS_FILL_SECONDS` is closed by holding the picture before it (the
+ * first cutaway starts at zero), and a longer one is returned for the caller
+ * to refuse, since it is footage that is missing.
+ *
+ * `maxSeconds` caps what a cutaway can show, by asset id: a video shorter than
+ * its slot only fills the slot while it runs, and cannot be held to fill a gap
+ * either. A timeline with no cutaway at all is a gap however short it is.
+ */
+export function coverFacelessTimeline(
+  timeline: LongFormTimeline,
+  maxSeconds: ReadonlyMap<string, number> = new Map(),
+): {
+  cutaways: LongFormCutawayPlacement[];
+  gaps: FacelessGap[];
+} {
+  const cutaways: LongFormCutawayPlacement[] = [];
+  const gaps: FacelessGap[] = [];
+  const roomOf = (item: LongFormCutawayPlacement): number =>
+    Math.max(
+      0,
+      (item.assetId
+        ? (maxSeconds.get(item.assetId) ?? Number.POSITIVE_INFINITY)
+        : Number.POSITIVE_INFINITY) - item.durationSeconds,
+    );
+  // Holds `item` for up to `seconds` more and returns what it could not hold.
+  const hold = (item: LongFormCutawayPlacement, seconds: number): number => {
+    const taken = Math.min(seconds, roomOf(item));
+    item.durationSeconds = round(item.durationSeconds + taken);
+    return round(seconds - taken);
+  };
+  let cursor = 0;
+  for (const original of timeline.cutaways) {
+    const item = { ...original };
+    const limit = item.assetId ? maxSeconds.get(item.assetId) : undefined;
+    if (limit !== undefined)
+      item.durationSeconds = Math.min(item.durationSeconds, limit);
+    const gap = item.startSeconds - cursor;
+    const previous = cutaways.at(-1);
+    if (gap > FACELESS_FILL_SECONDS)
+      gaps.push({ atSeconds: round(cursor), seconds: round(gap) });
+    else if (gap > 0) {
+      if (previous) {
+        const left = hold(previous, gap);
+        if (left > 0)
+          gaps.push({
+            atSeconds: round(previous.startSeconds + previous.durationSeconds),
+            seconds: left,
+          });
+      } else {
+        const left = hold(item, gap);
+        item.startSeconds = round(item.startSeconds - (gap - left));
+        if (left > 0) gaps.push({ atSeconds: 0, seconds: left });
+      }
+    }
+    cutaways.push(item);
+    cursor = item.startSeconds + item.durationSeconds;
+  }
+  const tail = timeline.totalSeconds - cursor;
+  const last = cutaways.at(-1);
+  if (tail > FACELESS_FILL_SECONDS || (tail > 0 && !last))
+    gaps.push({ atSeconds: round(cursor), seconds: round(tail) });
+  else if (tail > 0 && last) {
+    const left = hold(last, tail);
+    if (left > 0)
+      gaps.push({
+        atSeconds: round(last.startSeconds + last.durationSeconds),
+        seconds: left,
+      });
+  }
+  return { cutaways, gaps };
+}
+
 /** One caption on screen: at most two short lines of the spoken script. */
 export interface LongFormCaption {
   text: string;
@@ -293,12 +379,24 @@ function captionPieces(
 export function buildLongFormCaptions(
   chunks: readonly StoryboardARollChunk[],
   maxCharacters: number,
+  wordTimings: ReadonlyMap<string, readonly SpeechWordTiming[]> = new Map(),
 ): LongFormCaption[] {
   const captions: LongFormCaption[] = [];
   let elapsed = 0;
   for (const chunk of chunks) {
     const seconds = chunk.durationSeconds ?? chunk.estimatedSeconds;
     const perCharacter = seconds / chunk.text.length;
+    // The provider's own word timings, when they cover exactly the words of
+    // this text; otherwise the speaking rate stands in for them.
+    const wordStarts = [
+      ...chunk.text.matchAll(NON_WHITESPACE_RUNS_PATTERN),
+    ].map((word) => word.index ?? 0);
+    const timings = wordTimings.get(chunk.id);
+    const spoken = timings?.length === wordStarts.length ? timings : undefined;
+    const secondsAt = (offset: number): number => {
+      const word = spoken?.[wordStarts.indexOf(offset)];
+      return word ? word.startSeconds : offset * perCharacter;
+    };
     const cues = storyboardSentenceStarts(chunk.text).flatMap(
       (start, index, starts) =>
         captionPieces(
@@ -307,11 +405,14 @@ export function buildLongFormCaptions(
         ).map((piece) => ({ ...piece, offset: start + piece.offset })),
     );
     cues.forEach((cue, index) => {
-      const until = cues[index + 1]?.offset ?? chunk.text.length;
+      const next = cues[index + 1];
+      const startSeconds = secondsAt(cue.offset);
+      // A cue stays up until the next one starts, or until the speech ends.
+      const endSeconds = next ? secondsAt(next.offset) : seconds;
       captions.push({
         text: cue.text,
-        startSeconds: round(elapsed + cue.offset * perCharacter),
-        durationSeconds: round((until - cue.offset) * perCharacter),
+        startSeconds: round(elapsed + startSeconds),
+        durationSeconds: round(Math.max(0, endSeconds - startSeconds)),
       });
     });
     elapsed += seconds;
