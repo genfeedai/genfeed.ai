@@ -1,13 +1,14 @@
 import type { McpCard } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { PreviewBridge } from '@mcp/shared/interfaces/mcp-preview.interface';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
-
-/** Reads the first card out of a host tool result. */
-export type CardReader = (result: unknown) => McpCard | undefined;
+import { mediaUrl } from '@mcp/ui/card-urls';
+import { useCallback, useRef, useState } from 'react';
 
 /** A fresh status read, keeping the title and facts the card already shows. */
-function mergeFresh(item: McpCard, next: McpCard, fresh: McpCard): McpCard {
+export function mergeFresh(
+  item: McpCard,
+  next: McpCard,
+  fresh: McpCard,
+): McpCard {
   return {
     ...fresh,
     id: fresh.id || next.id,
@@ -18,77 +19,40 @@ function mergeFresh(item: McpCard, next: McpCard, fresh: McpCard): McpCard {
       : fresh.description,
   };
 }
+/** Whether the card has a file address its host allows it to show. */
+export function hasShowableMedia(
+  item: McpCard,
+  origins: readonly string[],
+): boolean {
+  return Boolean(
+    mediaUrl(item.url, origins) ||
+      (item.kind === 'image'
+        ? mediaUrl(item.thumbnailUrl, origins)
+        : undefined),
+  );
+}
 function mediaKey(item: McpCard): string {
   return item.url || item.thumbnailUrl || '';
 }
-export function usePendingCard(
-  item: McpCard,
+/** Reads the asset again through the host; undefined when it cannot be read. */
+export async function readFreshCard(
   bridge: PreviewBridge,
-  readCard: CardReader,
-  onUpdate?: (current: McpCard) => void,
-) {
-  const [current, setCurrent] = useState(item);
-  const currentRef = useRef(current);
-  currentRef.current = current;
-  // use-effect-audit: ignore polls the job status through the host bridge, aborting and clearing the timer on cleanup
-  useEffect(() => {
-    const abortController = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    setCurrent(item);
-    function poll(next: McpCard) {
-      if (abortController.signal.aborted || !next.isPending) return;
-      if (!next.id) return;
-      timer = setTimeout(() => {
-        bridge
-          .request('tools/call', {
-            name: 'get_job_status',
-            arguments: { jobId: next.id, organization: item.organization },
-          })
-          .then((result) => {
-            if (abortController.signal.aborted) return;
-            const fresh = readCard(result);
-            if (!fresh) return poll(next);
-            const updated = mergeFresh(item, next, fresh);
-            flushSync(() => {
-              setCurrent(updated);
-              onUpdate?.(updated);
-            });
-            bridge.resize();
-            poll(updated);
-          })
-          .catch(() => abortController.signal.aborted || poll(next));
-      }, 5000);
-    }
-    poll(item);
-    return () => {
-      abortController.abort();
-      clearTimeout(timer);
-    };
-  }, [item, bridge, readCard, onUpdate]);
-  // A signed media link lasts minutes, but the card outlives it in the
-  // conversation. Reading the asset again signs a fresh one.
-  const refresh = useCallback(async (): Promise<McpCard | undefined> => {
-    const next = currentRef.current;
-    if (!next.id) return undefined;
-    try {
-      const result = await bridge.request('tools/call', {
+  next: McpCard,
+  item: McpCard,
+  readCard: (result: unknown) => McpCard | undefined,
+): Promise<McpCard | undefined> {
+  if (!next.id) return undefined;
+  try {
+    const fresh = readCard(
+      await bridge.request('tools/call', {
         name: 'get_job_status',
         arguments: { jobId: next.id, organization: item.organization },
-      });
-      const fresh = readCard(result);
-      if (!fresh) return undefined;
-      const updated = mergeFresh(item, next, fresh);
-      flushSync(() => {
-        setCurrent(updated);
-        onUpdate?.(updated);
-      });
-      bridge.resize();
-      return updated;
-    } catch {
-      return undefined;
-    }
-  }, [bridge, item, readCard, onUpdate]);
-  return { current, isUntrackable: !current.id, refresh };
+      }),
+    );
+    return fresh ? mergeFresh(item, next, fresh) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 /**
  * A file that will not load. The first failure re-reads the asset once for a

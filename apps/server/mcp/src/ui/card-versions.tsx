@@ -5,7 +5,12 @@ import type {
   VersionSplitProps,
   VersionsReviewProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
-import { FactValue, FollowUpButtons, StatusText } from '@mcp/ui/card-parts';
+import {
+  FactValue,
+  FollowUpButtons,
+  ReloadPreviewButton,
+  StatusText,
+} from '@mcp/ui/card-parts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import {
@@ -93,17 +98,10 @@ export function VersionSplit({
                   ? 'The preview could not load. Its link may have expired.'
                   : 'No preview is available for this version yet.'}
               </Text>
-              {onReload ? (
-                <Button
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.SECONDARY}
-                  withWrapper={false}
-                  isDisabled={isReloading}
-                  onClick={onReload}
-                >
-                  Reload preview
-                </Button>
-              ) : null}
+              <ReloadPreviewButton
+                isReloading={isReloading}
+                onReload={onReload}
+              />
             </div>
           ) : (
             media

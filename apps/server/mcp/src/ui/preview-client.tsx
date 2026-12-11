@@ -56,7 +56,12 @@ import {
   trustedAvatarUrl,
 } from '@mcp/ui/card-urls';
 import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
-import { useMediaFailure, usePendingCard } from '@mcp/ui/use-card-media';
+import {
+  hasShowableMedia,
+  mergeFresh,
+  readFreshCard,
+  useMediaFailure,
+} from '@mcp/ui/use-card-media';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
@@ -470,6 +475,68 @@ function BrandList({
     </Card>
   );
 }
+function usePendingCard(
+  item: McpCard,
+  bridge: PreviewBridge,
+  onUpdate?: (current: McpCard) => void,
+) {
+  const [current, setCurrent] = useState(item);
+  const currentRef = useRef(current);
+  currentRef.current = current;
+  // use-effect-audit: ignore polls the job status through the host bridge, aborting and clearing the timer on cleanup
+  useEffect(() => {
+    const abortController = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setCurrent(item);
+    function poll(next: McpCard) {
+      if (abortController.signal.aborted || !next.isPending) return;
+      if (!next.id) return;
+      timer = setTimeout(() => {
+        bridge
+          .request('tools/call', {
+            name: 'get_job_status',
+            arguments: { jobId: next.id, organization: item.organization },
+          })
+          .then((result) => {
+            if (abortController.signal.aborted) return;
+            const fresh = readView(result)?.cards[0];
+            if (!fresh) return poll(next);
+            const updated = mergeFresh(item, next, fresh);
+            flushSync(() => {
+              setCurrent(updated);
+              onUpdate?.(updated);
+            });
+            bridge.resize();
+            poll(updated);
+          })
+          .catch(() => abortController.signal.aborted || poll(next));
+      }, 5000);
+    }
+    poll(item);
+    return () => {
+      abortController.abort();
+      clearTimeout(timer);
+    };
+  }, [item, bridge, onUpdate]);
+  // A signed media link lasts minutes, but the card outlives it in the
+  // conversation. Reading the asset again signs a fresh one.
+  const refresh = useCallback(async (): Promise<McpCard | undefined> => {
+    const updated = await readFreshCard(
+      bridge,
+      currentRef.current,
+      item,
+      readFirstCard,
+    );
+    if (!updated) return undefined;
+    flushSync(() => {
+      setCurrent(updated);
+      onUpdate?.(updated);
+    });
+    bridge.resize();
+    return updated;
+  }, [bridge, item, onUpdate]);
+  return { current, isUntrackable: !current.id, refresh };
+}
 function readFirstCard(result: unknown): McpCard | undefined {
   return readView(result)?.cards[0];
 }
@@ -591,11 +658,7 @@ function CardPreview({
   isActionPending = false,
   onAction,
 }: CardPreviewProps) {
-  const { current, isUntrackable, refresh } = usePendingCard(
-    item,
-    bridge,
-    readFirstCard,
-  );
+  const { current, isUntrackable, refresh } = usePendingCard(item, bridge);
   const {
     hasError: failed,
     isReloading,
@@ -625,17 +688,7 @@ function CardPreview({
       <Text as="p" size="sm" color="muted" className="notice">
         Preview unavailable. Open the media link to view it.
       </Text>
-      {onReload ? (
-        <Button
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          withWrapper={false}
-          isDisabled={isReloading}
-          onClick={onReload}
-        >
-          Reload preview
-        </Button>
-      ) : null}
+      <ReloadPreviewButton isReloading={isReloading} onReload={onReload} />
     </div>
   );
   if (current.kind === 'summary')
@@ -978,7 +1031,6 @@ function VersionReviewItem({
   const { current, isUntrackable, refresh } = usePendingCard(
     currentItem,
     bridge,
-    readFirstCard,
     reportUpdate,
   );
   const { hasError, isReloading, onError, onReload } = useMediaFailure(
@@ -986,12 +1038,7 @@ function VersionReviewItem({
     refresh,
     bridge.resize,
   );
-  const hasFile = Boolean(
-    mediaUrl(current.url, bridge.origins) ||
-      (current.kind === 'image'
-        ? mediaUrl(current.thumbnailUrl, bridge.origins)
-        : undefined),
-  );
+  const hasFile = hasShowableMedia(current, bridge.origins);
   return (
     <VersionSplit
       current={current}

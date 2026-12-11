@@ -5,6 +5,7 @@ import type {
   FollowUpState,
   MetricListProps,
   OrganizationSwitcherProps,
+  ReloadPreviewButtonProps,
   StatusBadgeProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
@@ -16,6 +17,25 @@ import { SelectField } from '@ui/primitives/select';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
+
+/** Asks the host for a fresh link when a preview would not load. */
+export function ReloadPreviewButton({
+  isReloading,
+  onReload,
+}: ReloadPreviewButtonProps) {
+  if (!onReload) return null;
+  return (
+    <Button
+      size={ButtonSize.SM}
+      variant={ButtonVariant.SECONDARY}
+      withWrapper={false}
+      isDisabled={isReloading}
+      onClick={onReload}
+    >
+      Reload preview
+    </Button>
+  );
+}
 
 export function followUpLabel(label: string, state?: FollowUpState): string {
   if (!state || label !== state.label) return label;

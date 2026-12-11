@@ -139,6 +139,11 @@ export interface VersionSplitProps
   /** Reads the asset again for a fresh link; absent when there is no id. */
   onReload?: VoidFunction;
 }
+export interface ReloadPreviewButtonProps {
+  isReloading: boolean;
+  /** Absent when there is no asset id to read again. */
+  onReload?: VoidFunction;
+}
 export interface VersionReviewItemProps extends CardPreviewProps {
   currentItem: McpCard;
   onUpdate(item: McpCard, current: McpCard): void;
