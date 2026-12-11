@@ -177,20 +177,21 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin model lifecycle transition on the platform registry.
     // #6593: pricing projection extraction moves the existing three hatches;
     // authorization and cross-tenant behavior are unchanged. #12645 moves them
-    // again (operator-override recording and schema inlining above them).
+    // again (operator-override recording and schema inlining above them). #12845
+    // adds a capability-column import and fill above them.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 605,
+      line: 606,
     },
     // #6120: superadmin registry approve.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 731,
+      line: 732,
     },
     // #6120: superadmin registry reject.
     {
       file: 'apps/server/api/src/collections/models/services/models.service.ts',
-      line: 841,
+      line: 853,
     },
     // #6120: skill rows addressed by an already-authorized id or owner;
     // personal and system skills have no organization and grants cross

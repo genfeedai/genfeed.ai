@@ -1,3 +1,5 @@
+import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
+
 /**
  * Which inputs of a provider model schema the prompt bar and the generic
  * prompt builders understand. One list for the server (which fills a
@@ -95,10 +97,6 @@ export interface ProviderInputFieldReport {
   unmapped: ProviderInputField[];
   /** Unmapped inputs a run cannot do without. */
   blocking: ProviderInputField[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
