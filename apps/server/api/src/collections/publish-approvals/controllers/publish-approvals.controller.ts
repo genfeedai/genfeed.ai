@@ -15,7 +15,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 /** Who may approve a post for publishing, as the workflow review gates allow. */
-export const PUBLISH_APPROVER_ROLES = [
+const PUBLISH_APPROVER_ROLES = [
   MemberRole.OWNER,
   MemberRole.ADMIN,
   MemberRole.CREATOR,
