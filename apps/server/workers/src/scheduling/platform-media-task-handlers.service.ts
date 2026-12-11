@@ -9,8 +9,7 @@ import { CronMediaPerceptionService } from '@workers/crons/media-perception/cron
 import { CronModelDeprecationService } from '@workers/crons/model-deprecation/cron.model-deprecation.service';
 import { CronModelWatcherService } from '@workers/crons/model-watcher/cron.model-watcher.service';
 import { CronOutlierLibraryReadService } from '@workers/crons/outlier-library/cron.outlier-library-read.service';
-import { CronBeatApiModelWatcherService } from '@workers/crons/provider-catalog-watcher/cron.beatapi-model-watcher.service';
-import { CronOpenRouterModelWatcherService } from '@workers/crons/provider-catalog-watcher/cron.openrouter-model-watcher.service';
+import { CronProviderCatalogWatchersService } from '@workers/crons/provider-catalog-watcher/cron.provider-catalog-watchers.service';
 import { CronTranscriptPurgeService } from '@workers/crons/transcript-purge/cron.transcript-purge.service';
 import { CronTurboRunReconcileService } from '@workers/crons/turbo-run/cron.turbo-run-reconcile.service';
 import { CronVideoRetentionService } from '@workers/crons/video-retention/cron.video-retention.service';
@@ -28,8 +27,7 @@ export class PlatformMediaTaskHandlers {
     private readonly turboRun: CronTurboRunReconcileService,
     private readonly falModelWatcher: CronFalModelWatcherService,
     private readonly higgsfieldModelWatcher: CronHiggsfieldModelWatcherService,
-    private readonly beatApiModelWatcher: CronBeatApiModelWatcherService,
-    private readonly openRouterModelWatcher: CronOpenRouterModelWatcherService,
+    private readonly catalogWatchers: CronProviderCatalogWatchersService,
     private readonly ingredients: CronIngredientsService,
     private readonly mediaPerception: CronMediaPerceptionService,
     private readonly modelDeprecation: CronModelDeprecationService,
@@ -79,11 +77,11 @@ export class PlatformMediaTaskHandlers {
         ),
       [PLATFORM_SCHEDULED_TASKS.BEATAPI_MODEL_DISCOVERY]: () =>
         this.unlessProviderRetired('beatapi', () =>
-          this.beatApiModelWatcher.discoverModels(),
+          this.catalogWatchers.discoverBeatApiModels(),
         ),
       [PLATFORM_SCHEDULED_TASKS.OPENROUTER_MODEL_DISCOVERY]: () =>
         this.unlessProviderRetired(ModelProvider.OPENROUTER, () =>
-          this.openRouterModelWatcher.discoverModels(),
+          this.catalogWatchers.discoverOpenRouterModels(),
         ),
       [PLATFORM_SCHEDULED_TASKS.INGREDIENT_METADATA_REFRESH]: () =>
         this.ingredients.refreshMissingMetadataDimensions(),

@@ -4,6 +4,10 @@ import { ModelProvider } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Injectable } from '@nestjs/common';
 import {
+  BEATAPI_MODELS_URL,
+  parseBeatApiCatalog,
+} from '@workers/crons/provider-catalog-watcher/beatapi-catalog.util';
+import {
   OPENROUTER_MODELS_URL,
   type OpenRouterCatalogEntry,
   parseOpenRouterCatalog,
@@ -21,12 +25,20 @@ import {
   finalizeModelScanReport,
 } from '@workers/services/model-scan-report.util';
 
-const UNPRICED_REASON =
+const BEATAPI = 'beatapi';
+const BEATAPI_UNPRICED_REASON =
+  'BeatAPI lists a price key, not a rate. The rate comes from its price list once an operator reviews the model.';
+const OPENROUTER_UNPRICED_REASON =
   'OpenRouter prices text per token. The per-million rates are stored on the draft; billing starts only once an operator approves a reviewed text contract for it.';
 
+/**
+ * Daily scans of two providers' public model lists (neither needs a key).
+ * Each drafts the models the registry lacks as inactive, review-pending rows
+ * and posts the scan card. Neither activates, prices or publishes a row.
+ */
 @Injectable()
-export class CronOpenRouterModelWatcherService {
-  private readonly context = CronOpenRouterModelWatcherService.name;
+export class CronProviderCatalogWatchersService {
+  private readonly context = CronProviderCatalogWatchersService.name;
 
   constructor(
     private readonly logger: LoggerService,
@@ -41,7 +53,7 @@ export class CronOpenRouterModelWatcherService {
    * inactive, review pending, token rates stored for the operator. It never
    * activates or prices a row; approval still needs a reviewed text contract.
    */
-  async discoverModels(): Promise<IModelDiscoveryRunSummary> {
+  async discoverOpenRouterModels(): Promise<IModelDiscoveryRunSummary> {
     const summary = createModelDiscoveryRunSummary('openrouter');
     const payload = await fetchProviderJson(OPENROUTER_MODELS_URL);
     if (payload === null) {
@@ -52,7 +64,7 @@ export class CronOpenRouterModelWatcherService {
         reason:
           'The OpenRouter model list could not be read; nothing was drafted.',
       });
-      return this.finish(summary);
+      return this.finishScan(summary);
     }
 
     const entries = parseOpenRouterCatalog(payload, summary.timestamp);
@@ -76,7 +88,7 @@ export class CronOpenRouterModelWatcherService {
           pricingSourceUrl: entry.sourceUrl,
           provider: ModelProvider.OPENROUTER,
           providerUrl: entry.sourceUrl,
-          unpricedReason: UNPRICED_REASON,
+          unpricedReason: OPENROUTER_UNPRICED_REASON,
           versionId: null,
         }),
         (entry, draftId) => this.storeTokenRates(entry, draftId),
@@ -91,7 +103,7 @@ export class CronOpenRouterModelWatcherService {
           modelKey: draft.modelKey,
           providerCostUsd: null,
           sourceUrl: `https://openrouter.ai/${draft.modelKey}`,
-          unpricedReason: UNPRICED_REASON,
+          unpricedReason: OPENROUTER_UNPRICED_REASON,
         });
       }
       if (outcome.deferred > 0)
@@ -109,7 +121,7 @@ export class CronOpenRouterModelWatcherService {
         reason: error instanceof Error ? error.name : 'unknown',
       });
     }
-    return this.finish(summary);
+    return this.finishScan(summary);
   }
 
   private async storeTokenRates(
@@ -126,7 +138,7 @@ export class CronOpenRouterModelWatcherService {
     });
   }
 
-  private async finish(
+  private async finishScan(
     summary: IModelDiscoveryRunSummary,
   ): Promise<IModelDiscoveryRunSummary> {
     finalizeModelScanReport(summary);
@@ -136,5 +148,83 @@ export class CronOpenRouterModelWatcherService {
       this.logger.error(`${this.context} scan card failed`, { error });
     }
     return summary;
+  }
+
+  /**
+   * Daily BeatAPI scan. Reads the public model list (no key) and drafts each
+   * video model the registry does not have as a pending provider variant:
+   * inactive, unpriced, never public. A variant serves a model only after an
+   * operator links it to one, so a draft changes nothing customers see.
+   */
+  async discoverBeatApiModels(): Promise<IModelDiscoveryRunSummary> {
+    const summary = createModelDiscoveryRunSummary(BEATAPI);
+    const payload = await fetchProviderJson(BEATAPI_MODELS_URL);
+    if (payload === null) {
+      summary.errors++;
+      summary.report.unreadable.push({
+        code: 'catalog_unreadable',
+        modelKey: `provider:${BEATAPI}`,
+        reason:
+          'The BeatAPI model list could not be read; nothing was drafted.',
+      });
+      return this.finishScan(summary);
+    }
+
+    const entries = parseBeatApiCatalog(payload);
+    summary.totalPolled = entries.length;
+    try {
+      const known = await loadKnownProviderModels(this.modelsService, BEATAPI);
+      const outcome = await draftNewCatalogEntries(
+        this.modelDiscoveryService,
+        entries,
+        known,
+        (entry) => ({
+          category: entry.category,
+          description: `${entry.label} on BeatAPI. Discovered from the BeatAPI model list; pending manual review.`,
+          endpoint: entry.endpoint,
+          label: `${entry.label} · BeatAPI`,
+          name: entry.endpoint,
+          owner: BEATAPI,
+          pricingSourceUrl: null,
+          provider: BEATAPI,
+          providerUrl: entry.sourceUrl,
+          unpricedReason: BEATAPI_UNPRICED_REASON,
+          versionId: null,
+        }),
+        (_entry, draftId) => this.markProviderVariant(draftId),
+      );
+      summary.newModelsFound = outcome.drafted.length + outcome.failed.length;
+      summary.draftsCreated = outcome.drafted.length;
+      summary.errors += outcome.failed.length;
+      for (const draft of outcome.drafted) {
+        summary.report.newDrafts.push({
+          billingUnit: null,
+          category: draft.category,
+          modelKey: draft.modelKey,
+          providerCostUsd: null,
+          sourceUrl: BEATAPI_MODELS_URL,
+          unpricedReason: BEATAPI_UNPRICED_REASON,
+        });
+      }
+      if (outcome.deferred > 0)
+        this.logger.log(
+          `${this.context} ${outcome.deferred} more new models wait for the next run`,
+        );
+    } catch (error: unknown) {
+      summary.errors++;
+      summary.report.unreadable.push({
+        code: 'beatapi_sync_failed',
+        modelKey: `provider:${BEATAPI}`,
+        reason: 'The BeatAPI scan failed before it finished.',
+      });
+      this.logger.error(`${this.context} failed`, {
+        reason: error instanceof Error ? error.name : 'unknown',
+      });
+    }
+    return this.finishScan(summary);
+  }
+
+  private async markProviderVariant(draftId: string): Promise<void> {
+    await this.modelsService.patch(draftId, { isProviderVariant: true });
   }
 }

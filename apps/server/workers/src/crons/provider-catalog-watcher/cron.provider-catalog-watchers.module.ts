@@ -4,12 +4,11 @@ import { NotificationsModule } from '@api/services/notifications/notifications.m
 import { TypedDecisionsModule } from '@api/services/typed-decisions/typed-decisions.module';
 import { forwardRef, Module } from '@nestjs/common';
 import { ConfigModule } from '@workers/config/config.module';
-import { CronBeatApiModelWatcherService } from '@workers/crons/provider-catalog-watcher/cron.beatapi-model-watcher.service';
-import { CronOpenRouterModelWatcherService } from '@workers/crons/provider-catalog-watcher/cron.openrouter-model-watcher.service';
+import { CronProviderCatalogWatchersService } from '@workers/crons/provider-catalog-watcher/cron.provider-catalog-watchers.service';
 import { ModelDiscoveryService } from '@workers/services/model-discovery.service';
 
 @Module({
-  exports: [CronBeatApiModelWatcherService, CronOpenRouterModelWatcherService],
+  exports: [CronProviderCatalogWatchersService],
   imports: [
     forwardRef(() => ModelsModule),
     NotificationsModule,
@@ -17,10 +16,6 @@ import { ModelDiscoveryService } from '@workers/services/model-discovery.service
     PlatformSettingsModule,
     TypedDecisionsModule,
   ],
-  providers: [
-    CronBeatApiModelWatcherService,
-    CronOpenRouterModelWatcherService,
-    ModelDiscoveryService,
-  ],
+  providers: [CronProviderCatalogWatchersService, ModelDiscoveryService],
 })
 export class CronProviderCatalogWatchersModule {}

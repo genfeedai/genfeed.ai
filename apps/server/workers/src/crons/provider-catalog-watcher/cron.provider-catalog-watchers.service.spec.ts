@@ -1,6 +1,5 @@
 import { ModelProvider } from '@genfeedai/contracts';
-import { CronBeatApiModelWatcherService } from '@workers/crons/provider-catalog-watcher/cron.beatapi-model-watcher.service';
-import { CronOpenRouterModelWatcherService } from '@workers/crons/provider-catalog-watcher/cron.openrouter-model-watcher.service';
+import { CronProviderCatalogWatchersService } from '@workers/crons/provider-catalog-watcher/cron.provider-catalog-watchers.service';
 import { MAX_DRAFTS_PER_RUN } from '@workers/crons/provider-catalog-watcher/provider-catalog-scan';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,7 +61,7 @@ describe('CronOpenRouterModelWatcherService', () => {
 
   function watcher(known: Array<{ endpoint: string; key: string }> = []) {
     const d = deps(known);
-    const service = new CronOpenRouterModelWatcherService(
+    const service = new CronProviderCatalogWatchersService(
       { error: () => undefined, log: () => undefined } as never,
       d.modelsService as never,
       { createDraftModel: d.createDraftModel } as never,
@@ -77,7 +76,7 @@ describe('CronOpenRouterModelWatcherService', () => {
       { endpoint: 'acme/known', key: 'acme/known' },
     ]);
 
-    const summary = await service.discoverModels();
+    const summary = await service.discoverOpenRouterModels();
 
     expect(rows).toEqual([
       expect.objectContaining({
@@ -101,7 +100,7 @@ describe('CronOpenRouterModelWatcherService', () => {
     });
     const { rows, service } = watcher();
 
-    await service.discoverModels();
+    await service.discoverOpenRouterModels();
 
     expect(rows).toHaveLength(MAX_DRAFTS_PER_RUN);
   });
@@ -110,14 +109,14 @@ describe('CronOpenRouterModelWatcherService', () => {
     respondWith({}, 503);
     const { rows, service } = watcher();
 
-    const summary = await service.discoverModels();
+    const summary = await service.discoverOpenRouterModels();
 
     expect(rows).toEqual([]);
     expect(summary.report.unreadable[0]?.code).toBe('catalog_unreadable');
   });
 });
 
-describe('CronBeatApiModelWatcherService', () => {
+describe('BeatAPI watcher', () => {
   const model = (id: string, mediaType = 'video') => ({
     availability: 'available',
     id,
@@ -136,14 +135,14 @@ describe('CronBeatApiModelWatcherService', () => {
       },
     });
     const d = deps([{ endpoint: 'seedance-2', key: 'beatapi/seedance-2' }]);
-    const service = new CronBeatApiModelWatcherService(
+    const service = new CronProviderCatalogWatchersService(
       { error: () => undefined, log: () => undefined } as never,
       d.modelsService as never,
       { createDraftModel: d.createDraftModel } as never,
       { dispatch: d.dispatch } as never,
     );
 
-    const summary = await service.discoverModels();
+    const summary = await service.discoverBeatApiModels();
 
     expect(d.rows).toEqual([
       expect.objectContaining({

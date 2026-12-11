@@ -157,18 +157,11 @@ export const PLATFORM_SCHEDULE_HANDLER_ALLOWLIST: CronBoundaryEntry[] = [
       'Platform model catalog maintenance (Higgsfield docs catalog scan). Writes operator-reviewed draft rows only; never tenant-scoped.',
   },
   {
-    file: 'apps/server/workers/src/crons/provider-catalog-watcher/cron.beatapi-model-watcher.service.ts',
-    id: 'beatapi-model-watcher',
-    methodName: 'discoverModels',
+    file: 'apps/server/workers/src/crons/provider-catalog-watcher/cron.provider-catalog-watchers.service.ts',
+    id: 'provider-catalog-watchers',
+    methodName: 'discoverBeatApiModels',
     reason:
       'Platform model catalog maintenance (BeatAPI public model list scan). Writes operator-reviewed draft rows only; never tenant-scoped.',
-  },
-  {
-    file: 'apps/server/workers/src/crons/provider-catalog-watcher/cron.openrouter-model-watcher.service.ts',
-    id: 'openrouter-model-watcher',
-    methodName: 'discoverModels',
-    reason:
-      'Platform model catalog maintenance (OpenRouter public model list scan). Writes operator-reviewed draft rows only; never tenant-scoped.',
   },
   {
     file: 'apps/server/workers/src/crons/model-watcher/cron.model-watcher.service.ts',

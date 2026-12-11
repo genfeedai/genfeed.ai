@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
 
 /** A model listed this recently counts as newly listed; older ones were passed over before. */
-export const OPENROUTER_NEW_MODEL_WINDOW_DAYS = 30;
+const OPENROUTER_NEW_MODEL_WINDOW_DAYS = 30;
 
 /** OpenRouter names read "Google: Gemini 4 Flash"; the vendor is already in the key. */
 const VENDOR_PREFIX = /^[^:]+:\s*/;

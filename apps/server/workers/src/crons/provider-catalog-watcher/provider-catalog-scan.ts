@@ -26,15 +26,14 @@ export async function fetchProviderJson(
   return null;
 }
 
-/** Endpoints and keys the registry already holds for a provider, deleted rows included. */
+/** Endpoints and keys the registry already holds for a provider. A deleted row's key is skipped later by the draft step. */
 export async function loadKnownProviderModels(
   modelsService: ModelsService,
   provider: string,
 ): Promise<Set<string>> {
   const rows = await modelsService.prisma.model.findMany({
     select: { endpoint: true, key: true },
-    // tenant-scope-ignore: a platform-wide scan of one provider's registry rows; nothing is written from it.
-    where: { organizationId: null, provider },
+    where: { isDeleted: false, organizationId: null, provider },
   });
   return new Set(rows.flatMap((row) => [row.endpoint, row.key]));
 }
