@@ -128,10 +128,11 @@ export interface IExternalContentData {
 }
 
 export interface IActualPerformance {
-  views: number;
-  engagement: number;
-  engagementRate: number;
-  accuracyScore: number;
+  views: number | null;
+  engagement: number | null;
+  engagementRate: number | null;
+  /** No calibrated mapping exists between an editorial score and audience metrics. */
+  accuracyScore: null;
   syncedAt: string;
 }
 

@@ -75,6 +75,28 @@ describe('GenerationJudgeService', () => {
     ).toMatchObject({ passed: true, score: 0.9 });
   });
 
+  it('keeps a requested end-frame comparison unavailable when its reference cannot be loaded', async () => {
+    const { service, updateMany } = build({
+      endFrame: null,
+      inspect: async () => ({
+        decodeOk: true,
+        detectLog: 'crop=720:1280:0:0',
+        endFrameSsim: null,
+        loudnessLog: null,
+        probeJson: PROBE,
+      }),
+    });
+    await service.judge('org-1', 'video-1');
+    expect(
+      updateMany.mock.calls[0][0].data.generationHarness.judge,
+    ).toMatchObject({
+      state: 'unavailable',
+      checks: expect.arrayContaining([
+        expect.objectContaining({ code: 'end_frame', passed: null }),
+      ]),
+    });
+  });
+
   it('judges once: a receipt with a verdict, or no receipt, is left alone', async () => {
     for (const harness of [{ judge: { state: 'passed' } }, null]) {
       const { inspectVideoQa, service, updateMany } = build({ harness });

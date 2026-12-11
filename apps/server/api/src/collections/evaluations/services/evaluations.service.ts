@@ -903,7 +903,6 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
     }
 
     const metrics = publicationData as PublicationMetrics;
-    const predictedEngagement = scores.engagement.overall;
 
     const updated = await this.prisma.evaluation.update({
       where: scopedWhere(organizationId, { id: evaluationId }),
@@ -911,7 +910,6 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
         data: evaluationResultProjection.buildActualPerformanceData(
           data,
           metrics,
-          predictedEngagement,
           new Date().toISOString(),
         ) as Prisma.InputJsonValue,
       },

@@ -105,6 +105,51 @@ describe('buildGenerationJudgeVerdict', () => {
     );
   });
 
+  it('reports an unavailable border check rather than a clean clip', () => {
+    const result = verdict({});
+    expect(result.state).toBe('unavailable');
+    expect(
+      result.checks.find((check) => check.code === 'borders')?.passed,
+    ).toBeNull();
+  });
+
+  it('reports a requested end frame whose measurement failed', () => {
+    const inspection = {
+      decodeOk: true,
+      detectLog: 'crop=720:1280:0:0',
+      probeJson: PROBE,
+      isEndFrameRequired: true,
+    };
+    const report = buildVideoQaReport({
+      contract: CONTRACT,
+      inspection: { ...inspection, loudnessLog: null, contactSheetUrl: null },
+    });
+    const result = buildGenerationJudgeVerdict(inspection, report, AT);
+    expect(result.state).toBe('unavailable');
+    expect(
+      result.checks.find((check) => check.code === 'end_frame')?.passed,
+    ).toBeNull();
+  });
+
+  it('surfaces an off-target audio loudness finding', () => {
+    const inspection = {
+      decodeOk: true,
+      detectLog: 'crop=720:1280:0:0',
+      probeJson: JSON.stringify({
+        ...JSON.parse(PROBE),
+        streams: [...JSON.parse(PROBE).streams, { codec_type: 'audio' }],
+      }),
+      loudnessLog: 'I: -30 LUFS',
+      contactSheetUrl: null,
+    };
+    const report = buildVideoQaReport({ contract: CONTRACT, inspection });
+    const result = buildGenerationJudgeVerdict(inspection, report, AT);
+    expect(result.state).toBe('failed');
+    expect(
+      result.checks.find((check) => check.code === 'loudness'),
+    ).toMatchObject({ passed: false, score: -30 });
+  });
+
   it('fails a clip that does not decode', () => {
     const result = verdict({ decodeOk: false });
     expect(result.checks[0]).toMatchObject({ code: 'decode', passed: false });

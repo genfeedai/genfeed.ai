@@ -103,19 +103,21 @@ export class EvaluationResultProjection {
   buildActualPerformanceData(
     data: EvaluationData,
     metrics: PublicationMetrics,
-    predictedEngagement: number,
     syncedAt: string,
   ): Record<string, unknown> {
-    const actualEngagement = metrics.engagement || 0;
+    const observed = (value: number | undefined) =>
+      typeof value === 'number' && Number.isFinite(value) && value >= 0
+        ? value
+        : null;
 
     return this.buildStoredEvaluationData({
       ...data,
       actualPerformance: {
-        accuracyScore: 100 - Math.abs(predictedEngagement - actualEngagement),
-        engagement: actualEngagement,
-        engagementRate: metrics.engagementRate || 0,
+        accuracyScore: null,
+        engagement: observed(metrics.engagement),
+        engagementRate: observed(metrics.engagementRate),
         syncedAt,
-        views: metrics.views || 0,
+        views: observed(metrics.views),
       },
     });
   }

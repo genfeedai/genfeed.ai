@@ -292,21 +292,20 @@ describe('EvaluationResultProjection', () => {
   });
 
   describe('buildActualPerformanceData', () => {
-    it('preserves the performance accuracy formula and zero defaults', () => {
+    it('keeps observations separate from uncalibrated editorial scores', () => {
       expect(
         projection.buildActualPerformanceData(
           { status: Status.COMPLETED },
           { engagement: 65 },
-          80,
           '2026-07-04T00:00:00.000Z',
         ),
       ).toEqual({
         actualPerformance: {
-          accuracyScore: 85,
+          accuracyScore: null,
           engagement: 65,
-          engagementRate: 0,
+          engagementRate: null,
           syncedAt: '2026-07-04T00:00:00.000Z',
-          views: 0,
+          views: null,
         },
         status: Status.COMPLETED,
       });

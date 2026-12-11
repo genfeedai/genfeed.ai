@@ -3,26 +3,41 @@ import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
 
-const LEADING_JSON_FENCE_PATTERN = /^```(?:json)?\s*/i;
-const TRAILING_CODE_FENCE_PATTERN = /\s*```$/i;
+const workspaceQualitySchema = z.object({
+  dimensions: z
+    .array(
+      z.object({
+        label: z.string().min(1),
+        notes: z.string().optional(),
+        score: z.number().min(0).max(1),
+      }),
+    )
+    .min(1),
+  gate: z.enum(['pass', 'needs_revision', 'fail']),
+  score: z.number().min(0).max(1),
+  suggestedFixes: z.array(z.string()),
+  summary: z.string().optional(),
+  winnerSummary: z.string().optional(),
+});
 
-type WorkspaceQualityGate = 'pass' | 'needs_revision' | 'fail';
-
-export interface WorkspaceTaskQualityAssessmentResult {
-  dimensions: Array<{
-    label: string;
-    notes?: string;
-    score: number;
-  }>;
-  gate: WorkspaceQualityGate;
-  repairLoopUsed: boolean;
-  rubricVersion: string;
-  score: number;
-  suggestedFixes: string[];
-  summary?: string;
-  winnerSummary?: string;
-}
+type AssessmentContext = { repairLoopUsed: boolean; rubricVersion: string };
+export type WorkspaceTaskQualityAssessmentResult = AssessmentContext &
+  (
+    | (z.infer<typeof workspaceQualitySchema> & {
+        assessmentState: 'evaluated';
+      })
+    | {
+        assessmentState: 'unavailable';
+        dimensions: [];
+        gate: 'needs_revision';
+        score: null;
+        suggestedFixes: string[];
+        summary: string;
+        winnerSummary?: string;
+      }
+  );
 
 export interface WorkspaceTaskQualityAssessmentInput {
   outputType?: string;
@@ -48,9 +63,11 @@ export class WorkspaceTaskQualityService {
     organizationId?: string,
   ): Promise<WorkspaceTaskQualityAssessmentResult> {
     try {
-      const response = await this.llmDispatcherService.chatCompletion(
+      const response = await this.llmDispatcherService.completeStructured(
         {
           max_tokens: 900,
+          schema: workspaceQualitySchema,
+          schemaName: 'workspace_content_quality',
           messages: [
             {
               content: this.buildSystemPrompt(),
@@ -67,17 +84,17 @@ export class WorkspaceTaskQualityService {
         organizationId,
       );
 
-      const raw = response.choices?.[0]?.message?.content;
-      if (!raw || typeof raw !== 'string') {
-        return this.buildFallbackAssessment(input);
-      }
-
-      return this.parseAssessment(raw, input);
+      return {
+        ...response,
+        assessmentState: 'evaluated',
+        repairLoopUsed: input.repairLoopUsed ?? false,
+        rubricVersion: this.rubricVersion,
+      };
     } catch (error: unknown) {
       this.logger.warn(`${this.logContext}: quality assessment failed`, {
         error,
       });
-      return this.buildFallbackAssessment(input);
+      return this.unavailableAssessment(input);
     }
   }
 
@@ -109,141 +126,19 @@ export class WorkspaceTaskQualityService {
     );
   }
 
-  private parseAssessment(
-    raw: string,
+  private unavailableAssessment(
     input: WorkspaceTaskQualityAssessmentInput,
   ): WorkspaceTaskQualityAssessmentResult {
-    const cleaned = raw
-      .replace(LEADING_JSON_FENCE_PATTERN, '')
-      .replace(TRAILING_CODE_FENCE_PATTERN, '')
-      .trim();
-
-    try {
-      const parsed = JSON.parse(cleaned) as Record<string, unknown>;
-      const dimensions = Array.isArray(parsed.dimensions)
-        ? parsed.dimensions
-            .filter(
-              (dimension): dimension is Record<string, unknown> =>
-                typeof dimension === 'object' &&
-                dimension !== null &&
-                !Array.isArray(dimension),
-            )
-            .map((dimension) => ({
-              label:
-                typeof dimension.label === 'string'
-                  ? dimension.label
-                  : 'quality',
-              notes:
-                typeof dimension.notes === 'string'
-                  ? dimension.notes
-                  : undefined,
-              score: this.clampScore(dimension.score),
-            }))
-        : [];
-
-      const assessment: WorkspaceTaskQualityAssessmentResult = {
-        dimensions,
-        gate: this.normalizeGate(parsed.gate),
-        repairLoopUsed: input.repairLoopUsed ?? false,
-        rubricVersion: this.rubricVersion,
-        score: this.clampScore(parsed.score),
-        suggestedFixes: Array.isArray(parsed.suggestedFixes)
-          ? parsed.suggestedFixes.filter(
-              (fix): fix is string =>
-                typeof fix === 'string' && fix.trim().length > 0,
-            )
-          : [],
-        summary:
-          typeof parsed.summary === 'string' ? parsed.summary : undefined,
-        winnerSummary:
-          typeof parsed.winnerSummary === 'string'
-            ? parsed.winnerSummary
-            : input.summaries[0],
-      };
-
-      if (assessment.dimensions.length === 0) {
-        return this.buildFallbackAssessment(input);
-      }
-
-      return assessment;
-    } catch {
-      return this.buildFallbackAssessment(input);
-    }
-  }
-
-  private buildFallbackAssessment(
-    input: WorkspaceTaskQualityAssessmentInput,
-  ): WorkspaceTaskQualityAssessmentResult {
-    const text = input.summaries.join(' ').trim();
-    const scoreBase =
-      text.length >= 180 ? 0.76 : text.length >= 80 ? 0.62 : 0.42;
-    const outputType = input.outputType ?? 'content';
-    const hookScore =
-      outputType === 'post' || outputType === 'newsletter' ? 0.7 : 0.6;
-    const platformFit =
-      (input.platforms?.some((platform) =>
-        ['x', 'twitter', 'linkedin', 'beehiiv'].includes(
-          platform.toLowerCase(),
-        ),
-      ) ?? false)
-        ? 0.78
-        : 0.64;
-    const score = Math.min(
-      1,
-      Number(((scoreBase + hookScore + platformFit) / 3).toFixed(2)),
-    );
-
     return {
-      dimensions: [
-        {
-          label: 'clarity',
-          notes: 'Fallback score based on output length and structure.',
-          score: scoreBase,
-        },
-        {
-          label: 'hook_strength',
-          notes: 'Fallback score based on GTM-oriented output type.',
-          score: hookScore,
-        },
-        {
-          label: 'platform_fit',
-          notes: 'Fallback score based on known platform intent.',
-          score: platformFit,
-        },
-      ],
-      gate: score >= 0.78 ? 'pass' : score >= 0.58 ? 'needs_revision' : 'fail',
+      assessmentState: 'unavailable',
+      dimensions: [],
+      gate: 'needs_revision',
       repairLoopUsed: input.repairLoopUsed ?? false,
       rubricVersion: this.rubricVersion,
-      score,
-      suggestedFixes:
-        score >= 0.78
-          ? ['Run human editorial review before publish.']
-          : [
-              'Tighten the hook and lead with a stronger claim.',
-              'Add a sharper proof point or concrete example.',
-              'Remove generic marketing phrasing before review.',
-            ],
-      summary:
-        score >= 0.78
-          ? 'System quality gate passed with strong baseline clarity.'
-          : 'System quality gate flagged this draft for editorial tightening.',
+      score: null,
+      suggestedFixes: ['Retry the assessment or review the content.'],
+      summary: 'Quality assessment unavailable. No quality score was recorded.',
       winnerSummary: input.summaries[0],
     };
-  }
-
-  private normalizeGate(value: unknown): WorkspaceQualityGate {
-    if (value === 'pass' || value === 'needs_revision' || value === 'fail') {
-      return value;
-    }
-
-    return 'needs_revision';
-  }
-
-  private clampScore(value: unknown): number {
-    if (typeof value !== 'number' || Number.isNaN(value)) {
-      return 0.5;
-    }
-
-    return Math.max(0, Math.min(1, Number(value.toFixed(2))));
   }
 }
