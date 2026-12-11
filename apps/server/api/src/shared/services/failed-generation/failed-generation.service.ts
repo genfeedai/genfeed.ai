@@ -28,6 +28,11 @@ export interface FailedGenerationOptions {
   };
   websocketMethod?: 'emit' | 'publishMediaFailed';
   websocketMessage?: string;
+  /**
+   * The reason stored on the ingredient and its activity, when it differs from
+   * the message pushed to the client (a generic "Processing failed").
+   */
+  failureReason?: string;
   delay?: number;
 }
 
@@ -51,7 +56,10 @@ export class FailedGenerationService {
   ): Promise<void> {
     const isSettled = await settleIngredientGeneration(ingredients, {
       data: {
-        generationError: options.websocketMessage ?? 'Generation failed',
+        generationError:
+          options.failureReason ??
+          options.websocketMessage ??
+          'Generation failed',
       },
       id: options.ingredientId,
       organizationId:
@@ -73,6 +81,7 @@ export class FailedGenerationService {
       activityMetadata,
       websocketMethod = 'emit',
       websocketMessage = 'Generation failed',
+      failureReason,
       delay = 500,
     } = options;
 
@@ -122,7 +131,7 @@ export class FailedGenerationService {
             key: activityMetadata.key,
             value: JSON.stringify({
               ...parsedValue,
-              error: websocketMessage || 'Generation failed',
+              error: failureReason || websocketMessage || 'Generation failed',
               ingredientId: ingredientId,
               label:
                 activityMetadata.key === ActivityKey.VIDEO_FAILED
@@ -206,9 +215,11 @@ export class FailedGenerationService {
       source: ActivitySource;
       value: string;
     },
+    failureReason?: string,
   ): Promise<void> {
     return this.handleFailedGeneration(videosService, {
       activityMetadata,
+      failureReason,
       ingredientId,
       organizationId,
       room,

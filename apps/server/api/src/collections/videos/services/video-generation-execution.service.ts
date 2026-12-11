@@ -21,6 +21,7 @@ import {
 import {
   toVideoDispatchException,
   videoDispatchFailureReason,
+  videoFailureReason,
 } from '@api/collections/videos/services/video-generation-dispatch-error.util';
 import { emptyStyleToNull } from '@api/collections/videos/services/video-generation-model.util';
 import {
@@ -828,6 +829,7 @@ export class VideoGenerationExecutionService {
               ingredientId: pendingId,
             }),
           },
+          videoFailureReason(outputError),
         );
       }),
     );
