@@ -1,6 +1,7 @@
 import {
   type ModelWithPricingContracts,
   projectModelDurationsByResolution,
+  projectRegistryModelDocument,
 } from '@api/collections/models/utils/model-reviewed-pricing.util';
 import { describe, expect, it } from 'vitest';
 
@@ -92,5 +93,40 @@ describe('projectModelDurationsByResolution', () => {
         model([contract({ reviewStatus: 'pending' })]),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('projectRegistryModelDocument capability columns', () => {
+  const discovered = {
+    ...model(undefined),
+    aspectRatios: [],
+    key: 'replicate-acme-image-9',
+    maxOutputs: null,
+    providerInputSchema: {
+      properties: {
+        aspect_ratio: { default: '1:1', enum: ['1:1', '16:9'], type: 'string' },
+        resolution: { default: '2k', enum: ['1k', '2k'], type: 'string' },
+      },
+    },
+  } as unknown as ModelWithPricingContracts;
+
+  it('shows a discovered model the controls its reviewed schema implies', () => {
+    const projected = projectRegistryModelDocument(discovered);
+
+    expect(projected.aspectRatios).toEqual(['1:1', '16:9']);
+    expect(projected.defaultAspectRatio).toBe('1:1');
+    expect(projected.resolutions).toEqual(['1k', '2k']);
+    expect(projected.defaultResolution).toBe('2k');
+    expect(projected.maxOutputs).toBe(1);
+  });
+
+  it('keeps what an operator set on the row', () => {
+    const projected = projectRegistryModelDocument({
+      ...discovered,
+      aspectRatios: ['9:16'],
+    } as unknown as ModelWithPricingContracts);
+
+    expect(projected.aspectRatios).toEqual(['9:16']);
+    expect(projected.resolutions).toEqual(['1k', '2k']);
   });
 });

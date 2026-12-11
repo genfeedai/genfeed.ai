@@ -3124,8 +3124,10 @@
     "familyLabel": "Familie:",
     "field": {
       "default": "Standard {value}",
+      "inPromptBar": "In der Prompt-Leiste",
       "maximum": "max. {value}",
       "minimum": "min. {value}",
+      "notInPromptBar": "Nicht in der Prompt-Leiste",
       "required": "erforderlich",
       "structuredValue": "strukturierter Wert"
     },
@@ -3138,6 +3140,7 @@
     "pricingLabel": "Preise:",
     "reviewedRuntime": "Geprüfte Laufzeit",
     "title": "Anbietervertrag",
+    "unmappedInputs": "Die Prompt-Leiste kann {count} dieser Eingaben nicht setzen ({blocking} erforderlich).",
     "versionLabel": "Version:"
   },
   "libraryCanvas": {
