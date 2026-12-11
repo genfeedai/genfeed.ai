@@ -125,7 +125,7 @@ describe('BrandRemixSceneQuoteService avatar pricing', () => {
     estimate.estimate.mockResolvedValue({
       credits: 2,
       isAvailable: true,
-      modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+      modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
     });
   });
 
@@ -195,5 +195,25 @@ describe('BrandRemixSceneQuoteService avatar pricing', () => {
     expect(quote.items.filter((item) => item.stage === 'video')).toHaveLength(
       4,
     );
+  });
+
+  it('prices every scene still on Nano Banana 3, the newest Nano Banana', async () => {
+    byok.isByokActiveForProvider.mockResolvedValue(false);
+    avatars.quotePlatformCredits.mockResolvedValue(10);
+
+    const quote = await service.build('org', 'brand', config(), {
+      expectedRevision: 1,
+      operation: 'generate',
+    });
+
+    expect(estimate.estimate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+      }),
+    );
+    const images = quote.items.filter((item) => item.stage === 'image');
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images)
+      expect(image.model).toBe(MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3);
   });
 });

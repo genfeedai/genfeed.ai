@@ -144,17 +144,17 @@ export class BrandRemixSceneQuoteService {
       organizationId,
       category: ModelCategory.IMAGE,
       prompt: config.draft.intent.objective,
-      modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+      modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
       aspectRatio: output.aspectRatio,
       outputs: 1,
     });
     if (
       !quote.isAvailable ||
       quote.credits === null ||
-      quote.modelKey !== MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2
+      quote.modelKey !== MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3
     )
       throw new ConflictException(
-        'Nano Banana 2 is unavailable or has no valid price.',
+        'Nano Banana 3 is unavailable or has no valid price.',
       );
     const [imageByok, videoByok] = await Promise.all([
       this.byok.isByokActiveForProvider(organizationId, ByokProvider.REPLICATE),
@@ -254,7 +254,7 @@ export class BrandRemixSceneQuoteService {
     if (imageNeeded)
       item(
         'image',
-        MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+        MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
         imageCredits,
         (saved?.image.attempt ?? 0) + 1,
         scene.id,
