@@ -6,6 +6,11 @@ import {
   type ElevenLabsVoiceEligibility,
   elevenLabsVoiceEligibility,
 } from '@api/services/integrations/elevenlabs/elevenlabs-voice-availability.util';
+import {
+  type ElevenLabsCharacterAlignment,
+  type SpeechWordTiming,
+  speechWordTimings,
+} from '@api/services/integrations/elevenlabs/elevenlabs-word-timings.util';
 import type { ElevenLabs, ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import { ApiKeyCategory, FileInputType } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -49,13 +54,9 @@ function toAccountCatalogVoice(
 }
 
 type ElevenLabsAudioWithTimestampsResponse = {
-  alignment?: {
-    characterEndTimesSeconds?: number[];
-  } | null;
+  alignment?: ElevenLabsCharacterAlignment | null;
   audioBase64: string;
-  normalizedAlignment?: {
-    characterEndTimesSeconds?: number[];
-  } | null;
+  normalizedAlignment?: ElevenLabsCharacterAlignment | null;
 };
 
 type ForcedAlignmentWord = {
@@ -269,6 +270,8 @@ export class ElevenLabsService {
     audioUrl: string;
     duration: number;
     uploadResult: Record<string, unknown>;
+    /** Per-word timing of the text as sent; absent when the provider gave none. */
+    wordTimings?: SpeechWordTiming[];
   }> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -326,10 +329,14 @@ export class ElevenLabsService {
         duration: finalDuration,
       });
 
+      // The alignment of the text as sent, not the normalised one that
+      // spells numbers out, so its words match the words we submitted.
+      const wordTimings = speechWordTimings(audioResponse.alignment);
       return {
         audioUrl,
         duration: finalDuration,
         uploadResult: uploadResult as Record<string, unknown>,
+        ...(wordTimings ? { wordTimings } : {}),
       };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);

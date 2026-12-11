@@ -12,6 +12,11 @@ import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-w
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { toElevenLabsActionableError } from '@api/services/integrations/elevenlabs/elevenlabs-error.util';
+import {
+  packSpeechWordTimings,
+  SPEECH_WORD_TIMINGS_KEY,
+  type SpeechWordTiming,
+} from '@api/services/integrations/elevenlabs/elevenlabs-word-timings.util';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import type { ResolvedElevenLabsConnection } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { countHeyGenSpeechCharacters } from '@api/services/integrations/heygen/helpers/heygen-speech';
@@ -82,6 +87,8 @@ type VoiceGenerationParams = {
 type GeneratedSpeech = {
   duration: number;
   s3Key?: string;
+  /** When each spoken word starts and ends, where the provider reports it. */
+  wordTimings?: SpeechWordTiming[];
 };
 
 /** Who pays for the speech; a workspace's own provider key is never debited. */
@@ -713,7 +720,16 @@ export class VoiceGenerationService implements OnModuleInit {
                 }),
               }
             : {}),
-          providerData: { [SPEECH_BILLING_KEY]: receipt },
+          providerData: {
+            [SPEECH_BILLING_KEY]: receipt,
+            ...(speech.wordTimings
+              ? {
+                  [SPEECH_WORD_TIMINGS_KEY]: packSpeechWordTimings(
+                    speech.wordTimings,
+                  ),
+                }
+              : {}),
+          },
           // The object key is the stored identity; the URL is derived on read.
           ...(speech.s3Key ? { s3Key: speech.s3Key } : {}),
           status: IngredientStatus.GENERATED,
@@ -797,6 +813,7 @@ export class VoiceGenerationService implements OnModuleInit {
       ...(typeof result.uploadResult.s3Key === 'string'
         ? { s3Key: result.uploadResult.s3Key }
         : {}),
+      ...(result.wordTimings ? { wordTimings: result.wordTimings } : {}),
     };
   }
 

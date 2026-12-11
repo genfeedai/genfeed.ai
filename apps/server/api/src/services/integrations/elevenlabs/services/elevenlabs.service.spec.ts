@@ -390,6 +390,59 @@ describe('ElevenLabsService', () => {
       expect(result.duration).toBe(3.75);
     });
 
+    it('returns word timings from the alignment of the text as sent', async () => {
+      const { service, uploadToS3 } = createHarness();
+      textToSpeechConvert.mockResolvedValue({
+        alignment: {
+          characters: ['H', 'i', ' ', 'y', 'o', 'u'],
+          characterStartTimesSeconds: [0, 0.1, 0.2, 0.3, 0.4, 0.5],
+          characterEndTimesSeconds: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+        },
+        audioBase64: 'AAAA',
+        // The normalised text spells things out, so its words differ.
+        normalizedAlignment: {
+          characters: ['H', 'i'],
+          characterStartTimesSeconds: [0, 0.1],
+          characterEndTimesSeconds: [0.1, 0.2],
+        },
+      });
+      uploadToS3.mockResolvedValue({ publicUrl: 'https://cdn.test/a.mp3' });
+
+      const result = await service.generateAndUploadAudio(
+        'v1',
+        'Hi you',
+        'ingredient-1',
+        undefined,
+        undefined,
+        'customer-key',
+      );
+
+      expect(result.wordTimings).toEqual([
+        { startSeconds: 0, endSeconds: 0.2 },
+        { startSeconds: 0.3, endSeconds: 0.6 },
+      ]);
+    });
+
+    it('returns no word timings when the provider sent only end times', async () => {
+      const { service, uploadToS3 } = createHarness();
+      textToSpeechConvert.mockResolvedValue({
+        alignment: { characterEndTimesSeconds: [1, 2] },
+        audioBase64: 'AAAA',
+      });
+      uploadToS3.mockResolvedValue({ publicUrl: 'https://cdn.test/a.mp3' });
+
+      const result = await service.generateAndUploadAudio(
+        'v1',
+        'hello',
+        'ingredient-1',
+        undefined,
+        undefined,
+        'customer-key',
+      );
+
+      expect(result).not.toHaveProperty('wordTimings');
+    });
+
     it('falls back to the raw alignment when no normalised one is present', async () => {
       const { service, uploadToS3 } = createHarness();
       textToSpeechConvert.mockResolvedValue({

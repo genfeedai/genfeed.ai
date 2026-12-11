@@ -737,6 +737,30 @@ describe('VoiceGenerationService', () => {
     expect(result).toMatchObject({ id: ingredientId });
   });
 
+  it('keeps the word timings ElevenLabs reports so captions can follow the speech', async () => {
+    processingThenGenerated();
+    elevenLabs.generateAndUploadAudio.mockResolvedValueOnce({
+      audioUrl: 'https://example.com/generated.mp3',
+      duration: 1,
+      uploadResult: { s3Key: 'ingredients/musics/voice-1' },
+      wordTimings: [{ startSeconds: 0, endSeconds: 0.4 }],
+    });
+
+    await service.executeQueuedGeneration(
+      queued({ model: MODEL_KEYS.ELEVENLABS_FLASH_V2_5 }),
+    );
+
+    expect(voices.patchAll).toHaveBeenCalledWith(
+      { id: ingredientId, isDeleted: false, organizationId },
+      expect.objectContaining({
+        providerData: {
+          speechBilling: expect.objectContaining({ billingMode: 'byok' }),
+          speechWordTimings: [[0, 0.4]],
+        },
+      }),
+    );
+  });
+
   it('quotes the skill-rewritten text that is actually sent', async () => {
     const skillRuntime = {
       applyAuthorizedSkillPrompt: vi

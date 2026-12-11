@@ -1,5 +1,6 @@
 import {
   assembleStoryboardLongFormDraft,
+  buildStoryboardLongFormDraftMessages,
   fitStoryboardCutaways,
   normalizeStoryboardLongForm,
   STORYBOARD_PRESENTER_NAME,
@@ -156,6 +157,34 @@ describe('assembleStoryboardLongFormDraft', () => {
   });
 });
 
+describe('buildStoryboardLongFormDraftMessages', () => {
+  const systemPrompt = (isFaceless: boolean) =>
+    buildStoryboardLongFormDraftMessages(
+      request({
+        current: {
+          ...emptyPlan,
+          longForm: { runtimeBudgetSeconds: 600, isFaceless, segments: [] },
+        },
+      }),
+      'Brand rules.',
+    )[0]?.content;
+
+  it('asks a faceless script for pictures that cover all of the narration', () => {
+    const prompt = systemPrompt(true);
+
+    expect(prompt).toContain('faceless voiceover video');
+    expect(prompt).toContain('Never leave a stretch of narration');
+    expect(prompt).not.toContain('leave the presenter on screen');
+  });
+
+  it('keeps the talking-head instructions for a presenter video', () => {
+    const prompt = systemPrompt(false);
+
+    expect(prompt).toContain('talking-head video');
+    expect(prompt).toContain('leave the presenter on screen');
+  });
+});
+
 describe('storyboardLongFormProblems', () => {
   it('lists what blocks approval until the presenter is ready', () => {
     const plan = assembleStoryboardLongFormDraft(request(), {
@@ -176,6 +205,33 @@ describe('storyboardLongFormProblems', () => {
           avatarAssetId: 'avatar-1',
           voiceId: 'voice-1',
         })),
+      }),
+    ).toEqual([]);
+  });
+
+  it('needs a faceless presenter to have a voice but no avatar image', () => {
+    const plan = assembleStoryboardLongFormDraft(
+      request({
+        current: {
+          ...emptyPlan,
+          longForm: {
+            runtimeBudgetSeconds: 600,
+            isFaceless: true,
+            segments: [],
+          },
+        },
+      }),
+      { title: 'Pricing', logline: '', segments: [segment()] },
+    );
+
+    expect(plan.longForm?.isFaceless).toBe(true);
+    expect(storyboardLongFormProblems(plan)).toEqual([
+      'Give the presenter a voice.',
+    ]);
+    expect(
+      storyboardLongFormProblems({
+        ...plan,
+        cast: plan.cast.map((member) => ({ ...member, voiceId: 'voice-1' })),
       }),
     ).toEqual([]);
   });

@@ -1,7 +1,9 @@
 import {
   buildLongFormCaptions,
   buildLongFormTimeline,
+  coverFacelessTimeline,
   LONG_FORM_J_CUT_LEAD_SECONDS,
+  type LongFormTimeline,
 } from '@api/collections/content-runs/services/storyboard-long-form-timeline';
 import type { StoryboardARollChunk } from '@genfeedai/contracts/api-types/contracts/storyboard-a-roll.contract';
 import type {
@@ -179,5 +181,114 @@ describe('buildLongFormCaptions', () => {
         2,
       );
     }
+  });
+});
+
+describe('buildLongFormCaptions with word timings', () => {
+  // 200 words at 0.2 s each end at 40 s of a 100 s render.
+  const timings = new Map([
+    [
+      chunk(1, 'segment-1', 100).id,
+      Array.from({ length: 200 }, (_, index) => ({
+        startSeconds: index * 0.2,
+        endSeconds: index * 0.2 + 0.15,
+      })),
+    ],
+  ]);
+
+  it('starts each cue when its first word is spoken', () => {
+    const [first, second] = buildLongFormCaptions(
+      [chunk(1, 'segment-1', 100)],
+      40,
+      timings,
+    );
+
+    // 8 words fit in 40 characters: the second cue starts at word 8.
+    expect(first?.startSeconds).toBe(0);
+    expect(second?.startSeconds).toBe(1.6);
+    expect(first?.durationSeconds).toBe(1.6);
+  });
+
+  it('keeps the last cue up until the speech ends', () => {
+    const captions = buildLongFormCaptions(
+      [chunk(1, 'segment-1', 100)],
+      40,
+      timings,
+    );
+    const last = captions.at(-1);
+
+    expect((last?.startSeconds ?? 0) + (last?.durationSeconds ?? 0)).toBe(100);
+  });
+
+  it('falls back to the speaking rate when the words do not match the text', () => {
+    const mismatched = new Map([
+      [chunk(1, 'segment-1', 100).id, [{ startSeconds: 0, endSeconds: 1 }]],
+    ]);
+
+    expect(
+      buildLongFormCaptions([chunk(1, 'segment-1', 100)], 40, mismatched),
+    ).toEqual(buildLongFormCaptions([chunk(1, 'segment-1', 100)], 40));
+  });
+});
+
+describe('coverFacelessTimeline', () => {
+  function timeline(
+    cutaways: [number, number][],
+    totalSeconds = 30,
+  ): LongFormTimeline {
+    return {
+      totalSeconds,
+      aRoll: [],
+      uncoveredJoins: [],
+      cutaways: cutaways.map(([startSeconds, durationSeconds], index) => ({
+        cutawayId: `cutaway-${index + 1}`,
+        segmentId: 'segment-1',
+        kind: 'still' as const,
+        assetId: `still-${index + 1}`,
+        startSeconds,
+        durationSeconds,
+        isJoinCover: false,
+      })),
+    };
+  }
+
+  it('closes the small gaps a cut after a sentence start leaves', () => {
+    const { cutaways, gaps } = coverFacelessTimeline(
+      timeline([
+        [0.33, 14],
+        [14.8, 14.5],
+      ]),
+    );
+
+    expect(gaps).toEqual([]);
+    // The first picture starts at zero, each one holds until the next, and
+    // the last holds to the end of the speech.
+    expect(cutaways.map((item) => item.startSeconds)).toEqual([0, 14.8]);
+    expect(cutaways[0]?.durationSeconds).toBeCloseTo(14.8, 3);
+    expect(cutaways[1]?.durationSeconds).toBeCloseTo(15.2, 3);
+  });
+
+  it('reports a stretch with no picture instead of showing nothing', () => {
+    const { gaps } = coverFacelessTimeline(
+      timeline([
+        [0, 10],
+        [18, 12],
+      ]),
+    );
+
+    expect(gaps).toEqual([{ atSeconds: 10, seconds: 8 }]);
+  });
+
+  it('reports the whole video when there is no cutaway', () => {
+    expect(coverFacelessTimeline(timeline([])).gaps).toEqual([
+      { atSeconds: 0, seconds: 30 },
+    ]);
+  });
+
+  it('does not change the timeline it is given', () => {
+    const input = timeline([[0.33, 29]]);
+    coverFacelessTimeline(input);
+
+    expect(input.cutaways[0]?.startSeconds).toBe(0.33);
   });
 });

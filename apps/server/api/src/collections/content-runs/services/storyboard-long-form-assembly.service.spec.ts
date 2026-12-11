@@ -84,7 +84,72 @@ function config(
   };
 }
 
-function setup(initial: StoryboardNativeRunConfig) {
+/** A faceless run: a voice and no avatar, the narration spoken as speech. */
+function facelessConfig(
+  cutaways: StoryboardCutaway[],
+  chunkStates: Partial<StoryboardARollChunk>[] = [{}],
+): StoryboardNativeRunConfig {
+  const base = config(cutaways, chunkStates);
+  const plan = {
+    ...base.plan,
+    format: '9:16' as const,
+    cast: [
+      {
+        id: 'presenter',
+        name: 'Presenter',
+        voiceId: 'voice-1',
+        referenceAssetIds: [],
+      },
+    ],
+    longForm: base.plan.longForm && {
+      ...base.plan.longForm,
+      isFaceless: true,
+    },
+  };
+  return {
+    ...base,
+    plan,
+    aRoll: undefined,
+    animatic: {
+      presenterId: 'presenter',
+      modelKey: 'elevenlabs/flash-v2.5',
+      chunks: planStoryboardARollChunks(plan).map((input, index) => ({
+        id: `0000000${index + 1}-0000-4000-8000-000000000000`,
+        ordinal: index + 1,
+        ...input,
+        state: 'ready' as const,
+        assetId: `speech-${index + 1}`,
+        durationSeconds: 42,
+        actorUserId: 'user-1',
+        credits: 0,
+        billingMode: 'byok' as const,
+        createdAt: '2026-10-26T12:00:00.000Z',
+        updatedAt: '2026-10-26T12:00:00.000Z',
+        ...chunkStates[index],
+      })),
+    },
+  };
+}
+
+function still(
+  id: string,
+  startSeconds: number,
+  durationSeconds: number,
+): StoryboardCutaway {
+  return {
+    id,
+    kind: 'still',
+    brief: id,
+    assetId: `still-${id}`,
+    startSeconds,
+    durationSeconds,
+  };
+}
+
+function setup(
+  initial: StoryboardNativeRunConfig,
+  providerData: Record<string, unknown> = {},
+) {
   const store = {
     read: vi.fn(async () => ({
       record: {},
@@ -105,6 +170,7 @@ function setup(initial: StoryboardNativeRunConfig) {
                 : 'VIDEO',
           status: id.startsWith('failed') ? 'FAILED' : 'GENERATED',
           metadata: { duration: id === 'short-clip' ? 2 : 60 },
+          providerData: providerData[id] ?? null,
         })),
       ),
     },
@@ -362,5 +428,116 @@ describe('StoryboardLongFormAssemblyService', () => {
       mediaType: 'image',
     });
     expect(created.tracks[2]?.type).toBe('audio');
+  });
+
+  describe('a faceless video', () => {
+    // 84 s of drafted speech spoken in 42 s, so cutaways land at half scale.
+    const covering = [still('one', 0, 40), still('two', 40, 44)];
+
+    it('opens the B-roll, the voiceover and captions with no presenter track', async () => {
+      const ctx = setup(facelessConfig(covering));
+
+      const result = await ctx.service.assemble(
+        user as never,
+        'brand-1',
+        'run-1',
+        'aRoll',
+      );
+
+      expect(result.skippedCutawayIds).toEqual([]);
+      const created = ctx.editorProjects.create.mock.calls[0]?.[0] as {
+        config: { name: string; settings: { width: number } };
+        tracks: {
+          name: string;
+          type: string;
+          volume: number;
+          clips: { startFrame: number; durationFrames: number }[];
+        }[];
+      };
+      expect(created.config.name).toBe('Pricing');
+      expect(created.config.settings.width).toBe(1080);
+      expect(created.tracks.map((track) => track.name)).toEqual([
+        'B-roll',
+        'Narration',
+        'Captions',
+      ]);
+      expect(created.tracks[1]?.type).toBe('audio');
+      // The pictures run back to back from the first frame to the last.
+      const pictures = created.tracks[0]?.clips ?? [];
+      expect(pictures[0]?.startFrame).toBe(0);
+      const end = pictures.reduce((cursor, clip) => {
+        expect(clip.startFrame).toBe(cursor);
+        return cursor + clip.durationFrames;
+      }, 0);
+      expect(end).toBe(42 * 30);
+    });
+
+    it('opens the same finished edit from the animatic track', async () => {
+      const ctx = setup(facelessConfig(covering));
+
+      await ctx.service.assemble(user as never, 'brand-1', 'run-1', 'animatic');
+
+      const created = ctx.editorProjects.create.mock.calls[0]?.[0] as {
+        config: { name: string };
+        tracks: { name: string }[];
+      };
+      expect(created.config.name).toBe('Pricing');
+      expect(created.tracks.map((track) => track.name)).toEqual([
+        'B-roll',
+        'Narration',
+        'Captions',
+      ]);
+    });
+
+    it('refuses when no cutaway shows what is said', async () => {
+      const ctx = setup(facelessConfig([still('one', 20, 20)]));
+
+      await expect(
+        ctx.service.assemble(user as never, 'brand-1', 'run-1', 'aRoll'),
+      ).rejects.toThrow('nothing is on screen there');
+      expect(ctx.editorProjects.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses until the narration is spoken', async () => {
+      const ctx = setup(facelessConfig(covering, [{ state: 'submitted' }]));
+
+      await expect(
+        ctx.service.assemble(user as never, 'brand-1', 'run-1', 'aRoll'),
+      ).rejects.toThrow('Speak the narration');
+    });
+
+    it('times captions to the spoken words when the provider reported them', async () => {
+      // 200 words, one every 0.2 s: the speech ends well before 42 s.
+      const words = Array.from({ length: 200 }, (_, index) => [
+        index * 0.2,
+        index * 0.2 + 0.15,
+      ]);
+      const timed = setup(facelessConfig(covering), {
+        'speech-1': { speechWordTimings: words },
+      });
+      const estimated = setup(facelessConfig(covering));
+
+      await timed.service.assemble(user as never, 'brand-1', 'run-1', 'aRoll');
+      await estimated.service.assemble(
+        user as never,
+        'brand-1',
+        'run-1',
+        'aRoll',
+      );
+
+      const secondCue = (ctx: typeof timed): number | undefined => {
+        const created = ctx.editorProjects.create.mock.calls[0]?.[0] as
+          | {
+              tracks: { name: string; clips: { startFrame: number }[] }[];
+            }
+          | undefined;
+        return created?.tracks.find((track) => track.name === 'Captions')
+          ?.clips[1]?.startFrame;
+      };
+      // A vertical cue holds 10 words, so the second starts at word 10, which
+      // is spoken at 2.0 s, not at 10/200 of the 42 s clip.
+      expect(secondCue(timed)).toBe(Math.round(10 * 0.2 * 30));
+      expect(secondCue(estimated)).not.toBe(secondCue(timed));
+    });
   });
 });

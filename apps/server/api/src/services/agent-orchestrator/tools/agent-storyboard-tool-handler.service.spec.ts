@@ -85,6 +85,12 @@ const slideshowPlan: StoryboardPlan = {
 
 function setup(isAllowed = true) {
   const runs = {
+    create: vi.fn(async () =>
+      storyboardRun(1, {
+        ...plan,
+        longForm: plan.longForm && { ...plan.longForm, isFaceless: true },
+      }),
+    ),
     get: vi.fn(async () => storyboardRun(3)),
     updatePlan: vi.fn(
       async (_org: string, _brand: string, _run: string, body: unknown) =>
@@ -386,6 +392,54 @@ describe('AgentStoryboardToolHandler', () => {
     );
 
     expect(result.data).toEqual({ track: 'aRoll', credits: 12 });
+  });
+
+  it('starts a faceless video from a voice and says so in the summary', async () => {
+    const { handler, runs } = setup();
+    const clientRequestId = '6a1d0b9f-2e3c-4d4e-8f50-1b2c3d4e5f60';
+
+    const result = await handler.execute(
+      'storyboard_long_form',
+      {
+        action: 'create',
+        brandId: 'brand-1',
+        clientRequestId,
+        brief: 'A voice note.',
+        faceless: { voiceId: 'voice-1', format: '9:16' },
+      },
+      ctx,
+    );
+
+    expect(runs.create).toHaveBeenCalledWith('org-1', 'brand-1', 'user-1', {
+      clientRequestId,
+      source: { kind: 'brief', brief: 'A voice note.', length: 'long_form' },
+      faceless: { voiceId: 'voice-1', format: '9:16' },
+    });
+    expect(result.data).toMatchObject({
+      longForm: { isFaceless: true, presenterId: 'presenter' },
+    });
+  });
+
+  it('starts an ordinary long-form video without a faceless voice', async () => {
+    const { handler, runs } = setup();
+
+    await handler.execute(
+      'storyboard_long_form',
+      {
+        action: 'create',
+        brandId: 'brand-1',
+        clientRequestId: '6a1d0b9f-2e3c-4d4e-8f50-1b2c3d4e5f60',
+        brief: 'A voice note.',
+      },
+      ctx,
+    );
+
+    expect(runs.create).toHaveBeenCalledWith(
+      'org-1',
+      'brand-1',
+      'user-1',
+      expect.not.objectContaining({ faceless: expect.anything() }),
+    );
   });
 
   it('returns a readable failure for bad input or a closed module', async () => {
