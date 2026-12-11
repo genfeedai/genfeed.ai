@@ -19,6 +19,7 @@ import {
 } from '@genfeedai/contracts';
 import type { CreatePostPublishApprovalParams } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 import { ConflictException } from '@nestjs/common';
 
 export const ACTIVE_APPROVAL_STATUSES = [
@@ -107,14 +108,17 @@ async function refreshProvenance(input: {
 }
 
 /** An approval for the same scope is reused: activate it, and record a stronger confirmation on it. */
-export async function reuseApproval(input: {
-  approval: PublishApprovalRow;
-  client: ReuseClient;
-  codec: PublishApprovalContractCodec;
-  mediaWarnings: ApprovalMediaGateOutcome;
-  params: CreatePostPublishApprovalParams<Prisma.TransactionClient>;
-  post: ApprovalPost;
-}): Promise<PublishApprovalRow> {
-  await activatePostApproval(input.post, input.approval, input.client);
-  return refreshProvenance(input);
-}
+export const reuseApproval = traced(
+  'reuseApproval',
+  async (input: {
+    approval: PublishApprovalRow;
+    client: ReuseClient;
+    codec: PublishApprovalContractCodec;
+    mediaWarnings: ApprovalMediaGateOutcome;
+    params: CreatePostPublishApprovalParams<Prisma.TransactionClient>;
+    post: ApprovalPost;
+  }): Promise<PublishApprovalRow> => {
+    await activatePostApproval(input.post, input.approval, input.client);
+    return refreshProvenance(input);
+  },
+);

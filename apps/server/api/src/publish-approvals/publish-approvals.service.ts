@@ -927,6 +927,7 @@ export class PublishApprovalsService {
   }
 
   /** Reuses the approval already minted for this scope, and records a stronger confirmation on it. */
+  @Traced()
   private async reuse(
     post: ApprovalPost,
     approval: PublishApprovalRow,
