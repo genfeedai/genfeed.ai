@@ -197,6 +197,28 @@ const HAPPYWAN_DETAIL: PublicModelDetail = {
   supportsFeatures: [],
 };
 
+const falOffer = HAPPYWAN_DETAIL.providers[0];
+const replicateOffer = HAPPYWAN_DETAIL.providers[1];
+const MULTI_ENDPOINT_DETAIL: PublicModelDetail = {
+  ...HAPPYWAN_DETAIL,
+  providers: [
+    falOffer,
+    {
+      ...falOffer,
+      endpoint: 'alibaba/happy-wan/image-to-video',
+      id: 'offer-fal-i2v',
+      isCheapest: false,
+    },
+    {
+      ...falOffer,
+      endpoint: 'alibaba/happy-wan/reference-to-video',
+      id: 'offer-fal-r2v',
+      isCheapest: false,
+    },
+    replicateOffer,
+  ],
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -229,6 +251,43 @@ describe('/models/[slug] page', () => {
         width: 1200,
       }),
     ]);
+  });
+
+  it('lists a provider once and shows its endpoints inside that entry', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          json: () => Promise.resolve(MULTI_ENDPOINT_DETAIL),
+          ok: true,
+        }),
+      ),
+    );
+
+    const element = await ModelDetailPage({
+      params: Promise.resolve({ slug: 'alibaba-happywan' }),
+    });
+    render(element);
+
+    const providerTabs = screen.getByRole('radiogroup', { name: 'Provider' });
+    expect(
+      [...providerTabs.querySelectorAll('[role="radio"]')].map(
+        (tab) => tab.textContent,
+      ),
+    ).toEqual(['fal.ai', 'Replicate']);
+
+    const table = screen.getByRole('table');
+    const bodyRows = [...table.querySelectorAll('tbody tr')];
+    expect(bodyRows).toHaveLength(2);
+    expect(bodyRows[0]?.textContent).toContain('fal.ai');
+    for (const endpoint of [
+      'alibaba/happy-wan/text-to-video',
+      'alibaba/happy-wan/image-to-video',
+      'alibaba/happy-wan/reference-to-video',
+    ]) {
+      expect(bodyRows[0]?.textContent).toContain(endpoint);
+    }
+    expect(bodyRows[1]?.textContent).toContain('Replicate');
   });
 
   it('renders providers, promo status, price chart, and Share on X link', async () => {
