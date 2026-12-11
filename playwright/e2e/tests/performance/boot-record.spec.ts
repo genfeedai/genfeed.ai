@@ -55,13 +55,20 @@ test.describe('Workspace frame — boot record', () => {
       frameRail.locator('[data-app-rail-app]').first(),
     ).toBeVisible();
     await expect(page.getByTestId('app-content-shell')).toHaveCount(0);
-    const drawn = await frameRail
-      .locator('[data-app-rail-app]')
-      .first()
-      .evaluate((element) => {
-        const { x, y } = element.getBoundingClientRect();
-        return { appId: element.getAttribute('data-app-rail-app'), x, y };
-      });
+    const drawn = await page.evaluate(() => {
+      const element = document.querySelector(
+        '[data-testid="workspace-frame-skeleton-rail"] [data-app-rail-app]',
+      );
+      const rect = element?.getBoundingClientRect();
+      if (!element || !rect || rect.width === 0 || rect.height === 0) {
+        throw new Error('Stored rail first app has no layout box');
+      }
+      return {
+        appId: element.getAttribute('data-app-rail-app'),
+        x: rect.x,
+        y: rect.y,
+      };
+    });
     if (!drawn.appId) {
       throw new Error('Stored rail first app has no identity');
     }
@@ -78,9 +85,19 @@ test.describe('Workspace frame — boot record', () => {
     );
     // Resolve the item and measure it in one browser task: settings can add
     // an app above an ElementHandle between lookup and boundingBox().
-    const live = await liveFirstApp.evaluate((element) => {
-      const { x, y } = element.getBoundingClientRect();
-      return { appId: element.getAttribute('data-app-rail-app'), x, y };
+    const live = await page.evaluate(() => {
+      const element = document.querySelector(
+        '[data-testid="desktop-app-rail"] [data-app-rail-app]',
+      );
+      const rect = element?.getBoundingClientRect();
+      if (!element || !rect || rect.width === 0 || rect.height === 0) {
+        throw new Error('Live rail first app has no layout box');
+      }
+      return {
+        appId: element.getAttribute('data-app-rail-app'),
+        x: rect.x,
+        y: rect.y,
+      };
     });
 
     // The live rail takes the stored one's place: the first app does not move.
