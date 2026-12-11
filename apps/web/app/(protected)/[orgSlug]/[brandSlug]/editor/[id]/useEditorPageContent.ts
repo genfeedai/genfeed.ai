@@ -513,7 +513,11 @@ export function useEditorPageContent(projectId: string) {
           return;
         }
 
-        const videoUrl = `${EnvironmentService.ingredientsEndpoint}/videos/${video.id}`;
+        // The gallery item carries the signed URL the API issued; a path built
+        // from the id is not readable once media is served through signed URLs.
+        const videoUrl =
+          video.ingredientUrl ||
+          `${EnvironmentService.ingredientsEndpoint}/videos/${video.id}`;
         const duration = video.metadataDuration || 10;
         const durationFrames = Math.round(
           duration * state.project.settings.fps,
@@ -569,7 +573,9 @@ export function useEditorPageContent(projectId: string) {
           return;
         }
 
-        const audioUrl = `${EnvironmentService.ingredientsEndpoint}/sounds/${audio.id}`;
+        const audioUrl =
+          audio.ingredientUrl ||
+          `${EnvironmentService.ingredientsEndpoint}/sounds/${audio.id}`;
         const duration = audio.metadataDuration || 60;
         const durationFrames = Math.round(
           duration * state.project.settings.fps,
