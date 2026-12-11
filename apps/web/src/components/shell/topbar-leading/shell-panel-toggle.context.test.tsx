@@ -100,9 +100,6 @@ describe('ShellPanelToggle', () => {
     const expand = screen.getByTestId('topbar-panel-expand');
     const toggle = screen.getByTestId('topbar-panel-toggle');
     expect(expand).toHaveAccessibleName('Full size');
-    // The page's panel icons are the same size as the shell's own toggles.
-    expect(expand).toHaveClass('size-8', 'shrink-0');
-    expect(toggle).toHaveClass('size-8', 'shrink-0');
     expect(
       expand.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

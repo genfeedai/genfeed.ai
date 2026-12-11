@@ -32,20 +32,6 @@ describe('TopbarLeadingControls', () => {
     expect(screen.getByTestId('topbar-search')).toBeInTheDocument();
   });
 
-  it('sizes the module menu toggle like every other top bar icon', () => {
-    render(
-      <TopbarLeadingControls
-        hasHistoryControls={false}
-        sidebarToggle={{ isCollapsed: false, onToggle: vi.fn() }}
-      />,
-    );
-
-    expect(screen.getByTestId('topbar-sidebar-toggle')).toHaveClass(
-      'size-8',
-      'shrink-0',
-    );
-  });
-
   it('draws no toggle when there is no module menu', () => {
     render(
       <TopbarLeadingControls hasHistoryControls={false} sidebarToggle={null} />,

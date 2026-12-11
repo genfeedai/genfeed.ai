@@ -3,10 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
-import {
-  SHELL_CHROME_FOCUS_CLASS,
-  TOPBAR_ICON_BUTTON_CLASS,
-} from '@ui-constants/shell-chrome.constant';
+import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import {
   createContext,
@@ -144,8 +141,7 @@ export function ShellPanelToggle({
           aria-pressed={expand.isExpanded}
           // Below `xl` the layout shows one pane at a time, so there is nothing to expand.
           className={cn(
-            TOPBAR_ICON_BUTTON_CLASS,
-            'max-xl:hidden',
+            'size-8 shrink-0 max-xl:hidden',
             SHELL_CHROME_FOCUS_CLASS,
           )}
           data-testid="topbar-panel-expand"
