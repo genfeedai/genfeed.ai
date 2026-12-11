@@ -5,7 +5,7 @@ import type { CreatorRouteProps } from '@props/content/creator.props';
 import { EnvironmentService } from '@services/core/environment.service';
 import { EmptyState } from '@ui/primitives/empty-state';
 import CreatorGalleryLayout from '@web-components/creator/CreatorGalleryLayout';
-import CreatorTileGrid from '@web-components/creator/CreatorTileGrid';
+import CreatorPostGrid from '@web-components/creator/CreatorPostGrid';
 import CreatorWallTile from '@web-components/creator/CreatorWallTile';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -93,7 +93,7 @@ export default async function CreatorPostsPage({ params }: CreatorRouteProps) {
     >
       <script type="application/ld+json">{stringifyJsonLd(jsonLd)}</script>
       {posts.length > 0 ? (
-        <CreatorTileGrid isWide>
+        <CreatorPostGrid isWide>
           {posts.map((post) => (
             <CreatorWallTile
               brand={brand}
@@ -102,7 +102,7 @@ export default async function CreatorPostsPage({ params }: CreatorRouteProps) {
               post={post}
             />
           ))}
-        </CreatorTileGrid>
+        </CreatorPostGrid>
       ) : (
         <EmptyState
           description="Nothing has been published here yet."

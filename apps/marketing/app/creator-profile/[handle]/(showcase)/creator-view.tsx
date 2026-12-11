@@ -15,6 +15,7 @@ import { EnvironmentService } from '@services/core/environment.service';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { buttonVariants } from '@ui/primitives/button.variants';
 import CreatorArticleTile from '@web-components/creator/CreatorArticleTile';
+import CreatorPostGrid from '@web-components/creator/CreatorPostGrid';
 import CreatorProfileLayout from '@web-components/creator/CreatorProfileLayout';
 import CreatorSection from '@web-components/creator/CreatorSection';
 import CreatorTileGrid from '@web-components/creator/CreatorTileGrid';
@@ -139,7 +140,7 @@ function SeeAllLink({
   );
 }
 
-/** The profile's posts on the one tile grid: portrait tiles, two across on a phone. */
+/** The profile's posts on the shared masonry: each tile keeps its media's own frame, two across on a phone. */
 function PostTiles({
   brand,
   handle,
@@ -150,7 +151,7 @@ function PostTiles({
   posts: Post[];
 }): React.ReactElement {
   return (
-    <CreatorTileGrid>
+    <CreatorPostGrid>
       {posts.map((post) => (
         <CreatorWallTile
           brand={brand}
@@ -159,7 +160,7 @@ function PostTiles({
           post={post}
         />
       ))}
-    </CreatorTileGrid>
+    </CreatorPostGrid>
   );
 }
 

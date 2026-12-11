@@ -9,6 +9,9 @@ export const TILE_CLASS = `group relative block min-h-56 overflow-hidden sm:min-
 export const MEDIA_TILE_CLASS = `block rounded-lg ${focusRingClassName}`;
 export const PICTURE_CLASS =
   'relative block h-56 overflow-hidden rounded-lg bg-card outline-media sm:h-64';
+/** A picture that keeps its media's own frame: its height follows its width. */
+export const NATURAL_PICTURE_CLASS =
+  'relative block overflow-hidden rounded-lg bg-card outline-media';
 
 // Marks and captions sit on the creator's own picture, so they stay light on
 // dark in both themes rather than following the page theme.

@@ -1,6 +1,6 @@
 import type { CreatorWallTileProps } from '@props/content/creator.props';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import CreatorWallTile, { postNetworks } from './CreatorWallTile';
 
 const brand = {
@@ -94,6 +94,154 @@ describe('CreatorWallTile', () => {
     const video = container.querySelector('video');
     expect(video?.getAttribute('src')).toMatch(/\/media\/v\/video#t=0\.1$/);
     expect(video?.getAttribute('src')).not.toContain('Signature');
+  });
+
+  it('draws a vertical video at its own frame, never cropped to a strip', () => {
+    const { container } = renderTile({
+      ingredients: [
+        {
+          category: 'video',
+          height: 1920,
+          id: 'v',
+          ingredientUrl: 'https://cdn.genfeed.ai/v.mp4',
+          status: 'generated',
+          width: 1080,
+        },
+      ],
+      label: 'Clip',
+      platform: 'instagram',
+    });
+
+    const video = container.querySelector('video');
+    expect(video?.style.aspectRatio).toBe(`${1080 / 1920} / 1`);
+    expect(video?.className).toContain('h-auto');
+    expect(video?.className).not.toContain('size-full');
+    // No fixed-height picture around it.
+    expect(container.querySelector('.h-56')).toBeNull();
+  });
+
+  it('takes a clip without a size from the file once it loads', () => {
+    const { container } = renderTile({
+      ingredients: [
+        {
+          category: 'video',
+          id: 'v',
+          ingredientUrl: 'https://cdn.genfeed.ai/v.mp4',
+          status: 'generated',
+        },
+      ],
+      label: 'Clip',
+      platform: 'instagram',
+    });
+
+    const video = container.querySelector('video') as HTMLVideoElement;
+    // A phone video until the file says otherwise.
+    expect(video.style.aspectRatio).toBe(`${9 / 16} / 1`);
+    Object.defineProperty(video, 'videoWidth', { value: 1920 });
+    Object.defineProperty(video, 'videoHeight', { value: 1080 });
+    fireEvent.loadedMetadata(video);
+    expect(video.style.aspectRatio).toBe(`${1920 / 1080} / 1`);
+  });
+
+  it('keeps the size of a picture so the masonry can reserve its height', () => {
+    const { container } = renderTile({
+      ingredients: [{ ...image('a'), height: 1350, width: 1080 }],
+      label: 'Portrait',
+      platform: 'instagram',
+    });
+
+    const picture = container.querySelector('img');
+    expect(picture?.getAttribute('width')).toBe('1080');
+    expect(picture?.getAttribute('height')).toBe('1350');
+    expect(picture?.style.aspectRatio).toBe(`${1080 / 1350} / 1`);
+  });
+
+  it('crops to a fixed-height picture when asked, for a wall in rows', () => {
+    const { container } = render(
+      <CreatorWallTile
+        brand={brand as CreatorWallTileProps['brand']}
+        handle="shayla"
+        isCropped
+        post={
+          {
+            createdAt: '2026-11-09T10:00:00Z',
+            id: 'post-1',
+            ingredients: [
+              {
+                category: 'video',
+                height: 1920,
+                id: 'v',
+                ingredientUrl: 'https://cdn.genfeed.ai/v.mp4',
+                status: 'generated',
+                width: 1080,
+              },
+            ],
+          } as CreatorWallTileProps['post']
+        }
+      />,
+    );
+
+    expect(container.querySelector('.h-56')).not.toBeNull();
+    expect(container.querySelector('video')?.className).toContain(
+      'object-cover',
+    );
+  });
+
+  it('plays a video on mouse hover with a sound button, and stops when the mouse leaves', () => {
+    const { container } = renderTile({
+      ingredients: [
+        {
+          category: 'video',
+          id: 'v',
+          ingredientUrl: 'https://cdn.genfeed.ai/v.mp4',
+          status: 'generated',
+        },
+      ],
+      label: 'Clip',
+      platform: 'instagram',
+    });
+    const video = container.querySelector('video') as HTMLVideoElement;
+    const play = vi.fn(() => Promise.resolve());
+    const pause = vi.fn();
+    video.play = play;
+    video.pause = pause;
+    const tile = video.closest('.group') as HTMLElement;
+
+    expect(screen.queryByTestId('video-sound-toggle')).toBeNull();
+
+    fireEvent.pointerEnter(tile, { pointerType: 'mouse' });
+    expect(play).toHaveBeenCalled();
+    expect(video.muted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Turn sound on' })).toBeTruthy();
+
+    fireEvent.pointerLeave(tile, { pointerType: 'mouse' });
+    expect(pause).toHaveBeenCalled();
+    expect(screen.queryByTestId('video-sound-toggle')).toBeNull();
+  });
+
+  it('does not start a video from a touch, which opens the post instead', () => {
+    const { container } = renderTile({
+      ingredients: [
+        {
+          category: 'video',
+          id: 'v',
+          ingredientUrl: 'https://cdn.genfeed.ai/v.mp4',
+          status: 'generated',
+        },
+      ],
+      label: 'Clip',
+      platform: 'instagram',
+    });
+    const video = container.querySelector('video') as HTMLVideoElement;
+    const play = vi.fn(() => Promise.resolve());
+    video.play = play;
+
+    fireEvent.pointerEnter(video.closest('.group') as HTMLElement, {
+      pointerType: 'touch',
+    });
+
+    expect(play).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('video-sound-toggle')).toBeNull();
   });
 
   it('counts a mixed image and video carousel', () => {
