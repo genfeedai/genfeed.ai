@@ -1,0 +1,1312 @@
+{
+  "key": "ugc-product-demo",
+  "label": "UGC Video Demo",
+  "category": "generation",
+  "icon": "video",
+  "version": 2,
+  "changeSummary": "Named UGC Video Demo so a request for a UGC video finds it first.",
+  "description": "UGC video ad: turn a product, an angle and one character photo into a vertical 20 second phone-style product demo with a spoken script. It stops for your approval three times: the script with five alternative hooks, a start frame of her holding the product, and a draft reel of four cut shots on a fast model, before the final clips run on the top model with hard cuts and captions. Every shot restates the place, the light and the identity lock and bans the polished defaults, because a video model forgets the previous shot. It shows what the product does instead of a personal result, so label the post as AI-generated where the platform asks. Each shot is generated at most twice, so a run is at most eight clips and one still.",
+  "inputVariables": [
+    {
+      "key": "product",
+      "label": "Product",
+      "type": "text",
+      "required": true,
+      "description": "The product and the one thing it does, in one sentence."
+    },
+    {
+      "key": "angle",
+      "label": "Angle and audience",
+      "type": "text",
+      "required": true,
+      "description": "One specific person and the problem in their own words, copied from real reviews or comments."
+    },
+    {
+      "key": "proof",
+      "label": "Proof you can show",
+      "type": "text",
+      "required": true,
+      "description": "What is visible on camera when the product is used: a step, a texture, a before and after of what it does."
+    },
+    {
+      "key": "character",
+      "label": "Character photo",
+      "type": "image",
+      "required": true,
+      "description": "The person who talks. Use a persona you own or have consent for."
+    },
+    {
+      "key": "productLook",
+      "label": "Product look",
+      "type": "text",
+      "required": false,
+      "description": "Shape, color, material and the words on the label, so the product holds its form.",
+      "defaultValue": "the product exactly as named, with a clean readable label"
+    },
+    {
+      "key": "setting",
+      "label": "Setting",
+      "type": "text",
+      "required": false,
+      "description": "Where she is. Keep it ordinary and lived in.",
+      "defaultValue": "a lived-in bedroom with a slightly messy background, soft overcast daylight from a window"
+    },
+    {
+      "key": "voiceDirection",
+      "label": "Voice direction",
+      "type": "text",
+      "required": false,
+      "description": "How she speaks. Ask for a light accent, never heavy.",
+      "defaultValue": "light accent, moderate pace, warm tone, pauses slightly before important words, sentences trail off naturally"
+    },
+    {
+      "key": "avoid",
+      "label": "Claims to avoid",
+      "type": "text",
+      "required": false,
+      "description": "Claims you cannot substantiate and words your audience dislikes.",
+      "defaultValue": "health or income promises, before and after results, personal experience stories"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-product",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Product",
+        "config": {
+          "inputName": "product",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-angle",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "Angle and audience",
+        "config": {
+          "inputName": "angle",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-proof",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 300
+      },
+      "data": {
+        "label": "Proof you can show",
+        "config": {
+          "inputName": "proof",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-character",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 450
+      },
+      "data": {
+        "label": "Character photo",
+        "config": {
+          "inputName": "character",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-productLook",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "data": {
+        "label": "Product look",
+        "config": {
+          "inputName": "productLook",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "the product exactly as named, with a clean readable label"
+        }
+      }
+    },
+    {
+      "id": "input-setting",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 750
+      },
+      "data": {
+        "label": "Setting",
+        "config": {
+          "inputName": "setting",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "a lived-in bedroom with a slightly messy background, soft overcast daylight from a window"
+        }
+      }
+    },
+    {
+      "id": "input-voiceDirection",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 900
+      },
+      "data": {
+        "label": "Voice direction",
+        "config": {
+          "inputName": "voiceDirection",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "light accent, moderate pace, warm tone, pauses slightly before important words, sentences trail off naturally"
+        }
+      }
+    },
+    {
+      "id": "input-avoid",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 1050
+      },
+      "data": {
+        "label": "Claims to avoid",
+        "config": {
+          "inputName": "avoid",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "health or income promises, before and after results, personal experience stories"
+        }
+      }
+    },
+    {
+      "id": "prompt-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 320,
+        "y": 0
+      },
+      "data": {
+        "label": "Script Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Write the script for a four shot phone-style product demo ad of about 20 seconds, vertical 9:16.\n\nProduct: {{product}}\nAngle and audience: {{angle}}\nProof to show on camera: {{proof}}\nPlace: {{setting}}\nVoice direction: {{voiceDirection}}\nClaims to avoid: {{avoid}}\n\nReply with exactly four lines, one per shot, each starting with SHOT 1:, SHOT 2:, SHOT 3:, SHOT 4:. Then a line HOOKS: followed by five alternative opening lines for shot 1, one per line, each a different pattern (call-out, mistake, mechanism, comparison, specific number).\n\nShot plan: shot 1 is the hook: it names the person it is for, opens a loop, and shows the product in her hand by second 3. Shot 2 is the problem in the audience's own words. Shot 3 is the demo: the proof, shown with the product in use and hands in frame. Shot 4 is the closing proof and one call to action.\n\nEach shot is a video model prompt of 3 to 5 sentences that stands alone. It restates the place, calls her 'the woman in the reference image', states the light, the handheld front-camera framing and the slight wobble, says one action in 5 seconds, and gives the spoken line in quotes. It ends with this line: Keep her face, hair, clothes, the product and the background identical to the reference image. Avoid jitter.\n\nSpoken lines: write for the mouth, with contractions, one pause or restart in the opening line, and about 12 to 15 words per shot. Describe what the product does and show it. Never write a first-person experience line such as 'I tried it for a month' or a result she personally got. Check every claim against the product description and drop any you cannot back.\n\nNever name another shot. The video model sees one shot at a time. Do not ask for captions, titles, logos or any generated words on screen. Do not use quality-booster words such as 4K, ultra HD or cinematic. No promises about views, followers or reach.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "llm-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 640,
+        "y": 0
+      },
+      "data": {
+        "label": "Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 2200,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0.7
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "review-script",
+      "type": "reviewGate",
+      "position": {
+        "x": 960,
+        "y": 0
+      },
+      "data": {
+        "label": "Approve Script Before Any Image Or Clip",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "extract-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 0
+      },
+      "data": {
+        "label": "Shot 1 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 1 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "shot-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1600,
+        "y": 0
+      },
+      "data": {
+        "label": "Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 500,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "prompt-still",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1920,
+        "y": 0
+      },
+      "data": {
+        "label": "Start Frame Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Candid front-camera phone photo of the woman in the reference image, in {{setting}}. She holds the product in one hand at chest height, fingers wrapped around the middle, label facing the lens. Product: {{product}}. Look of the product: {{productLook}}. Flat, slightly uneven everyday daylight, a slightly blown-out background, handheld eye-level framing, 24mm phone lens. Natural skin texture with visible pores, flyaway hairs and small asymmetries, a lived-in background. Match the opening of this shot: {{opening}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "still",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2240,
+        "y": 0
+      },
+      "data": {
+        "label": "Start Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "width": 1080,
+            "height": 1920,
+            "quality": "high",
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "review-still",
+      "type": "reviewGate",
+      "position": {
+        "x": 2560,
+        "y": 0
+      },
+      "data": {
+        "label": "Approve Start Frame Before Any Clip",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "draft-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2880,
+        "y": 220
+      },
+      "data": {
+        "label": "Shot 1 Draft Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "resolution": "720p",
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "extract-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 440
+      },
+      "data": {
+        "label": "Shot 2 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 2 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "shot-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1600,
+        "y": 440
+      },
+      "data": {
+        "label": "Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 500,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "draft-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2880,
+        "y": 440
+      },
+      "data": {
+        "label": "Shot 2 Draft Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "resolution": "720p",
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "extract-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 660
+      },
+      "data": {
+        "label": "Shot 3 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 3 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "shot-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1600,
+        "y": 660
+      },
+      "data": {
+        "label": "Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 500,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "draft-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2880,
+        "y": 660
+      },
+      "data": {
+        "label": "Shot 3 Draft Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "resolution": "720p",
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "extract-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 880
+      },
+      "data": {
+        "label": "Shot 4 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 4 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "shot-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1600,
+        "y": 880
+      },
+      "data": {
+        "label": "Shot 4 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 500,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "draft-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2880,
+        "y": 880
+      },
+      "data": {
+        "label": "Shot 4 Draft Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "resolution": "720p",
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "draft-reel",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3200,
+        "y": 440
+      },
+      "data": {
+        "label": "Join Drafts To Review",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "draft"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "review-drafts",
+      "type": "reviewGate",
+      "position": {
+        "x": 3520,
+        "y": 440
+      },
+      "data": {
+        "label": "Approve Drafts Before Final Clips",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "final-extract-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3840,
+        "y": 1620
+      },
+      "data": {
+        "label": "Final Shot 1 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 1 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-shot-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4160,
+        "y": 1620
+      },
+      "data": {
+        "label": "Final Shot 1 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 500,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4480,
+        "y": 1620
+      },
+      "data": {
+        "label": "Shot 1 Final Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-extract-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3840,
+        "y": 1840
+      },
+      "data": {
+        "label": "Final Shot 2 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 2 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-shot-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4160,
+        "y": 1840
+      },
+      "data": {
+        "label": "Final Shot 2 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 500,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4480,
+        "y": 1840
+      },
+      "data": {
+        "label": "Shot 2 Final Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-extract-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3840,
+        "y": 2060
+      },
+      "data": {
+        "label": "Final Shot 3 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 3 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-shot-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4160,
+        "y": 2060
+      },
+      "data": {
+        "label": "Final Shot 3 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 500,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4480,
+        "y": 2060
+      },
+      "data": {
+        "label": "Shot 3 Final Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-extract-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3840,
+        "y": 2280
+      },
+      "data": {
+        "label": "Final Shot 4 Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below is a four shot script. Return shot 4 exactly as written, without its label and without any change.\n\nScript:\n{{script}}",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-shot-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4160,
+        "y": 2280
+      },
+      "data": {
+        "label": "Final Shot 4 Text",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "maxTokens": 500,
+            "model": "openai/gpt-6-luna",
+            "temperature": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "final-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4480,
+        "y": 2280
+      },
+      "data": {
+        "label": "Shot 4 Final Clip",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "9:16",
+            "duration": 5,
+            "generate_audio": true,
+            "negativePrompt": "ring light, studio lighting, retouched or smoothed skin, beauty filter, model pose, stock-photo look, cinematic color grade, ultra-sharp polish, 3d render, extra fingers, warped label or logo, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4800,
+        "y": 1840
+      },
+      "data": {
+        "label": "Join Shots",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "outputQuality": "full"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "add-captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5120,
+        "y": 1840
+      },
+      "data": {
+        "label": "Add Captions",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "fontSize": 56,
+            "position": "bottom",
+            "style": "dynamic"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 5440,
+        "y": 1840
+      },
+      "data": {
+        "label": "UGC Demo Video",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-input-product-prompt-script-product",
+      "source": "input-product",
+      "target": "prompt-script",
+      "targetHandle": "product"
+    },
+    {
+      "id": "e-input-angle-prompt-script-angle",
+      "source": "input-angle",
+      "target": "prompt-script",
+      "targetHandle": "angle"
+    },
+    {
+      "id": "e-input-proof-prompt-script-proof",
+      "source": "input-proof",
+      "target": "prompt-script",
+      "targetHandle": "proof"
+    },
+    {
+      "id": "e-input-setting-prompt-script-setting",
+      "source": "input-setting",
+      "target": "prompt-script",
+      "targetHandle": "setting"
+    },
+    {
+      "id": "e-input-voiceDirection-prompt-script-voiceDirection",
+      "source": "input-voiceDirection",
+      "target": "prompt-script",
+      "targetHandle": "voiceDirection"
+    },
+    {
+      "id": "e-input-avoid-prompt-script-avoid",
+      "source": "input-avoid",
+      "target": "prompt-script",
+      "targetHandle": "avoid"
+    },
+    {
+      "id": "e-prompt-script-llm-script-prompt",
+      "source": "prompt-script",
+      "target": "llm-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-llm-script-review-script-caption",
+      "source": "llm-script",
+      "target": "review-script",
+      "sourceHandle": "text",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "e-review-script-extract-1-script",
+      "source": "review-script",
+      "target": "extract-1",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-extract-1-shot-1-prompt",
+      "source": "extract-1",
+      "target": "shot-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-input-setting-prompt-still-setting",
+      "source": "input-setting",
+      "target": "prompt-still",
+      "targetHandle": "setting"
+    },
+    {
+      "id": "e-input-product-prompt-still-product",
+      "source": "input-product",
+      "target": "prompt-still",
+      "targetHandle": "product"
+    },
+    {
+      "id": "e-input-productLook-prompt-still-productLook",
+      "source": "input-productLook",
+      "target": "prompt-still",
+      "targetHandle": "productLook"
+    },
+    {
+      "id": "e-shot-1-prompt-still-opening",
+      "source": "shot-1",
+      "target": "prompt-still",
+      "sourceHandle": "text",
+      "targetHandle": "opening"
+    },
+    {
+      "id": "e-prompt-still-still-prompt",
+      "source": "prompt-still",
+      "target": "still",
+      "sourceHandle": "prompt",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-input-character-still-image",
+      "source": "input-character",
+      "target": "still",
+      "sourceHandle": "value",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-still-review-still-media",
+      "source": "still",
+      "target": "review-still",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-shot-1-draft-1-prompt",
+      "source": "shot-1",
+      "target": "draft-1",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-still-draft-1-image",
+      "source": "review-still",
+      "target": "draft-1",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-review-script-extract-2-script",
+      "source": "review-script",
+      "target": "extract-2",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-extract-2-shot-2-prompt",
+      "source": "extract-2",
+      "target": "shot-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-shot-2-draft-2-prompt",
+      "source": "shot-2",
+      "target": "draft-2",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-still-draft-2-image",
+      "source": "review-still",
+      "target": "draft-2",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-review-script-extract-3-script",
+      "source": "review-script",
+      "target": "extract-3",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-extract-3-shot-3-prompt",
+      "source": "extract-3",
+      "target": "shot-3",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-shot-3-draft-3-prompt",
+      "source": "shot-3",
+      "target": "draft-3",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-still-draft-3-image",
+      "source": "review-still",
+      "target": "draft-3",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-review-script-extract-4-script",
+      "source": "review-script",
+      "target": "extract-4",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-extract-4-shot-4-prompt",
+      "source": "extract-4",
+      "target": "shot-4",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-shot-4-draft-4-prompt",
+      "source": "shot-4",
+      "target": "draft-4",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-still-draft-4-image",
+      "source": "review-still",
+      "target": "draft-4",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-draft-1-draft-reel-video-1",
+      "source": "draft-1",
+      "target": "draft-reel",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-1"
+    },
+    {
+      "id": "e-draft-2-draft-reel-video-2",
+      "source": "draft-2",
+      "target": "draft-reel",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-2"
+    },
+    {
+      "id": "e-draft-3-draft-reel-video-3",
+      "source": "draft-3",
+      "target": "draft-reel",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-3"
+    },
+    {
+      "id": "e-draft-4-draft-reel-video-4",
+      "source": "draft-4",
+      "target": "draft-reel",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-4"
+    },
+    {
+      "id": "e-draft-reel-review-drafts-media",
+      "source": "draft-reel",
+      "target": "review-drafts",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-review-script-review-drafts-caption",
+      "source": "review-script",
+      "target": "review-drafts",
+      "sourceHandle": "caption",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "e-review-drafts-final-extract-1-script",
+      "source": "review-drafts",
+      "target": "final-extract-1",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-final-extract-1-final-shot-1-prompt",
+      "source": "final-extract-1",
+      "target": "final-shot-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-shot-1-final-1-prompt",
+      "source": "final-shot-1",
+      "target": "final-1",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-still-final-1-image",
+      "source": "review-still",
+      "target": "final-1",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-review-drafts-final-extract-2-script",
+      "source": "review-drafts",
+      "target": "final-extract-2",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-final-extract-2-final-shot-2-prompt",
+      "source": "final-extract-2",
+      "target": "final-shot-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-shot-2-final-2-prompt",
+      "source": "final-shot-2",
+      "target": "final-2",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-still-final-2-image",
+      "source": "review-still",
+      "target": "final-2",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-review-drafts-final-extract-3-script",
+      "source": "review-drafts",
+      "target": "final-extract-3",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-final-extract-3-final-shot-3-prompt",
+      "source": "final-extract-3",
+      "target": "final-shot-3",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-shot-3-final-3-prompt",
+      "source": "final-shot-3",
+      "target": "final-3",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-still-final-3-image",
+      "source": "review-still",
+      "target": "final-3",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-review-drafts-final-extract-4-script",
+      "source": "review-drafts",
+      "target": "final-extract-4",
+      "sourceHandle": "caption",
+      "targetHandle": "script"
+    },
+    {
+      "id": "e-final-extract-4-final-shot-4-prompt",
+      "source": "final-extract-4",
+      "target": "final-shot-4",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-final-shot-4-final-4-prompt",
+      "source": "final-shot-4",
+      "target": "final-4",
+      "sourceHandle": "text",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-review-still-final-4-image",
+      "source": "review-still",
+      "target": "final-4",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-final-1-stitch-video-1",
+      "source": "final-1",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-1"
+    },
+    {
+      "id": "e-final-2-stitch-video-2",
+      "source": "final-2",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-2"
+    },
+    {
+      "id": "e-final-3-stitch-video-3",
+      "source": "final-3",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-3"
+    },
+    {
+      "id": "e-final-4-stitch-video-4",
+      "source": "final-4",
+      "target": "stitch",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video-4"
+    },
+    {
+      "id": "e-stitch-add-captions-video",
+      "source": "stitch",
+      "target": "add-captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-add-captions-output-video-value",
+      "source": "add-captions",
+      "target": "output-video",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    }
+  ]
+}

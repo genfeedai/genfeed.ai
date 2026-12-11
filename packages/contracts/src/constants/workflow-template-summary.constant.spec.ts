@@ -156,6 +156,11 @@ describe('searchWorkflowTemplates', () => {
     );
   });
 
+  it('finds the staged UGC demo first for "ugc video", ahead of the avatar lip-sync workflows', () => {
+    expect(search('ugc video')[0]).toBe('ugc-product-demo');
+    expect(search('ugc video ad')).toEqual(['ugc-product-demo']);
+  });
+
   it('finds the singular catalog word from a plural query', () => {
     expect(search('youtube thumbnails')[0]).toBe('youtube-thumbnail-script');
   });
