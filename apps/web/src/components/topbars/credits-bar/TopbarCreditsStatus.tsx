@@ -22,28 +22,23 @@ import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-
 import { useFeatureFlag } from '@/hooks/feature-flags/use-feature-flag';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 
-type CreditsStatus = 'empty' | 'low' | 'trial-ended' | 'unaffordable';
+type CreditsStatus = 'empty' | 'low' | 'unaffordable';
 
 /**
- * The paywall states (`trial-ended`, `unaffordable`) always show. `empty` and
+ * The paywall state (`unaffordable`) always shows. `empty` and
  * `low` are the ordinary balance warnings, behind the platform flag.
  */
 function getCreditsStatus({
   balance,
   isLowBalanceWarningEnabled,
-  isTrialEnded,
   isTrialUsedUp,
   lowCreditThreshold,
 }: {
   balance: number | null;
   isLowBalanceWarningEnabled: boolean;
-  isTrialEnded: boolean;
   isTrialUsedUp: boolean;
   lowCreditThreshold: number | null;
 }): CreditsStatus | null {
-  if (isTrialEnded) {
-    return 'trial-ended';
-  }
   if (isTrialUsedUp) {
     return 'unaffordable';
   }
@@ -74,7 +69,6 @@ function TopbarCreditsStatusContent({
   const translate = useTranslations('ui.creditsStatus');
   const { orgHref } = useOrgUrl();
   const { accessState, isTrialUsedUp } = useAccessState();
-  const isTrialEnded = isTrialUsedUp && accessState?.isTrialExpired === true;
   // Server-computed and relative to the organization's plan or pack (see
   // `LowCreditThresholdService`). Unknown means no ordinary low warning.
   const lowCreditThreshold = coerceFiniteBalance(
@@ -91,7 +85,6 @@ function TopbarCreditsStatusContent({
   const status = getCreditsStatus({
     balance,
     isLowBalanceWarningEnabled,
-    isTrialEnded,
     isTrialUsedUp,
     lowCreditThreshold,
   });
@@ -115,11 +108,6 @@ function TopbarCreditsStatusContent({
         balance: formatCreditBalanceExact(balance ?? 0),
       }),
       message: translate('lowMessage'),
-    },
-    'trial-ended': {
-      action: translate('buyCredits'),
-      label: translate('trialEndedLabel'),
-      message: translate('trialEndedMessage'),
     },
     unaffordable: {
       action: translate('buyCredits'),
@@ -174,7 +162,7 @@ function WebTopbarCreditsStatus(props: {
 }
 
 /**
- * The out-of-credits, trial-ended and low-credits notice. One pill in the
+ * The out-of-credits and low-credits notice. One pill in the
  * topbar with one action that opens Credits; it replaces the page banner so
  * it shows on every page without moving content.
  */

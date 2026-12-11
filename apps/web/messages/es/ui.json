@@ -796,8 +796,6 @@
     "outLabel": "Sin créditos",
     "outMessage": "Recarga para seguir generando y ejecutando flujos de trabajo.",
     "topUp": "Recargar",
-    "trialEndedLabel": "Prueba gratuita terminada",
-    "trialEndedMessage": "Los créditos gratuitos caducaron. Todo lo que has creado se queda en tu biblioteca.",
     "unaffordableLabel": "Créditos insuficientes",
     "unaffordableMessage": "Todo lo que has creado se queda en tu biblioteca. Compra un paquete de créditos o elige un plan para seguir generando."
   },

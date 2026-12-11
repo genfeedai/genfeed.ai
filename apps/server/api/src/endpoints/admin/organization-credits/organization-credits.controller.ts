@@ -1,6 +1,6 @@
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { ADMIN_CREDIT_GRANT_SOURCE } from '@api/collections/credits/services/free-trial-state.util';
+import { ADMIN_CREDIT_GRANT_SOURCE } from '@api/collections/credits/services/never-paid-state.util';
 import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';

@@ -13,7 +13,6 @@ import { CreditReservationService } from '@api/collections/credits/services/cred
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditTransfersService } from '@api/collections/credits/services/credit-transfers.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { GenerationHoldRecoveryService } from '@api/collections/credits/services/generation-hold-recovery.service';
 import { GenerationLineReservationService } from '@api/collections/credits/services/generation-line-reservation.service';
@@ -37,7 +36,6 @@ import { ByokModule } from '@api/services/byok/byok.module';
 import { MediaGenerationReceiptsModule } from '@api/services/media-generation-receipts/media-generation-receipts.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { usesMeteredCredits } from '@genfeedai/config';
-import { ConfigModule } from '@libs/config/config.module';
 import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 
@@ -51,7 +49,6 @@ import { Module } from '@nestjs/common';
     CreditTransactionsService,
     CreditTransfersService,
     CreditsUtilsService,
-    FreeTrialService,
     GenerationBillingService,
     GenerationHoldRecoveryService,
     GenerationQuoteGroupService,
@@ -66,8 +63,6 @@ import { Module } from '@nestjs/common';
     ApiKeyHelperModule,
     ByokModule,
     CommonModule,
-    // FreeTrialService reads FREE_TRIAL_ROLLOUT_AT.
-    ConfigModule,
     CreditDeductionModule,
     MediaGenerationReceiptsModule,
     NotificationsPublisherModule,
@@ -84,7 +79,6 @@ import { Module } from '@nestjs/common';
     CreditReservationService,
     CreditTransactionsService,
     CreditTransfersService,
-    FreeTrialService,
     GenerationBillingService,
     GenerationHoldRecoveryService,
     GenerationQuoteGroupService,

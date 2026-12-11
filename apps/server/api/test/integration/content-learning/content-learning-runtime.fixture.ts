@@ -1360,7 +1360,7 @@ async function seedFirstCreditPackPurchase(
     '@genfeedai/contracts'
   );
   const { readIsNeverPaid } = await import(
-    '@api/collections/credits/services/free-trial-state.util'
+    '@api/collections/credits/services/never-paid-state.util'
   );
   await application.prisma.creditTransaction.create({
     data: {

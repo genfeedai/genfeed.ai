@@ -1485,13 +1485,6 @@
     {
       "category": "unbounded-read",
       "count": 1,
-      "file": "apps/server/api/src/collections/credits/services/free-trial.service.ts",
-      "growth": "config",
-      "target": "creditBalance"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
       "file": "apps/server/api/src/collections/credits/services/generation-billing.service.ts",
       "growth": "growing",
       "target": "creditTransaction"
@@ -2552,13 +2545,6 @@
       "file": "apps/server/api/src/services/integrations/heygen/services/heygen-voice-catalog.service.ts",
       "growth": "config",
       "target": "externalVoice"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
-      "file": "apps/server/api/src/services/lifecycle-emails/free-trial-emails.service.ts",
-      "growth": "config",
-      "target": "organization"
     },
     {
       "category": "unbounded-read",

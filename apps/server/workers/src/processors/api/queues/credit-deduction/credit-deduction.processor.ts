@@ -10,7 +10,6 @@ import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/mod
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { getCrunMediaKind } from '@api/services/integrations/crun/crun-media-kind.util';
 import { crunFundingBindingSchema } from '@api/services/integrations/crun/crun-task.schema';
-import { FreeTrialEmailsService } from '@api/services/lifecycle-emails/free-trial-emails.service';
 import { LowCreditThresholdService } from '@api/services/low-credit-threshold/low-credit-threshold.service';
 import {
   ActivityKey,
@@ -49,7 +48,6 @@ export class CreditDeductionProcessor extends WorkerHost {
     private readonly logger: LoggerService,
     private readonly prisma: PrismaService,
     private readonly lowCreditThreshold: LowCreditThresholdService,
-    private readonly freeTrialEmails: FreeTrialEmailsService,
     private readonly retryCreditBack: RetryCreditBackService,
   ) {
     super();
@@ -566,19 +564,13 @@ export class CreditDeductionProcessor extends WorkerHost {
           organizationId,
         );
       // Relative threshold (`LowCreditThresholdService`): one default image
-      // for a never-paid organization in its trial, 10% of the latest paid
-      // grant (never below one image) for a paying one.
-      const { isTrialSubject, threshold } =
+      // for a never-paid organization, 10% of the latest paid grant (never
+      // below one image) for a paying one.
+      const { threshold } =
         await this.lowCreditThreshold.resolve(organizationId);
 
       if (threshold === null || balance >= threshold) {
         return;
-      }
-
-      // Never-paid organizations also get "You're running low on credits"
-      // by email, once per organization (the email service owns that guard).
-      if (isTrialSubject) {
-        await this.freeTrialEmails.sendTrialCreditsLow(organizationId);
       }
 
       const publisher = this.redisService.getPublisher();

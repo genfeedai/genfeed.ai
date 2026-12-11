@@ -20,8 +20,7 @@ import {
   creditTransactionOptions,
 } from '@api/collections/credits/services/credit-transaction-options';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
-import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
+import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import {
@@ -106,7 +105,6 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     private readonly websocketService: NotificationsPublisherService,
     private readonly accessBootstrapCacheService: AccessBootstrapCacheService,
     private readonly transactionUtil: TransactionUtil,
-    private readonly freeTrialService: FreeTrialService,
   ) {}
 
   private async markOrganizationAsHavingCredits(
@@ -159,19 +157,6 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       if (!organization) {
         throw new BusinessLogicException('Organization not found');
-      }
-
-      // A charge for an already-admitted hold (late media settlement) or one
-      // allowed to overdraw still lands after the trial ends, exactly as it
-      // would once the expiry sweep has emptied the wallet.
-      const isSettlingAdmittedWork =
-        options?.referenceType === 'credit_reservation' ||
-        (options?.maxOverdraftCredits ?? 0) > 0;
-      if (!isSettlingAdmittedWork) {
-        await this.freeTrialService.assertTrialActive(
-          organizationId,
-          creditsToDeduct,
-        );
       }
 
       const { newBalance, wasApplied } =
@@ -402,16 +387,6 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     organizationId: string,
     requiredCredits: number,
   ): Promise<boolean> {
-    const spendable =
-      requiredCredits > 0
-        ? await this.freeTrialService.expiredTrialSpendableCredits(
-            organizationId,
-          )
-        : null;
-    if (typeof spendable === 'number') {
-      return requiredCredits <= spendable;
-    }
-
     const currentBalance =
       await this.getOrganizationCreditsBalance(organizationId);
 
@@ -459,10 +434,6 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     input: IReserveCreditsInput,
     admission?: CreditReservationAdmission,
   ): Promise<ICreditReservation> {
-    await this.freeTrialService.assertTrialActive(
-      input.organizationId,
-      input.amount,
-    );
     const account = await this.billingAccountsService.resolveForOrganization(
       input.organizationId,
     );

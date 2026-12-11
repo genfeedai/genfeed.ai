@@ -796,8 +796,6 @@
     "outLabel": "Plus de crédits",
     "outMessage": "Rechargez pour continuer à générer et à exécuter des workflows.",
     "topUp": "Recharger",
-    "trialEndedLabel": "Essai gratuit terminé",
-    "trialEndedMessage": "Les crédits gratuits ont expiré. Tout ce que vous avez créé reste dans votre bibliothèque.",
     "unaffordableLabel": "Crédits insuffisants",
     "unaffordableMessage": "Tout ce que vous avez créé reste dans votre bibliothèque. Achetez un pack de crédits ou choisissez une offre pour continuer à générer."
   },

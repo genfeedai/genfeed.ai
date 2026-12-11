@@ -2,11 +2,11 @@ import { resolveLowCreditThreshold } from '@api/collections/credits/services/low
 import { describe, expect, it } from 'vitest';
 
 describe('resolveLowCreditThreshold', () => {
-  it('uses one default image for a never-paid organization in its trial', () => {
+  it('uses one default image for a never-paid organization', () => {
     expect(
       resolveLowCreditThreshold({
         defaultImageCredits: 8,
-        isTrialSubject: true,
+        isNeverPaid: true,
         latestPaidGrantCredits: null,
       }),
     ).toBe(8);
@@ -16,7 +16,7 @@ describe('resolveLowCreditThreshold', () => {
     expect(
       resolveLowCreditThreshold({
         defaultImageCredits: null,
-        isTrialSubject: true,
+        isNeverPaid: true,
         latestPaidGrantCredits: null,
       }),
     ).toBeNull();
@@ -26,7 +26,7 @@ describe('resolveLowCreditThreshold', () => {
     expect(
       resolveLowCreditThreshold({
         defaultImageCredits: 8,
-        isTrialSubject: false,
+        isNeverPaid: false,
         latestPaidGrantCredits: 10_000,
       }),
     ).toBe(1000);
@@ -36,7 +36,7 @@ describe('resolveLowCreditThreshold', () => {
     expect(
       resolveLowCreditThreshold({
         defaultImageCredits: 30,
-        isTrialSubject: false,
+        isNeverPaid: false,
         latestPaidGrantCredits: 100,
       }),
     ).toBe(30);
@@ -46,7 +46,7 @@ describe('resolveLowCreditThreshold', () => {
     expect(
       resolveLowCreditThreshold({
         defaultImageCredits: null,
-        isTrialSubject: false,
+        isNeverPaid: false,
         latestPaidGrantCredits: 255,
       }),
     ).toBe(26);
@@ -56,7 +56,7 @@ describe('resolveLowCreditThreshold', () => {
     expect(
       resolveLowCreditThreshold({
         defaultImageCredits: 0,
-        isTrialSubject: false,
+        isNeverPaid: false,
         latestPaidGrantCredits: null,
       }),
     ).toBeNull();

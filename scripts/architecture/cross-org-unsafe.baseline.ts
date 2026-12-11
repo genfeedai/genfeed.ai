@@ -403,14 +403,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // is cross-organization.
     {
       file: 'apps/server/api/src/collections/credits/services/credits.utils.service.ts',
-      line: 702,
-    },
-    // The free-trial expiry sweep discovers never-paid organizations past the
-    // window across tenants; each one is then expired in its own
-    // organization-scoped serializable transaction.
-    {
-      file: 'apps/server/api/src/collections/credits/services/free-trial.service.ts',
-      line: 160,
+      line: 673,
     },
     // Free-credit abuse gate: the same mailbox, IP and grant velocity are
     // compared across all other users' organizations by design.

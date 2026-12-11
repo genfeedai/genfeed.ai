@@ -81,7 +81,7 @@ function PlanChoiceScreen() {
   }
 
   // Paid, comped or a platform admin: nothing to choose here.
-  if (accessState.trialEndsAt == null || isSuperAdmin) {
+  if (accessState.isNeverPaid !== true || isSuperAdmin) {
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4 pt-12">
         <h1 className="text-3xl font-semibold tracking-tight text-foreground">

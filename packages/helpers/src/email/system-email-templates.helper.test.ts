@@ -5,7 +5,6 @@ import {
   buildCollaborationEmailBody,
   buildContentRecapEmailBody,
   buildCreditAlertEmailBody,
-  buildFreeTrialVisualHtml,
   buildGenerationEmailBody,
   buildLifecycleVisualHtml,
   buildPublishingConnectionEmailBody,
@@ -139,12 +138,6 @@ describe('other system email bodies', () => {
     );
     expect(buildLifecycleVisualHtml('win-back')).toBe('');
     expect(buildLifecycleVisualHtml('checkout-recovery')).toBe('');
-  });
-
-  it('adds a status figure to each free-trial notice', () => {
-    expect(buildFreeTrialVisualHtml('trial-ending')).toContain('24 hours');
-    expect(buildFreeTrialVisualHtml('trial-ended')).toContain('Ended');
-    expect(buildFreeTrialVisualHtml('unknown')).toBe('');
   });
 
   it('escapes the workflow label and error', () => {

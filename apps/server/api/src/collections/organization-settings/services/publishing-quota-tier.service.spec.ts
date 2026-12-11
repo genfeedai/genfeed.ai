@@ -1,10 +1,15 @@
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
+import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { hasOrganizationBilling } from '@genfeedai/config';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ModuleRef } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@api/collections/credits/services/never-paid-state.util', () => ({
+  readIsNeverPaid: vi.fn(),
+}));
 
 vi.mock('@genfeedai/config', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@genfeedai/config')>()),
@@ -12,14 +17,11 @@ vi.mock('@genfeedai/config', async (importOriginal) => ({
 }));
 
 describe('PublishingQuotaTierService', () => {
-  const state = { trialEndsAt: null as Date | null };
   const isGated = { value: false, fails: false };
   const logger = { warn: vi.fn() } as unknown as LoggerService;
   const moduleRef = {
     get: (token: unknown) => {
-      if (token === FreeTrialService) {
-        return { getState: async () => ({ ...state, isTrialExpired: false }) };
-      }
+      if (token === PrismaService) return {};
       if (token === OrganizationPaidAccessService) {
         return {
           isSubscriptionGatedFresh: async () => {
@@ -35,7 +37,7 @@ describe('PublishingQuotaTierService', () => {
 
   beforeEach(() => {
     vi.mocked(hasOrganizationBilling).mockReturnValue(true);
-    state.trialEndsAt = null;
+    vi.mocked(readIsNeverPaid).mockResolvedValue(false);
     isGated.value = false;
     isGated.fails = false;
     service = new PublishingQuotaTierService(moduleRef, logger);
@@ -47,7 +49,7 @@ describe('PublishingQuotaTierService', () => {
   });
 
   it('is trial for an organization that never paid', async () => {
-    state.trialEndsAt = new Date('2026-11-28T00:00:00Z');
+    vi.mocked(readIsNeverPaid).mockResolvedValue(true);
     expect(await service.resolve('org-1')).toBe('trial');
   });
 

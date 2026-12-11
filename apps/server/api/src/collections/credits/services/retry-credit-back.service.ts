@@ -1,7 +1,7 @@
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { BALANCE_TX_OPTIONS } from '@api/collections/credits/services/credit-transaction-options';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
+import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import {
   decideRetryCreditBack,
   normalizeBriefPrompt,
@@ -50,7 +50,7 @@ function briefTextsOf(attempt: {
  * regenerates the same brief on the same model within 24 hours (#7730). The
  * grant is its own ledger entry, written after the retry's charge settles, so
  * quote, hold and settlement parity is untouched. Drafts never count as an
- * attempt, a free-trial organization earns nothing, and a per-user cap bounds
+ * attempt, a never-paid organization earns nothing, and a per-user cap bounds
  * the total. Best effort: a failed grant must never fail the charge.
  */
 @Traced()
@@ -61,7 +61,6 @@ export class RetryCreditBackService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly credits: CreditsUtilsService,
-    private readonly freeTrial: FreeTrialService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -104,7 +103,7 @@ export class RetryCreditBackService {
     const since = new Date(
       retry.createdAt.getTime() - RETRY_CREDIT_BACK_WINDOW_MS,
     );
-    const trial = await this.freeTrial.getState(organizationId);
+    const isNeverPaid = await readIsNeverPaid(this.prisma, organizationId);
     const hasPriorAttempt = await this.hasPriorAttempt({
       brandId: retry.brandId,
       createdAt: retry.createdAt,
@@ -126,7 +125,7 @@ export class RetryCreditBackService {
         ),
         hasPriorAttempt,
         isDraft: false,
-        isTrialSubject: trial.trialEndsAt !== null,
+        isNeverPaid,
       });
     // Cheap early exit only. The amount is decided again inside the ledger
     // transaction, so concurrent grants cannot both spend the same cap.
@@ -179,7 +178,10 @@ export class RetryCreditBackService {
       return 0;
     }
     const now = new Date();
-    const trial = await this.freeTrial.getState(input.organizationId);
+    const isNeverPaid = await readIsNeverPaid(
+      this.prisma,
+      input.organizationId,
+    );
     const hasPriorAttempt = await this.hasPriorAttempt({
       brandId: input.brandId,
       createdAt: now,
@@ -198,7 +200,7 @@ export class RetryCreditBackService {
       ),
       hasPriorAttempt,
       isDraft: false,
-      isTrialSubject: trial.trialEndsAt !== null,
+      isNeverPaid,
     });
   }
 

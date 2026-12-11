@@ -58,10 +58,6 @@ vi.mock('@api/services/turbo-run/turbo-run.service', () => ({
   TurboRunService: class TurboRunService {},
 }));
 
-vi.mock('@api/collections/credits/services/free-trial.service', () => ({
-  FreeTrialService: class FreeTrialService {},
-}));
-
 vi.mock(
   '@api/services/low-credit-threshold/low-credit-threshold.service',
   () => ({
@@ -109,10 +105,6 @@ describe('AuthBootstrapService', () => {
   const defaultGenerationAffordability = {
     canAffordDefaultGeneration: vi.fn(),
   };
-  const freeTrialService = {
-    expiredTrialSpendableCredits: vi.fn(),
-    getState: vi.fn(),
-  };
   const lowCreditThresholdService = {
     resolve: vi.fn(),
   };
@@ -132,7 +124,6 @@ describe('AuthBootstrapService', () => {
       streaksService as never,
       usersService as never,
       defaultGenerationAffordability as never,
-      freeTrialService as never,
       lowCreditThresholdService as never,
     );
 
@@ -168,12 +159,8 @@ describe('AuthBootstrapService', () => {
     defaultGenerationAffordability.canAffordDefaultGeneration.mockResolvedValue(
       true,
     );
-    freeTrialService.getState.mockResolvedValue({
-      isTrialExpired: false,
-      trialEndsAt: null,
-    });
     lowCreditThresholdService.resolve.mockResolvedValue({
-      isTrialSubject: false,
+      isNeverPaid: false,
       threshold: null,
     });
 
@@ -418,55 +405,9 @@ describe('AuthBootstrapService', () => {
     },
   );
 
-  it.each([
-    [false, '2026-10-13T09:00:00.000Z'],
-    [true, '2026-10-01T09:00:00.000Z'],
-  ])(
-    'exposes the free-trial window (expired: %s)',
-    async (isTrialExpired, trialEndsAt) => {
-      freeTrialService.getState.mockResolvedValue({
-        isTrialExpired,
-        trialEndsAt: new Date(trialEndsAt),
-      });
-      freeTrialService.expiredTrialSpendableCredits.mockResolvedValue(0);
-      defaultGenerationAffordability.canAffordDefaultGeneration.mockResolvedValue(
-        !isTrialExpired,
-      );
-
-      const result = await service.getBootstrap({
-        context: { organizationId: 'org_1', userId: 'user_1' },
-        user: { id: 'user_1', organizationId: 'org_1', userId: 'user_1' },
-      } as never);
-
-      expect(result.access.isTrialExpired).toBe(isTrialExpired);
-      expect(result.access.trialEndsAt).toBe(trialEndsAt);
-      expect(freeTrialService.getState).toHaveBeenCalledWith('org_1');
-    },
-  );
-
-  it('does not show the expired-trial state while earned credits cover a default generation', async () => {
-    freeTrialService.getState.mockResolvedValue({
-      isTrialExpired: true,
-      trialEndsAt: new Date('2026-10-01T09:00:00.000Z'),
-    });
-    freeTrialService.expiredTrialSpendableCredits.mockResolvedValue(25);
-    defaultGenerationAffordability.canAffordDefaultGeneration.mockImplementation(
-      async ({ balance }: { balance: number }) => balance >= 10,
-    );
-
-    const result = await service.getBootstrap({
-      context: { organizationId: 'org_1', userId: 'user_1' },
-      user: { id: 'user_1', organizationId: 'org_1', userId: 'user_1' },
-    } as never);
-
-    expect(result.access.isTrialExpired).toBe(false);
-    expect(result.access.canAffordDefaultGeneration).toBe(true);
-    expect(result.access.trialEndsAt).toBe('2026-10-01T09:00:00.000Z');
-  });
-
   it('carries the server-computed low-balance threshold for the banner', async () => {
     lowCreditThresholdService.resolve.mockResolvedValue({
-      isTrialSubject: false,
+      isNeverPaid: false,
       threshold: 590,
     });
 
@@ -479,14 +420,29 @@ describe('AuthBootstrapService', () => {
     expect(lowCreditThresholdService.resolve).toHaveBeenCalledWith('org_1');
   });
 
-  it('reports no trial window for an organization outside the trial', async () => {
+  it('reports whether the organization has never paid', async () => {
+    lowCreditThresholdService.resolve.mockResolvedValue({
+      isNeverPaid: true,
+      threshold: null,
+    });
+
     const result = await service.getBootstrap({
       context: { organizationId: 'org_1', userId: 'user_1' },
       user: { id: 'user_1', organizationId: 'org_1', userId: 'user_1' },
     } as never);
 
-    expect(result.access.isTrialExpired).toBe(false);
-    expect(result.access.trialEndsAt).toBeNull();
+    expect(result.access.isNeverPaid).toBe(true);
+    expect(result.access.lowCreditThreshold).toBeNull();
+    expect(result.access.canAffordDefaultGeneration).toBe(true);
+  });
+
+  it('reports a paying organization as not never-paid', async () => {
+    const result = await service.getBootstrap({
+      context: { organizationId: 'org_1', userId: 'user_1' },
+      user: { id: 'user_1', organizationId: 'org_1', userId: 'user_1' },
+    } as never);
+
+    expect(result.access.isNeverPaid).toBe(false);
   });
 
   it('leaves affordability unknown without an organization', async () => {
@@ -496,8 +452,7 @@ describe('AuthBootstrapService', () => {
     } as never);
 
     expect(result.access).not.toHaveProperty('canAffordDefaultGeneration');
-    expect(result.access).not.toHaveProperty('trialEndsAt');
-    expect(freeTrialService.getState).not.toHaveBeenCalled();
+    expect(result.access).not.toHaveProperty('isNeverPaid');
     expect(
       defaultGenerationAffordability.canAffordDefaultGeneration,
     ).not.toHaveBeenCalled();
@@ -595,13 +550,12 @@ describe('AuthBootstrapService', () => {
         hasGeneratedFirstAsset: false,
         isOnboardingCompleted: true,
         isSuperAdmin: false,
-        isTrialExpired: false,
+        isNeverPaid: false,
         lowCreditThreshold: null,
         memberRole: null,
         organizationId,
         subscriptionStatus: SubscriptionStatus.TRIALING,
         subscriptionTier: SubscriptionTier.SCALE,
-        trialEndsAt: null,
         userId,
       },
       brands: [

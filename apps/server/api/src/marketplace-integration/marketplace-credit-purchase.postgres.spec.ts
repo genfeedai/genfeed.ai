@@ -7,7 +7,6 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import type { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import type { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
@@ -284,9 +283,6 @@ describe.skipIf(!connectionString)(
           invalidateForOrganization: vi.fn().mockResolvedValue(undefined),
         } as unknown as AccessBootstrapCacheService,
         new TransactionUtil(prisma, logger),
-        {
-          assertTrialActive: vi.fn().mockResolvedValue(undefined),
-        } as unknown as FreeTrialService,
       );
       service = new MarketplaceCreditPurchaseService(
         logger,

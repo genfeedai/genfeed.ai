@@ -1,7 +1,6 @@
 import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { StreaksService } from '@api/collections/streaks/services/streaks.service';
@@ -86,7 +85,6 @@ export class AuthBootstrapService {
     private readonly streaksService: StreaksService,
     private readonly usersService: UsersService,
     private readonly defaultGenerationAffordability: DefaultGenerationAffordabilityService,
-    private readonly freeTrialService: FreeTrialService,
     private readonly lowCreditThresholdService: LowCreditThresholdService,
   ) {}
 
@@ -424,16 +422,9 @@ export class AuthBootstrapService {
     base: BootstrapBaseData,
     organizationId: string,
   ): Promise<AccessBootstrapCachePayload['access']> {
-    const trial = await this.freeTrialService.getState(organizationId);
-    // Past the trial only earned credits are spendable, so the paywall follows
-    // them: an expired organization whose earned credits cover a default
-    // generation is not shown the expired-trial state.
-    const spendableBalance = trial.isTrialExpired
-      ? await this.freeTrialService.expiredTrialSpendableCredits(organizationId)
-      : null;
     const [canAffordDefaultGeneration, lowCredits] = await Promise.all([
       this.defaultGenerationAffordability.canAffordDefaultGeneration({
-        balance: spendableBalance ?? base.access.creditsBalance,
+        balance: base.access.creditsBalance,
         organizationDefaultImageModel: base.settings?.defaultImageModel,
         organizationId,
       }),
@@ -442,10 +433,8 @@ export class AuthBootstrapService {
     return {
       ...base.access,
       canAffordDefaultGeneration,
-      isTrialExpired:
-        trial.isTrialExpired && canAffordDefaultGeneration !== true,
+      isNeverPaid: lowCredits.isNeverPaid,
       lowCreditThreshold: lowCredits.threshold,
-      trialEndsAt: trial.trialEndsAt?.toISOString() ?? null,
     };
   }
 

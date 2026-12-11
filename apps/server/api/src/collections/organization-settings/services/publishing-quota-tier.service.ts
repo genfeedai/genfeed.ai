@@ -1,5 +1,6 @@
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
+import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { hasOrganizationBilling } from '@genfeedai/config';
 import type { PublishingQuotaTier } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -16,10 +17,9 @@ import { ModuleRef } from '@nestjs/core';
  * - anything else that paid or was comped (a credit pack, a warm-up workspace,
  *   an operator grant): `credits`.
  *
- * "Never paid" is the free-trial reading (`FreeTrialService.getState`): a trial
- * end date means no paid grant, subscription or operator comp exists. The two
- * services are reached through `ModuleRef` because this runs in the API and in
- * the workers, which hold them in different modules.
+ * "Never paid" is `readIsNeverPaid`: no paid grant, subscription or operator
+ * comp exists. The services are reached through `ModuleRef` because this runs
+ * in the API and in the workers, which hold them in different modules.
  */
 @Traced()
 @Injectable()
@@ -39,9 +39,8 @@ export class PublishingQuotaTierService {
   async resolve(organizationId: string): Promise<PublishingQuotaTier> {
     if (!hasOrganizationBilling()) return 'unmetered';
     try {
-      const freeTrial = this.moduleRef.get(FreeTrialService, { strict: false });
-      const state = await freeTrial.getState(organizationId);
-      if (state.trialEndsAt !== null) return 'trial';
+      const prisma = this.moduleRef.get(PrismaService, { strict: false });
+      if (await readIsNeverPaid(prisma, organizationId)) return 'trial';
 
       const paidAccess = this.moduleRef.get(OrganizationPaidAccessService, {
         strict: false,

@@ -14,7 +14,7 @@ const eligible: RetryCreditBackInput = {
   earnedInWindowCredits: 0,
   hasPriorAttempt: true,
   isDraft: false,
-  isTrialSubject: false,
+  isNeverPaid: false,
 };
 
 describe('decideRetryCreditBack', () => {
@@ -30,7 +30,7 @@ describe('decideRetryCreditBack', () => {
 
   it.each([
     ['a draft retry', { isDraft: true }],
-    ['a free-trial organization', { isTrialSubject: true }],
+    ['a never-paid organization', { isNeverPaid: true }],
     ['a first attempt', { hasPriorAttempt: false }],
     ['a free generation', { chargedCredits: 0 }],
     ['a negative charge', { chargedCredits: -40 }],

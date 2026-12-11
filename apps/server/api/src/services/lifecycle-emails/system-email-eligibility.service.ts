@@ -1,5 +1,4 @@
-import { readFreeTrialState } from '@api/collections/credits/services/free-trial-state.util';
-import { SERVER_TOKENS, type ServerConfig } from '@api/server.dependencies';
+import { SERVER_TOKENS } from '@api/server.dependencies';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -10,7 +9,6 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types';
-import { resolveFreeTrialRolloutAt } from '@genfeedai/contracts/constants';
 import { CredentialPlatform, type Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
@@ -41,7 +39,6 @@ export const GENERATED_CONTENT_FILTER = {
 export class SystemEmailEligibilityService {
   constructor(
     @Inject(SERVER_TOKENS.prisma) private readonly prisma: PrismaService,
-    @Inject(SERVER_TOKENS.config) private readonly config: ServerConfig,
   ) {}
 
   async shouldSend(input: SystemEmailEligibilityInput): Promise<boolean> {
@@ -103,17 +100,12 @@ export class SystemEmailEligibilityService {
               spendable > 0 &&
               spendable < threshold;
       }
-      // A trial notice is stale once the organization pays (it leaves the
-      // trial). "Ends soon" and "running low" are also stale once it ended.
+      // The free trial is gone: a trial notice still queued from before is
+      // stale and never sent.
       case 'trial-ending':
-      case 'trial-credits-low': {
-        const trial = await this.readTrial(input.organizationId);
-        return trial.trialEndsAt !== null && !trial.isTrialExpired;
-      }
       case 'trial-ended':
-        return (
-          (await this.readTrial(input.organizationId)).trialEndsAt !== null
-        );
+      case 'trial-credits-low':
+        return false;
       case 'checkout-recovery': {
         const deliveryId =
           typeof data.lifecycleDeliveryId === 'string'
@@ -155,16 +147,6 @@ export class SystemEmailEligibilityService {
       default:
         return true;
     }
-  }
-
-  /** Trial state at send time, with the same rollout floor as admission. */
-  private readTrial(organizationId: string) {
-    return readFreeTrialState(
-      this.prisma,
-      organizationId,
-      new Date(),
-      resolveFreeTrialRolloutAt(this.config.get('FREE_TRIAL_ROLLOUT_AT')),
-    );
   }
 
   /** A recap only goes out when the closed period actually produced outputs. */

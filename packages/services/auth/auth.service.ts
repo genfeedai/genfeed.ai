@@ -27,13 +27,8 @@ export interface AccessBootstrapState {
    * unknown, which never reads as "cannot afford".
    */
   canAffordDefaultGeneration?: boolean;
-  /**
-   * When the organization's 3-day free trial ends (ISO 8601); null when the
-   * trial does not apply (it paid, or billing is off).
-   */
-  trialEndsAt?: string | null;
-  /** The free trial is over and the organization never paid. */
-  isTrialExpired?: boolean;
+  /** The organization never paid: no credits and no publishing until it does. */
+  isNeverPaid?: boolean;
   /**
    * Balance below which the low-balance warning shows (server-computed,
    * relative to the organization's plan or pack). Null or absent means no

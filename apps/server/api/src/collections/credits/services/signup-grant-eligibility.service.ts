@@ -1,6 +1,6 @@
 import { hashToken } from '@api/auth/shared/pkce.util';
 import { hashCanonicalEmail } from '@api/auth/shared/signup-email-policy.util';
-import { isFreeTrialEnforced } from '@api/collections/credits/services/free-trial-state.util';
+import { isPaidStartEnforced } from '@api/collections/credits/services/never-paid-state.util';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -75,7 +75,7 @@ export class SignupGrantEligibilityService {
       userId: string;
     },
   ): Promise<SignupGrantEligibility> {
-    if (!isFreeTrialEnforced()) {
+    if (!isPaidStartEnforced()) {
       return { cardKey: null, emailKey: null, ipKey: null, isEligible: true };
     }
     const { cardKey = null, isCardRequired = false, source, userId } = input;

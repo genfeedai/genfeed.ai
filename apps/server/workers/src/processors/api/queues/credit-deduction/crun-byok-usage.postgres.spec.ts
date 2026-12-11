@@ -225,7 +225,6 @@ describe('Crun BYOK usage real Serializable ledger boundaries', () => {
       logger as never,
       prisma as never,
       {} as never,
-      {} as never,
       { grantBestEffort: async () => undefined } as never,
     );
     const data: CreditDeductionJobData = {
