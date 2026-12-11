@@ -69,6 +69,7 @@ function makeApproval(origin: string) {
 
 interface HoldInput {
   isConfirmedInConversation?: boolean;
+  isHumanApproval?: boolean;
 }
 
 function makeHold(veto?: BrandedPublishHoldException) {
@@ -79,11 +80,12 @@ function makeHold(veto?: BrandedPublishHoldException) {
   };
 }
 
-/** A hold that lets a post through only when the person confirmed it in the conversation. */
+/** A hold that lets a post through only when a member approved it in the app or confirmed it in the conversation. */
 function makeConfirmationHold() {
   return {
     assertPostPublishable: vi.fn(async (input?: HoldInput) => {
-      if (!input?.isConfirmedInConversation) throw veto();
+      if (!input?.isConfirmedInConversation && !input?.isHumanApproval)
+        throw veto();
     }),
   };
 }
@@ -253,6 +255,98 @@ describe('PublishApprovalsService branded publish hold', () => {
     );
 
     await expect(approve(bare)).resolves.toMatchObject({ postId: 'post-1' });
+  });
+
+  describe('reusing an approval for the same scope', () => {
+    function reuseFixture(storedProvenance: Record<string, unknown>) {
+      const { publishApproval, service } = createService(
+        makeConfirmationHold(),
+      );
+      const stored = {
+        ...makeApproval('mcp'),
+        provenance: storedProvenance,
+        status: PublishApprovalStatus.APPROVED,
+      };
+      publishApproval.findFirst.mockResolvedValue(stored);
+      const post = (
+        service as unknown as {
+          prisma: { post: { updateMany: ReturnType<typeof vi.fn> } };
+        }
+      ).prisma.post;
+      post.updateMany = vi.fn().mockResolvedValue({ count: 1 });
+      return { publishApproval, service };
+    }
+
+    it('records the confirmation on the reused approval so the claim is not held', async () => {
+      const { publishApproval, service } = reuseFixture({
+        origin: ActionOrigin.MCP,
+        source: 'typed-publish-approval',
+      });
+
+      const approval = await runWithActionOrigin(
+        { isConfirmedInConversation: true, origin: ActionOrigin.MCP },
+        () => approve(service),
+      );
+
+      expect(publishApproval.create).not.toHaveBeenCalled();
+      const written = publishApproval.update.mock.calls[0]?.[0].data.provenance;
+      expect(written).toEqual(
+        expect.objectContaining({
+          isConfirmedInConversation: true,
+          origin: ActionOrigin.MCP,
+        }),
+      );
+      expect(approval.provenance).toEqual(written);
+    });
+
+    it('records a member approving in the app on an approval an MCP publish minted', async () => {
+      const { publishApproval, service } = reuseFixture({
+        origin: ActionOrigin.MCP,
+        source: 'typed-publish-approval',
+      });
+
+      await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        approve(service),
+      );
+
+      expect(publishApproval.update.mock.calls[0]?.[0].data.provenance).toEqual(
+        expect.objectContaining({ origin: ActionOrigin.UI }),
+      );
+    });
+
+    it('never lowers a confirmation the approval already carries', async () => {
+      const { publishApproval, service } = reuseFixture({
+        isConfirmedInConversation: true,
+        origin: ActionOrigin.MCP,
+        source: 'typed-publish-approval',
+      });
+
+      await runWithActionOrigin(
+        { isConfirmedInConversation: true, origin: ActionOrigin.MCP },
+        () => approve(service),
+      );
+
+      expect(publishApproval.update).not.toHaveBeenCalled();
+    });
+
+    it('does not take the confirmation from the caller-supplied provenance', async () => {
+      const { publishApproval, service } = reuseFixture({
+        origin: ActionOrigin.MCP,
+        source: 'typed-publish-approval',
+      });
+
+      await runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+        service.createForCurrentPost({
+          actorUserId: 'user-1',
+          mode: 'scheduled',
+          organizationId: 'org-1',
+          postId: 'post-1',
+          provenance: { isConfirmedInConversation: true },
+        }),
+      ).catch(() => undefined);
+
+      expect(publishApproval.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('claiming for execution', () => {
