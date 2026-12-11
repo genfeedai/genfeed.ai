@@ -13,6 +13,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type DropdownStatus from '@ui/dropdowns/status/DropdownStatus';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -482,6 +483,63 @@ describe('IngredientsListContent', () => {
     expect(
       screen.getByText('Landscape').closest('[class*="bg-tertiary"]'),
     ).not.toBeNull();
+  });
+
+  describe('video hover preview', () => {
+    it('plays the video, muted and looping, while the pointer is on its thumbnail', async () => {
+      const user = userEvent.setup();
+      renderContent({
+        filteredIngredients: [videoIngredient],
+        singularType: IngredientCategory.INGREDIENT,
+        type: 'ingredients',
+      });
+      expect(
+        screen.queryByTestId('ingredient-video-hover-preview'),
+      ).not.toBeInTheDocument();
+
+      await user.hover(
+        screen.getByRole('img', { name: 'A red apple on a table' }),
+      );
+
+      const card = await screen.findByTestId('ingredient-video-hover-preview');
+      const video = card.querySelector('video');
+      expect(video).toHaveAttribute('src', videoIngredient.ingredientUrl);
+      expect(video?.autoplay).toBe(true);
+      expect(video?.muted).toBe(true);
+      expect(video?.loop).toBe(true);
+
+      await user.unhover(
+        screen.getByRole('img', { name: 'A red apple on a table' }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId('ingredient-video-hover-preview'),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
+    it('offers no preview for a video that is still generating or an image', () => {
+      renderContent({
+        filteredIngredients: [
+          {
+            ...videoIngredient,
+            id: 'video-processing',
+            status: IngredientStatus.PROCESSING,
+          } as unknown as IIngredient,
+          {
+            ...baseIngredient,
+            category: IngredientCategory.IMAGE,
+            id: 'image-1',
+          } as unknown as IIngredient,
+        ],
+        singularType: IngredientCategory.INGREDIENT,
+        type: 'ingredients',
+      });
+
+      expect(
+        screen.queryByTestId('ingredient-video-hover-trigger'),
+      ).not.toBeInTheDocument();
+    });
   });
 
   it('shows the origin of every list row in its own column', () => {

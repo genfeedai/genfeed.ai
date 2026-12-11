@@ -65,6 +65,7 @@ import IngredientTagChips from '@/components/ingredients/ingredient-tag-chips';
 import { requestLibraryAssetRename } from '@/components/ingredients/inspector/library-asset-metadata-event';
 import LibraryAssetTypeBadge from '@/components/ingredients/library-asset-type-badge';
 import IngredientsMediaGrid from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
+import { resolveIngredientAspectRatio } from '@/components/ingredients/list/media-grid/ingredient-aspect-ratio.util';
 import {
   getIngredientTileKind,
   isIngredientPlayable,
@@ -75,6 +76,7 @@ import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import FailedIngredientsRecovery from '@/features/ingredients/components/ingredients/list/recovery/FailedIngredientsRecovery';
 import IngredientSound from '@/features/ingredients/components/ingredients/sound/IngredientSound';
 import IngredientStatusCell from '@/features/ingredients/components/list/content/IngredientStatusCell';
+import IngredientVideoHoverPreview from '@/features/ingredients/components/list/content/IngredientVideoHoverPreview';
 import type { IngredientsListContentProps } from '@/features/ingredients/props/ingredients-list.props';
 import type { IngredientTimeGroupHeadingProps } from '@/props/content/ingredient.props';
 
@@ -185,13 +187,16 @@ function IngredientTablePreview({ ingredient }: { ingredient: IIngredient }) {
       ? grant.url
       : ''
     : legacyPosterUrl;
-  const videoUrl =
+  // The playable file, whatever the thumbnail shows: hovering a video row's
+  // thumbnail plays it, even when a poster frame is what the cell displays.
+  const playableVideoUrl =
     videoAsset &&
-    !previewUrl &&
     !isFailedIngredient(ingredient) &&
     ingredient.status !== IngredientStatus.PROCESSING
       ? grant
-        ? grant.state === 'READY'
+        ? grant.state === 'READY' &&
+          grant.url &&
+          !IMAGE_URL_EXTENSION_PATTERN.test(grant.url)
           ? grant.url
           : null
         : legacyVideoUrl &&
@@ -200,37 +205,26 @@ function IngredientTablePreview({ ingredient }: { ingredient: IIngredient }) {
           ? legacyVideoUrl
           : null
       : null;
+  const videoUrl = previewUrl ? null : playableVideoUrl;
 
-  if (videoUrl) {
-    return (
-      <IngredientTableVideoPreview
-        key={videoUrl}
-        url={videoUrl}
-        label={label}
-      />
-    );
-  }
-
-  if (!previewUrl) {
-    return (
-      <div
-        aria-label={label}
-        className="flex size-10 items-center justify-center rounded-md bg-foreground/5 text-muted-foreground"
-        data-testid="ingredient-preview-fallback"
-        role="img"
-      >
-        {videoAsset ? (
-          <Film className="size-4" />
-        ) : isAudio ? (
-          <Music className="size-4" />
-        ) : (
-          <ImageIcon className="size-4" />
-        )}
-      </div>
-    );
-  }
-
-  return (
+  const thumbnail = videoUrl ? (
+    <IngredientTableVideoPreview key={videoUrl} url={videoUrl} label={label} />
+  ) : !previewUrl ? (
+    <div
+      aria-label={label}
+      className="flex size-10 items-center justify-center rounded-md bg-foreground/5 text-muted-foreground"
+      data-testid="ingredient-preview-fallback"
+      role="img"
+    >
+      {videoAsset ? (
+        <Film className="size-4" />
+      ) : isAudio ? (
+        <Music className="size-4" />
+      ) : (
+        <ImageIcon className="size-4" />
+      )}
+    </div>
+  ) : (
     <div className="relative size-10 overflow-hidden rounded-md bg-foreground/5">
       <Image
         alt={label}
@@ -254,6 +248,18 @@ function IngredientTablePreview({ ingredient }: { ingredient: IIngredient }) {
         </span>
       ) : null}
     </div>
+  );
+
+  return playableVideoUrl ? (
+    <IngredientVideoHoverPreview
+      aspectRatio={resolveIngredientAspectRatio(ingredient)}
+      label={label}
+      videoUrl={playableVideoUrl}
+    >
+      {thumbnail}
+    </IngredientVideoHoverPreview>
+  ) : (
+    thumbnail
   );
 }
 
