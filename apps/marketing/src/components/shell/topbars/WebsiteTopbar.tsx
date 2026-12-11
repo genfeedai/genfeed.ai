@@ -240,6 +240,7 @@ export default function WebsiteTopbar({
   hasPresets?: boolean;
 }) {
   const copy = useChromeCopy().topbar;
+  const startLabel = copy.start.replace('{price}', FIRST_PAYMENT_PRICE);
   const locale = useMarketingLocale();
   const isSignedIn = useDeferredIsSignedIn();
   const isHeroCtaRevealed = useHeroCtaRevealed();
@@ -332,9 +333,7 @@ export default function WebsiteTopbar({
                 trackingData={{ action: 'start_signup' }}
                 trackingName="topbar_cta_click"
               >
-                <a href={getAppSignUpUrl()}>
-                  {copy.start(FIRST_PAYMENT_PRICE)}
-                </a>
+                <a href={getAppSignUpUrl()}>{startLabel}</a>
               </ButtonTracked>
               <ButtonTracked
                 asChild
@@ -343,9 +342,7 @@ export default function WebsiteTopbar({
                 trackingData={{ action: 'start_signup' }}
                 trackingName="topbar_cta_click"
               >
-                <a href={getAppSignUpUrl()}>
-                  {copy.start(FIRST_PAYMENT_PRICE)}
-                </a>
+                <a href={getAppSignUpUrl()}>{startLabel}</a>
               </ButtonTracked>
             </div>
           ) : (

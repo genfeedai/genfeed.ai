@@ -1,3 +1,4 @@
+import { FIRST_PAYMENT_PRICE } from '@data/first-payment';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import {
@@ -62,7 +63,10 @@ export default function HomeHero({
           data-testid="home-hero-actions"
         >
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <HomeStartAction locale={locale} trackingName="home_hero_click" />
+            <HomeStartAction
+              label={copy.hero.start(FIRST_PAYMENT_PRICE)}
+              trackingName="home_hero_click"
+            />
           </div>
           <HomePriceLine locale={locale} />
         </div>

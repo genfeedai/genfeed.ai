@@ -69,7 +69,8 @@ export interface TopbarCopy {
   /** The link under each column of the phone menu to the group's full page. */
   seeAll: string;
   /** The bar's one call to action; takes the first payment, already formatted. */
-  start: (price: string) => string;
+  /** Carries a `{price}` token, filled in by the top bar; copy that crosses to the client cannot hold functions. */
+  start: string;
 }
 
 export type FooterLinkKey =

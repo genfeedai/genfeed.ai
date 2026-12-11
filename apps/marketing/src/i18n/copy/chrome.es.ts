@@ -236,6 +236,6 @@ export const CHROME_COPY_ES: ChromeCopy = {
     openGenfeed: 'Abrir Genfeed',
     openMenu: 'Abrir el menú',
     seeAll: 'Ver todo',
-    start: (price) => `Empieza por ${price}`,
+    start: 'Empieza por {price}',
   },
 };

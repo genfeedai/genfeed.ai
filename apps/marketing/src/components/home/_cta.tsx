@@ -1,3 +1,4 @@
+import { FIRST_PAYMENT_PRICE } from '@data/first-payment';
 import {
   GridFrame,
   GridFrameCell,
@@ -34,7 +35,7 @@ export default function HomeCTA({
 
               <div className="flex flex-row flex-wrap items-center justify-center gap-3">
                 <HomeStartAction
-                  locale={locale}
+                  label={copy.hero.start(FIRST_PAYMENT_PRICE)}
                   trackingName="home_cta_click"
                 />
               </div>
