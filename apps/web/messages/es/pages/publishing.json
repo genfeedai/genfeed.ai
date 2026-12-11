@@ -197,7 +197,7 @@
     "newCadence": "Cadencia nueva",
     "publishAgain": "Publicar de nuevo",
     "republishDescription": "Esto cambia la programación. Los posts ya publicados se vuelven a publicar como posts nuevos.",
-    "republishOutcomesBody": "El calendario sigue la hora de publicación de cada post. Volver a publicar crea un nuevo post programado; los posts sin publicar se reprograman.",
+    "republishOutcomesBody": "El calendario sigue la hora de publicación de cada post. Si algún post ya está publicado, se programan todos de nuevo como un grupo nuevo y el grupo original no cambia. Si ninguno está publicado, se modifica la programación de los posts existentes.",
     "republishOutcomesTitle": "Programación de publicación",
     "republishTitle": "¿Publicar a la nueva hora?",
     "saveCadence": "Guardar la cadencia",

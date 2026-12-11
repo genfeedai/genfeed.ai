@@ -197,7 +197,7 @@
     "newCadence": "New cadence",
     "publishAgain": "Publish again",
     "republishDescription": "This changes the publishing schedule. Published posts are published again as a new post.",
-    "republishOutcomesBody": "The calendar follows each post’s publishing time. Publishing again creates a new scheduled post; unpublished posts are rescheduled.",
+    "republishOutcomesBody": "The calendar follows each post’s publishing time. If any post is already published, all posts are scheduled again as a new group and the original group stays unchanged. Otherwise, the existing posts are rescheduled.",
     "republishOutcomesTitle": "Publishing schedule",
     "republishTitle": "Publish at the new time?",
     "saveCadence": "Save cadence",

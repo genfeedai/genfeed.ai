@@ -197,7 +197,7 @@
     "newCadence": "Neuer Rhythmus",
     "publishAgain": "Erneut veröffentlichen",
     "republishDescription": "Dies ändert den Veröffentlichungsplan. Bereits veröffentlichte Beiträge werden als neue Beiträge veröffentlicht.",
-    "republishOutcomesBody": "Der Kalender folgt der Veröffentlichungszeit jedes Beitrags. Erneutes Veröffentlichen erstellt einen neuen geplanten Beitrag; unveröffentlichte Beiträge werden neu geplant.",
+    "republishOutcomesBody": "Der Kalender folgt der Veröffentlichungszeit jedes Beitrags. Ist bereits ein Beitrag veröffentlicht, werden alle Beiträge als neue Gruppe geplant und die ursprüngliche Gruppe bleibt unverändert. Andernfalls wird die bestehende Planung geändert.",
     "republishOutcomesTitle": "Veröffentlichungsplan",
     "republishTitle": "Zur neuen Zeit veröffentlichen?",
     "saveCadence": "Rhythmus speichern",
