@@ -28,14 +28,23 @@ test.describe('Post detail auto-save caret', () => {
     const gates: Array<() => void> = [];
     let answered = 0;
 
-    // Lets the oldest held save answer and waits until it has.
+    // Lets the oldest held save answer and waits until the page has taken the
+    // response in (the PATCH response, then two frames for React to render).
     const answerSave = async (): Promise<void> => {
       const target = answered + 1;
       await expect.poll(() => gates.length, { timeout: 15_000 }).toBe(target);
+      const response = page.waitForResponse(
+        (candidate) => candidate.request().method() === 'PATCH',
+      );
       gates[target - 1]?.();
+      await response;
       await expect.poll(() => answered, { timeout: 10_000 }).toBe(target);
-      // Give the page a beat to apply the response.
-      await page.waitForTimeout(300);
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          }),
+      );
     };
 
     await page.route(
