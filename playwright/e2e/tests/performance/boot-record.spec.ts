@@ -58,23 +58,37 @@ test.describe('Workspace frame — boot record', () => {
     const drawn = await frameRail
       .locator('[data-app-rail-app]')
       .first()
-      .boundingBox();
+      .evaluate((element) => {
+        const { x, y } = element.getBoundingClientRect();
+        return { appId: element.getAttribute('data-app-rail-app'), x, y };
+      });
+    if (!drawn.appId) {
+      throw new Error('Stored rail first app has no identity');
+    }
 
     held.release();
     await expect(page.getByTestId('app-content-shell')).toBeVisible();
-    const live = await page
-      .getByTestId('app-rail')
+    const liveFirstApp = page
+      .getByTestId('desktop-app-rail')
       .locator('[data-app-rail-app]')
-      .first()
-      .boundingBox();
+      .first();
+    await expect(liveFirstApp).toHaveAttribute(
+      'data-app-rail-app',
+      drawn.appId,
+    );
+    // Resolve the item and measure it in one browser task: settings can add
+    // an app above an ElementHandle between lookup and boundingBox().
+    const live = await liveFirstApp.evaluate((element) => {
+      const { x, y } = element.getBoundingClientRect();
+      return { appId: element.getAttribute('data-app-rail-app'), x, y };
+    });
 
     // The live rail takes the stored one's place: the first app does not move.
-    expect(drawn).not.toBeNull();
-    expect(live).not.toBeNull();
-    expect(Math.abs((live?.x ?? 0) - (drawn?.x ?? 0))).toBeLessThanOrEqual(
+    expect(live.appId).toBe(drawn.appId);
+    expect(Math.abs(live.x - drawn.x)).toBeLessThanOrEqual(
       BLOCK_SHIFT_BUDGET_PX,
     );
-    expect(Math.abs((live?.y ?? 0) - (drawn?.y ?? 0))).toBeLessThanOrEqual(
+    expect(Math.abs(live.y - drawn.y)).toBeLessThanOrEqual(
       BLOCK_SHIFT_BUDGET_PX,
     );
   });
