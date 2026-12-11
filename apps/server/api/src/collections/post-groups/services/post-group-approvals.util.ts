@@ -11,11 +11,16 @@ export const approveScheduledReleaseTargets = traced(
     userId: string,
     mode: 'immediate' | 'scheduled',
     approvals: Pick<PublishApprovalsService, 'createForCurrentPost'>,
+    /** Approve only these targets; the rest of the release is left as it is. */
+    targetIds?: readonly string[],
   ): Promise<void> => {
+    const only = targetIds ? new Set(targetIds) : null;
     const results = await Promise.allSettled(
       (release.targets ?? [])
         .filter(
-          (target) => target.executionState === TargetExecutionState.SCHEDULED,
+          (target) =>
+            target.executionState === TargetExecutionState.SCHEDULED &&
+            (only ? only.has(target.id) : true),
         )
         .map((target) =>
           approvals.createForCurrentPost({
