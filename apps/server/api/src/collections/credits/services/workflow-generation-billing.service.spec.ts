@@ -179,12 +179,12 @@ describe('WorkflowGenerationBillingService recovery', () => {
       });
       const state = fixture(preparing());
       const real = state.prisma.$transaction.getMockImplementation();
-      state.prisma.$transaction
-        .mockRejectedValueOnce(conflict)
-        .mockRejectedValueOnce(conflict)
-        .mockRejectedValueOnce(conflict)
-        .mockRejectedValueOnce(conflict)
-        .mockImplementation(real as never);
+      let tries = 0;
+      state.prisma.$transaction.mockImplementation(async (...args) => {
+        tries += 1;
+        if (tries <= 4) throw conflict;
+        return (real as (...inner: unknown[]) => Promise<unknown>)(...args);
+      });
 
       const settled = state.service.reconcileReservation(
         state.hold.id,
@@ -192,20 +192,33 @@ describe('WorkflowGenerationBillingService recovery', () => {
         now,
       );
       await vi.advanceTimersByTimeAsync(0);
-      expect(state.prisma.$transaction).toHaveBeenCalledTimes(1);
+      const triesBeforeAnyDelay = tries;
       await vi.advanceTimersByTimeAsync(5_000);
       await settled;
 
-      expect(state.prisma.$transaction).toHaveBeenCalledTimes(5);
+      expect({ tries, triesBeforeAnyDelay }).toEqual({
+        tries: 5,
+        triesBeforeAnyDelay: 1,
+      });
 
       const exhausted = fixture(preparing());
-      exhausted.prisma.$transaction.mockRejectedValue(conflict);
-      const failure = expect(
-        exhausted.service.reconcileReservation(exhausted.hold.id, 'org-a', now),
-      ).rejects.toBe(conflict);
+      let exhaustedTries = 0;
+      exhausted.prisma.$transaction.mockImplementation(async () => {
+        exhaustedTries += 1;
+        throw conflict;
+      });
+      const failure = exhausted.service.reconcileReservation(
+        exhausted.hold.id,
+        'org-a',
+        now,
+      );
+      const outcome = failure.then(
+        () => 'resolved',
+        (error: unknown) => error,
+      );
       await vi.advanceTimersByTimeAsync(10_000);
-      await failure;
-      expect(exhausted.prisma.$transaction).toHaveBeenCalledTimes(5);
+      expect(await outcome).toBe(conflict);
+      expect(exhaustedTries).toBe(5);
     } finally {
       vi.useRealTimers();
     }
