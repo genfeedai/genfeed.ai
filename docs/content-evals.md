@@ -275,3 +275,33 @@ calibration bridge and sensory preprocessing are pinned by the scoring-surface
 lock; editing them requires a deliberate lock update and fresh calibration evidence.
 The synthetic tests prove mechanics, not perceptual accuracy. Paid evidence and
 human labels remain held under #4921/#4924.
+
+## Offline baseline comparison
+
+```bash
+bun scripts/content-eval/compare.ts --baseline=baseline.json \
+  --candidate=candidate.json --tolerance=0.02 --out=comparison.json
+```
+
+This reads existing reports without model calls. Supply a tolerance deliberately
+on the 0–1 score scale; the example is not a recommended universal margin.
+The comparison requires the same fixtures, rubric, suite, judge versions/providers
+and decoding settings, contestant/case coverage and repeat matrix. Missing cases
+are not dropped, and stub/aborted reports cannot establish non-regression.
+
+Repeats and contestants are averaged within a fixture before the paired 95%
+Student-t interval is computed. Content-kind and contestant slices also have to
+clear the margin, so a pooled result cannot hide a measured slice regression.
+Intervals need at least two independent cases and assume representative cases;
+a small or correlated fixture is not broad evidence. Failure and rejection counts
+remain separate. Unavailable scores remain missing rather than zero.
+
+Exit 0 means the lower interval bound clears the non-inferiority margin; exit 1
+means a comparable score/failure regression; exit 2 means inconclusive evidence or
+invalid input. An overlapping interval is inconclusive, never a passing “within
+noise” result. Output contains aggregate metrics and source digests, not prompts
+or media. The command does not create a baseline, schedule paid runs or activate a
+release gate. Selecting a representative live baseline remains held.
+
+The [content evaluation audit](content-evaluation-audit.md) maps these checks to
+industry methods and distinguishes implemented software from remaining evidence.
