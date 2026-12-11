@@ -45,6 +45,11 @@ interface OnboardingFixtures {
   onboardingPage: Page;
   desktopOnboardingPage: Page;
   /**
+   * An operator impersonating a member who has not finished onboarding: the
+   * session carries `impersonatedBy`, and stopping impersonation is mocked.
+   */
+  impersonatedOnboardingPage: Page;
+  /**
    * Signed up from a personal inbox (gmail.com): no brand domain can be read
    * from the email, so the brand-link prompt starts empty. Work domains prefill
    * the same prompt; both require explicit submission before generating.
@@ -207,6 +212,7 @@ function buildOnboardingBootstrapPayload(
 async function setupBetterAuthMocksForOnboarding(
   page: Page,
   email?: string,
+  impersonatedBy?: string,
 ): Promise<void> {
   const mockUser = generateOnboardingMockUser([], email);
   const mockOrg = generateMockOrganization({
@@ -221,6 +227,7 @@ async function setupBetterAuthMocksForOnboarding(
           activeOrganizationId: mockOrg.id,
           expiresAt: MOCK_SESSION.expiresAt,
           id: MOCK_SESSION.sessionId,
+          ...(impersonatedBy ? { impersonatedBy } : {}),
           userId: mockUser.id,
         },
         user: {
@@ -592,6 +599,7 @@ async function startOnboardingSession(
     baseURL?: string;
     email?: string;
     desktop?: boolean;
+    impersonatedBy?: string;
     isNeverPaid?: boolean;
     registerExtraMocks?: (page: Page) => Promise<void>;
   } = {},
@@ -668,7 +676,11 @@ async function startOnboardingSession(
   });
 
   // Better Auth session routes must win over generic API mocks.
-  await setupBetterAuthMocksForOnboarding(page, options.email);
+  await setupBetterAuthMocksForOnboarding(
+    page,
+    options.email,
+    options.impersonatedBy,
+  );
   await setupOnboardingApiMocks(page, progressState, options.email);
   await options.registerExtraMocks?.(page);
   await setupOnboardingBrandGuideMocks(page);
@@ -691,6 +703,31 @@ export const test = base.extend<OnboardingFixtures>({
       context,
       { baseURL, desktop: true },
     );
+    await runFixture(page);
+    assertNoBlockedRequests();
+  },
+  impersonatedOnboardingPage: async (
+    { page, context, baseURL },
+    runFixture,
+  ) => {
+    const assertNoBlockedRequests = await startOnboardingSession(
+      page,
+      context,
+      {
+        baseURL,
+        impersonatedBy: 'operator-1',
+        registerExtraMocks: async (target) => {
+          await target.route('**/v1/auth/admin/stop-impersonating**', (route) =>
+            route.fulfill({
+              body: JSON.stringify({ session: null, user: null }),
+              contentType: 'application/json',
+              status: 200,
+            }),
+          );
+        },
+      },
+    );
+
     await runFixture(page);
     assertNoBlockedRequests();
   },

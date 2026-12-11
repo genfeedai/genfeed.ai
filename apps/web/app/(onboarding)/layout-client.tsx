@@ -10,6 +10,7 @@ import { ErrorFallback } from '@ui/error/ErrorFallback';
 import { useTranslations } from 'next-intl';
 import { Suspense } from 'react';
 import AnalyticsOrganizationSync from '@/components/analytics/AnalyticsOrganizationSync';
+import ImpersonationBanner from '@/components/layouts/protected/impersonation-banner';
 import { FeatureFlagProvider } from '@/hooks/feature-flags/provider';
 import { notifyPlatformFlagsChanged } from '@/lib/platform-flags/platform-flags-sync';
 import { usePlatformFlags } from '@/lib/platform-flags/use-platform-flags';
@@ -32,7 +33,7 @@ export default function OnboardingSetupLayout({ children }: LayoutProps) {
 
   const content = !isPlatformFlagsReady ? (
     isPlatformFlagsUnavailable ? (
-      <main className="flex min-h-dvh w-full items-center justify-center bg-background px-4 py-10 sm:px-6">
+      <main className="flex min-h-full w-full items-center justify-center bg-background px-4 py-10 sm:px-6">
         <ErrorFallback
           title={translateUnavailable('title')}
           description={translateUnavailable('description')}
@@ -67,8 +68,16 @@ export default function OnboardingSetupLayout({ children }: LayoutProps) {
   );
 
   return (
-    <ProtectedAuthGate fallback={<OnboardingShellFallback />}>
-      {content}
-    </ProtectedAuthGate>
+    <div className="flex h-dvh flex-col">
+      {/* An operator impersonating a member who has not finished onboarding
+          lands here, so the exit must exist on these routes too. The page
+          scrolls inside the frame so the banner never pushes it off screen. */}
+      <ImpersonationBanner />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <ProtectedAuthGate fallback={<OnboardingShellFallback />}>
+          {content}
+        </ProtectedAuthGate>
+      </div>
+    </div>
   );
 }

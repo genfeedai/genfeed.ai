@@ -165,6 +165,18 @@ describe('RailAccount', () => {
     ).not.toHaveAttribute('aria-disabled');
   });
 
+  it('opens the account menu during onboarding, where there is no routed organization, with only Sign out', () => {
+    render(<RailAccount isOnboarding />);
+
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Open account menu' }),
+    );
+
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Sign out']);
+  });
+
   it('opens the Apps page from the rail and marks it current there', () => {
     const { rerender } = render(<RailAccount />);
 
