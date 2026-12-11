@@ -27,7 +27,6 @@
     "packages/ui/src/components/collection/CollectionSection.tsx": 2,
     "packages/ui/src/components/content/search-field/SearchField.tsx": 2,
     "packages/ui/src/components/layout/prompt-bar-container/PromptBarContainer.tsx": 1,
-    "packages/ui/src/components/overlays/context-inspector/ContextInspector.tsx": 1,
     "packages/ui/src/components/settings/SettingsSection.tsx": 1,
     "packages/ui/src/primitives/switch.tsx": 1,
     "packages/utils/outbox/scoped-outbox.util.ts": 1,
