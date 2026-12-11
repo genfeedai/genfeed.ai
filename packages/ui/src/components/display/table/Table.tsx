@@ -18,6 +18,7 @@ import type {
 import { SkeletonTable } from '@ui/display/skeleton/skeleton';
 import {
   readSelectedRowId,
+  subscribeToSelectedRowId,
   writeSelectedRowId,
 } from '@ui/display/table/row-sidebar-url';
 import { TableBodyRow } from '@ui/display/table/TableBodyRow';
@@ -36,11 +37,11 @@ import dynamic from 'next/dynamic';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import {
   useCallback,
-  useEffect,
   useId,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 const EMPTY_ARRAY: never[] = [];
@@ -338,23 +339,18 @@ export default function AppTable<T>({
       ? getIntentProps
       : undefined;
 
-  const [sidebarRowId, setSidebarRowId] = useState<string | null>(null);
-  // A row restored from the URL is the page's pick, not a tap: it opens the
-  // desktop panel but not the phone drawer.
-  const [sidebarOrigin, setSidebarOrigin] = useState<'automatic' | 'user'>(
-    'user',
+  // A row clicked here is a user pick. Without one, the row named in the URL
+  // is restored as the page's own pick: it opens the desktop panel but not the
+  // phone drawer.
+  const [clickedRowId, setClickedRowId] = useState<string | null>(null);
+  const restoredRowId = useSyncExternalStore(
+    subscribeToSelectedRowId,
+    readSelectedRowId,
+    () => null,
   );
-  const hasRowSidebar = rowSidebar !== undefined;
-  useEffect(() => {
-    if (!hasRowSidebar) {
-      return;
-    }
-    const restoredId = readSelectedRowId();
-    if (restoredId !== null) {
-      setSidebarOrigin('automatic');
-      setSidebarRowId(restoredId);
-    }
-  }, [hasRowSidebar]);
+  const sidebarRowId =
+    clickedRowId ?? (rowSidebar !== undefined ? restoredRowId : null);
+  const sidebarOrigin = clickedRowId !== null ? 'user' : 'automatic';
   // The open record stays open when a reload moves it off the visible rows.
   const sidebarItemRef = useRef<T | null>(null);
   const visibleSidebarItem =
@@ -382,8 +378,7 @@ export default function AppTable<T>({
   const onActivateRow = rowSidebar
     ? (item: T) => {
         const id = rowSidebar.getId(item);
-        setSidebarOrigin('user');
-        setSidebarRowId(id);
+        setClickedRowId(id);
         writeSelectedRowId(id);
         contextSidebar?.reveal();
       }

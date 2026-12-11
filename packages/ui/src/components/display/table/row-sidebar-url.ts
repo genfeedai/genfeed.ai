@@ -15,6 +15,12 @@ export function readSelectedRowId(): string | null {
   return id && id.length > 0 ? id : null;
 }
 
+/** Back and Forward change the URL without a render; follow them. */
+export function subscribeToSelectedRowId(onChange: () => void): () => void {
+  window.addEventListener('popstate', onChange);
+  return () => window.removeEventListener('popstate', onChange);
+}
+
 export function writeSelectedRowId(id: string): void {
   if (typeof window === 'undefined') {
     return;
