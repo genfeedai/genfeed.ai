@@ -17,10 +17,7 @@ import { createTenantTtlCache } from '@api/services/media-urls/media-signing-cac
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
-import {
-  PersonaAvailabilityMode,
-  PostVisibility,
-} from '@genfeedai/contracts';
+import { PersonaAvailabilityMode, PostVisibility } from '@genfeedai/contracts';
 import type {
   MediaAssetProjection,
   MediaDeliveryGrant,
