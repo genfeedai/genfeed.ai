@@ -75,6 +75,15 @@ describe('TopbarAppsMenu', () => {
     state.isMacBrowser = true;
   });
 
+  it('uses the shared top bar icon size', () => {
+    render(<TopbarAppsMenu orgSlug="acme" />);
+
+    expect(screen.getByTestId('topbar-apps-menu')).toHaveClass(
+      'size-8',
+      'shrink-0',
+    );
+  });
+
   it('offers the latest Desktop build, the MCP connector and the CLI on a Mac', () => {
     const menu = openMenu();
 

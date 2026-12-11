@@ -471,6 +471,30 @@ describe('AppProtectedTopbar', () => {
     ).toBeTruthy();
   });
 
+  it('gives every trailing group one gap and the panel toggle the shared icon size', () => {
+    mountShellPanel();
+    render(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
+
+    const trailing = screen.getByTestId('app-protected-topbar-trailing');
+    const apps = screen.getByTestId('topbar-apps-menu');
+    const chat = screen.getByTestId('topbar-agent-dock-toggle');
+
+    // The Apps and Notifications buttons are mocked here; their own tests
+    // assert the same size.
+    expect(chat).toHaveClass('size-8', 'shrink-0');
+
+    // No group spaces its icons differently: the cluster, the Apps group and
+    // the panel toggles all use the same gap at every width.
+    for (const group of [
+      trailing,
+      apps.parentElement,
+      screen.getByTestId('topbar-panel-toggles'),
+    ]) {
+      expect(group).toHaveClass('gap-1');
+      expect(group?.className).not.toMatch(/\bmd:gap-/);
+    }
+  });
+
   it('shows a single Apps breadcrumb with organization selection and no brand selector', () => {
     mockPathname.value = '/acme/~/apps';
     render(<AppProtectedTopbar orgSlug="acme" currentApp="workspace" />);
