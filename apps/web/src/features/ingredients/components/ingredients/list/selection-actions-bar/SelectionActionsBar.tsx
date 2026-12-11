@@ -13,6 +13,7 @@ export default function SelectionActionsBar({
   canMerge = false,
   canPublishCampaign = false,
   isMerging = false,
+  moveAction,
   onClear,
   onBulkDelete,
   onDownload,
@@ -28,6 +29,7 @@ export default function SelectionActionsBar({
     (canPublishCampaign && onPublishCampaign) ||
       canMerge ||
       onDownload ||
+      moveAction ||
       reviewAction ||
       tagAction,
   );
@@ -71,6 +73,8 @@ export default function SelectionActionsBar({
       )}
 
       {tagAction}
+
+      {moveAction}
 
       {reviewAction}
 

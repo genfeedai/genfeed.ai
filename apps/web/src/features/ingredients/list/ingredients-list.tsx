@@ -46,6 +46,7 @@ import {
   applyLibraryTagUpdate,
 } from '@/components/tags/library-tag-picker/library-asset-tags-event';
 import InfiniteScroll from '@/features/ingredients/components/feedback/infinite-scroll/InfiniteScroll';
+import SelectionMoveAction from '@/features/ingredients/components/ingredients/list/selection-actions-bar/SelectionMoveAction';
 import SelectionTagAction from '@/features/ingredients/components/ingredients/list/selection-actions-bar/SelectionTagAction';
 import IngredientsListContent from '@/features/ingredients/components/list/content/IngredientsListContent';
 import IngredientsListFooter from '@/features/ingredients/components/list/footer/IngredientsListFooter';
@@ -309,6 +310,14 @@ export default function IngredientsList({
       onClearSelection={handleClearSelection}
       onBulkDelete={handleBulkDelete}
       onDownload={handleBulkDownload}
+      moveAction={
+        scope !== PageScope.SUPERADMIN ? (
+          <SelectionMoveAction
+            onMoved={handleClearSelection}
+            selectedIngredients={selectedIngredients}
+          />
+        ) : undefined
+      }
       onMerge={handleMerge}
       onPublishCampaign={() => {
         if (canPublishCampaign) {

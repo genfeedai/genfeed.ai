@@ -124,6 +124,18 @@
     "saveFailed": "Impossible d’enregistrer votre relecture. Réessayez."
   },
   "otherAssets": "Autres éléments",
+  "folders": {
+    "allAssets": "Tous les assets",
+    "loading": "Chargement des dossiers…",
+    "moveAction": "Déplacer",
+    "moveFailed": "{moved} déplacés, {failed} en échec. Réessayez pour le reste.",
+    "moveSelected": "{count, plural, one {Déplacer # asset sélectionné vers un dossier} other {Déplacer # assets sélectionnés vers un dossier}}",
+    "moved": "{count, plural, one {# asset déplacé} other {# assets déplacés}} vers {destination}",
+    "noMatch": "Aucun dossier correspondant.",
+    "overLimit": "Sélectionnez jusqu'à {limit} assets pour les déplacer ensemble",
+    "searchLabel": "Rechercher des dossiers",
+    "searchPlaceholder": "Rechercher des dossiers"
+  },
   "tags": {
     "addTag": "Ajouter un tag",
     "alreadyTagged": "Cet élément a déjà « {label} »",

@@ -6,22 +6,12 @@ import {
   LIBRARY_ASSETS_REFRESH_EVENT,
   LIBRARY_QUERY_KEYS,
 } from '@genfeedai/contracts/constants';
-import type {
-  IFolder,
-  IIngredient,
-  IQueryParams,
-} from '@genfeedai/contracts/interfaces';
+import type { IFolder, IIngredient } from '@genfeedai/contracts/interfaces';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import { matchesMenuSearchParams } from '@helpers/navigation/menu-route-match.helper';
 import { openModal } from '@helpers/ui/modal/modal.helper';
-import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { FoldersService } from '@services/content/folders.service';
-import { IngredientsService } from '@services/content/ingredients.service';
-import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
-import { useQuery } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import FoldersSidebar from '@/components/folders/sidebar/FoldersSidebar';
@@ -31,17 +21,14 @@ import {
   LIBRARY_ASSET_ROUTES,
   LIBRARY_PLACE_MENU_ITEMS,
 } from '@/config/library-menu-items.config';
+import { useLibraryFolderMove } from '@/features/library/hooks/use-library-folder-move';
+import { useLibraryFolders } from '@/features/library/hooks/use-library-folders';
 
 import {
   normalizeProtectedPathname,
   pickOperatorTaskContextSearchParams,
   withTaskContextHref,
 } from '@/lib/navigation/operator-shell';
-import {
-  createLibraryFolderQuery,
-  getLibraryFolderOwnerId,
-  getLibraryFolderScope,
-} from './library-folder-scope';
 
 /**
  * The folder axis is orthogonal to type and status, so every page that lists
@@ -75,16 +62,8 @@ export default function LibrarySidebarNav() {
   const searchParams = useSearchParams();
   const searchParamsString = searchParams.toString();
   const { replace } = useRouter();
-  const { brandId, organizationId } = useCollectionScope();
   const { href } = useOrgUrl();
-  const notifications = NotificationsService.getInstance();
   const selectedFolderId = searchParams.get('folder');
-  const folderScope = getLibraryFolderScope(brandId);
-  const folderOwnerId = getLibraryFolderOwnerId(
-    folderScope,
-    brandId,
-    organizationId,
-  );
   const taskContextSearchParams = useMemo(
     () =>
       pickOperatorTaskContextSearchParams(
@@ -93,31 +72,30 @@ export default function LibrarySidebarNav() {
     [searchParamsString],
   );
 
-  const getFoldersService = useAuthedService((token: string) =>
-    FoldersService.getInstance(token),
-  );
-  const getIngredientsService = useAuthedService((token: string) =>
-    IngredientsService.getInstance(token),
-  );
-
   const {
-    data: folders = [],
+    brandId,
+    folderScope,
+    folders,
     isLoading: isLoadingFolders,
     refetch: refetchFolders,
-  } = useQuery<IFolder[]>({
-    enabled: Boolean(folderOwnerId),
-    queryFn: async () => {
-      const service = await getFoldersService();
-      const query: IQueryParams = createLibraryFolderQuery(
-        folderScope,
-        brandId,
-        organizationId,
-      );
+  } = useLibraryFolders();
+  const { moveToFolder } = useLibraryFolderMove();
 
-      return service.findAll(query);
-    },
-    queryKey: ['library-sidebar-folders', folderScope, folderOwnerId],
-  });
+  const handleFolderDrop = async (
+    ingredient: IIngredient,
+    folder: IFolder | null,
+  ) => {
+    const { failed } = await moveToFolder([ingredient.id], folder);
+    const notifications = NotificationsService.getInstance();
+
+    if (failed > 0) {
+      notifications.error('Failed to move asset');
+    } else {
+      notifications.success(
+        folder ? `Moved to ${folder.label}` : 'Moved to All assets',
+      );
+    }
+  };
 
   const handleSelectFolder = (folder: IFolder | null) => {
     const nextSearchParams = new URLSearchParams(searchParamsString);
@@ -146,25 +124,6 @@ export default function LibrarySidebarNav() {
     replace(`${nextPath}${nextQuery ? `?${nextQuery}` : ''}`, {
       scroll: false,
     });
-  };
-
-  const handleFolderDrop = async (
-    ingredient: IIngredient,
-    folder: IFolder | null,
-  ) => {
-    try {
-      const service = await getIngredientsService();
-      await service.patch(ingredient.id, {
-        folder: folder?.id,
-      });
-      notifications.success(
-        folder ? `Moved to ${folder.label}` : 'Moved to All assets',
-      );
-      dispatchLibraryAssetsRefresh();
-    } catch (error) {
-      logger.error('Failed to move Library asset', error);
-      notifications.error('Failed to move asset');
-    }
   };
 
   const isMenuItemActive = (item: MenuItemConfig): boolean => {

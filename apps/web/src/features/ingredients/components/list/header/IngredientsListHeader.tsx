@@ -8,6 +8,7 @@ export default function IngredientsListHeader({
   canMerge,
   canPublishCampaign,
   isMerging,
+  moveAction,
   onClearSelection,
   onBulkDelete,
   onDownload,
@@ -23,6 +24,7 @@ export default function IngredientsListHeader({
       canMerge={canMerge}
       canPublishCampaign={canPublishCampaign}
       isMerging={isMerging}
+      moveAction={moveAction}
       onClear={onClearSelection}
       onBulkDelete={onBulkDelete}
       onDownload={onDownload}

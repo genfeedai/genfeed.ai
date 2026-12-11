@@ -630,6 +630,23 @@ describe('IngredientsService', () => {
       ).rejects.toThrow('Over the limit');
     });
 
+    it('moveToFolder sends the folder id, and null to take the asset out of its folder', async () => {
+      http.patch.mockResolvedValue(
+        axiosResponse(resourceDocument({}, { id: 'ing_1' })),
+      );
+
+      await service.moveToFolder('ing_1', 'folder_1');
+      await service.moveToFolder('ing_1', null);
+
+      expect(http.patch).toHaveBeenNthCalledWith(1, 'ing_1', {
+        folderId: 'folder_1',
+      });
+      // `patch` drops null values, so only this request can clear a folder.
+      expect(http.patch).toHaveBeenNthCalledWith(2, 'ing_1', {
+        folderId: null,
+      });
+    });
+
     it('bulkDelete DELETEs with the serialized body', async () => {
       http.delete.mockResolvedValue(
         axiosResponse(resourceDocument({ deletedCount: 2 }, { id: 'bulk_1' })),

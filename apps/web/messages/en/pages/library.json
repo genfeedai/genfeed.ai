@@ -124,6 +124,18 @@
     "saveFailed": "Could not save your review. Try again."
   },
   "otherAssets": "Other assets",
+  "folders": {
+    "allAssets": "All assets",
+    "loading": "Loading folders…",
+    "moveAction": "Move",
+    "moveFailed": "Moved {moved}, failed {failed}. Try again for the rest.",
+    "moveSelected": "{count, plural, one {Move # selected asset to a folder} other {Move # selected assets to a folder}}",
+    "moved": "{count, plural, one {Moved # asset} other {Moved # assets}} to {destination}",
+    "noMatch": "No matching folder.",
+    "overLimit": "Select up to {limit} assets to move them together",
+    "searchLabel": "Search folders",
+    "searchPlaceholder": "Search folders"
+  },
   "tags": {
     "addTag": "Add tag",
     "alreadyTagged": "This asset already has “{label}”",

@@ -124,6 +124,18 @@
     "saveFailed": "No se pudo guardar tu revisión. Inténtalo de nuevo."
   },
   "otherAssets": "Otros recursos",
+  "folders": {
+    "allAssets": "Todos los recursos",
+    "loading": "Cargando carpetas…",
+    "moveAction": "Mover",
+    "moveFailed": "Se movieron {moved}, fallaron {failed}. Inténtalo de nuevo con el resto.",
+    "moveSelected": "{count, plural, one {Mover # recurso seleccionado a una carpeta} other {Mover # recursos seleccionados a una carpeta}}",
+    "moved": "{count, plural, one {# recurso movido} other {# recursos movidos}} a {destination}",
+    "noMatch": "Ninguna carpeta coincide.",
+    "overLimit": "Selecciona hasta {limit} recursos para moverlos juntos",
+    "searchLabel": "Buscar carpetas",
+    "searchPlaceholder": "Buscar carpetas"
+  },
   "tags": {
     "addTag": "Añadir tag",
     "alreadyTagged": "Este recurso ya tiene «{label}»",
