@@ -4,6 +4,10 @@ import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-o
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import {
+  isTwitterAuthorizationError,
+  isTwitterCreditsDepletedError,
+  isTwitterRateLimitError,
+  isTwitterScopeOrTierError,
   mapTwitterApiError,
   X_CREDENTIAL_ERROR,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
@@ -215,10 +219,7 @@ export class AgentXActionsToolHandler {
         success: true,
       };
     } catch (error: unknown) {
-      this.loggerService.error(`${this.constructorName} searchXPosts failed`, {
-        error: mapTwitterApiError(error),
-        query,
-      });
+      this.logReadFailure('searchXPosts', error, { query });
       return {
         creditsUsed: 0,
         error: mapTwitterApiError(error),
@@ -281,10 +282,7 @@ export class AgentXActionsToolHandler {
         success: true,
       };
     } catch (error: unknown) {
-      this.loggerService.error(`${this.constructorName} fetchXPost failed`, {
-        error: mapTwitterApiError(error),
-        postId,
-      });
+      this.logReadFailure('fetchXPost', error, { postId });
       return {
         creditsUsed: 0,
         error: mapTwitterApiError(error),
@@ -311,47 +309,60 @@ export class AgentXActionsToolHandler {
       return this.unavailableResult();
     }
 
-    if (!username) {
-      if (!brandId) {
-        return {
-          creditsUsed: 0,
-          error: 'Add a username, or connect X for this brand first.',
-          success: false,
-        };
-      }
-
-      const credential = await this.credentialsService.resolveBrandAccount({
-        brandId,
-        credentialId,
-        organizationId: ctx.organizationId,
-        platform: CredentialPlatform.TWITTER,
-      });
-
-      username = readOptionalString(credential?.username)?.replace(
-        LEADING_AT_SIGN_PATTERN,
-        '',
-      );
+    try {
       if (!username) {
-        return {
-          creditsUsed: 0,
-          error: 'Connect X for this brand, or enter a username.',
-          success: false,
-        };
-      }
+        if (!brandId) {
+          return {
+            creditsUsed: 0,
+            error: 'Add a username, or connect X for this brand first.',
+            success: false,
+          };
+        }
 
-      accessToken =
-        (await twitterService.resolveBrandUserAccessToken(
-          ctx.organizationId,
+        const credential = await this.credentialsService.resolveBrandAccount({
           brandId,
           credentialId,
-        )) ?? undefined;
-    } else if (brandId) {
-      accessToken =
-        (await twitterService.resolveBrandUserAccessToken(
-          ctx.organizationId,
-          brandId,
-          credentialId,
-        )) ?? undefined;
+          organizationId: ctx.organizationId,
+          platform: CredentialPlatform.TWITTER,
+        });
+
+        username = readOptionalString(credential?.username)?.replace(
+          LEADING_AT_SIGN_PATTERN,
+          '',
+        );
+        if (!username) {
+          return {
+            creditsUsed: 0,
+            error: 'Connect X for this brand, or enter a username.',
+            success: false,
+          };
+        }
+
+        accessToken =
+          (await twitterService.resolveBrandUserAccessToken(
+            ctx.organizationId,
+            brandId,
+            credentialId,
+          )) ?? undefined;
+      } else if (brandId) {
+        accessToken =
+          (await twitterService.resolveBrandUserAccessToken(
+            ctx.organizationId,
+            brandId,
+            credentialId,
+          )) ?? undefined;
+      }
+    } catch (error: unknown) {
+      // A token refresh or credential lookup that throws is an X account state
+      // the agent can report, not an API fault.
+      this.logReadFailure('listXAccountActivity', error, {
+        username: username ?? '',
+      });
+      return {
+        creditsUsed: 0,
+        error: mapTwitterApiError(error),
+        success: false,
+      };
     }
 
     const limit = Math.min(
@@ -391,16 +402,38 @@ export class AgentXActionsToolHandler {
         success: true,
       };
     } catch (error: unknown) {
-      this.loggerService.error(
-        `${this.constructorName} listXAccountActivity failed`,
-        { error: mapTwitterApiError(error), username },
-      );
+      this.logReadFailure('listXAccountActivity', error, { username });
       return {
         creditsUsed: 0,
         error: mapTwitterApiError(error),
         success: false,
       };
     }
+  }
+
+  /**
+   * A read X refused for a reason the caller can act on (plan tier, rate limit,
+   * expired or missing credentials) is returned to the agent as the tool error
+   * and is not an API fault, so it logs as a warning. Anything else, and an
+   * out-of-credits X account (the operator's recharge alert), stays an error.
+   */
+  private logReadFailure(
+    operation: string,
+    error: unknown,
+    context: Record<string, string>,
+  ): void {
+    const isExpected =
+      !isTwitterCreditsDepletedError(error) &&
+      (isTwitterScopeOrTierError(error) ||
+        isTwitterRateLimitError(error) ||
+        isTwitterAuthorizationError(error));
+    const log = isExpected
+      ? this.loggerService.warn.bind(this.loggerService)
+      : this.loggerService.error.bind(this.loggerService);
+    log(`${this.constructorName} ${operation} failed`, {
+      ...context,
+      error: mapTwitterApiError(error),
+    });
   }
 
   private resolveTwitterService(): TwitterService | undefined {

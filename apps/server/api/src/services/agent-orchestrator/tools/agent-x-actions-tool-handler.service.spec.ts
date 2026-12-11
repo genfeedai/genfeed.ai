@@ -323,6 +323,74 @@ describe('AgentXActionsToolHandler', () => {
     expect(result.error).toMatch(/does not look like an X post/i);
   });
 
+  it('logs expected X refusals as warnings and unexpected failures as errors', async () => {
+    const { handler, loggerService, twitterService } = createHandler();
+    twitterService.getUserTimelineByUsername.mockRejectedValueOnce({
+      code: 429,
+      message: 'Rate limit exceeded',
+    });
+
+    const rateLimited = await handler.execute(
+      'fetch_x_account_activity',
+      { username: 'genfeed' },
+      ctx,
+    );
+
+    expect(rateLimited.success).toBe(false);
+    expect(loggerService.warn).toHaveBeenCalledTimes(1);
+    expect(loggerService.error).not.toHaveBeenCalled();
+
+    twitterService.getUserTimelineByUsername.mockRejectedValueOnce(
+      new Error('socket hang up'),
+    );
+    const unexpected = await handler.execute(
+      'fetch_x_account_activity',
+      { username: 'genfeed' },
+      ctx,
+    );
+
+    expect(unexpected).toMatchObject({
+      error: 'socket hang up',
+      success: false,
+    });
+    expect(loggerService.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an out-of-credits X account an error so the recharge alert still fires', async () => {
+    const { handler, loggerService, twitterService } = createHandler();
+    twitterService.getUserTimelineByUsername.mockRejectedValue({
+      data: { title: 'CreditsDepleted' },
+      message: 'Request failed with code 402',
+      status: 402,
+    });
+
+    const result = await handler.execute(
+      'fetch_x_account_activity',
+      { username: 'genfeed' },
+      ctx,
+    );
+
+    expect(result.success).toBe(false);
+    expect(loggerService.error).toHaveBeenCalledTimes(1);
+    expect(loggerService.warn).not.toHaveBeenCalled();
+  });
+
+  it('returns a tool error when the brand token lookup throws', async () => {
+    const { handler, credentialsService, loggerService, twitterService } =
+      createHandler();
+    credentialsService.findOne.mockResolvedValue({ username: 'genfeed' });
+    twitterService.resolveBrandUserAccessToken.mockRejectedValue(
+      new Error('401 Unauthorized — token expired'),
+    );
+
+    const result = await handler.execute('fetch_x_account_activity', {}, ctx);
+
+    expect(result).toMatchObject({ creditsUsed: 0, success: false });
+    expect(result.error).toMatch(/not connected/i);
+    expect(twitterService.getUserTimelineByUsername).not.toHaveBeenCalled();
+    expect(loggerService.error).not.toHaveBeenCalled();
+  });
+
   it('lists activity for an explicit username', async () => {
     const { handler, twitterService } = createHandler();
     twitterService.getUserTimelineByUsername.mockResolvedValue([
