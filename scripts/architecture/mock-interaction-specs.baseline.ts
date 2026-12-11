@@ -164,7 +164,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/services/workflow-execution-queue.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-execution-runner.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-executor.service.spec.ts',
-  'apps/server/api/src/collections/workflows/services/workflow-generation-admission-plan.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-lip-sync-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-media-generation-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-media-generation-executor-registrar.upscale.spec.ts',
