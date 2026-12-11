@@ -11,8 +11,12 @@ vi.mock('@sentry/nestjs', () => ({ metrics: { count: metricsCount } }));
 
 const client = {
   evaluateMcpToolResult: vi.fn<ClientService['evaluateMcpToolResult']>(),
+  executeAgentTool: vi.fn<ClientService['executeAgentTool']>(),
   getJobStatus: vi.fn<ClientService['getJobStatus']>(),
-} satisfies Pick<ClientService, 'evaluateMcpToolResult' | 'getJobStatus'>;
+} satisfies Pick<
+  ClientService,
+  'evaluateMcpToolResult' | 'executeAgentTool' | 'getJobStatus'
+>;
 const logger = { warn: vi.fn<LoggerService['warn']>() } satisfies Pick<
   LoggerService,
   'warn'
@@ -120,6 +124,86 @@ describe('finalizeMcpToolResult', () => {
           ],
         },
       },
+    });
+  });
+
+  describe('brief card models', () => {
+    const brief = {
+      content: [],
+      _meta: {
+        'genfeed/uiActions': [
+          {
+            brandRules: [],
+            briefId: 'brief_ab12',
+            format: 'video',
+            hook: 'Stop scrolling',
+            id: 'brief-brief_ab12',
+            scenes: [],
+            title: 'Brief',
+            type: 'brief_card',
+            versionCount: 3,
+          },
+        ],
+      },
+      structuredContent: { data: { briefId: 'brief_ab12' } },
+    };
+
+    it('lists the models the account can call for the brief format', async () => {
+      client.executeAgentTool.mockResolvedValueOnce({
+        creditsUsed: 0,
+        data: {
+          models: [
+            { key: 'kling-3-pro', label: 'Kling 3.0 Pro', type: 'video' },
+            { key: 'img-1', label: 'Image One', type: 'image' },
+            { key: 'veo-3-1', label: 'Veo 3.1', type: 'video' },
+          ],
+        },
+        success: true,
+      });
+      const final = await finalizeMcpToolResult(
+        'propose_brief',
+        brief,
+        true,
+        client,
+        logger,
+      );
+      expect(client.executeAgentTool).toHaveBeenCalledWith(
+        'get_generation_options',
+        {},
+      );
+      expect(final).toMatchObject({
+        structuredContent: {
+          genfeedCards: {
+            cards: [
+              {
+                composer: {
+                  models: [
+                    { label: 'Kling 3.0 Pro', value: 'kling-3-pro' },
+                    { label: 'Veo 3.1', value: 'veo-3-1' },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      });
+    });
+
+    it('still shows the brief, without a model list, when the read fails', async () => {
+      client.executeAgentTool.mockRejectedValueOnce(new Error('down'));
+      const final = await finalizeMcpToolResult(
+        'propose_brief',
+        brief,
+        true,
+        client,
+        logger,
+      );
+      expect(logger.warn).toHaveBeenCalled();
+      expect(final).toMatchObject({
+        structuredContent: {
+          genfeedCards: { cards: [{ composer: { models: [] } }] },
+        },
+      });
     });
   });
 

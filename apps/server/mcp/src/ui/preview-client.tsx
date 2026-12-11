@@ -36,6 +36,7 @@ import {
   localDayKey,
   parseDay,
 } from '@mcp/ui/card-calendar';
+import { readComposer } from '@mcp/ui/card-composer-data';
 import {
   FollowUpButtons,
   OrganizationSwitcher,
@@ -179,6 +180,7 @@ function card(value: unknown): McpCard | undefined {
     mediaUrl: safeUrl(row.mediaUrl),
     avatarUrl: safeUrl(row.avatarUrl),
     account: readAccount(row.account, text(row.platform)),
+    composer: readComposer(row.composer),
     issues: Array.isArray(row.issues)
       ? row.issues.slice(0, 12).flatMap((value) => {
           const item = record(value);
