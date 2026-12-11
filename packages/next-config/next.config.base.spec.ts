@@ -2,9 +2,11 @@ import { hasRemoteMatch } from 'next/dist/shared/lib/match-remote-pattern';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppNextConfig } from './next.config.base';
 
-vi.mock('@sentry/nextjs/config', () => ({
-  withSentryConfig: (config: unknown) => config,
+const { withSentryConfig } = vi.hoisted(() => ({
+  withSentryConfig: vi.fn((config: unknown) => config),
 }));
+
+vi.mock('@sentry/nextjs/config', () => ({ withSentryConfig }));
 
 describe('Instagram candidate avatars', () => {
   const config = createAppNextConfig({});
@@ -48,6 +50,18 @@ describe('Sentry source maps', () => {
     const config = createAppNextConfig({ sentryProject: 'app' });
 
     expect(config.turbopack?.debugIds).toBe(false);
+  });
+
+  it('keeps the managed Sentry tunnel off so Vercel builds write no route file', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SENTRY_AUTH_TOKEN', 'token');
+
+    createAppNextConfig({ sentryProject: 'app' });
+
+    expect(withSentryConfig).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ tunnelRoute: false }),
+    );
   });
 
   it('leaves Turbopack settings alone when Sentry is not enabled', () => {
