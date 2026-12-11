@@ -1,7 +1,9 @@
 import type {
   ProviderBillingUnit,
+  ReplicateVariantSelector,
   ReviewedProviderRate,
   ReviewedVariantRule,
+  VariantScalar,
 } from '@genfeedai/contracts/interfaces';
 import {
   freezeReplicateVariantRule,
@@ -12,11 +14,12 @@ import {
   REPLICATE_UNREACHABLE_BILLING_TIERS,
   REPLICATE_VARIANT_SELECTORS,
 } from './replicate-variant-selectors';
-import { variantOwn } from './variant-rule-validation';
+import { variantOwn, variantScalar } from './variant-rule-validation';
 
 const NON_ALPHANUMERIC_RUNS_PATTERN = /[^a-z0-9]+/g;
 const PRICE_TEXT_PATTERN = /^\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/;
 const COMMAS_PATTERN = /,/g;
+const SPACE_PATTERN = / /g;
 const PER_UNIT_DIVISOR_PATTERN =
   /\bper[\s-]+(million|thousand|hundred|1m|1k|[0-9][0-9,]*)\b/g;
 
@@ -318,11 +321,90 @@ function rangeCriterionLabel(
   return null;
 }
 
+/**
+ * The selector a derived criterion ("model variant", "with audio", "target
+ * resolution") reads from when no checked-in resolver entry exists and no input
+ * field carries its name. It exists only when exactly one input field can
+ * express every value the tiers name for that criterion: a string field whose
+ * enum holds all of them (FLUX 3.1's `mode` holds `quality` and `fast`), or the
+ * one boolean field naming audio. Zero or several candidates stay unmapped, so a
+ * price is never read through a guessed field. The frozen rule still has to
+ * pass `freezeReplicateVariantRule`, which also needs the schema default to be
+ * a priced value.
+ */
+function deriveAutoSelectorEntry(
+  title: string,
+  tiers: readonly unknown[],
+  properties: Record<string, unknown>,
+): ReplicateVariantSelector | undefined {
+  const normalized = words(title);
+  if (
+    !DERIVED_CRITERION_TITLES.some((derived) => words(derived) === normalized)
+  )
+    return undefined;
+  const values: VariantScalar[] = [];
+  for (const tier of tiers) {
+    if (!isJsonObject(tier) || !Array.isArray(tier.criteria)) continue;
+    for (const criterion of tier.criteria) {
+      if (
+        !isJsonObject(criterion) ||
+        typeof criterion.title !== 'string' ||
+        words(criterion.title) !== normalized
+      )
+        continue;
+      if (criterion.type !== undefined && criterion.type !== 'equals')
+        return undefined;
+      const value = criterion.value;
+      if (!variantScalar(value)) return undefined;
+      if (!values.includes(value)) values.push(value);
+    }
+  }
+  if (values.length === 0) return undefined;
+  const candidates: Array<{
+    field: string;
+    valueMap: Record<string, VariantScalar>;
+  }> = [];
+  for (const [field, property] of Object.entries(properties)) {
+    if (!isJsonObject(property)) continue;
+    if (property.type === 'boolean') {
+      if (
+        normalized === 'with audio' &&
+        words(field).includes('audio') &&
+        values.every((value) => typeof value === 'boolean')
+      )
+        candidates.push({ field, valueMap: { false: false, true: true } });
+      continue;
+    }
+    if (property.type !== 'string' || !Array.isArray(property.enum)) continue;
+    const valueMap: Record<string, VariantScalar> = {};
+    for (const value of values) {
+      const member = property.enum.find(
+        (option) =>
+          typeof option === 'string' &&
+          typeof value === 'string' &&
+          option.toLowerCase() === value.toLowerCase(),
+      );
+      if (typeof member !== 'string') break;
+      valueMap[member] = value;
+    }
+    if (Object.keys(valueMap).length === values.length)
+      candidates.push({ field, valueMap });
+  }
+  const [only] = candidates;
+  if (candidates.length !== 1 || !only) return undefined;
+  return {
+    criterionTitle: title,
+    derive: { field: only.field, kind: 'field', valueMap: only.valueMap },
+    selectorKey: normalized.replace(SPACE_PATTERN, '_'),
+  };
+}
+
 function mapBillingCriterion(
   criterion: Record<string, unknown>,
   properties: Record<string, unknown>,
   endpoint?: string,
   isResolverOnly = false,
+  tiers: readonly unknown[] = [],
 ):
   | {
       key: string;
@@ -349,11 +431,11 @@ function mapBillingCriterion(
   }
   if (matched.reason.startsWith('ambiguous_')) return matched;
   const entry =
-    endpoint && variantOwn(REPLICATE_VARIANT_SELECTORS, endpoint)
+    (endpoint && variantOwn(REPLICATE_VARIANT_SELECTORS, endpoint)
       ? REPLICATE_VARIANT_SELECTORS[endpoint]?.find(
           (candidate) => words(candidate.criterionTitle) === words(title),
         )
-      : undefined;
+      : undefined) ?? deriveAutoSelectorEntry(title, tiers, properties);
   if (!entry)
     return DERIVED_CRITERION_TITLES.some(
       (derived) => words(derived) === words(title),
@@ -527,6 +609,7 @@ export function mapReplicateBillingTiers(
         inputProperties,
         endpoint,
         rangeLabel !== null,
+        tiers,
       );
       if ('reason' in mapped)
         return { reason: mapped.reason, status: 'failed' };
