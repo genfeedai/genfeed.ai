@@ -305,6 +305,7 @@ export interface AnalyticsEventProperties {
     readonly app: string;
   };
   [ANALYTICS_EVENTS.WORKFLOW_TEMPLATE_OPENED]: {
+    campaign: 'fashion-camera-loop';
     template: import('@genfeedai/contracts/constants/camera-workflow.constant').CameraWorkflow;
     source: import('@genfeedai/contracts/constants/camera-workflow.constant').CameraSource;
   };

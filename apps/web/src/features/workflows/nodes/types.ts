@@ -172,6 +172,7 @@ interface PublishNodeData extends BaseNodeData {
  * Review Gate Node - pauses execution for human approval
  */
 export interface ReviewGateNodeData extends BaseNodeData {
+  inputMediaUrls?: string[];
   // Input from connections
   inputMedia: string | null;
   inputType: 'image' | 'video' | 'audio' | 'text' | null;

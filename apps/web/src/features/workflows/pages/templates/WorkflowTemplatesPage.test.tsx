@@ -1193,6 +1193,7 @@ describe('WorkflowTemplatesPage', () => {
         }),
       );
       expect(mocks.capture).toHaveBeenCalledWith('workflow_template_opened', {
+        campaign: 'fashion-camera-loop',
         source: 'vincentshipsit',
         template: 'fashion-camera-loop',
       });

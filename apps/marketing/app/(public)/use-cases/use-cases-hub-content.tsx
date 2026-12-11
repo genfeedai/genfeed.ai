@@ -14,6 +14,12 @@ export default function UseCasesHubContent() {
         description="What creators, agencies, e-commerce brands, marketers and founders ask their agent to make with Genfeed, and where they review and publish it."
       >
         <section className="container mx-auto px-6 py-20 gsap-hero">
+          <Text as="p" className="mb-8 text-center" color="muted">
+            Turn a single photo into nine camera moves.{' '}
+            <Link href="/workflows/fashion-camera-loop" className="link">
+              Explore the Fashion Camera Loop
+            </Link>
+          </Text>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 gsap-grid">
             {useCases.map((useCase) => (
               <Card key={useCase.slug} className="flex flex-col gsap-card">

@@ -175,6 +175,24 @@ describe('ReviewGateNode', () => {
     });
   });
 
+  it('offers every crop in order at full size without approving', () => {
+    const urls = Array.from(
+      { length: 9 },
+      (_, i) => `https://example.test/frame-${i}.png?signed=1`,
+    );
+    renderReviewGate({
+      approvalId: 'frames',
+      inputMedia: urls[0],
+      inputMediaUrls: urls,
+      inputType: 'image',
+    });
+    expect(
+      screen.getAllByRole('link').map((a) => a.getAttribute('href')),
+    ).toEqual(urls);
+    expect(screen.getAllByTestId('media-preview')).toHaveLength(9);
+    expect(mocks.submitApproval).not.toHaveBeenCalled();
+  });
+
   it('enables audio preview controls while keeping approval required', () => {
     renderReviewGate({
       approvalId: 'approval-audio',

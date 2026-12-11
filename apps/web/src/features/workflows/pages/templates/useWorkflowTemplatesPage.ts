@@ -291,6 +291,7 @@ export function useWorkflowTemplatesPage() {
         if (isCurrentAttempt()) {
           if (selectedCamera)
             captureAnalyticsEvent(ANALYTICS_EVENTS.WORKFLOW_TEMPLATE_OPENED, {
+              campaign: 'fashion-camera-loop',
               template: selectedCamera,
               source,
             });
