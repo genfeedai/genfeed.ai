@@ -51,6 +51,7 @@ interface RailAccountProps {
 }
 
 interface RailAccountAvatarProps {
+  isOnboarding?: boolean;
   side: 'bottom' | 'right';
 }
 
@@ -127,7 +128,10 @@ function RailLink({
  * it at the bottom; the onboarding shows it in its top bar on a phone, where
  * the rail is hidden.
  */
-export function RailAccountAvatar({ side }: RailAccountAvatarProps) {
+export function RailAccountAvatar({
+  isOnboarding = false,
+  side,
+}: RailAccountAvatarProps) {
   const { isSignedIn } = useAuthIdentity();
   const { user } = useAuthUser();
   if (!user || !isSignedIn) return null;
@@ -136,6 +140,7 @@ export function RailAccountAvatar({ side }: RailAccountAvatarProps) {
     <div className="flex size-8 items-center justify-center">
       <UserDropdown
         imageUrl={user.imageUrl}
+        isOnboarding={isOnboarding}
         side={side}
         userName={resolveDisplayName(
           user.fullName,
@@ -204,7 +209,7 @@ export default function RailAccount({
         }
         testId="app-rail-settings"
       />
-      <RailAccountAvatar side="right" />
+      <RailAccountAvatar isOnboarding={isOnboarding} side="right" />
     </div>
   );
 }

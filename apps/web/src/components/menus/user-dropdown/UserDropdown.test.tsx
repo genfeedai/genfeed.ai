@@ -79,6 +79,23 @@ describe('UserDropdown', () => {
     expect(screen.getByTestId('account-credits-mock')).toBeInTheDocument();
   });
 
+  it('offers only Sign out during onboarding, where there is no wallet or workspace yet', () => {
+    render(<UserDropdown isOnboarding userName="Test User" />);
+
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Open account menu' }),
+    );
+
+    expect(screen.queryByTestId('account-credits-mock')).toBeNull();
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Sign out']);
+    expect(screen.getByRole('menuitem', { name: /Sign out/i })).toHaveAttribute(
+      'href',
+      '/logout',
+    );
+  });
+
   it('switches between the settings scopes (Help lives in the personal scope)', () => {
     render(<UserDropdown userName="Test User" />);
 

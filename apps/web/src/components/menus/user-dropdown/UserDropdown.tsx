@@ -28,12 +28,18 @@ interface DropdownItem {
 interface UserDropdownProps {
   userName: string;
   imageUrl?: string | null;
+  /**
+   * Onboarding runs outside the protected shell: no routed organization, no
+   * wallet and no pages to open yet, so the menu is only the way to sign out.
+   */
+  isOnboarding?: boolean;
   settingsScope?: 'all' | 'user';
   side?: 'top' | 'bottom' | 'right';
 }
 
 export default function UserDropdown({
   imageUrl,
+  isOnboarding = false,
   settingsScope = 'all',
   side = 'top',
   userName,
@@ -60,8 +66,9 @@ export default function UserDropdown({
       label: 'Help',
     },
   ];
-  const dropdownItems =
-    settingsScope === 'user'
+  const dropdownItems = isOnboarding
+    ? []
+    : settingsScope === 'user'
       ? allDropdownItems.filter((item) =>
           ['Personal', 'Help'].includes(item.label),
         )
@@ -89,7 +96,7 @@ export default function UserDropdown({
         side={side}
         sideOffset={side === 'right' ? 12 : 4}
       >
-        <AccountCredits />
+        {isOnboarding ? null : <AccountCredits />}
         {dropdownItems.map((item) => (
           <DropdownMenuItem key={item.href} asChild>
             <Link href={item.href} className="cursor-pointer">
@@ -98,7 +105,7 @@ export default function UserDropdown({
             </Link>
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator />
+        {dropdownItems.length > 0 ? <DropdownMenuSeparator /> : null}
         <DropdownMenuItem asChild>
           <Link href={APP_ROUTES.LOGOUT} className="cursor-pointer">
             <LogOut className="size-4" />

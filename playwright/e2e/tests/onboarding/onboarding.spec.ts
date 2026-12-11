@@ -110,6 +110,19 @@ test.describe('Output-first onboarding', () => {
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
   });
 
+  test('opens the account menu on the rail and offers Sign out', async ({
+    onboardingPage: page,
+  }) => {
+    await page
+      .getByTestId('onboarding-rail')
+      .getByRole('button', { name: 'Open account menu' })
+      .click();
+    await expect(
+      page.getByRole('menuitem', { name: 'Sign out' }),
+    ).toBeVisible();
+    await expect(page.getByText('Onboarding Error')).toHaveCount(0);
+  });
+
   test('keeps the impersonation banner and its Exit on the onboarding pages', async ({
     impersonatedOnboardingPage: page,
   }) => {

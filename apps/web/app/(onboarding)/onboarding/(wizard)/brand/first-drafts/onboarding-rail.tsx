@@ -38,7 +38,7 @@ export default function OnboardingRail() {
         brandSlug={brandSlug || undefined}
         currentPath={pathname}
         footer={
-          // The account menu reads the credits from the access state.
+          // The rail items read the access state (which apps the workspace has).
           <AccessStateProvider>
             <RailAccount isOnboarding />
           </AccessStateProvider>
@@ -67,13 +67,13 @@ export default function OnboardingRail() {
 }
 
 /**
- * The account menu (credits, Sign out) in the onboarding's top bar on a phone,
+ * The account menu (Sign out) in the onboarding's top bar on a phone,
  * where the rail is hidden.
  */
 export function OnboardingAccountMenu() {
   return (
     <AccessStateProvider>
-      <RailAccountAvatar side="bottom" />
+      <RailAccountAvatar isOnboarding side="bottom" />
     </AccessStateProvider>
   );
 }
