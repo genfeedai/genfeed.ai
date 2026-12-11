@@ -34,6 +34,8 @@ import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '../../packages/contracts/src/
  *   --min-accuracy=<0..1>   exit non-zero below this accuracy
  *   --question=<text>       default question for rows that omit one
  *   --options=a,b,c         default choice options
+ *   --descriptions=<path>   JSON object of one-line option descriptions, sent
+ *                           with a choice the way a call site sends them
  *   --score-tolerance=<n>   |answer - expected| that still counts (default 0.1)
  *   --timeout-ms=<n>        per-call budget (default platform typed decision timeout)
  *
@@ -93,6 +95,7 @@ interface BenchmarkFixtureRow {
 }
 
 interface BenchmarkDefaults {
+  descriptions?: Record<string, string>;
   options: string[];
   question: string;
 }
@@ -230,7 +233,15 @@ async function answerRow(
     );
   }
 
-  return provider.choose({ options, question, state: row.state }, { signal });
+  return provider.choose(
+    {
+      ...(defaults.descriptions ? { descriptions: defaults.descriptions } : {}),
+      options,
+      question,
+      state: row.state,
+    },
+    { signal },
+  );
 }
 
 function buildLogger(): LoggerService {
@@ -310,7 +321,21 @@ async function main(): Promise<void> {
   const timeoutMs = resolveTimeoutMs(configService);
   const scoreTolerance =
     readNumberFlag('score-tolerance') ?? DEFAULT_SCORE_TOLERANCE;
+  const descriptionsPath = readFlag('descriptions');
+  const descriptions = descriptionsPath
+    ? readRecordOrUndefined(JSON.parse(readFileSync(descriptionsPath, 'utf8')))
+    : undefined;
   const defaults: BenchmarkDefaults = {
+    ...(descriptions
+      ? {
+          descriptions: Object.fromEntries(
+            Object.entries(descriptions).map(([key, value]) => [
+              key,
+              String(value),
+            ]),
+          ),
+        }
+      : {}),
     options: (readFlag('options') ?? '')
       .split(',')
       .map((option) => option.trim())

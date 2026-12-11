@@ -153,3 +153,23 @@ actually sees — description plus tags, not `modelName`:
 
 The #4869 keyword-ordering fixes account for both: 47 → 49 reachable
 (41.2% → 43.0%) and 58 → 60 overall (41.7% → 43.2%).
+
+## `model-router-prompt-fit.jsonl`
+
+81 rows for the `model_router.prompt_fit` decision that Auto model routing
+uses on image and video prompts: eight labels (the seven model strengths plus
+`general`), each state shaped like the one `PromptFitService` sends
+(`category`, `prompt`). The prompts are **authored**, not sampled from
+production, and include prompts with no keyword at all ("Maya, 34, laughing at
+her desk"). Each row carries the router's question and options; the option
+descriptions the router sends travel in `model-router-prompt-fit.descriptions.json`.
+`prompt-fit.fixture.spec.ts` keeps both in step with the router.
+
+The keyword table scores **22 of 81 (27%)** on it. That is a baseline for the
+fixture, not a production claim.
+
+```bash
+bun run bench:typed-decisions -- \
+  --fixture=apps/server/api/test/fixtures/typed-decisions/model-router-prompt-fit.jsonl \
+  --descriptions=apps/server/api/test/fixtures/typed-decisions/model-router-prompt-fit.descriptions.json
+```

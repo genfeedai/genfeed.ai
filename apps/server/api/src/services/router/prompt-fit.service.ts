@@ -28,12 +28,13 @@ const PROMPT_FIT_OPTIONS: readonly PromptFitLabel[] = [
   GENERAL_PROMPT_FIT,
 ];
 
-const PROMPT_FIT_DESCRIPTIONS: Readonly<Record<PromptFitLabel, string>> = {
-  ...MODEL_STRENGTH_DESCRIPTIONS,
-  [GENERAL_PROMPT_FIT]: 'None of the above stands out',
-};
+export const PROMPT_FIT_DESCRIPTIONS: Readonly<Record<PromptFitLabel, string>> =
+  {
+    ...MODEL_STRENGTH_DESCRIPTIONS,
+    [GENERAL_PROMPT_FIT]: 'None of the above stands out',
+  };
 
-const PROMPT_FIT_QUESTION =
+export const PROMPT_FIT_QUESTION =
   'What does this generation prompt mostly ask for? Pick the one look or subject it depends on most.';
 
 /** Below this the answer is no better than the keyword table. */

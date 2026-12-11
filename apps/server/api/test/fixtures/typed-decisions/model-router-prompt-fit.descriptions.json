@@ -1,0 +1,10 @@
+{
+  "artistic": "Illustration, anime, cartoon, painting, abstract or any stylized, non-photographic look",
+  "cinematic": "Film-like scenes: dramatic lighting, camera moves, movie framing",
+  "landscape": "Scenery, nature, outdoor environments, wide establishing shots",
+  "photorealistic": "Realistic photographs of real-world subjects",
+  "portrait": "A person, face, character or avatar as the main subject",
+  "product": "Product shots, packaging, e-commerce, ads for a physical item",
+  "text-rendering": "Legible written text inside the image: posters, logos, titles, signs",
+  "general": "None of the above stands out"
+}
