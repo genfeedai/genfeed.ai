@@ -79,7 +79,11 @@ export default function ExternalUrlField({
             size={ButtonSize.SM}
             variant={ButtonVariant.GHOST}
             isDisabled={isSaving}
-            onClick={() => void onSave(null)}
+            onClick={() => {
+              setDraft('');
+              setIsInvalid(false);
+              void onSave(null);
+            }}
           />
         ) : null}
       </div>

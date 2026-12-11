@@ -56,4 +56,21 @@ describe('ExternalUrlField', () => {
 
     expect(screen.getByRole('textbox')).toHaveValue('https://example.com/b');
   });
+
+  it('empties the field when the link is removed', () => {
+    const onSave = vi.fn();
+    render(
+      <ExternalUrlField
+        id="url"
+        isSaving={false}
+        onSave={onSave}
+        value="https://example.com/a"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove link' }));
+
+    expect(onSave).toHaveBeenCalledWith(null);
+    expect(screen.getByRole('textbox')).toHaveValue('');
+  });
 });
