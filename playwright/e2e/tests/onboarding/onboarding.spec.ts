@@ -1,6 +1,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { expect, test } from '../../fixtures/onboarding.fixture';
 import { setupOnboardingFirstDraftsMocks } from '../../utils/onboarding-first-drafts-mocks';
+import { setupOnboardingInterviewMocks } from '../../utils/onboarding-interview-mocks';
 
 test.describe('Output-first onboarding', () => {
   test.setTimeout(120_000);
@@ -124,10 +125,32 @@ test.describe('Output-first onboarding', () => {
   test('accepts brand context without a website', async ({
     personalEmailOnboardingPage: page,
   }) => {
+    const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
+    const { answerRequests } = await setupOnboardingInterviewMocks(page);
+    await page.reload();
     await page
       .getByRole('button', { name: 'Tell us about your brand' })
       .click();
-    await expect(page.getByText('Tell us what we missed')).toBeVisible();
+    await page.getByRole('button', { name: 'Start brand interview' }).click();
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    for (const answer of [
+      'A software product',
+      'Solo founders',
+      'Friendly',
+      'Find customers',
+      'Three times a week',
+    ]) {
+      await page.getByRole('button', { name: answer, exact: true }).click();
+    }
+    await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
+    expect(answerRequests.map(({ fieldKey }) => fieldKey)).toEqual([
+      'description',
+      'audience',
+      'tone',
+      'goals',
+      'frequency',
+    ]);
+    expect(draftRequests).toHaveLength(1);
   });
 
   test('asks for a real web address instead of scanning a typo', async ({
