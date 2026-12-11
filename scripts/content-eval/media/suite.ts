@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { computeScoringSurface } from '../calibration/scoring-surface';
 import { readFlag, UsageError } from '../cli';
 import type {
   ContentEvalRunOptions,
@@ -10,7 +11,6 @@ import type {
   SuitePreparation,
   SuiteRunner,
 } from '../contracts';
-import { contentEvalReportSchema } from '../contracts';
 import {
   canonicalJson,
   meteredCall,
@@ -18,12 +18,14 @@ import {
   sha256Digest,
   toRepoRelativePath,
 } from '../provenance';
+import { mediaCalibrationSummarySchema } from './calibration';
 import { buildMediaContestants, type RegistryMediaModel } from './contestants';
 import {
   type BrandKit,
   type CalibrationStatus,
   type JudgeSpec,
   judgeVerdictSchema,
+  MEDIA_PREPROCESSING_VERSION,
   MEDIA_RUBRIC_VERSION,
   type MediaContestant,
   type MediaTask,
@@ -176,9 +178,10 @@ function readReferences(
  * verdicts (`modelQualityAssessed: false`), and a report calibrated for a
  * different judge panel says nothing about this run's judges.
  */
-function readCalibration(
+export function readMediaCalibration(
   argv: string[],
   judges: readonly JudgeSpec[],
+  medium: Medium,
 ): CalibrationStatus {
   const path = readFlag(argv, 'calibration-report');
   if (!path) {
@@ -189,28 +192,37 @@ function readCalibration(
       reportRef: null,
     };
   }
-  const report = contentEvalReportSchema.parse(
+  const parsed = mediaCalibrationSummarySchema.safeParse(
     JSON.parse(readFileSync(resolveRepoPath(path), 'utf8')),
   );
-  const isPassingJudgeReport = report.suite === 'judge' && report.passed;
-  const configuredJudges = new Set(judges.map((judge) => judge.modelId));
-  const calibratedJudges = new Set(report.config.judgeRegistryKeys);
-  const isSamePanel =
-    configuredJudges.size === calibratedJudges.size &&
-    [...configuredJudges].every((modelId) => calibratedJudges.has(modelId));
+  if (!parsed.success)
+    return {
+      isDecisionGrade: false,
+      reason:
+        'Linked evidence is not a media-human calibration summary; text or stub judge reports cannot calibrate vision.',
+      reportRef: toRepoRelativePath(path),
+    };
+  const report = parsed.data;
+  const samePanel =
+    canonicalJson([...report.judgeIds].sort()) ===
+    canonicalJson(judges.map((judge) => judge.modelId).sort());
+  const sameSurface =
+    report.scoringSurfaceDigest === computeScoringSurface().vision.digest &&
+    report.rubricVersion === MEDIA_RUBRIC_VERSION &&
+    report.preprocessingVersion === MEDIA_PREPROCESSING_VERSION;
   const isDecisionGrade =
-    isPassingJudgeReport && report.modelQualityAssessed && isSamePanel;
-  const reason = !isPassingJudgeReport
-    ? `Linked report ${report.runId} is not a passing judge calibration report.`
-    : !report.modelQualityAssessed
-      ? `Linked judge calibration report ${report.runId} ran on a stub dispatcher and never measured model quality.`
-      : !isSamePanel
-        ? `Linked judge calibration report ${report.runId} calibrated a different judge panel (${[...calibratedJudges].sort().join(', ')}) than this run's (${[...configuredJudges].sort().join(', ')}).`
-        : `Linked judge calibration report ${report.runId} passed its thresholds on this run's vision judges.`;
+    report.isDecisionGrade &&
+    report.reasons.length === 0 &&
+    samePanel &&
+    sameSurface &&
+    report.medium === medium;
   return {
     isDecisionGrade,
-    reason,
+    reason: isDecisionGrade
+      ? 'Held-out human media calibration passed for this panel and scoring surface; actual served models must still match.'
+      : 'Media calibration is insufficient or its medium, panel or scoring surface does not match.',
     reportRef: toRepoRelativePath(path),
+    modelVersions: report.modelVersions,
   };
 }
 
@@ -301,6 +313,7 @@ function buildJudgePort(
         callId: provenance.callId,
         costUsd: provenance.costUsd,
         latencyMs: Math.round(response.latencyMs),
+        modelVersion: response.modelVersion,
         verdict: response.value,
       };
     },
@@ -425,7 +438,7 @@ export function createMediaLadderSuite(): SuiteRunner {
         isGrid,
         options: {
           brandIds,
-          calibration: readCalibration(argv, judges),
+          calibration: readMediaCalibration(argv, judges, medium),
           contestants,
           judges,
           kit,
@@ -452,6 +465,12 @@ export function createMediaLadderSuite(): SuiteRunner {
       if (!plan) throw new Error('media-ladder ran without prepare()');
       const current = plan;
       const isStub = context.dispatcher.kind === 'stub';
+      if (isStub)
+        current.options.calibration = {
+          isDecisionGrade: false,
+          reason: 'Stub media run never measures model quality.',
+          reportRef: current.options.calibration.reportRef,
+        };
       const dispatcher = isStub
         ? createMediaStubDispatcher()
         : context.dispatcher;
@@ -503,7 +522,7 @@ export function createMediaLadderSuite(): SuiteRunner {
               current.ratingSheetPath,
               current.isGrid
                 ? buildHumanAnchorSheet(section)
-                : buildPairRatingSheet(section),
+                : buildPairRatingSheet(section, undefined, context.runId),
             )
           : null;
         return toMediaSuiteOutcome({

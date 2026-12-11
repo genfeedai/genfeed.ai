@@ -281,7 +281,7 @@ export function createStubEvaluationsScorer(
           },
         );
         return {
-          brandScore: response.value.scores.brand.overall,
+          brandScore: response.value.scores?.brand?.overall ?? null,
           callId: provenance.callId,
           failure: null,
           nativeScore: response.value.overallScore,

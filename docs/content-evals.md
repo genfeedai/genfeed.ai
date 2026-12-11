@@ -228,3 +228,50 @@ secret `CONTENT_EVAL_OPENROUTER_API_KEY`, and for media cells variables
    the prompt to promote the row to `harness` or `generation-brief`.
 3. For a text kind, add two rows to the smoke fixture. For image or video, the
    existing media cells cover it.
+
+## Offline media calibration
+
+Text calibration cannot validate vision judges. The media ladder accepts only a
+`media-human-calibration` summary whose medium, judge panel, actual model versions,
+rubric, preprocessing and scoring-surface digest match. Stub, aborted, stale and
+incomplete evidence remains informational. Frame-only video judgments leave the
+complete rubric unassessed and cannot approve a video, even when its stills look
+good. Existing benchmark/public vote contracts are unchanged.
+
+Generate the existing pair-rating sheet, then have two independent reviewers
+inspect the artifacts in the shown order. Keep captures and signed URLs out of
+shared reports. A rated row identifies its run, match, task and ordered artifact
+references; it records `humanChoice`, `split` (`calibration` or `holdout`),
+`independentRatings` (`reviewerId`, `choice`), and `severeDefects` for A and B.
+Record `isAdjudicated` when resolving disagreement. A task must stay in one split.
+Reviewers must see neither model labels nor each other's choices before rating.
+The current agreement calculation requires a consistent pair of raters.
+
+```bash
+bun scripts/content-eval/media/calibration.ts \
+  --reports=original.json,reversed.json --ratings=human-ratings.json \
+  --out=media-calibration-summary.json
+```
+
+This command reads files only. It reports human inter-rater kappa, per-judge and
+panel agreement/kappa, missing panels, severe-defect false approvals and actual
+reversed-order consistency. Reversals must use the same artifacts; a model's
+frequency of choosing A is not a position-bias estimate. Repeats do not multiply
+independent held-out evidence. Duplicate labels and artifact/order mismatches fail.
+The output contains aggregate metrics and an evidence digest, not media URLs,
+reviewer IDs, prompts or raw ratings. Raw files retain their original privacy scope.
+
+The initial project targets are 50 held-out image tasks or 20 video tasks,
+kappa >= .6, 20 reversed pairs with flip rate <= .05, and at least five severe
+examples with no false approval. Human agreement must also reach .6. These are
+provisional project targets, not industry standards or evidence of rare-defect
+safety. A zero observed escape rate with five severe examples has wide uncertainty.
+Review sample size, slices, raters and thresholds before any consequential gate.
+The summary does not activate a production gate or authorize paid runs.
+
+The text calibration bridge now uses production free-text decoding and the same
+payload parser, including persuasion. Production schema, prompt assembly,
+calibration bridge and sensory preprocessing are pinned by the scoring-surface
+lock; editing them requires a deliberate lock update and fresh calibration evidence.
+The synthetic tests prove mechanics, not perceptual accuracy. Paid evidence and
+human labels remain held under #4921/#4924.

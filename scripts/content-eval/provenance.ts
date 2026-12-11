@@ -190,6 +190,7 @@ export async function meteredCall<TResult>(
       rubricVersion: context.rubricVersion,
       seed: request.seed,
       settings: {
+        decoding: request.decoding ?? 'structured',
         maxTokens: request.maxTokens,
         temperature: request.temperature,
       },
