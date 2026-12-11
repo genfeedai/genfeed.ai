@@ -21,6 +21,17 @@ export interface LoggedErrorReportInput {
   trace?: unknown;
 }
 
+/**
+ * A provider refused work because the platform's own account there is out of
+ * credit, or throttled it for a low balance. An error that carries this under
+ * `providerBalance` is reported as one issue per provider, apart from the
+ * call site's generic "failed" issue, so a low balance can be alerted on.
+ */
+export interface ProviderBalanceFailure {
+  failure: 'insufficient-credit' | 'throttled';
+  provider: string;
+}
+
 export interface LoggedErrorReport {
   error: Error;
   extra: Record<string, unknown>;
@@ -96,6 +107,37 @@ function readHttpStatus(trace: unknown): number | null {
   return null;
 }
 
+function readProviderBalanceFailure(
+  value: unknown,
+): ProviderBalanceFailure | null {
+  if (!value || typeof value !== 'object') return null;
+  const balance = (value as { providerBalance?: unknown }).providerBalance;
+  if (!balance || typeof balance !== 'object') return null;
+  const { failure, provider } = balance as Record<string, unknown>;
+  const kind =
+    failure === 'insufficient-credit' || failure === 'throttled'
+      ? failure
+      : null;
+  return kind && typeof provider === 'string' && provider.length > 0
+    ? { failure: kind, provider }
+    : null;
+}
+
+/**
+ * Callers pass the caught exception either as the trace or as the `error`
+ * field of a context object, like the HTTP status reads above.
+ */
+function findProviderBalanceFailure(
+  trace: unknown,
+): ProviderBalanceFailure | null {
+  return (
+    readProviderBalanceFailure(trace) ??
+    (trace && typeof trace === 'object' && 'error' in trace
+      ? readProviderBalanceFailure((trace as { error: unknown }).error)
+      : null)
+  );
+}
+
 /**
  * Decides whether a `LoggerService.error` call is a server fault worth a Sentry
  * event and shapes it. Expected client errors (HTTP 4xx) and errors Nest's
@@ -117,6 +159,11 @@ export function buildLoggedErrorReport(
   const tags: Record<string, string> = { source: 'logger.error' };
   if (service) tags.service = service;
   if (operation) tags.operation = operation;
+  const balance = findProviderBalanceFailure(input.trace);
+  if (balance) {
+    tags.provider = balance.provider;
+    tags.providerBalance = balance.failure;
+  }
 
   return {
     error,
@@ -125,10 +172,9 @@ export function buildLoggedErrorReport(
       loggedMessage: input.message,
       ...(input.errorData !== undefined && { loggedError: input.errorData }),
     },
-    fingerprint: [
-      'logger.error',
-      normalizeErrorMessageForFingerprint(input.message),
-    ],
+    fingerprint: balance
+      ? ['provider-balance', balance.provider]
+      : ['logger.error', normalizeErrorMessageForFingerprint(input.message)],
     tags,
   };
 }

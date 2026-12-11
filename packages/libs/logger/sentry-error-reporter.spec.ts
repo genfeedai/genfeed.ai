@@ -46,6 +46,65 @@ describe('buildLoggedErrorReport', () => {
     },
   );
 
+  describe('provider balance failures', () => {
+    const balanceError = (failure: 'insufficient-credit' | 'throttled') =>
+      Object.assign(new Error('Replicate refused the request'), {
+        providerBalance: { failure, provider: 'replicate' },
+      });
+
+    it.each([
+      ['insufficient-credit', 'ReplicateService runModel failed'],
+      ['throttled', 'ReplicateService runVideo failed'],
+    ] as const)(
+      'groups a %s refusal into one issue per provider, whichever call site logged it',
+      (failure, message) => {
+        const report = buildLoggedErrorReport({
+          message,
+          trace: balanceError(failure),
+        });
+
+        expect(report?.fingerprint).toEqual(['provider-balance', 'replicate']);
+        expect(report?.tags).toMatchObject({
+          provider: 'replicate',
+          providerBalance: failure,
+        });
+      },
+    );
+
+    it('reads the failure from the error field of a log context too', () => {
+      const report = buildLoggedErrorReport({
+        message: 'Image generation failed',
+        trace: { error: balanceError('insufficient-credit') },
+      });
+
+      expect(report?.fingerprint).toEqual(['provider-balance', 'replicate']);
+    });
+
+    it('keeps an ordinary failure on its own message fingerprint', () => {
+      const report = buildLoggedErrorReport({
+        message: 'ReplicateService runModel failed',
+        trace: new Error('socket hang up'),
+      });
+
+      expect(report?.fingerprint).toEqual([
+        'logger.error',
+        'ReplicateService runModel failed',
+      ]);
+      expect(report?.tags).not.toHaveProperty('provider');
+    });
+
+    it('ignores a malformed providerBalance', () => {
+      const report = buildLoggedErrorReport({
+        message: 'ReplicateService runModel failed',
+        trace: Object.assign(new Error('x'), {
+          providerBalance: { failure: 'oops', provider: 'replicate' },
+        }),
+      });
+
+      expect(report?.fingerprint?.[0]).toBe('logger.error');
+    });
+  });
+
   it.each([401, 402, 500, 503])(
     'still reports a provider %i (our key, our credits or their outage)',
     (status) => {
