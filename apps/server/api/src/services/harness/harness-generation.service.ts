@@ -702,7 +702,15 @@ export class HarnessGenerationService {
           [],
           [],
         ];
-      const section = renderSnapshotHarnessContribution(contribution, false);
+      // A platform pack marks which of its lines are restrictions. The marks
+      // only steer the legacy brief's overrides and are never prompt text, so
+      // they stop here; the snapshot compiler keeps rejecting every other
+      // field it does not know.
+      const { ruleMarks: _ruleMarks, ...promptContribution } = contribution;
+      const section = renderSnapshotHarnessContribution(
+        promptContribution,
+        false,
+      );
       return [
         { ...base, version: metadata.version },
         section ? [section] : [],
