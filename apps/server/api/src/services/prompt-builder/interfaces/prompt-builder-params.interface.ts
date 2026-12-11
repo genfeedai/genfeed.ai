@@ -47,6 +47,8 @@ export interface PromptBuilderParams {
   quality?: string;
   resolution?: string;
   aspectRatio?: string;
+  /** A native transparent background, for models that can render one. */
+  transparentBackground?: boolean;
 
   // References
   references?: string[];

@@ -1,10 +1,11 @@
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { FilesPresignedRefreshService } from '@api/services/files-microservice/client/files-presigned-refresh.service';
 import { ConfigModule } from '@libs/config/config.module';
 import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 
 @Module({
-  exports: [FilesClientService],
+  exports: [FilesClientService, FilesPresignedRefreshService],
   imports: [
     ConfigModule,
     HttpModule.register({
@@ -12,6 +13,6 @@ import { Module } from '@nestjs/common';
       timeout: 30000,
     }),
   ],
-  providers: [FilesClientService],
+  providers: [FilesClientService, FilesPresignedRefreshService],
 })
 export class FilesClientModule {}

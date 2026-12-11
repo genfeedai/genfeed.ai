@@ -269,11 +269,12 @@ export const nanoBanana2DispatchSchema = z
     resolution: z.string().trim().min(1).max(32).optional(),
     prompt: z.string().trim().min(1).max(10_000),
     safety_filter_level: z.string().trim().min(1).max(64).optional(),
+    transparent_background: z.boolean().optional(),
   })
   .strict();
 export type NanoBanana2Dispatch = z.infer<typeof nanoBanana2DispatchSchema>;
 export const NANO_BANANA_2_IMAGE_COMPILER_ID = 'nano-banana-2-image-compiler';
-export const NANO_BANANA_2_IMAGE_COMPILER_VERSION = 3;
+export const NANO_BANANA_2_IMAGE_COMPILER_VERSION = 5;
 
 export const seedream4DispatchSchema = z
   .object({

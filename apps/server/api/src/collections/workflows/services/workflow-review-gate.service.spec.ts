@@ -169,6 +169,74 @@ describe('WorkflowReviewGateService — atomic gate claim', () => {
     },
   );
 
+  it('signs the approved media again when the review outlived its presigned URLs', async () => {
+    const stale =
+      'https://bucket.s3.us-west-1.amazonaws.com/thumbnails/cover.jpg?X-Amz-Signature=old';
+    const fresh =
+      'https://bucket.s3.us-west-1.amazonaws.com/thumbnails/cover.jpg?X-Amz-Signature=new';
+    executionsService.findOne.mockResolvedValue(
+      buildExecution({
+        metadata: {
+          pendingApproval: {
+            autoApproveIfNoResponse: false,
+            nodeId: NODE_ID,
+            notifyChannels: [],
+            rawMedia: [stale],
+            requestedAt: new Date().toISOString(),
+            timeoutHours: 1,
+          },
+        },
+      }),
+    );
+    documentService.findPinnedWorkflow.mockResolvedValue({
+      id: WORKFLOW_ID,
+      organizationId: ORGANIZATION_ID,
+      userId: 'creator',
+    });
+    const refresh = vi.fn(async (urls: string[]) => urls.map(() => fresh));
+    finalizer.mapRunResultToExecutionStatus.mockReturnValue(
+      WorkflowExecutionStatus.RUNNING,
+    );
+    const mounted = new WorkflowReviewGateService(
+      {
+        applyRuntimeInputValues: vi.fn((_doc, workflow) => workflow),
+        convertToExecutableWorkflow: vi.fn((workflow) => ({
+          ...workflow,
+          edges: [],
+          nodes: [],
+        })),
+      } as never,
+      executionsService as never,
+      documentService as never,
+      {
+        collectDownstreamNodeIds: vi.fn().mockReturnValue(['publish']),
+      } as never,
+      {} as never,
+      finalizer as never,
+      actorMembership as never,
+      undefined,
+      vi.fn().mockResolvedValue({ status: 'running' }),
+      refresh,
+    );
+
+    await mounted.submitReviewGateApproval(
+      WORKFLOW_ID,
+      EXECUTION_ID,
+      'human-reviewer',
+      ORGANIZATION_ID,
+      NODE_ID,
+      true,
+    );
+
+    expect(refresh).toHaveBeenCalledExactlyOnceWith([stale]);
+    expect(executionsService.updateNodeResult).toHaveBeenCalledWith(
+      EXECUTION_ID,
+      expect.objectContaining({
+        output: expect.objectContaining({ outputMedia: [fresh] }),
+      }),
+    );
+  });
+
   it.each([undefined, null, 42, {}, '', '  \t'])(
     'blocks review approval with invalid recorded actor %j before hydration or claim',
     async (actor) => {

@@ -14,7 +14,13 @@ import { isRecord } from '@genfeedai/utils/data/extract.util';
 
 type ImagePromptSettings = Pick<
   CreateImageDto,
-  'aspectRatio' | 'height' | 'outputs' | 'quality' | 'resolution' | 'width'
+  | 'aspectRatio'
+  | 'height'
+  | 'outputs'
+  | 'quality'
+  | 'resolution'
+  | 'transparentBackground'
+  | 'width'
 >;
 
 /** Settings shared by the prospective quote and the provider dispatch. */
@@ -30,6 +36,7 @@ export function imageGenerationPromptSettings(
   | 'outputs'
   | 'quality'
   | 'resolution'
+  | 'transparentBackground'
   | 'width'
 > {
   return {
@@ -41,6 +48,7 @@ export function imageGenerationPromptSettings(
       : 1,
     quality: settings.quality,
     resolution: settings.resolution,
+    transparentBackground: settings.transparentBackground,
     width: settings.width,
   };
 }

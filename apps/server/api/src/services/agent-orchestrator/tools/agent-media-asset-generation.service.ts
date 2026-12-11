@@ -305,6 +305,8 @@ export class AgentMediaAssetGenerationService {
       input.ctx.generationSettings?.aspectRatio ?? input.params.aspectRatio;
     if (typeof resolution === 'string') body.resolution = resolution;
     if (typeof aspectRatio === 'string') body.aspectRatio = aspectRatio;
+    if (input.params.transparentBackground === true)
+      body.transparentBackground = true;
     if (requestedModel) {
       body.model = requestedModel;
     } else {

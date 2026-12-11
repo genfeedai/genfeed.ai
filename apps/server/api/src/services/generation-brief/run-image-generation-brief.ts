@@ -40,10 +40,12 @@ export interface RunImageGenerationBriefInput {
   quality?: string;
   referenceIds?: string[];
   references?: readonly ImageGenerationBriefReference[];
+  resolution?: string;
   scene?: string;
   seed?: number;
   subjects?: string[];
   surface: GenerationBriefSurface;
+  transparentBackground?: boolean;
   visualDirection?: string;
   width: number;
 }
@@ -122,8 +124,10 @@ export function runImageGenerationBrief(
     quality: input.quality,
     referenceIds: input.referenceIds,
     references: input.references,
+    resolution: input.resolution,
     scene: input.scene,
     subjects: input.subjects,
+    transparentBackground: input.transparentBackground,
     visualDirection: input.visualDirection,
     visualDirectionSource: 'user',
     width: input.width,
