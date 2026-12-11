@@ -502,14 +502,19 @@ export const briefFallbackNotice = (
     ? BRIEF_FALLBACK_NOTICE
     : undefined;
 
-export const formatHarnessBrief = (
-  brief: ContentHarnessBrief | null | undefined,
-): string => {
-  if (!brief) {
-    return '';
-  }
+/** A formatted section of the brief, and whether trimming for budget may drop it. */
+interface BriefSection {
+  /** Reference material that is dropped, lowest priority first, to fit a budget. */
+  droppable: boolean;
+  text: string;
+}
 
-  const sections: string[] = [];
+const buildHarnessBriefSections = (
+  brief: ContentHarnessBrief,
+): BriefSection[] => {
+  const sections: BriefSection[] = [];
+  const keep = (text: string) => sections.push({ droppable: false, text });
+  const reference = (text: string) => sections.push({ droppable: true, text });
 
   if (
     brief.ruleAuthority &&
@@ -517,59 +522,104 @@ export const formatHarnessBrief = (
       brief.styleDirectives.length > 0 ||
       brief.guardrails.length > 0)
   ) {
-    sections.push(`ORDER OF AUTHORITY:\n${brief.ruleAuthority}`);
+    keep(`ORDER OF AUTHORITY:\n${brief.ruleAuthority}`);
   }
 
   if (brief.systemDirectives.length > 0) {
-    sections.push(
+    keep(
       `SYSTEM DIRECTIVES:\n${brief.systemDirectives.map((line) => `- ${line}`).join('\n')}`,
     );
   }
 
   if (brief.styleDirectives.length > 0) {
-    sections.push(
+    keep(
       `STYLE DIRECTIVES:\n${brief.styleDirectives.map((line) => `- ${line}`).join('\n')}`,
     );
   }
 
   if (brief.guardrails.length > 0) {
-    sections.push(
+    keep(
       `GUARDRAILS:\n${brief.guardrails.map((line) => `- ${line}`).join('\n')}`,
     );
   }
 
   if (brief.evaluationCriteria.length > 0) {
-    sections.push(
+    keep(
       `EVALUATION CRITERIA:\n${brief.evaluationCriteria.map((line) => `- ${line}`).join('\n')}`,
     );
   }
 
   const grouped = groupBriefSources(brief.sources);
   if (grouped.brandTruth.length > 0) {
-    sections.push(
+    keep(
       `BRAND FACTS (from saved Brand Truth sources; treat as authoritative and never contradict):\n${formatSourceLines(grouped.brandTruth)}`,
     );
   }
   if (grouped.inspiration.length > 0) {
-    sections.push(
+    reference(
       `STYLE REFERENCES (saved Inspiration; borrow tone and structure, never present as fact):\n${formatSourceLines(grouped.inspiration)}`,
     );
   }
   if (grouped.research.length > 0) {
-    sections.push(
+    reference(
       `RESEARCH NOTES (saved Research; use for context, attribute claims to the source):\n${formatSourceLines(grouped.research)}`,
     );
   }
   if (grouped.avoid.length > 0) {
-    sections.push(
+    reference(
       `AVOID (drafts reviewers rejected; do not repeat these patterns):\n${formatSourceLines(grouped.avoid)}`,
     );
   }
   if (grouped.signals.length > 0) {
-    sections.push(`REFERENCE SIGNALS:\n${formatSourceLines(grouped.signals)}`);
+    reference(`REFERENCE SIGNALS:\n${formatSourceLines(grouped.signals)}`);
   }
 
-  return sections.join('\n\n');
+  return sections;
+};
+
+const joinBriefSections = (sections: readonly BriefSection[]): string =>
+  sections.map((section) => section.text).join('\n\n');
+
+export const formatHarnessBrief = (
+  brief: ContentHarnessBrief | null | undefined,
+): string => {
+  if (!brief) {
+    return '';
+  }
+  return joinBriefSections(buildHarnessBriefSections(brief));
+};
+
+/**
+ * The brief formatted to fit `maxCharacters`. When it is too long, reference
+ * sections (inspiration, research, avoid examples, signals) are dropped from
+ * the end, last first, until it fits. The directives, guardrails, criteria and
+ * Brand Truth facts are never dropped: if they alone are over the limit the
+ * full text is returned, so the caller can still refuse it.
+ */
+export const formatHarnessBriefWithinBudget = (
+  brief: ContentHarnessBrief | null | undefined,
+  maxCharacters: number,
+): string => {
+  if (!brief) {
+    return '';
+  }
+  const sections = buildHarnessBriefSections(brief);
+  const full = joinBriefSections(sections);
+  if (full.trim().length <= maxCharacters) {
+    return full;
+  }
+  const kept = [...sections];
+  for (let index = kept.length - 1; index >= 0; index -= 1) {
+    if (!kept[index].droppable) {
+      continue;
+    }
+    kept.splice(index, 1);
+    const text = joinBriefSections(kept);
+    if (text.trim().length <= maxCharacters) {
+      return text;
+    }
+  }
+  return full;
 };
 
 export const appendHarnessBriefToPrompt = (

@@ -24,6 +24,7 @@ import { ContentHarnessService } from '@api/services/harness/harness.service';
 import {
   buildHarnessInput,
   formatHarnessBrief,
+  formatHarnessBriefWithinBudget,
   type PersonaSource,
 } from '@api/services/harness/harness-brief.util';
 import {
@@ -877,6 +878,14 @@ export class HarnessGenerationService {
 
   formatBrief(brief: ContentHarnessBrief | null | undefined): string {
     return formatHarnessBrief(brief);
+  }
+
+  /** The formatted brief, with reference sections dropped until it fits `maxCharacters`. */
+  formatBriefWithinBudget(
+    brief: ContentHarnessBrief | null | undefined,
+    maxCharacters: number,
+  ): string {
+    return formatHarnessBriefWithinBudget(brief, maxCharacters);
   }
 
   private async resolveKnowledgeFilters(
