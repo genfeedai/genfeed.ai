@@ -1,4 +1,8 @@
 import type { EditorTrackType } from '../..';
+import {
+  type EditorRenderAssessment,
+  editorRenderAssessmentSchema,
+} from '../../api-types/contracts/video-qa-report.contract';
 import type {
   IEditorProjectSettings,
   IEditorTrack,
@@ -68,6 +72,7 @@ export interface IEditorRenderJobParams extends IValidatedEditorExportContract {
 }
 
 export interface IEditorRenderOutputMetadata {
+  qualityAssessment?: EditorRenderAssessment;
   durationFrames: number;
   durationSeconds: number;
   fps: number;
@@ -128,6 +133,13 @@ export function parseEditorRenderOutputMetadata(
   }
 
   return {
+    ...(output.qualityAssessment === undefined
+      ? {}
+      : {
+          qualityAssessment: editorRenderAssessmentSchema.parse(
+            output.qualityAssessment,
+          ),
+        }),
     durationFrames: output.durationFrames as number,
     durationSeconds: output.durationSeconds as number,
     fps: output.fps as number,

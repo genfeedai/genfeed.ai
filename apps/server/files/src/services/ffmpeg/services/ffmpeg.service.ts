@@ -109,12 +109,15 @@ export class FFmpegService {
       '-i',
       inputPath,
       '-vf',
-      `blackdetect=d=${options.blackDurationSeconds}:pix_th=0.10,freezedetect=n=0.003:d=${options.freezeDurationSeconds}${options.isBorderCheckEnabled ? ',cropdetect=limit=24:round=2:reset=0' : ''}`,
+      `blackdetect=d=${options.blackDurationSeconds}:pix_th=0.10,freezedetect=n=0.003:d=${options.freezeDurationSeconds}${options.isBorderCheckEnabled ? ',cropdetect=limit=24:round=2:reset=0' : ''},select='gt(scene,0.3)',showinfo`,
       '-an',
       '-f',
       'null',
       '-',
     ]);
+
+    if (decodeOk && detect.code !== 0)
+      throw new Error('Video signal analysis unavailable');
 
     let loudnessLog: string | null = null;
     const hasAudio = await this.core.hasAudioStream(inputPath);
@@ -124,11 +127,13 @@ export class FFmpegService {
         '-i',
         inputPath,
         '-af',
-        'ebur128=peak=true',
+        'ebur128=peak=true,silencedetect=noise=-45dB:d=0.1',
         '-f',
         'null',
         '-',
       ]);
+      if (loudness.code !== 0)
+        throw new Error('Audio signal analysis unavailable');
       loudnessLog = loudness.stderr;
     }
 

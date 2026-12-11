@@ -1,3 +1,5 @@
+import type { z } from 'zod';
+import type { videoQaReportSchema } from '../../api-types/contracts/video-qa-report.contract';
 import type {
   GridPosition,
   LumaAspectRatio,
@@ -125,57 +127,11 @@ export interface VideoFrameExtractNodeData extends BaseNodeData {
   jobId: string | null;
 }
 
-export type VideoQaFailureCode =
-  | 'DECODE_FAILED'
-  | 'DURATION_MISMATCH'
-  | 'RESOLUTION_MISMATCH'
-  | 'FRAME_RATE_MISMATCH'
-  | 'STREAM_LAYOUT_MISMATCH'
-  | 'BLACK_FRAMES'
-  | 'FREEZE_FRAMES'
-  | 'LOUDNESS_OFF_TARGET';
-
-export interface VideoQaFailure {
-  code: VideoQaFailureCode;
-  message: string;
-  timestamp: number | null;
-}
-
-export interface VideoQaSegment {
-  start: number;
-  end: number;
-}
-
-export interface VideoQaStreamInfo {
-  codecType: string;
-  codecName: string | null;
-  width: number | null;
-  height: number | null;
-  frameRate: number | null;
-  channels: number | null;
-}
-
-/**
- * Structured video-QA report consumed by workflow branching (#3436).
- * Fail closed: `passed: false` plus `failures[]` — do not treat the source
- * video as a successful passthrough.
- */
-export interface VideoQaReport {
-  passed: boolean;
-  decodeOk: boolean;
-  durationSeconds: number | null;
-  width: number | null;
-  height: number | null;
-  frameRate: number | null;
-  streams: VideoQaStreamInfo[];
-  blackSegments: VideoQaSegment[];
-  freezeSegments: VideoQaSegment[];
-  loudnessLufs: number | null;
-  loudnessTargetLufs: number;
-  loudnessDeviation: number | null;
-  contactSheetUrl: string | null;
-  failures: VideoQaFailure[];
-}
+export type VideoQaReport = z.infer<typeof videoQaReportSchema>;
+export type VideoQaFailure = VideoQaReport['failures'][number];
+export type VideoQaFailureCode = VideoQaFailure['code'];
+export type VideoQaSegment = VideoQaReport['blackSegments'][number];
+export type VideoQaStreamInfo = VideoQaReport['streams'][number];
 
 export interface VideoQaNodeData extends BaseNodeData {
   inputVideo: string | null;

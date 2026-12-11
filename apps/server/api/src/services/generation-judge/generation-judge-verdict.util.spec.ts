@@ -4,7 +4,7 @@ import {
   END_FRAME_MIN_SIMILARITY,
   readBorders,
 } from '@api/services/generation-judge/generation-judge-verdict.util';
-import { buildVideoQaReport } from '@genfeedai/workflows/engine';
+import { buildVideoQaReport } from '@genfeedai/workflows/video-qa';
 import { describe, expect, it } from 'vitest';
 
 const PROBE = JSON.stringify({

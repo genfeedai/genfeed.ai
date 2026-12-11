@@ -107,6 +107,7 @@ export * from './twitter-opportunities.contract';
 export * from './video-generation-brief-compiler.contract';
 export * from './video-generation-capability-profile.contract';
 export * from './video-generation-capability-profile-remaining.contract';
+export * from './video-qa-report.contract';
 export * from './webhook-events.contract';
 export * from './webhook-events.shared';
 export * from './workflow-generation.contract';
