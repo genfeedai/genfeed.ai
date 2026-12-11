@@ -318,6 +318,13 @@ export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
     smoke: null,
   },
   {
+    enumRefs: { IngredientCategory: ['DOCUMENT'] },
+    id: 'document',
+    note: 'An uploaded PDF published as a LinkedIn document post. It is stored and sent as supplied; nothing is generated.',
+    path: 'exempt',
+    smoke: null,
+  },
+  {
     enumRefs: { IngredientCategory: ['INGREDIENT', 'TEXT', 'SOURCE'] },
     id: 'container-categories',
     note: 'Storage categories for references, text blobs and imported sources; nothing is generated under them.',
