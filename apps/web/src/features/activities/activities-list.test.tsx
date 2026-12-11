@@ -5,7 +5,6 @@ import {
 } from '@contexts/ui/context-sidebar-context';
 import { ActivityKey, PageScope } from '@genfeedai/contracts';
 import type { IActivity } from '@genfeedai/contracts/interfaces';
-import { EnvironmentService } from '@services/core/environment.service';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AnchorHTMLAttributes, ImgHTMLAttributes } from 'react';
@@ -404,12 +403,16 @@ describe('ActivitiesList', () => {
     ).toBeDisabled();
   });
 
-  it('shows the generated asset from the ingredient id', () => {
+  it('shows the generated asset from the signed URL on its ingredient', () => {
     mockActivities = [
       buildActivity({
         entityId: 'ing-42',
         entityModel: 'Ingredient',
         id: 'generating-image',
+        ingredient: {
+          id: 'ing-42',
+          ingredientUrl: 'https://cdn.example/signed-image?sig=1',
+        },
         key: ActivityKey.IMAGE_PROCESSING,
         value: JSON.stringify({ ingredientId: 'ing-42', type: 'generation' }),
       }),
@@ -425,10 +428,31 @@ describe('ActivitiesList', () => {
 
     expect(
       screen.getByRole('img', { name: /activity asset/i }),
-    ).toHaveAttribute(
-      'src',
-      `${EnvironmentService.ingredientsEndpoint}/images/ing-42`,
+    ).toHaveAttribute('src', 'https://cdn.example/signed-image?sig=1');
+  });
+
+  it('shows no asset for a row without a populated ingredient, never one built from the id', () => {
+    mockActivities = [
+      buildActivity({
+        entityId: 'ing-42',
+        entityModel: 'Ingredient',
+        id: 'unpopulated-image',
+        key: ActivityKey.IMAGE_PROCESSING,
+        value: JSON.stringify({ ingredientId: 'ing-42', type: 'generation' }),
+      }),
+    ];
+
+    render(
+      <ActivitiesList
+        scope={PageScope.ORGANIZATION}
+        isStatsEnabled={false}
+        isFiltersEnabled={false}
+      />,
     );
+
+    expect(
+      screen.queryByRole('img', { name: /activity asset/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows a post once, with its image, account and the states it went through', () => {
@@ -640,6 +664,10 @@ describe('ActivitiesList', () => {
           entityId: 'vid-1',
           entityModel: 'Ingredient',
           id: 'video-done',
+          ingredient: {
+            id: 'vid-1',
+            ingredientUrl: 'https://cdn.example/signed-video?sig=1',
+          },
           key: ActivityKey.VIDEO_GENERATED,
           value: JSON.stringify({ ingredientId: 'vid-1', type: 'generation' }),
         }),
@@ -652,7 +680,7 @@ describe('ActivitiesList', () => {
       const video = panel.querySelector('video');
       expect(video).toHaveAttribute(
         'src',
-        `${EnvironmentService.ingredientsEndpoint}/videos/vid-1`,
+        'https://cdn.example/signed-video?sig=1',
       );
     });
 
@@ -663,6 +691,10 @@ describe('ActivitiesList', () => {
           entityId: 'img-1',
           entityModel: 'Ingredient',
           id: 'image-done',
+          ingredient: {
+            id: 'img-1',
+            ingredientUrl: 'https://cdn.example/signed-still?sig=1',
+          },
           key: ActivityKey.IMAGE_GENERATED,
           value: JSON.stringify({ ingredientId: 'img-1', type: 'generation' }),
         }),
@@ -675,7 +707,7 @@ describe('ActivitiesList', () => {
       expect(panel.querySelector('video')).toBeNull();
       expect(within(panel).getByRole('img')).toHaveAttribute(
         'src',
-        `${EnvironmentService.ingredientsEndpoint}/images/img-1`,
+        'https://cdn.example/signed-still?sig=1',
       );
     });
 

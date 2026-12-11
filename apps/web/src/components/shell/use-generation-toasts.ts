@@ -235,7 +235,6 @@ export function useGenerationToasts(): void {
         const thumbnail = getActivityMediaPreviewUrl(item, {
           getPreviewUrl: getActivityIngredientPreviewUrl,
           resultType,
-          status: 'completed',
         });
         if (thumbnail) {
           const subtitle =
