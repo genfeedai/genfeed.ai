@@ -141,7 +141,7 @@ export class StuckHoldAlertService {
  * for `organizationId`; the search term makes sure the organization is on the
  * page the list shows.
  */
-export function buildCreditHoldsUrl(input: {
+function buildCreditHoldsUrl(input: {
   appUrl: string;
   organizationId: string;
   organizationLabel: string;
