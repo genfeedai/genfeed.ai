@@ -179,7 +179,7 @@ export const HOME_COPY_ES: HomeCopy = {
   meta: {
     description:
       'Genfeed es el estudio de contenido que manejas desde tu propio agente. Vídeo, imágenes, publicaciones, artículos, newsletters y voz, creados con tu marca, publicados y medidos.',
-    title: 'Genfeed.ai | Del brief al feed',
+    title: 'Genfeed.ai | Tu estudio de contenido, dirigido por agentes',
   },
   outputs: [
     {

@@ -38,7 +38,10 @@ describe('X player card page', () => {
     const { container } = render(<XPlayerCardContent />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: /from brief to feed/i }),
+      screen.getByRole('heading', {
+        level: 1,
+        name: /your content studio, run by agents/i,
+      }),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open Genfeed' })).toHaveAttribute(
       'href',
