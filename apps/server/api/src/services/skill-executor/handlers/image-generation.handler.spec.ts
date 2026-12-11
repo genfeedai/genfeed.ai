@@ -249,6 +249,11 @@ describe('ImageGenerationHandler', () => {
         resolvedProvider: ImageTaskModel.REPLICATE,
       }),
     );
+    expect(mockReplicateService.runModel).toHaveBeenCalledWith(
+      'black-forest-labs/flux-2-klein-4b',
+      expect.objectContaining({ aspect_ratio: '1:1' }),
+      'key',
+    );
   });
 
   it('defaults to FAL when model param is not provided', async () => {

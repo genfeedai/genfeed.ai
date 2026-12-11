@@ -14,13 +14,19 @@ import {
   AssetParent,
   ModelCategory,
 } from '@genfeedai/contracts';
-import { LOWEST_COST_IMAGE_MODEL_KEY } from '@genfeedai/contracts/constants';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Injectable } from '@nestjs/common';
 
 const LOGO_SIZE_PX = 1024;
+/**
+ * FLUX.2 klein: the cheapest current FLUX model. The logo price is fixed in
+ * the controller, so the model only sets quality; FLUX.1 Schnell is retired.
+ */
+const LOGO_IMAGE_MODEL_KEY =
+  MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
 const MAX_DESCRIPTION_LENGTH = 500;
 /** A generation still pending after this long is treated as abandoned. */
 const PENDING_GENERATION_TTL_MS = 10 * 60 * 1000;
@@ -79,7 +85,7 @@ export class OrganizationLogoGenerationService {
 
     try {
       const { input } = await this.promptBuilderService.buildPrompt(
-        LOWEST_COST_IMAGE_MODEL_KEY,
+        LOGO_IMAGE_MODEL_KEY,
         {
           height: LOGO_SIZE_PX,
           modelCategory: ModelCategory.IMAGE,
@@ -91,7 +97,7 @@ export class OrganizationLogoGenerationService {
       );
 
       const generationId = await this.replicateService.generateTextToImage(
-        LOWEST_COST_IMAGE_MODEL_KEY,
+        LOGO_IMAGE_MODEL_KEY,
         input,
       );
 
