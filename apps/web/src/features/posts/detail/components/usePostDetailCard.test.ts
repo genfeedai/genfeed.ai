@@ -20,7 +20,7 @@ function setup(description: string) {
       autoSaveTimeoutsRef,
       currentDescriptionsRef,
       currentLabelsRef,
-      descriptionValue: undefined,
+      descriptionValue: '',
       getPostsService: vi.fn(),
       index: 0,
       lastSavedDescriptionsRef,
@@ -28,7 +28,7 @@ function setup(description: string) {
       onDeleteChild: undefined,
       onUpdateChild: vi.fn(),
       performAutoSaveForPost: vi.fn(),
-      platform: undefined,
+      platform: 'twitter' as never,
       post: post as never,
       scope: PageScope.BRAND,
     });
