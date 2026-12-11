@@ -10,7 +10,7 @@ import {
   PostStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   GROK_FEEDBACK_QUESTIONS,
@@ -199,6 +199,39 @@ describe('usePostDetailState', () => {
     ).toBe(false);
     expect(
       result.current.analyticsStats.some((stat) => stat.label === 'Views'),
+    ).toBe(true);
+  });
+
+  it('refreshes cached calendar windows after a post update and schedule read-back', async () => {
+    const client = createTestQueryClient();
+    client.setQueryData(
+      ['content-calendar', 'brand-1', 'week-1'],
+      [{ scheduledAt: 'old' }],
+    );
+    client.setQueryData(['content-calendar', 'brand-1', 'week-2'], []);
+    mockFindOne.mockResolvedValue({ id: 'post-1', label: 'Before' });
+    const patch = vi.fn().mockResolvedValue({ id: 'post-1', label: 'After' });
+    mockGetPostsService.mockResolvedValue({ findOne: mockFindOne, patch });
+    const { result } = renderHook(
+      () =>
+        usePostDetailState({ postId: 'post-1', scope: PageScope.PUBLISHING }),
+      { wrapper: queryClientWrapper(client) },
+    );
+    await waitFor(() => expect(result.current.post?.id).toBe('post-1'));
+    await act(() => result.current.updateActivePost({ label: 'After' }));
+    expect(
+      client.getQueryState(['content-calendar', 'brand-1', 'week-1'])
+        ?.isInvalidated,
+    ).toBe(true);
+    expect(
+      client.getQueryState(['content-calendar', 'brand-1', 'week-2'])
+        ?.isInvalidated,
+    ).toBe(true);
+    client.setQueryData(['content-calendar', 'brand-1', 'week-1'], []);
+    await act(() => result.current.fetchPost());
+    expect(
+      client.getQueryState(['content-calendar', 'brand-1', 'week-1'])
+        ?.isInvalidated,
     ).toBe(true);
   });
 

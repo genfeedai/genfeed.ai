@@ -39,7 +39,6 @@ import type { ContentCalendarPageProps } from '@/features/posts/props/content-ca
 import type { ContentCalendarItem } from '@/features/posts/props/content-calendar-page.props';
 import ReleaseDetailDrawer from '@/features/posts/release/release-detail-drawer';
 import CalendarRepublishDialog, {
-  CALENDAR_MOVE_ACTION,
   CALENDAR_REPUBLISH_ACTION,
 } from '@/features/posts/shared/calendar-republish-dialog';
 import { releaseTargets } from '@/features/posts/shared/release-status.helpers';
@@ -134,7 +133,6 @@ export default function ContentCalendarPage({
     setDrawerError,
     handleEventDrop,
     handleCancelPendingDrop,
-    handleCardOnlyDrop,
     handleRepublishDrop,
     handleChangeCampaign,
     handleRescheduleRelease,
@@ -481,10 +479,8 @@ export default function ContentCalendarPage({
       <CalendarRepublishDialog
         isOpen={pendingDrop !== null}
         onCancel={handleCancelPendingDrop}
-        onChooseCardOnly={handleCardOnlyDrop}
         onChooseRepublish={handleRepublishDrop}
         pendingAction={
-          pendingDropAction === CALENDAR_MOVE_ACTION ||
           pendingDropAction === CALENDAR_REPUBLISH_ACTION
             ? pendingDropAction
             : null

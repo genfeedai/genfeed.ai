@@ -33,7 +33,6 @@ import type {
 import ReleaseRailRow from '@/features/posts/rail/release-rail-row';
 import { useReleasePendingActions } from '@/features/posts/release/use-release-pending-actions';
 import CalendarRepublishDialog, {
-  CALENDAR_MOVE_ACTION,
   CALENDAR_REPUBLISH_ACTION,
 } from '@/features/posts/shared/calendar-republish-dialog';
 import {
@@ -226,22 +225,6 @@ export default function ReleaseBoard({
   const handleCancelPendingDrop = useCallback(() => {
     setPendingDrop(null);
   }, []);
-
-  const handleCardOnlyDrop = useCallback(() => {
-    if (!pendingDrop) {
-      return;
-    }
-    const { release, scheduledDate } = pendingDrop;
-    if (inFlightReleaseIds.has(release.id)) {
-      return;
-    }
-    void (async () => {
-      await runMutation(CALENDAR_MOVE_ACTION, release.id, (service) =>
-        service.moveCalendarPlacement(release.id, scheduledDate),
-      );
-      setPendingDrop(null);
-    })();
-  }, [inFlightReleaseIds, pendingDrop, runMutation]);
 
   const handleRepublishDrop = useCallback(() => {
     if (!pendingDrop) {
@@ -537,10 +520,8 @@ export default function ReleaseBoard({
       <CalendarRepublishDialog
         isOpen={pendingDrop !== null}
         onCancel={handleCancelPendingDrop}
-        onChooseCardOnly={handleCardOnlyDrop}
         onChooseRepublish={handleRepublishDrop}
         pendingAction={
-          dropPendingAction === CALENDAR_MOVE_ACTION ||
           dropPendingAction === CALENDAR_REPUBLISH_ACTION
             ? dropPendingAction
             : null

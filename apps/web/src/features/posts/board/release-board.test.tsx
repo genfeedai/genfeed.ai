@@ -26,7 +26,6 @@ const { notifyErrorMock } = vi.hoisted(() => ({
 
 const updateReleaseMock = vi.fn();
 const cancelReleaseMock = vi.fn();
-const moveCalendarPlacementMock = vi.fn();
 const republishAtMock = vi.fn();
 const findNextSlotMock = vi.fn();
 const useAuthedServiceMock = vi.fn();
@@ -34,7 +33,6 @@ let useAuthedServiceCallCount = 0;
 
 const getReleaseGroupsServiceMock = vi.fn(async () => ({
   cancel: cancelReleaseMock,
-  moveCalendarPlacement: moveCalendarPlacementMock,
   republishAt: republishAtMock,
   update: updateReleaseMock,
 }));
@@ -210,7 +208,6 @@ describe('ReleaseBoard', () => {
         scheduledDate: '2026-12-12T10:00:00.000Z',
       });
     });
-    expect(moveCalendarPlacementMock).not.toHaveBeenCalled();
     expect(republishAtMock).not.toHaveBeenCalled();
   });
 
@@ -228,21 +225,14 @@ describe('ReleaseBoard', () => {
     drop('release-1', 'Scheduled');
 
     expect(
-      screen.getByRole('heading', { name: 'Move the card or publish again?' }),
+      screen.getByRole('heading', { name: 'Publish at the new time?' }),
     ).toBeInTheDocument();
     expect(updateReleaseMock).not.toHaveBeenCalled();
 
-    moveCalendarPlacementMock.mockResolvedValue(
-      buildRelease({ status: ReleaseStatus.PUBLISHED }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Move card only' }));
-
-    await waitFor(() => {
-      expect(moveCalendarPlacementMock).toHaveBeenCalledWith(
-        'release-1',
-        '2026-12-12T10:00:00.000Z',
-      );
-    });
+    expect(
+      screen.queryByRole('button', { name: 'Move card only' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(republishAtMock).not.toHaveBeenCalled();
   });
 
@@ -268,7 +258,6 @@ describe('ReleaseBoard', () => {
         '2026-12-12T10:00:00.000Z',
       );
     });
-    expect(moveCalendarPlacementMock).not.toHaveBeenCalled();
   });
 
   it.each(['Published', 'Failed', 'Awaiting review', 'Draft'])(
@@ -287,7 +276,6 @@ describe('ReleaseBoard', () => {
         );
       });
       expect(updateReleaseMock).not.toHaveBeenCalled();
-      expect(moveCalendarPlacementMock).not.toHaveBeenCalled();
       expect(republishAtMock).not.toHaveBeenCalled();
       expect(cancelReleaseMock).not.toHaveBeenCalled();
     },

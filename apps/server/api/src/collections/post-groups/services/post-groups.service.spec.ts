@@ -2732,34 +2732,6 @@ describe('PostGroupsService', () => {
     });
   });
 
-  it('moves calendar placement without enqueueing a publish or rewriting targets', async () => {
-    const scheduledAt = '2026-08-02T09:00:00.000Z';
-    prisma.postGroup.findFirst.mockResolvedValue(
-      makeGroup({
-        scheduledAt: new Date('2026-07-01T09:00:00.000Z'),
-        status: ReleaseStatus.SCHEDULED,
-      }),
-    );
-    prisma.post.findMany.mockResolvedValue([
-      makeTarget({
-        targetExecutionState: TargetExecutionState.SCHEDULED,
-      }),
-    ]);
-
-    await service.moveCalendarPlacement('org-1', 'user-1', 'group-1', {
-      scheduledDate: scheduledAt,
-    });
-
-    expect(prisma.postGroup.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: { scheduledAt: new Date(scheduledAt) },
-      }),
-    );
-    expect(prisma.post.updateMany).not.toHaveBeenCalled();
-    expect(prisma.post.create).not.toHaveBeenCalled();
-    expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
-  });
-
   describe('a published post is locked', () => {
     beforeEach(() => {
       prisma.postGroup.findFirst.mockResolvedValue(
@@ -2775,17 +2747,6 @@ describe('PostGroupsService', () => {
       });
       prisma.post.findFirst.mockResolvedValue(publishedTarget);
       prisma.post.findMany.mockResolvedValue([publishedTarget]);
-    });
-
-    it('refuses to move its calendar placement', async () => {
-      await expect(
-        service.moveCalendarPlacement('org-1', 'user-1', 'group-1', {
-          scheduledDate: '2026-08-02T09:00:00.000Z',
-        }),
-      ).rejects.toThrow(ConflictException);
-
-      expect(prisma.postGroup.update).not.toHaveBeenCalled();
-      expect(prisma.post.updateMany).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -2810,17 +2771,6 @@ describe('PostGroupsService', () => {
       expect(prisma.post.updateMany).not.toHaveBeenCalled();
       expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
     });
-  });
-
-  it('rejects an invalid calendar-move timestamp before writing', async () => {
-    await expect(
-      service.moveCalendarPlacement('org-1', 'user-1', 'group-1', {
-        scheduledDate: 'not-a-date',
-      }),
-    ).rejects.toThrow(BadRequestException);
-
-    expect(prisma.postGroup.update).not.toHaveBeenCalled();
-    expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
   });
 
   it('republishes a live post as one new scheduled target without enqueueing', async () => {

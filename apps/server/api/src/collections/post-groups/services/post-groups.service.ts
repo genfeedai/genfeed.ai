@@ -508,41 +508,6 @@ export class PostGroupsService {
   }
 
   /**
-   * Update only the release's calendar placement. Never writes channel-target
-   * schedule columns and never enqueues a publish.
-   */
-  async moveCalendarPlacement(
-    organizationId: string,
-    _userId: string,
-    groupId: string,
-    body: unknown,
-    apiKeyContext?: ApiKeyPublishingContext,
-  ): Promise<IReleaseGroup> {
-    assertApiKeyPublishingScope(apiKeyContext ?? {}, 'schedule');
-    const scheduledAt = this.contractService.parseScheduleDate(
-      this.contractService.readScheduledDate(body),
-    );
-
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await this.persistenceService.getGroupOrThrow(
-        tx,
-        organizationId,
-        groupId,
-      );
-      await this.persistenceService.assertUnlocked(tx, organizationId, groupId);
-      await tx.postGroup.update({
-        data: { scheduledAt },
-        where: scopedWhere(organizationId, { id: existing.id }),
-      });
-      return this.persistenceService.hydrateWithDerivedStatus(
-        tx,
-        organizationId,
-        existing.id,
-      );
-    });
-  }
-
-  /**
    * Publish again at `scheduledDate` through the existing release contract.
    * Live posts clone a new scheduled occurrence; unpublished queued items
    * reschedule in place. Neither path edits a live provider post.

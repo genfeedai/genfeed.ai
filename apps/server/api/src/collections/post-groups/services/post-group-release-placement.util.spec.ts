@@ -1,130 +1,58 @@
-import type {
-  SchedulerPostGroup,
-  SchedulerPostTarget,
-} from '@api/collections/post-groups/services/post-group.types';
+import { TargetExecutionState } from '@genfeedai/contracts';
 import {
   placedAtOrBeforePublish,
   releasePlacement,
-} from '@api/collections/post-groups/services/post-group-release-placement.util';
-import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
+} from './post-group-release-placement.util';
 
-const SLOT = new Date('2026-12-05T13:00:00Z');
-const LIVE = new Date('2026-12-04T15:01:52Z');
-
-function group(overrides: Partial<SchedulerPostGroup>): SchedulerPostGroup {
-  return {
-    publishedAt: null,
-    scheduledAt: SLOT,
-    ...overrides,
-  } as SchedulerPostGroup;
-}
-
-function target(overrides: Partial<SchedulerPostTarget>): SchedulerPostTarget {
-  return {
-    publishedAt: null,
-    scheduledDate: SLOT,
-    targetExecutionState: TargetExecutionState.SCHEDULED,
-    ...overrides,
-  } as SchedulerPostTarget;
+const slot = new Date('2026-12-10T18:50:00Z');
+const earlier = new Date('2026-12-10T18:15:00Z');
+function target(
+  scheduledDate: Date | null,
+  targetExecutionState = TargetExecutionState.SCHEDULED,
+  publishedAt: Date | null = null,
+) {
+  return { scheduledDate, targetExecutionState, publishedAt };
 }
 
 describe('placedAtOrBeforePublish', () => {
-  it('places a post published ahead of its slot at the publish time', () => {
-    expect(placedAtOrBeforePublish(SLOT, LIVE)).toEqual(LIVE);
+  it('places an early publication at its publish time', () => {
+    expect(placedAtOrBeforePublish(slot, earlier)).toEqual(earlier);
   });
-
-  it('keeps the slot when the post published after it', () => {
-    expect(placedAtOrBeforePublish(LIVE, SLOT)).toEqual(LIVE);
-  });
-
-  it('keeps the slot while the post has not published', () => {
-    expect(placedAtOrBeforePublish(SLOT, null)).toEqual(SLOT);
-    expect(placedAtOrBeforePublish(null, LIVE)).toBeNull();
+  it('preserves the schedule when publication was later or absent', () => {
+    expect(placedAtOrBeforePublish(earlier, slot)).toEqual(earlier);
+    expect(placedAtOrBeforePublish(slot, null)).toEqual(slot);
+    expect(placedAtOrBeforePublish(null, earlier)).toBeNull();
   });
 });
 
 describe('releasePlacement', () => {
-  it.each([ReleaseStatus.SCHEDULED, ReleaseStatus.PAUSED])(
-    'uses the active target time for a %s release with a stale past slot',
-    (status) => {
-      const scheduledDate = new Date('2026-12-10T18:15:00Z');
-
-      expect(
-        releasePlacement(
-          group({ scheduledAt: new Date('2026-12-10T18:00:00Z') }),
-          [
-            target({
-              scheduledDate: new Date('2026-12-10T17:00:00Z'),
-              targetExecutionState: TargetExecutionState.CANCELLED,
-            }),
-            target({ scheduledDate }),
-          ],
-          status,
-          new Date('2026-12-10T18:10:00Z'),
-        ),
-      ).toEqual(scheduledDate);
-    },
-  );
-
-  it.each(['2026-12-10T18:10:00Z', '2026-12-10T19:00:00Z'])(
-    'keeps a rescheduled post at 7:50 PM after its old 7 PM slot passes (%s)',
-    (now) => {
-      const scheduledDate = new Date('2026-12-10T18:50:00Z');
-
-      expect(
-        releasePlacement(
-          group({ scheduledAt: new Date('2026-12-10T18:00:00Z') }),
-          [target({ scheduledDate })],
-          ReleaseStatus.SCHEDULED,
-          new Date(now),
-        ),
-      ).toEqual(scheduledDate);
-    },
-  );
-
-  it('never sits in the future of its own publish time', () => {
-    const published = target({
-      publishedAt: LIVE,
-      targetExecutionState: TargetExecutionState.PUBLISHED,
-    });
-
-    expect(
-      releasePlacement(
-        group({ publishedAt: LIVE }),
-        [published],
-        ReleaseStatus.PUBLISHED,
-        new Date('2026-12-04T20:00:00Z'),
-      ),
-    ).toEqual(LIVE);
+  it('follows each post schedule update, including moving earlier and unscheduling', () => {
+    for (const scheduledDate of [slot, earlier, null]) {
+      expect(releasePlacement([target(scheduledDate)])).toEqual(scheduledDate);
+    }
   });
-
-  it('keeps a live card the operator moved away from the slot', () => {
-    const moved = new Date('2026-12-08T09:00:00Z');
-    const published = target({
-      publishedAt: LIVE,
-      targetExecutionState: TargetExecutionState.PUBLISHED,
-    });
-
+  it('uses the earliest active channel and ignores cancelled and skipped channels', () => {
     expect(
-      releasePlacement(
-        group({ publishedAt: LIVE, scheduledAt: moved }),
-        [published],
-        ReleaseStatus.PUBLISHED,
-        new Date('2026-12-04T20:00:00Z'),
-      ),
-    ).toEqual(moved);
+      releasePlacement([
+        target(earlier, TargetExecutionState.CANCELLED),
+        target(earlier, TargetExecutionState.SKIPPED),
+        target(slot),
+      ]),
+    ).toEqual(slot);
+    expect(releasePlacement([target(slot), target(earlier)])).toEqual(earlier);
   });
-
-  it('keeps a queued release at the earliest queued target', () => {
-    const later = new Date('2026-12-06T13:00:00Z');
-
+  it('preserves the actual schedule of a cancelled release', () => {
     expect(
-      releasePlacement(
-        group({ scheduledAt: later }),
-        [target({ scheduledDate: SLOT })],
-        ReleaseStatus.SCHEDULED,
-        new Date('2026-12-04T20:00:00Z'),
-      ),
-    ).toEqual(SLOT);
+      releasePlacement([target(slot, TargetExecutionState.CANCELLED)]),
+    ).toEqual(slot);
+  });
+  it('uses publication time when a live post has no schedule', () => {
+    expect(
+      releasePlacement([target(null, TargetExecutionState.PUBLISHED, earlier)]),
+    ).toEqual(earlier);
+  });
+  it('does not invent a time for unscheduled posts or empty releases', () => {
+    expect(releasePlacement([target(null)])).toBeNull();
+    expect(releasePlacement([])).toBeNull();
   });
 });

@@ -15,13 +15,11 @@ import {
 import { useTranslations } from 'next-intl';
 import type { CalendarRepublishDialogProps } from '@/props/publisher/release-calendar.props';
 
-export const CALENDAR_MOVE_ACTION = 'calendar-move';
 export const CALENDAR_REPUBLISH_ACTION = 'republish';
 
 export default function CalendarRepublishDialog({
   isOpen,
   onCancel,
-  onChooseCardOnly,
   onChooseRepublish,
   pendingAction,
 }: CalendarRepublishDialogProps): React.JSX.Element {
@@ -60,15 +58,6 @@ export default function CalendarRepublishDialog({
             onClick={onCancel}
           >
             {translate('cancel')}
-          </Button>
-          <Button
-            isDisabled={isPending}
-            isLoading={pendingAction === CALENDAR_MOVE_ACTION}
-            variant={ButtonVariant.SECONDARY}
-            withWrapper={false}
-            onClick={onChooseCardOnly}
-          >
-            {translate('moveCardOnly')}
           </Button>
           <Button
             isDisabled={isPending}
