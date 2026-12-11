@@ -110,31 +110,6 @@ export class ScheduledReleaseBatchApprovalService {
     private readonly logger: LoggerService,
   ) {}
 
-  /**
-   * Refuses a decision that would schedule nothing, or that a brand-limited key
-   * may not make (#9130): the key may approve only a week whose releases, channel
-   * accounts and media all sit in its brands, exactly what opening the review
-   * requires. It runs before the approval is resolved, so a refused request
-   * leaves the approval pending.
-   */
-  async assertCanApprove(
-    approval: Pick<McpApproval, 'toolName' | 'arguments' | 'organizationId'>,
-    excludedIndexes: readonly number[],
-    allowedBrandIds: readonly string[] | undefined,
-  ): Promise<void> {
-    const releases = readScheduledReleaseBatch(
-      approval.toolName,
-      approval.arguments,
-    );
-    if (!releases) return;
-    this.keptPosts(releases, excludedIndexes);
-    await this.postGroupBatch.assertBrandAccess(
-      approval.organizationId,
-      releases,
-      allowedBrandIds,
-    );
-  }
-
   private keptPosts(
     releases: readonly unknown[],
     excludedIndexes: readonly number[],
@@ -159,34 +134,51 @@ export class ScheduledReleaseBatchApprovalService {
   }
 
   /**
-   * Keeps the posts a reviewer removed on the approval, before it is approved,
-   * so a run that stops after the approval can be resumed with the same kept
-   * posts instead of scheduling the removed ones.
+   * The winning decision owns the selection. Lock the pending row while
+   * resolving it so a competing or interrupted review leaves no edits behind.
+   * Scheduling runs after commit and can resume from that same selection.
    */
-  async recordReview(
-    approval: Pick<
-      McpApproval,
-      'arguments' | 'id' | 'organizationId' | 'toolName'
-    >,
+  async approve(
+    approval: McpApproval,
     excludedIndexes: readonly number[],
-  ): Promise<void> {
-    const releases = readScheduledReleaseBatch(
-      approval.toolName,
-      approval.arguments,
-    );
-    if (!releases || !isRecord(approval.arguments)) return;
+    user: ApiKeyPublishingContext & { allowedBrandIds?: readonly string[] },
+  ): Promise<McpApproval> {
+    const { id, organizationId, toolName, arguments: args } = approval;
+    const releases = readScheduledReleaseBatch(toolName, args);
+    if (!releases || !isRecord(args)) {
+      throw new BadRequestException('Expected a scheduled release batch.');
+    }
     const { excluded } = this.keptPosts(releases, excludedIndexes);
-    await this.prisma.mcpApproval.updateMany({
-      data: {
-        arguments: {
-          ...approval.arguments,
-          [REVIEWED_EXCLUDED_KEY]: excluded,
-        } as Prisma.InputJsonObject,
-      },
-      where: scopedWhere(approval.organizationId, {
-        id: approval.id,
-        status: McpApprovalStatus.PENDING,
-      }),
+    await this.postGroupBatch.assertBrandAccess(
+      organizationId,
+      releases,
+      user.allowedBrandIds,
+    );
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.mcpApproval.updateMany({
+        data: {
+          arguments: {
+            ...args,
+            [REVIEWED_EXCLUDED_KEY]: excluded,
+          } as Prisma.InputJsonObject,
+        },
+        where: scopedWhere(organizationId, {
+          id,
+          status: McpApprovalStatus.PENDING,
+          arguments: { equals: args as Prisma.InputJsonObject },
+        }),
+      });
+      if (count !== 1) {
+        throw new BadRequestException('Approval already resolved');
+      }
+      return this.mcpApprovals.resolve(
+        id,
+        organizationId,
+        'approve',
+        undefined,
+        user,
+        tx,
+      );
     });
   }
 
@@ -196,7 +188,6 @@ export class ScheduledReleaseBatchApprovalService {
    */
   async schedule(
     approval: McpApproval,
-    excludedIndexes: readonly number[],
     apiKeyContext: ApiKeyPublishingContext,
   ): Promise<IScheduledReleaseBatchResult | null> {
     const releases = readScheduledReleaseBatch(
@@ -204,7 +195,10 @@ export class ScheduledReleaseBatchApprovalService {
       approval.arguments,
     );
     if (!releases) return null;
-    const { excluded, indexes } = this.keptPosts(releases, excludedIndexes);
+    const { excluded, indexes } = this.keptPosts(
+      releases,
+      readReviewedExcluded(approval.arguments),
+    );
     const isClaimed = await this.mcpApprovals.claimExecution(
       approval.id,
       approval.organizationId,
@@ -335,11 +329,18 @@ export class ScheduledReleaseBatchApprovalService {
       throw new NotFoundException('Scheduled release batch');
     }
     const recorded = readRecordedResult(approval.result);
+    const removed =
+      recorded?.excluded ??
+      new Set(
+        approval.status === McpApprovalStatus.APPROVED
+          ? readReviewedExcluded(approval.arguments)
+          : [],
+      );
     const posts = described.map(
       (post): IScheduledReleaseBatchPost => ({
         ...post,
         error: recorded?.errors.get(post.index) ?? null,
-        isRemoved: recorded?.excluded.has(post.index) ?? false,
+        isRemoved: removed.has(post.index),
         releaseId: recorded?.created.get(post.index) ?? null,
       }),
     );
