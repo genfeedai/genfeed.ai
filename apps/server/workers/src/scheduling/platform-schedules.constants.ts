@@ -41,6 +41,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
     'turbo-run-credit-settlement-reconcile',
   TURBO_RUN_RECONCILE: 'turbo-run-reconcile',
   TURBO_PROJECT_RECONCILE: 'turbo-project-reconcile',
+  BEATAPI_MODEL_DISCOVERY: 'beatapi-model-discovery',
   CREATOR_SUBSCRIPTION_RENEWAL: 'creator-subscription-renewal',
   CREDENTIAL_TOKEN_REFRESH: 'credential-token-refresh',
   CRUN_TASK_RECONCILE: 'crun-task-reconcile',
@@ -61,6 +62,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   NOTIFICATION_DELIVERY_RECOVERY: 'notification-delivery-recovery',
   NOTIFICATION_RETENTION: 'notification-retention',
   OAUTH_CLIENT_CLEANUP: 'oauth-client-cleanup',
+  OPENROUTER_MODEL_DISCOVERY: 'openrouter-model-discovery',
   OUTLIER_LIBRARY_READ: 'outlier-library-read',
   PATTERN_EXTRACTION: 'pattern-extraction',
   PENDING_WORKFLOW_EXECUTION_RECONCILE: 'pending-workflow-execution-reconcile',
@@ -195,6 +197,16 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // docs catalog, so it needs no key.
   [PLATFORM_SCHEDULED_TASKS.HIGGSFIELD_MODEL_DISCOVERY]: {
     pattern: '0 8 * * *',
+    timezone: 'UTC',
+  },
+  // Daily, after Higgsfield (see HIGGSFIELD_MODEL_DISCOVERY). Both read a
+  // public list, so neither needs a key.
+  [PLATFORM_SCHEDULED_TASKS.BEATAPI_MODEL_DISCOVERY]: {
+    pattern: '0 9 * * *',
+    timezone: 'UTC',
+  },
+  [PLATFORM_SCHEDULED_TASKS.OPENROUTER_MODEL_DISCOVERY]: {
+    pattern: '30 9 * * *',
     timezone: 'UTC',
   },
   // Monthly periods; a 15-minute cadence charges close to the period end.

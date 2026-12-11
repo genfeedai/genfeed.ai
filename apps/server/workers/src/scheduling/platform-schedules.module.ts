@@ -47,6 +47,7 @@ import { CronOAuthClientCleanupModule } from '@workers/crons/oauth-client-cleanu
 import { CronOutlierLibraryReadModule } from '@workers/crons/outlier-library/cron.outlier-library-read.module';
 import { CronPatternExtractionModule } from '@workers/crons/pattern-extraction/cron.pattern-extraction.module';
 import { CronPostsModule } from '@workers/crons/posts/cron.posts.module';
+import { CronProviderCatalogWatchersModule } from '@workers/crons/provider-catalog-watcher/cron.provider-catalog-watchers.module';
 import { CronReviewGateModule } from '@workers/crons/review-gate/cron.review-gate.module';
 import { CronRssModule } from '@workers/crons/rss/cron.rss.module';
 import { CronSocialSourceResyncModule } from '@workers/crons/social-sources/cron.social-source-resync.module';
@@ -126,6 +127,7 @@ import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
     CronExternalVoiceCatalogModule,
     CronFalModelWatcherModule,
     CronHiggsfieldModelWatcherModule,
+    CronProviderCatalogWatchersModule,
     CronIngredientsModule,
     CronLifecycleEmailsModule,
     CronMediaDeliveryRecoveryModule,
