@@ -9,7 +9,16 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@workers/config/config.service';
+import {
+  FAL_DISCOVERY_CATEGORIES,
+  type FalCatalogEntry,
+  parseFalCatalog,
+} from '@workers/crons/fal-model-watcher/fal-catalog.util';
 import { FalPlatformClient } from '@workers/crons/fal-model-watcher/fal-platform.client';
+import {
+  draftNewCatalogEntries,
+  loadKnownProviderModels,
+} from '@workers/crons/provider-catalog-watcher/provider-catalog-scan';
 import type {
   IFalModel,
   IModelDiscoveryRunSummary,
@@ -19,6 +28,7 @@ import {
   FalModelContractSyncService,
   type FalSyncModelRecord,
 } from '@workers/services/fal-model-contract-sync.service';
+import { ModelDiscoveryService } from '@workers/services/model-discovery.service';
 import { dispatchModelScanCard } from '@workers/services/model-pricing-alerts.util';
 import {
   createModelDiscoveryRunSummary,
@@ -27,6 +37,10 @@ import {
 
 /** Lifecycle status fal reports for endpoints that still accept requests */
 const FAL_MODEL_STATUS_ACTIVE = 'active';
+
+/** Why a fresh fal draft carries no price: the refresh that follows reads it. */
+const FAL_DRAFT_UNPRICED_REASON =
+  'The fal price refresh reads the rate next; an operator reviews it before approval.';
 
 /** Sync failure code of a row that names an endpoint fal does not host. */
 const DATA_ERROR_CODE = 'data_error:wrong_provider_endpoint';
@@ -57,12 +71,15 @@ export class CronFalModelWatcherService {
     private readonly activityRecorder: ActivityRecorderService,
     private readonly falPlatformClient: FalPlatformClient,
     private readonly falContractSyncService: FalModelContractSyncService,
+    private readonly modelDiscoveryService: ModelDiscoveryService,
   ) {}
 
   /**
-   * Refresh the schema and price contract of every fal endpoint already in the
-   * registry. Fal lists well over a thousand endpoints, so this never drafts
-   * new ones: an operator adds a fal model to the catalog first.
+   * Draft the newly updated fal endpoints the registry lacks, then refresh the
+   * schema and price contract of every fal endpoint in the registry, drafts
+   * included, so a new draft arrives with its provider schema and price. Fal
+   * lists well over a thousand endpoints, so drafting is limited to supported
+   * categories, endpoints updated in the last week and 25 per run.
    */
   async refreshRegistryModels(): Promise<IModelDiscoveryRunSummary> {
     const summary = await this.scanFal();
@@ -82,6 +99,7 @@ export class CronFalModelWatcherService {
     }
 
     try {
+      await this.draftNewModels(summary, url);
       const registryRows = await this.modelsService.prisma.model.findMany({
         select: {
           endpoint: true,
@@ -204,6 +222,88 @@ export class CronFalModelWatcherService {
         reason: error instanceof Error ? error.name : 'unknown',
       });
       return summary;
+    }
+  }
+
+  /**
+   * Draft the fal endpoints the registry lacks: inactive, review pending, never
+   * priced or activated by this scan. A category that cannot be read is
+   * reported and the others still run; a failure here never stops the refresh.
+   */
+  private async draftNewModels(
+    summary: IModelDiscoveryRunSummary,
+    url: string,
+  ): Promise<void> {
+    try {
+      const listed: FalCatalogEntry[] = [];
+      for (const category of Object.keys(FAL_DISCOVERY_CATEGORIES)) {
+        try {
+          listed.push(
+            ...parseFalCatalog(
+              await this.falPlatformClient.listActiveByCategory(category),
+              new Date(summary.timestamp),
+            ),
+          );
+        } catch (error: unknown) {
+          summary.errors++;
+          summary.report.unreadable.push({
+            code: 'catalog_unreadable',
+            modelKey: `provider:fal:${category}`,
+            reason: `The fal ${category} list could not be read; its new models were not drafted.`,
+          });
+          this.logger.error(`${url} fal ${category} list failed`, {
+            reason: error instanceof Error ? error.name : 'unknown',
+          });
+        }
+      }
+      const known = await loadKnownProviderModels(
+        this.modelsService,
+        ModelProvider.FAL,
+      );
+      const outcome = await draftNewCatalogEntries(
+        this.modelDiscoveryService,
+        listed,
+        known,
+        (entry) => ({
+          category: entry.category,
+          description: entry.description,
+          endpoint: entry.endpoint,
+          label: entry.label,
+          name: entry.endpoint.split('/').slice(1).join('/') || entry.endpoint,
+          owner: entry.endpoint.split('/')[0] ?? 'fal-ai',
+          pricingSourceUrl: null,
+          provider: ModelProvider.FAL,
+          providerUrl: entry.sourceUrl,
+          unpricedReason: FAL_DRAFT_UNPRICED_REASON,
+          versionId: null,
+        }),
+      );
+      summary.newModelsFound += outcome.drafted.length + outcome.failed.length;
+      summary.draftsCreated += outcome.drafted.length;
+      summary.errors += outcome.failed.length;
+      for (const draft of outcome.drafted)
+        summary.report.newDrafts.push({
+          billingUnit: null,
+          category: draft.category,
+          modelKey: draft.modelKey,
+          providerCostUsd: null,
+          sourceUrl: `https://fal.ai/models/${draft.modelKey}`,
+          unpricedReason: FAL_DRAFT_UNPRICED_REASON,
+        });
+      if (outcome.deferred > 0)
+        this.logger.log(
+          `${url} ${outcome.deferred} more new fal models wait for the next run`,
+        );
+    } catch (error: unknown) {
+      summary.errors++;
+      summary.report.unreadable.push({
+        code: 'fal_discovery_failed',
+        modelKey: 'provider:fal',
+        reason: 'The fal model discovery failed before it finished.',
+      });
+      this.logger.error(`${url} fal discovery failed`, {
+        reason: error instanceof Error ? error.name : 'unknown',
+      });
     }
   }
 

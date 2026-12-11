@@ -23,6 +23,9 @@ const MODELS_URL = 'https://api.fal.ai/v1/models';
 const PRICING_URL = 'https://api.fal.ai/v1/models/pricing';
 const MAX_ATTEMPTS = 3;
 const MAX_PAGES = 100;
+/** Pages of one category list a discovery scan reads (50 models each). */
+const CATALOG_MAX_PAGES = 20;
+const CATALOG_PAGE_LIMIT = 50;
 /** Fal rejects `limit` above 10 when `expand=openapi-3.0` is requested. */
 const MODELS_ENDPOINT_LIMIT = 10;
 const PRICING_ENDPOINT_LIMIT = 50;
@@ -85,6 +88,29 @@ export class FalPlatformClient {
         model.endpoint_id === endpoint &&
         (!model.metadata?.status || model.metadata.status === 'active'),
     );
+  }
+
+  /**
+   * Every active endpoint fal lists in one category, with the minimal metadata
+   * the list carries (no schema). Reads at most `CATALOG_MAX_PAGES` pages, so a
+   * very large category is covered in part rather than failing the scan.
+   */
+  async listActiveByCategory(category: string): Promise<IFalModel[]> {
+    const models: IFalModel[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < CATALOG_MAX_PAGES; page++) {
+      const url = new URL(MODELS_URL);
+      url.searchParams.set('category', category);
+      url.searchParams.set('status', 'active');
+      url.searchParams.set('limit', String(CATALOG_PAGE_LIMIT));
+      if (cursor) url.searchParams.set('cursor', cursor);
+      const data: IFalModelsResponse =
+        await this.request<IFalModelsResponse>(url);
+      models.push(...(data.models ?? []));
+      if (!data.has_more || !data.next_cursor) break;
+      cursor = data.next_cursor;
+    }
+    return models;
   }
 
   async fetchPricing(
