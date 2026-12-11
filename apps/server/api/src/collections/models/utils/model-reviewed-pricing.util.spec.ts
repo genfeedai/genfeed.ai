@@ -131,6 +131,43 @@ describe('projectRegistryModelDocument capability columns', () => {
   });
 });
 
+describe('projectRegistryModelDocument priced sizes', () => {
+  const schema = {
+    properties: {
+      resolution: {
+        default: '1080p',
+        enum: ['768p', '1080p', '4k'],
+        type: 'string',
+      },
+    },
+  };
+
+  it('offers only the sizes the reviewed rates price', () => {
+    const projected = projectRegistryModelDocument({
+      ...model([contract()]),
+      aspectRatios: [],
+      key: 'replicate-acme-video-9',
+      providerInputSchema: schema,
+      resolutions: [],
+    } as unknown as ModelWithPricingContracts);
+
+    expect(projected.resolutions).toEqual(['768p', '1080p']);
+    expect(projected.defaultResolution).toBe('1080p');
+  });
+
+  it('keeps the resolutions an operator set on the row', () => {
+    const projected = projectRegistryModelDocument({
+      ...model([contract()]),
+      aspectRatios: [],
+      key: 'replicate-acme-video-9',
+      providerInputSchema: schema,
+      resolutions: ['4k'],
+    } as unknown as ModelWithPricingContracts);
+
+    expect(projected.resolutions).toEqual(['4k']);
+  });
+});
+
 describe('projectRegistryModelDocument strengths', () => {
   const discovered = {
     ...model(undefined),
