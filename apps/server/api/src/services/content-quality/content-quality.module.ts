@@ -6,9 +6,10 @@ import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatch
 import { ConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { Module } from '@nestjs/common';
+import { MediaContentAssessmentService } from './media-content-assessment.service';
 
 @Module({
-  exports: [ContentQualityScorerService],
+  exports: [ContentQualityScorerService, MediaContentAssessmentService],
   imports: [
     ConfigModule,
     LoggerModule,
@@ -17,6 +18,6 @@ import { Module } from '@nestjs/common';
     PostsCoreModule,
     VideoScoringModule,
   ],
-  providers: [ContentQualityScorerService],
+  providers: [ContentQualityScorerService, MediaContentAssessmentService],
 })
 export class ContentQualityModule {}

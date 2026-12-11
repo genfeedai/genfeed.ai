@@ -78,6 +78,71 @@ describe('OpenRouterService', () => {
     expect(service).toBeDefined();
   });
 
+  describe('mediaCompletion', () => {
+    it('sends actual media with enforced retention and schema policy and preserves provider usage', async () => {
+      httpService.post.mockReturnValue(
+        of(
+          axiosResponse({
+            id: 'media',
+            model: 'served-version',
+            status: 'completed',
+            output: [
+              {
+                type: 'message',
+                content: [{ type: 'output_text', text: '{"score":7}' }],
+              },
+            ],
+            usage: {
+              input_tokens: 50,
+              output_tokens: 10,
+              total_tokens: 60,
+              cost: 0.001,
+            },
+          }),
+        ),
+      );
+      const media = {
+        type: 'input_audio' as const,
+        input_audio: { data: 'YXVkaW8=', format: 'wav' },
+      };
+      const response = await service.mediaCompletion({
+        model: 'google/test',
+        instructions: 'Judge audio',
+        prompt: 'brief',
+        media,
+        maxOutputTokens: 200,
+        format: { name: 'quality', strict: true, schema: { type: 'object' } },
+      });
+      expect(response.usage.total_tokens).toBe(60);
+      expect(response.model).toBe('served-version');
+      expect(httpService.post).toHaveBeenCalledWith(
+        'https://openrouter.ai/api/v1/responses',
+        expect.objectContaining({
+          input: [
+            {
+              role: 'user',
+              content: [{ type: 'input_text', text: 'brief' }, media],
+            },
+          ],
+          provider: {
+            data_collection: 'deny',
+            zdr: true,
+            require_parameters: true,
+          },
+          text: {
+            format: {
+              type: 'json_schema',
+              name: 'quality',
+              strict: true,
+              schema: { type: 'object' },
+            },
+          },
+        }),
+        expect.anything(),
+      );
+    });
+  });
+
   describe('chatCompletion', () => {
     it('returns response data from the API', async () => {
       httpService.post.mockReturnValue(of(axiosResponse(mockResponse)));

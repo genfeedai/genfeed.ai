@@ -40,6 +40,12 @@ export const TEXT_SURFACE_FILES: readonly string[] = [
 
 export const VISION_SURFACE_FILES: readonly string[] = [
   'scripts/content-eval/media/judge.ts',
+  'scripts/content-eval/media/contracts.ts',
+  'apps/server/api/src/services/content-quality/content-quality-scorer.prompts.ts',
+  'apps/server/api/src/services/content-quality/content-quality-scorer.service.ts',
+  'apps/server/api/src/services/content-quality/video-frame-sampler.service.ts',
+  'apps/server/api/src/services/content-quality/media-content-assessment.service.ts',
+  'packages/contracts/src/api-types/contracts/content-quality-scoring.contract.ts',
 ];
 
 export function fileDigest(content: string): string {
