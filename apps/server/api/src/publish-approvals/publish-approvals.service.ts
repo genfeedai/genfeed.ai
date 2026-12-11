@@ -9,6 +9,7 @@ import {
   readProvenanceConfirmed,
   readProvenanceOrigin,
 } from '@api/publish-approvals/publish-approval-action-origin';
+import { assertApproverIsNotAuthor } from '@api/publish-approvals/publish-approval-author-check';
 import {
   type ApprovalPost,
   PublishApprovalContractCodec,
@@ -37,7 +38,6 @@ import {
   reuseApproval,
 } from '@api/publish-approvals/publish-approval-reuse';
 import { logApprovalTelemetry } from '@api/publish-approvals/publish-approval-telemetry';
-import { PUBLISH_APPROVER_ROLES } from '@api/publish-approvals/publish-approver-roles';
 import {
   describeLostPublishClaim,
   describeLostTransition,
@@ -104,44 +104,13 @@ export class PublishApprovalsService {
     private readonly publishHold?: IPublishApprovalHold,
   ) {}
 
-  /**
-   * Refuses an approval by the post's own author when someone else in the
-   * organization could approve it (#8602). A workspace where the author is the
-   * only owner, admin or creator keeps working: there is no one else to ask.
-   * A post that does not exist is left to `createForPost` to report.
-   */
-  @Traced()
-  async assertApproverIsNotAuthor(params: {
+  /** Refuses the post's author approving it when someone else could (#8602). */
+  assertApproverIsNotAuthor(params: {
     actorUserId: string;
     body: unknown;
     organizationId: string;
   }): Promise<void> {
-    const { postId } = this.contractCodec.parseCreateInput(params.body);
-    const post = await this.prisma.post.findFirst({
-      select: { userId: true },
-      where: scopedWhere(params.organizationId, {
-        id: postId,
-        isDeleted: false,
-      }),
-    });
-    if (!post || post.userId !== params.actorUserId) {
-      return;
-    }
-
-    const otherApprover = await this.prisma.member.findFirst({
-      select: { id: true },
-      where: scopedWhere(params.organizationId, {
-        isActive: true,
-        isDeleted: false,
-        role: { key: { in: [...PUBLISH_APPROVER_ROLES] } },
-        userId: { not: params.actorUserId },
-      }),
-    });
-    if (otherApprover) {
-      throw new ForbiddenException(
-        'The author of a post cannot approve it; ask another owner, admin or creator.',
-      );
-    }
+    return assertApproverIsNotAuthor(this.prisma, this.contractCodec, params);
   }
 
   toPublicInterface(row: unknown): IPublishApproval {
