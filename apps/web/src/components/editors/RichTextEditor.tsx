@@ -22,6 +22,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { RichTextEditorProps } from '@/props/components/rich-text-editor.props';
 import { GenfeedGeneration } from './extensions/genfeed-generation.extension';
 import RichTextEditorToolbar from './RichTextEditorToolbar';
+import { syncEditorContent } from './sync-editor-content';
 
 export default function RichTextEditor({
   value,
@@ -123,12 +124,10 @@ export default function RichTextEditor({
       return;
     }
 
-    const currentContent = editor.getHTML();
-    // Only update if the value is different from current content
-    // This prevents infinite loops when onChange updates the value
-    if (value !== currentContent) {
-      editor.commands.setContent(value || '');
-    }
+    // Only replaces the document when the value really differs from it, and
+    // keeps the caret where it was, so a save that lands mid-typing never
+    // moves it.
+    syncEditorContent(editor, value);
   }, [editor, value]);
 
   const resolvedToolbarMode =

@@ -1,5 +1,6 @@
 import { PageScope } from '@genfeedai/contracts';
 import { act, renderHook } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePostDetailDrafts } from '@/features/posts/hooks/use-post-detail/use-post-detail-drafts';
 
@@ -205,10 +206,9 @@ describe('usePostDetailDrafts', () => {
         description: 'Edited description',
       });
       expect(mockSetPost).toHaveBeenCalled();
-      expect(mockUpdateDescriptionRefs).toHaveBeenCalledWith(
-        'post-1',
-        'Edited description',
-      );
+      expect(
+        result.current.autoSaveRefs.lastSavedDescriptions.current.get('post-1'),
+      ).toBe('Edited description');
     });
 
     it('auto-saves a child post through handleUpdateChild', async () => {
@@ -236,9 +236,11 @@ describe('usePostDetailDrafts', () => {
         description: 'Edited child',
         label: 'C1',
       });
-      expect(result.current.childDescriptions.get('child-1')).toBe(
-        'Edited child',
-      );
+      expect(
+        result.current.autoSaveRefs.lastSavedDescriptions.current.get(
+          'child-1',
+        ),
+      ).toBe('Edited child');
     });
 
     it('skips auto-save when nothing changed', async () => {
@@ -353,6 +355,190 @@ describe('usePostDetailDrafts', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('when a save lands while typing continues', () => {
+    interface TestPost {
+      children: Array<{ description: string; id: string; label: string }>;
+      description: string;
+      id: string;
+      label: string;
+    }
+
+    const savedPost: TestPost = {
+      children: [{ description: 'Child one', id: 'child-1', label: 'C1' }],
+      description: 'Hello',
+      id: 'post-1',
+      label: 'Title',
+    };
+
+    function renderLive(patch: ReturnType<typeof vi.fn>) {
+      mockGetPostsService.mockResolvedValue({ patch });
+      return renderHook(() => {
+        const [post, setPost] = useState<TestPost | null>(savedPost);
+        const drafts = usePostDetailDrafts({
+          ...baseProps,
+          getPostsService: mockGetPostsService,
+          post: post as never,
+          scope: PageScope.PUBLISHING,
+          setPost: setPost as never,
+        });
+        return { ...drafts, post, setPost };
+      });
+    }
+
+    it('keeps the text typed while the save was in flight', async () => {
+      let resolveSave: (value: unknown) => void = () => undefined;
+      const patch = vi.fn().mockReturnValue(
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+      );
+      const { result } = renderLive(patch);
+
+      act(() => {
+        result.current.setDescriptionDraft('Hello wor');
+        result.current.autoSaveRefs.currentDescriptions.current.set(
+          'post-1',
+          'Hello wor',
+        );
+      });
+      let saving: Promise<void> = Promise.resolve();
+      act(() => {
+        saving = result.current.performAutoSaveForPost('post-1');
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      // More typing before the response arrives.
+      act(() => {
+        result.current.setDescriptionDraft('Hello world');
+        result.current.autoSaveRefs.currentDescriptions.current.set(
+          'post-1',
+          'Hello world',
+        );
+      });
+
+      await act(async () => {
+        resolveSave({ ...savedPost, description: 'Hello wor' });
+        await saving;
+      });
+
+      expect(result.current.descriptionDraft).toBe('Hello world');
+      expect(
+        result.current.autoSaveRefs.currentDescriptions.current.get('post-1'),
+      ).toBe('Hello world');
+      // The unsaved tail is still queued for the next save.
+      expect(
+        result.current.autoSaveRefs.lastSavedDescriptions.current.get('post-1'),
+      ).toBe('Hello wor');
+    });
+
+    it('does not write the trimmed title back over the typed one', async () => {
+      const patch = vi.fn().mockResolvedValue({ ...savedPost, label: 'Big' });
+      const { result } = renderLive(patch);
+
+      act(() => {
+        result.current.setLabelDraft('Big ');
+        result.current.autoSaveRefs.currentLabels.current.set('post-1', 'Big ');
+      });
+      await act(async () => {
+        await result.current.performAutoSaveForPost('post-1');
+      });
+
+      expect(patch).toHaveBeenCalledWith('post-1', { label: 'Big' });
+      expect(result.current.labelDraft).toBe('Big ');
+    });
+
+    it('does not write a normalised description back over the draft', async () => {
+      const patch = vi
+        .fn()
+        .mockResolvedValue({ ...savedPost, description: '<p>Hi</p>' });
+      const { result } = renderLive(patch);
+
+      act(() => {
+        result.current.setDescriptionDraft('<p>Hi</p><p></p>');
+        result.current.autoSaveRefs.currentDescriptions.current.set(
+          'post-1',
+          '<p>Hi</p><p></p>',
+        );
+      });
+      await act(async () => {
+        await result.current.performAutoSaveForPost('post-1');
+      });
+
+      expect(result.current.descriptionDraft).toBe('<p>Hi</p><p></p>');
+      expect(result.current.isContentDirty).toBe(true);
+      // Nothing more to send: the sent value counts as saved.
+      patch.mockClear();
+      await act(async () => {
+        await result.current.performAutoSaveForPost('post-1');
+      });
+      expect(patch).not.toHaveBeenCalled();
+    });
+
+    it('keeps a child draft typed during the save', async () => {
+      const patch = vi.fn().mockResolvedValue({
+        description: 'Child o',
+        id: 'child-1',
+        label: 'C1',
+      });
+      const { result } = renderLive(patch);
+
+      act(() => {
+        result.current.setChildDescription('child-1', 'Child o');
+      });
+      let saving: Promise<void> = Promise.resolve();
+      act(() => {
+        saving = result.current.performAutoSaveForPost('child-1');
+      });
+      act(() => {
+        result.current.setChildDescription('child-1', 'Child one!');
+      });
+      await act(async () => {
+        await saving;
+      });
+
+      expect(result.current.childDescriptions.get('child-1')).toBe(
+        'Child one!',
+      );
+    });
+
+    it('never replaces the drafts with a copy of the post that arrives later', () => {
+      const { result } = renderLive(vi.fn());
+
+      act(() => {
+        result.current.setPost({
+          ...savedPost,
+          description: 'Agent rewrite',
+          label: 'Other title',
+        });
+      });
+
+      expect(result.current.descriptionDraft).toBe('Hello');
+      expect(result.current.labelDraft).toBe('Title');
+    });
+
+    it('seeds a draft for a reply that is added and drops one that is removed', () => {
+      const { result } = renderLive(vi.fn());
+
+      act(() => {
+        result.current.setPost({
+          ...savedPost,
+          children: [
+            { description: 'Child one', id: 'child-1', label: 'C1' },
+            { description: 'Reply two', id: 'child-2', label: 'C2' },
+          ],
+        });
+      });
+      expect(result.current.childDescriptions.get('child-2')).toBe('Reply two');
+
+      act(() => {
+        result.current.setPost({ ...savedPost, children: [] });
+      });
+      expect(result.current.childDescriptions.size).toBe(0);
     });
   });
 });

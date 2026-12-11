@@ -282,7 +282,7 @@
     "apps/web/src/features/posts/detail/components/PostDetailNeedsYou.tsx": 1,
     "apps/web/src/features/posts/detail/components/usePostDetailCard.ts": 2,
     "apps/web/src/features/posts/grid/account-grid.tsx": 2,
-    "apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-drafts.ts": 5,
+    "apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-drafts.ts": 3,
     "apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-thread.ts": 1,
     "apps/web/src/features/posts/library/publishing-content-library.tsx": 4,
     "apps/web/src/features/posts/list/captured-posts-list.tsx": 1,
