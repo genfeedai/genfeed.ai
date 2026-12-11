@@ -1,7 +1,7 @@
 import { ButtonSize, ButtonVariant, CardGap } from '@genfeedai/contracts';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
+import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
 import { AgentStrategiesService } from '@services/automation/agent-strategies.service';
 import { WorkflowsService } from '@services/automation/workflows.service';
@@ -85,18 +85,17 @@ export default function AgentWorkflowBindCard({
   const { error: loadError } = workflowsQuery;
   const reportedLoadErrorRef = useRef<Error | null>(null);
 
-  const [selectedId, setSelectedId] = useState(
+  // The form loads the saved binding once per agent; a later read of the same
+  // agent never rewrites what is being typed.
+  const [selectedId, setSelectedId] = useDraft(
     strategy.preferredWorkflowId ?? '',
+    strategy.id,
   );
-  const [overrides, setOverrides] = useState<OverrideRow[]>(() =>
+  const [overrides, setOverrides] = useDraft<OverrideRow[]>(
     overridesFromStrategy(strategy),
+    strategy.id,
   );
   const [isSaving, setIsSaving] = useState(false);
-
-  useResetOnChange([strategy], () => {
-    setSelectedId(strategy.preferredWorkflowId ?? '');
-    setOverrides(overridesFromStrategy(strategy));
-  });
 
   // Each failed read is reported once, however often the card re-renders.
   // use-effect-audit: ignore reports a failed load to the logger or a notification

@@ -549,6 +549,41 @@ describe('SettingsAgentsPage', () => {
     });
   });
 
+  it('keeps a credit cap being typed when the settings are read again', async () => {
+    const { rerender } = renderPage();
+    const field = () => screen.getByLabelText('Agent Daily Cap');
+
+    fireEvent.change(field(), { target: { value: '7512' } });
+
+    // The save of an earlier edit lands and the settings are read again.
+    mocks.settings = {
+      ...mocks.settings,
+      agentPolicy: {
+        ...(mocks.settings.agentPolicy as Record<string, unknown>),
+        creditGovernance: {
+          agentDailyCreditCap: 751,
+          brandDailyCreditCap: 1000,
+        },
+      },
+    };
+    rerender(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ common, pages: { organizationSettings }, ui }}
+      >
+        <QueryClientProvider
+          client={
+            new QueryClient({ defaultOptions: { queries: { retry: false } } })
+          }
+        >
+          <SettingsAgentsPage />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+
+    expect(field()).toHaveValue(7512);
+  });
+
   it('shows per-message estimates on thinking model options for subscribers', async () => {
     mocks.modelCosts = { 'gpt-5.5': 3.24, 'gpt-5.4': 0.04 };
     renderPage();
