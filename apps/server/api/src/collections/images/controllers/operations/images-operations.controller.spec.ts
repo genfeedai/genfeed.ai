@@ -57,6 +57,9 @@ import type { SplitImageDto } from '@api/collections/images/dto/split-image.dto'
 import { ImageGenerationService } from '@api/collections/images/services/image-generation.service';
 import { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
 import { ImageGenerationCreditsService } from '@api/collections/images/services/image-generation-credits.service';
+import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
+import { ImageGenerationDispatchClaimService } from '@api/collections/images/services/image-generation-dispatch-claim.service';
+import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
 import { ImageGenerationProviderRegistryService } from '@api/collections/images/services/image-generation-provider-registry.service';
 import { ImagesService } from '@api/collections/images/services/images.service';
@@ -282,6 +285,10 @@ describe('ImagesOperationsController', () => {
         { provide: FliqService, useValue: { generateImage: vi.fn() } },
         ImageGenerationAdmissionService,
         {
+          provide: ImageGenerationDispatchClaimService,
+          useValue: imageDispatchClaimsFixture(),
+        },
+        {
           provide: PersonasService,
           useValue: {
             resolveCharacterReferences: vi.fn().mockResolvedValue({
@@ -291,6 +298,7 @@ describe('ImagesOperationsController', () => {
           },
         },
         ImageGenerationCreditsService,
+        ImageGenerationFailureEventsService,
         ImageGenerationProviderDispatchService,
         {
           provide: GenerationBillingService,

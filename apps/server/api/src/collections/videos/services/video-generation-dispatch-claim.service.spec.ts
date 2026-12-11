@@ -22,7 +22,7 @@ describe('VideoGenerationDispatchClaimService submission marker', () => {
       createdAt: new Date(Date.now() - options.ageMs),
     };
     const prisma = {
-      videoGenerationDispatch: {
+      mediaGenerationDispatch: {
         findUnique: async () => claim,
         updateMany: async (args: { where: { submission?: string } }) => ({
           count: args.where.submission === claim.submission ? 1 : 0,

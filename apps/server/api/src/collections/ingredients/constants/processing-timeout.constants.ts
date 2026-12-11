@@ -11,3 +11,6 @@ export const INGREDIENT_PROCESSING_TIMEOUT_ERROR = 'Processing timed out';
  * unsubmitted claim can be released.
  */
 export const INGREDIENT_PROCESSING_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** An image comes back in seconds to a couple of minutes, so the cron fails one sooner. */
+export const INGREDIENT_IMAGE_PROCESSING_TIMEOUT_MS = 10 * 60 * 1000;

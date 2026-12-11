@@ -23,7 +23,7 @@ describe('prepareImageGenerationProvider', () => {
       user: { organizationId: 'org-1' },
     } as unknown as ImageGenerationContext;
     const prepared = prepareImageGenerationProvider(context, {
-      beginSubmission: () => undefined,
+      beginSubmission: async () => undefined,
       getActiveDocument: () =>
         activeMetadataId
           ? ({

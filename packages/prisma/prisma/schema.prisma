@@ -10710,21 +10710,23 @@ model ContentLearningScopeState {
  @@map("content_learning_scope_states")
 }
 
-/// Durable video request ownership; survives output deletion and uncertain provider submissions.
-model VideoGenerationDispatch {
-  id             String   @id @default(cuid())
-  organizationId String
-  sourceActionId String
-  ingredientId   String
-  ingredientIds  String[] @default([])
-  expectedOutputs Int     @default(1)
-  state          String   @default("active")
+/// Durable media request ownership (video and image); survives output deletion and uncertain provider submissions.
+model MediaGenerationDispatch {
+  id              String   @id @default(cuid())
+  organizationId  String
+  /// VIDEO or IMAGE: one action id may start both kinds of request.
+  category        String   @default("VIDEO")
+  sourceActionId  String
+  ingredientId    String
+  ingredientIds   String[] @default([])
+  expectedOutputs Int      @default(1)
+  state           String   @default("active")
   /// untracked: written before provider submission was recorded; pending: claimed, no provider POST began; started: a POST began.
-  submission     String   @default("untracked")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  submission      String   @default("untracked")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  @@unique([organizationId, sourceActionId], map: "video_generation_dispatches_source_key")
+  @@unique([organizationId, category, sourceActionId], map: "media_generation_dispatches_category_source_key")
   @@map("video_generation_dispatches")
 }
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { ImageGenerationDispatchClaimService } from '@api/collections/images/services/image-generation-dispatch-claim.service';
 import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import { VideoGenerationDispatchClaimService } from '@api/collections/videos/services/video-generation-dispatch-claim.service';
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
@@ -18,6 +19,7 @@ describe('durable video dispatch ownership', () => {
   let pool: Pool;
   let prisma: PrismaClient;
   let claims: VideoGenerationDispatchClaimService;
+  let imageClaims: ImageGenerationDispatchClaimService;
   const context = (
     ingredientId: string,
     sourceActionId: string,
@@ -41,6 +43,7 @@ describe('durable video dispatch ownership', () => {
     const migration = [
       '20261210190000_video_generation_dispatch_claim',
       '20261211060000_video_dispatch_submission_marker',
+      '20261211080000_media_dispatch_category',
     ]
       .map((name) =>
         readFileSync(
@@ -62,7 +65,7 @@ describe('durable video dispatch ownership', () => {
         .map((value) => `'${value}'`)
         .join(
           ',',
-        )}); CREATE TYPE "${schema}"."IngredientCategory" AS ENUM ('VIDEO'); CREATE TABLE "${schema}"."ingredients" ("id" TEXT PRIMARY KEY, "organizationId" TEXT NOT NULL, "category" "${schema}"."IngredientCategory" DEFAULT 'VIDEO', "status" "${schema}"."IngredientStatus" DEFAULT 'PROCESSING', "generationBilling" JSONB, "sourceActionId" TEXT, "isDeleted" BOOLEAN DEFAULT false)`,
+        )}); CREATE TYPE "${schema}"."IngredientCategory" AS ENUM ('VIDEO', 'IMAGE'); CREATE TABLE "${schema}"."ingredients" ("id" TEXT PRIMARY KEY, "organizationId" TEXT NOT NULL, "category" "${schema}"."IngredientCategory" DEFAULT 'VIDEO', "status" "${schema}"."IngredientStatus" DEFAULT 'PROCESSING', "generationBilling" JSONB, "sourceActionId" TEXT, "isDeleted" BOOLEAN DEFAULT false)`,
     );
     await pool.query(
       `CREATE TABLE "${schema}"."credit_reservations" ("id" TEXT PRIMARY KEY, "organizationId" TEXT, "workloadId" TEXT, "workloadType" TEXT DEFAULT 'media-generation', "metadata" JSONB, "isDeleted" BOOLEAN DEFAULT false)`,
@@ -72,6 +75,7 @@ describe('durable video dispatch ownership', () => {
       adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
     });
     claims = new VideoGenerationDispatchClaimService(prisma);
+    imageClaims = new ImageGenerationDispatchClaimService(prisma);
   });
   afterAll(async () => {
     await prisma?.$disconnect();
@@ -273,10 +277,11 @@ describe('durable video dispatch ownership', () => {
       application(claims).generateVideo(user as never, dto, request as never),
     ).rejects.toThrow('injected loss');
     expect(jobs).toHaveLength(1);
-    const first = await prisma.videoGenerationDispatch.findUniqueOrThrow({
+    const first = await prisma.mediaGenerationDispatch.findUniqueOrThrow({
       where: {
-        organizationId_sourceActionId: {
+        organizationId_category_sourceActionId: {
           organizationId: 'org-1',
+          category: 'VIDEO',
           sourceActionId: dto.sourceActionId,
         },
       },
@@ -328,7 +333,7 @@ describe('durable video dispatch ownership', () => {
       contenders.map((value) => claims.claim(value)),
     );
     expect(results.filter(Boolean)).toHaveLength(1);
-    const rows = await prisma.videoGenerationDispatch.findMany({
+    const rows = await prisma.mediaGenerationDispatch.findMany({
       where: { organizationId: 'org-1', sourceActionId: 'concurrent' },
     });
     expect(rows).toHaveLength(1);
@@ -413,17 +418,18 @@ describe('durable video dispatch ownership', () => {
     await pool.query(
       `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'started-race'`,
     );
-    const stale = await prisma.videoGenerationDispatch.findUniqueOrThrow({
+    const stale = await prisma.mediaGenerationDispatch.findUniqueOrThrow({
       where: {
-        organizationId_sourceActionId: {
+        organizationId_category_sourceActionId: {
           organizationId: 'org-1',
+          category: 'VIDEO',
           sourceActionId: 'started-race',
         },
       },
     });
     await claims.markSubmissionStarted(owner);
     const snapshotRead = vi
-      .spyOn(prisma.videoGenerationDispatch, 'findUnique')
+      .spyOn(prisma.mediaGenerationDispatch, 'findUnique')
       .mockResolvedValueOnce(stale);
     try {
       expect(await claims.findReplay('org-1', 'started-race')).not.toBeNull();
@@ -510,17 +516,18 @@ describe('durable video dispatch ownership', () => {
     await pool.query(
       `UPDATE "${schema}"."video_generation_dispatches" SET "createdAt" = NOW() - INTERVAL '31 minutes' WHERE "sourceActionId" = 'bind-race'`,
     );
-    const stale = await prisma.videoGenerationDispatch.findUniqueOrThrow({
+    const stale = await prisma.mediaGenerationDispatch.findUniqueOrThrow({
       where: {
-        organizationId_sourceActionId: {
+        organizationId_category_sourceActionId: {
           organizationId: 'org-1',
+          category: 'VIDEO',
           sourceActionId: 'bind-race',
         },
       },
     });
     await claims.bindOutputs(owner, ['race-root']);
     const snapshotRead = vi
-      .spyOn(prisma.videoGenerationDispatch, 'findUnique')
+      .spyOn(prisma.mediaGenerationDispatch, 'findUnique')
       .mockResolvedValueOnce(stale);
     try {
       expect(await claims.findReplay('org-1', 'bind-race')).not.toBeNull();
@@ -676,5 +683,62 @@ describe('durable video dispatch ownership', () => {
     expect(await claims.findReplay('org-b', 'same-key')).toEqual({
       ingredientIds: ['tenant-b'],
     });
+  });
+
+  const imageContext = (ingredientId: string, sourceActionId: string) => ({
+    user: { organizationId: 'org-1' },
+    createImageDto: { sourceActionId },
+    ingredientData: { id: ingredientId },
+    outputs: 1,
+  });
+
+  it('keeps image and video claims for the same source action apart', async () => {
+    expect(await claims.claim(context('both-video', 'both'))).toBe(true);
+    expect(await imageClaims.claim(imageContext('both-image', 'both'))).toBe(
+      true,
+    );
+    expect(await claims.findReplay('org-1', 'both')).toEqual({
+      ingredientIds: ['both-video'],
+    });
+    expect(await imageClaims.findReplay('org-1', 'both')).toEqual({
+      ingredientIds: ['both-image'],
+    });
+  });
+
+  it('keeps legacy failed images retryable while video outputs stay fenced', async () => {
+    await output('legacy-image', IngredientStatus.FAILED);
+    await pool.query(
+      `UPDATE "${schema}"."ingredients" SET "sourceActionId" = 'legacy-kind', "category" = 'IMAGE' WHERE "id" = 'legacy-image'`,
+    );
+    expect(await imageClaims.findReplay('org-1', 'legacy-kind')).toBeNull();
+    expect(
+      await imageClaims.claim(imageContext('retry-image', 'legacy-kind')),
+    ).toBe(true);
+  });
+
+  it('reopens an image claim only after a confirmed failure with nothing uncertain', async () => {
+    const certain = imageContext('certain-image', 'image-certain');
+    expect(await imageClaims.claim(certain)).toBe(true);
+    await imageClaims.markSubmissionStarted(certain);
+    await imageClaims.bindOutput(certain, 'certain-image');
+    await output('certain-image', IngredientStatus.FAILED, true);
+    await imageClaims.releaseIfUnfenced(certain);
+    expect(
+      await imageClaims.claim(imageContext('retry-certain', 'image-certain')),
+    ).toBe(true);
+
+    const uncertain = imageContext('uncertain-image', 'image-uncertain');
+    expect(await imageClaims.claim(uncertain)).toBe(true);
+    await imageClaims.markSubmissionStarted(uncertain);
+    await imageClaims.bindOutput(uncertain, 'uncertain-image');
+    await output('uncertain-image', IngredientStatus.PROCESSING);
+    imageClaims.markUncertain(uncertain, 'uncertain-image');
+    await imageClaims.releaseIfUnfenced(uncertain);
+    expect(
+      await imageClaims.claim(
+        imageContext('retry-uncertain', 'image-uncertain'),
+      ),
+    ).toBe(false);
+    expect(await imageClaims.isSubmissionStarted(uncertain)).toBe(true);
   });
 });

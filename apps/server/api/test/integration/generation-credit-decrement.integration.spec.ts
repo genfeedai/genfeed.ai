@@ -1,3 +1,5 @@
+import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
+import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 
 /**
@@ -277,7 +279,10 @@ const createImageGenerationService = () => {
   };
   const providerDispatchService = new ImageGenerationProviderDispatchService(
     activityRecorder as never,
-    failedGenerationService as never,
+    new ImageGenerationFailureEventsService(
+      failedGenerationService as never,
+      generationEventWebhookService as never,
+    ),
     filesClientService as never,
     {
       bindOutput: vi.fn(),
@@ -286,7 +291,6 @@ const createImageGenerationService = () => {
       releasePool: vi.fn(),
       settleOutput: vi.fn(),
     } as never,
-    generationEventWebhookService as never,
     mediaGenerationCostService as never,
     imagesService as never,
     loggerService,
@@ -295,6 +299,7 @@ const createImageGenerationService = () => {
     sharedService as never,
     websocketService as never,
     { open: vi.fn(), accepted: vi.fn() } as never,
+    imageDispatchClaimsFixture() as never,
   );
   const creditsService = new ImageGenerationCreditsService(
     creditsUtilsService as never,
@@ -319,6 +324,7 @@ const createImageGenerationService = () => {
         personaId: null,
       }),
     } as never,
+    imageDispatchClaimsFixture() as never,
   );
 
   const service = new ImageGenerationService(
