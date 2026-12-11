@@ -769,6 +769,8 @@ test.describe('Post Detail — a failed channel of the same release', () => {
     );
     await expect(row).toBeVisible({ timeout: 15000 });
     await expect(row).toContainText('monthly spend cap has been reached');
+    await expect(row).toHaveAttribute('role', 'alert');
+    await expect(row).toHaveClass(/text-destructive/);
 
     await row.getByRole('button', { name: 'Retry publish' }).click();
 

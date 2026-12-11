@@ -12,6 +12,12 @@ import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
 import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
 import { ListRow } from '@ui/lists/list-row/ListRow';
+import {
+  Alert,
+  AlertActions,
+  AlertDescription,
+  AlertTitle,
+} from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -45,6 +51,8 @@ interface NeedsYouItem {
   detail?: string;
   /** The specific condition, e.g. "This post failed to publish." */
   message: string;
+  /** A publish failure: shown as the shared destructive alert, never a plain row. */
+  isFailure?: boolean;
   isActionDisabled?: boolean;
   action: {
     label: string;
@@ -108,6 +116,7 @@ export default function PostDetailNeedsYou({
         action: { label: translate('failedAction'), onClick: onRetryPublish },
         detail: post.targetError?.message?.trim() || undefined,
         id: 'failed',
+        isFailure: true,
         message: translate('failedDescription'),
       });
     }
@@ -140,6 +149,7 @@ export default function PostDetailNeedsYou({
           detail: target.message,
           id: `failed-target-${target.id}`,
           isActionDisabled: retryingTargetId === target.id,
+          isFailure: true,
           message: translate('failedTargetDescription', {
             platform: formatPlatformLabel(target.platform) ?? target.platform,
           }),
@@ -184,41 +194,58 @@ export default function PostDetailNeedsYou({
     translate,
   ]);
 
+  const failures = items.filter((item) => item.isFailure);
+  const rows = items.filter((item) => !item.isFailure);
+
+  const renderAction = (item: NeedsYouItem) =>
+    item.action.href ? (
+      <Button asChild size={ButtonSize.SM} variant={ButtonVariant.SECONDARY}>
+        <Link href={item.action.href}>{item.action.label}</Link>
+      </Button>
+    ) : (
+      <Button
+        isDisabled={item.isActionDisabled}
+        label={item.action.label}
+        onClick={item.action.onClick}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.SECONDARY}
+      />
+    );
+
   return (
     <CollectionSection
       className={className}
       itemCount={items.length}
       title={translate('title')}
     >
-      <CollectionList>
-        {items.map((item) => (
-          <ListRow
-            data-testid={`post-needs-you-row-${item.id}`}
-            description={item.detail}
-            key={item.id}
-            title={item.message}
-            trailing={
-              item.action.href ? (
-                <Button
-                  asChild
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.SECONDARY}
-                >
-                  <Link href={item.action.href}>{item.action.label}</Link>
-                </Button>
-              ) : (
-                <Button
-                  isDisabled={item.isActionDisabled}
-                  label={item.action.label}
-                  onClick={item.action.onClick}
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.SECONDARY}
-                />
-              )
-            }
-          />
-        ))}
-      </CollectionList>
+      {failures.map((item) => (
+        <Alert
+          data-testid={`post-needs-you-row-${item.id}`}
+          key={item.id}
+          variant="destructive"
+        >
+          <AlertTitle>{item.message}</AlertTitle>
+          {item.detail ? (
+            <AlertDescription className="break-words">
+              {item.detail}
+            </AlertDescription>
+          ) : null}
+          <AlertActions>{renderAction(item)}</AlertActions>
+        </Alert>
+      ))}
+      {rows.length > 0 ? (
+        <CollectionList>
+          {rows.map((item) => (
+            <ListRow
+              data-testid={`post-needs-you-row-${item.id}`}
+              description={item.detail}
+              key={item.id}
+              title={item.message}
+              trailing={renderAction(item)}
+            />
+          ))}
+        </CollectionList>
+      ) : null}
     </CollectionSection>
   );
 }

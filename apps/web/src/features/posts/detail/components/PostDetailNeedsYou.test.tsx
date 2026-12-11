@@ -121,6 +121,50 @@ describe('PostDetailNeedsYou', () => {
     expect(onRetryPublish).toHaveBeenCalledTimes(1);
   });
 
+  it('renders every publish failure as the destructive alert, not a neutral row', () => {
+    render(
+      <PostDetailNeedsYou
+        failedTargets={[{ id: 'x-post', platform: CredentialPlatform.TWITTER }]}
+        isPublished={false}
+        onRetryPublish={vi.fn()}
+        onRetryTarget={vi.fn()}
+        onReviewHref="/review"
+        post={buildPost({
+          status: PostStatus.FAILED,
+          targetExecutionState: TargetExecutionState.FAILED,
+        })}
+      />,
+    );
+
+    for (const testId of [
+      'post-needs-you-row-failed',
+      'post-needs-you-row-failed-target-x-post',
+    ]) {
+      const alert = screen.getByTestId(testId);
+      expect(alert).toHaveAttribute('role', 'alert');
+      expect(alert).toHaveClass('text-destructive');
+    }
+  });
+
+  it('keeps non-failure items as plain rows', () => {
+    render(
+      <PostDetailNeedsYou
+        isPublished={false}
+        onApproveHeld={vi.fn()}
+        onReviewHref="/review"
+        post={buildPost({
+          policyViolations: [{ detail: 'Held.', rule: 'guardrail' }],
+          targetExecutionState: TargetExecutionState.PAUSED,
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId('post-needs-you-row-held')).not.toHaveAttribute(
+      'role',
+      'alert',
+    );
+  });
+
   it('shows the reason X recorded for a failed post', () => {
     render(
       <PostDetailNeedsYou
