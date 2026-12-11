@@ -57,6 +57,14 @@ import { z } from 'zod';
 const FUNDING_TRANSACTION_MAX_WAIT_MS = 10_000;
 const FUNDING_TRANSACTION_TIMEOUT_MS = 30_000;
 
+/**
+ * A write conflict was retried twice with no delay, so runs that started on
+ * the same hourly tick lost every try (API-GENFEED-AI-KJ, -KF, -KD). Retries
+ * now back off with jitter, over more attempts.
+ */
+const FUNDING_CONFLICT_ATTEMPTS = 5;
+const FUNDING_CONFLICT_BACKOFF_MS = 50;
+
 /** Gives the original finalization time to finish before the sweep retries it. */
 const TERMINAL_CLOSE_GRACE_MS = 10 * 60 * 1000;
 const TERMINAL_CLOSE_PAGE_SIZE = 100;
@@ -894,7 +902,7 @@ export class WorkflowGenerationBillingService {
   private async serializable<T>(
     operation: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
-    for (let attempt = 0; ; attempt += 1) {
+    for (let attempt = 1; ; attempt += 1) {
       try {
         return await retryTransactionStart(() =>
           this.prisma.$transaction(operation, {
@@ -904,8 +912,20 @@ export class WorkflowGenerationBillingService {
           }),
         );
       } catch (error: unknown) {
-        if (attempt >= 2 || !isCreditTransactionConflict(error)) throw error;
+        if (
+          attempt >= FUNDING_CONFLICT_ATTEMPTS ||
+          !isCreditTransactionConflict(error)
+        )
+          throw error;
         this.logger.warn('Retrying workflow funding transaction conflict');
+        // Scheduled workflows start together on the hour, so runs that lost a
+        // conflict and retried at once would collide again on the same tick.
+        await new Promise((resolve) =>
+          setTimeout(
+            resolve,
+            FUNDING_CONFLICT_BACKOFF_MS * attempt * (1 + Math.random()),
+          ),
+        );
       }
     }
   }

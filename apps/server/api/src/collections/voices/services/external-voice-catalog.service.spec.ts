@@ -260,6 +260,36 @@ describe('ExternalVoiceCatalogService.syncFromProviders', () => {
     expect(table.roundTrips() - firstRoundTrips).toBe(2);
   });
 
+  it('refreshes changed voices in transactions small enough to finish inside the timeout', async () => {
+    const seed = Array.from({ length: 120 }, (_, index) =>
+      storedVoice({
+        externalId: `v${index}`,
+        id: `row-v${index}`,
+        name: `Old ${index}`,
+        providerData: { gender: 'female', index },
+      }),
+    );
+    const service = createService(seed);
+    heygen.getVoices.mockResolvedValue(
+      seed.map((_, index) => ({
+        gender: 'female',
+        index,
+        name: `New ${index}`,
+        preview: '',
+        voiceId: `v${index}`,
+      })),
+    );
+
+    const result = await service.syncFromProviders([VoiceProvider.HEYGEN]);
+
+    expect(result.updated).toBe(120);
+    const sizes = (table.prisma.$transaction.mock.calls as unknown[][]).map(
+      ([operations]) => (operations as unknown[]).length,
+    );
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(50);
+    expect(table.rows.every((row) => row.name.startsWith('New'))).toBe(true);
+  });
+
   it('keeps the flags an administrator set when a voice is refreshed', async () => {
     const service = createService([
       storedVoice({

@@ -171,6 +171,59 @@ describe('WorkflowGenerationBillingService recovery', () => {
     );
   });
 
+  it('retries a funding write conflict with a delay and gives up after five tries', async () => {
+    vi.useFakeTimers();
+    try {
+      const conflict = Object.assign(new Error('write conflict'), {
+        code: 'P2034',
+      });
+      const state = fixture(preparing());
+      const real = state.prisma.$transaction.getMockImplementation();
+      let tries = 0;
+      state.prisma.$transaction.mockImplementation(async (...args) => {
+        tries += 1;
+        if (tries <= 4) throw conflict;
+        return (real as (...inner: unknown[]) => Promise<unknown>)(...args);
+      });
+
+      const settled = state.service.reconcileReservation(
+        state.hold.id,
+        'org-a',
+        now,
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      const triesBeforeAnyDelay = tries;
+      await vi.advanceTimersByTimeAsync(5_000);
+      await settled;
+
+      expect({ tries, triesBeforeAnyDelay }).toEqual({
+        tries: 5,
+        triesBeforeAnyDelay: 1,
+      });
+
+      const exhausted = fixture(preparing());
+      let exhaustedTries = 0;
+      exhausted.prisma.$transaction.mockImplementation(async () => {
+        exhaustedTries += 1;
+        throw conflict;
+      });
+      const failure = exhausted.service.reconcileReservation(
+        exhausted.hold.id,
+        'org-a',
+        now,
+      );
+      const outcome = failure.then(
+        () => 'resolved',
+        (error: unknown) => error,
+      );
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await outcome).toBe(conflict);
+      expect(exhaustedTries).toBe(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('recovers deletion between reserve commit and attachment instead of stranding its hold', async () => {
     const state = fixture(preparing());
     state.setLive();
