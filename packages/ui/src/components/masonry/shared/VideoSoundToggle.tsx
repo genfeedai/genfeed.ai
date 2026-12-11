@@ -5,7 +5,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { Volume2, VolumeX } from 'lucide-react';
 import type { MouseEvent, RefObject } from 'react';
-import { useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 type VideoSoundToggleProps = {
   className?: string;
@@ -26,21 +26,22 @@ export default function VideoSoundToggle({
   className,
   videoRef,
 }: VideoSoundToggleProps): React.ReactElement {
-  const [isSoundOn, setIsSoundOn] = useState(false);
+  // The element's own `muted` flag is the truth; the store re-reads it on
+  // each `volumechange`, so a click and the tile's hover reset both show up.
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const video = videoRef.current;
+      video?.addEventListener('volumechange', onChange);
 
-  // use-effect-audit: ignore subscribes to media element events
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) {
-      return;
-    }
-
-    const sync = () => setIsSoundOn(!video.muted);
-    sync();
-    video.addEventListener('volumechange', sync);
-
-    return () => video.removeEventListener('volumechange', sync);
-  }, [videoRef]);
+      return () => video?.removeEventListener('volumechange', onChange);
+    },
+    [videoRef],
+  );
+  const isSoundOn = useSyncExternalStore(
+    subscribe,
+    () => videoRef.current?.muted === false,
+    () => false,
+  );
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -77,7 +78,7 @@ export default function VideoSoundToggle({
         ariaLabel={isSoundOn ? 'Turn sound off' : 'Turn sound on'}
         aria-pressed={isSoundOn}
         className={
-          'pointer-events-auto relative flex size-12 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur' /* design-system-allow-content-color -- media overlay */
+          'pointer-events-auto relative flex size-12 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur' /* design-system-allow-content-color -- media overlay */
         }
         data-testid="video-sound-toggle"
         onClick={handleClick}
