@@ -408,7 +408,62 @@
       "useHere": "Use Genfeed here instead"
     },
     "stepOf": "{current} of {total}",
-    "railLabel": "Apps"
+    "railLabel": "Apps",
+    "interview": {
+      "title": "Build your brand together",
+      "description": "Pick an answer for each question. Add your own words only when you choose Input.",
+      "start": "Start brand interview",
+      "input": "Input",
+      "save": "Save answer",
+      "saving": "Saving your answer…",
+      "limit": "Up to {count} characters. Saved to this field.",
+      "review": "Review my brand kit",
+      "error": "Your answer could not be saved. Try again.",
+      "kitTitle": "Your brand kit",
+      "kitDescription": "Saved from your answers. Start your trial to create your first posts.",
+      "fields": {
+        "description": {
+          "question": "What does your brand do?",
+          "options": {
+            "0": "A software product",
+            "1": "A service business",
+            "2": "A creator brand"
+          }
+        },
+        "audience": {
+          "question": "Who is your audience?",
+          "options": {
+            "0": "Solo founders",
+            "1": "Small business owners",
+            "2": "Creative professionals"
+          }
+        },
+        "tone": {
+          "question": "How should your brand sound?",
+          "options": {
+            "0": "Professional",
+            "1": "Friendly",
+            "2": "Bold"
+          }
+        },
+        "goals": {
+          "question": "What should your content achieve?",
+          "options": {
+            "0": "Grow my audience",
+            "1": "Find customers",
+            "2": "Build authority"
+          }
+        },
+        "frequency": {
+          "question": "How often would you like to post?",
+          "options": {
+            "0": "Daily",
+            "1": "Three times a week",
+            "2": "Weekly"
+          }
+        }
+      }
+    }
   },
   "plans": {
     "title": "Pick how to start.",

@@ -331,14 +331,16 @@ export function buildVideoQaReport(args: {
     );
   }
 
-  const signalAnalysis = analyzeVideoQaSignals({
-    detectLog: inspection.detectLog,
-    loudnessLog: inspection.loudnessLog,
-    durationSeconds: probe.durationSeconds,
-    hasAudio,
-    policy: contract,
-  });
-  failures.push(...signalAnalysis.failures);
+  const { failures: signalFailures, ...signalAnalysis } = analyzeVideoQaSignals(
+    {
+      detectLog: inspection.detectLog,
+      loudnessLog: inspection.loudnessLog,
+      durationSeconds: probe.durationSeconds,
+      hasAudio,
+      policy: contract,
+    },
+  );
+  failures.push(...signalFailures);
   return {
     blackSegments,
     contactSheetUrl: inspection.contactSheetUrl,

@@ -1597,6 +1597,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   },
   BrandInterview: {
     allFields: [
+      'agentTurnCount',
       'answeredFields',
       'brand',
       'brandId',
@@ -1615,7 +1616,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: ['askedFieldKeys'],
+    listFields: ['agentTurnRequestIds', 'askedFieldKeys'],
     enumFields: {
       status: { enumType: 'BrandInterviewStatus', isRequired: true },
     },

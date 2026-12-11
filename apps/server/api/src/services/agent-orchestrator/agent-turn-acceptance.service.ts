@@ -13,9 +13,12 @@ import type {
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   AgentMessageRole,
   AgentThreadStatus,
+  AgentType,
+  BrandInterviewStatus,
   DEFAULT_AGENT_THREAD_MODE,
   normalizeAgentThreadMode,
 } from '@genfeedai/contracts';
@@ -28,7 +31,13 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 
 const LEADING_COMMA_PATTERN = /^,\s*/;
 const UNSAFE_IDENTIFIER_CHARS_PATTERN = /[^a-zA-Z0-9_-]/g;
@@ -57,6 +66,7 @@ function matchMultiSelectOptions(
 }
 
 const AGENT_TURN_WORKFLOW_ID = 'agent.turn.execute';
+const BRAND_INTERVIEW_MAX_TURNS = 24;
 const ARCHIVED_THREAD_WRITE_ERROR =
   'This thread is archived. Unarchive it before sending messages or running actions.';
 
@@ -131,13 +141,37 @@ export class AgentTurnAcceptanceService {
       preparedScope.existingScope?.threadId ??
       this.newThreadId(context, request.clientRequestId);
     const existingScope = preparedScope.existingScope;
-    const thread = existingScope
+    const existingThread = existingScope
       ? await this.loadThread(
           threadId,
           context,
           existingScope.threadOwnerUserId ?? context.userId,
         )
-      : await this.createThread(threadId, request, context, preparedScope);
+      : undefined;
+    if (
+      existingThread &&
+      ((existingThread.brandId ?? null) !== (existingScope?.brandId ?? null) ||
+        Number(existingThread.contextVersion ?? 1) !==
+          existingScope?.contextVersion)
+    ) {
+      throw new ConflictException(
+        'The thread context changed. Please retry the turn.',
+      );
+    }
+    if (request.agentType === AgentType.BRAND_INTERVIEW) {
+      await this.assertBrandInterviewTurnAllowed(
+        context.organizationId,
+        existingThread?.brandId ?? preparedScope.initialBrandId,
+        buildAgentTurnIdempotencyKey(
+          context.organizationId,
+          context.idempotencyUserId ?? context.userId,
+          request.clientRequestId,
+        ),
+      );
+    }
+    const thread =
+      existingThread ??
+      (await this.createThread(threadId, request, context, preparedScope));
     const contextVersion = Number(thread.contextVersion ?? 1);
     const scope =
       existingScope ??
@@ -218,6 +252,59 @@ export class AgentTurnAcceptanceService {
       status: 'queued',
       threadId,
     };
+  }
+
+  private async assertBrandInterviewTurnAllowed(
+    organizationId: string,
+    brandId: string | null | undefined,
+    requestId: string,
+  ): Promise<void> {
+    if (!brandId) {
+      throw new BadRequestException('Brand interview turns require a brand.');
+    }
+    const activeSession = await this.prisma.brandInterview.findFirst({
+      select: { agentTurnRequestIds: true, id: true },
+      where: scopedWhere(organizationId, {
+        brandId,
+        status: BrandInterviewStatus.IN_PROGRESS,
+      }),
+    });
+    if (!activeSession) {
+      throw new ForbiddenException(
+        'An active brand interview session is required for brand interview turns.',
+      );
+    }
+    if (activeSession.agentTurnRequestIds.includes(requestId)) return;
+    // The conditional increment is the budget boundary, including concurrent
+    // requests on different threads. Retries reuse their reservation.
+    const reserved = await this.prisma.brandInterview.updateMany({
+      data: {
+        agentTurnCount: { increment: 1 },
+        agentTurnRequestIds: { push: requestId },
+      },
+      where: scopedWhere(organizationId, {
+        id: activeSession.id,
+        brandId,
+        status: BrandInterviewStatus.IN_PROGRESS,
+        agentTurnCount: { lt: BRAND_INTERVIEW_MAX_TURNS },
+        NOT: { agentTurnRequestIds: { has: requestId } },
+      }),
+    });
+    if (reserved.count === 0) {
+      const retry = await this.prisma.brandInterview.findFirst({
+        select: { id: true },
+        where: scopedWhere(organizationId, {
+          id: activeSession.id,
+          brandId,
+          status: BrandInterviewStatus.IN_PROGRESS,
+          agentTurnRequestIds: { has: requestId },
+        }),
+      });
+      if (retry) return;
+      throw new BadRequestException(
+        'This brand interview session has reached its turn limit.',
+      );
+    }
   }
 
   /** The durable request the queued turn executes from. */
