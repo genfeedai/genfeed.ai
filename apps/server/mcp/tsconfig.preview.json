@@ -31,6 +31,7 @@
     "target": "ES2022"
   },
   "include": [
+    "src/ui/card-calendar-slot.tsx",
     "src/ui/card-composer.tsx",
     "src/ui/card-parts.tsx",
     "src/ui/card-summary.tsx",

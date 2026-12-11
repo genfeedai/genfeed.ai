@@ -856,7 +856,7 @@ it('renders the content calendar with gap days and draft counts', () => {
   );
   const days = document.querySelectorAll('section.day');
   expect(days).toHaveLength(2);
-  expect(days[0]?.querySelector('.slot p')?.textContent).toBe('Launch');
+  expect(days[0]?.querySelector('.slot')?.textContent).not.toContain('Launch');
   expect(days[0]?.querySelector('b')).toBeNull();
   expect(days[1]?.textContent).toContain('Nothing scheduled');
   expect(days[1]?.textContent).toContain('Nothing scheduled');
@@ -1110,12 +1110,56 @@ it('files calendar posts under the viewer-local day of their time', () => {
     month: 'short',
   });
   const column = Array.from(document.querySelectorAll('section.day')).find(
-    (day) => day.textContent?.includes('Late post'),
+    (day) => day.querySelector('.slot'),
   );
   expect(column?.querySelector('h2')?.textContent).toContain(label);
   expect(column?.querySelector('.slot')?.textContent).toContain(
     local.toLocaleString(undefined, { timeStyle: 'short' }),
   );
+});
+
+describe('calendar slots', () => {
+  const scheduled = (description: string) =>
+    result('get_posts', {
+      days: 1,
+      draftsCount: 0,
+      gapDays: [],
+      scheduled: [
+        {
+          description,
+          id: 'p1',
+          platform: 'x',
+          scheduledDate: '2026-10-04T14:30:00.000Z',
+        },
+      ],
+    });
+  const slot = () => document.querySelector<HTMLButtonElement>('.slot button');
+
+  it('shows a scheduled post as a compact block, not its text', () => {
+    const text = 'A long post. '.repeat(30).trim();
+    scheduled(text);
+    expect(slot()).not.toBeNull();
+    expect(document.querySelector('.slot')?.textContent).not.toContain(
+      'A long',
+    );
+    expect(document.querySelector('.slot')?.textContent).toContain(
+      new Date('2026-10-04T14:30:00.000Z').toLocaleString(undefined, {
+        timeStyle: 'short',
+      }),
+    );
+    expect(slot()?.getAttribute('aria-label')).toContain('A long post.');
+  });
+
+  it('shows the whole post when the block is hovered or focused', async () => {
+    const text = 'First line.\nSecond line, in full.';
+    scheduled(text);
+    expect(document.body.textContent).not.toContain('Second line');
+    slot()?.focus();
+    await vi.advanceTimersByTimeAsync(300);
+    const card = document.querySelector('[data-radix-popper-content-wrapper]');
+    expect(card?.textContent).toContain('First line.');
+    expect(card?.textContent).toContain('Second line, in full.');
+  });
 });
 
 it('lays out every post attachment and plays media that carries a URL', () => {
