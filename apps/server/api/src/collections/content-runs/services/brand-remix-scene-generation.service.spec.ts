@@ -8,6 +8,7 @@ import {
   BRAND_REMIX_RUN_CONTRACT,
   brandRemixRunConfigSchema,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrandRemixRunPlanningService } from './brand-remix-run-planning.service';
 import type { BrandRemixSceneBillingService } from './brand-remix-scene-billing.service';
@@ -154,7 +155,12 @@ const ACCEPTED_CLIP_PRICE = {
 describe('canonical generated still to avatar boundary', () => {
   let config = fixture();
   const store = { fence: vi.fn(), save: vi.fn() };
-  const billing = { reserve: vi.fn(), settle: vi.fn(), release: vi.fn() };
+  const billing = {
+    key: vi.fn(),
+    reserve: vi.fn(),
+    settle: vi.fn(),
+    release: vi.fn(),
+  };
   const planning = { assertDraftAssetsAuthorized: vi.fn() };
   const prisma = { ingredient: { findFirst: vi.fn(), updateMany: vi.fn() } };
   const files = { probeMediaFromUrl: vi.fn() };
@@ -567,5 +573,40 @@ describe('canonical generated still to avatar boundary', () => {
       false,
     );
     expect(billing.settle).not.toHaveBeenCalled();
+  });
+  it('generates a pending scene still on Nano Banana 3, the newest Nano Banana', async () => {
+    const pipeline = config.scenePipeline;
+    if (!pipeline?.quote) throw new Error('missing pipeline');
+    pipeline.scenes.scene.image = {
+      state: 'pending',
+      attempt: 1,
+      groupId: 'still-group',
+    };
+    pipeline.quote.total += 1;
+    pipeline.quote.items.push({
+      key: 'scene-image-1',
+      sceneId: 'scene',
+      stage: 'image',
+      model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+      credits: 1,
+      billingMode: 'platform',
+      attempt: 1,
+    });
+    billing.key.mockReturnValue('remix-run-operation-scene-image-1');
+    images.generateImage.mockResolvedValue({ data: { id: 'new-still' } });
+
+    await service.step('org', 'run', 'operation');
+
+    expect(images.generateImage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+      }),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
   });
 });

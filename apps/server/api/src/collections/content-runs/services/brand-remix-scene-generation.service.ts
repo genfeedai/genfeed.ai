@@ -718,7 +718,7 @@ export class BrandRemixSceneGenerationService {
       {
         brandId,
         sourceActionId,
-        model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+        model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
         autoSelectModel: false,
         ...dimensions,
         outputs: 1,

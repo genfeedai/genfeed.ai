@@ -4,7 +4,9 @@ import {
   DEFAULT_QUALITY_TIER,
   getQualityTierForModel,
   getQualityTierLabel,
+  IMAGE_QUALITY_MODELS,
   QUALITY_TIER_OPTIONS,
+  VIDEO_QUALITY_MODELS,
 } from '@helpers/quality-routing.helper';
 
 vi.mock('@genfeedai/contracts/constants', async () => {
@@ -196,6 +198,22 @@ describe('quality-routing.helper', () => {
 
     it('should return Premium for unknown tier', () => {
       expect(getQualityTierLabel('unknown' as QualityTier)).toBe('Premium');
+    });
+  });
+
+  describe('catalog version rule', () => {
+    // Per family only the newest version and N-1 stay enabled; routing must
+    // never pick a model that is two or more versions behind.
+    it.each([
+      MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+      MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST,
+    ])('routes no tier to %s', (modelKey) => {
+      const routed = [
+        ...Object.values(IMAGE_QUALITY_MODELS),
+        ...Object.values(VIDEO_QUALITY_MODELS),
+      ].flat();
+      expect(routed).not.toContain(modelKey);
     });
   });
 });
