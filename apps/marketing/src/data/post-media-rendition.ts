@@ -27,6 +27,18 @@ export function postMediaRenditionPath(
   return `${creatorPostPath(handle, postId)}/media/${encodeURIComponent(mediaId)}/${width}.webp`;
 }
 
+/**
+ * `/@handle/posts/<post>/media/<media>/video`: redirects to a freshly signed
+ * link, so a cached page never holds one that has expired.
+ */
+export function postMediaVideoPath(
+  handle: string,
+  postId: string,
+  mediaId: string,
+): string {
+  return `${creatorPostPath(handle, postId)}/media/${encodeURIComponent(mediaId)}/video`;
+}
+
 /** A `srcset` over every width, for the browser to choose from. */
 export function postMediaSrcSet(
   handle: string,

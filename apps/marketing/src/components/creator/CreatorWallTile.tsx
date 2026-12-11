@@ -1,6 +1,7 @@
 import {
   postMediaRenditionPath,
   postMediaSrcSet,
+  postMediaVideoPath,
 } from '@data/post-media-rendition';
 import { creatorPostPath } from '@genfeedai/contracts/constants';
 import {
@@ -148,7 +149,7 @@ export default function CreatorWallTile({
             muted
             playsInline
             preload="metadata"
-            src={`${lead.url}#t=0.1`}
+            src={`${postMediaVideoPath(handle, post.id, lead.id)}#t=0.1`}
           />
         ) : (
           // biome-ignore lint/performance/noImgElement: next/image is off site-wide (no per-image billing); the rendition route resizes instead.
