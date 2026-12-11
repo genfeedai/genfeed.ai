@@ -133,19 +133,22 @@ test.describe('Post detail auto-save caret', () => {
 
     // Body: the same in the editor.
     await editor.locator('p').first().click();
-    await page.keyboard.press('Control+Home');
-    for (let step = 0; step < 'First'.length; step += 1) {
-      await page.keyboard.press('ArrowRight');
-    }
+    // Caret after "First" in the first paragraph.
+    await page.evaluate(() => {
+      const text = document.querySelector('.ProseMirror p')?.firstChild;
+      if (!text) throw new Error('editor paragraph missing');
+      const range = document.createRange();
+      range.setStart(text, 'First'.length);
+      range.collapse(true);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    });
     await page.keyboard.type('12');
     await expect.poll(() => gates.length, { timeout: 15_000 }).toBe(4);
     await page.keyboard.type('34');
     await answerSave();
     await page.keyboard.type('56');
-    // TEMP diagnostics
-    console.log(`DIAG patches ${JSON.stringify(received)}`);
-    console.log(`DIAG html ${await editor.innerHTML()}`);
-    console.log(`DIAG gates ${gates.length} answered ${answered} url ${page.url()}`);
 
     await expect(editor.locator('p').first()).toHaveText(
       'First123456 line of the draft',
