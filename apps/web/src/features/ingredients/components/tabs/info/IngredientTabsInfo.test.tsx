@@ -45,15 +45,19 @@ vi.mock('next-intl', async () => {
   return { useTranslations: createTranslateFromCatalog({ ui }) };
 });
 
+function metadata(label: string) {
+  return {
+    description: 'Description',
+    extension: IngredientExtension.JPG,
+    label,
+  };
+}
+
 describe('IngredientTabsInfo', () => {
   const ingredient = {
     category: IngredientCategory.IMAGE,
     id: 'ingredient-1',
-    metadata: {
-      description: 'Description',
-      extension: IngredientExtension.JPG,
-      label: 'Test Ingredient',
-    },
+    metadata: metadata('Test Ingredient'),
   } as IIngredient;
 
   it('renders visible metadata fields immediately', () => {
@@ -278,7 +282,7 @@ describe('IngredientTabsInfo', () => {
     const saved = (label: string) =>
       ({
         ...ingredient,
-        metadata: { ...ingredient.metadata, label },
+        metadata: metadata(label),
       }) as IIngredient;
     const { rerender } = render(
       <IngredientTabsInfo ingredient={saved('Test Ingredient')} />,
@@ -302,7 +306,7 @@ describe('IngredientTabsInfo', () => {
           {
             ...ingredient,
             id: 'ingredient-2',
-            metadata: { ...ingredient.metadata, label: 'Other' },
+            metadata: metadata('Other'),
           } as IIngredient
         }
       />,
