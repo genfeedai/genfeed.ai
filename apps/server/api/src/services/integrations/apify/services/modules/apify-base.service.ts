@@ -494,6 +494,16 @@ export class ApifyBaseService {
       return;
     }
 
+    // A paid run still going when the wait ended is accounted for by the
+    // recovery sweep and retried by the caller; it is not a failure to alert on.
+    if (
+      error instanceof ServiceUnavailableException &&
+      error.message === 'research_collection_recovery_pending'
+    ) {
+      this.loggerService.warn(`${label} (collection run still pending)`);
+      return;
+    }
+
     this.loggerService.error(label, error);
   }
 

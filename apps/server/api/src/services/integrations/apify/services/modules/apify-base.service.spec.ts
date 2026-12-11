@@ -703,6 +703,16 @@ describe('ApifyBaseService', () => {
       expect(loggerService.debug).toHaveBeenCalledTimes(1);
     });
 
+    it('logs a research run still pending recovery as a warning', () => {
+      service.logFailure(
+        'ApifyTikTokService.searchTikTokByQueries failed',
+        new ServiceUnavailableException('research_collection_recovery_pending'),
+      );
+
+      expect(loggerService.error).not.toHaveBeenCalled();
+      expect(loggerService.warn).toHaveBeenCalledTimes(1);
+    });
+
     it('still logs other failures as errors', () => {
       const failure = new Error('socket hang up');
 
