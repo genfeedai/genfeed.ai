@@ -1,10 +1,13 @@
 import { FIRST_PAYMENT_PRICE } from '@data/first-payment';
+import { getHeroAgents } from '@data/hero-agents';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import {
   HOME_HERO_VIDEO,
   localizeOutputAssets,
 } from '@web-components/home/_assets';
+import HomeHeroAgentLogos from '@web-components/home/_hero-agent-logos';
+import HomeHeroAgentTitle from '@web-components/home/_hero-agent-title';
 import HomeHeroVideo from '@web-components/home/_hero-video';
 import HomeOutputCard from '@web-components/home/_output-card';
 import HomePriceLine from '@web-components/home/_price-line';
@@ -47,7 +50,11 @@ export default function HomeHero({
           className="animate-gen-stagger-rise mx-auto max-w-5xl [--gen-stagger-delay:90ms]"
           size="display"
         >
-          {copy.hero.title}
+          <HomeHeroAgentTitle
+            agents={getHeroAgents()}
+            lead={copy.hero.titleLead}
+            title={copy.hero.title}
+          />
         </Heading>
         <Text
           as="p"
@@ -70,6 +77,7 @@ export default function HomeHero({
           </div>
           <HomePriceLine locale={locale} />
         </div>
+        <HomeHeroAgentLogos locale={locale} />
       </div>
 
       {/*

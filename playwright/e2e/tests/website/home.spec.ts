@@ -25,6 +25,22 @@ test.describe('Website Homepage', () => {
     );
   });
 
+  test('hero names the agents under the button, each linking to its page', async ({
+    page,
+  }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const agents = page.getByTestId('home-hero-agents');
+    await expect(agents.getByRole('link')).toHaveCount(8);
+    await expect(agents.getByRole('link', { name: 'Claude' })).toHaveAttribute(
+      'href',
+      '/claude',
+    );
+    await expect(agents.getByText('Codex')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName(
+      'Your content studio, run by agents',
+    );
+  });
+
   test('navigation bar is visible', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const nav = page.locator('nav').first();

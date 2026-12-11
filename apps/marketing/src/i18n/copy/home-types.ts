@@ -82,6 +82,8 @@ export interface HomeCopy {
   cta: { title: string };
   faq: { readAll: string; title: string };
   hero: {
+    /** Label over the row of agent logos under the call to action. */
+    agentsLabel: string;
     body: string;
     /** The agent and sign-up labels the other pages' two-action rows borrow. */
     connectAgent: string;
@@ -89,6 +91,8 @@ export interface HomeCopy {
     /** The homepage's one call to action; takes the first payment, already formatted. */
     start: (price: string) => string;
     title: string;
+    /** `title` without its last word, which the headline swaps for an agent's name. */
+    titleLead: string;
     videoAlt: string;
   };
   how: {
