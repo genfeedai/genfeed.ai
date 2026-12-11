@@ -274,37 +274,71 @@ export interface FacelessGap {
  * `FACELESS_FILL_SECONDS` is closed by holding the picture before it (the
  * first cutaway starts at zero), and a longer one is returned for the caller
  * to refuse, since it is footage that is missing.
+ *
+ * `maxSeconds` caps what a cutaway can show, by asset id: a video shorter than
+ * its slot only fills the slot while it runs, and cannot be held to fill a gap
+ * either. A timeline with no cutaway at all is a gap however short it is.
  */
-export function coverFacelessTimeline(timeline: LongFormTimeline): {
+export function coverFacelessTimeline(
+  timeline: LongFormTimeline,
+  maxSeconds: ReadonlyMap<string, number> = new Map(),
+): {
   cutaways: LongFormCutawayPlacement[];
   gaps: FacelessGap[];
 } {
   const cutaways: LongFormCutawayPlacement[] = [];
   const gaps: FacelessGap[] = [];
+  const roomOf = (item: LongFormCutawayPlacement): number =>
+    Math.max(
+      0,
+      (item.assetId
+        ? (maxSeconds.get(item.assetId) ?? Number.POSITIVE_INFINITY)
+        : Number.POSITIVE_INFINITY) - item.durationSeconds,
+    );
+  // Holds `item` for up to `seconds` more and returns what it could not hold.
+  const hold = (item: LongFormCutawayPlacement, seconds: number): number => {
+    const taken = Math.min(seconds, roomOf(item));
+    item.durationSeconds = round(item.durationSeconds + taken);
+    return round(seconds - taken);
+  };
   let cursor = 0;
   for (const original of timeline.cutaways) {
     const item = { ...original };
+    const limit = item.assetId ? maxSeconds.get(item.assetId) : undefined;
+    if (limit !== undefined)
+      item.durationSeconds = Math.min(item.durationSeconds, limit);
     const gap = item.startSeconds - cursor;
     const previous = cutaways.at(-1);
     if (gap > FACELESS_FILL_SECONDS)
       gaps.push({ atSeconds: round(cursor), seconds: round(gap) });
     else if (gap > 0) {
-      if (previous)
-        previous.durationSeconds = round(previous.durationSeconds + gap);
-      else {
-        item.startSeconds = 0;
-        item.durationSeconds = round(item.durationSeconds + gap);
+      if (previous) {
+        const left = hold(previous, gap);
+        if (left > 0)
+          gaps.push({
+            atSeconds: round(previous.startSeconds + previous.durationSeconds),
+            seconds: left,
+          });
+      } else {
+        const left = hold(item, gap);
+        item.startSeconds = round(item.startSeconds - (gap - left));
+        if (left > 0) gaps.push({ atSeconds: 0, seconds: left });
       }
     }
     cutaways.push(item);
     cursor = item.startSeconds + item.durationSeconds;
   }
   const tail = timeline.totalSeconds - cursor;
-  if (tail > FACELESS_FILL_SECONDS)
+  const last = cutaways.at(-1);
+  if (tail > FACELESS_FILL_SECONDS || (tail > 0 && !last))
     gaps.push({ atSeconds: round(cursor), seconds: round(tail) });
-  else if (tail > 0) {
-    const last = cutaways.at(-1);
-    if (last) last.durationSeconds = round(last.durationSeconds + tail);
+  else if (tail > 0 && last) {
+    const left = hold(last, tail);
+    if (left > 0)
+      gaps.push({
+        atSeconds: round(last.startSeconds + last.durationSeconds),
+        seconds: left,
+      });
   }
   return { cutaways, gaps };
 }

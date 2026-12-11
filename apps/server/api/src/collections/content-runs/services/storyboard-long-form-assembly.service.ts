@@ -245,8 +245,18 @@ export class StoryboardLongFormAssemblyService {
       );
     // Nothing but the cutaways is on screen in a faceless video, so they must
     // cover the whole narration.
+    // A video shorter than its slot shows nothing for the rest of the slot.
     const facelessCover = isFaceless
-      ? coverFacelessTimeline(timeline)
+      ? coverFacelessTimeline(
+          timeline,
+          new Map(
+            [...cutawayFootage].flatMap(([id, asset]) =>
+              asset.category !== 'IMAGE' && asset.durationSeconds !== undefined
+                ? [[id, asset.durationSeconds] as const]
+                : [],
+            ),
+          ),
+        )
       : undefined;
     if (facelessCover?.gaps.length)
       throw new ConflictException(
@@ -402,10 +412,13 @@ export class StoryboardLongFormAssemblyService {
     const isStill = asset.category === 'IMAGE';
     // A clip shorter than its slot holds the slot only as long as it runs; a
     // still holds it for as long as it is needed.
+    // Both ends are rounded once, so back-to-back slots share a frame
+    // boundary and leave no frame uncovered.
+    const startFrame = frames(startSeconds);
     const durationFrames = Math.max(
       1,
       Math.min(
-        frames(durationSeconds),
+        frames(startSeconds + durationSeconds) - startFrame,
         !isStill && asset.durationSeconds !== undefined
           ? frames(asset.durationSeconds)
           : Number.POSITIVE_INFINITY,
@@ -415,7 +428,7 @@ export class StoryboardLongFormAssemblyService {
       id: randomUUID(),
       ingredientId: assetId,
       ingredientUrl: `${this.config.ingredientsEndpoint}/${categoryToPlural(asset.category)}/${assetId}`,
-      startFrame: frames(startSeconds),
+      startFrame,
       durationFrames,
       sourceStartFrame: 0,
       sourceEndFrame: durationFrames,

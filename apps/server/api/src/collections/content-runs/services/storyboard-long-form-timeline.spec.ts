@@ -285,6 +285,37 @@ describe('coverFacelessTimeline', () => {
     ]);
   });
 
+  it('reports a short narration with no cutaway too', () => {
+    expect(coverFacelessTimeline(timeline([], 1)).gaps).toEqual([
+      { atSeconds: 0, seconds: 1 },
+    ]);
+  });
+
+  it('counts a video shorter than its slot only for as long as it runs', () => {
+    const { cutaways, gaps } = coverFacelessTimeline(
+      timeline([
+        [0, 20],
+        [20, 10],
+      ]),
+      new Map([['still-1', 2]]),
+    );
+
+    expect(cutaways[0]?.durationSeconds).toBe(2);
+    expect(gaps).toEqual([{ atSeconds: 2, seconds: 18 }]);
+  });
+
+  it('does not hold a short video to close a small gap', () => {
+    const { gaps } = coverFacelessTimeline(
+      timeline([
+        [0, 10],
+        [11, 19],
+      ]),
+      new Map([['still-1', 10]]),
+    );
+
+    expect(gaps).toEqual([{ atSeconds: 10, seconds: 1 }]);
+  });
+
   it('does not change the timeline it is given', () => {
     const input = timeline([[0.33, 29]]);
     coverFacelessTimeline(input);

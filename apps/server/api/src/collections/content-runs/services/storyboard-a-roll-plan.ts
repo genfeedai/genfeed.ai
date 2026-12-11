@@ -132,6 +132,19 @@ export function storyboardARollPresenter(
 }
 
 /**
+ * Who speaks the animatic. A faceless video needs only a voice; a presenter
+ * video keeps the avatar requirement, so a draft cannot be spoken that the
+ * final render would refuse later.
+ */
+export function storyboardAnimaticSpeaker(
+  plan: StoryboardPlan,
+): StoryboardARollSpeaker {
+  return plan.longForm?.isFaceless
+    ? storyboardARollSpeaker(plan)
+    : storyboardARollPresenter(plan);
+}
+
+/**
  * Splits the narration into renders of at most `maxCharacters`, at sentence
  * boundaries. Chunks fill up greedily so there are as few joins as possible;
  * a chunk may span segments because the presenter talks continuously.

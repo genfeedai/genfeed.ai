@@ -4,6 +4,7 @@ import {
   planStoryboardARollChunks,
   type StoryboardARollMatch,
   type StoryboardARollPresenter,
+  storyboardAnimaticSpeaker,
   storyboardARollPresenter,
   storyboardARollSpeaker,
 } from '@api/collections/content-runs/services/storyboard-a-roll-plan';
@@ -369,7 +370,7 @@ export class StoryboardARollService {
     }
     const voice = await this.voice.resolve(
       organizationId,
-      storyboardARollSpeaker(config.plan),
+      storyboardAnimaticSpeaker(config.plan),
     );
     return (text) => this.voice.quote(organizationId, voice, text);
   }
@@ -405,7 +406,7 @@ export class StoryboardARollService {
           userId: chunk.actorUserId,
           voice: await this.voice.resolve(
             organizationId,
-            storyboardARollSpeaker(config.plan),
+            storyboardAnimaticSpeaker(config.plan),
           ),
           text: chunk.text,
           sourceActionId: `storyboard-animatic-${runId}-${chunk.id}`,

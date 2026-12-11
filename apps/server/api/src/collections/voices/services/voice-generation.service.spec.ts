@@ -106,6 +106,7 @@ describe('VoiceGenerationService', () => {
         findFirst: ReturnType<typeof vi.fn>;
         updateMany: ReturnType<typeof vi.fn>;
       };
+      metadata: { updateMany: ReturnType<typeof vi.fn> };
     };
   };
   let workflowRunner: {
@@ -241,6 +242,7 @@ describe('VoiceGenerationService', () => {
           findFirst: vi.fn().mockResolvedValue(null),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
+        metadata: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       },
     };
     workflowRunner = {
@@ -732,6 +734,11 @@ describe('VoiceGenerationService', () => {
         s3Key: 'ingredients/musics/voice-1',
         status: IngredientStatus.GENERATED,
       }),
+    );
+    // The length readers look up lives on the metadata row, which patchAll
+    // does not write.
+    expect(voices.prisma.metadata.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { duration: 90 } }),
     );
     expect(credits.settleSpeechCredits).not.toHaveBeenCalled();
     expect(result).toMatchObject({ id: ingredientId });

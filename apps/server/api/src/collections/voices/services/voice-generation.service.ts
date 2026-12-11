@@ -9,6 +9,7 @@ import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { readSpeechReceipt } from '@api/collections/voices/utils/elevenlabs-voice-binding.schema';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { scopedWhere } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { toElevenLabsActionableError } from '@api/services/integrations/elevenlabs/elevenlabs-error.util';
@@ -717,6 +718,7 @@ export class VoiceGenerationService implements OnModuleInit {
         throw new Error('Speech has no bound provider connection');
       }
 
+      await this.recordDuration(params, speech.duration);
       await this.voicesService.patchAll(
         {
           id: params.ingredientId,
@@ -783,6 +785,27 @@ export class VoiceGenerationService implements OnModuleInit {
     }
 
     return completedIngredient;
+  }
+
+  /**
+   * The ingredient's metadata row is where readers look up a clip's length;
+   * `patchAll` only writes the ingredient's own columns, so it is set here
+   * before the speech is marked generated.
+   */
+  private async recordDuration(
+    params: VoiceGenerationParams,
+    seconds: number,
+  ): Promise<void> {
+    if (!(seconds > 0)) return;
+    await this.voicesService.prisma.metadata.updateMany({
+      data: { duration: seconds },
+      where: {
+        ingredients: {
+          some: scopedWhere(params.organizationId, { id: params.ingredientId }),
+        },
+        isDeleted: false,
+      },
+    });
   }
 
   /** Speaks the bound voice through the account that owns it. */

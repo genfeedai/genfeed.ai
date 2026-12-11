@@ -327,6 +327,28 @@ describe('StoryboardARollService', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
+  it('refuses to speak a presenter animatic that has no avatar image', async () => {
+    const base = approvedConfig();
+    const ctx = setup({
+      ...base,
+      state: 'storyboard',
+      approvedRevision: undefined,
+      plan: {
+        ...base.plan,
+        cast: base.plan.cast.map(({ avatarAssetId: _avatar, ...member }) => ({
+          ...member,
+        })),
+      },
+    });
+
+    await expect(
+      ctx.service.quote('animatic', 'org-1', 'brand-1', 'run-1', 'user-1', {
+        expectedRevision: 3,
+      }),
+    ).rejects.toThrow('avatar image');
+    expect(ctx.voice.speak).not.toHaveBeenCalled();
+  });
+
   it('drafts the animatic as speech before approval, without avatars', async () => {
     const ctx = setup({
       ...approvedConfig(),

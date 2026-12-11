@@ -489,6 +489,48 @@ describe('StoryboardLongFormAssemblyService', () => {
       ]);
     });
 
+    it('keeps every frame covered when slot boundaries fall between frames', async () => {
+      const ctx = setup(
+        facelessConfig([
+          still('a', 0, 20.16),
+          still('b', 20.16, 20.16),
+          still('c', 40.32, 43.68),
+        ]),
+      );
+
+      await ctx.service.assemble(user as never, 'brand-1', 'run-1', 'aRoll');
+
+      const created = ctx.editorProjects.create.mock.calls[0]?.[0] as {
+        tracks: { clips: { startFrame: number; durationFrames: number }[] }[];
+      };
+      const end = (created.tracks[0]?.clips ?? []).reduce((cursor, clip) => {
+        expect(clip.startFrame).toBe(cursor);
+        return cursor + clip.durationFrames;
+      }, 0);
+      expect(end).toBe(42 * 30);
+    });
+
+    it('refuses a library clip that ends before its slot does', async () => {
+      const ctx = setup(
+        facelessConfig([
+          {
+            id: 'clip',
+            kind: 'library_clip',
+            brief: 'clip',
+            assetId: 'short-clip',
+            startSeconds: 0,
+            durationSeconds: 40,
+          },
+          still('two', 40, 44),
+        ]),
+      );
+
+      await expect(
+        ctx.service.assemble(user as never, 'brand-1', 'run-1', 'aRoll'),
+      ).rejects.toThrow('nothing is on screen there');
+      expect(ctx.editorProjects.create).not.toHaveBeenCalled();
+    });
+
     it('refuses when no cutaway shows what is said', async () => {
       const ctx = setup(facelessConfig([still('one', 20, 20)]));
 
