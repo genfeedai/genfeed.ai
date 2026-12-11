@@ -1,5 +1,6 @@
 import {
   buildImageQuoteProviderInput,
+  imageGenerationPromptSettings,
   resolveImageDispatchQuality,
 } from '@api/collections/images/services/image-generation-prompt-settings.util';
 import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
@@ -57,5 +58,15 @@ describe('buildImageQuoteProviderInput', () => {
       SUNBURST,
       expect.objectContaining({ quality: 'high' }),
     );
+  });
+});
+
+describe('imageGenerationPromptSettings', () => {
+  it('passes the transparent background request on to the prompt builder', () => {
+    const settings = imageGenerationPromptSettings(SUNBURST, {
+      transparentBackground: true,
+    });
+
+    expect(settings.transparentBackground).toBe(true);
   });
 });

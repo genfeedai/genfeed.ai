@@ -335,6 +335,22 @@ describe('WorkflowMediaProviderPlanService internal media URLs (#6037)', () => {
 });
 
 describe('WorkflowMediaProviderPlanService', () => {
+  it('dispatches the resolution tier a Nano Banana 2 node asks for', async () => {
+    const f = fixture();
+    const nodeInputs = new Map([['prompt', 'a bottle']]);
+
+    const prepared = await f.service.prepareNode(
+      node('imageGen', {
+        model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+        resolution: '4K',
+      }),
+      nodeInputs,
+      context,
+    );
+
+    expect(prepared.input.resolution).toBe('4K');
+  });
+
   it('sends the reference as image_input on Nano Banana models and as image elsewhere', async () => {
     const f = fixture();
     const nodeInputs = new Map([

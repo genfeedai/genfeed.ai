@@ -166,6 +166,14 @@ describe('shared media resolver preparation and dispatch', () => {
         .params,
     ).toEqual({ prompt: '', seed: 0, width: 0, height: 1024 });
   });
+  it('carries the resolution an image node asks for into its request', () => {
+    const node = unwrapExecutableActionNode(
+      actionNode('imageGen', { model: 'test/image', resolution: '4K' }),
+    );
+    expect(
+      buildImageGenerationResolverRequest(node, new Map()).params.resolution,
+    ).toBe('4K');
+  });
   it('does not merge unrelated payload or edge fields into typed media requests', () => {
     const node = unwrapExecutableActionNode(
       actionNode('imageGen', { model: 'test/image', payload: { width: 9999 } }),
