@@ -285,6 +285,8 @@ export class WorkflowMediaProviderPlanService {
       model: model as string,
       objective: prompt,
       referenceIds: [],
+      resolution:
+        typeof params.resolution === 'string' ? params.resolution : undefined,
       seed: typeof params.seed === 'number' ? params.seed : undefined,
       surface: 'workflow',
       visualDirection:

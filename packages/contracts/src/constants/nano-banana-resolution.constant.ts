@@ -14,3 +14,16 @@ export const NANO_BANANA_DEFAULT_RESOLUTION: Readonly<Record<string, string>> =
     [MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3]: '1K',
     [MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO]: '2K',
   };
+
+const NANO_BANANA_K_RESOLUTION_PATTERN = /^\d+(?:\.\d+)?k$/i;
+
+/**
+ * Replicate takes the tier in upper case ("1K"); a caller's "1k" would be
+ * rejected and would not match the reviewed rate.
+ */
+export function normalizeNanoBananaResolution(requested: string): string {
+  const trimmed = requested.trim();
+  return NANO_BANANA_K_RESOLUTION_PATTERN.test(trimmed)
+    ? trimmed.toUpperCase()
+    : trimmed;
+}

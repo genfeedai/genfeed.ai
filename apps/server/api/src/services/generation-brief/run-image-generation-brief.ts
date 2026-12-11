@@ -40,6 +40,7 @@ export interface RunImageGenerationBriefInput {
   quality?: string;
   referenceIds?: string[];
   references?: readonly ImageGenerationBriefReference[];
+  resolution?: string;
   scene?: string;
   seed?: number;
   subjects?: string[];
@@ -122,6 +123,7 @@ export function runImageGenerationBrief(
     quality: input.quality,
     referenceIds: input.referenceIds,
     references: input.references,
+    resolution: input.resolution,
     scene: input.scene,
     subjects: input.subjects,
     visualDirection: input.visualDirection,

@@ -173,7 +173,7 @@ describe('compileNanoBanana2GenerationBrief', () => {
     ]);
     expect(result.dispatch.prompt).not.toContain('asset_');
     expect(result.evidence.appliedFields).toContain('references.roles');
-    expect(result.evidence.compilerVersion).toBe(3);
+    expect(result.evidence.compilerVersion).toBe(4);
   });
 
   it('lets a product reference take the last slot ahead of a style reference', () => {
@@ -233,6 +233,27 @@ describe('compileNanoBanana2GenerationBrief', () => {
     const { dispatch } = compileNanoBanana2GenerationBrief({ brief, modelKey });
 
     expect(dispatch.aspect_ratio).toBe('1:1');
+  });
+
+  it.each([
+    ['2k', '2K'],
+    ['4K', '4K'],
+  ])('dispatches the requested resolution %s as %s', (requested, expected) => {
+    // The quote prices the requested tier, so the dispatch must run it too.
+    const brief = imageGenerationBriefSchema.parse({
+      fidelityMode: 'off',
+      intent: { objective: 'a sunset over the ocean' },
+      mediaKind: 'image',
+      output: { resolution: requested },
+      version: 1,
+    });
+
+    const { dispatch } = compileNanoBanana2GenerationBrief({
+      brief,
+      modelKey: NANO_BANANA_3_MODEL_KEY,
+    });
+
+    expect(dispatch.resolution).toBe(expected);
   });
 
   it('compiles Nano Banana 2, 2.1, and 2 Lite from their own profiles and dispatches the default resolution tier of the ones that have one', () => {

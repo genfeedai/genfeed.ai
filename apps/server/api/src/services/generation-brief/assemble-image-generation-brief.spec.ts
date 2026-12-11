@@ -27,6 +27,16 @@ describe('assembleImageGenerationBrief', () => {
     ]);
   });
 
+  it('carries the requested resolution tier into the brief output', () => {
+    const brief = assembleImageGenerationBrief({
+      fidelityMode: 'off',
+      objective: 'a sunset over the ocean',
+      resolution: ' 2k ',
+    });
+
+    expect(brief.output.resolution).toBe('2k');
+  });
+
   it('normalizes an unbranded image request into a versioned brief', () => {
     const brief = assembleImageGenerationBrief({
       fidelityMode: resolveImageGenerationFidelityMode({}),

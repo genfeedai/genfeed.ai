@@ -273,7 +273,7 @@ export const nanoBanana2DispatchSchema = z
   .strict();
 export type NanoBanana2Dispatch = z.infer<typeof nanoBanana2DispatchSchema>;
 export const NANO_BANANA_2_IMAGE_COMPILER_ID = 'nano-banana-2-image-compiler';
-export const NANO_BANANA_2_IMAGE_COMPILER_VERSION = 3;
+export const NANO_BANANA_2_IMAGE_COMPILER_VERSION = 4;
 
 export const seedream4DispatchSchema = z
   .object({
