@@ -23,7 +23,9 @@ export const ELO_K_FACTOR = 24;
 export const ELO_SEED_RATING = 1500;
 export const MIN_JUDGES_PER_MATCH = 3;
 
-export const MEDIA_RUBRIC_VERSION = 'media-panel-v1';
+export const MEDIA_RUBRIC_VERSION = 'media-panel-v2';
+export const MEDIA_PREPROCESSING_VERSION =
+  'images-or-six-evenly-spaced-frames-v1';
 
 export const mediumSchema = z.enum(MEDIUM);
 export const referenceRoleSchema = z.enum(REFERENCE_ROLE);
@@ -119,7 +121,7 @@ export const judgeSpecSchema = z.object({
 /** VQAScore-style adherence: the judge's probability that the rubric line holds. */
 export const rubricLineScoreSchema = z.object({
   line: z.number().int().nonnegative(),
-  yesProbability: z.number().min(0).max(1),
+  yesProbability: z.number().min(0).max(1).nullable(),
 });
 
 export const answerDimensionsSchema = z.object({
@@ -172,6 +174,7 @@ export const mediaVoteRecordSchema = z.object({
   vote: voteSchema,
   callId: z.string().nullable(),
   judgeFamily: z.string(),
+  modelVersion: z.string().nullable().optional(),
   /** Choice before the bench mapping (`tie` is recorded as a `void` vote). */
   rawChoice: z.enum(['a', 'b', 'tie']).nullable(),
   dimensions: z
@@ -219,6 +222,7 @@ export const taskWinRateSchema = z.object({
 });
 
 export const calibrationStatusSchema = z.object({
+  modelVersions: z.record(z.string(), z.array(z.string())).optional(),
   isDecisionGrade: z.boolean(),
   reason: z.string().min(1),
   reportRef: z.string().nullable(),
@@ -233,6 +237,8 @@ export const technicalDimsSchema = z.object({
 export const mediaLadderSectionSchema = z.object({
   schemaVersion: z.literal(MEDIA_LADDER_SCHEMA_VERSION),
   benchRevision: z.string(),
+  scoringSurfaceDigest: z.string().optional(),
+  preprocessingVersion: z.string().optional(),
   rubricVersion: z.string(),
   medium: mediumSchema,
   seasonId: z.string(),

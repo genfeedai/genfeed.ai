@@ -261,20 +261,8 @@ export const scoringSurfaceSchema = z.object({
 });
 // The lock file content is exactly a ScoringSurface.
 
-const evaluationsDimensionScoreSchema = z.object({
-  overall: z.number().min(0).max(100),
-});
-export const evaluationsJudgeResponseSchema = z.object({
-  overallScore: z.number().min(0).max(100),
-  scores: z.object({
-    brand: evaluationsDimensionScoreSchema,
-    engagement: evaluationsDimensionScoreSchema,
-    technical: evaluationsDimensionScoreSchema,
-  }),
-  strengths: z.array(z.string()),
-  suggestions: z.array(z.string()),
-  weaknesses: z.array(z.string()),
-});
+// The synthetic profile uses the same payload boundary as production.
+export { evaluationResponsePayloadSchema as evaluationsJudgeResponseSchema } from '@api/collections/evaluations/services/evaluation-response.schema';
 export const evaluationsResultSchema = z
   .object({
     overallScore: z.number(),
@@ -307,6 +295,6 @@ export type TextSurfaceValues = z.infer<typeof textSurfaceValuesSchema>;
 export type VisionSurfaceValues = z.infer<typeof visionSurfaceValuesSchema>;
 export type ScoringSurface = z.infer<typeof scoringSurfaceSchema>;
 export type EvaluationsJudgeResponse = z.infer<
-  typeof evaluationsJudgeResponseSchema
+  typeof import('@api/collections/evaluations/services/evaluation-response.schema').evaluationResponsePayloadSchema
 >;
 export type EvaluationsResult = z.infer<typeof evaluationsResultSchema>;

@@ -5,6 +5,7 @@ import {
 } from '@genfeedai/pricing';
 import type { Match } from '../bench/schema';
 import { matchSchema } from '../bench/schema';
+import { computeScoringSurface } from '../calibration/scoring-surface';
 import {
   type AnswerVoidReason,
   type BrandKit,
@@ -12,6 +13,7 @@ import {
   type JudgeSpec,
   type LadderRow,
   MEDIA_LADDER_SCHEMA_VERSION,
+  MEDIA_PREPROCESSING_VERSION,
   MEDIA_RUBRIC_VERSION,
   type MediaAnswerRecord,
   type MediaContestant,
@@ -465,20 +467,49 @@ async function judgePair(
         },
         signal,
       );
-      const verdict = assertVerdictCoversRubric(
+      let verdict = assertVerdictCoversRubric(
         response.verdict,
         mediaTask.task.rubric.length,
       );
+      // A frame-only adapter cannot approve a complete video rubric.
+      if (mediaTask.task.medium === 'video') {
+        const unassessed = (dims: typeof verdict.a) => ({
+          ...dims,
+          adherence: dims.adherence.map((line) => ({
+            ...line,
+            yesProbability: null,
+          })),
+        });
+        verdict = {
+          ...verdict,
+          a: unassessed(verdict.a),
+          b: unassessed(verdict.b),
+        };
+      }
       votes.push({
         callId: response.callId,
         costUsd: response.costUsd,
         dimensions: { a: verdict.a, b: verdict.b },
-        error: null,
+        error:
+          meanAdherence(verdict, 'a') === null ||
+          meanAdherence(verdict, 'b') === null
+            ? 'Required rubric evidence was not assessed'
+            : null,
+        modelVersion: response.modelVersion ?? null,
         judgeFamily: judge.family,
         latencyMs: response.latencyMs,
-        rawChoice: verdict.choice,
+        rawChoice:
+          meanAdherence(verdict, 'a') === null ||
+          meanAdherence(verdict, 'b') === null
+            ? null
+            : verdict.choice,
         vote: {
-          choice: verdict.choice === 'tie' ? 'void' : verdict.choice,
+          choice:
+            meanAdherence(verdict, 'a') === null ||
+            meanAdherence(verdict, 'b') === null ||
+            verdict.choice === 'tie'
+              ? 'void'
+              : verdict.choice,
           judgeModelId: judge.modelId,
           rationale: verdict.rationale,
         },
@@ -675,7 +706,26 @@ function buildSection(
   return mediaLadderSectionSchema.parse({
     answers,
     benchRevision: BENCH_TASK_PACK_REVISION,
-    calibration: options.calibration,
+    calibration:
+      options.calibration.isDecisionGrade &&
+      (matches.length === 0 ||
+        !options.calibration.modelVersions ||
+        matches.some((record) =>
+          record.votes.some(
+            (vote) =>
+              !vote.modelVersion ||
+              !options.calibration.modelVersions?.[
+                vote.vote.judgeModelId
+              ]?.includes(vote.modelVersion),
+          ),
+        ))
+        ? {
+            ...options.calibration,
+            isDecisionGrade: false,
+            reason:
+              'Actual served judge versions are absent or differ from calibration.',
+          }
+        : options.calibration,
     contestants: options.contestants,
     isAborted,
     isPublicLadderEligible: false,
@@ -684,6 +734,8 @@ function buildSection(
     matches,
     medium: options.medium,
     rubricVersion: MEDIA_RUBRIC_VERSION,
+    preprocessingVersion: MEDIA_PREPROCESSING_VERSION,
+    scoringSurfaceDigest: computeScoringSurface().vision.digest,
     schemaVersion: MEDIA_LADDER_SCHEMA_VERSION,
     seasonId: options.seasonId,
     seed: options.seed,
@@ -714,7 +766,12 @@ export function collectAnswerAdherence(
   matches: readonly MediaMatchRecord[],
 ): Map<string, number> {
   const sums = new Map<string, { total: number; count: number }>();
-  const add = (key: string, value: number) => {
+  const unknown = new Set<string>();
+  const add = (key: string, value: number | null) => {
+    if (value === null) {
+      unknown.add(key);
+      return;
+    }
     const entry = sums.get(key) ?? { count: 0, total: 0 };
     entry.total += value;
     entry.count += 1;
@@ -722,7 +779,11 @@ export function collectAnswerAdherence(
   };
   for (const record of matches) {
     for (const vote of record.votes) {
-      if (!vote.dimensions) continue;
+      if (!vote.dimensions || vote.error !== null || record.votes.length < 3) {
+        unknown.add(`${record.match.taskId}|${record.match.a.contestantId}`);
+        unknown.add(`${record.match.taskId}|${record.match.b.contestantId}`);
+        continue;
+      }
       const verdict = {
         a: vote.dimensions.a,
         b: vote.dimensions.b,
@@ -740,7 +801,9 @@ export function collectAnswerAdherence(
     }
   }
   return new Map(
-    [...sums.entries()].map(([key, { total, count }]) => [key, total / count]),
+    [...sums.entries()]
+      .filter(([key]) => !unknown.has(key))
+      .map(([key, { total, count }]) => [key, total / count]),
   );
 }
 
