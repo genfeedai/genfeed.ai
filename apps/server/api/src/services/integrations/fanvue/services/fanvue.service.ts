@@ -309,7 +309,7 @@ export class FanvueService {
     }
 
     if (!credential.accessToken || !credential.refreshToken) {
-      await disconnectUnlessRefreshedByPeer({
+      const { refreshed } = await disconnectUnlessRefreshedByPeer({
         isRefreshedByPeer: (stored) =>
           Boolean(stored.accessToken && stored.refreshToken),
         loaded: credential,
@@ -324,6 +324,13 @@ export class FanvueService {
           }),
         writer: this.credentialsService,
       });
+      // A concurrent reconnect stored both tokens: use them.
+      if (refreshed?.accessToken && refreshed.refreshToken) {
+        return {
+          accessToken: EncryptionUtil.decrypt(refreshed.accessToken),
+          credential: refreshed,
+        };
+      }
       throw new PublishError(
         PublishErrorKind.CHANNEL_DISCONNECTED,
         'Fanvue tokens not found. Please reconnect your account.',

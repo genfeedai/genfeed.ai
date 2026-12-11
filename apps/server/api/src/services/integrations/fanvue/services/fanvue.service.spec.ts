@@ -508,6 +508,28 @@ describe('FanvueService', () => {
       );
     });
 
+    it('uses the tokens a concurrent reconnect stored instead of disconnecting', async () => {
+      credentialsService.findOne
+        .mockResolvedValueOnce({
+          accessToken: undefined,
+          id: 'test-object-id',
+          platform: CredentialPlatform.FANVUE,
+          refreshToken: undefined,
+        } as never)
+        .mockResolvedValue({
+          accessToken: 'reconnected-access',
+          id: 'test-object-id',
+          isConnected: true,
+          platform: CredentialPlatform.FANVUE,
+          refreshToken: 'reconnected-refresh',
+        } as never);
+
+      const result = await service.refreshToken(orgId, brandId);
+
+      expect(result.accessToken).toBe('decrypted_reconnected-access');
+      expect(credentialsService.patchIfUnchanged).not.toHaveBeenCalled();
+    });
+
     const refusal = (status: number) =>
       Object.assign(new Error(`Request failed with status code ${status}`), {
         response: { data: { error: 'invalid_grant' }, status },
