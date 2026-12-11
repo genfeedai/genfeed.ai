@@ -1,0 +1,968 @@
+{
+  "key": "fashion-camera-loop",
+  "label": "Fashion Camera Loop",
+  "category": "generation",
+  "icon": "video",
+  "description": "Make a nine-move loop from one photo. The full run reserves credits for the sheet and all nine moves. Review the sheet, the stills and a two-move preview before continuing. For a smaller reservation use Camera Motion Test with three saved stills.",
+  "inputVariables": [
+    {
+      "key": "subjectImage",
+      "label": "Subject photo",
+      "type": "image",
+      "required": true,
+      "description": "A clear photo of the person or product; it sets the face, outfit and props."
+    },
+    {
+      "key": "sheetPrompt",
+      "label": "Contact sheet prompt",
+      "type": "text",
+      "required": true,
+      "description": "Keep the pose fixed and adapt the details to the outfit.",
+      "defaultValue": "Use the supplied photo as the sole master. Make one edge-to-edge contact sheet with exactly three equal columns and three equal rows. Each cell is a landscape 16:9 editorial still of the very same frozen pose, expression, hands, wardrobe, background and lighting. Move only the camera. Reading order: 1 wide full figure, 2 low three-quarter, 3 eye-level portrait, 4 high-angle full figure, 5 macro of a seam, 6 tight profile, 7 overhead three-quarter, 8 macro of a cuff or accessory, 9 side medium. Keep anatomy, scale, texture and garment details consistent. No borders, gutters, lettering or watermarks."
+    },
+    {
+      "key": "motionPrompt",
+      "label": "Camera direction",
+      "type": "text",
+      "required": false,
+      "defaultValue": "Move the camera smoothly between these exact views. Keep the subject nearly motionless in the same pose. Preserve the face, clothing and light. Start at rest, ease to a stop on the exact end still and hold. No cuts, zoom jumps or morphing."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "subject-image",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Subject photo",
+        "config": {
+          "inputName": "subjectImage",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "sheet-prompt",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "Contact sheet prompt",
+        "config": {
+          "inputName": "sheetPrompt",
+          "inputType": "text",
+          "required": true,
+          "defaultValue": "Use the supplied photo as the sole master. Make one edge-to-edge contact sheet with exactly three equal columns and three equal rows. Each cell is a landscape 16:9 editorial still of the very same frozen pose, expression, hands, wardrobe, background and lighting. Move only the camera. Reading order: 1 wide full figure, 2 low three-quarter, 3 eye-level portrait, 4 high-angle full figure, 5 macro of a seam, 6 tight profile, 7 overhead three-quarter, 8 macro of a cuff or accessory, 9 side medium. Keep anatomy, scale, texture and garment details consistent. No borders, gutters, lettering or watermarks."
+        }
+      }
+    },
+    {
+      "id": "sheet",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": 75
+      },
+      "data": {
+        "label": "Contact sheet",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-pro",
+            "width": 3840,
+            "height": 2160,
+            "resolution": "4K"
+          }
+        }
+      }
+    },
+    {
+      "id": "review-sheet",
+      "type": "reviewGate",
+      "position": {
+        "x": 700,
+        "y": 75
+      },
+      "data": {
+        "label": "Check the nine views, pose, face and grid before splitting",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "frames",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1050,
+        "y": 75
+      },
+      "data": {
+        "label": "Split into nine Library stills",
+        "config": {
+          "actionId": "imageGridSplit",
+          "parameters": {
+            "gridRows": 3,
+            "gridCols": 3,
+            "borderInset": 2,
+            "outputFormat": "png"
+          }
+        }
+      }
+    },
+    {
+      "id": "motion",
+      "type": "workflowInput",
+      "position": {
+        "x": 1050,
+        "y": 325
+      },
+      "data": {
+        "label": "Camera direction",
+        "config": {
+          "inputName": "motionPrompt",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Move the camera smoothly between these exact views. Keep the subject nearly motionless in the same pose. Preserve the face, clothing and light. Start at rest, ease to a stop on the exact end still and hold. No cuts, zoom jumps or morphing."
+        }
+      }
+    },
+    {
+      "id": "review-frames",
+      "type": "reviewGate",
+      "position": {
+        "x": 1400,
+        "y": 75
+      },
+      "data": {
+        "label": "Inspect all nine frames and approve the cost of two 3-second clips and a preview edit",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "direction-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1750,
+        "y": 0
+      },
+      "data": {
+        "label": "Pull back to the full silhouette",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "{{direction}} Pull back to the full silhouette.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "move-1",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2100,
+        "y": 0
+      },
+      "data": {
+        "label": "Move 1 · 3 to 1",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "direction-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1750,
+        "y": 220
+      },
+      "data": {
+        "label": "Lower the lens toward the hem",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "{{direction}} Lower the lens toward the hem.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "move-2",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2100,
+        "y": 220
+      },
+      "data": {
+        "label": "Move 2 · 1 to 2",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "direction-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3150,
+        "y": 0
+      },
+      "data": {
+        "label": "Crane up over the shoulder",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "{{direction}} Crane up over the shoulder.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "move-3",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3500,
+        "y": 0
+      },
+      "data": {
+        "label": "Move 3 · 2 to 7",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "direction-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3150,
+        "y": 220
+      },
+      "data": {
+        "label": "Push in toward the accessory",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "{{direction}} Push in toward the accessory.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "move-4",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3500,
+        "y": 220
+      },
+      "data": {
+        "label": "Move 4 · 7 to 8",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "direction-5",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3150,
+        "y": 440
+      },
+      "data": {
+        "label": "Slide out to the side",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "{{direction}} Slide out to the side.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "move-5",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3500,
+        "y": 440
+      },
+      "data": {
+        "label": "Move 5 · 8 to 9",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "direction-6",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3150,
+        "y": 660
+      },
+      "data": {
+        "label": "Rise into the high angle",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "{{direction}} Rise into the high angle.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "move-6",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3500,
+        "y": 660
+      },
+      "data": {
+        "label": "Move 6 · 9 to 4",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "direction-7",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3150,
+        "y": 880
+      },
+      "data": {
+        "label": "Glide toward the garment seam",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "{{direction}} Glide toward the garment seam.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "move-7",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3500,
+        "y": 880
+      },
+      "data": {
+        "label": "Move 7 · 4 to 5",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "direction-8",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3150,
+        "y": 1100
+      },
+      "data": {
+        "label": "Track up along the fabric to profile",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "{{direction}} Track up along the fabric to profile.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "move-8",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3500,
+        "y": 1100
+      },
+      "data": {
+        "label": "Move 8 · 5 to 6",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "direction-9",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3150,
+        "y": 1320
+      },
+      "data": {
+        "label": "Arc gently back to the opening portrait",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "{{direction}} Arc gently back to the opening portrait.",
+            "variables": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "move-9",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3500,
+        "y": 1320
+      },
+      "data": {
+        "label": "Move 9 · 6 to 3",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "kwaivgi/kling-v4.0",
+            "duration": 3,
+            "resolution": "720p",
+            "aspectRatio": "16:9"
+          }
+        }
+      }
+    },
+    {
+      "id": "preview",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2450,
+        "y": 75
+      },
+      "data": {
+        "label": "First two moves",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "isEndCardEnabled": false,
+            "easeToHold": true
+          }
+        }
+      }
+    },
+    {
+      "id": "review-preview",
+      "type": "reviewGate",
+      "position": {
+        "x": 2800,
+        "y": 75
+      },
+      "data": {
+        "label": "Check motion and the join. Approve seven more paid clips and the final edit or stop here",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "loop",
+      "type": "genfeedAction",
+      "position": {
+        "x": 3850,
+        "y": 500
+      },
+      "data": {
+        "label": "Join nine moves with a hold at each cut",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "isEndCardEnabled": false,
+            "easeToHold": true
+          }
+        }
+      }
+    },
+    {
+      "id": "output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 4200,
+        "y": 500
+      },
+      "data": {
+        "label": "Check the wrap back to the portrait",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-subject",
+      "source": "subject-image",
+      "target": "sheet",
+      "sourceHandle": "value",
+      "targetHandle": "image"
+    },
+    {
+      "id": "edge-prompt",
+      "source": "sheet-prompt",
+      "target": "sheet",
+      "sourceHandle": "value",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-sheet-review-sheet-media",
+      "source": "sheet",
+      "target": "review-sheet",
+      "targetHandle": "media",
+      "sourceHandle": "imageUrl"
+    },
+    {
+      "id": "e-review-sheet-frames-image",
+      "source": "review-sheet",
+      "target": "frames",
+      "targetHandle": "image",
+      "sourceHandle": "media"
+    },
+    {
+      "id": "e-frames-review-frames-media",
+      "source": "frames",
+      "target": "review-frames",
+      "targetHandle": "media",
+      "sourceHandle": "images"
+    },
+    {
+      "id": "e-motion-review-frames-caption",
+      "source": "motion",
+      "target": "review-frames",
+      "targetHandle": "caption",
+      "sourceHandle": "value"
+    },
+    {
+      "id": "e-review-frames-direction-1-direction",
+      "source": "review-frames",
+      "target": "direction-1",
+      "targetHandle": "direction",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-direction-1-move-1-prompt",
+      "source": "direction-1",
+      "target": "move-1",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frames-move-1-image",
+      "source": "frames",
+      "target": "move-1",
+      "targetHandle": "image",
+      "sourceHandle": "frame3"
+    },
+    {
+      "id": "e-frames-move-1-lastFrame",
+      "source": "frames",
+      "target": "move-1",
+      "targetHandle": "lastFrame",
+      "sourceHandle": "frame1"
+    },
+    {
+      "id": "e-move-1-preview-video-1",
+      "source": "move-1",
+      "target": "preview",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-move-1-loop-video-1",
+      "source": "move-1",
+      "target": "loop",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-review-frames-direction-2-direction",
+      "source": "review-frames",
+      "target": "direction-2",
+      "targetHandle": "direction",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-direction-2-move-2-prompt",
+      "source": "direction-2",
+      "target": "move-2",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frames-move-2-image",
+      "source": "frames",
+      "target": "move-2",
+      "targetHandle": "image",
+      "sourceHandle": "frame1"
+    },
+    {
+      "id": "e-frames-move-2-lastFrame",
+      "source": "frames",
+      "target": "move-2",
+      "targetHandle": "lastFrame",
+      "sourceHandle": "frame2"
+    },
+    {
+      "id": "e-move-2-preview-video-2",
+      "source": "move-2",
+      "target": "preview",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-move-2-loop-video-2",
+      "source": "move-2",
+      "target": "loop",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-review-preview-direction-3-direction",
+      "source": "review-preview",
+      "target": "direction-3",
+      "targetHandle": "direction",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-direction-3-move-3-prompt",
+      "source": "direction-3",
+      "target": "move-3",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frames-move-3-image",
+      "source": "frames",
+      "target": "move-3",
+      "targetHandle": "image",
+      "sourceHandle": "frame2"
+    },
+    {
+      "id": "e-frames-move-3-lastFrame",
+      "source": "frames",
+      "target": "move-3",
+      "targetHandle": "lastFrame",
+      "sourceHandle": "frame7"
+    },
+    {
+      "id": "e-move-3-loop-video-3",
+      "source": "move-3",
+      "target": "loop",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-review-preview-direction-4-direction",
+      "source": "review-preview",
+      "target": "direction-4",
+      "targetHandle": "direction",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-direction-4-move-4-prompt",
+      "source": "direction-4",
+      "target": "move-4",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frames-move-4-image",
+      "source": "frames",
+      "target": "move-4",
+      "targetHandle": "image",
+      "sourceHandle": "frame7"
+    },
+    {
+      "id": "e-frames-move-4-lastFrame",
+      "source": "frames",
+      "target": "move-4",
+      "targetHandle": "lastFrame",
+      "sourceHandle": "frame8"
+    },
+    {
+      "id": "e-move-4-loop-video-4",
+      "source": "move-4",
+      "target": "loop",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-review-preview-direction-5-direction",
+      "source": "review-preview",
+      "target": "direction-5",
+      "targetHandle": "direction",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-direction-5-move-5-prompt",
+      "source": "direction-5",
+      "target": "move-5",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frames-move-5-image",
+      "source": "frames",
+      "target": "move-5",
+      "targetHandle": "image",
+      "sourceHandle": "frame8"
+    },
+    {
+      "id": "e-frames-move-5-lastFrame",
+      "source": "frames",
+      "target": "move-5",
+      "targetHandle": "lastFrame",
+      "sourceHandle": "frame9"
+    },
+    {
+      "id": "e-move-5-loop-video-5",
+      "source": "move-5",
+      "target": "loop",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-review-preview-direction-6-direction",
+      "source": "review-preview",
+      "target": "direction-6",
+      "targetHandle": "direction",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-direction-6-move-6-prompt",
+      "source": "direction-6",
+      "target": "move-6",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frames-move-6-image",
+      "source": "frames",
+      "target": "move-6",
+      "targetHandle": "image",
+      "sourceHandle": "frame9"
+    },
+    {
+      "id": "e-frames-move-6-lastFrame",
+      "source": "frames",
+      "target": "move-6",
+      "targetHandle": "lastFrame",
+      "sourceHandle": "frame4"
+    },
+    {
+      "id": "e-move-6-loop-video-6",
+      "source": "move-6",
+      "target": "loop",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-review-preview-direction-7-direction",
+      "source": "review-preview",
+      "target": "direction-7",
+      "targetHandle": "direction",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-direction-7-move-7-prompt",
+      "source": "direction-7",
+      "target": "move-7",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frames-move-7-image",
+      "source": "frames",
+      "target": "move-7",
+      "targetHandle": "image",
+      "sourceHandle": "frame4"
+    },
+    {
+      "id": "e-frames-move-7-lastFrame",
+      "source": "frames",
+      "target": "move-7",
+      "targetHandle": "lastFrame",
+      "sourceHandle": "frame5"
+    },
+    {
+      "id": "e-move-7-loop-video-7",
+      "source": "move-7",
+      "target": "loop",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-review-preview-direction-8-direction",
+      "source": "review-preview",
+      "target": "direction-8",
+      "targetHandle": "direction",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-direction-8-move-8-prompt",
+      "source": "direction-8",
+      "target": "move-8",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frames-move-8-image",
+      "source": "frames",
+      "target": "move-8",
+      "targetHandle": "image",
+      "sourceHandle": "frame5"
+    },
+    {
+      "id": "e-frames-move-8-lastFrame",
+      "source": "frames",
+      "target": "move-8",
+      "targetHandle": "lastFrame",
+      "sourceHandle": "frame6"
+    },
+    {
+      "id": "e-move-8-loop-video-8",
+      "source": "move-8",
+      "target": "loop",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-review-preview-direction-9-direction",
+      "source": "review-preview",
+      "target": "direction-9",
+      "targetHandle": "direction",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-direction-9-move-9-prompt",
+      "source": "direction-9",
+      "target": "move-9",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-frames-move-9-image",
+      "source": "frames",
+      "target": "move-9",
+      "targetHandle": "image",
+      "sourceHandle": "frame6"
+    },
+    {
+      "id": "e-frames-move-9-lastFrame",
+      "source": "frames",
+      "target": "move-9",
+      "targetHandle": "lastFrame",
+      "sourceHandle": "frame3"
+    },
+    {
+      "id": "e-move-9-loop-video-9",
+      "source": "move-9",
+      "target": "loop",
+      "targetHandle": "videos",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-preview-review-preview-media",
+      "source": "preview",
+      "target": "review-preview",
+      "targetHandle": "media",
+      "sourceHandle": "videoUrl"
+    },
+    {
+      "id": "e-review-frames-review-preview-caption",
+      "source": "review-frames",
+      "target": "review-preview",
+      "targetHandle": "caption",
+      "sourceHandle": "caption"
+    },
+    {
+      "id": "e-loop-output-video",
+      "source": "loop",
+      "target": "output",
+      "targetHandle": "video",
+      "sourceHandle": "videoUrl"
+    }
+  ],
+  "isScheduleEnabled": false
+}

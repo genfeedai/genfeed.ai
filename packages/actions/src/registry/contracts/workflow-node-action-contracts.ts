@@ -26,6 +26,7 @@ type InputField =
   | 'maxWordsPerGroup'
   | 'textCase'
   | 'identityReferences'
+  | 'easeToHold'
   | 'isEndCardEnabled'
   | 'sourceLanguage'
   | 'targetLanguage'
@@ -311,6 +312,7 @@ function inputFieldSchema(field: InputField): ActionJsonSchema {
     case 'trackingEnabled':
     case 'skipped':
     case 'auto':
+    case 'easeToHold':
     case 'isEndCardEnabled':
       return {
         ...BOOLEAN_SCHEMA,
@@ -743,6 +745,32 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         slidePrompts: arraySchema(STRING_SCHEMA),
       }),
     },
+    imageGridSplit: {
+      inputSchema: closedObjectSchema(
+        {
+          image: MEDIA_VALUE_SCHEMA,
+          brandId: STRING_SCHEMA,
+          gridRows: { type: 'integer', minimum: 1, maximum: 10 },
+          gridCols: { type: 'integer', minimum: 1, maximum: 10 },
+          borderInset: { type: 'integer', minimum: 0, maximum: 50 },
+          outputFormat: enumSchema(['png', 'jpg', 'webp']),
+          quality: { type: 'integer', minimum: 1, maximum: 100 },
+        },
+        ['image'],
+      ),
+      outputSchema: objectOutput(
+        {
+          images: arraySchema(STRING_SCHEMA),
+          ...Object.fromEntries(
+            Array.from({ length: 100 }, (_, index) => [
+              'frame' + (index + 1),
+              STRING_SCHEMA,
+            ]),
+          ),
+        },
+        ['images', 'frame1'],
+      ),
+    },
     imageGen: {
       inputSchema: inputSchema([
         'brandId',
@@ -754,6 +782,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'prompt',
         'quality',
         'references',
+        'resolution',
         'seed',
         'strength',
         'style',
@@ -1492,6 +1521,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'audioCodec',
         'brandId',
         'dispatchMode',
+        'easeToHold',
         'isEndCardEnabled',
         'model',
         'outputQuality',

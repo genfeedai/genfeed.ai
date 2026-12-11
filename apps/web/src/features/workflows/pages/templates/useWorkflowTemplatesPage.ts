@@ -1,6 +1,10 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  cameraSource,
+  cameraWorkflow,
+} from '@genfeedai/contracts/constants/camera-workflow.constant';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -16,6 +20,7 @@ import {
   type SystemWorkflowCatalogEntry,
   type WorkflowApiService,
 } from '@/features/workflows/services/workflow-api';
+import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
 import {
   reserveTemplateAttempt,
   templateAttemptKey,
@@ -66,6 +71,12 @@ export function useWorkflowTemplatesPage() {
   const { replace } = useRouter();
   const searchParams = useSearchParams();
   const templateId = searchParams.get('template');
+  const source = cameraSource(searchParams.get('utm_source'));
+  const selectedCamera = cameraWorkflow(templateId);
+  const cameraStatus = selectedCamera ? sourceStatus.templates : null;
+  const cameraTemplate = selectedCamera
+    ? state.templates.find((t) => t.id === selectedCamera)
+    : undefined;
   const templateIdRef = useRef(templateId);
   templateIdRef.current = templateId;
   const catalogScopeRef = useRef<string | null>(null);
@@ -207,6 +218,7 @@ export function useWorkflowTemplatesPage() {
     if (
       !isScopeReady ||
       !isSystemCatalogReady ||
+      (selectedCamera && cameraStatus === 'loading') ||
       catalogScopeRef.current !== scopeKey
     ) {
       return;
@@ -246,6 +258,11 @@ export function useWorkflowTemplatesPage() {
       dispatch({ type: 'BOOTSTRAP_START' });
 
       try {
+        if (
+          selectedCamera &&
+          (!cameraTemplate?.nodes?.length || cameraStatus !== 'ready')
+        )
+          throw new Error('Camera template unavailable');
         const service = await getService();
         if (!isCurrentAttempt()) {
           return;
@@ -266,12 +283,17 @@ export function useWorkflowTemplatesPage() {
                 sourceTemplateId: templateId,
                 sourceType: 'seeded-template',
               },
-              label: 'Untitled Workflow',
+              label: cameraTemplate?.name ?? 'Untitled Workflow',
               nodes: [],
               templateId,
             });
 
         if (isCurrentAttempt()) {
+          if (selectedCamera)
+            captureAnalyticsEvent(ANALYTICS_EVENTS.WORKFLOW_TEMPLATE_OPENED, {
+              template: selectedCamera,
+              source,
+            });
           replace(
             hrefRef.current(
               `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${workflow.id}`,
@@ -303,6 +325,10 @@ export function useWorkflowTemplatesPage() {
     };
   }, [
     bootstrapRequest,
+    source,
+    selectedCamera,
+    cameraTemplate,
+    cameraStatus,
     getService,
     isSystemCatalogReady,
     isScopeReady,

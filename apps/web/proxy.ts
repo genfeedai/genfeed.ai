@@ -1275,7 +1275,15 @@ async function routeWorkspacePath(
   }
 
   if (isBareProtectedPath(pathname)) {
-    const resolved = await resolveCanonicalPath(pathname);
+    // Opening a template needs a brand. Resolve it from the authenticated
+    // bootstrap, even if the previous page had organization-wide scope.
+    const resolved = await resolveCanonicalPath(
+      pathname,
+      pathname === APP_ROUTES.AUTOMATION.WORKFLOWS_TEMPLATES &&
+        req.nextUrl.searchParams.has('template')
+        ? { preferAvailableBrand: true }
+        : undefined,
+    );
 
     if (resolved) {
       return redirectToCanonicalPath(req, resolved);

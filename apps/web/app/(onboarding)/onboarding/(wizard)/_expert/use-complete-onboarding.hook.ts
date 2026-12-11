@@ -21,6 +21,7 @@ import { UsersService } from '@services/organization/users.service';
 import { useCallback } from 'react';
 import type { CompleteOnboardingOptions } from '@/features/onboarding/props/complete-onboarding.props';
 import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
+import { takeCameraWorkflow } from '@/lib/onboarding/camera-workflow';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 
 /**
@@ -136,16 +137,28 @@ export function useCompleteOnboarding(): (
       // onboarding on the plan and credits choice, unless the onboarding
       // already offered it and the member chose to look around first. Its
       // drafts stay readable either way.
+      const destination = takeCameraWorkflow(currentUser?.id);
+      const plans = destination
+        ? APP_ROUTES.ONBOARDING.PLANS + '?' + destination.split('?')[1]
+        : APP_ROUTES.ONBOARDING.PLANS;
       window.location.assign(
         isNeverPaid && !options.isPlanChoiceSeen
-          ? APP_ROUTES.ONBOARDING.PLANS
-          : resolveOnboardingExitHref(
-              selectedBrand,
-              options.isLandingOnDrafts,
-              isAgentAvailable,
-            ),
+          ? plans
+          : (destination ??
+              resolveOnboardingExitHref(
+                selectedBrand,
+                options.isLandingOnDrafts,
+                isAgentAvailable,
+              )),
       );
     },
-    [getToken, isAgentAvailable, isReplay, selectedBrand, user],
+    [
+      getToken,
+      isAgentAvailable,
+      isReplay,
+      selectedBrand,
+      user,
+      currentUser?.id,
+    ],
   );
 }

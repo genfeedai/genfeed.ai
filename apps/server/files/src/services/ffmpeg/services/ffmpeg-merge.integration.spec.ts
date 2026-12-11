@@ -152,6 +152,17 @@ describeRealFFmpeg('real FFmpeg transition merging', () => {
     if (directory) await fs.rm(directory, { recursive: true, force: true });
   });
 
+  it('eases and holds each silent cut on the last frame', async () => {
+    const output = path.join(directory, 'held.mp4');
+    await service.mergeVideos(clips, output, {
+      easeToHold: true,
+      muteVideoAudio: true,
+    });
+    const metadata = probe(output);
+    expect(metadata.streams.map((s) => s.codec_type)).toEqual(['video']);
+    expect(streamDuration(metadata, 'video')).toBeGreaterThan(8.4);
+    expect(streamDuration(metadata, 'video')).toBeLessThan(9.1);
+  });
   it.each([
     { count: 2, duration: 4.5, muted: false },
     { count: 3, duration: 6.5, muted: false },

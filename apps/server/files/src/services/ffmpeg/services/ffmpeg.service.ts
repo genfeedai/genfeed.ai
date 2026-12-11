@@ -425,7 +425,7 @@ export class FFmpegService {
   async mergeVideos(
     videoPaths: string[],
     outputPath: string,
-    options?: { muteVideoAudio?: boolean },
+    options?: { muteVideoAudio?: boolean; easeToHold?: boolean },
     onProgress?: (progress: FFmpegProgress) => void,
   ): Promise<void> {
     return this.merge.mergeVideos(videoPaths, outputPath, options, onProgress);

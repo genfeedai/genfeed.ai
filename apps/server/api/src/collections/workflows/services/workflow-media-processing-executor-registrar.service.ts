@@ -36,6 +36,11 @@ import {
   MusicSourceType,
   TransformationCategory,
 } from '@genfeedai/contracts';
+import {
+  gridCellCrops,
+  IMAGE_PROCESS_MAX_OUTPUTS,
+  type ImageProcessEncode,
+} from '@genfeedai/contracts/api-types/contracts/image-process.contract';
 import type { CoverTitlePlacement } from '@genfeedai/contracts/interfaces';
 import {
   createVideoQaExecutor,
@@ -68,6 +73,9 @@ export function toWorkflowStitchRequest(
     ...(params.providerData ? { providerData: params.providerData } : {}),
     ...(params.executionId ? { workflowExecutionId: params.executionId } : {}),
     settings: {
+      ...(params.easeToHold
+        ? { easeToHold: true, isMuteVideoAudio: true }
+        : {}),
       ...(params.isEndCardEnabled === false ? { isEndCardEnabled: false } : {}),
       transition: params.transition,
       ...(params.transitionDuration !== undefined
@@ -125,6 +133,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
 
   register(engine: WorkflowEngine): void {
     this.registerAnnotationExecutor(engine);
+    this.registerGridSplitExecutor(engine);
     this.registerAvatarVideoExecutor(engine);
     this.registerBrandCoverExecutor(engine);
     this.registerCaptionsExecutor(engine);
@@ -167,55 +176,150 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         files,
       );
 
-      const pending = await this.helper.createWorkflowOutputIngredient({
-        brandId,
-        category: IngredientCategory.IMAGE,
-        extension: MetadataExtension.PNG,
-        organizationId: context.organizationId,
-        parentIngredientId: source.id,
-        references: [source.id],
-        userId: context.userId,
-      });
-      try {
-        const uploaded = await files.uploadToS3(
-          pending.ingredientId,
-          'images',
-          {
-            contentType: 'image/png',
-            data: rendered.data,
-            type: FileInputType.BUFFER,
-          },
-        );
-        if (typeof uploaded.s3Key !== 'string' || !uploaded.s3Key) {
-          throw new Error('Annotated image upload returned no object key');
-        }
-        await this.helper.patchMetadata(
-          pending.metadataId,
-          new MetadataEntity({
-            height: rendered.height,
-            publicUrl: uploaded.publicUrl,
-            s3Key: uploaded.s3Key,
-            width: rendered.width,
-          }),
-        );
-        await this.helper.completeOutput(
-          pending.ingredientId,
-          context.organizationId,
-          { s3Key: uploaded.s3Key },
-        );
-        return {
-          id: pending.ingredientId,
-          image: this.helper.buildImageIngredientUrl(pending.ingredientId),
-          status: IngredientStatus.GENERATED,
-        };
-      } catch (error) {
-        await this.helper.failOutput(
-          pending.ingredientId,
-          context.organizationId,
-        );
-        throw error;
-      }
+      return this.saveWorkflowImage(
+        files,
+        context,
+        source,
+        rendered,
+        MetadataExtension.PNG,
+        'image/png',
+      );
     });
+  }
+
+  private registerGridSplitExecutor(engine: WorkflowEngine): void {
+    const files = this.filesClientService;
+    if (!files) return;
+    engine.registerExecutor('imageGridSplit', async (node, inputs, context) => {
+      const source = await this.helper.requireMediaAsset(
+        inputs.get('image') ?? node.config.image,
+        context.organizationId,
+        [IngredientCategory.IMAGE, IngredientCategory.AVATAR],
+      );
+      if (node.config.brandId && node.config.brandId !== source.brandId)
+        throw new Error('Grid brand must match the source image');
+      const bytes = await readStreamCapped(
+        await files.getFileFromS3(source.storageKey, source.storageType),
+        ANNOTATION_SOURCE_MAX_BYTES,
+      );
+      const limitInputPixels = 50_000_000;
+      const { metadata } = await files.processImage(bytes, {
+        limitInputPixels,
+        outputs: [],
+      });
+      const {
+        gridRows = 3,
+        gridCols = 3,
+        borderInset = 0,
+        outputFormat = 'png',
+        quality = 95,
+      } = node.config;
+      const crops = gridCellCrops(
+        metadata,
+        Number(gridRows),
+        Number(gridCols),
+        Number(borderInset),
+      );
+      const encode: ImageProcessEncode =
+        outputFormat === 'jpg'
+          ? { format: 'jpeg', quality: Number(quality) }
+          : outputFormat === 'webp'
+            ? { format: 'webp', quality: Number(quality) }
+            : { format: 'png' };
+      const extension =
+        encode.format === 'jpeg'
+          ? MetadataExtension.JPG
+          : encode.format === 'webp'
+            ? MetadataExtension.WEBP
+            : MetadataExtension.PNG;
+      const images: string[] = [];
+      for (
+        let offset = 0;
+        offset < crops.length;
+        offset += IMAGE_PROCESS_MAX_OUTPUTS
+      ) {
+        const batch = crops.slice(offset, offset + IMAGE_PROCESS_MAX_OUTPUTS);
+        const { outputs } = await files.processImage(bytes, {
+          limitInputPixels,
+          outputs: batch.map((crop) => ({
+            encode,
+            steps: [{ op: 'rotate' }, crop],
+          })),
+        });
+        if (outputs.length !== batch.length)
+          throw new Error('Incomplete grid split');
+        for (const output of outputs) {
+          const saved = await this.saveWorkflowImage(
+            files,
+            context,
+            source,
+            output,
+            extension,
+            'image/' + encode.format,
+          );
+          images.push(saved.image);
+        }
+      }
+      return {
+        images,
+        ...Object.fromEntries(images.map((url, i) => ['frame' + (i + 1), url])),
+      };
+    });
+  }
+
+  private async saveWorkflowImage(
+    files: FilesClientService,
+    context: { organizationId: string; userId: string },
+    source: { id: string; brandId: string },
+    rendered: { data: Buffer; height: number; width: number },
+    extension: MetadataExtension,
+    contentType: string,
+  ) {
+    const brandId = source.brandId;
+    const pending = await this.helper.createWorkflowOutputIngredient({
+      brandId,
+      category: IngredientCategory.IMAGE,
+      extension,
+      organizationId: context.organizationId,
+      parentIngredientId: source.id,
+      references: [source.id],
+      userId: context.userId,
+    });
+    try {
+      const uploaded = await files.uploadToS3(pending.ingredientId, 'images', {
+        contentType,
+        data: rendered.data,
+        type: FileInputType.BUFFER,
+      });
+      if (typeof uploaded.s3Key !== 'string' || !uploaded.s3Key) {
+        throw new Error('Workflow image upload returned no object key');
+      }
+      await this.helper.patchMetadata(
+        pending.metadataId,
+        new MetadataEntity({
+          height: rendered.height,
+          publicUrl: uploaded.publicUrl,
+          s3Key: uploaded.s3Key,
+          width: rendered.width,
+        }),
+      );
+      await this.helper.completeOutput(
+        pending.ingredientId,
+        context.organizationId,
+        { s3Key: uploaded.s3Key },
+      );
+      return {
+        id: pending.ingredientId,
+        image: this.helper.buildImageIngredientUrl(pending.ingredientId),
+        status: IngredientStatus.GENERATED,
+      };
+    } catch (error) {
+      await this.helper.failOutput(
+        pending.ingredientId,
+        context.organizationId,
+      );
+      throw error;
+    }
   }
 
   private registerDirectMediaInputExecutors(engine: WorkflowEngine): void {

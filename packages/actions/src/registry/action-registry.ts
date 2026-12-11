@@ -306,6 +306,13 @@ const WORKFLOW_ACTIONS = [
     'ai',
     'Image',
   ],
+  [
+    'imageGridSplit',
+    'Grid Split',
+    'Save the cells of a contact sheet as Library images in reading order.',
+    'processing',
+    'Grid3X3',
+  ],
   ['input-template', 'Template', 'Saved prompt.', 'input', 'FileText'],
   [
     'iterativeSeoRefine',

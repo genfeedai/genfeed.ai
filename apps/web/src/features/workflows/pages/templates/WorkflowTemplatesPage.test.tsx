@@ -22,6 +22,7 @@ type Translator = (
 ) => string;
 
 const mocks = vi.hoisted(() => ({
+  capture: vi.fn(),
   routed: {
     isRouteConfirmed: true,
     confirmedOrganizationId: 'org-1',
@@ -50,6 +51,10 @@ const mocks = vi.hoisted(() => ({
   useTranslations: vi.fn(),
 }));
 
+vi.mock('@/lib/analytics', () => ({
+  captureAnalyticsEvent: mocks.capture,
+  ANALYTICS_EVENTS: { WORKFLOW_TEMPLATE_OPENED: 'workflow_template_opened' },
+}));
 vi.mock(
   '@genfeedai/contexts/user/organization-context/organization-context',
   () => ({ useRoutedOrganization: () => mocks.routed }),
@@ -1163,6 +1168,35 @@ describe('WorkflowTemplatesPage', () => {
       mocks.searchParams = new URLSearchParams('template=tpl-1');
     });
 
+    it('opens the selected camera template only in the confirmed brand and tracks the successful handoff', async () => {
+      mocks.searchParams = new URLSearchParams(
+        'template=fashion-camera-loop&utm_source=vincentshipsit&brandId=other',
+      );
+      mocks.listTemplates.mockResolvedValue([
+        {
+          ...POST_HARD_CUT_TEMPLATE,
+          id: 'fashion-camera-loop',
+          name: 'Fashion Camera Loop',
+        },
+      ]);
+      render(<WorkflowTemplatesPage />);
+      await waitFor(() =>
+        expect(mocks.replace).toHaveBeenCalledWith(
+          '/demo/FUDNEWS/automation/workflows/wf-created',
+        ),
+      );
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          templateId: 'fashion-camera-loop',
+          brandId: 'brand-1',
+          label: 'Fashion Camera Loop',
+        }),
+      );
+      expect(mocks.capture).toHaveBeenCalledWith('workflow_template_opened', {
+        source: 'vincentshipsit',
+        template: 'fashion-camera-loop',
+      });
+    });
     it('waits for route organization confirmation before catalog or POST', async () => {
       mocks.routed.isRouteConfirmed = false;
       const { rerender } = render(<WorkflowTemplatesPage />);

@@ -123,6 +123,8 @@ export interface VideoProcessingParams {
   isResizeEnabled?: boolean;
   transition?: VideoTransition;
   transitionDuration?: number;
+  /** Silent cuts with a deceleration and short endpoint hold. */
+  easeToHold?: boolean;
   zoomEaseCurve?: VideoEaseCurve;
   zoomConfigs?: Array<{
     startZoom?: number;

@@ -25,8 +25,9 @@ function GenfeedActionNodeComponent(props: NodeProps) {
   const action = getActionDefinition(actionId);
   const parameters = readRecord(data.parameters);
   const definition = useMemo(
-    () => (action ? createActionVisualDefinition(action) : undefined),
-    [action],
+    () =>
+      action ? createActionVisualDefinition(action, parameters) : undefined,
+    [action, parameters],
   );
   const onNodeProperties = useMemo(
     () => selectOnNodeProperties(action?.inputSchema),

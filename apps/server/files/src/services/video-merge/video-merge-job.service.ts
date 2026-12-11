@@ -478,7 +478,11 @@ export class VideoMergeJobService {
       await this.ffmpegService.mergeVideos(
         inputPaths,
         outputPath,
-        params.isMuteVideoAudio ? { muteVideoAudio: true } : undefined,
+        params.easeToHold
+          ? { easeToHold: true, muteVideoAudio: true }
+          : params.isMuteVideoAudio
+            ? { muteVideoAudio: true }
+            : undefined,
         this.createProgressCallback(
           job,
           'merging',

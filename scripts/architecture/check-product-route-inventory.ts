@@ -262,6 +262,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/vs',
     '/vs/:slug',
     '/vs/postiz-alternative',
+    '/workflows/fashion-camera-loop',
     '/x',
     '/x/card',
     '/youtube',

@@ -15,9 +15,11 @@ import Spinner from '@ui/primitives/spinner';
 import { Text } from '@ui/typography/text';
 import { CreditCard } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
+import { cameraDestination } from '@/lib/onboarding/camera-workflow';
 import { PlanChoiceTiles, usePlanChoice } from './plan-choice';
 
 const SKILLS_REPOSITORY_URL = 'https://github.com/genfeedai/skills';
@@ -45,10 +47,9 @@ function PlanChoiceScreen() {
   const [choice, setChoice] = useState<PlanChoice>('starter');
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
 
-  const draftsHref = resolveOnboardingExitHref(
-    selectedBrand ?? brands[0],
-    true,
-  );
+  const draftsHref =
+    cameraDestination(useSearchParams()) ??
+    resolveOnboardingExitHref(selectedBrand ?? brands[0], true);
 
   if (isLoading) {
     return (
