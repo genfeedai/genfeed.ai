@@ -1,0 +1,41 @@
+import { toVideoDispatchException } from '@api/collections/videos/services/video-generation-dispatch-error.util';
+import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { AgentFailureReason } from '@genfeedai/contracts';
+import { HttpException } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
+
+function throttled(): ReplicateProviderError {
+  return new ReplicateProviderError(
+    AgentFailureReason.RATE_LIMITED,
+    'Replicate throttled the request',
+    { isRetryable: true, statusCode: 429 },
+  );
+}
+
+function detailOf(exception: unknown): string {
+  if (!(exception instanceof HttpException)) throw new Error('not http');
+  const body = exception.getResponse() as { detail: string };
+  return body.detail;
+}
+
+describe('toVideoDispatchException', () => {
+  it('states that no credits were charged when no output was accepted', () => {
+    expect(detailOf(toVideoDispatchException(throttled()))).toContain(
+      'No credits were charged. Try again shortly.',
+    );
+  });
+
+  it('limits the no-charge statement to the refused output when siblings were accepted', () => {
+    const detail = detailOf(toVideoDispatchException(throttled(), 2));
+
+    expect(detail).toContain('No credits were charged for the refused output.');
+    expect(detail).toContain('The 2 accepted outputs are still rendering');
+    expect(detail).not.toContain('No credits were charged. ');
+  });
+
+  it('uses the singular for one accepted sibling', () => {
+    expect(detailOf(toVideoDispatchException(throttled(), 1))).toContain(
+      'The 1 accepted output is still rendering',
+    );
+  });
+});

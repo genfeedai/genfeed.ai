@@ -171,7 +171,7 @@ export class VideoGenerationExecutionService {
         )
           await this.releaseClaim(context);
       }
-      throw toVideoDispatchException(error);
+      throw toVideoDispatchException(error, accepted.size);
     }
   }
 
