@@ -182,6 +182,14 @@ export function createAppNextConfig(options: AppNextConfigOptions): NextConfig {
         name: process.env.SENTRY_RELEASE || process.env.BUILD_ID,
       },
       silent: !process.env.CI,
+      // @sentry/nextjs 11.25 runs a managed tunnel on every Vercel build when
+      // `tunnelRoute` is unset: it writes `app/sentry-tunnel/route.js` into the
+      // checkout during `next build`. A Turborepo cache hit restores `.next`
+      // (which lists /sentry-tunnel) but not that file, so `vercel build` then
+      // fails with ENOENT on it (deploy v0.3.18). Genfeed never tunnelled Sentry
+      // events, so keep it off. The option is deprecated, but `false` is the
+      // only value that skips the file write.
+      tunnelRoute: false,
       sourcemaps: {
         deleteSourcemapsAfterUpload: true,
       },
