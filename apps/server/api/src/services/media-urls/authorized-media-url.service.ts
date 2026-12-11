@@ -6,6 +6,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   hasMediaRecordAccess,
   isMediaScopeMember,
+  isPendingMediaSource,
   MEDIA_DELIVERY_POLICY_VERSION,
   MEDIA_DELIVERY_SOURCE_SELECT,
   mediaSourceIdentity,
@@ -837,17 +838,8 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     if (source.storageExpiredAt) {
       return this.unavailable(source.id, 'preview', 'FAILED');
     }
-    // A generation still rendering has no settled file yet, whatever its key
-    // holds, so an unusable key reads as pending and not as a failed delivery.
-    if (source.status === IngredientStatus.PROCESSING) {
-      if (!source.s3Key) {
-        return this.unavailable(source.id, 'preview', 'PENDING');
-      }
-      try {
-        requireStoredMediaKey(source);
-      } catch {
-        return this.unavailable(source.id, 'preview', 'PENDING');
-      }
+    if (isPendingMediaSource(source)) {
+      return this.unavailable(source.id, 'preview', 'PENDING');
     }
     return this.withThumbnailGrant(
       source,
