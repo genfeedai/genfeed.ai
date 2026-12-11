@@ -11,7 +11,10 @@ import {
   type PublicModelCatalogDocument,
   type PublicModelCatalogFilters,
 } from '@api/collections/models/services/public-model-catalog.types';
-import { findModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import {
+  findModelBillablePricingProfile,
+  parseContractReviewedPricing,
+} from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { mergeOperatorOverriddenFields } from '@api/collections/models/utils/model-operator-overrides.util';
 import { withoutUnpriceableModels } from '@api/collections/models/utils/model-pricing-attention.util';
 import {
@@ -28,7 +31,10 @@ import type { TrainingDocument } from '@api/collections/trainings/schemas/traini
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { inlineOpenapiInputSchema } from '@api/services/integrations/provider-schema/openapi-property.util';
-import { deriveUnsetCapabilityColumns } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
+import {
+  deriveUnsetCapabilityColumns,
+  pricedResolutionValues,
+} from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -803,6 +809,9 @@ export class ModelsService extends BaseService<
             { ...existing, ...updateDto },
             pendingContract.inputSchema,
             isRecord(pendingContract.openapi) ? pendingContract.openapi : {},
+            pricedResolutionValues(
+              parseContractReviewedPricing(existing, pendingContract)?.rates,
+            ),
           ),
         );
       patch.providerSchemaFamily = pendingContract.schemaFamily as string;

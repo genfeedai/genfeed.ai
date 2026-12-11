@@ -979,6 +979,27 @@ describe('ModelsService', () => {
     expect(data.operatorOverriddenFields).toEqual(['label', 'maxReferences']);
   });
 
+  it('stores only the sizes the approved contract prices as the prompt-bar choices', async () => {
+    modelDelegate.findFirst.mockResolvedValue(
+      makeModel({
+        category: ModelCategory.VIDEO,
+        provider: ModelProvider.FAL,
+        endpoint: 'bytedance/seedance-2.5/text-to-video',
+        // A discovered row, not a catalogued one.
+        key: 'fal-acme-video-9',
+        pendingProviderContractVersion: 'sha256:native',
+      }),
+    );
+    // The schema lists 480p, 720p and 1080p; only 720p has a reviewed rate.
+    providerContractDelegate.findUnique.mockResolvedValue(
+      structuredSeedanceContract(),
+    );
+    modelDelegate.update.mockResolvedValue(makeModel());
+    await service.approveRegistryModel('model-1', {}, 'operator-1');
+    const data = modelDelegate.update.mock.calls.at(-1)?.[0]?.data;
+    expect(data.resolutions).toEqual(['720p']);
+  });
+
   it('stores a Replicate schema with enums inlined from its OpenAPI document on approval', async () => {
     modelDelegate.findFirst.mockResolvedValue(
       makeModel({

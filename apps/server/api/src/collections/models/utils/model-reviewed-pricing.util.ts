@@ -3,7 +3,10 @@ import { projectReviewedCrunModelInputControls } from '@api/collections/models/s
 import { PRICING_ATTENTION_SELECT } from '@api/collections/models/services/public-model-catalog.types';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { classifyModelRowPricingAttention } from '@api/collections/models/utils/model-pricing-attention.util';
-import { deriveUnsetCapabilityColumns } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
+import {
+  deriveUnsetCapabilityColumns,
+  pricedResolutionValues,
+} from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import {
   deriveDurationsByResolution,
@@ -110,7 +113,20 @@ export function projectRegistryModelDocument(
     ...model,
     // A discovered model's empty catalog columns read from its reviewed
     // provider schema, so its prompt-bar controls need no catalog entry.
-    ...deriveUnsetCapabilityColumns(document, document.providerInputSchema),
+    ...deriveUnsetCapabilityColumns(
+      document,
+      document.providerInputSchema,
+      {},
+      // Only a row with no resolutions of its own reads them from the schema.
+      document.resolutions?.length
+        ? undefined
+        : pricedResolutionValues(
+            projectModelBillablePricingProfile(
+              { ...document, isActive: true },
+              document.providerContracts ?? [],
+            ).reviewedPricing?.rates,
+          ),
+    ),
     // What the model is strong at, derived from its provider metadata unless an
     // operator owns the list. The router scores prompts against it.
     recommendedFor: resolveModelStrengths(document),

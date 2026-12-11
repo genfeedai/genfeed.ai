@@ -161,10 +161,31 @@ export function concreteResolutionChoices(
   };
 }
 
-/** Resolution choices and default a schema offers (`resolution` or `image_size`). */
+/**
+ * The resolutions a reviewed provider contract prices, read from the rates'
+ * `resolution` selector. Undefined when no rate prices by resolution, which
+ * leaves the schema's own choices unfiltered.
+ */
+export function pricedResolutionValues(
+  rates: readonly { when: Readonly<Record<string, unknown>> }[] | undefined,
+): string[] | undefined {
+  const values = new Set<string>();
+  for (const rate of rates ?? []) {
+    const resolution = rate.when.resolution;
+    if (typeof resolution === 'string') values.add(resolution);
+  }
+  return values.size > 0 ? [...values] : undefined;
+}
+
+/**
+ * Resolution choices and default a schema offers (`resolution` or
+ * `image_size`). When the contract's priced resolutions are known, only those
+ * are offered: a size the provider has no price for would be refused at quote.
+ */
 export function providerModelResolutions(
   schema: Record<string, unknown>,
   openapi: Record<string, unknown> = {},
+  priced?: readonly string[],
 ): { defaultResolution?: string; resolutions: string[] } {
   const properties = isRecord(schema.properties) ? schema.properties : {};
   const field = 'resolution' in properties ? 'resolution' : 'image_size';
@@ -181,10 +202,20 @@ export function providerModelResolutions(
         : {}),
       resolutions: choices,
     };
-  return concreteResolutionChoices(
-    choices,
-    typeof resolved.default === 'string' ? resolved.default : undefined,
+  const schemaDefault =
+    typeof resolved.default === 'string' ? resolved.default : undefined;
+  const concrete = concreteResolutionChoices(choices, schemaDefault);
+  const pricedLower = new Set(
+    (priced ?? []).map((value) => value.toLowerCase()),
   );
+  const offered = concrete.resolutions.filter((choice) =>
+    pricedLower.has(choice.toLowerCase()),
+  );
+  // No overlap means the schema and the rates disagree on names; offer the
+  // schema's own choices rather than none.
+  return offered.length > 0
+    ? concreteResolutionChoices(offered, schemaDefault)
+    : concrete;
 }
 
 /** Video input fields the schema accepts; none is enabled from this alone. */
@@ -217,6 +248,7 @@ export function deriveUnsetCapabilityColumns(
   >,
   schema: unknown,
   openapi: Record<string, unknown> = {},
+  pricedResolutions?: readonly string[],
 ): Partial<DerivedCapabilityColumns> {
   if (
     row.provider === ModelProvider.CRUN ||
@@ -230,7 +262,7 @@ export function deriveUnsetCapabilityColumns(
   const capabilities = providerModelCapabilities(schema, openapi);
   const derived: DerivedCapabilityColumns = {
     ...capabilities,
-    ...providerModelResolutions(schema, openapi),
+    ...providerModelResolutions(schema, openapi, pricedResolutions),
     // A schema with no image count makes one output per request.
     isBatchSupported: capabilities.isBatchSupported ?? false,
     maxOutputs: capabilities.maxOutputs ?? 1,
