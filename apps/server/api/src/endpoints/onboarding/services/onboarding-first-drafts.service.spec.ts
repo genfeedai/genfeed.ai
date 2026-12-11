@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { buildVoiceCorpus } from '@api/collections/brands/utils/brand-voice-corpus.util';
 import { OnboardingFirstDraftsService } from '@api/endpoints/onboarding/services/onboarding-first-drafts.service';
 import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
+import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { createInsufficientCreditsException } from '@api/helpers/utils/credits/insufficient-credits.util';
 import { ONBOARDING_CAMPAIGN_IMAGE_SLOTS } from '@genfeedai/contracts/constants';
 import type {
@@ -55,6 +56,7 @@ describe('OnboardingFirstDraftsService', () => {
     rewriteDraft: vi.fn(),
   };
   const voiceCorpus = { buildCorpus: vi.fn() };
+  const textCredits = { assertAvailable: vi.fn(), charge: vi.fn() };
 
   let service: OnboardingFirstDraftsService;
   let counter = 0;
@@ -94,7 +96,10 @@ describe('OnboardingFirstDraftsService', () => {
       gateway as never,
       runs as never,
       voiceCorpus as never,
+      textCredits as never,
     );
+    textCredits.assertAvailable.mockResolvedValue(undefined);
+    textCredits.charge.mockResolvedValue(3);
     voiceCorpus.buildCorpus.mockResolvedValue({ samples: [] });
     runs.execute.mockImplementation(
       async (_user, _brand, _previous, generate) => generate(vi.fn()),
@@ -740,6 +745,169 @@ describe('OnboardingFirstDraftsService', () => {
     },
   );
 
+  describe('text credits', () => {
+    const charged = () =>
+      textCredits.charge.mock.calls.map(
+        ([input]) => input as { paidCalls: number; requestKey: string },
+      );
+
+    it('charges each of the three first-run drafts once', async () => {
+      const result = await service.generate(user, 'brand_1', {});
+
+      expect(charged()).toHaveLength(3);
+      expect(
+        charged()
+          .map((input) => input.requestKey)
+          .sort(),
+      ).toEqual(result.drafts.map((draft) => draft.requestKey).sort());
+      expect(charged().every((input) => input.paidCalls === 1)).toBe(true);
+      expect(textCredits.charge).toHaveBeenCalledWith(
+        expect.objectContaining({
+          identity: {
+            brandId: 'brand_1',
+            organizationId: 'org_1',
+            userId: 'user_1',
+          },
+        }),
+      );
+    });
+
+    it('charges every provider call a draft made, including the over-limit retry', async () => {
+      postGeneration.generateDraftText.mockImplementation(
+        async (
+          input: { platform: string },
+          _identity: unknown,
+          _key: unknown,
+          options: { onProviderDispatch: () => void },
+        ) => {
+          options.onProviderDispatch();
+          options.onProviderDispatch();
+          counter += 1;
+          return {
+            brandedReceipt: { id: `receipt_${counter}`, state: 'ready' },
+            description: `${input.platform} draft`,
+            model: 'writer/model',
+            postId: `post_${counter}`,
+          };
+        },
+      );
+
+      await service.generate(user, 'brand_1', {});
+
+      expect(charged().map((input) => input.paidCalls)).toEqual([2, 2, 2]);
+      expect(textCredits.charge).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'writer/model' }),
+      );
+    });
+
+    it('does not charge a draft answered from a saved receipt', async () => {
+      postGeneration.generateDraftText.mockImplementation(
+        async (input: { platform: string }) => {
+          counter += 1;
+          return {
+            brandedReceipt: {
+              id: `receipt_${counter}`,
+              isReplayed: true,
+              state: 'ready',
+            },
+            description: `${input.platform} draft`,
+            postId: `post_${counter}`,
+          };
+        },
+      );
+
+      await service.generate(user, 'brand_1', {});
+
+      expect(textCredits.charge).not.toHaveBeenCalled();
+    });
+
+    it('charges a draft that stopped after the model answered', async () => {
+      postGeneration.generateDraftText.mockImplementation(
+        async (input: { platform: string }) => {
+          if (input.platform === 'linkedin')
+            throw new BrandedGenerationBlockedException(
+              422,
+              'draft_too_long',
+              'receipt_x',
+              { model: 'writer/model' },
+            );
+          counter += 1;
+          return {
+            brandedReceipt: { id: `receipt_${counter}`, state: 'ready' },
+            description: 'draft',
+            postId: `post_${counter}`,
+          };
+        },
+      );
+
+      const result = await service.generate(user, 'brand_1', {});
+
+      expect(result.drafts).toHaveLength(2);
+      expect(charged()).toHaveLength(3);
+      expect(textCredits.charge).toHaveBeenCalledWith(
+        expect.objectContaining({ model: 'writer/model', paidCalls: 1 }),
+      );
+    });
+
+    it('does not charge a draft that never reached the model', async () => {
+      postGeneration.generateDraftText.mockImplementation(
+        async (input: { platform: string }) => {
+          if (input.platform === 'linkedin')
+            throw new BrandedGenerationBlockedException(
+              403,
+              'brand_not_ready',
+              'receipt_x',
+            );
+          counter += 1;
+          return {
+            brandedReceipt: { id: `receipt_${counter}`, state: 'ready' },
+            description: 'draft',
+            postId: `post_${counter}`,
+          };
+        },
+      );
+
+      await service.generate(user, 'brand_1', {});
+
+      expect(charged()).toHaveLength(2);
+    });
+
+    it('writes nothing when the wallet cannot pay for the draft', async () => {
+      textCredits.assertAvailable.mockRejectedValue(
+        createInsufficientCreditsException(1, 0),
+      );
+
+      const result = await service.generate(user, 'brand_1', {});
+
+      expect(result.status).toBe('unavailable');
+      expect(postGeneration.generateDraftText).not.toHaveBeenCalled();
+      expect(textCredits.charge).not.toHaveBeenCalled();
+    });
+
+    it('keeps the draft when its charge cannot be queued', async () => {
+      textCredits.charge.mockRejectedValue(new Error('queue down'));
+
+      const result = await service.generate(user, 'brand_1', {});
+
+      expect(result.drafts).toHaveLength(3);
+      expect(logger.error).toHaveBeenCalledWith(
+        'Onboarding draft charge failed',
+        expect.any(Error),
+        expect.objectContaining({ brandId: 'brand_1' }),
+      );
+    });
+
+    it('charges one rewrite as one draft', async () => {
+      runs.rewriteDraft.mockImplementation(
+        async (_user, _brand, _platform, write) => write(undefined),
+      );
+
+      await service.rewriteDraft(user, 'brand_1', 'linkedin');
+
+      expect(charged()).toHaveLength(1);
+    });
+  });
+
   describe('funnel events', () => {
     let events: Array<{ event: string; properties?: Record<string, unknown> }>;
     let reporting: OnboardingFirstDraftsService;
@@ -756,6 +924,7 @@ describe('OnboardingFirstDraftsService', () => {
         gateway as never,
         runs as never,
         voiceCorpus as never,
+        textCredits as never,
         {
           capture: async (input: {
             event: string;

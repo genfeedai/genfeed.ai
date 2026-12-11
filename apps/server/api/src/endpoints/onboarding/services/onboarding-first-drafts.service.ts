@@ -18,6 +18,7 @@ import type {
   OnboardingMissingMedia,
 } from '@api/endpoints/onboarding/onboarding.interfaces';
 import { OnboardingDraftRunsService } from '@api/endpoints/onboarding/services/onboarding-draft-runs.service';
+import { OnboardingTextCreditsService } from '@api/endpoints/onboarding/services/onboarding-text-credits.service';
 import { buildCampaignImagePromptPrefix } from '@api/endpoints/onboarding/utils/onboarding-campaign-image.util';
 import {
   buildOnboardingBrandFacts,
@@ -32,6 +33,7 @@ import {
 import { buildOnboardingImageBrief } from '@api/endpoints/onboarding/utils/onboarding-image-brief.util';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { buildFirstRunOnboardingImageBody } from '@api/helpers/utils/first-run-image-generation/first-run-image-generation.util';
 import {
   AGENT_GENERATION_GATEWAY,
@@ -143,6 +145,7 @@ export class OnboardingFirstDraftsService {
     private readonly generationGateway: IAgentGenerationGateway,
     private readonly runs: OnboardingDraftRunsService,
     private readonly brandVoiceCorpusService: BrandVoiceCorpusService,
+    private readonly textCredits: OnboardingTextCreditsService,
     private readonly serverFunnelCapture?: ServerFunnelCaptureService,
   ) {}
 
@@ -776,6 +779,22 @@ export class OnboardingFirstDraftsService {
     });
   }
 
+  /** A charge that cannot be queued is logged: the customer already has the draft. */
+  private async chargeText(
+    identity: { brandId: string; organizationId: string; userId: string },
+    requestKey: string,
+    paid: { model: string | undefined; paidCalls: number },
+  ): Promise<void> {
+    try {
+      await this.textCredits.charge({ identity, requestKey, ...paid });
+    } catch (error: unknown) {
+      this.loggerService.error('Onboarding draft charge failed', error, {
+        brandId: identity.brandId,
+        requestKey,
+      });
+    }
+  }
+
   /**
    * A receipt-backed draft: the server decides whether it is written from the
    * approved kit or provisionally, saves it as a DRAFT post and links a
@@ -791,23 +810,50 @@ export class OnboardingFirstDraftsService {
     voiceEvidence?: string;
   }): Promise<IOnboardingFirstDraft> {
     const requestKey = randomUUID();
-    const result = await this.postGenerationService.generateDraftText(
-      {
-        brandId: input.identity.brandId,
-        platform: PLATFORM_BY_DRAFT[input.platform],
-        prompt: input.prompt,
-        requestKey,
-      },
-      input.identity,
-      undefined,
-      {
-        minCharacters: MIN_DRAFT_CHARACTERS[input.platform],
-        parentRequestId: input.previousRequestKey,
-        surface: 'onboarding',
-        ...(input.brandFacts ? { brandFacts: input.brandFacts } : {}),
-        ...(input.voiceEvidence ? { voiceEvidence: input.voiceEvidence } : {}),
-      },
-    );
+    await this.textCredits.assertAvailable(input.identity);
+    // The over-limit retry is a second paid call, and a draft that stopped
+    // after the model answered still cost one, so charge what was dispatched.
+    let paidCalls = 0;
+    let result: Awaited<ReturnType<PostGenerationService['generateDraftText']>>;
+    try {
+      result = await this.postGenerationService.generateDraftText(
+        {
+          brandId: input.identity.brandId,
+          platform: PLATFORM_BY_DRAFT[input.platform],
+          prompt: input.prompt,
+          requestKey,
+        },
+        input.identity,
+        undefined,
+        {
+          minCharacters: MIN_DRAFT_CHARACTERS[input.platform],
+          onProviderDispatch: () => {
+            paidCalls += 1;
+          },
+          parentRequestId: input.previousRequestKey,
+          surface: 'onboarding',
+          ...(input.brandFacts ? { brandFacts: input.brandFacts } : {}),
+          ...(input.voiceEvidence
+            ? { voiceEvidence: input.voiceEvidence }
+            : {}),
+        },
+      );
+    } catch (error: unknown) {
+      if (error instanceof BrandedGenerationBlockedException) {
+        const billed = Math.max(paidCalls, error.providerAttempt ? 1 : 0);
+        if (billed > 0)
+          await this.chargeText(input.identity, requestKey, {
+            model: error.providerAttempt?.model,
+            paidCalls: billed,
+          });
+      }
+      throw error;
+    }
+    if (!result.brandedReceipt.isReplayed)
+      await this.chargeText(input.identity, requestKey, {
+        model: result.model,
+        paidCalls: Math.max(1, paidCalls),
+      });
     const text = result.description.trim();
     if (!text) throw new Error('The text generator returned no draft.');
     return {
