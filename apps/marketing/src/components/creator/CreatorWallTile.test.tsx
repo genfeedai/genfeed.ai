@@ -77,6 +77,25 @@ describe('CreatorWallTile', () => {
     expect(screen.getByText('@shayla on X')).toBeTruthy();
   });
 
+  it('points a video tile at the permanent video address, never a signed link', () => {
+    const { container } = renderTile({
+      ingredients: [
+        {
+          category: 'video',
+          id: 'v',
+          ingredientUrl: 'https://cdn.genfeed.ai/v.mp4?Expires=1&Signature=x',
+          status: 'generated',
+        },
+      ],
+      label: 'Clip',
+      platform: 'instagram',
+    });
+
+    const video = container.querySelector('video');
+    expect(video?.getAttribute('src')).toMatch(/\/media\/v\/video#t=0\.1$/);
+    expect(video?.getAttribute('src')).not.toContain('Signature');
+  });
+
   it('counts a mixed image and video carousel', () => {
     renderTile({
       ingredients: [
