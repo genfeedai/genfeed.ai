@@ -89,6 +89,7 @@ function setup(config: StoryboardNativeRunConfig = emptyConfig()) {
   const logger = { error: vi.fn(), warn: vi.fn() };
   const harness = {
     formatBrief: vi.fn(() => 'BRAND BRIEF'),
+    formatBriefWithinBudget: vi.fn(() => 'BRAND BRIEF'),
     resolveTextBrief: vi.fn(async (): Promise<unknown> => ({ id: 'brief-1' })),
   };
   const source = { validatePlanAssets: vi.fn(async () => undefined) };
@@ -354,7 +355,7 @@ describe('Storyboard plan drafting', () => {
 
   it('saves nothing and calls no model when the brand brief is unavailable', async () => {
     const { service, harness, store, chatCompletion } = setup();
-    harness.formatBrief.mockReturnValue('');
+    harness.formatBriefWithinBudget.mockReturnValue('');
     await expect(
       service.draftPlan('org-1', 'brand-1', 'run-1', 'user-1', {
         expectedRevision: 3,
