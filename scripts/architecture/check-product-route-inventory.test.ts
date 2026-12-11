@@ -253,14 +253,15 @@ describe('runCheckProductRouteInventory', () => {
     // went: Connectors opens as a modal over the current page. The website added
     // /models/:slug for public model pricing & provider detail pages. The creator
     // profile gained its public analytics page. The website added the Christmas event
-    // page with its thank-you and private photos routes.
+    // page with its thank-you and private photos routes. The website added the MCP
+    // scheduling guide and the alternative page under /vs.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
       protectedPageCount: 238,
       protectedRouteCount: 261,
-      publicRouteCount: 142,
-      websitePublicRouteCount: 117,
+      publicRouteCount: 144,
+      websitePublicRouteCount: 119,
     });
   });
 });
