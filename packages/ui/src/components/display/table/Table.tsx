@@ -16,6 +16,11 @@ import type {
   TableSortDirection,
 } from '@genfeedai/props/ui/display/table.props';
 import { SkeletonTable } from '@ui/display/skeleton/skeleton';
+import {
+  readSelectedRowId,
+  subscribeToSelectedRowId,
+  writeSelectedRowId,
+} from '@ui/display/table/row-sidebar-url';
 import { TableBodyRow } from '@ui/display/table/TableBodyRow';
 import { usePinnedHeader } from '@ui/display/table/use-pinned-header';
 import {
@@ -30,7 +35,14 @@ import { focusRingInsetClassName } from '@ui/primitives/focus-ring';
 import { ChevronDown, ChevronsUpDown, ChevronUp } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 const EMPTY_ARRAY: never[] = [];
 const TEXT_RIGHT_PATTERN = /(?:^|\s)text-right(?:\s|$)/;
@@ -327,7 +339,18 @@ export default function AppTable<T>({
       ? getIntentProps
       : undefined;
 
-  const [sidebarRowId, setSidebarRowId] = useState<string | null>(null);
+  // A row clicked here is a user pick. Without one, the row named in the URL
+  // is restored as the page's own pick: it opens the desktop panel but not the
+  // phone drawer.
+  const [clickedRowId, setClickedRowId] = useState<string | null>(null);
+  const restoredRowId = useSyncExternalStore(
+    subscribeToSelectedRowId,
+    readSelectedRowId,
+    () => null,
+  );
+  const sidebarRowId =
+    clickedRowId ?? (rowSidebar !== undefined ? restoredRowId : null);
+  const sidebarOrigin = clickedRowId !== null ? 'user' : 'automatic';
   // The open record stays open when a reload moves it off the visible rows.
   const sidebarItemRef = useRef<T | null>(null);
   const visibleSidebarItem =
@@ -354,7 +377,9 @@ export default function AppTable<T>({
   );
   const onActivateRow = rowSidebar
     ? (item: T) => {
-        setSidebarRowId(rowSidebar.getId(item));
+        const id = rowSidebar.getId(item);
+        setClickedRowId(id);
+        writeSelectedRowId(id);
         contextSidebar?.reveal();
       }
     : onRowClick;
@@ -649,7 +674,7 @@ export default function AppTable<T>({
               ? {
                   id: rowSidebar.getId(sidebarItem),
                   kind: rowSidebar.kind,
-                  origin: 'user',
+                  origin: sidebarOrigin,
                   subtitle: rowSidebar.getSubtitle?.(sidebarItem),
                   title: rowSidebar.getTitle(sidebarItem),
                 }
