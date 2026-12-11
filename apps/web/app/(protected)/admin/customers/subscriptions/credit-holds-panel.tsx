@@ -11,7 +11,7 @@ import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CreditHoldsPanelProps } from '@/features/admin/props/credit-holds-panel.props';
 
 export default function CreditHoldsPanel({
@@ -23,6 +23,7 @@ export default function CreditHoldsPanel({
   const getService = useAuthedService((token: string) =>
     AdminCreditHoldsService.getInstance(token),
   );
+  const sectionRef = useRef<HTMLElement>(null);
   const [cursor, setCursor] = useState<string>();
   const [reason, setReason] = useState('');
   const [selected, setSelected] = useState<AdminCreditHoldRow>();
@@ -51,6 +52,14 @@ export default function CreditHoldsPanel({
       ]);
     },
   });
+  // The panel sits below the table: bring it into view when it opens, whether
+  // from a row action or from the link in the stuck-hold email.
+  useEffect(() => {
+    sectionRef.current?.scrollIntoView?.({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  }, []);
   const actionLabel = t(
     action === CreditHoldRecoveryAction.CHARGE
       ? 'actionCharge'
@@ -58,6 +67,7 @@ export default function CreditHoldsPanel({
   );
   return (
     <section
+      ref={sectionRef}
       className="mt-6 space-y-3"
       aria-label={t('sectionLabel', { organization: organizationName })}
     >
