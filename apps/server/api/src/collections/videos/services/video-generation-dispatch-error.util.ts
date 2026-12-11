@@ -35,6 +35,25 @@ export function isKnownVideoDispatchFailure(error: unknown): boolean {
   );
 }
 
+const NO_CHARGE_STATEMENT = 'No credits were charged.';
+
+/**
+ * A refusal covers the outputs it hit, not the whole generation. When sibling
+ * outputs were already accepted they stay funded and rendering, so the
+ * statement is limited to the refused output.
+ */
+function scopeFundingStatement(
+  detail: string,
+  acceptedOutputs: number,
+): string {
+  return acceptedOutputs > 0
+    ? detail.replace(
+        NO_CHARGE_STATEMENT,
+        `No credits were charged for the refused output. The ${acceptedOutputs} accepted ${acceptedOutputs === 1 ? 'output is' : 'outputs are'} still rendering and stay charged.`,
+      )
+    : detail;
+}
+
 /**
  * Maps a submission Replicate refused outright, or a prediction it reported
  * failed, to a client-facing NestJS
@@ -42,15 +61,20 @@ export function isKnownVideoDispatchFailure(error: unknown): boolean {
  * refusal is definite, so the output is already failed and its credits
  * released. Any other error is returned unchanged.
  */
-export function toVideoDispatchException(error: unknown): unknown {
+export function toVideoDispatchException(
+  error: unknown,
+  acceptedOutputs = 0,
+): unknown {
   if (
     error instanceof ReplicatePredictionFailedError ||
     error instanceof FalRequestFailedError
   ) {
     return new HttpException(
       {
-        detail:
+        detail: scopeFundingStatement(
           'The provider could not render this video. No credits were charged.',
+          acceptedOutputs,
+        ),
         title: 'Provider failed the render',
       },
       HttpStatus.BAD_GATEWAY,
@@ -70,8 +94,10 @@ export function toVideoDispatchException(error: unknown): unknown {
   if (error.statusCode === 429) {
     return new HttpException(
       {
-        detail:
+        detail: scopeFundingStatement(
           'Replicate is throttling this account, usually because its credit balance is low. No credits were charged. Try again shortly.',
+          acceptedOutputs,
+        ),
         title: 'Provider throttled',
       },
       HttpStatus.SERVICE_UNAVAILABLE,
@@ -79,7 +105,10 @@ export function toVideoDispatchException(error: unknown): unknown {
   }
   return new HttpException(
     {
-      detail: 'Replicate refused this request. No credits were charged.',
+      detail: scopeFundingStatement(
+        'Replicate refused this request. No credits were charged.',
+        acceptedOutputs,
+      ),
       title: 'Provider rejected the request',
     },
     HttpStatus.BAD_GATEWAY,

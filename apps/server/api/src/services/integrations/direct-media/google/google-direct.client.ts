@@ -167,7 +167,7 @@ export class GoogleDirectClient implements DirectMediaClient {
     }
     const body = JSON.stringify(request.body);
     const { endpoint, model } = request;
-    context.onProviderSubmissionStarted?.();
+    await context.onProviderSubmissionStarted?.();
     const response = record(
       await this.request(endpoint, 'POST', context, body),
       true,

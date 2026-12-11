@@ -1,4 +1,6 @@
 import type { ImageGenerationContext } from '@api/collections/images/services/image-generation.types';
+import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
+import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import {
   buildImageGenerationJobId,
   serializeImageGenerationJobData,
@@ -64,6 +66,7 @@ describe('Image generation durable BullMQ queue', () => {
   let leonardoCalls: string[];
   let byokKeys: Map<string, { apiKey: string } | null>;
   let service: ImageGenerationProviderDispatchService;
+  let dispatchClaims: ReturnType<typeof imageDispatchClaimsFixture>;
 
   const buildContext = (
     overrides: Partial<ImageGenerationContext> = {},
@@ -297,19 +300,33 @@ describe('Image generation durable BullMQ queue', () => {
       },
     };
 
+    dispatchClaims = imageDispatchClaimsFixture();
     service = new ImageGenerationProviderDispatchService(
       { record: async () => ({ id: 'act-1' }) } as never,
-      {
-        notifyFailedImageGeneration: async (
-          ingredientId: string,
-          _ws: string,
-          _user: unknown,
-          _room: string,
-          errorMessage: string,
-        ) => {
-          failedNotifications.push({ errorMessage, ingredientId });
-        },
-      } as never,
+      new ImageGenerationFailureEventsService(
+        {
+          notifyFailedImageGeneration: async (
+            ingredientId: string,
+            _ws: string,
+            _user: unknown,
+            _room: string,
+            errorMessage: string,
+          ) => {
+            failedNotifications.push({ errorMessage, ingredientId });
+          },
+        } as never,
+        {
+          emitGenerationCompleted: async (evt: { generationId: string }) => {
+            completedWebhooks.push(evt.generationId);
+          },
+          emitGenerationFailed: async (evt: {
+            errorMessage: string;
+            generationId: string;
+          }) => {
+            failedWebhooks.push(evt);
+          },
+        } as never,
+      ),
       {
         uploadToS3: async (id: string) => ({
           height: 1024,
@@ -351,17 +368,6 @@ describe('Image generation durable BullMQ queue', () => {
           return 'queued';
         },
       } as never,
-      {
-        emitGenerationCompleted: async (evt: { generationId: string }) => {
-          completedWebhooks.push(evt.generationId);
-        },
-        emitGenerationFailed: async (evt: {
-          errorMessage: string;
-          generationId: string;
-        }) => {
-          failedWebhooks.push(evt);
-        },
-      } as never,
       { recordGenerationCost: async () => undefined } as never,
       imagesService as never,
       logger,
@@ -379,6 +385,7 @@ describe('Image generation durable BullMQ queue', () => {
         } as never,
         providerRegistry,
       ),
+      dispatchClaims as never,
       new ImageGenerationQueueService(fakeQueue, logger),
       {
         lookupApiKey: async (orgId: string, provider: ByokProvider) =>
@@ -586,6 +593,22 @@ describe('Image generation durable BullMQ queue', () => {
 
     expect(falCalls).toEqual([]);
     expect(settledOutputs).toEqual([]);
+  });
+
+  it('skips a redelivered job whose provider submission already started', async () => {
+    const context = buildContext({ waitForCompletion: false });
+    await service.dispatch(context);
+    const stored = queuedJobs.get(buildImageGenerationJobId('img_primary_1'));
+    const jobData = JSON.parse(
+      JSON.stringify(stored?.data),
+    ) as ImageGenerationJobData;
+    dispatchClaims.isSubmissionStarted.mockResolvedValue(true);
+
+    await service.executeQueuedJob(jobData);
+
+    expect(falCalls).toEqual([]);
+    expect(settledOutputs).toEqual([]);
+    expect(dispatchClaims.markSubmissionStarted).not.toHaveBeenCalled();
   });
 
   it('re-resolves BYOK keys inside the worker and fails closed without falling back to platform keys', async () => {

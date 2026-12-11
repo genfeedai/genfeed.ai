@@ -173,7 +173,7 @@ describe('compileNanoBanana2GenerationBrief', () => {
     ]);
     expect(result.dispatch.prompt).not.toContain('asset_');
     expect(result.evidence.appliedFields).toContain('references.roles');
-    expect(result.evidence.compilerVersion).toBe(2);
+    expect(result.evidence.compilerVersion).toBe(5);
   });
 
   it('lets a product reference take the last slot ahead of a style reference', () => {
@@ -211,6 +211,92 @@ describe('compileNanoBanana2GenerationBrief', () => {
     });
 
     expect(brief).toEqual(original);
+  });
+
+  it.each([
+    NANO_BANANA_PRO_MODEL_KEY,
+    NANO_BANANA_2_MODEL_KEY,
+    NANO_BANANA_2_1_MODEL_KEY,
+    NANO_BANANA_2_LITE_MODEL_KEY,
+    NANO_BANANA_3_MODEL_KEY,
+  ])('dispatches the requested aspect ratio to %s', (modelKey) => {
+    // Without aspect_ratio in the dispatch the provider picks its own ratio, so
+    // a 1:1 request came back 3:4 or 16:9 (issue #12746).
+    const brief = imageGenerationBriefSchema.parse({
+      fidelityMode: 'off',
+      intent: { objective: 'a sunset over the ocean' },
+      mediaKind: 'image',
+      output: { aspectRatio: '1:1', height: 1024, width: 1024 },
+      version: 1,
+    });
+
+    const { dispatch } = compileNanoBanana2GenerationBrief({ brief, modelKey });
+
+    expect(dispatch.aspect_ratio).toBe('1:1');
+  });
+
+  it.each([
+    ['2k', '2K'],
+    ['4K', '4K'],
+  ])('dispatches the requested resolution %s as %s', (requested, expected) => {
+    // The quote prices the requested tier, so the dispatch must run it too.
+    const brief = imageGenerationBriefSchema.parse({
+      fidelityMode: 'off',
+      intent: { objective: 'a sunset over the ocean' },
+      mediaKind: 'image',
+      output: { resolution: requested },
+      version: 1,
+    });
+
+    const { dispatch } = compileNanoBanana2GenerationBrief({
+      brief,
+      modelKey: NANO_BANANA_3_MODEL_KEY,
+    });
+
+    expect(dispatch.resolution).toBe(expected);
+  });
+
+  it('requests a transparent PNG from Nano Banana 3 and records the request as applied evidence', () => {
+    const brief = imageGenerationBriefSchema.parse({
+      fidelityMode: 'off',
+      intent: { objective: 'a product cutout' },
+      mediaKind: 'image',
+      output: { transparentBackground: true },
+      version: 1,
+    });
+
+    const result = compileNanoBanana2GenerationBrief({
+      brief,
+      modelKey: NANO_BANANA_3_MODEL_KEY,
+    });
+
+    expect(result.dispatch).toMatchObject({
+      output_format: 'png',
+      transparent_background: true,
+    });
+    expect(result.evidence.output.outputFormat).toBe('png');
+    expect(result.evidence.omittedSignals).toEqual([]);
+  });
+
+  it('leaves a transparent background out of Nano Banana 2 and says so', () => {
+    const brief = imageGenerationBriefSchema.parse({
+      fidelityMode: 'off',
+      intent: { objective: 'a product cutout' },
+      mediaKind: 'image',
+      output: { transparentBackground: true },
+      version: 1,
+    });
+
+    const result = compileNanoBanana2GenerationBrief({
+      brief,
+      modelKey: NANO_BANANA_2_MODEL_KEY,
+    });
+
+    expect(result.dispatch).not.toHaveProperty('transparent_background');
+    expect(result.dispatch.output_format).not.toBe('png');
+    expect(result.evidence.omittedSignals).toContainEqual(
+      expect.objectContaining({ field: 'output.transparentBackground' }),
+    );
   });
 
   it('compiles Nano Banana 2, 2.1, and 2 Lite from their own profiles and dispatches the default resolution tier of the ones that have one', () => {

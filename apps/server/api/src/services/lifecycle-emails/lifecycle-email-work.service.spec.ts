@@ -1,7 +1,6 @@
 import type { LowCreditThresholdService } from '@api/services/low-credit-threshold/low-credit-threshold.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { describe, expect, it, vi } from 'vitest';
-import type { FreeTrialEmailsService } from './free-trial-emails.service';
 import { LifecycleEmailWorkService } from './lifecycle-email-work.service';
 
 // A Monday, so the last completed week started 2026-09-07 - 7 days earlier.
@@ -25,7 +24,6 @@ type Overrides = {
   recapArticles?: string[];
   recapIngredients?: string[];
   threshold?: number | null;
-  trialOrganizations?: string[];
 };
 
 function fixture(overrides: Overrides = {}) {
@@ -86,19 +84,15 @@ function fixture(overrides: Overrides = {}) {
       findMany: vi.fn().mockResolvedValue(overrides.creditBalances ?? []),
     },
   };
-  const findNoticeWindowOrganizationIds = vi
-    .fn()
-    .mockResolvedValue(overrides.trialOrganizations ?? []);
   const resolve = vi.fn().mockResolvedValue({
-    isTrialSubject: false,
+    isNeverPaid: false,
     threshold: overrides.threshold === undefined ? 500 : overrides.threshold,
   });
   const service = new LifecycleEmailWorkService(
     prisma as unknown as PrismaService,
-    { findNoticeWindowOrganizationIds } as unknown as FreeTrialEmailsService,
     { resolve } as unknown as LowCreditThresholdService,
   );
-  return { findNoticeWindowOrganizationIds, prisma, resolve, service };
+  return { prisma, resolve, service };
 }
 
 describe('LifecycleEmailWorkService', () => {
@@ -239,16 +233,6 @@ describe('LifecycleEmailWorkService', () => {
     );
   });
 
-  it('selects organizations inside a free-trial notice window', async () => {
-    const { findNoticeWindowOrganizationIds, service } = fixture({
-      trialOrganizations: ['org-trial'],
-    });
-    await expect(service.findOrganizationIds(NOW)).resolves.toEqual([
-      'org-trial',
-    ]);
-    expect(findNoticeWindowOrganizationIds).toHaveBeenCalledWith(NOW);
-  });
-
   describe('credit alerts', () => {
     it('selects paying organizations that are exhausted or below their threshold, and no healthy one', async () => {
       const { resolve, service } = fixture({
@@ -291,7 +275,6 @@ describe('LifecycleEmailWorkService', () => {
     const { service } = fixture({
       messages: ['org-a'],
       recapIngredients: ['org-a'],
-      trialOrganizations: ['org-a'],
     });
     await expect(service.findOrganizationIds(NOW)).resolves.toEqual(['org-a']);
   });

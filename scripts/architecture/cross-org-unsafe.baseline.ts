@@ -80,7 +80,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // issuance only and are never returned over HTTP.
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 291,
+      line: 288,
     },
     // Platform-admin cross-organization media: the admin Library and Generations
     // list other tenants' assets, so preview grants for ids the organization
@@ -89,7 +89,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // and only a signed preview URL leaves the service.
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 889,
+      line: 886,
     },
     // Platform-admin batch refresh of those previews: the batch route verifies
     // the platform-admin role and reads only the ids the client already holds.
@@ -103,11 +103,11 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // only the signed picture URL leaves the service (never the storage key).
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 503,
+      line: 500,
     },
     {
       file: 'apps/server/api/src/services/media-urls/authorized-media-url.service.ts',
-      line: 530,
+      line: 527,
     },
     // Access discovery: findActiveForUserAccess lists the caller's own active
     // memberships by canonical users.id (userId in the where) to resolve which
@@ -403,14 +403,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // is cross-organization.
     {
       file: 'apps/server/api/src/collections/credits/services/credits.utils.service.ts',
-      line: 702,
-    },
-    // The free-trial expiry sweep discovers never-paid organizations past the
-    // window across tenants; each one is then expired in its own
-    // organization-scoped serializable transaction.
-    {
-      file: 'apps/server/api/src/collections/credits/services/free-trial.service.ts',
-      line: 160,
+      line: 673,
     },
     // Free-credit abuse gate: the same mailbox, IP and grant velocity are
     // compared across all other users' organizations by design.
@@ -479,7 +472,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // only when grantedAvatarOwners.has(id).
     {
       file: 'apps/server/api/src/collections/images/services/image-generation-admission.service.ts',
-      line: 137,
+      line: 145,
     },
     // #6120: superadmin-only routes read every organization's subscriptions
     // and wallets.

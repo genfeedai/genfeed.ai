@@ -50,7 +50,6 @@ function setup(
   initialSelectedReleaseId?: string,
 ) {
   const service = {
-    moveCalendarPlacement: vi.fn(),
     republishAt: vi.fn(),
     update: vi.fn(),
   };

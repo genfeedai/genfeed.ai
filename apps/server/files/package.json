@@ -8,6 +8,7 @@
     "@genfeedai/helpers": "workspace:*",
     "@genfeedai/storage": "workspace:*",
     "@genfeedai/utils": "workspace:*",
+    "@genfeedai/workflows": "workspace:*",
     "@googleapis/youtube": "40.1.1",
     "@nestjs/axios": "12.0.2",
     "@nestjs/bullmq": "12.0.2",

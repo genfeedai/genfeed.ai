@@ -50,6 +50,7 @@ export interface NanoBanana2Input extends BaseImageInput {
   image_input?: string[];
   google_search?: boolean;
   image_search?: boolean;
+  transparent_background?: boolean;
 }
 
 /** Google Nano Banana 2 Lite */

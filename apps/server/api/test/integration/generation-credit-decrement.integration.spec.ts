@@ -1,3 +1,5 @@
+import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
+import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 
 /**
@@ -55,7 +57,6 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import { ImageGenerationService } from '@api/collections/images/services/image-generation.service';
 import { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
@@ -278,7 +279,10 @@ const createImageGenerationService = () => {
   };
   const providerDispatchService = new ImageGenerationProviderDispatchService(
     activityRecorder as never,
-    failedGenerationService as never,
+    new ImageGenerationFailureEventsService(
+      failedGenerationService as never,
+      generationEventWebhookService as never,
+    ),
     filesClientService as never,
     {
       bindOutput: vi.fn(),
@@ -287,7 +291,6 @@ const createImageGenerationService = () => {
       releasePool: vi.fn(),
       settleOutput: vi.fn(),
     } as never,
-    generationEventWebhookService as never,
     mediaGenerationCostService as never,
     imagesService as never,
     loggerService,
@@ -296,6 +299,7 @@ const createImageGenerationService = () => {
     sharedService as never,
     websocketService as never,
     { open: vi.fn(), accepted: vi.fn() } as never,
+    imageDispatchClaimsFixture() as never,
   );
   const creditsService = new ImageGenerationCreditsService(
     creditsUtilsService as never,
@@ -320,6 +324,7 @@ const createImageGenerationService = () => {
         personaId: null,
       }),
     } as never,
+    imageDispatchClaimsFixture() as never,
   );
 
   const service = new ImageGenerationService(
@@ -410,7 +415,6 @@ describe('Credit decrement is real and idempotent (#334 real-backend E2E)', () =
     const moduleConfig = await E2ETestModule.forRoot({
       providers: [
         CreditsUtilsService,
-        FreeTrialService,
         CreditBalanceService,
         CreditReservationService,
         CreditTransactionsService,

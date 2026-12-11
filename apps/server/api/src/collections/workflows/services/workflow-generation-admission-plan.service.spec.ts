@@ -271,6 +271,19 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
     expect(generationBilling.prepareFunding).not.toHaveBeenCalled();
   });
 
+  it('names the reason a media node could not be admitted', async () => {
+    const { billingPlan, service } = makeService({ source: available() });
+    billingPlan.prepareAllocation.mockRejectedValue(
+      new BusinessLogicException(
+        'Workflow generation brief contract is unresolved',
+      ),
+    );
+
+    await expect(service.fundExecution('execution-1', 'org')).rejects.toThrow(
+      '(Business Logic Error: Workflow generation brief contract is unresolved)',
+    );
+  });
+
   it.each([0, 1])(
     'does not create a partial hold when selected media allocation %s is unresolved',
     async (unresolvedIndex) => {

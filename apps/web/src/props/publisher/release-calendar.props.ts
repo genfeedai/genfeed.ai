@@ -70,7 +70,7 @@ export interface ReleaseTargetHistoryEntry {
   label: string;
 }
 
-/** Calendar drag that needs an explicit card-only vs republish choice. */
+/** Calendar drag that needs confirmation before changing publishing. */
 export interface PendingCalendarDrop {
   release: IReleaseGroup;
   revert: () => void;
@@ -80,7 +80,6 @@ export interface PendingCalendarDrop {
 export interface CalendarRepublishDialogProps {
   isOpen: boolean;
   onCancel: () => void;
-  onChooseCardOnly: () => void;
   onChooseRepublish: () => void;
   pendingAction: string | null;
 }

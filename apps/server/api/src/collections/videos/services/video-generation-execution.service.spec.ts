@@ -486,6 +486,72 @@ describe('VideoGenerationExecutionService', () => {
     expect(claimed).toBe(false);
   });
 
+  it('records the durable submission marker before the provider POST', async () => {
+    const state = createHarness();
+    const order: string[] = [];
+    state.dispatchClaims.markSubmissionStarted.mockImplementation(async () => {
+      order.push('marker');
+    });
+    state.providerDispatchService.dispatch.mockImplementation(
+      async (params) => {
+        await params.onProviderSubmissionStarted();
+        order.push('post');
+        return {
+          completion: 'polling',
+          externalId: 'ext-marked',
+          provider: 'replicate',
+        };
+      },
+    );
+    await state.service.execute(
+      buildContext({ pendingIngredientIds: ['ingredient-1'] }),
+    );
+    expect(order).toEqual(['marker', 'post']);
+    expect(state.dispatchClaims.releaseFailed).not.toHaveBeenCalled();
+  });
+
+  it('never sends the provider POST when the submission marker cannot be written', async () => {
+    const state = createHarness();
+    let posted = false;
+    const markerFailure = new Error('claim database unavailable');
+    state.dispatchClaims.markSubmissionStarted.mockRejectedValue(markerFailure);
+    state.providerDispatchService.dispatch.mockImplementation(
+      async (params) => {
+        await params.onProviderSubmissionStarted();
+        posted = true;
+        throw new Error('unreachable');
+      },
+    );
+    await expect(
+      state.service.execute(
+        buildContext({ pendingIngredientIds: ['ingredient-1'] }),
+      ),
+    ).rejects.toBe(markerFailure);
+    expect(posted).toBe(false);
+    // Nothing reached a provider, so the claim reopens for a retry.
+    expect(state.dispatchClaims.releaseFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the dispatch error when releasing the claim fails', async () => {
+    const state = createHarness();
+    const failure = new Error('preflight failed');
+    state.dispatchClaims.releaseFailed.mockRejectedValue(
+      new Error('claim database unavailable'),
+    );
+    state.providerDispatchService.dispatch.mockRejectedValue(failure);
+    await expect(
+      state.service.execute(
+        buildContext({ pendingIngredientIds: ['ingredient-1'] }),
+      ),
+    ).rejects.toBe(failure);
+    await expect(
+      state.service.failPlaceholderBeforeDispatch(
+        buildContext({ pendingIngredientIds: ['ingredient-1'] }),
+        failure,
+      ),
+    ).rejects.toBe(failure);
+  });
+
   it('does not close a request after an ambiguous provider submission', async () => {
     const state = createHarness();
     const quote = quoteModelBillablePricing(
@@ -574,6 +640,50 @@ describe('VideoGenerationExecutionService', () => {
     expect(
       failedGenerationService.handleFailedVideoGeneration,
     ).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not tell the caller that no credits were charged when an earlier output was accepted', async () => {
+    const { service, providerDispatchService, sharedService } = createHarness();
+    providerDispatchService.dispatch
+      .mockResolvedValueOnce({
+        completion: 'polling',
+        externalId: 'ext-first',
+        provider: 'replicate',
+      })
+      .mockRejectedValueOnce(
+        new ReplicateProviderError(
+          AgentFailureReason.RATE_LIMITED,
+          'Replicate throttled the request',
+          { isRetryable: true, statusCode: 429 },
+        ),
+      );
+    sharedService.createMediaDocuments.mockResolvedValue({
+      ingredientData: { id: 'ingredient-2' },
+      metadataData: { id: 'metadata-2' },
+    });
+
+    const error = await service
+      .execute(
+        buildContext({
+          createVideoDto: { outputs: 2 } as never,
+          pendingIngredientIds: ['ingredient-1'],
+          request: {
+            creditsConfig: {
+              amount: 6,
+              settlement: 'completion',
+              reservationId: 'pool-1',
+            },
+          } as never,
+        }),
+      )
+      .catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(HttpException);
+    const detail = (error as HttpException).getResponse() as { detail: string };
+    expect(detail.detail).toContain(
+      'No credits were charged for the refused output.',
+    );
+    expect(detail.detail).toContain('The 1 accepted output is still rendering');
   });
 
   it('funds every sequential dispatch before the provider accepts it', async () => {

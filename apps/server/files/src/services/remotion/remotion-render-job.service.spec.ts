@@ -16,6 +16,23 @@ import type { Job } from 'bullmq';
 
 describe('RemotionRenderJobService', () => {
   const ffmpegService = {
+    inspectVideoQa: vi.fn().mockResolvedValue({
+      decodeOk: true,
+      detectLog: '',
+      loudnessLog: null,
+      endFrameSsim: null,
+      probeJson: JSON.stringify({
+        format: { duration: '10' },
+        streams: [
+          {
+            codec_type: 'video',
+            width: 1080,
+            height: 1920,
+            avg_frame_rate: '30/1',
+          },
+        ],
+      }),
+    }),
     cleanupTempFiles: vi.fn(),
     getTempPath: vi.fn().mockReturnValue('/tmp/editor-render-output'),
   };
@@ -150,6 +167,10 @@ describe('RemotionRenderJobService', () => {
       'video/mp4',
     );
     expect(result).toEqual({
+      qualityAssessment: expect.objectContaining({
+        state: 'evaluated',
+        report: expect.objectContaining({ passed: true, durationSeconds: 10 }),
+      }),
       durationFrames: 300,
       durationSeconds: 10,
       fps: 30,
@@ -164,6 +185,18 @@ describe('RemotionRenderJobService', () => {
     expect(rm).toHaveBeenCalledWith('/tmp/editor-render-output', {
       force: true,
       recursive: true,
+    });
+  });
+
+  it('keeps a successful render explicitly unassessed when technical inspection is unavailable', async () => {
+    ffmpegService.inspectVideoQa.mockRejectedValueOnce(
+      new Error('inspection unavailable'),
+    );
+    const result = await makeService().process(makeJob());
+    expect(result.success).toBe(true);
+    expect(result.qualityAssessment).toMatchObject({
+      state: 'unavailable',
+      reason: 'signal_inspection_unavailable',
     });
   });
 

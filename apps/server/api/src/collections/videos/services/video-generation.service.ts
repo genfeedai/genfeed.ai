@@ -36,11 +36,7 @@ import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/co
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { VideoSerializer } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 const VIDEO_POPULATE = [
   PopulatePatterns.promptFull,
@@ -245,9 +241,7 @@ export class VideoGenerationService {
               accepted.status !== IngredientStatus.GENERATED &&
               accepted.status !== IngredientStatus.VALIDATED)
           )
-            throw new ConflictException({
-              code: 'VIDEO_SUBMISSION_UNRESOLVED',
-            });
+            throw new VideoGenerationAlreadyClaimedError();
           await this.creditsService.ensureDeferredCredits(
             createVideoDto,
             resolved.model,
@@ -259,7 +253,7 @@ export class VideoGenerationService {
           if (creditsConfig) creditsConfig.isPoolReleaseDeferred = true;
           return serializeSingle(request, VideoSerializer, accepted);
         }
-        throw new ConflictException({ code: 'VIDEO_SUBMISSION_UNRESOLVED' });
+        throw new VideoGenerationAlreadyClaimedError();
       }
     }
     return null;

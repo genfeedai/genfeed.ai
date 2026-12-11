@@ -3,7 +3,7 @@ import type { BrandAgentConfig } from '@api/collections/brands/schemas/brand.sch
 import { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
 import { BrandPersistenceService } from '@api/collections/brands/services/brand-persistence.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
+import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import type { BrandSetupDto } from '@api/endpoints/onboarding/dto/brand-setup.dto';
 import { NotFoundException } from '@api/exceptions/not-found.exception';

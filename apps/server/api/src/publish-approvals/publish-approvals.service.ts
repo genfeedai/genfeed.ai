@@ -26,11 +26,16 @@ import {
   findPublishApprovalOrThrow,
 } from '@api/publish-approvals/publish-approval-lookup';
 import {
+  type ApprovalMediaGateOutcome,
   assertApprovalEnhancementReady,
   assertApprovalMediaReady,
   withMediaWarningProvenance,
   withMediaWarnings,
 } from '@api/publish-approvals/publish-approval-media-gate';
+import {
+  ACTIVE_APPROVAL_STATUSES,
+  reuseApproval,
+} from '@api/publish-approvals/publish-approval-reuse';
 import { logApprovalTelemetry } from '@api/publish-approvals/publish-approval-telemetry';
 import {
   describeLostPublishClaim,
@@ -72,18 +77,6 @@ export type {
   CreatePostPublishApprovalParams,
   PublishExecutionClaim,
 } from '@genfeedai/contracts/interfaces';
-
-const ACTIVE_APPROVAL_STATUSES = [
-  PublishApprovalStatus.APPROVED,
-  PublishApprovalStatus.QUEUED,
-  PublishApprovalStatus.EXECUTING,
-  PublishApprovalStatus.FAILED,
-] as const;
-
-const ACTIVATABLE_APPROVAL_STATUSES = [
-  ...ACTIVE_APPROVAL_STATUSES,
-  PublishApprovalStatus.PUBLISHED,
-] as const;
 
 type PublishApprovalTransaction = Pick<
   Prisma.TransactionClient,
@@ -245,18 +238,12 @@ export class PublishApprovalsService {
     const existing =
       (await findApprovalForScope()) as PublishApprovalRow | null;
     if (existing) {
-      await this.activatePostApproval(post, existing, client);
-      this.recordApprovalTelemetry(
-        'approve',
-        'success',
-        'matched',
-        post.organizationId,
-      );
+      const reused = await this.reuse(post, existing, params, mediaWarnings);
       // The stored approval carries the warnings from when its scope was first
       // approved. This attempt re-evaluated the same assets, so return the
       // current diagnostics rather than a stale snapshot of them.
       return withMediaWarnings(
-        this.contractCodec.toInterface(existing),
+        this.contractCodec.toInterface(reused),
         mediaWarnings,
       );
     }
@@ -366,14 +353,13 @@ export class PublishApprovalsService {
       if (!concurrentWinner) {
         throw error;
       }
-      await this.activatePostApproval(post, concurrentWinner, client);
-      this.recordApprovalTelemetry(
-        'approve',
-        'success',
-        'matched',
-        post.organizationId,
+      const reusedWinner = await this.reuse(
+        post,
+        concurrentWinner,
+        params,
+        mediaWarnings,
       );
-      return this.contractCodec.toInterface(concurrentWinner);
+      return this.contractCodec.toInterface(reusedWinner);
     }
 
     this.recordApprovalTelemetry(
@@ -940,34 +926,29 @@ export class PublishApprovalsService {
     }
   }
 
+  /** Reuses the approval already minted for this scope, and records a stronger confirmation on it. */
   @Traced()
-  private async activatePostApproval(
+  private async reuse(
     post: ApprovalPost,
     approval: PublishApprovalRow,
-    client: PublishApprovalTransaction = this.prisma,
-  ): Promise<void> {
-    const activated = await client.post.updateMany({
-      data: {
-        publishApprovalId: approval.id,
-        reviewDecision: PersistedReviewDecision.APPROVED,
-        reviewVersionPinId: approval.artifactVersionPinId,
-      },
-      where: scopedWhere(post.organizationId, {
-        id: post.id,
-        publishApprovals: {
-          some: {
-            id: approval.id,
-            organizationId: approval.organizationId,
-            status: { in: [...ACTIVATABLE_APPROVAL_STATUSES] },
-          },
-        },
-      }),
+    params: CreatePostPublishApprovalParams<Prisma.TransactionClient>,
+    mediaWarnings: ApprovalMediaGateOutcome,
+  ): Promise<PublishApprovalRow> {
+    const reused = await reuseApproval({
+      approval,
+      client: params.transaction ?? this.prisma,
+      codec: this.contractCodec,
+      mediaWarnings,
+      params,
+      post,
     });
-    if (activated.count !== 1) {
-      throw new ConflictException(
-        'The matching approval is no longer eligible for activation.',
-      );
-    }
+    this.recordApprovalTelemetry(
+      'approve',
+      'success',
+      'matched',
+      post.organizationId,
+    );
+    return reused;
   }
 
   @Traced()

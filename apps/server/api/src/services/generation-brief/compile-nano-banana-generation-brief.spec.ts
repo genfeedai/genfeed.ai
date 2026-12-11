@@ -76,6 +76,25 @@ describe('compileNanoBananaGenerationBrief', () => {
     );
   });
 
+  it('dispatches the requested aspect ratio', () => {
+    // Without aspect_ratio in the dispatch the provider picks its own ratio, so
+    // a 1:1 request came back 3:4 or 16:9 (issue #12746).
+    const brief = imageGenerationBriefSchema.parse({
+      fidelityMode: 'off',
+      intent: { objective: 'a sunset over the ocean' },
+      mediaKind: 'image',
+      output: { aspectRatio: '1:1', height: 1024, width: 1024 },
+      version: 1,
+    });
+
+    const { dispatch } = compileNanoBananaGenerationBrief({
+      brief,
+      modelKey: NANO_BANANA_MODEL_KEY,
+    });
+
+    expect(dispatch.aspect_ratio).toBe('1:1');
+  });
+
   it('ignores avoid constraints when fidelity is off', () => {
     const brief = imageGenerationBriefSchema.parse({
       constraints: [

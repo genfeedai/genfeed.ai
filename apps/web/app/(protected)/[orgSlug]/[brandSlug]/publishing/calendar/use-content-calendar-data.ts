@@ -4,6 +4,7 @@ import type {
   IPostingCadence,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
+import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import type { Newsletter } from '@models/content/newsletter.model';
 import { ArticlesService } from '@services/content/articles.service';
@@ -132,6 +133,8 @@ export function useContentCalendarData({
       }
     },
     queryKey: releasesQueryKey,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
     service: createReleaseGroupsService,
   });
 
@@ -196,12 +199,12 @@ export function useContentCalendarData({
   }, [firstLoadError, notificationsService]);
 
   const setReleases = useCallback(
-    (action: SetStateAction<IReleaseGroup[]>) => {
-      queryClient.setQueriesData<IReleaseGroup[]>(
+    (action: SetStateAction<IReleaseGroup[]>) =>
+      updateCachedQueries<IReleaseGroup[]>(
+        queryClient,
         { queryKey: releasesQueryKey },
-        (current) => (current ? resolveAction(action, current) : current),
-      );
-    },
+        (current) => resolveAction(action, current),
+      ),
     [queryClient, releasesQueryKey],
   );
 

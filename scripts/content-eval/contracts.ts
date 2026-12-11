@@ -124,6 +124,8 @@ export interface EvalMessage {
 }
 
 export interface EvalStructuredRequest<TResult> {
+  /** Production evaluations parse free text; do not constrain their decoding. */
+  decoding?: 'text';
   maxTokens: number;
   messages: EvalMessage[];
   model: string;
@@ -178,6 +180,7 @@ export interface EvalDispatcher {
 }
 
 export const llmCallSettingsSchema = z.object({
+  decoding: z.enum(['text', 'structured']).optional(),
   maxTokens: z.number().int().positive(),
   temperature: z.number(),
 });

@@ -41,6 +41,11 @@ export class CreateImageDto extends CreateMediaGenerationDto {
   @IsString()
   readonly resolution?: string;
 
+  /** A native transparent background, for models that can render one. */
+  @IsOptional()
+  @IsBoolean()
+  readonly transparentBackground?: boolean;
+
   @IsOptional()
   @IsString()
   readonly aspectRatio?: string;

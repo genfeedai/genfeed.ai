@@ -41,33 +41,35 @@ vi.mock('@ui/primitives/alert', () => ({
 }));
 
 describe('CalendarRepublishDialog', () => {
-  it('names both outcomes in plain language when open', () => {
+  it('confirms publishing without an independent calendar move', () => {
     const onCancel = vi.fn();
-    const onChooseCardOnly = vi.fn();
     const onChooseRepublish = vi.fn();
 
     render(
       <CalendarRepublishDialog
         isOpen
         onCancel={onCancel}
-        onChooseCardOnly={onChooseCardOnly}
         onChooseRepublish={onChooseRepublish}
         pendingAction={null}
       />,
     );
 
     expect(
-      screen.getByRole('heading', { name: 'Move the card or publish again?' }),
+      screen.getByRole('heading', { name: 'Publish at the new time?' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Move card only keeps the live post as-is and does not publish.',
+      'The calendar follows each post’s publishing time.',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Move card only' }));
+    expect(
+      screen.queryByRole('button', { name: 'Move card only' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Cancel', 'Publish again']);
     fireEvent.click(screen.getByRole('button', { name: 'Publish again' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(onChooseCardOnly).toHaveBeenCalledTimes(1);
     expect(onChooseRepublish).toHaveBeenCalledTimes(1);
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
@@ -77,7 +79,6 @@ describe('CalendarRepublishDialog', () => {
       <CalendarRepublishDialog
         isOpen={false}
         onCancel={vi.fn()}
-        onChooseCardOnly={vi.fn()}
         onChooseRepublish={vi.fn()}
         pendingAction={null}
       />,

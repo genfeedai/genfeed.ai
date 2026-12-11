@@ -168,9 +168,13 @@ export class FileQueueService {
 
       // Mark credential as disconnected unless a concurrent refresh stored a new token
       const { refreshed } = await disconnectUnlessRefreshedByPeer({
+        // A peer's refresh keeps Google's refresh token and replaces only the
+        // access token, so either one changing means the channel is fine.
         isRefreshedByPeer: (stored, loaded) =>
-          Boolean(stored.refreshToken) &&
-          stored.refreshToken !== loaded.refreshToken,
+          (Boolean(stored.refreshToken) &&
+            stored.refreshToken !== loaded.refreshToken) ||
+          (Boolean(stored.accessToken) &&
+            stored.accessToken !== loaded.accessToken),
         loaded: credential,
         organizationId: credential.organizationId,
         readStored: () =>

@@ -102,6 +102,32 @@ describe('reviewed Fal video workflow output contract', () => {
       reason: 'exact_provider_model_unavailable',
     });
   });
+  it('reads a versioned endpoint that sits below the model key', async () => {
+    const f = fixture();
+    const endpoint = `${f.snapshot.endpoint}/v1.2/text-to-video`;
+    const raw = { ...f.snapshot, endpoint, modelId: undefined };
+    const versioned = {
+      ...raw,
+      version: hashProviderContract({
+        endpoint,
+        inputSchema: f.snapshot.inputSchema,
+        outputSchema: f.snapshot.outputSchema,
+        openapi: f.snapshot.openapi,
+        pricing: f.snapshot.pricing,
+        schemaFamily: f.snapshot.schemaFamily,
+      }),
+      modelId: 'model-1',
+    };
+    f.model.endpoint = endpoint;
+    f.model.providerContracts = [versioned];
+    f.model.reviewedProviderContractVersion = versioned.version;
+
+    expect(await readContract(f.prisma, f.model.key)).toMatchObject({
+      status: 'reviewed',
+      contract: { endpoint, target: { endpoint } },
+    });
+  });
+
   it('rejects a changed endpoint and missing review pointer', async () => {
     const f = fixture();
     f.model.endpoint = 'different/endpoint';

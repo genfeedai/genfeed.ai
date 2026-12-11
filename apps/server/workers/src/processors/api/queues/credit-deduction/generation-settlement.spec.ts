@@ -179,9 +179,8 @@ describe('async generation settlement', () => {
       {
         resolve: vi
           .fn()
-          .mockResolvedValue({ isTrialSubject: false, threshold: null }),
+          .mockResolvedValue({ isNeverPaid: false, threshold: null }),
       } as never,
-      { sendTrialCreditsLow: vi.fn() } as never,
       { grantBestEffort: async () => undefined } as never,
     );
   });

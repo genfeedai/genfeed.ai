@@ -42,6 +42,12 @@ export interface ContentQualityResult {
   feedback: string[];
   suggestions: string[];
   contentType: string;
+  observation?: {
+    method: 'sampled-frames';
+    frameSeconds: number[];
+    unassessed: string[];
+    isDecisionGrade: false;
+  };
 }
 
 export interface QualityScoreResult {
@@ -322,7 +328,22 @@ export class ContentQualityScorerService {
         organizationId,
       );
 
-      return this.buildResult(llmResult, 'video');
+      return {
+        ...this.buildResult(llmResult, 'video'),
+        observation: {
+          method: 'sampled-frames',
+          frameSeconds: sample.frames.map((frame) => frame.seconds),
+          unassessed: [
+            'audio',
+            'voice',
+            'continuous-motion',
+            'editing-rhythm',
+            'lip-sync',
+            'audience-effectiveness',
+          ],
+          isDecisionGrade: false,
+        },
+      };
     } finally {
       await sample.cleanup();
     }

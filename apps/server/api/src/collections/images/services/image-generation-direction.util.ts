@@ -197,10 +197,12 @@ export function buildImageBriefRunInput(params: {
     quality: params.createImageDto.quality,
     referenceIds: params.referenceIds,
     references: params.runReferences,
+    resolution: params.createImageDto.resolution,
     scene: isStructuredApplied ? undefined : params.createImageDto.scene,
     seed: params.createImageDto.seed,
     subjects: direction.subjects,
     surface: 'studio' as const,
+    transparentBackground: params.createImageDto.transparentBackground,
     visualDirection: direction.visualDirection,
     width: params.width,
   };

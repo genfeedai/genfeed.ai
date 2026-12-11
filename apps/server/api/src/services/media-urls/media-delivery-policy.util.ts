@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { IngredientStatus } from '@genfeedai/contracts';
 import type {
   MediaDeliveryScope,
   MediaDeliverySource,
@@ -69,6 +70,22 @@ export function requireStoredMediaKey(
     throw new ForbiddenException('Media has an invalid storage identity');
   }
   return key;
+}
+
+/**
+ * A generation still rendering has no settled file yet, whatever its key
+ * holds, so an unusable key reads as pending and not as a failed delivery.
+ */
+export function isPendingMediaSource(
+  source: Pick<MediaDeliverySource, 's3Key' | 'status'>,
+): boolean {
+  if (source.status !== IngredientStatus.PROCESSING) return false;
+  try {
+    requireStoredMediaKey(source);
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 /** The scope's own member, or a participant of the thread it views. */

@@ -11,6 +11,7 @@ import { parseWorkflowGenerationAdmissionSource } from '@api/collections/workflo
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
 import {
@@ -246,10 +247,14 @@ export class WorkflowGenerationAdmissionPlanService {
         });
         allocations.push(prepared.allocation);
       } catch (error: unknown) {
-        if (error instanceof BusinessLogicException)
+        if (error instanceof BusinessLogicException) {
+          // Keep the node's own reason: without it a model that cannot be
+          // admitted looks the same as any other unresolved operation.
+          const reason = readHttpExceptionDetail(error);
           unavailable(
-            `Workflow selected media operations are unresolved: ${node.id}`,
+            `Workflow selected media operations are unresolved: ${node.id}${reason ? ` (${reason})` : ''}`,
           );
+        }
         throw error;
       }
     }

@@ -6,8 +6,15 @@ import {
   buildImageEditRecipe,
   resolveImageEditDimensions,
 } from '@api/collections/images/services/image-edit-admission.util';
-import type { ImageEditingContext } from '@api/collections/images/services/image-generation.types';
+import type {
+  ImageEditingContext,
+  ImageGenerationContext,
+} from '@api/collections/images/services/image-generation.types';
 import { ImageGenerationCreditsService } from '@api/collections/images/services/image-generation-credits.service';
+import {
+  ImageGenerationAlreadyClaimedError,
+  ImageGenerationDispatchClaimService,
+} from '@api/collections/images/services/image-generation-dispatch-claim.service';
 import { replaceDispatchReferenceIds } from '@api/collections/images/services/image-generation-dispatch-references.util';
 import { ImagesService } from '@api/collections/images/services/images.service';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
@@ -19,6 +26,7 @@ import type {
 } from '@api/collections/personas/utils/character-admission.util';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import { buildReferenceImageUrls } from '@api/helpers/utils/reference/reference.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
@@ -45,7 +53,6 @@ const IMAGE_POPULATE = [
   PopulatePatterns.metadataFull,
   PopulatePatterns.brandMinimal,
 ];
-const PROVIDER_DISPATCH_GRACE_MS = 5 * 60 * 1000;
 
 @Traced()
 @Injectable()
@@ -58,6 +65,7 @@ export class ImageGenerationAdmissionService {
     private readonly ingredientsService: IngredientsService,
     private readonly loggerService: LoggerService,
     private readonly personasService: PersonasService,
+    private readonly dispatchClaims: ImageGenerationDispatchClaimService,
     @Optional()
     private readonly authorizedMediaUrls?: AuthorizedMediaUrlService,
   ) {}
@@ -463,6 +471,12 @@ export class ImageGenerationAdmissionService {
     });
   }
 
+  /**
+   * The accepted output a retried source action returns. A claim without a
+   * usable output stays fenced: elapsed time cannot authorize another paid
+   * submission, only a confirmed failure or a request that never reached a
+   * provider reopens it.
+   */
   async findReusableIngredient(
     sourceActionId: string | undefined,
     organizationId: string,
@@ -470,12 +484,19 @@ export class ImageGenerationAdmissionService {
     if (!sourceActionId) {
       return null;
     }
+    const replay = await this.dispatchClaims.findReplay(
+      organizationId,
+      sourceActionId,
+    );
+    if (!replay) {
+      return null;
+    }
     const accepted = await this.imagesService.findOne(
       {
         category: IngredientCategory.IMAGE,
+        id: { in: replay.ingredientIds },
         isDeleted: false,
         organizationId,
-        sourceActionId,
         status: {
           in: [
             IngredientStatus.PROCESSING,
@@ -487,24 +508,26 @@ export class ImageGenerationAdmissionService {
       IMAGE_POPULATE,
     );
     if (!accepted) {
-      return null;
+      throw new ImageGenerationAlreadyClaimedError();
     }
-    const freshUndispatched =
-      accepted.status === IngredientStatus.PROCESSING &&
-      !accepted.metadata?.externalId &&
-      accepted.createdAt instanceof Date &&
-      Date.now() - accepted.createdAt.getTime() < PROVIDER_DISPATCH_GRACE_MS;
-    const wasDispatched =
-      accepted.status !== IngredientStatus.PROCESSING ||
-      Boolean(accepted.metadata?.externalId) ||
-      freshUndispatched;
-    if (wasDispatched) {
-      return accepted;
-    }
-    await this.imagesService.patch(accepted.id, {
-      status: IngredientStatus.FAILED,
-    });
-    return null;
+    return accepted;
+  }
+
+  /**
+   * Takes durable ownership of the source action before any hold or provider
+   * work. A losing request keeps the winner's credit hold open.
+   */
+  async claimDispatch(context: ImageGenerationContext): Promise<void> {
+    if (await this.dispatchClaims.claim(context)) return;
+    this.deferPoolRelease(context.request);
+    throw new ImageGenerationAlreadyClaimedError();
+  }
+
+  /** A request answered by an earlier submission must not close that submission's hold. */
+  deferPoolRelease(request: Request): void {
+    const { creditsConfig } =
+      request as unknown as GenerationCreditReservationRequest;
+    if (creditsConfig) creditsConfig.isPoolReleaseDeferred = true;
   }
 
   assertApprovedQuote(

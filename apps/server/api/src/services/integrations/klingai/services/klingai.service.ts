@@ -126,7 +126,7 @@ export class KlingAIService {
     prompt: string,
     options?: { model: string; width: number; height: number },
     credentialsOverride?: { apiKey: string; apiSecret: string },
-    onProviderSubmissionStarted?: () => void,
+    onProviderSubmissionStarted?: () => unknown,
   ) {
     return this.enqueue(() =>
       this.generateTextToVideo(
@@ -210,7 +210,7 @@ export class KlingAIService {
     prompt: string,
     options?: { model: string; width: number; height: number },
     credentialsOverride?: { apiKey: string; apiSecret: string },
-    onProviderSubmissionStarted?: () => void,
+    onProviderSubmissionStarted?: () => unknown,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -218,7 +218,7 @@ export class KlingAIService {
       this.loggerService.log(`${url} started`);
 
       const headers = this.getHeadersWithOverride(credentialsOverride);
-      onProviderSubmissionStarted?.();
+      await onProviderSubmissionStarted?.();
       const res = await firstValueFrom(
         this.httpService.post(
           `${this.endpoint}/videos/text2video`,

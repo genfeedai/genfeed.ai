@@ -9,6 +9,7 @@ import {
   type OpenRouterEmbeddingParams,
   type OpenRouterEmbeddingResponse,
   type OpenRouterEmbeddingTransportOptions,
+  type OpenRouterMediaCompletionParams,
   type OpenRouterStreamChunk,
   type OpenRouterStreamTokenHandler,
   type OpenRouterToolCallResponse,
@@ -20,6 +21,7 @@ import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
+import { normalizeMediaResponse } from './media-response.util';
 
 const REASONING_MANDATORY_ERROR_PATTERN = /reasoning is mandatory/i;
 const GENERATION_METADATA_TIMEOUT_MS = 3_000;
@@ -325,6 +327,62 @@ export class OpenRouterService {
         { generationId: responseId, ...this.getSafeErrorDetails(error) },
       );
       return { response, generationMetadata: null };
+    }
+  }
+
+  /** Native media uses Responses; chat-only adapters must not discard it. */
+  async mediaCompletion(
+    params: OpenRouterMediaCompletionParams,
+    apiKeyOverride?: string,
+  ): Promise<OpenRouterChatCompletionResponse> {
+    const apiKey = this.resolveApiKey(apiKeyOverride);
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post<unknown>(
+          'https://openrouter.ai/api/v1/responses',
+          {
+            model: params.model,
+            instructions: params.instructions,
+            input: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'input_text', text: params.prompt },
+                  params.media,
+                ],
+              },
+            ],
+            text: { format: { type: 'json_schema', ...params.format } },
+            max_output_tokens: params.maxOutputTokens,
+            reasoning: { effort: 'low' },
+            stream: false,
+            provider: {
+              ...OPENROUTER_FIRST_PARTY_PROVIDER_POLICY,
+              require_parameters: true,
+            },
+          },
+          {
+            timeout: UPLOAD_HTTP_TIMEOUT_MS,
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              'Content-Type': 'application/json',
+              'HTTP-Referer': 'https://genfeed.ai',
+              'X-Title': 'Genfeed AI',
+            },
+          },
+        ),
+      );
+      return this.attachExactUsageCost(
+        normalizeMediaResponse(response.data),
+        apiKey,
+      );
+    } catch (error: unknown) {
+      // Neither media bytes nor signed asset URLs belong in provider error logs.
+      this.loggerService.warn('Media assessment transport unavailable', {
+        model: params.model,
+        status: this.getSafeErrorDetails(error).status,
+      });
+      throw new Error('Media assessment transport unavailable');
     }
   }
 

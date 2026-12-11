@@ -5,6 +5,7 @@ import {
   FileQueueService,
   JobResponse,
 } from '@api/services/files-microservice/queue/file-queue.service';
+import { YoutubeOAuth2Util } from '@api/shared/utils/youtube-oauth/youtube-oauth.util';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { PostVisibility } from '@genfeedai/contracts';
 import type {
@@ -634,5 +635,51 @@ describe('FileQueueService', () => {
     } finally {
       decrypt.mockRestore();
     }
+  });
+  describe('refreshYoutubeToken concurrent refresh', () => {
+    it('keeps the channel connected when a peer refreshed only the access token', async () => {
+      const findOne = vi.fn().mockResolvedValue({
+        accessToken: 'peer-access',
+        accessTokenExpiry: new Date(Date.now() + 3_600_000).toISOString(),
+        id: 'credential',
+        isConnected: true,
+        refreshToken: 'same-refresh',
+        updatedAt: new Date().toISOString(),
+      });
+      const patchIfUnchanged = vi.fn();
+      Object.defineProperty(service, 'credentialsService', {
+        value: { findOne, patch: vi.fn(), patchIfUnchanged },
+      });
+      const createClient = vi
+        .spyOn(YoutubeOAuth2Util, 'createClient')
+        .mockReturnValue({
+          credentials: {},
+          getAccessToken: vi.fn().mockRejectedValue(new Error('invalid_grant')),
+          setCredentials: vi.fn(),
+        } as never);
+
+      try {
+        const refreshed = await (
+          service as unknown as {
+            refreshYoutubeToken: (credential: {
+              accessToken: string;
+              id: string;
+              organizationId: string;
+              refreshToken: string;
+            }) => Promise<{ access_token?: string | null }>;
+          }
+        ).refreshYoutubeToken({
+          accessToken: 'old-access',
+          id: 'credential',
+          organizationId: 'org',
+          refreshToken: 'same-refresh',
+        });
+
+        expect(refreshed.access_token).toBe('peer-access');
+        expect(patchIfUnchanged).not.toHaveBeenCalled();
+      } finally {
+        createClient.mockRestore();
+      }
+    });
   });
 });

@@ -508,41 +508,6 @@ export class PostGroupsService {
   }
 
   /**
-   * Update only the release's calendar placement. Never writes channel-target
-   * schedule columns and never enqueues a publish.
-   */
-  async moveCalendarPlacement(
-    organizationId: string,
-    _userId: string,
-    groupId: string,
-    body: unknown,
-    apiKeyContext?: ApiKeyPublishingContext,
-  ): Promise<IReleaseGroup> {
-    assertApiKeyPublishingScope(apiKeyContext ?? {}, 'schedule');
-    const scheduledAt = this.contractService.parseScheduleDate(
-      this.contractService.readScheduledDate(body),
-    );
-
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await this.persistenceService.getGroupOrThrow(
-        tx,
-        organizationId,
-        groupId,
-      );
-      await this.persistenceService.assertUnlocked(tx, organizationId, groupId);
-      await tx.postGroup.update({
-        data: { scheduledAt },
-        where: scopedWhere(organizationId, { id: existing.id }),
-      });
-      return this.persistenceService.hydrateWithDerivedStatus(
-        tx,
-        organizationId,
-        existing.id,
-      );
-    });
-  }
-
-  /**
    * Publish again at `scheduledDate` through the existing release contract.
    * Live posts clone a new scheduled occurrence; unpublished queued items
    * reschedule in place. Neither path edits a live provider post.
@@ -658,19 +623,28 @@ export class PostGroupsService {
     );
   }
 
+  /**
+   * Puts paused targets back on their schedule and approves them. With a
+   * `targetId` only that target is resumed and approved: a member who reviewed
+   * one post must not approve a held sibling they never saw.
+   */
   async resume(
     organizationId: string,
     userId: string,
     groupId: string,
+    targetId?: string,
   ): Promise<IReleaseGroup> {
+    const targetIds = targetId ? [targetId] : undefined;
     const release = await this.transitionGroupTargets(
       organizationId,
       userId,
       groupId,
       TargetExecutionState.SCHEDULED,
       [TargetExecutionState.PAUSED],
+      undefined,
+      targetIds,
     );
-    await this.approveReleaseTargets(release, userId, 'scheduled');
+    await this.approveReleaseTargets(release, userId, 'scheduled', targetIds);
     return release;
   }
 
@@ -866,6 +840,7 @@ export class PostGroupsService {
     release: IReleaseGroup,
     userId: string,
     mode: 'immediate' | 'scheduled',
+    targetIds?: readonly string[],
   ): Promise<void> {
     try {
       await approveScheduledReleaseTargets(
@@ -873,6 +848,7 @@ export class PostGroupsService {
         userId,
         mode,
         this.publishApprovalsService,
+        targetIds,
       );
     } catch (error: unknown) {
       await this.transitionGroupTargets(
@@ -882,6 +858,7 @@ export class PostGroupsService {
         TargetExecutionState.PAUSED,
         undefined,
         approvalFailureReason(error),
+        targetIds,
       );
       throw error;
     }
@@ -896,6 +873,8 @@ export class PostGroupsService {
       GROUP_ACTION_STATES,
     ) as TargetExecutionState[],
     reason = `Release targets moved to ${nextState}`,
+    /** Move only these targets; an id that is not in the release is refused. */
+    targetIds?: readonly string[],
   ): Promise<IReleaseGroup> {
     const release = await this.prisma.$transaction(async (tx) => {
       const group = await this.persistenceService.getGroupOrThrow(
@@ -909,7 +888,15 @@ export class PostGroupsService {
         group.id,
       );
       const settle = trackStatus(tx, this.contractService, group.id, targets);
+      for (const targetId of targetIds ?? []) {
+        if (!targets.some((target) => target.id === targetId)) {
+          throw new NotFoundException('Post', targetId);
+        }
+      }
       for (const target of targets) {
+        if (targetIds && !targetIds.includes(target.id)) {
+          continue;
+        }
         if (
           !fromStates.includes(
             target.targetExecutionState as TargetExecutionState,

@@ -2,7 +2,6 @@ import { PROVIDER_PRICE_SYNC_TASKS } from '@genfeedai/contracts/queue';
 import { AVATAR_TWIN_TRACKING_SCHEDULE } from '@workers/crons/avatar-twins/cron.avatar-twins.service';
 import { BRANDED_DISPATCH_RECOVERY_SCHEDULE } from '@workers/crons/branded-dispatch-recovery/branded-dispatch-recovery.constants';
 import { CREATOR_SUBSCRIPTION_RENEWAL_SCHEDULE } from '@workers/crons/credits/creator-subscription-renewal.constants';
-import { FREE_TRIAL_EXPIRY_SCHEDULE } from '@workers/crons/credits/free-trial-expiry.constants';
 import { LIFETIME_DEAL_CREDIT_GRANT_SCHEDULE } from '@workers/crons/credits/lifetime-deal-credit-grant.constants';
 import { MEDIA_DELIVERY_RECOVERY_SCHEDULE } from '@workers/crons/media-delivery-recovery/media-delivery-recovery.constants';
 import { MEDIA_PERCEPTION_SWEEP_SCHEDULE } from '@workers/crons/media-perception/media-perception.constants';
@@ -49,7 +48,6 @@ export const PLATFORM_SCHEDULED_TASKS = {
   EDITOR_RENDER_RECONCILE: 'editor-render-reconcile',
   ENGAGEMENT_TRIGGERS: 'engagement-triggers',
   FAL_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.fal,
-  FREE_TRIAL_EXPIRY: 'free-trial-expiry',
   HIGGSFIELD_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.higgsfield,
   LIFETIME_DEAL_CREDIT_GRANT: 'lifetime-deal-credit-grant',
   GLOBAL_TRENDS_REFRESH: 'global-trends-refresh',
@@ -202,12 +200,6 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // Monthly periods; a 15-minute cadence charges close to the period end.
   [PLATFORM_SCHEDULED_TASKS.CREATOR_SUBSCRIPTION_RENEWAL]: {
     pattern: CREATOR_SUBSCRIPTION_RENEWAL_SCHEDULE,
-    timezone: 'UTC',
-  },
-  // Admission already refuses an expired trial; this only removes the
-  // leftover free credits, so a 15-minute cadence is enough.
-  [PLATFORM_SCHEDULED_TASKS.FREE_TRIAL_EXPIRY]: {
-    pattern: FREE_TRIAL_EXPIRY_SCHEDULE,
     timezone: 'UTC',
   },
   // A seat's grant falls due once a month, so an hourly sweep lands it

@@ -14,7 +14,7 @@ import {
   DEFAULT_VIDEO_QA_FREEZE_DURATION_SECONDS,
   DEFAULT_VIDEO_QA_LOUDNESS_TARGET_LUFS,
   DEFAULT_VIDEO_QA_LOUDNESS_TOLERANCE_LUFS,
-} from '@genfeedai/workflows/engine';
+} from '@genfeedai/workflows/video-qa';
 import { LoggerService } from '@libs/logger/logger.service';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';

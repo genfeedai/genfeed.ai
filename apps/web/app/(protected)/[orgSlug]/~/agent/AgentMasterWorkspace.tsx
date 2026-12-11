@@ -163,12 +163,18 @@ export default function AgentMasterWorkspace({
       setIsColumnExpanded(false);
       return;
     }
-    if (selectionKey) {
+    if (selectionKey && shouldOpenContextPanel) {
       host?.onOpenContext();
     } else {
       setIsThreadsDrawerOpen(true);
     }
-  }, [host, isRightColumnOpen, selectionKey, setIsThreadsDrawerOpen]);
+  }, [
+    host,
+    isRightColumnOpen,
+    selectionKey,
+    setIsThreadsDrawerOpen,
+    shouldOpenContextPanel,
+  ]);
 
   const tabs = useMemo<AgentOutputTabDefinition[]>(
     () => [

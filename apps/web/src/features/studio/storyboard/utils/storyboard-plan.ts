@@ -66,7 +66,8 @@ export function storyboardLongFormApprovalProblems(
   const presenter = plan.cast.find(
     (member) => member.id === longForm.presenterId,
   );
-  if (!presenter?.avatarAssetId || !presenter.voiceId)
+  // A faceless video has a voice and no avatar image.
+  if (!presenter?.voiceId || (!presenter.avatarAssetId && !longForm.isFaceless))
     problems.push(messages.presenter);
   return problems;
 }

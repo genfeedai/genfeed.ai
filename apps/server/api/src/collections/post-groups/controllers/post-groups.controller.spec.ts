@@ -27,7 +27,6 @@ describe('PostGroupsController', () => {
     create: ReturnType<typeof vi.fn>;
     getOne: ReturnType<typeof vi.fn>;
     list: ReturnType<typeof vi.fn>;
-    moveCalendarPlacement: ReturnType<typeof vi.fn>;
     pause: ReturnType<typeof vi.fn>;
     publishNow: ReturnType<typeof vi.fn>;
     republishAt: ReturnType<typeof vi.fn>;
@@ -71,7 +70,6 @@ describe('PostGroupsController', () => {
             create: vi.fn().mockResolvedValue({ id: 'group-1' }),
             ensureReleaseForPost: vi.fn().mockResolvedValue({ id: 'group-1' }),
             getOne: vi.fn().mockResolvedValue({ id: 'group-1' }),
-            moveCalendarPlacement: vi.fn().mockResolvedValue({ id: 'group-1' }),
             republishAt: vi.fn().mockResolvedValue({ id: 'group-2' }),
             list: vi.fn().mockResolvedValue({
               docs: [{ id: 'group-1' }],
@@ -377,30 +375,25 @@ describe('PostGroupsController', () => {
     );
   });
 
-  it('routes calendar-move and republish through PATCH action bodies', async () => {
+  it('rejects the removed calendar-only move without changing a post schedule', async () => {
+    await expect(
+      controller.update(req, user, 'group-1', {
+        action: 'calendar-move',
+        scheduledDate: '2026-09-01T10:00:00.000Z',
+      }),
+    ).rejects.toThrow('Unknown release action.');
+    expect(service.update).not.toHaveBeenCalled();
+  });
+
+  it('routes republish through PATCH action bodies', async () => {
     const body = { scheduledDate: '2026-09-01T10:00:00.000Z' };
 
-    const res273 = await controller.update(req, user, 'group-1', {
-      action: 'calendar-move',
-      ...body,
-    });
-    expect(res273).toEqual({ id: 'group-1' });
     const res277 = await controller.update(req, user, 'group-1', {
       action: 'republish',
       ...body,
     });
     expect(res277).toEqual({ id: 'group-2' });
 
-    expect(service.moveCalendarPlacement).toHaveBeenCalledWith(
-      'org-1',
-      'user-1',
-      'group-1',
-      { action: 'calendar-move', ...body },
-      expect.objectContaining({
-        organizationId: 'org-1',
-        userId: 'user-1',
-      }),
-    );
     expect(service.republishAt).toHaveBeenCalledWith(
       'org-1',
       'user-1',
@@ -426,6 +419,38 @@ describe('PostGroupsController', () => {
       'user-1',
       'group-1',
     );
+  });
+
+  it('resumes the whole release, or only the target the body names', async () => {
+    await controller.update(req, user, 'group-1', { action: 'resume' });
+    await controller.update(req, user, 'group-1', {
+      action: 'resume',
+      targetId: 'post-1',
+    });
+
+    expect(service.resume).toHaveBeenNthCalledWith(
+      1,
+      'org-1',
+      'user-1',
+      'group-1',
+      undefined,
+    );
+    expect(service.resume).toHaveBeenNthCalledWith(
+      2,
+      'org-1',
+      'user-1',
+      'group-1',
+      'post-1',
+    );
+  });
+
+  it('refuses a resume whose targetId is not a non-empty string', async () => {
+    for (const targetId of ['', '  ', 7, null]) {
+      await expect(
+        controller.update(req, user, 'group-1', { action: 'resume', targetId }),
+      ).rejects.toThrow('targetId must be a non-empty string.');
+    }
+    expect(service.resume).not.toHaveBeenCalled();
   });
 
   it('routes recurrence preview and series lifecycle through PATCH actions', async () => {

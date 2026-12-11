@@ -157,6 +157,20 @@ describe('WorkflowGenerationBillingService recovery', () => {
       }),
     );
   });
+  it('gives the funding transaction a budget longer than Prisma default so lock waits do not expire it', async () => {
+    const state = fixture(preparing());
+    await state.service.reconcileReservation(state.hold.id, 'org-a', now);
+
+    expect(state.prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({
+        isolationLevel: 'Serializable',
+        maxWait: 10_000,
+        timeout: 30_000,
+      }),
+    );
+  });
+
   it('recovers deletion between reserve commit and attachment instead of stranding its hold', async () => {
     const state = fixture(preparing());
     state.setLive();

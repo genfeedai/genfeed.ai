@@ -12,6 +12,9 @@ export function videoDispatchClaimsFixture() {
     bindOutputs: vi
       .fn<VideoGenerationDispatchClaimService['bindOutputs']>()
       .mockResolvedValue(undefined),
+    markSubmissionStarted: vi
+      .fn<VideoGenerationDispatchClaimService['markSubmissionStarted']>()
+      .mockResolvedValue(undefined),
     releaseFailed: vi
       .fn<VideoGenerationDispatchClaimService['releaseFailed']>()
       .mockResolvedValue(undefined),

@@ -32,6 +32,13 @@ export const TEXT_SURFACE_FILES: readonly string[] = [
   'apps/server/api/src/collections/evaluations/services/evaluation-result.projection.ts',
   'apps/server/api/src/collections/evaluations/services/evaluations-operations.service.ts',
   'apps/server/api/src/constants/default-text-model.constant.ts',
+  'apps/server/api/src/collections/evaluations/services/evaluation-response.schema.ts',
+  'apps/server/api/src/services/prompt-builder/prompt-builder.service.ts',
+  'apps/server/api/src/services/prompt-builder/builders/base-prompt.builder.ts',
+  'packages/contracts/src/api-types/contracts/content-quality-scoring.contract.ts',
+  'scripts/content-eval/calibration/live-evaluations.ts',
+  'scripts/content-eval/calibration/production-evaluation-bridge.ts',
+  'scripts/content-eval/dispatchers/live.ts',
   'apps/server/api/src/services/content-quality/content-quality-scorer.prompts.ts',
   'apps/server/api/src/services/content-quality/content-quality-scorer.service.ts',
   'packages/harness/src/persuasion/viral-psychology.ts',
@@ -40,6 +47,12 @@ export const TEXT_SURFACE_FILES: readonly string[] = [
 
 export const VISION_SURFACE_FILES: readonly string[] = [
   'scripts/content-eval/media/judge.ts',
+  'scripts/content-eval/media/contracts.ts',
+  'apps/server/api/src/services/content-quality/content-quality-scorer.prompts.ts',
+  'apps/server/api/src/services/content-quality/content-quality-scorer.service.ts',
+  'apps/server/api/src/services/content-quality/video-frame-sampler.service.ts',
+  'apps/server/api/src/services/content-quality/media-content-assessment.service.ts',
+  'packages/contracts/src/api-types/contracts/content-quality-scoring.contract.ts',
 ];
 
 export function fileDigest(content: string): string {

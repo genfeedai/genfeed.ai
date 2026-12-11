@@ -1,6 +1,5 @@
 import { KnowledgeContentRetrievalService } from '@api/collections/contexts/services/knowledge-content-retrieval.service';
 import {
-  FreeTrialExpiredException,
   InsufficientCreditsException,
   PlanLimitExceededException,
 } from '@api/exceptions/business-logic.exception';
@@ -53,7 +52,6 @@ class FactCheckEvidenceError extends Error {}
 function isBudgetError(error: unknown): boolean {
   return (
     error instanceof InsufficientCreditsException ||
-    error instanceof FreeTrialExpiredException ||
     error instanceof PlanLimitExceededException ||
     (error instanceof HttpException && error.getStatus() === 402)
   );

@@ -192,16 +192,18 @@ function ConnectorsModalControls({
         data-testid="page-header-controls"
         ref={slotRefs.controlsElement}
       />
-      <div
-        className="ml-auto flex items-center gap-2 empty:hidden"
-        data-testid="page-header-secondary"
-        ref={slotRefs.secondaryElement}
-      />
-      <div
-        className="flex items-center gap-2 empty:hidden"
-        data-testid="page-header-primary"
-        ref={slotRefs.primaryElement}
-      />
+      <div className="ml-auto flex items-center gap-2">
+        <div
+          className="flex items-center gap-2 empty:hidden"
+          data-testid="page-header-secondary"
+          ref={slotRefs.secondaryElement}
+        />
+        <div
+          className="flex items-center gap-2 empty:hidden"
+          data-testid="page-header-primary"
+          ref={slotRefs.primaryElement}
+        />
+      </div>
     </div>
   );
 }

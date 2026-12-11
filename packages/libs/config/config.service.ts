@@ -63,7 +63,6 @@ interface ApiEnvConfig extends IEnvConfig {
   API_SLOW_QUERY_SAMPLE_SIZE?: string;
   API_SLOW_QUERY_THRESHOLD_MS?: string;
   CONTENT_HARNESS_PACKAGES?: string;
-  FREE_TRIAL_ROLLOUT_AT?: string;
   TURNSTILE_SECRET_KEY?: string;
   GENERATION_BRIEF_LIVE_EVAL?: '0' | '1';
   POSTHOG_INTERNAL_ORGANIZATION_IDS?: string;
@@ -113,9 +112,6 @@ const apiSpecificSchema = {
     )
     .optional()
     .allow('', '/usr/src/app/content-harness/index.cjs'),
-  // Hosted free trial: organizations created before this moment get their
-  // 3-day window from it (FREE_TRIAL_ROLLOUT_AT_DEFAULT when unset).
-  FREE_TRIAL_ROLLOUT_AT: Joi.string().isoDate().optional().allow(''),
   // Cloudflare Turnstile secret; signup captcha is off when unset.
   TURNSTILE_SECRET_KEY: Joi.string().optional().allow(''),
   GENERATION_BRIEF_LIVE_EVAL: Joi.string().valid('0', '1').optional().allow(''),

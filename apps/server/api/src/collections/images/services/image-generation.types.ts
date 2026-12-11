@@ -158,7 +158,7 @@ export interface ImageGenerationProviderRequest {
    */
   onProviderJobQueued?: (externalRef: string) => Promise<void>;
   onProviderOutput?: (output: unknown) => Promise<void>;
-  onProviderSubmissionStarted?: () => void;
+  onProviderSubmissionStarted?: () => unknown;
 }
 
 export type ImageGenerationProviderResult = {

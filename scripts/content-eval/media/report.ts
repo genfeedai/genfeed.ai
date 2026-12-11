@@ -94,7 +94,9 @@ function toScoredRows(
       return record.votes.map((vote) => {
         const dims = vote.dimensions?.[side];
         const score = dims
-          ? (meanOf(dims.adherence.map((line) => line.yesProbability)) ?? null)
+          ? dims.adherence.some((line) => line.yesProbability === null)
+            ? null
+            : meanOf(dims.adherence.map((line) => line.yesProbability ?? 0))
           : null;
         return {
           callId: vote.callId,
@@ -107,7 +109,7 @@ function toScoredRows(
           // from different opponents.
           matchId: record.match.id,
           model: vote.vote.judgeModelId,
-          modelVersion: null,
+          modelVersion: vote.modelVersion ?? null,
           provider: null,
           rationale: vote.error ? null : vote.vote.rationale,
           score,

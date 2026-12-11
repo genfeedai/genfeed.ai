@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
+import { buildVideoQaReport } from '@genfeedai/workflows/video-qa';
 
 function hasBinary(name: string): boolean {
   try {
@@ -36,7 +37,22 @@ function realCore(): FFmpegCoreService {
       const result = run(args);
       return { code: result.code, stderr: result.stderr, stdout: '' };
     },
-    hasAudioStream: async () => false,
+    hasAudioStream: async (file: string) =>
+      execFileSync(
+        'ffprobe',
+        [
+          '-v',
+          'error',
+          '-select_streams',
+          'a',
+          '-show_entries',
+          'stream=codec_type',
+          '-of',
+          'csv=p=0',
+          file,
+        ],
+        { encoding: 'utf8' },
+      ).trim().length > 0,
     probe: async (file: string) =>
       JSON.parse(
         execFileSync(
@@ -60,6 +76,34 @@ describeRealFFmpeg('real FFmpeg video QA for the judge pass', () => {
 
   beforeAll(async () => {
     directory = await fs.mkdtemp(path.join(os.tmpdir(), 'genfeed-judge-'));
+    encode([
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=red:size=64x64:rate=10:duration=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=blue:size=64x64:rate=10:duration=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'aevalsrc=if(lt(t\\,0.5)\\,0.2*sin(2*PI*440*t)\\,0):s=48000:d=2',
+      '-filter_complex',
+      '[0:v][1:v]concat=n=2:v=1:a=0[v]',
+      '-map',
+      '[v]',
+      '-map',
+      '2:a',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      '-pix_fmt',
+      'yuv420p',
+      '-y',
+      path.join(directory, 'signals.mp4'),
+    ]);
     encode([
       '-f',
       'lavfi',
@@ -118,6 +162,32 @@ describeRealFFmpeg('real FFmpeg video QA for the judge pass', () => {
 
   afterAll(async () => {
     await fs.rm(directory, { force: true, recursive: true });
+  });
+
+  it('measures a real cut, silence and true peak on an encoded final artifact', async () => {
+    const inspection = await service.inspectVideoQa(
+      path.join(directory, 'signals.mp4'),
+      { blackDurationSeconds: 0.5, freezeDurationSeconds: 2 },
+    );
+    const report = buildVideoQaReport({
+      inspection: { ...inspection, contactSheetUrl: null },
+      contract: {
+        loudnessTargetLufs: -16,
+        loudnessToleranceLufs: 20,
+        maximumSilenceSeconds: 0.8,
+        maximumTruePeakDbfs: -20,
+      },
+    });
+    expect(report.signalAnalysis?.sceneCuts[0]).toBeCloseTo(1, 1);
+    expect(report.signalAnalysis?.silenceSegments[0].start).toBeCloseTo(0.5, 1);
+    expect(report.signalAnalysis?.truePeakDbfs).not.toBeNull();
+    expect(report.failures.map((failure) => failure.code)).toContain(
+      'SILENCE_TOO_LONG',
+    );
+    expect(report.failures.map((failure) => failure.code)).toContain(
+      'TRUE_PEAK_EXCEEDED',
+    );
+    expect(report.signalAnalysis?.rhythmVerdict).toBe('not_assessed');
   });
 
   it('scores the clip near 1 against its own last frame and low against another image', async () => {

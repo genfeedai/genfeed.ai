@@ -8,7 +8,7 @@ import {
   CREDIT_USAGE_AMOUNT_SQL,
   CREDIT_USAGE_FILTER_SQL,
 } from '@api/collections/credits/services/credit-usage.util';
-import { paidCreditGrantWhere } from '@api/collections/credits/services/free-trial-state.util';
+import { paidCreditGrantWhere } from '@api/collections/credits/services/never-paid-state.util';
 import { strategyBudgetMetadata } from '@api/collections/credits/services/strategy-budget-attribution.context';
 import { validatedWorkflowAccountingAttribution } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { CACHE_PATTERNS } from '@api/common/constants/cache-patterns.constants';

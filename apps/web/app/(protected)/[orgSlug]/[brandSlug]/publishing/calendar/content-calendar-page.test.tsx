@@ -23,7 +23,7 @@ import type {
   IChannelTarget,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
-import type { QueryClient } from '@tanstack/react-query';
+import { focusManager, type QueryClient } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -39,6 +39,7 @@ import {
 } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeQueryClient } from '@/components/providers/query-client';
 import { usePostsLayoutSlots } from '@/features/posts/hooks/use-posts-layout-slots/use-posts-layout-slots';
 import type {
   CalendarEventAccount,
@@ -48,10 +49,7 @@ import type {
   CalendarEventDrop,
   CalendarViewKey,
 } from '@/props/components/calendar.props';
-import {
-  CALENDAR_DEFAULT_EVENT_COLOR,
-  CALENDAR_SLOT_EVENT_COLOR,
-} from './calendar-item-color.helper';
+import { CALENDAR_SLOT_EVENT_COLOR } from './calendar-item-color.helper';
 import ContentCalendarPage from './content-calendar-page';
 import '@testing-library/jest-dom/vitest';
 
@@ -63,6 +61,7 @@ interface CalendarItemShape {
   missingCount?: number;
   missingIdentityKeys?: string[];
   release?: { firstTagColor?: string | null };
+  scheduledDate?: string;
   status: string;
   title: string;
 }
@@ -98,7 +97,6 @@ const findArticlesMock = vi.fn();
 const findReleasesMock = vi.fn();
 const updateReleaseMock = vi.fn();
 const updateTargetMock = vi.fn();
-const moveCalendarPlacementMock = vi.fn();
 const republishAtMock = vi.fn();
 const pushMock = vi.fn();
 const setDateRangeMock = vi.fn();
@@ -114,7 +112,6 @@ const repurposeMock = vi.fn();
 const postsService = { repurpose: repurposeMock };
 const releaseGroupsService = {
   findAllPages: findReleasesMock,
-  moveCalendarPlacement: moveCalendarPlacementMock,
   republishAt: republishAtMock,
   update: updateReleaseMock,
   updateTarget: updateTargetMock,
@@ -582,6 +579,92 @@ describe('ContentCalendarPage', () => {
     ).toBeInTheDocument();
     expect(latestCalendarProps().isLoading).toBe(false);
   });
+
+  it('refreshes changed post schedules when the calendar regains focus', async () => {
+    focusManager.setFocused(false);
+    const client = makeQueryClient();
+    const view = renderCalendarPage(false, client);
+    try {
+      await screen.findByRole('button', { name: 'open:release-1' });
+      const updatedTime = '2026-12-12T10:50:00.000Z';
+      findReleasesMock.mockResolvedValue([
+        release({ scheduledAt: updatedTime }),
+      ]);
+
+      await act(async () => focusManager.setFocused(true));
+
+      await waitFor(() => {
+        expect(
+          latestCalendarProps().items.find((item) => item.id === 'release-1')
+            ?.scheduledDate,
+        ).toBe(updatedTime);
+      });
+    } finally {
+      view.unmount();
+      client.clear();
+      focusManager.setFocused(undefined);
+    }
+  });
+
+  it.each(['before drag', 'during drag'])(
+    'keeps the saved schedule when a stale focus read starts %s',
+    async (timing) => {
+      focusManager.setFocused(false);
+      const client = makeQueryClient();
+      const view = renderCalendarPage(false, client);
+      const staleRead = Promise.withResolvers<IReleaseGroup[]>();
+      const patch = Promise.withResolvers<IReleaseGroup>();
+      const savedTime = '2026-12-13T10:00:00.000Z';
+      try {
+        await screen.findByRole('button', { name: 'open:release-1' });
+        findReleasesMock.mockReturnValueOnce(staleRead.promise);
+        updateReleaseMock.mockReturnValueOnce(patch.promise);
+        const startFocusRead = async () => {
+          await act(async () => focusManager.setFocused(true));
+          await waitFor(() =>
+            expect(findReleasesMock).toHaveBeenCalledTimes(2),
+          );
+        };
+        if (timing === 'before drag') await startFocusRead();
+
+        act(() => {
+          const { items, onEventDrop } = latestCalendarProps();
+          onEventDrop({
+            item: items[0],
+            revert: vi.fn(),
+            start: new Date(savedTime),
+          });
+        });
+        await waitFor(() => expect(updateReleaseMock).toHaveBeenCalled());
+        if (timing === 'during drag') await startFocusRead();
+
+        await act(async () =>
+          patch.resolve(release({ scheduledAt: savedTime })),
+        );
+        await act(async () => staleRead.resolve([release()]));
+
+        await waitFor(() => {
+          expect(client.isFetching()).toBe(0);
+          const cachedReleases = client
+            .getQueriesData<IReleaseGroup[]>({
+              predicate: (query) => query.queryKey.includes('releases'),
+            })
+            .flatMap(([, data]) => data ?? []);
+          expect(
+            cachedReleases.find((item) => item.id === 'release-1')?.scheduledAt,
+          ).toBe(savedTime);
+          expect(
+            latestCalendarProps().items.find((item) => item.id === 'release-1')
+              ?.scheduledDate,
+          ).toBe(savedTime);
+        });
+      } finally {
+        view.unmount();
+        client.clear();
+        focusManager.setFocused(undefined);
+      }
+    },
+  );
 
   it('queries the scheduler read model for the visible window only', async () => {
     await renderLoaded();
@@ -1110,55 +1193,15 @@ describe('ContentCalendarPage', () => {
     });
 
     expect(
-      screen.getByRole('heading', { name: 'Move the card or publish again?' }),
+      screen.getByRole('heading', { name: 'Publish at the new time?' }),
     ).toBeInTheDocument();
     expect(updateReleaseMock).not.toHaveBeenCalled();
-    expect(moveCalendarPlacementMock).not.toHaveBeenCalled();
     expect(republishAtMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(revert).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('moves a published card without creating a second publish', async () => {
-    findReleasesMock.mockResolvedValue([
-      release({
-        status: ReleaseStatus.PUBLISHED,
-        targets: [target({ executionState: TargetExecutionState.PUBLISHED })],
-      }),
-    ]);
-    moveCalendarPlacementMock.mockResolvedValue(
-      release({
-        scheduledAt: '2026-12-13T10:00:00.000Z',
-        status: ReleaseStatus.PUBLISHED,
-      }),
-    );
-
-    await renderLoaded();
-
-    const revert = vi.fn();
-    const { items, onEventDrop } = latestCalendarProps();
-    act(() => {
-      onEventDrop({
-        item: items[0],
-        revert,
-        start: new Date('2026-12-13T10:00:00.000Z'),
-      });
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Move card only' }));
-
-    await waitFor(() => {
-      expect(moveCalendarPlacementMock).toHaveBeenCalledWith(
-        'release-1',
-        '2026-12-13T10:00:00.000Z',
-      );
-    });
-    expect(republishAtMock).not.toHaveBeenCalled();
-    expect(updateReleaseMock).not.toHaveBeenCalled();
-    expect(revert).not.toHaveBeenCalled();
   });
 
   it('republishes a published card as a new scheduled occurrence', async () => {
@@ -1196,7 +1239,6 @@ describe('ContentCalendarPage', () => {
         '2026-12-13T10:00:00.000Z',
       );
     });
-    expect(moveCalendarPlacementMock).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(
         latestCalendarProps().items.some((item) => item.id === 'release-2'),
@@ -1222,7 +1264,7 @@ describe('ContentCalendarPage', () => {
     });
 
     expect(
-      screen.getByRole('heading', { name: 'Move the card or publish again?' }),
+      screen.getByRole('heading', { name: 'Publish at the new time?' }),
     ).toBeInTheDocument();
     expect(updateReleaseMock).not.toHaveBeenCalled();
   });

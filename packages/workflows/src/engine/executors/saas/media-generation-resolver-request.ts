@@ -34,6 +34,7 @@ export function buildImageGenerationResolverRequest(
     negativePrompt: config.negativePrompt ?? undefined,
     prompt: inputs.get('prompt') ?? config.prompt ?? '',
     references: image ? [image] : undefined,
+    resolution: config.resolution ?? undefined,
     seed: config.seed ?? undefined,
     steps: config.steps ?? undefined,
     strength: config.strength ?? undefined,

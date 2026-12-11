@@ -153,6 +153,60 @@ describe('ReplicateImageBuilder', () => {
   });
 
   describe('buildPrompt - dedicated models', () => {
+    it('should send a transparent background to Nano Banana 3 as PNG', () => {
+      const result = buildImagePrompt(
+        MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
+        createParams({ transparentBackground: true }),
+        'A product cutout',
+      );
+
+      expect(result).toMatchObject({
+        output_format: 'png',
+        transparent_background: true,
+      });
+    });
+
+    it.each([
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1,
+    ])('should not send a transparent background to %s', (model) => {
+      const result = buildImagePrompt(
+        model,
+        createParams({ transparentBackground: true }),
+        'A product cutout',
+      );
+
+      expect(result).not.toHaveProperty('transparent_background');
+      expect(result).toMatchObject({ output_format: 'jpg' });
+    });
+
+    it('should derive the FLUX.3 aspect ratio from square dimensions instead of auto', () => {
+      const result = buildImagePrompt(
+        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
+        createParams({ height: 1024, width: 1024 }),
+        'A square image',
+      );
+
+      expect(result).toMatchObject({ aspect_ratio: '1:1' });
+    });
+
+    it('should keep FLUX.3 on auto without dimensions and prefer an explicit aspect ratio', () => {
+      expect(
+        buildImagePrompt(
+          MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
+          createParams({}),
+          'No size',
+        ),
+      ).toMatchObject({ aspect_ratio: 'auto' });
+      expect(
+        buildImagePrompt(
+          MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE,
+          createParams({ aspectRatio: '4:5', height: 1024, width: 1024 }),
+          'Explicit',
+        ),
+      ).toMatchObject({ aspect_ratio: '4:5' });
+    });
+
     it('should build Nano Banana 2 Lite without unsupported resolution fields', () => {
       const references = Array.from(
         { length: 16 },

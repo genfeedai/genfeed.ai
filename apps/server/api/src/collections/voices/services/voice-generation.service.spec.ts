@@ -106,6 +106,7 @@ describe('VoiceGenerationService', () => {
         findFirst: ReturnType<typeof vi.fn>;
         updateMany: ReturnType<typeof vi.fn>;
       };
+      metadata: { updateMany: ReturnType<typeof vi.fn> };
     };
   };
   let workflowRunner: {
@@ -241,6 +242,7 @@ describe('VoiceGenerationService', () => {
           findFirst: vi.fn().mockResolvedValue(null),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
+        metadata: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       },
     };
     workflowRunner = {
@@ -733,8 +735,37 @@ describe('VoiceGenerationService', () => {
         status: IngredientStatus.GENERATED,
       }),
     );
+    // The length readers look up lives on the metadata row, which patchAll
+    // does not write.
+    expect(voices.prisma.metadata.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { duration: 90 } }),
+    );
     expect(credits.settleSpeechCredits).not.toHaveBeenCalled();
     expect(result).toMatchObject({ id: ingredientId });
+  });
+
+  it('keeps the word timings ElevenLabs reports so captions can follow the speech', async () => {
+    processingThenGenerated();
+    elevenLabs.generateAndUploadAudio.mockResolvedValueOnce({
+      audioUrl: 'https://example.com/generated.mp3',
+      duration: 1,
+      uploadResult: { s3Key: 'ingredients/musics/voice-1' },
+      wordTimings: [{ startSeconds: 0, endSeconds: 0.4 }],
+    });
+
+    await service.executeQueuedGeneration(
+      queued({ model: MODEL_KEYS.ELEVENLABS_FLASH_V2_5 }),
+    );
+
+    expect(voices.patchAll).toHaveBeenCalledWith(
+      { id: ingredientId, isDeleted: false, organizationId },
+      expect.objectContaining({
+        providerData: {
+          speechBilling: expect.objectContaining({ billingMode: 'byok' }),
+          speechWordTimings: [[0, 0.4]],
+        },
+      }),
+    );
   });
 
   it('quotes the skill-rewritten text that is actually sent', async () => {

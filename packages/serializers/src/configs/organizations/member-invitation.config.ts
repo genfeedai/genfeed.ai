@@ -4,6 +4,7 @@ export const memberInvitationSerializerConfig = simpleConfig(
   'member-invitation',
   [
     'email',
+    'brandIds',
     'firstName',
     'lastName',
     'organizationId',

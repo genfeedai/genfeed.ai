@@ -576,7 +576,7 @@ export const LEARNING_SOURCE_CONTRACT = Object.freeze({
     {
       path: 'apps/server/api/test/integration/content-learning/content-learning-runtime.fixture.ts',
       sha256:
-        '70db5c216e34a231c4fbd21f86d46b720e002c14bfd7a80021d416b56ef5c88a',
+        '273da989e29dce37b1c54bcdb8fbd1b3fc7296660d5d3bce18616e5a51842b66',
     },
     {
       path: 'apps/server/api/test/integration/content-learning/content-learning-runtime.integration.spec.ts',

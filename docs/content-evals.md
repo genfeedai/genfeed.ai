@@ -228,3 +228,80 @@ secret `CONTENT_EVAL_OPENROUTER_API_KEY`, and for media cells variables
    the prompt to promote the row to `harness` or `generation-brief`.
 3. For a text kind, add two rows to the smoke fixture. For image or video, the
    existing media cells cover it.
+
+## Offline media calibration
+
+Text calibration cannot validate vision judges. The media ladder accepts only a
+`media-human-calibration` summary whose medium, judge panel, actual model versions,
+rubric, preprocessing and scoring-surface digest match. Stub, aborted, stale and
+incomplete evidence remains informational. Frame-only video judgments leave the
+complete rubric unassessed and cannot approve a video, even when its stills look
+good. Existing benchmark/public vote contracts are unchanged.
+
+Generate the existing pair-rating sheet, then have two independent reviewers
+inspect the artifacts in the shown order. Keep captures and signed URLs out of
+shared reports. A rated row identifies its run, match, task and ordered artifact
+references; it records `humanChoice`, `split` (`calibration` or `holdout`),
+`independentRatings` (`reviewerId`, `choice`), and `severeDefects` for A and B.
+Record `isAdjudicated` when resolving disagreement. A task must stay in one split.
+Reviewers must see neither model labels nor each other's choices before rating.
+The current agreement calculation requires a consistent pair of raters.
+
+```bash
+bun scripts/content-eval/media/calibration.ts \
+  --reports=original.json,reversed.json --ratings=human-ratings.json \
+  --out=media-calibration-summary.json
+```
+
+This command reads files only. It reports human inter-rater kappa, per-judge and
+panel agreement/kappa, missing panels, severe-defect false approvals and actual
+reversed-order consistency. Reversals must use the same artifacts; a model's
+frequency of choosing A is not a position-bias estimate. Repeats do not multiply
+independent held-out evidence. Duplicate labels and artifact/order mismatches fail.
+The output contains aggregate metrics and an evidence digest, not media URLs,
+reviewer IDs, prompts or raw ratings. Raw files retain their original privacy scope.
+
+The initial project targets are 50 held-out image tasks or 20 video tasks,
+kappa >= .6, 20 reversed pairs with flip rate <= .05, and at least five severe
+examples with no false approval. Human agreement must also reach .6. These are
+provisional project targets, not industry standards or evidence of rare-defect
+safety. A zero observed escape rate with five severe examples has wide uncertainty.
+Review sample size, slices, raters and thresholds before any consequential gate.
+The summary does not activate a production gate or authorize paid runs.
+
+The text calibration bridge now uses production free-text decoding and the same
+payload parser, including persuasion. Production schema, prompt assembly,
+calibration bridge and sensory preprocessing are pinned by the scoring-surface
+lock; editing them requires a deliberate lock update and fresh calibration evidence.
+The synthetic tests prove mechanics, not perceptual accuracy. Paid evidence and
+human labels remain held under #4921/#4924.
+
+## Offline baseline comparison
+
+```bash
+bun scripts/content-eval/compare.ts --baseline=baseline.json \
+  --candidate=candidate.json --tolerance=0.02 --out=comparison.json
+```
+
+This reads existing reports without model calls. Supply a tolerance deliberately
+on the 0–1 score scale; the example is not a recommended universal margin.
+The comparison requires the same fixtures, rubric, suite, judge versions/providers
+and decoding settings, contestant/case coverage and repeat matrix. Missing cases
+are not dropped, and stub/aborted reports cannot establish non-regression.
+
+Repeats and contestants are averaged within a fixture before the paired 95%
+Student-t interval is computed. Content-kind and contestant slices also have to
+clear the margin, so a pooled result cannot hide a measured slice regression.
+Intervals need at least two independent cases and assume representative cases;
+a small or correlated fixture is not broad evidence. Failure and rejection counts
+remain separate. Unavailable scores remain missing rather than zero.
+
+Exit 0 means the lower interval bound clears the non-inferiority margin; exit 1
+means a comparable score/failure regression; exit 2 means inconclusive evidence or
+invalid input. An overlapping interval is inconclusive, never a passing “within
+noise” result. Output contains aggregate metrics and source digests, not prompts
+or media. The command does not create a baseline, schedule paid runs or activate a
+release gate. Selecting a representative live baseline remains held.
+
+The [content evaluation audit](content-evaluation-audit.md) maps these checks to
+industry methods and distinguishes implemented software from remaining evidence.

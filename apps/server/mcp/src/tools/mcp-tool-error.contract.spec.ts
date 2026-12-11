@@ -70,7 +70,10 @@ describe('MCP tool error contract', () => {
 
     const text = result?.content[0].text ?? '';
     expect(text).toContain('Needs you');
+    expect(text).toContain('If the post is paused');
     expect(text).toContain('Approve and schedule');
+    expect(text).toContain('If the post is back to a draft');
+    expect(text).toContain('schedules it again');
     expect(text).toContain('Do not create another release');
   });
 

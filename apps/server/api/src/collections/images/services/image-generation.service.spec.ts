@@ -3,6 +3,8 @@ import { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import { ImageGenerationService } from '@api/collections/images/services/image-generation.service';
 import { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
 import { ImageGenerationCreditsService } from '@api/collections/images/services/image-generation-credits.service';
+import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
+import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { resolveImageGenerationProvider } from '@api/collections/images/services/image-generation-provider.util';
 import { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
 import { ImageGenerationProviderRegistryService } from '@api/collections/images/services/image-generation-provider-registry.service';
@@ -315,9 +317,13 @@ const createService = () => {
   const mediaGenerationCostService = {
     recordGenerationCost: vi.fn().mockResolvedValue(undefined),
   };
+  const dispatchClaims = imageDispatchClaimsFixture();
   const providerDispatchService = new ImageGenerationProviderDispatchService(
     activitiesService as never,
-    failedGenerationService as never,
+    new ImageGenerationFailureEventsService(
+      failedGenerationService as never,
+      generationEventWebhookService as never,
+    ),
     filesClientService as never,
     {
       bindOutput: vi.fn().mockResolvedValue(undefined),
@@ -327,7 +333,6 @@ const createService = () => {
       releasePool: vi.fn().mockResolvedValue(undefined),
       settleOutput: vi.fn().mockResolvedValue('no-hold'),
     } as never,
-    generationEventWebhookService as never,
     mediaGenerationCostService as never,
     imagesService as never,
     loggerService,
@@ -336,6 +341,7 @@ const createService = () => {
     sharedService as never,
     websocketService as never,
     { open: vi.fn(), accepted: vi.fn() } as never,
+    dispatchClaims as never,
   );
   const creditsService = new ImageGenerationCreditsService(
     creditsUtilsService as never,
@@ -356,6 +362,7 @@ const createService = () => {
     ingredientsService as never,
     loggerService,
     personasService as never,
+    dispatchClaims as never,
   );
 
   const service = new ImageGenerationService(
@@ -380,6 +387,7 @@ const createService = () => {
 
   return {
     brandsService,
+    dispatchClaims,
     creditsUtilsService,
     failedGenerationService,
     falService,
@@ -547,12 +555,16 @@ describe('ImageGenerationService', () => {
 
   it('returns the accepted source-action asset without dispatching the provider again', async () => {
     const {
+      dispatchClaims,
       imagesService,
       replicateService,
       service,
       sharedService,
       enhancementService,
     } = createService();
+    dispatchClaims.findReplay.mockResolvedValue({
+      ingredientIds: ['ing-accepted'],
+    });
     imagesService.findOne.mockResolvedValue({
       id: 'ing-accepted',
       metadata: { externalId: 'provider-job-1' },
@@ -575,36 +587,97 @@ describe('ImageGenerationService', () => {
     expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
   });
 
-  it('re-dispatches a source-action placeholder that never reached a provider', async () => {
-    const { imagesService, replicateService, service, sharedService } =
-      createService();
-    imagesService.findOne.mockResolvedValue({
-      createdAt: new Date(Date.now() - 10 * 60 * 1000),
-      id: 'ing-orphaned',
-      metadata: { externalId: null },
-      organizationId: 'org-1',
-      status: IngredientStatus.PROCESSING,
+  it('refuses a retried source action whose claim has no usable output', async () => {
+    const {
+      dispatchClaims,
+      imagesService,
+      replicateService,
+      service,
+      sharedService,
+    } = createService();
+    dispatchClaims.findReplay.mockResolvedValue({
+      ingredientIds: ['ing-orphaned'],
     });
+    imagesService.findOne.mockResolvedValue(null);
+    const request = buildRequest({
+      creditsConfig: { reservationId: 'hold-1' },
+    });
+
+    await expect(
+      service.generateImage(
+        buildUser(),
+        baseDto({
+          sourceActionId: 'generation-card-orphaned',
+          waitForCompletion: false,
+        }),
+        request,
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'IMAGE_SUBMISSION_UNRESOLVED' },
+    });
+
+    expect(request).toMatchObject({
+      creditsConfig: { reservationId: 'hold-1', isPoolReleaseDeferred: true },
+    });
+    expect(imagesService.patch).not.toHaveBeenCalled();
+    expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
+  });
+
+  it('dispatches a released source action and takes the claim first', async () => {
+    const { dispatchClaims, replicateService, service } = createService();
+    dispatchClaims.findReplay.mockResolvedValue(null);
 
     await service.generateImage(
       buildUser(),
-      baseDto({
-        sourceActionId: 'generation-card-orphaned',
-        waitForCompletion: false,
-      }),
+      baseDto({ sourceActionId: 'generation-card-released' }),
       buildRequest(),
     );
 
-    expect(imagesService.patch).toHaveBeenCalledWith('ing-orphaned', {
-      status: IngredientStatus.FAILED,
-    });
-    expect(sharedService.createMediaDocuments).toHaveBeenCalled();
+    expect(dispatchClaims.claim).toHaveBeenCalledTimes(1);
     expect(replicateService.generateTextToImage).toHaveBeenCalled();
   });
 
+  it("keeps the winner's hold when a concurrent request loses the claim", async () => {
+    const { dispatchClaims, replicateService, service } = createService();
+    dispatchClaims.claim.mockResolvedValue(false);
+    const request = buildRequest({
+      creditsConfig: { reservationId: 'winning-hold' },
+    });
+
+    await expect(
+      service.generateImage(
+        buildUser(),
+        baseDto({
+          sourceActionId: 'generation-card-race',
+          waitForCompletion: false,
+        }),
+        request,
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'IMAGE_SUBMISSION_UNRESOLVED' },
+    });
+
+    expect(request).toMatchObject({
+      creditsConfig: {
+        reservationId: 'winning-hold',
+        isPoolReleaseDeferred: true,
+      },
+    });
+    expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
+  });
+
   it('reuses a fresh source-action placeholder while provider dispatch may still be in flight', async () => {
-    const { imagesService, replicateService, service, sharedService } =
-      createService();
+    const {
+      dispatchClaims,
+      imagesService,
+      replicateService,
+      service,
+      sharedService,
+    } = createService();
+    dispatchClaims.findReplay.mockResolvedValue({
+      ingredientIds: ['ing-in-flight'],
+    });
     imagesService.findOne.mockResolvedValue({
       createdAt: new Date(),
       id: 'ing-in-flight',
@@ -1882,12 +1955,16 @@ describe('editing retry output lineage', () => {
   it('returns every accepted native output without submitting the provider again', async () => {
     const {
       service,
+      dispatchClaims,
       imagesService,
       modelsService,
       routerService,
       replicateService,
       sharedService,
     } = createService();
+    dispatchClaims.findReplay.mockResolvedValue({
+      ingredientIds: ['accepted-1', 'accepted-2'],
+    });
     const model = MODEL_KEYS.REPLICATE_IDEOGRAM_AI_IDEOGRAM_4_5;
     const fixture = REPLICATE_VARIANT_FIXTURES[model];
     if (!fixture) throw new Error('Missing edit fixture');
@@ -1942,16 +2019,15 @@ describe('editing retry output lineage', () => {
       status: IngredientStatus.GENERATED,
       metadata: { model, providerData: { imageEdit: recipe } },
     };
-    imagesService.findOne.mockImplementation(
-      async (query: { sourceActionId?: string }) =>
-        query.sourceActionId
-          ? accepted
-          : {
-              id: sourceId,
-              status: IngredientStatus.GENERATED,
-              s3Key: 'source.png',
-              metadata: { width: 1024, height: 768 },
-            },
+    imagesService.findOne.mockImplementation(async (query: { id?: unknown }) =>
+      typeof query.id === 'object'
+        ? accepted
+        : {
+            id: sourceId,
+            status: IngredientStatus.GENERATED,
+            s3Key: 'source.png',
+            metadata: { width: 1024, height: 768 },
+          },
     );
     imagesService.findAll.mockResolvedValue({
       docs: [accepted, { ...accepted, id: 'accepted-2' }],

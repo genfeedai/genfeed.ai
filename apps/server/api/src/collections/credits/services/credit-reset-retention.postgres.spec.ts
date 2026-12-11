@@ -4,7 +4,6 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
@@ -13,7 +12,6 @@ import type { NotificationsPublisherService } from '@api/services/notifications/
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivitySource } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -138,16 +136,6 @@ describe.skipIf(!connectionString)(
           database().organizationSetting.update({ data, where: { id } }),
       } as unknown as OrganizationSettingsService;
       const billingAccounts = new BillingAccountsService(prismaService, logger);
-      const freeTrial = new FreeTrialService(
-        prismaService,
-        transaction,
-        balance,
-        ledger,
-        socket,
-        cache,
-        logger,
-        { get: () => undefined } as unknown as ConfigService,
-      );
       credits = new CreditsUtilsService(
         logger,
         prismaService,
@@ -165,7 +153,6 @@ describe.skipIf(!connectionString)(
         socket,
         cache,
         transaction,
-        freeTrial,
       );
     });
 

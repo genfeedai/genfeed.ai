@@ -25,7 +25,7 @@ export interface PrepareImageGenerationProviderDependencies {
   beginSubmission: (
     context: ImageGenerationContext,
     ingredientIds: readonly string[],
-  ) => void;
+  ) => Promise<void>;
   patchExternalId: (
     metadataId: string,
     result: ImageGenerationProviderResult,
@@ -55,7 +55,7 @@ export async function prepareImageGenerationProvider(
     onProviderSubmissionStarted: () => {
       const documents = dependencies.getBatchDocuments(context);
       const target = dependencies.getActiveDocument(context);
-      dependencies.beginSubmission(
+      return dependencies.beginSubmission(
         context,
         documents
           ? documents.map(({ ingredientData }) => ingredientData.id)

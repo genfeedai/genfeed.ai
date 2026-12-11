@@ -103,8 +103,16 @@ export async function findReviewedFalVideoOutputContract(
     model.provider !== 'fal'
   )
     return { status: 'unresolved', reason: 'exact_provider_model_unavailable' };
-  const endpoint = getFalEndpointFromModelKey(modelKey);
-  if (model.endpoint !== endpoint)
+  // A catalog row may name a versioned endpoint below its key, such as
+  // `google/gemini-omni-flash/v1.2/text-to-video` for `fal/google/gemini-omni-flash`.
+  // It stays pinned: the endpoint must sit under the key's own path, and the
+  // reviewed snapshot below must name this exact endpoint.
+  const keyEndpoint = getFalEndpointFromModelKey(modelKey);
+  const endpoint = model.endpoint;
+  if (
+    typeof endpoint !== 'string' ||
+    (endpoint !== keyEndpoint && !endpoint.startsWith(`${keyEndpoint}/`))
+  )
     return { status: 'unresolved', reason: 'provider_endpoint_mismatch' };
   const snapshot = model.providerContracts.find(
     (candidate) =>

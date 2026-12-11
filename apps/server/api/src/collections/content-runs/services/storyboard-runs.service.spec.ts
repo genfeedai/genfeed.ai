@@ -96,6 +96,56 @@ describe('Durable storyboard creation', () => {
     expect(run.config.plan.format).toBe('16:9');
     expect(run.config.plan.longForm?.segments).toEqual([]);
   });
+  it('starts a faceless long-form brief vertical with a voice and no avatar', async () => {
+    const { service, source } = setup();
+    const run = await service.create('org-1', 'brand-1', 'user-1', {
+      clientRequestId: '6a1d0b9f-2e3c-4d4e-8f50-1b2c3d4e5f60',
+      source: { kind: 'brief', brief: 'A voice note.', length: 'long_form' },
+      faceless: { voiceId: 'voice-1' },
+    });
+    if (run.config.origin !== 'native')
+      throw new Error('Expected native draft');
+    const { plan } = run.config;
+    expect(plan.format).toBe('9:16');
+    expect(plan.cast).toHaveLength(1);
+    expect(plan.cast[0]).toMatchObject({
+      voiceId: 'voice-1',
+      name: 'Presenter',
+    });
+    expect(plan.cast[0]?.avatarAssetId).toBeUndefined();
+    expect(plan.longForm).toMatchObject({
+      isFaceless: true,
+      presenterId: plan.cast[0]?.id,
+      segments: [],
+    });
+    // The voice is checked like any other asset a plan names.
+    expect(source.validatePlanAssets).toHaveBeenCalledWith(
+      'org-1',
+      'brand-1',
+      expect.objectContaining({ cast: plan.cast }),
+    );
+  });
+  it('lets a faceless video choose its shape', async () => {
+    const { service } = setup();
+    const run = await service.create('org-1', 'brand-1', 'user-1', {
+      clientRequestId: '7b2e1c0a-3f4d-4e5f-9a61-2c3d4e5f6a71',
+      source: { kind: 'brief', brief: 'A voice note.', length: 'long_form' },
+      faceless: { voiceId: 'voice-1', format: '16:9' },
+    });
+    if (run.config.origin !== 'native')
+      throw new Error('Expected native draft');
+    expect(run.config.plan.format).toBe('16:9');
+  });
+  it('refuses a faceless video that is not a long-form brief', async () => {
+    const { service, create } = setup();
+    await expect(
+      service.create('org-1', 'brand-1', 'user-1', {
+        ...input,
+        faceless: { voiceId: 'voice-1' },
+      }),
+    ).rejects.toThrow('Only a long-form brief can be a faceless video');
+    expect(create).not.toHaveBeenCalled();
+  });
   it('replays identical intent without re-resolving source or changed defaults', async () => {
     const { service, planning, source, create } = setup();
     const first = await service.create('org-1', 'brand-1', 'user-1', input);

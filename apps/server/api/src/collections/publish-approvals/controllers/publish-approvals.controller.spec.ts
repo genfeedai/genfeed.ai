@@ -4,11 +4,44 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
   serializeSingle: vi.fn((_request, _serializer, data) => data),
 }));
 
+import type { MembersService } from '@api/collections/members/services/members.service';
 import { PublishApprovalsController } from '@api/collections/publish-approvals/controllers/publish-approvals.controller';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
+import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
+
+const APPROVER_ORGANIZATION_ID = testId('org-approver');
+const APPROVER_USER_ID = testId('user-approver');
+
+function createApprovalContext(role: MemberRole) {
+  const membersService = {
+    findOne: vi.fn().mockResolvedValue({ id: 'member-1', role: { key: role } }),
+  };
+  const guard = new RolesGuard(
+    new Reflector(),
+    membersService as unknown as MembersService,
+  );
+  const context = {
+    getClass: () => PublishApprovalsController,
+    getHandler: () => PublishApprovalsController.prototype.create,
+    switchToHttp: () => ({
+      getRequest: () => ({
+        body: {},
+        params: {},
+        user: {
+          id: APPROVER_USER_ID,
+          organizationId: APPROVER_ORGANIZATION_ID,
+          userId: APPROVER_USER_ID,
+        },
+      }),
+    }),
+  };
+  return { context, guard };
+}
 
 describe('PublishApprovalsController', () => {
   it('requires the explicit approval scope for API key callers', () => {
@@ -19,6 +52,26 @@ describe('PublishApprovalsController', () => {
       ),
     ).toEqual([ApiKeyScope.POSTS_APPROVE]);
   });
+
+  it.each([MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR])(
+    'lets a %s member approve a post',
+    async (role) => {
+      const { context, guard } = createApprovalContext(role);
+
+      await expect(guard.canActivate(context as never)).resolves.toBe(true);
+    },
+  );
+
+  it.each([MemberRole.USER, MemberRole.ANALYTICS, MemberRole.SUPPORT])(
+    'refuses a %s member approving a post',
+    async (role) => {
+      const { context, guard } = createApprovalContext(role);
+
+      await expect(guard.canActivate(context as never)).rejects.toMatchObject({
+        status: 403,
+      });
+    },
+  );
 
   it('preserves organization-scoped approval creation', async () => {
     const service = {

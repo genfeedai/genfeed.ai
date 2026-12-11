@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 const neverPaid = vi.hoisted(() => ({ value: true }));
 vi.mock(
-  '@api/collections/credits/services/free-trial-state.util',
+  '@api/collections/credits/services/never-paid-state.util',
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import('@api/collections/credits/services/free-trial-state.util')
+      typeof import('@api/collections/credits/services/never-paid-state.util')
     >()),
     readIsNeverPaid: async () => neverPaid.value,
   }),

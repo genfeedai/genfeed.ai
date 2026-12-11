@@ -101,6 +101,9 @@ export class StoryboardLongFormEstimateService {
     brandId: string,
     userId: string,
   ) {
+    // A faceless video has no presenter render, so there is nothing to price.
+    if (track === 'aRoll' && config.plan.longForm?.isFaceless)
+      return Promise.resolve({ parts: 0, credits: 0, seconds: 0 });
     return this.aRoll.estimate(track, organizationId, brandId, userId, config);
   }
 }

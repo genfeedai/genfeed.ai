@@ -48,7 +48,7 @@ export interface PreparedDirectMediaRequest {
 export interface DirectMediaRequestContext {
   apiKey: string;
   signal?: AbortSignal;
-  onProviderSubmissionStarted?: () => void;
+  onProviderSubmissionStarted?: () => unknown;
 }
 
 export interface DirectMediaOutput {

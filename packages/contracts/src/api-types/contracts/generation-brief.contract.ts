@@ -183,6 +183,12 @@ export const imageGenerationBriefOutputSchema = z
       .optional(),
     height: z.number().int().positive().max(16_384).optional(),
     quality: z.string().trim().min(1).max(32).optional(),
+    // Resolution tier the caller asked for ("2K"); a compiler maps it onto the
+    // model's own field when the model prices or accepts one.
+    resolution: z.string().trim().min(1).max(32).optional(),
+    // A native transparent background; a compiler maps it onto the model's
+    // own field, or records it as omitted when the model has none.
+    transparentBackground: z.boolean().optional(),
     width: z.number().int().positive().max(16_384).optional(),
   })
   .strict()
@@ -201,7 +207,6 @@ export const videoGenerationBriefOutputSchema = imageGenerationBriefOutputSchema
     durationSeconds: z.number().positive().max(300).optional(),
     // Style preset id for models that restyle a source clip (Higgsfield).
     presetId: z.string().uuid().optional(),
-    resolution: z.string().trim().min(1).max(32).optional(),
   })
   .strict();
 

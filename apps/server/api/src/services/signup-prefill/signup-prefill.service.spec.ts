@@ -1,7 +1,7 @@
 import type { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
 import type { BrandPersistenceService } from '@api/collections/brands/services/brand-persistence.service';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
-import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
+import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import type { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
@@ -24,7 +24,7 @@ import {
 } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@api/collections/credits/services/free-trial-state.util', () => ({
+vi.mock('@api/collections/credits/services/never-paid-state.util', () => ({
   readIsNeverPaid: vi.fn().mockResolvedValue(false),
 }));
 vi.mock('@libs/security/destination-guard', () => ({

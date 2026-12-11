@@ -25,7 +25,10 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { z } from 'zod';
+import {
+  type EvaluationResponsePayload,
+  evaluationResponsePayloadSchema,
+} from './evaluation-response.schema';
 
 const JSON_OBJECT_PATTERN = /\{[\s\S]*\}/;
 
@@ -56,34 +59,6 @@ interface EvaluationConfig {
   maxContentLength: number;
   imageUrls?: string[];
 }
-
-const evaluationDimensionSchema = z
-  .object({ overall: z.number().min(0).max(100) })
-  .loose();
-const evaluationResponsePayloadSchema = z.object({
-  overallScore: z.number().min(0).max(100),
-  scores: z
-    .object({
-      brand: evaluationDimensionSchema.optional(),
-      engagement: evaluationDimensionSchema.optional(),
-      technical: evaluationDimensionSchema.optional(),
-      persuasion: z.unknown().optional(),
-    })
-    .optional(),
-  flags: z
-    .object({
-      isFlagged: z.boolean().optional(),
-      reasons: z.array(z.string()).optional(),
-      severity: z.string().optional(),
-    })
-    .optional(),
-  strengths: z.array(z.string()).optional(),
-  suggestions: z.array(z.string()).optional(),
-  weaknesses: z.array(z.string()).optional(),
-});
-type EvaluationResponsePayload = z.infer<
-  typeof evaluationResponsePayloadSchema
->;
 
 /**
  * The evaluation model reads images, not video, so a video is evaluated from

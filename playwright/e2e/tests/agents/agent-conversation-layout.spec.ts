@@ -468,6 +468,15 @@ test.describe('Agent master conversation layout', () => {
     authenticatedPage: page,
   }) => {
     await openMaster(page);
+    const showThreads = async () => {
+      await page
+        .getByRole('button', { name: 'Show threads', exact: true })
+        .click();
+      await expect(
+        page.getByRole('separator', { name: 'Resize panes' }),
+      ).toBeVisible();
+    };
+    await showThreads();
     const agent = page.getByTestId('agent-output-agent-pane');
     const divider = page.getByRole('separator', { name: 'Resize panes' });
     const before = await agent.boundingBox();
@@ -505,6 +514,7 @@ test.describe('Agent master conversation layout', () => {
     await expect(
       page.getByText('Schedule my posts for the week, take 8'),
     ).toBeVisible();
+    await showThreads();
     await expect(divider).toHaveAttribute('aria-valuenow', String(share));
     await expect
       .poll(async () => Math.abs((await paneWidthAt()) - expectedWidth))

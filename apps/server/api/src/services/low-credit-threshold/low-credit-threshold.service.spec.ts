@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LowCreditThresholdService } from './low-credit-threshold.service';
+
+vi.mock('@api/collections/credits/services/never-paid-state.util', () => ({
+  readIsNeverPaid: vi.fn(),
+}));
 
 function build(options: {
   defaultImageCredits?: number | null;
   latestPaidGrantCredits?: number | null;
-  trial?: { isTrialExpired: boolean; trialEndsAt: Date | null };
+  neverPaid?: boolean;
 }) {
   const getLatestPaidGrantCredits = vi
     .fn()
@@ -19,15 +24,9 @@ function build(options: {
   const settingsFindFirst = vi
     .fn()
     .mockResolvedValue({ defaultImageModel: 'org-image-model' });
+  vi.mocked(readIsNeverPaid).mockResolvedValue(options.neverPaid ?? false);
   const service = new LowCreditThresholdService(
     { organizationSetting: { findFirst: settingsFindFirst } } as never,
-    {
-      getState: vi
-        .fn()
-        .mockResolvedValue(
-          options.trial ?? { isTrialExpired: false, trialEndsAt: null },
-        ),
-    } as never,
     { getDefaultImageCredits } as never,
     { getLatestPaidGrantCredits } as never,
   );
@@ -35,13 +34,17 @@ function build(options: {
 }
 
 describe('LowCreditThresholdService', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('uses 10% of the latest paid grant for a paying organization', async () => {
     const { getDefaultImageCredits, service } = build({
       latestPaidGrantCredits: 5_000,
     });
 
     await expect(service.resolve('org-1')).resolves.toEqual({
-      isTrialSubject: false,
+      isNeverPaid: false,
       threshold: 500,
     });
     expect(getDefaultImageCredits).toHaveBeenCalledWith(
@@ -61,34 +64,14 @@ describe('LowCreditThresholdService', () => {
     });
   });
 
-  it('uses one default image for a never-paid organization in its trial', async () => {
-    const { getLatestPaidGrantCredits, service } = build({
-      trial: {
-        isTrialExpired: false,
-        trialEndsAt: new Date('2026-10-14T00:00:00.000Z'),
-      },
-    });
+  it('uses one default image for a never-paid organization', async () => {
+    const { getLatestPaidGrantCredits, service } = build({ neverPaid: true });
 
     await expect(service.resolve('org-1')).resolves.toEqual({
-      isTrialSubject: true,
+      isNeverPaid: true,
       threshold: 8,
     });
     expect(getLatestPaidGrantCredits).not.toHaveBeenCalled();
-  });
-
-  it('reports no threshold for an expired trial', async () => {
-    const { getDefaultImageCredits, service } = build({
-      trial: {
-        isTrialExpired: true,
-        trialEndsAt: new Date('2026-10-01T00:00:00.000Z'),
-      },
-    });
-
-    await expect(service.resolve('org-1')).resolves.toEqual({
-      isTrialSubject: true,
-      threshold: null,
-    });
-    expect(getDefaultImageCredits).not.toHaveBeenCalled();
   });
 
   it('reports no threshold when neither a price nor a paid grant is known', async () => {

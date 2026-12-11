@@ -459,6 +459,27 @@ test('every authenticated smoke spec belongs uniquely to its actual execution la
   }
 });
 
+test('every Cloud spec belongs uniquely to the required Cloud cohort directory', () => {
+  const plan = buildPlaywrightE2eTierPlan();
+  const cloudFiles = plan.discoveredFiles.filter((file) =>
+    file.startsWith('playwright/e2e/tests/cloud/'),
+  );
+  const cloudLaneFiles = plan.laneExcludedFiles
+    .filter(({ lane }) => lane === 'cloud')
+    .map(({ file }) => file)
+    .sort();
+
+  assert.ok(cloudFiles.length > 0);
+  assert.deepEqual(cloudLaneFiles, cloudFiles);
+  for (const file of cloudFiles) {
+    assert.equal(plan.selectedFiles.includes(file), false);
+    assert.equal(
+      plan.quarantinedFiles.some((quarantine) => quarantine.file === file),
+      false,
+    );
+  }
+});
+
 test('core CLI and CI shard runner launch identical duration-balanced shard args', () => {
   const rootDir = createFixture([]);
   writeFileSync(

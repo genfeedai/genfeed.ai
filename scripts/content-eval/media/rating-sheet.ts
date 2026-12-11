@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { MediaLadderSection } from './contracts';
+import type { MediaLadderSection, MediaMatchRecord } from './contracts';
 import { mediumSchema } from './contracts';
 
 /**
@@ -12,6 +12,21 @@ import { mediumSchema } from './contracts';
 
 export const pairRatingSchema = z.object({
   matchId: z.string(),
+  runId: z.string().optional(),
+  split: z.enum(['calibration', 'holdout']).nullable().optional(),
+  independentRatings: z
+    .array(
+      z.object({
+        reviewerId: z.string().min(1),
+        choice: z.enum(['a', 'b', 'tie']),
+      }),
+    )
+    .optional(),
+  isAdjudicated: z.boolean().optional(),
+  severeDefects: z
+    .object({ a: z.boolean(), b: z.boolean() })
+    .nullable()
+    .optional(),
   taskId: z.string(),
   medium: mediumSchema,
   /** Grouping the report needs (the #3470 cohort); null otherwise. */
@@ -35,11 +50,15 @@ export interface JudgeHumanAgreement {
 export function buildPairRatingSheet(
   section: MediaLadderSection,
   cohortOf: (taskId: string) => string | null = () => null,
+  runId?: string,
 ): PairRating[] {
   return section.matches
     .filter((record) => record.votes.length > 0)
     .map((record) =>
       pairRatingSchema.parse({
+        runId,
+        split: null,
+        severeDefects: null,
         aArtifact: record.match.a.artifactUrl,
         bArtifact: record.match.b.artifactUrl,
         cohort: cohortOf(record.match.taskId),
@@ -51,24 +70,54 @@ export function buildPairRatingSheet(
     );
 }
 
-/** A human tie agrees with a void verdict; otherwise the sides must match. */
+/** Failed or incomplete panels are not human ties. */
+export function comparablePanelChoice(
+  record: MediaMatchRecord,
+): 'a' | 'b' | 'tie' | null {
+  if (
+    record.votes.length < 3 ||
+    record.votes.some((vote) => vote.error !== null || vote.rawChoice === null)
+  )
+    return null;
+  if (record.match.verdict === 'a' || record.match.verdict === 'b')
+    return record.match.verdict;
+  return record.votes.filter((vote) => vote.rawChoice === 'tie').length >
+    record.votes.length / 2
+    ? 'tie'
+    : null;
+}
+
+export function ratingMatchesRecord(
+  rating: PairRating,
+  record: MediaMatchRecord,
+): boolean {
+  return (
+    rating.matchId === record.match.id &&
+    rating.taskId === record.match.taskId &&
+    rating.medium === record.medium &&
+    rating.aArtifact === record.match.a.artifactUrl &&
+    rating.bArtifact === record.match.b.artifactUrl
+  );
+}
+
 export function scoreJudgeHumanAgreement(
   section: MediaLadderSection,
   ratings: readonly PairRating[],
 ): JudgeHumanAgreement {
-  const verdicts = new Map(
-    section.matches.map((record) => [record.match.id, record.match.verdict]),
-  );
   const rated = ratings.filter((rating) => rating.humanChoice !== null);
-  const comparable = rated.filter((rating) => verdicts.has(rating.matchId));
-  const agreeing = comparable.filter((rating) => {
-    const verdict = verdicts.get(rating.matchId);
-    return rating.humanChoice === 'tie'
-      ? verdict === 'void'
-      : verdict === rating.humanChoice;
-  }).length;
+  const comparable = rated.flatMap((rating) => {
+    const record = section.matches.find((entry) =>
+      ratingMatchesRecord(rating, entry),
+    );
+    const choice = record && comparablePanelChoice(record);
+    return choice ? [{ human: rating.humanChoice, choice }] : [];
+  });
   return {
-    agreement: comparable.length > 0 ? agreeing / comparable.length : null,
+    agreement:
+      comparable.length > 0
+        ? comparable.filter((pair) => pair.human === pair.choice).length /
+          comparable.length
+        : null,
     comparable: comparable.length,
     rated: rated.length,
   };

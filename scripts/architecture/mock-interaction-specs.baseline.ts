@@ -151,7 +151,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/videos/controllers/captions/videos-captions.controller.spec.ts',
   'apps/server/api/src/collections/videos/services/avatar-video-generation.service.spec.ts',
   'apps/server/api/src/collections/videos/services/crun-video-generation.service.spec.ts',
-  'apps/server/api/src/collections/videos/services/video-generation-execution.service.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/videos/services/video-generation-provider-dispatch.service.spec.ts',
   'apps/server/api/src/collections/videos/services/video-generation.service.spec.ts',
@@ -165,7 +164,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/services/workflow-execution-queue.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-execution-runner.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-executor.service.spec.ts',
-  'apps/server/api/src/collections/workflows/services/workflow-generation-admission-plan.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-lip-sync-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-media-generation-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-media-generation-executor-registrar.upscale.spec.ts',

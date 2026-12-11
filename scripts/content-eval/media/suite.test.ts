@@ -11,6 +11,7 @@ import { buildReport } from '../report';
 import { runContentEval } from '../runner';
 import { pairRatingSchema } from './rating-sheet';
 import { mediaReportSchema } from './report';
+import { readMediaCalibration } from './suite';
 
 const JUDGES = [
   'anthropic/claude-sonnet-5',
@@ -156,6 +157,33 @@ describe('media-ladder suite (stub dispatcher)', () => {
     ).rejects.toThrow(/Fewer than 3 eligible cross-family judges/);
   });
 
+  it('distinguishes unassessed video evidence from a provider failure without approving an answer', async () => {
+    const { report } = await runContentEval(
+      options(['--medium=video', '--include-drafts=true'], {
+        models: ['prunaai/p-video'],
+      }),
+    );
+    const media = mediaReportSchema.parse(report.media);
+    expect(
+      media.ladder.matches
+        .flatMap((record) => record.votes)
+        .every(
+          (vote) =>
+            vote.assessmentState === 'unassessed' &&
+            vote.error === null &&
+            vote.rawChoice === null,
+        ),
+    ).toBe(true);
+    expect(report.outcome.rows.every((row) => row.isAccepted !== true)).toBe(
+      true,
+    );
+    expect(
+      report.outcome.thresholdChecks.find(
+        (check) => check.id === 'media-judge-failure-rate',
+      )?.actual,
+    ).toBe(0);
+  });
+
   it('does not mark decision-grade a passing calibration report that never assessed model quality', async () => {
     const { report: judgeReport } = await runContentEval(
       options(['--task-set=bench'], {
@@ -201,10 +229,10 @@ describe('media-ladder suite (stub dispatcher)', () => {
     );
     const media = mediaReportSchema.parse(report.media);
     expect(media.ladder.calibration.isDecisionGrade).toBe(false);
-    expect(media.ladder.calibration.reason).toContain('stub dispatcher');
+    expect(media.ladder.calibration.reason).toContain('Stub media run');
   });
 
-  it('marks decision-grade a passing live calibration report for the same judge panel', async () => {
+  it('rejects a passing live text report as vision calibration', async () => {
     const { report: judgeReport } = await runContentEval(
       options(['--task-set=bench'], {
         fixturePath: JUDGE_FIXTURE,
@@ -245,6 +273,18 @@ describe('media-ladder suite (stub dispatcher)', () => {
       options(['--task-set=bench', `--calibration-report=${calibrationPath}`]),
     );
     const media = mediaReportSchema.parse(report.media);
-    expect(media.ladder.calibration.isDecisionGrade).toBe(true);
+    expect(media.ladder.calibration.isDecisionGrade).toBe(false);
+    const linked = readMediaCalibration(
+      [`--calibration-report=${calibrationPath}`],
+      JUDGES.map((modelId) => ({
+        modelId,
+        family: modelId.split('/')[0] ?? modelId,
+      })),
+      'image',
+    );
+    expect(linked.isDecisionGrade).toBe(false);
+    expect(linked.reason).toContain(
+      'text or stub judge reports cannot calibrate vision',
+    );
   });
 });

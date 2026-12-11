@@ -671,7 +671,7 @@ export function classifyMcpToolFailure(
     return compactToolError({
       code: 'publishing_held',
       message:
-        'Publishing is held by the brand Policy or generation review. A member must review the existing release in Genfeed before it can publish: the post page lists why it was held, under Needs you, with an Approve and schedule button. Do not create another release.',
+        'Publishing is held by the brand Policy or generation review. A member must review the existing release in Genfeed before it can publish. If the post is paused, its page lists why it was held under Needs you, with an Approve and schedule button. If the post is back to a draft, it has no such button: the member opens the post and schedules it again from there. Do not create another release.',
     });
   }
 

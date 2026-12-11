@@ -125,6 +125,39 @@ describe('ContentCalendar Week view with the real renderer', () => {
     expect(screen.queryByText('10:30am')).not.toBeInTheDocument();
   });
 
+  it('updates the displayed minute when the same post is rescheduled', async () => {
+    const props = {
+      getEventColor: () => '#808080',
+      initialView: 'week',
+      onDatesChange: vi.fn(),
+      onEventClick: vi.fn(),
+      timezone: 'Europe/Malta',
+    } satisfies Omit<
+      ContentCalendarProps<CalendarItem>,
+      'items' | 'onToolbarChange'
+    >;
+    const item = {
+      id: 'rescheduled-post',
+      status: 'scheduled',
+      title: 'Café edits',
+    };
+    const { rerender } = render(
+      <ContentCalendarView
+        {...props}
+        items={[{ ...item, scheduledDate: '2026-10-28T18:50:00Z' }]}
+      />,
+    );
+    expect(await screen.findByText('7:50pm')).toBeInTheDocument();
+    rerender(
+      <ContentCalendarView
+        {...props}
+        items={[{ ...item, scheduledDate: '2026-10-28T19:15:00Z' }]}
+      />,
+    );
+    expect(await screen.findByText('8:15pm')).toBeInTheDocument();
+    expect(screen.queryByText('7:50pm')).not.toBeInTheDocument();
+  });
+
   it('labels an afternoon event with its meridiem, never as the same hour in the morning', async () => {
     vi.stubEnv('TZ', 'UTC');
     render(

@@ -1,7 +1,6 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import * as deployment from '@genfeedai/config';
 import { IngredientStatus } from '@genfeedai/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SystemEmailEligibilityService } from './system-email-eligibility.service';
 
 const input = {
@@ -9,10 +8,6 @@ const input = {
   userId: 'user-1',
   templateKey: 'welcome-day-2',
 };
-// A rollout long past, so windows run from organization creation.
-const configGet = vi.fn((key: string): string | undefined =>
-  key === 'FREE_TRIAL_ROLLOUT_AT' ? '2026-01-01T00:00:00.000Z' : undefined,
-);
 
 function fixture() {
   const prisma = {
@@ -33,7 +28,6 @@ function fixture() {
     prisma,
     service: new SystemEmailEligibilityService(
       prisma as unknown as PrismaService,
-      { apiUrl: '', get: configGet },
     ),
   };
 }
@@ -138,57 +132,11 @@ describe('send-time system email eligibility', () => {
   });
 });
 
-describe('free-trial notice eligibility at send time', () => {
-  const HOUR_MS = 3_600_000;
-  const neverPaid = (
-    createdHoursAgo: number,
-    subscriptions: unknown[] = [],
-  ) => ({
-    billingAccount: null,
-    createdAt: new Date(Date.now() - createdHoursAgo * HOUR_MS),
-    creditTransactions: [],
-    isProactiveOnboarding: false,
-    subscriptions,
-    user: { userSubscription: null },
-    warmupAccounts: [],
-  });
-
-  beforeEach(() => {
-    vi.spyOn(deployment, 'usesMeteredCredits').mockReturnValue(true);
-    vi.spyOn(deployment, 'isSelfHostedDeployment').mockReturnValue(false);
-  });
-  afterEach(() => vi.restoreAllMocks());
-
-  it.each([
-    ['trial-ending', 50, true],
-    ['trial-ending', 80, false],
-    ['trial-credits-low', 10, true],
-    ['trial-credits-low', 80, false],
-    ['trial-ended', 80, true],
-  ])('%s at %sh after creation → %s', async (templateKey, hours, expected) => {
-    const { prisma, service } = fixture();
-    prisma.organization.findFirst.mockResolvedValue(neverPaid(hours));
-    expect(await service.shouldSend({ ...input, templateKey })).toBe(expected);
-  });
-
-  it('keeps "ends soon" for a legacy organization inside its rollout grace', async () => {
-    const { prisma, service } = fixture();
-    prisma.organization.findFirst.mockResolvedValue(neverPaid(24 * 400));
-    configGet.mockImplementationOnce(() =>
-      new Date(Date.now() - 50 * HOUR_MS).toISOString(),
-    );
-    expect(
-      await service.shouldSend({ ...input, templateKey: 'trial-ending' }),
-    ).toBe(true);
-  });
-
+describe('retired free-trial notices', () => {
   it.each(['trial-ending', 'trial-ended', 'trial-credits-low'])(
-    'drops %s once the organization has paid',
+    'never sends a queued %s: the free trial is gone',
     async (templateKey) => {
-      const { prisma, service } = fixture();
-      prisma.organization.findFirst.mockResolvedValue(
-        neverPaid(80, [{ id: 'sub' }]),
-      );
+      const { service } = fixture();
       expect(await service.shouldSend({ ...input, templateKey })).toBe(false);
     },
   );

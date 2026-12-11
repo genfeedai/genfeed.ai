@@ -14,6 +14,7 @@ import {
 import {
   normalizeStoryboardLongForm,
   STORYBOARD_LONG_FORM_DEFAULT_RUNTIME_SECONDS,
+  STORYBOARD_PRESENTER_NAME,
   storyboardLongFormRuntime,
 } from '@api/collections/content-runs/services/storyboard-long-form-draft';
 import {
@@ -127,6 +128,66 @@ function resolveStoryboardPlanSettings(
     : settings;
 }
 
+/** The empty plan a new run starts from: no shots, or just the seed still. */
+function newStoryboardPlan(
+  input: CreateStoryboardRun,
+  settings: ReturnType<typeof resolveStoryboardPlanSettings>,
+  isLongForm: boolean,
+): StoryboardPlan {
+  // A faceless video has no presenter on camera, only the voice that speaks
+  // the narration.
+  const faceless = input.faceless
+    ? { presenterId: randomUUID(), voiceId: input.faceless.voiceId }
+    : undefined;
+  const seedImageAssetId =
+    input.source.kind === 'brief' ? input.source.seedImageAssetId : undefined;
+  return storyboardPlanSchema.parse({
+    ...settings,
+    ...(input.faceless && faceless
+      ? {
+          format: input.faceless.format ?? '9:16',
+          cast: [
+            {
+              id: faceless.presenterId,
+              name: STORYBOARD_PRESENTER_NAME,
+              referenceAssetIds: [],
+              voiceId: faceless.voiceId,
+            },
+          ],
+        }
+      : {}),
+    title: '',
+    logline: '',
+    ...(isLongForm
+      ? {
+          runtimeBudgetSeconds: null,
+          longForm: {
+            runtimeBudgetSeconds: STORYBOARD_LONG_FORM_DEFAULT_RUNTIME_SECONDS,
+            ...(faceless
+              ? { isFaceless: true, presenterId: faceless.presenterId }
+              : {}),
+            segments: [],
+          },
+        }
+      : {}),
+    shots:
+      seedImageAssetId && !isLongForm
+        ? [
+            {
+              id: randomUUID(),
+              ordinal: 1,
+              action: '',
+              onScreenSpeaker: false,
+              durationSeconds: null,
+              stillAssetId: seedImageAssetId,
+              stillFreshness: 'stale',
+              transition: 'cut',
+            },
+          ]
+        : [],
+  });
+}
+
 @Traced()
 @Injectable()
 export class StoryboardRunsService {
@@ -147,6 +208,13 @@ export class StoryboardRunsService {
     body: unknown,
   ): Promise<StoryboardRun> {
     const input = parseInput(createStoryboardRunSchema, body);
+    if (
+      input.faceless &&
+      !(input.source.kind === 'brief' && input.source.length === 'long_form')
+    )
+      throw new BadRequestException(
+        'Only a long-form brief can be a faceless video.',
+      );
     const submittedInputHash = createHash('sha256')
       .update(canonicalInput(input))
       .digest('hex');
@@ -190,40 +258,7 @@ export class StoryboardRunsService {
                 (reference) => reference.assetId,
               ),
             );
-            const seedImageAssetId =
-              input.source.kind === 'brief'
-                ? input.source.seedImageAssetId
-                : undefined;
-            const plan = storyboardPlanSchema.parse({
-              ...settings,
-              title: '',
-              logline: '',
-              ...(isLongForm
-                ? {
-                    runtimeBudgetSeconds: null,
-                    longForm: {
-                      runtimeBudgetSeconds:
-                        STORYBOARD_LONG_FORM_DEFAULT_RUNTIME_SECONDS,
-                      segments: [],
-                    },
-                  }
-                : {}),
-              shots:
-                seedImageAssetId && !isLongForm
-                  ? [
-                      {
-                        id: randomUUID(),
-                        ordinal: 1,
-                        action: '',
-                        onScreenSpeaker: false,
-                        durationSeconds: null,
-                        stillAssetId: seedImageAssetId,
-                        stillFreshness: 'stale',
-                        transition: 'cut',
-                      },
-                    ]
-                  : [],
-            });
+            const plan = newStoryboardPlan(input, settings, isLongForm);
             await this.source.validatePlanAssets(organizationId, brandId, plan);
             const config: StoryboardRunConfig = {
               origin: 'native',

@@ -21,11 +21,13 @@ import {
   requireExternalId,
 } from '@api/collections/images/services/image-generation-batch.util';
 import { releaseImageOutput } from '@api/collections/images/services/image-generation-completion.util';
+import { ImageGenerationDispatchClaimService } from '@api/collections/images/services/image-generation-dispatch-claim.service';
 import {
   resolveImageDispatchExecutePath,
   shouldFailAdditionalActivity,
   shouldTrackSequentialOutputInResponse,
 } from '@api/collections/images/services/image-generation-dispatch-path.util';
+import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import {
   hydrateImageGenerationContext,
   resolveQueuedByokKey,
@@ -56,8 +58,6 @@ import { ByokService } from '@api/services/byok/byok.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { MediaGenerationCostService } from '@api/services/media-vendor-cost/media-generation-cost.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { GenerationEventWebhookService } from '@api/services/webhook-client/generation-event-webhook.service';
-import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { IngredientStatus } from '@genfeedai/contracts';
@@ -77,6 +77,7 @@ type ActiveOutputDispatch = {
 };
 
 const MAX_PARALLEL_IMAGE_OUTPUTS = 4;
+type ContextIds = WeakMap<ImageGenerationContext, Set<string>>;
 
 /**
  * Coordinates provider-neutral output persistence and completion behavior.
@@ -86,10 +87,7 @@ const MAX_PARALLEL_IMAGE_OUTPUTS = 4;
 @Traced()
 @Injectable()
 export class ImageGenerationProviderDispatchService {
-  private readonly acceptedOutputs = new WeakMap<
-    ImageGenerationContext,
-    Set<string>
-  >();
+  private readonly acceptedOutputs: ContextIds = new WeakMap();
   private readonly batchDocuments = new WeakMap<
     ImageGenerationContext,
     OutputDocument[]
@@ -98,15 +96,14 @@ export class ImageGenerationProviderDispatchService {
   private readonly activeDispatch =
     new AsyncLocalStorage<ActiveOutputDispatch>();
 
-  private readonly submissionStarted = new WeakMap<
-    ImageGenerationContext,
-    Set<string>
-  >();
+  private readonly submissionStarted: ContextIds = new WeakMap();
 
-  private beginSubmission(
+  /** Writes the durable marker before every provider POST; no POST if it fails. */
+  private async beginSubmission(
     context: ImageGenerationContext,
     ingredientIds: readonly string[],
-  ): void {
+  ): Promise<void> {
+    await this.dispatchClaims.markSubmissionStarted(context);
     const started = this.submissionStarted.get(context) ?? new Set<string>();
     for (const id of ingredientIds) started.add(id);
     this.submissionStarted.set(context, started);
@@ -114,10 +111,9 @@ export class ImageGenerationProviderDispatchService {
 
   constructor(
     private readonly activityRecorder: ActivityRecorderService,
-    private readonly failedGenerationService: FailedGenerationService,
+    private readonly failureEvents: ImageGenerationFailureEventsService,
     private readonly filesClientService: FilesClientService,
     private readonly generationBilling: GenerationBillingService,
-    private readonly generationEventWebhookService: GenerationEventWebhookService,
     private readonly mediaGenerationCostService: MediaGenerationCostService,
     private readonly imagesService: ImagesService,
     private readonly loggerService: LoggerService,
@@ -126,6 +122,7 @@ export class ImageGenerationProviderDispatchService {
     private readonly sharedService: SharedService,
     private readonly websocketService: NotificationsPublisherService,
     private readonly receipts: ImageGenerationReceiptsService,
+    private readonly dispatchClaims: ImageGenerationDispatchClaimService,
     @Optional()
     private readonly imageGenerationQueue?: ImageGenerationQueueService,
     @Optional()
@@ -340,6 +337,14 @@ export class ImageGenerationProviderDispatchService {
         return;
       }
 
+      if (await this.dispatchClaims.isSubmissionStarted(context)) {
+        // A redelivered job: the provider may already hold this request.
+        this.loggerService.warn('Skipping resubmitted image', {
+          ingredientId: jobData.ingredientId,
+        });
+        return;
+      }
+
       const byok = await resolveQueuedByokKey(this.byokService, jobData);
       if (!byok.ok) {
         const error = new Error(byok.reason);
@@ -504,7 +509,7 @@ export class ImageGenerationProviderDispatchService {
   ): Promise<string> {
     try {
       if (!provider.tracksSubmissionStarted)
-        this.beginSubmission(context, [context.ingredientData.id]);
+        await this.beginSubmission(context, [context.ingredientData.id]);
       const result = await provider.generate();
       const externalId = requireExternalId(result);
       await this.patchExternalId(
@@ -550,7 +555,7 @@ export class ImageGenerationProviderDispatchService {
       );
       this.batchDocuments.set(context, documents);
       if (!provider.tracksSubmissionStarted)
-        this.beginSubmission(
+        await this.beginSubmission(
           context,
           documents.map(({ ingredientData }) => ingredientData.id),
         );
@@ -649,7 +654,7 @@ export class ImageGenerationProviderDispatchService {
         { externalProvider: initialExternalProvider },
         async () => {
           if (!provider.tracksSubmissionStarted)
-            this.beginSubmission(context, [context.ingredientData.id]);
+            await this.beginSubmission(context, [context.ingredientData.id]);
           const primaryResult = await provider.generate();
           const externalId = requireExternalId(primaryResult);
           await this.patchExternalId(
@@ -739,7 +744,7 @@ export class ImageGenerationProviderDispatchService {
         { document: documents, externalProvider: initialExternalProvider },
         async () => {
           if (!provider.tracksSubmissionStarted)
-            this.beginSubmission(context, [documents.ingredientData.id]);
+            await this.beginSubmission(context, [documents.ingredientData.id]);
           const result = await provider.generate();
           await Promise.all([
             this.patchExternalId(
@@ -907,9 +912,16 @@ export class ImageGenerationProviderDispatchService {
         claimOutputDisposition: (current, id, disposition) =>
           this.claimOutputDisposition(current, id, disposition),
         completionServices: this.completionServices,
-        failedGenerationService: this.failedGenerationService,
-        generationEventWebhookService: this.generationEventWebhookService,
+        failedGenerationService: this.failureEvents.failedGeneration,
+        generationEventWebhookService: this.failureEvents.webhook,
         loggerService: this.loggerService,
+        onSubmissionUncertain: () =>
+          this.dispatchClaims.markUncertain(context, ingredientId.toString()),
+        onFailureConfirmed: () =>
+          this.dispatchClaims.releaseIfUnfenced(
+            context,
+            this.acceptedOutputs.get(context),
+          ),
       },
       {
         context,
@@ -962,6 +974,7 @@ export class ImageGenerationProviderDispatchService {
     context: ImageGenerationContext,
     ingredientId: ImageGenerationSavedIngredient['id'],
   ): Promise<void> {
+    await this.dispatchClaims.bindOutput(context, ingredientId.toString());
     this.receipts.open(context, ingredientId);
     const request = this.billingRequest(context);
     const amount = request.creditsConfig?.amount;
@@ -979,7 +992,7 @@ export class ImageGenerationProviderDispatchService {
       generationBilling: this.generationBilling,
       loggerService: this.loggerService,
       mediaGenerationCostService: this.mediaGenerationCostService,
-      generationEventWebhookService: this.generationEventWebhookService,
+      generationEventWebhookService: this.failureEvents.webhook,
     };
   }
 }

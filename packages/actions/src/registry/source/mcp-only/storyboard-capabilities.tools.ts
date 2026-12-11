@@ -11,7 +11,7 @@ const stage = {
   type: 'string',
   enum: ['cutaways', 'animatic', 'presenter'],
   description:
-    'cutaways: B-roll stills. animatic: cheap spoken draft. presenter: HeyGen Avatar IV render.',
+    'cutaways: B-roll stills. animatic: cheap spoken draft, and the final voiceover of a faceless video. presenter: HeyGen Avatar IV render, never used by a faceless video.',
 };
 const cutawayIds = {
   type: 'array',
@@ -47,7 +47,7 @@ export const MCP_STORYBOARD_CAPABILITY_TOOLS: SourceTool[] = [
   {
     name: 'storyboard_long_form',
     description:
-      'Work on a long-form storyboard (voice note to presenter video). create starts one from a transcript or idea dump (brief); get reads the run and plan; draft_plan drafts or revises the plan from the brief (instruction); edit_script rewrites segment narration and cutaway briefs by id; approve_plan locks it; quote prices one paid stage and returns its inputHash; estimate prices every stage still left for the whole video without holding credits; translate copies the storyboard into a new one with the script in another language, keeping the presenter, cutaways and stills, and returns the copy; reconcile picks up finished renders; assemble opens the animatic or final edit as an Editor project. Never charges credits.',
+      'Work on a long-form storyboard (voice note to presenter video). create starts one from a transcript or idea dump (brief), or with faceless a voiceover-and-B-roll video with no presenter, the cheap way to make a video without a video model; get reads the run and plan; draft_plan drafts or revises the plan from the brief (instruction); edit_script rewrites segment narration and cutaway briefs by id; approve_plan locks it; quote prices one paid stage and returns its inputHash; estimate prices every stage still left for the whole video without holding credits; translate copies the storyboard into a new one with the script in another language, keeping the presenter, cutaways and stills, and returns the copy; reconcile picks up finished renders; assemble opens the animatic or final edit as an Editor project. Never charges credits.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -81,6 +81,17 @@ export const MCP_STORYBOARD_CAPABILITY_TOOLS: SourceTool[] = [
           maxLength: 20000,
           description:
             'create only: the voice-note transcript or idea dump to script.',
+        },
+        faceless: {
+          type: 'object',
+          additionalProperties: false,
+          description:
+            'create only: make a faceless video, a voiceover over B-roll stills with captions and no presenter on screen. voiceId is a saved voice from get_generation_catalog (type voice); format defaults to 9:16. Stage animatic is then the final voiceover, stage presenter is not used, and assemble with track final opens the finished edit.',
+          properties: {
+            voiceId: id,
+            format: { type: 'string', enum: ['9:16', '16:9', '1:1'] },
+          },
+          required: ['voiceId'],
         },
         expectedRevision: {
           ...revision,

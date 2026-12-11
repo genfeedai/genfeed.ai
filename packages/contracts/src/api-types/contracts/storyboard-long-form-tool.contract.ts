@@ -7,6 +7,7 @@ import {
 } from './storyboard-plan.contract';
 import {
   controlStoryboardRunSchema,
+  createStoryboardRunSchema,
   draftStoryboardPlanSchema,
   translateStoryboardRunSchema,
 } from './storyboard-run.contract';
@@ -41,6 +42,8 @@ export const storyboardLongFormToolSchema = z.discriminatedUnion('action', [
       clientRequestId: z.string().uuid(),
       /** The voice-note transcript or written idea dump. */
       brief: z.string().trim().min(1).max(STORYBOARD_LONG_BRIEF_MAX_CHARACTERS),
+      /** A voiceover video with no presenter: spoken by this saved voice. */
+      faceless: createStoryboardRunSchema.shape.faceless,
     })
     .strict(),
   z.object({ ...run, action: z.literal('get') }).strict(),

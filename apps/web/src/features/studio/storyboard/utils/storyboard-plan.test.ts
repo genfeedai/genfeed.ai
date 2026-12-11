@@ -283,6 +283,40 @@ describe('long-form plan editing', () => {
     ).toEqual(['no script']);
     expect(storyboardLongFormApprovalProblems(plan, messages)).toEqual([]);
   });
+  it('asks a faceless presenter for a voice and not an avatar image', () => {
+    const faceless = (voiceId?: string) =>
+      ({
+        ...longFormPlan,
+        cast: [
+          {
+            id: 'presenter-1',
+            name: 'Presenter',
+            referenceAssetIds: [],
+            ...(voiceId ? { voiceId } : {}),
+          },
+        ],
+        longForm: {
+          runtimeBudgetSeconds: 600,
+          presenterId: 'presenter-1',
+          isFaceless: true,
+          segments: [
+            {
+              id: 'segment-1',
+              ordinal: 1,
+              narration: 'Hello.',
+              estimatedSeconds: 1,
+              cutaways: [],
+            },
+          ],
+        },
+      }) as StoryboardPlan;
+    expect(storyboardLongFormApprovalProblems(faceless(), messages)).toEqual([
+      'presenter',
+    ]);
+    expect(
+      storyboardLongFormApprovalProblems(faceless('voice-1'), messages),
+    ).toEqual([]);
+  });
 });
 
 describe('storyboardSlideshowApprovalProblems', () => {

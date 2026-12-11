@@ -215,6 +215,10 @@ export const handleImageProviderFailure = traced(
       failedGenerationService: FailedGenerationService;
       generationEventWebhookService: GenerationEventWebhookService;
       loggerService: LoggerService;
+      /** The output's provider outcome is unknown: its request must stay fenced. */
+      onSubmissionUncertain?: () => void;
+      /** The output is confirmed failed: its request may be retried once none is fenced. */
+      onFailureConfirmed?: () => Promise<void>;
     },
     params: {
       context: ImageGenerationContext;
@@ -239,6 +243,7 @@ export const handleImageProviderFailure = traced(
         error,
         { ingredientId },
       );
+      dependencies.onSubmissionUncertain?.();
       throw error;
     }
     const providerMessage = getErrorMessage(error);
@@ -259,6 +264,7 @@ export const handleImageProviderFailure = traced(
     );
     if (!claimed) throw error;
     dependencies.loggerService.error(`${label} failed`, error);
+    await dependencies.onFailureConfirmed?.();
     await releaseImageOutput(
       dependencies.completionServices,
       context,

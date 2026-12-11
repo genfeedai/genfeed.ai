@@ -114,7 +114,7 @@ export async function createLiveDispatcher(): Promise<EvalDispatcher> {
         costUsd: 0,
         promptTokens: 0,
       };
-      let modelVersion = request.model;
+      let modelVersion = 'unreported';
       let provider = servedProvider(null, request.model);
       let hasUsage = false;
       let finishReason: EvalFinishReason | null = null;
@@ -123,30 +123,45 @@ export async function createLiveDispatcher(): Promise<EvalDispatcher> {
       // provenance so a re-run uses the same one once it does.
       let value: TResult;
       try {
-        value = await service.completeStructured({
-          max_tokens: request.maxTokens,
-          messages: request.messages.map(toOpenRouterMessage),
-          model: request.model,
-          onAttempt: (response) => {
-            // A repair retry is a second billed call; sum both.
-            hasUsage = hasUsage || response.usage !== undefined;
-            usage.promptTokens += response.usage?.prompt_tokens ?? 0;
-            usage.completionTokens += response.usage?.completion_tokens ?? 0;
-            const cost = response.usage?.cost;
-            usage.costUsd =
-              usage.costUsd === null || typeof cost !== 'number'
-                ? null
-                : usage.costUsd + cost;
-            modelVersion = response.model ?? modelVersion;
-            provider = servedProvider(response, request.model);
-            finishReason = toEvalFinishReason(
-              response.choices?.[0]?.finish_reason,
-            );
-          },
-          schema: request.schema,
-          schemaName: request.schemaName,
-          temperature: request.temperature,
-        });
+        const recordAttempt = (response: OpenRouterChatCompletionResponse) => {
+          // A repair retry is a second billed call; sum both.
+          hasUsage = hasUsage || response.usage !== undefined;
+          usage.promptTokens += response.usage?.prompt_tokens ?? 0;
+          usage.completionTokens += response.usage?.completion_tokens ?? 0;
+          const cost = response.usage?.cost;
+          usage.costUsd =
+            usage.costUsd === null || typeof cost !== 'number'
+              ? null
+              : usage.costUsd + cost;
+          modelVersion = response.model ?? modelVersion;
+          provider = servedProvider(response, request.model);
+          finishReason = toEvalFinishReason(
+            response.choices?.[0]?.finish_reason,
+          );
+        };
+        if (request.decoding === 'text') {
+          const response = await service.chatCompletion({
+            max_tokens: request.maxTokens,
+            messages: request.messages.map(toOpenRouterMessage),
+            model: request.model,
+            temperature: request.temperature,
+          });
+          recordAttempt(response);
+          const content = response.choices[0]?.message?.content;
+          if (typeof content !== 'string')
+            throw new Error('Production text evaluation returned no text');
+          value = request.schema.parse(content.trim());
+        } else {
+          value = await service.completeStructured({
+            max_tokens: request.maxTokens,
+            messages: request.messages.map(toOpenRouterMessage),
+            model: request.model,
+            onAttempt: recordAttempt,
+            schema: request.schema,
+            schemaName: request.schemaName,
+            temperature: request.temperature,
+          });
+        }
       } catch (error: unknown) {
         // Attempts that completed before the failure were billed; a call
         // that never answered reports null so the ledger charges the

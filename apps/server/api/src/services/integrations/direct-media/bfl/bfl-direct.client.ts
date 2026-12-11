@@ -211,7 +211,7 @@ export class BflDirectClient implements DirectMediaClient {
       );
     }
     const body = JSON.stringify(prepared.body);
-    context.onProviderSubmissionStarted?.();
+    await context.onProviderSubmissionStarted?.();
     const response = await requestDirectMediaJson(
       this.transport,
       prepared.endpoint,

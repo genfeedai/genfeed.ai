@@ -64,7 +64,12 @@ const VISUAL_PARAMETERS = [
 export const MEDIA_GENERATION_TYPE_PARAMETERS: Readonly<
   Record<MediaGenerationType, ReadonlySet<string>>
 > = {
-  image: new Set([...SHARED_PARAMETERS, ...VISUAL_PARAMETERS, 'outputs']),
+  image: new Set([
+    ...SHARED_PARAMETERS,
+    ...VISUAL_PARAMETERS,
+    'outputs',
+    'transparentBackground',
+  ]),
   music: new Set([
     ...SHARED_PARAMETERS,
     ...STRUCTURED_MEDIA_PARAMETERS,

@@ -20,7 +20,7 @@ type MockFn = ReturnType<typeof vi.fn>;
 
 interface MockPrisma {
   warmupAccount: { findFirst: MockFn };
-  brand: { findFirst: MockFn };
+  brand: { findFirst: MockFn; findMany: MockFn };
   $queryRaw: MockFn;
   $transaction: MockFn;
   invitation: {
@@ -56,6 +56,7 @@ interface MockPrisma {
 interface InvitationRow {
   acceptedAt: Date | null;
   acceptedByUserId: string | null;
+  brandIds: string[];
   createdAt: Date;
   email: string;
   expiresAt: Date;
@@ -100,6 +101,7 @@ function makeInvitation(overrides: Partial<InvitationRow> = {}): InvitationRow {
   return {
     acceptedAt: null,
     acceptedByUserId: null,
+    brandIds: [],
     createdAt: now,
     email: 'new@example.com',
     expiresAt: new Date('2026-06-30T12:00:00.000Z'),
@@ -149,6 +151,7 @@ function buildPrisma(): MockPrisma {
     warmupAccount: { findFirst: vi.fn().mockResolvedValue(null) },
     brand: {
       findFirst: vi.fn().mockResolvedValue({ id: 'brand_default_123' }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     $queryRaw: vi.fn(),
     $transaction: vi.fn(),
@@ -368,6 +371,7 @@ describe('InvitationService', () => {
       });
 
       const result = await service.createInvitation({
+        brandIds: ['brand_a', 'brand_a', 'brand_b'],
         email: 'NEW@Example.COM',
         firstName: 'New',
         invitedByUserId: userId,
@@ -387,6 +391,7 @@ describe('InvitationService', () => {
       });
       expect(prisma.invitation.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
+          brandIds: ['brand_a', 'brand_b'],
           email: 'new@example.com',
           invitedByUserId: userId,
           organizationId: orgId,
@@ -874,6 +879,7 @@ describe('InvitationService', () => {
       });
       expect(prisma.member.update).toHaveBeenCalledWith({
         data: {
+          brands: { connect: [] },
           isActive: true,
           roleId,
           roleKey,
@@ -925,6 +931,7 @@ describe('InvitationService', () => {
       });
       expect(prisma.member.create).toHaveBeenCalledWith({
         data: {
+          brands: { connect: [] },
           currentBrandId: 'brand_default_123',
           isActive: true,
           organizationId: orgId,
@@ -937,6 +944,72 @@ describe('InvitationService', () => {
       expect(
         accessBootstrapCacheService.invalidateForUser,
       ).toHaveBeenCalledExactlyOnceWith(userId);
+    });
+
+    it('gives a new member the invited brands and starts them on the first one', async () => {
+      const { prisma, service } = buildService();
+      prisma.invitation.findUnique.mockResolvedValue(
+        makeInvitation({ brandIds: ['brand_b', 'brand_a', 'brand_gone'] }),
+      );
+      prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue(makeUser({ isInvited: false }));
+      prisma.setting.create.mockResolvedValue({ id: 'setting_123' });
+      prisma.member.findFirst.mockResolvedValue(null);
+      // brand_gone was deleted after the invitation went out, so it is not found.
+      prisma.brand.findMany.mockResolvedValue([
+        { id: 'brand_a' },
+        { id: 'brand_b' },
+      ]);
+      prisma.member.create.mockResolvedValue(makeMember({ isActive: true }));
+      prisma.invitation.update.mockResolvedValue(
+        makeInvitation({ acceptedAt: now, acceptedByUserId: userId }),
+      );
+
+      await service.acceptInvitation('token-123');
+
+      expect(prisma.brand.findMany).toHaveBeenCalledWith({
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+        where: {
+          id: { in: ['brand_b', 'brand_a', 'brand_gone'] },
+          isDeleted: false,
+          organizationId: orgId,
+        },
+      });
+      expect(prisma.brand.findFirst).not.toHaveBeenCalled();
+      expect(prisma.member.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          brands: { connect: [{ id: 'brand_a' }, { id: 'brand_b' }] },
+          currentBrandId: 'brand_a',
+        }),
+      });
+    });
+
+    it('falls back to the default brand when every invited brand is gone', async () => {
+      const { prisma, service } = buildService();
+      prisma.invitation.findUnique.mockResolvedValue(
+        makeInvitation({ brandIds: ['brand_gone'] }),
+      );
+      prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue(makeUser({ isInvited: false }));
+      prisma.setting.create.mockResolvedValue({ id: 'setting_123' });
+      prisma.member.findFirst.mockResolvedValue(null);
+      prisma.brand.findMany.mockResolvedValue([]);
+      prisma.member.create.mockResolvedValue(makeMember({ isActive: true }));
+      prisma.invitation.update.mockResolvedValue(
+        makeInvitation({ acceptedAt: now, acceptedByUserId: userId }),
+      );
+
+      await service.acceptInvitation('token-123');
+
+      expect(prisma.member.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          brands: { connect: [] },
+          currentBrandId: 'brand_default_123',
+        }),
+      });
     });
 
     it('does not invalidate bootstrap when the transaction fails after updating membership', async () => {

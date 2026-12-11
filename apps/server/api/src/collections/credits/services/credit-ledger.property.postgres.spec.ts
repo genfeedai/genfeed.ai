@@ -5,7 +5,6 @@ import { CreditReservationService } from '@api/collections/credits/services/cred
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditTransfersService } from '@api/collections/credits/services/credit-transfers.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
@@ -19,7 +18,6 @@ import {
 } from '@genfeedai/contracts';
 import { CREATOR_PAYMENT_FEE_BPS } from '@genfeedai/contracts/constants';
 import { CreditReservationStatus, PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as fc from 'fast-check';
@@ -603,7 +601,7 @@ describe.skipIf(!connectionString)(
           version: 0,
         },
       });
-      // A paid history, so the free-trial rules stay out of the way.
+      // A paid history, so the never-paid rules stay out of the way.
       await db.creditTransaction.create({
         data: {
           amount: openingBalance,
@@ -675,16 +673,6 @@ describe.skipIf(!connectionString)(
           database().organizationSetting.update({ data, where: { id } }),
       } as unknown as OrganizationSettingsService;
       const billingAccounts = new BillingAccountsService(prismaService, logger);
-      const freeTrial = new FreeTrialService(
-        prismaService,
-        transaction,
-        balance,
-        ledger,
-        socket,
-        cache,
-        logger,
-        { get: () => undefined } as unknown as ConfigService,
-      );
       const reservations = new CreditReservationService(
         prismaService,
         logger,
@@ -704,7 +692,6 @@ describe.skipIf(!connectionString)(
           socket,
           cache,
           transaction,
-          freeTrial,
         ),
         reservations,
         transfers: new CreditTransfersService(

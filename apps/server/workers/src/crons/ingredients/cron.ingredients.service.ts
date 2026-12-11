@@ -1,5 +1,9 @@
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
-import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
+import {
+  INGREDIENT_IMAGE_PROCESSING_TIMEOUT_MS,
+  INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+  INGREDIENT_PROCESSING_TIMEOUT_MS,
+} from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
@@ -97,8 +101,8 @@ interface TimedOutIngredientDoc {
 }
 
 const UNKNOWN_CAUSE_TAG = 'unknown';
-const PROCESSING_TIMEOUT_MS = 30 * 60 * 1000;
-const IMAGE_TIMEOUT_MS = 10 * 60 * 1000;
+const PROCESSING_TIMEOUT_MS = INGREDIENT_PROCESSING_TIMEOUT_MS;
+const IMAGE_TIMEOUT_MS = INGREDIENT_IMAGE_PROCESSING_TIMEOUT_MS;
 const MAX_REPORTED_IDS = 10;
 
 /**

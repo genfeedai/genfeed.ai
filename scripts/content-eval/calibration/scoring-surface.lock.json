@@ -1,17 +1,21 @@
 {
   "text": {
-    "digest": "sha256:8828d7bf533b3ee5347a9cece877a203c9c91cb4bfa6427ae781d428a78e2a80",
+    "digest": "sha256:fb799f8d01c66a1085f025b736085466309d6b1532c1493473be575db7248a70",
     "files": [
       {
         "digest": "sha256:d59ac21b872f21f23d3d53700b3616fd55a782827e2e99d6b97c609bab72ec6f",
         "path": "apps/server/api/src/collections/evaluations/services/evaluation-judge-input.ts"
       },
       {
+        "digest": "sha256:244f18887dd4acec3d3ca4058ca36015edab2a12ad1266fc596ce081f9a86428",
+        "path": "apps/server/api/src/collections/evaluations/services/evaluation-response.schema.ts"
+      },
+      {
         "digest": "sha256:4c38ccb6742d42ff7cd7ebb1c369661bcc3835bdfd39e83379c1bf27a987c1d7",
         "path": "apps/server/api/src/collections/evaluations/services/evaluation-result.projection.ts"
       },
       {
-        "digest": "sha256:1c63ac67de9a9ed8b8e251214cc9b7b627092a503a8619e89b07ee7ae24b17e4",
+        "digest": "sha256:c442201a0af51124af4b2afbdd4bce13f57da532aae7d73c5eb2dc400fed25fc",
         "path": "apps/server/api/src/collections/evaluations/services/evaluations-operations.service.ts"
       },
       {
@@ -23,12 +27,36 @@
         "path": "apps/server/api/src/services/content-quality/content-quality-scorer.prompts.ts"
       },
       {
-        "digest": "sha256:573a3dfac26d45494deeebef528d91033da344ec025f5d16dbfbf81b4a14b396",
+        "digest": "sha256:9ded70929594799955998c20bbb79f762592e4c2cb2cab990540bd268601f909",
         "path": "apps/server/api/src/services/content-quality/content-quality-scorer.service.ts"
+      },
+      {
+        "digest": "sha256:9d43d0a484a57ee60302ade8c015b03b5cd459cd8294ebcd2886b65ad6a1176e",
+        "path": "apps/server/api/src/services/prompt-builder/builders/base-prompt.builder.ts"
+      },
+      {
+        "digest": "sha256:8c8a60f2bcc47fa2a6fa59f879407345d6ffffe4efca37d7ece5d8c8ba089d37",
+        "path": "apps/server/api/src/services/prompt-builder/prompt-builder.service.ts"
+      },
+      {
+        "digest": "sha256:e33352412310abeba0576a336de59d8f2bc2dc33b53982c70dac5a1573ca2378",
+        "path": "packages/contracts/src/api-types/contracts/content-quality-scoring.contract.ts"
       },
       {
         "digest": "sha256:6635a3531e852ad3a74a0c88dc4e04bfc8ec1975aa49b93b919d758f755c3e7c",
         "path": "packages/harness/src/persuasion/viral-psychology.ts"
+      },
+      {
+        "digest": "sha256:be6b63aa6026c87d909de0f681920bfe2cf65d573bdaea2df5fdd1a9a5502c06",
+        "path": "scripts/content-eval/calibration/live-evaluations.ts"
+      },
+      {
+        "digest": "sha256:70d891289e479cd8ad8aa7102d78f33e5c1bec683218eff31ba6e7e87a344488",
+        "path": "scripts/content-eval/calibration/production-evaluation-bridge.ts"
+      },
+      {
+        "digest": "sha256:8fbcd4046d94aea60c59b912784114996f99c6eba57857d046210cac35223e9b",
+        "path": "scripts/content-eval/dispatchers/live.ts"
       },
       {
         "digest": "sha256:428c7822f435893a791941bf7e5590bfc428fd7cdad276be0c45ca73a9b1c281",
@@ -48,15 +76,39 @@
   },
   "version": "scoring-surface-v1",
   "vision": {
-    "digest": "sha256:2f85882c3d6d7b6e75a64e6fe6d1dd76b1ab682bb515792379852b09fe31b5fa",
+    "digest": "sha256:c8b21a809b2db36ffddbbdfaa130fb2ec750ad679874e89493d5abcd393a4b92",
     "files": [
       {
-        "digest": "sha256:a5af9537056bedb46d3ecf35e7e5eda90c6dbfb393ede0462b0a46180e9b1637",
+        "digest": "sha256:5acaeed7f1d5a4a9a27671bca9735217838d1a35ea5ac08aa182c826a9395b54",
+        "path": "apps/server/api/src/services/content-quality/content-quality-scorer.prompts.ts"
+      },
+      {
+        "digest": "sha256:9ded70929594799955998c20bbb79f762592e4c2cb2cab990540bd268601f909",
+        "path": "apps/server/api/src/services/content-quality/content-quality-scorer.service.ts"
+      },
+      {
+        "digest": "sha256:6b68ec23f1774224670b9475f7daf49a2b1862650e7fc1b7b0f6b9c75118410b",
+        "path": "apps/server/api/src/services/content-quality/media-content-assessment.service.ts"
+      },
+      {
+        "digest": "sha256:68c4d3ca0decb76f967244d41cfcad58bbbdcf8a03297554bc685001b0045b68",
+        "path": "apps/server/api/src/services/content-quality/video-frame-sampler.service.ts"
+      },
+      {
+        "digest": "sha256:e33352412310abeba0576a336de59d8f2bc2dc33b53982c70dac5a1573ca2378",
+        "path": "packages/contracts/src/api-types/contracts/content-quality-scoring.contract.ts"
+      },
+      {
+        "digest": "sha256:b6d9377bc706961afa433bdb18045889357901f7760d3f589cff305bdcc9b144",
+        "path": "scripts/content-eval/media/contracts.ts"
+      },
+      {
+        "digest": "sha256:b9fec033c987af267a1132a1e0ec25ffaf5e752d60b27a422efa3d8f6f716857",
         "path": "scripts/content-eval/media/judge.ts"
       }
     ],
     "values": {
-      "mediaRubricVersion": "media-panel-v1",
+      "mediaRubricVersion": "media-panel-v2",
       "scorerVisionModel": "openai/gpt-6-luna",
       "visionTemplates": {
         "image": "prompt.evaluation.image",

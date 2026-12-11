@@ -140,7 +140,6 @@
   "apps/server/api/src/collections/prompts/controllers/prompts-operations.controller.ts": 2,
   "apps/server/api/src/collections/prompts/controllers/prompts-transformations.controller.ts": 3,
   "apps/server/api/src/collections/prompts/controllers/prompts.controller.ts": 3,
-  "apps/server/api/src/collections/publish-approvals/controllers/publish-approvals.controller.ts": 1,
   "apps/server/api/src/collections/reply-bot-configs/controllers/reply-bot-configs.controller.ts": 9,
   "apps/server/api/src/collections/review-inbox/controllers/review-inbox.controller.ts": 2,
   "apps/server/api/src/collections/rss-sources/controllers/rss-sources.controller.ts": 4,

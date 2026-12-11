@@ -10,7 +10,6 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { FreeTrialService } from '@api/collections/credits/services/free-trial.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
@@ -256,15 +255,6 @@ describe('Stripe webhook credit grant guard (relink between persist and reconcil
         },
         { provide: EventEmitter2, useValue: { emit: vi.fn() } },
         { provide: CreditReservationService, useValue: {} },
-        // Credit grants are never gated by the free trial; admission's trial
-        // gate has its own specs (free-trial.service.spec).
-        {
-          provide: FreeTrialService,
-          useValue: {
-            assertTrialActive: vi.fn(),
-            isTrialExpired: vi.fn().mockResolvedValue(false),
-          },
-        },
         {
           provide: OrganizationSettingsService,
           useValue: {

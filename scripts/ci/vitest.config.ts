@@ -6,6 +6,13 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: /^@api\/(.+)$/,
+        replacement: path.resolve(
+          import.meta.dirname,
+          '../../apps/server/api/src/$1',
+        ),
+      },
+      {
         find: /^@genfeedai\/contracts\/(.+)$/,
         replacement: path.resolve(
           import.meta.dirname,

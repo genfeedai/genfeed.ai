@@ -4,13 +4,11 @@
  * dispatch shape: Nano Banana Pro, Nano Banana 2, Nano Banana 2.1, and
  * Nano Banana 2 Lite.
  *
- * None of the three has a dispatch-side aspect-ratio field — the resolved
- * aspect ratio still feeds evidence via
- * {@link resolveImageGenerationBriefAspectRatio}, it is simply never spread
- * into the dispatch object. The capability profile's `resolution` flag toggles
- * provider support; there is no brief-carried resolution-tier value to map
- * onto it, so a model that supports it dispatches Replicate's default tier
- * (`NANO_BANANA_DEFAULT_RESOLUTION`). The tier is explicit because the reviewed
+ * The resolved aspect ratio ({@link resolveImageGenerationBriefAspectRatio})
+ * is dispatched as `aspect_ratio` and feeds evidence. The capability
+ * profile's `resolution` flag toggles provider support. A model that supports it dispatches the tier the brief
+ * asks for, or Replicate's default tier (`NANO_BANANA_DEFAULT_RESOLUTION`)
+ * when the brief names none. The tier is explicit because the reviewed
  * rate sheet prices these models per tier and a quote of this dispatch is
  * refused without one (API-GENFEED-AI-BE). Nothing in the brief is discarded.
  * Up to 14 references map onto the native `image_input` array; anything
@@ -47,7 +45,11 @@ import {
   NANO_BANANA_3_CAPABILITY_PROFILE,
   NANO_BANANA_PRO_CAPABILITY_PROFILE,
 } from '@genfeedai/contracts/api-types/contracts/generation-capability-profile.contract';
-import { NANO_BANANA_DEFAULT_RESOLUTION } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  NANO_BANANA_DEFAULT_RESOLUTION,
+  normalizeNanoBananaResolution,
+} from '@genfeedai/contracts/constants';
 
 const NANO_BANANA_2_MODEL_LABEL = 'Nano Banana 2';
 
@@ -139,18 +141,40 @@ export function compileNanoBanana2GenerationBrief(
 
   const imageInput = included.map((reference) => reference.assetId);
 
+  const requestedResolution = brief.output.resolution;
   const resolution = profile.resolution.supported
-    ? NANO_BANANA_DEFAULT_RESOLUTION[modelKey]
+    ? requestedResolution
+      ? normalizeNanoBananaResolution(requestedResolution)
+      : NANO_BANANA_DEFAULT_RESOLUTION[modelKey]
     : undefined;
 
+  const wantsTransparentBackground =
+    brief.output.transparentBackground === true;
+  const hasTransparentBackground =
+    wantsTransparentBackground &&
+    modelKey === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3;
+  if (wantsTransparentBackground && !hasTransparentBackground) {
+    omitted.push({
+      field: 'output.transparentBackground',
+      reason: `${NANO_BANANA_2_MODEL_LABEL} has no transparent background output.`,
+    });
+  }
+
+  // A transparent background needs an alpha channel, which only PNG has.
+  const outputFormat = hasTransparentBackground
+    ? 'png'
+    : profile.defaults.outputFormat;
+
   const dispatch = nanoBanana2DispatchSchema.parse({
+    aspect_ratio: aspectRatio,
     ...(imageInput.length > 0 ? { image_input: imageInput } : {}),
-    output_format: profile.defaults.outputFormat,
+    output_format: outputFormat,
     prompt,
     ...(resolution ? { resolution } : {}),
     ...(profile.defaults.safetyFilterLevel
       ? { safety_filter_level: profile.defaults.safetyFilterLevel }
       : {}),
+    ...(hasTransparentBackground ? { transparent_background: true } : {}),
   });
 
   const appliedFields = buildImageGenerationBriefAppliedFields({
@@ -170,7 +194,7 @@ export function compileNanoBanana2GenerationBrief(
     numOutputs: 1,
     omitted,
     outputAspectRatio: aspectRatio,
-    outputFormat: profile.defaults.outputFormat,
+    outputFormat,
     profileId: profile.id,
     profileVersion: profile.version,
     referenceAssetIds: included.map((reference) => reference.assetId),

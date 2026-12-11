@@ -4,7 +4,9 @@ import {
   planStoryboardARollChunks,
   type StoryboardARollMatch,
   type StoryboardARollPresenter,
+  storyboardAnimaticSpeaker,
   storyboardARollPresenter,
+  storyboardARollSpeaker,
 } from '@api/collections/content-runs/services/storyboard-a-roll-plan';
 import { StoryboardAnimaticVoiceService } from '@api/collections/content-runs/services/storyboard-animatic-voice.service';
 import { storyboardConfigHash } from '@api/collections/content-runs/services/storyboard-config-hash';
@@ -144,7 +146,7 @@ export class StoryboardARollService {
       throw new ConflictException(
         'The narration or the render price changed. Review the new quote.',
       );
-    const presenter = storyboardARollPresenter(config.plan);
+    const speaker = storyboardARollSpeaker(config.plan);
     const now = new Date().toISOString();
     const prices = new Map(quote.items.map((item) => [item.ordinal, item]));
     const chunks: StoryboardARollChunk[] = matches.map(
@@ -182,7 +184,7 @@ export class StoryboardARollService {
       return storyboardStoredRunConfigSchema.parse({
         ...current,
         [track]: {
-          presenterId: presenter.presenterId,
+          presenterId: speaker.presenterId,
           modelKey: quote.modelKey,
           chunks,
         },
@@ -251,7 +253,6 @@ export class StoryboardARollService {
       throw new ConflictException(
         'An animatic is drafted only for a draft or approved storyboard.',
       );
-    const presenter = storyboardARollPresenter(plan);
     const price = await this.pricer(
       track,
       organizationId,
@@ -270,7 +271,7 @@ export class StoryboardARollService {
     let modelKey: string | undefined;
     for (const [index, { input, previous }] of matches.entries()) {
       if (previous) continue;
-      const chunkPrice = await price(input.text, presenter);
+      const chunkPrice = await price(input.text);
       if (billingMode && billingMode !== chunkPrice.billingMode)
         throw new ConflictException(
           'The avatar billing changed while quoting. Try again.',
@@ -332,7 +333,6 @@ export class StoryboardARollService {
       config[track]?.chunks,
     ).filter(({ previous }) => !previous);
     if (!pending.length) return { parts: 0, credits: 0, seconds: 0 };
-    const presenter = storyboardARollPresenter(config.plan);
     const price = await this.pricer(
       track,
       organizationId,
@@ -344,7 +344,7 @@ export class StoryboardARollService {
     let seconds = 0;
     let billingMode: StoryboardARollQuote['billingMode'] | undefined;
     for (const { input } of pending) {
-      const chunkPrice = await price(input.text, presenter);
+      const chunkPrice = await price(input.text);
       credits += chunkPrice.credits;
       seconds += chunkPrice.estimatedSeconds ?? input.estimatedSeconds;
       billingMode = chunkPrice.billingMode;
@@ -359,18 +359,18 @@ export class StoryboardARollService {
     brandId: string,
     userId: string,
     config: StoryboardStoredRunConfig,
-  ): Promise<
-    (text: string, presenter: StoryboardARollPresenter) => Promise<ChunkPrice>
-  > {
-    if (track === 'aRoll')
-      return (text, presenter) =>
+  ): Promise<(text: string) => Promise<ChunkPrice>> {
+    if (track === 'aRoll') {
+      const presenter = storyboardARollPresenter(config.plan);
+      return (text) =>
         this.avatars.quote(
           this.chunkParams(text, presenter, storyboardVideoFormat(config.plan)),
           { organizationId, userId, brandId },
         );
+    }
     const voice = await this.voice.resolve(
       organizationId,
-      storyboardARollPresenter(config.plan),
+      storyboardAnimaticSpeaker(config.plan),
     );
     return (text) => this.voice.quote(organizationId, voice, text);
   }
@@ -406,7 +406,7 @@ export class StoryboardARollService {
           userId: chunk.actorUserId,
           voice: await this.voice.resolve(
             organizationId,
-            storyboardARollPresenter(config.plan),
+            storyboardAnimaticSpeaker(config.plan),
           ),
           text: chunk.text,
           sourceActionId: `storyboard-animatic-${runId}-${chunk.id}`,

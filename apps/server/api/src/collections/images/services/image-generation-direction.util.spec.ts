@@ -1,5 +1,7 @@
+import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import {
   buildImageBriefDirection,
+  buildImageBriefRunInput,
   buildImageDirection,
 } from '@api/collections/images/services/image-generation-direction.util';
 
@@ -76,5 +78,30 @@ describe('buildImageBriefDirection', () => {
     expect(
       buildImageBriefDirection({ style: ' realistic ' }, 'a lake'),
     ).toEqual({ composition: '', visualDirection: 'realistic' });
+  });
+});
+
+describe('buildImageBriefRunInput', () => {
+  it('carries the requested resolution and transparent background into the brief', () => {
+    const input = buildImageBriefRunInput({
+      createImageDto: {
+        resolution: '2K',
+        text: 'a logo',
+        transparentBackground: true,
+      } as unknown as CreateImageDto,
+      generationHarness: {
+        enhancedPrompt: 'a logo',
+        status: 'skipped',
+      } as unknown as Parameters<
+        typeof buildImageBriefRunInput
+      >[0]['generationHarness'],
+      height: 1024,
+      model: 'google/nano-banana-3',
+      referenceIds: [],
+      width: 1024,
+    });
+
+    expect(input.resolution).toBe('2K');
+    expect(input.transparentBackground).toBe(true);
   });
 });

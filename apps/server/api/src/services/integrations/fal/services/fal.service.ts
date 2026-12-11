@@ -103,7 +103,7 @@ export class FalService {
     modelId: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-    onProviderSubmissionStarted?: () => void,
+    onProviderSubmissionStarted?: () => unknown,
     onRequestEnqueued?: FalRequestEnqueued,
   ): Promise<FalImageResult> {
     this.loggerService.log(`${this.logContext} generateImage started`, {
@@ -123,7 +123,7 @@ export class FalService {
         );
       } else {
         this.ensureConfigured();
-        onProviderSubmissionStarted?.();
+        await onProviderSubmissionStarted?.();
         const enqueued = this.trackEnqueue(modelId, onRequestEnqueued);
         const result = await this.withSubscribeTimeout(
           modelId,
@@ -177,12 +177,12 @@ export class FalService {
     modelId: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-    onStarted?: () => void,
+    onStarted?: () => unknown,
   ): Promise<string> {
     const apiKey =
       apiKeyOverride ?? this.configService.get<string>('FAL_API_KEY');
     if (!apiKey) throw new Error('fal is not configured');
-    onStarted?.();
+    await onStarted?.();
     const response = await firstValueFrom(
       this.httpService.post(`https://queue.fal.run/${modelId}`, input, {
         headers: { Authorization: `Key ${apiKey}` },
@@ -274,7 +274,7 @@ export class FalService {
     modelId: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-    onProviderSubmissionStarted?: () => void,
+    onProviderSubmissionStarted?: () => unknown,
     onRequestEnqueued?: FalRequestEnqueued,
   ): Promise<FalVideoResult> {
     this.loggerService.log(`${this.logContext} generateVideo started`, {
@@ -294,7 +294,7 @@ export class FalService {
         );
       } else {
         this.ensureConfigured();
-        onProviderSubmissionStarted?.();
+        await onProviderSubmissionStarted?.();
         let enqueuedRef: FalRequestRef | undefined;
         const enqueued = this.trackEnqueue(modelId, (ref) => {
           enqueuedRef = ref;
@@ -454,9 +454,9 @@ export class FalService {
     modelId: string,
     input: Record<string, unknown>,
     apiKey: string,
-    onProviderSubmissionStarted?: () => void,
+    onProviderSubmissionStarted?: () => unknown,
   ): Promise<Record<string, unknown>> {
-    onProviderSubmissionStarted?.();
+    await onProviderSubmissionStarted?.();
     const submitRes = await firstValueFrom(
       this.httpService.post(
         `https://queue.fal.run/${modelId}`,

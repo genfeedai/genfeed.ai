@@ -6,6 +6,7 @@ import { FilesAudioOverlayController } from '@files/controllers/files-audio-over
 import { FilesImageProcessController } from '@files/controllers/files-image-process.controller';
 import { FilesMetadataController } from '@files/controllers/files-metadata.controller';
 import { FilesPerceptionController } from '@files/controllers/files-perception.controller';
+import { FilesPresignedRefreshController } from '@files/controllers/files-presigned-refresh.controller';
 import { FilesProcessingController } from '@files/controllers/files-processing.controller';
 import { FilesStorageController } from '@files/controllers/files-storage.controller';
 import { FilesTrendPlaybackController } from '@files/controllers/files-trend-playback.controller';
@@ -25,6 +26,7 @@ const controllers = [
   [FilesImageProcessController, 'files'],
   [FilesMetadataController, 'files'],
   [FilesPerceptionController, 'files'],
+  [FilesPresignedRefreshController, 'files'],
   [FilesProcessingController, 'files'],
   [FilesStorageController, 'files'],
   [FilesTrendPlaybackController, 'files'],
@@ -118,6 +120,11 @@ const routes = [
     RequestMethod.POST,
     'cleanup-temp-files',
   ],
+  [
+    FilesPresignedRefreshController.prototype.refreshPresignedDownloadUrls,
+    RequestMethod.POST,
+    'presigned-download/refresh',
+  ],
   [FilesStorageController.prototype.uploadFile, RequestMethod.POST, 'upload'],
   [
     FilesStorageController.prototype.deleteStoredObject,
@@ -202,6 +209,7 @@ describe('files controller boundaries', () => {
       FilesProcessingController,
       FilesVideoComposeController,
       FilesStorageController,
+      FilesPresignedRefreshController,
       FilesTrendPlaybackController,
       // FilesWatermarkExportController registers last: its only route
       // (`files/watermark-export`) is a static segment no earlier

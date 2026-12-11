@@ -83,7 +83,7 @@ test.describe('Connectors lists', () => {
       },
     ];
     await authenticatedPage.route(
-      createPlaywrightMockApiRoutePattern('settings/byok'),
+      createPlaywrightMockApiRoutePattern('organizations/[^/]+/settings/byok'),
       async (route: Route) => {
         if (route.request().method() !== 'GET') {
           await route.fallback();

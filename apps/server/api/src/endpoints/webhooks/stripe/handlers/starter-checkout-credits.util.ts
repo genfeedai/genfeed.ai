@@ -1,4 +1,4 @@
-import { readIsNeverPaid } from '@api/collections/credits/services/free-trial-state.util';
+import { readIsNeverPaid } from '@api/collections/credits/services/never-paid-state.util';
 import type { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ONBOARDING_STARTER_OFFER } from '@genfeedai/pricing';

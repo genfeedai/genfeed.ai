@@ -155,7 +155,7 @@ describe('useCompleteOnboarding', () => {
     mocks.billing = true;
     mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
     mocks.getBootstrap.mockResolvedValue({
-      access: { isSuperAdmin: false, trialEndsAt: '2026-11-30T10:00:00.000Z' },
+      access: { isSuperAdmin: false, isNeverPaid: true },
     });
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
@@ -168,7 +168,7 @@ describe('useCompleteOnboarding', () => {
     mocks.billing = true;
     mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
     mocks.getBootstrap.mockResolvedValue({
-      access: { isSuperAdmin: false, trialEndsAt: '2026-11-30T10:00:00.000Z' },
+      access: { isSuperAdmin: false, isNeverPaid: true },
     });
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
@@ -183,7 +183,7 @@ describe('useCompleteOnboarding', () => {
     mocks.billing = true;
     mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
     mocks.getBootstrap.mockResolvedValue({
-      access: { isSuperAdmin: false, trialEndsAt: null },
+      access: { isSuperAdmin: false, isNeverPaid: false },
     });
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });

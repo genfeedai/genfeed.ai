@@ -63,7 +63,6 @@ export const TRACED_DEFINITIONS_BASELINE: Readonly<Record<string, number>> = {
   'apps/server/api/src/collections/credits/services/credit-activity.util.ts': 1,
   'apps/server/api/src/collections/credits/services/credit-balance-event.util.ts': 1,
   'apps/server/api/src/collections/credits/services/credit-refund-replay.ts': 2,
-  'apps/server/api/src/collections/credits/services/free-trial-state.util.ts': 2,
   'apps/server/api/src/collections/credits/services/generation-crun-billing-guard.ts': 3,
   'apps/server/api/src/collections/credits/services/generation-duration-settlement.ts': 3,
   'apps/server/api/src/collections/credits/services/generation-hold-recovery-backoff.util.ts': 1,

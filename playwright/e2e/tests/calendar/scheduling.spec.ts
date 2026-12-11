@@ -199,6 +199,47 @@ test.describe('Calendar — Scheduling', () => {
     ).toHaveCount(0);
   });
 
+  test('refreshes the same post to its updated publishing time when the calendar regains focus', async ({
+    authenticatedPage,
+  }, testInfo) => {
+    const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
+    const oldTime = new Date(dates.wednesday11am);
+    oldTime.setUTCHours(19, 0);
+    const updatedTime = new Date(oldTime);
+    updatedTime.setUTCMinutes(50);
+    const post = generateMockPost({
+      id: 'cal-rescheduled-001',
+      label: 'Rescheduled Post',
+      platform: 'twitter',
+      scheduledDate: oldTime.toISOString(),
+      status: PostStatus.SCHEDULED,
+    });
+    await mockCalendarPosts(authenticatedPage, [post]);
+    await calendarPage.gotoPosts();
+    const event = dayColumn(authenticatedPage, dates.wednesdayDateKey).locator(
+      '.gen-calendar-event',
+      { hasText: 'Rescheduled Post' },
+    );
+    await expect(event.locator('.gen-calendar-event-time')).toHaveText(
+      '7:00pm',
+    );
+
+    // Another editor changes the post; returning to the calendar re-reads its actual schedule.
+    post.scheduledDate = updatedTime.toISOString();
+    await authenticatedPage.evaluate(() => {
+      window.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(event.locator('.gen-calendar-event-time')).toHaveText(
+      '7:50pm',
+    );
+    await event.scrollIntoViewIfNeeded();
+    await authenticatedPage.screenshot({
+      path: testInfo.outputPath('calendar-updated-time.png'),
+      fullPage: true,
+    });
+  });
+
   test('should navigate between months', async ({ authenticatedPage }) => {
     const calendarPage = new CalendarPage(authenticatedPage);
 

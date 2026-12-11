@@ -386,3 +386,43 @@ describe('WorkflowEngineExecutorHelperService.requireMediaAsset activated storag
     ).rejects.toThrow('no trusted stored object key');
   });
 });
+
+describe('WorkflowEngineExecutorHelperService.hasOrganizationAsset', () => {
+  function createHelper(findOne: ReturnType<typeof vi.fn>) {
+    return new WorkflowEngineExecutorHelperService(
+      {} as ConfigService,
+      undefined,
+      undefined,
+      { findOne } as unknown as IngredientsService,
+    );
+  }
+
+  it('finds an upload by the uuid in its Library media URL, scoped to the organization', async () => {
+    const uuid = '3f2c9a1e-7d4b-4c55-9a0e-1b2c3d4e5f60';
+    const findOne = vi.fn().mockResolvedValue({ id: 'cmxupload1' });
+
+    await expect(
+      createHelper(findOne).hasOrganizationAsset(uuid, 'org-1'),
+    ).resolves.toBe(true);
+
+    expect(findOne).toHaveBeenCalledWith({
+      OR: [{ id: uuid }, { s3Key: { endsWith: `/${uuid}` } }],
+      isDeleted: false,
+      organizationId: 'org-1',
+    });
+  });
+
+  it('matches a short id by id only', async () => {
+    const findOne = vi.fn().mockResolvedValue(null);
+
+    await expect(
+      createHelper(findOne).hasOrganizationAsset('avatar-1', 'org-1'),
+    ).resolves.toBe(false);
+
+    expect(findOne).toHaveBeenCalledWith({
+      OR: [{ id: 'avatar-1' }],
+      isDeleted: false,
+      organizationId: 'org-1',
+    });
+  });
+});

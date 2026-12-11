@@ -1,4 +1,5 @@
 import { PostStatus, TargetExecutionState } from '@genfeedai/contracts';
+import type { Page } from '@playwright/test';
 import {
   generateMockPost,
   mockActiveSubscription,
@@ -22,31 +23,49 @@ test.describe('Post detail: a post a publish hold paused', () => {
     rule: 'video_always_reviewed',
   };
 
+  // An Instagram post needs media to be scheduled, so the post that resumes
+  // carries a linked image, as the real channel contract requires.
   const heldPost = generateMockPost({
     description: 'Real-motion Reel, no speech.',
     id: 'post-held-001',
+    ingredients: [
+      {
+        category: 'IMAGE',
+        id: 'ingredient-held-001',
+        ingredientUrl: 'https://cdn.genfeed.ai/ingredients/images/held.png',
+      },
+    ],
     label: 'Held Reel',
     platform: 'instagram',
     policyViolations: [violation],
     status: PostStatus.DRAFT,
     targetExecutionState: TargetExecutionState.PAUSED,
   });
+  // The same post with no media: the channel contract refuses it, so the
+  // target stays paused when the member approves it.
+  const mediaLessPost = generateMockPost({
+    ...heldPost,
+    id: 'post-held-002',
+    ingredients: [],
+    label: 'Held Reel without media',
+  });
 
-  test.beforeEach(async ({ authenticatedPage }) => {
-    await mockActiveSubscription(authenticatedPage, {
-      credits: 1000,
-      plan: 'pro',
-    });
-    await mockPostsList(authenticatedPage, [heldPost]);
-    await mockPostDetail(authenticatedPage, heldPost);
+  async function mockHeldPost(
+    page: Page,
+    post: Record<string, unknown>,
+  ): Promise<void> {
+    await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
+    await mockPostsList(page, [post]);
+    await mockPostDetail(page, post);
     // Stateful on top of the generic mocks: resuming the release moves the
     // paused target to scheduled and the post refetch reflects it.
-    await mockPostPublishing(authenticatedPage, { post: heldPost });
-  });
+    await mockPostPublishing(page, { post });
+  }
 
   test('shows why it was held and approves it from the page', async ({
     authenticatedPage,
   }) => {
+    await mockHeldPost(authenticatedPage, heldPost);
     const postsPage = new PostsPage(authenticatedPage);
 
     await postsPage.gotoPostDetail(String(heldPost.id));
@@ -67,9 +86,35 @@ test.describe('Post detail: a post a publish hold paused', () => {
       row.getByRole('button', { name: 'Approve and schedule' }).click(),
     ]);
 
-    expect(resume.postDataJSON()).toEqual({ action: 'resume' });
+    // Only the displayed post is approved: its siblings are never named.
+    expect(resume.postDataJSON()).toEqual({
+      action: 'resume',
+      targetId: heldPost.id,
+    });
     await expect(authenticatedPage.getByText('Post approved')).toBeVisible();
     // The post is scheduled again, so nothing is held any more.
     await expect(row).toHaveCount(0);
+  });
+
+  test('says why the post is still held when the channel refuses it', async ({
+    authenticatedPage,
+  }) => {
+    await mockHeldPost(authenticatedPage, mediaLessPost);
+    const postsPage = new PostsPage(authenticatedPage);
+
+    await postsPage.gotoPostDetail(String(mediaLessPost.id));
+
+    const row = authenticatedPage.getByTestId('post-needs-you-row-held');
+    await expect(row).toBeVisible({ timeout: 15000 });
+    await row.getByRole('button', { name: 'Approve and schedule' }).click();
+
+    await expect(
+      authenticatedPage.getByText(
+        'Instagram needs at least one image or video.',
+      ),
+    ).toBeVisible();
+    await expect(authenticatedPage.getByText('Post approved')).toHaveCount(0);
+    // Still paused, so it is still waiting on the member.
+    await expect(row).toBeVisible();
   });
 });

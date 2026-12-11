@@ -19,6 +19,7 @@ import {
   buildImageDirection,
   resolveRawImageDispatchPrompt,
 } from '@api/collections/images/services/image-generation-direction.util';
+import { ImageGenerationAlreadyClaimedError } from '@api/collections/images/services/image-generation-dispatch-claim.service';
 import {
   type ImageGenerationPersistenceParams,
   type ImageGenerationPersistenceResult,
@@ -418,10 +419,19 @@ export class ImageGenerationService {
     if (editing) editing.recipe.model = model;
     if (isFlux3ImageModel(model))
       this.admissionService.assertFlux3Controls(createImageDto);
-    const accepted = await this.admissionService.findReusableIngredient(
-      createImageDto.sourceActionId,
-      user.organizationId,
-    );
+    let accepted: Awaited<
+      ReturnType<ImageGenerationAdmissionService['findReusableIngredient']>
+    >;
+    try {
+      accepted = await this.admissionService.findReusableIngredient(
+        createImageDto.sourceActionId,
+        user.organizationId,
+      );
+    } catch (error: unknown) {
+      if (error instanceof ImageGenerationAlreadyClaimedError)
+        this.admissionService.deferPoolRelease(request);
+      throw error;
+    }
     if (accepted) {
       const providerData = accepted.metadata?.providerData;
       const acceptedEdit = readImageEditingRecipe(
@@ -567,6 +577,7 @@ export class ImageGenerationService {
     onCreditsPrepared?: () => Promise<void>,
   ): Promise<JsonApiSingleResponse> {
     try {
+      await this.admissionService.claimDispatch(context);
       await onPlaceholderCreated?.(context.ingredientData.id.toString());
       await this.admissionService.ensureCredits(
         context.createImageDto,

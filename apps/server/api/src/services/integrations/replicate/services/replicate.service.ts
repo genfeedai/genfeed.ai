@@ -10,6 +10,7 @@ import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/ope
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { toReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
+import { createPredictionRetryingThrottle } from '@api/services/integrations/replicate/helpers/replicate-throttle-retry.util';
 import {
   canReceiveProviderWebhooks,
   isCloudDeployment,
@@ -238,7 +239,7 @@ export class ReplicateService {
     input: Record<string, unknown>,
     apiKeyOverride?: string,
     workflowContinuationId?: string,
-    onProviderSubmissionStarted?: () => void,
+    onProviderSubmissionStarted?: () => unknown,
     isCompletionWebhookEnabled = true,
   ): Promise<string> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -260,15 +261,19 @@ export class ReplicateService {
           ? undefined
           : this.resolveCompletionWebhookUrl(workflowContinuationId);
 
-      onProviderSubmissionStarted?.();
-      const res = await client.predictions.create({
-        input,
-        ...target,
-        ...(webhookUrl && {
-          webhook: webhookUrl,
-          webhook_events_filter: ['completed'],
-        }),
-      });
+      await onProviderSubmissionStarted?.();
+      const res = await createPredictionRetryingThrottle(
+        client,
+        this.loggerService,
+        {
+          input,
+          ...target,
+          ...(webhookUrl && {
+            webhook: webhookUrl,
+            webhook_events_filter: ['completed'],
+          }),
+        },
+      );
 
       return res.id;
     } catch (error: unknown) {
@@ -440,7 +445,7 @@ export class ReplicateService {
     version: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-    onProviderSubmissionStarted?: () => void,
+    onProviderSubmissionStarted?: () => unknown,
     isCompletionWebhookEnabled = true,
   ): Promise<string> {
     return isCompletionWebhookEnabled
@@ -465,7 +470,7 @@ export class ReplicateService {
     version: string,
     input: Record<string, unknown>,
     apiKeyOverride?: string,
-    onProviderSubmissionStarted?: () => void,
+    onProviderSubmissionStarted?: () => unknown,
     isCompletionWebhookEnabled = true,
   ): Promise<string> {
     if (!isCompletionWebhookEnabled)

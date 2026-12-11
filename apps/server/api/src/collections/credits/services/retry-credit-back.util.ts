@@ -17,8 +17,8 @@ export interface RetryCreditBackInput {
   earnedInWindowCredits: number;
   hasPriorAttempt: boolean;
   isDraft: boolean;
-  /** Free-trial credits are promotional, so a trial organization earns none. */
-  isTrialSubject: boolean;
+  /** Credits a never-paid organization holds are promotional, so it earns none. */
+  isNeverPaid: boolean;
 }
 
 /**
@@ -28,7 +28,7 @@ export interface RetryCreditBackInput {
 export function decideRetryCreditBack(input: RetryCreditBackInput): number {
   if (
     input.isDraft ||
-    input.isTrialSubject ||
+    input.isNeverPaid ||
     !input.hasPriorAttempt ||
     !(input.chargedCredits > 0)
   ) {

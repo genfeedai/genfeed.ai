@@ -173,7 +173,7 @@ describe('isReleasePublishedLocked', () => {
 });
 
 describe('isReleaseDraggable', () => {
-  it('lets a published card be dragged so the host can ask card-only vs republish', () => {
+  it('lets a published card be dragged so the host can confirm publishing again', () => {
     expect(
       isReleaseDraggable(
         release({
@@ -276,15 +276,20 @@ describe('hasLivePublishedTarget / releaseScheduledInstant', () => {
     expect(isTargetLive(target())).toBe(false);
   });
 
-  it('falls back to the first target instant when the release has none', () => {
+  it('does not revive an unscheduled post from an old cancelled channel time', () => {
     expect(
       releaseScheduledInstant(
         release({
           scheduledAt: null,
-          targets: [target({ scheduledAt: '2026-03-14T09:00:00.000Z' })],
+          targets: [
+            target({
+              scheduledAt: '2026-03-14T09:00:00.000Z',
+              executionState: TargetExecutionState.CANCELLED,
+            }),
+          ],
         }),
       ),
-    ).toBe('2026-03-14T09:00:00.000Z');
+    ).toBeUndefined();
   });
 });
 

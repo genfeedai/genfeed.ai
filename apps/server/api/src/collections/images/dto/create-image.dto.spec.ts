@@ -27,6 +27,21 @@ describe('CreateImageDto', () => {
       expect(dto).toBeInstanceOf(CreateImageDto);
     });
 
+    it('accepts a boolean transparentBackground and rejects anything else', async () => {
+      const errorsFor = async (value: unknown) =>
+        (
+          await validate(
+            plainToInstance(CreateImageDto, {
+              text: 'a prompt',
+              transparentBackground: value,
+            }),
+          )
+        ).filter((error) => error.property === 'transparentBackground');
+
+      expect(await errorsFor(true)).toEqual([]);
+      expect(await errorsFor('yes')).toHaveLength(1);
+    });
+
     it('accepts a references array at the maximum size', async () => {
       expect(await referencesErrorsFor(10)).toEqual([]);
     });
