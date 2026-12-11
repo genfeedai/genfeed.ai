@@ -285,8 +285,8 @@ export class AgentBriefToolHandler {
         ...(lengthSeconds !== undefined ? { lengthSeconds } : {}),
         note:
           format === 'video' && scenes.length > 1
-            ? 'Nothing is generated yet. Wait for the person to press a button on the brief card. If the scenes are more than one clip, plan them with generate_media(action=plan_video) instead of separate media calls; a further clip with no approved plan is refused.'
-            : 'Nothing is generated yet. Wait for the person to press Generate versions or Generate one on the brief card.',
+            ? 'Nothing is generated yet. Wait for the person to press a button on the brief card, or to reply generate one or generate versions in words. If the card is not visible to the person, write the brief out as text and ask for that reply. If the scenes are more than one clip, plan them with generate_media(action=plan_video) instead of separate media calls; a further clip with no approved plan is refused.'
+            : 'Nothing is generated yet. Wait for the person to press Generate versions or Generate one on the brief card, or to reply generate one or generate versions in words. If the card is not visible to the person, write the brief out as text (hook, scenes, length, format) and ask for that reply.',
         ...(referenceScenesRead
           ? {
               referenceScenes: `The scenes follow the reference video: ${scenes.length} scenes, ${referenceScenesRead.durationSeconds} seconds. Your own scenes were replaced; do not rewrite them.`,

@@ -375,3 +375,25 @@ describe('AgentBriefToolHandler.proposeBrief plan hint', () => {
     expect(image.data?.note).not.toContain('plan_video');
   });
 });
+
+describe('AgentBriefToolHandler.proposeBrief without a card', () => {
+  const scene = (title: string) => ({ durationSeconds: 4, title });
+
+  it.each([
+    ['one scene', { hook: 'Hook', scenes: [scene('Open')] }],
+    [
+      'several scenes',
+      { hook: 'Hook', scenes: [scene('Open'), scene('Show')] },
+    ],
+    ['an image', { format: 'image', hook: 'Hook', scenes: [scene('Open')] }],
+  ])(
+    'lets a typed reply stand in for the card buttons (%s)',
+    async (_label, input) => {
+      const { handler } = build();
+      const result = await handler.proposeBrief(input, ctx);
+
+      expect(result.data?.note).toContain('reply generate one');
+      expect(result.data?.note).toContain('not visible');
+    },
+  );
+});
