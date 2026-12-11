@@ -10,14 +10,16 @@ import {
   ReplicatePredictionFailedError,
   ReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { ValidationError as FalValidationError } from '@fal-ai/client';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 
 /**
  * True when the provider's own answer shows the output can never arrive, so
  * its credit hold may be released at once: BeatAPI or Replicate refused or failed it, or
- * fal reported it failed or removed it from the queue. A wait that merely ran
- * out is not one: the request may still be running.
+ * fal reported it failed, removed it from the queue or rejected it as invalid
+ * (its own client's `ValidationError`, HTTP 422, which is not an axios error).
+ * A wait that merely ran out is not one: the request may still be running.
  */
 export function isKnownVideoDispatchFailure(error: unknown): boolean {
   return (
@@ -28,6 +30,7 @@ export function isKnownVideoDispatchFailure(error: unknown): boolean {
       [400, 401, 403, 404, 422, 429].includes(error.response?.status ?? 0)) ||
     error instanceof BeatApiConfirmedFailureError ||
     error instanceof FalRequestFailedError ||
+    error instanceof FalValidationError ||
     (error instanceof HiggsFieldProviderError &&
       error.statusCode !== undefined &&
       [400, 401, 403, 404, 422, 429].includes(error.statusCode)) ||
