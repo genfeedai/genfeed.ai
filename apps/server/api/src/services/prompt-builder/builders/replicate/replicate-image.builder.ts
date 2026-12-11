@@ -1,6 +1,9 @@
 import { BaseReplicateBuilder } from '@api/services/prompt-builder/builders/replicate/base-replicate.builder';
 import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
-import { buildFlux3ImageInput } from '@api/services/prompt-builder/builders/replicate/flux-3-image.builder';
+import {
+  buildFlux3ImageInput,
+  deriveFlux3AspectRatio,
+} from '@api/services/prompt-builder/builders/replicate/flux-3-image.builder';
 import type { PromptBuilderParams } from '@api/services/prompt-builder/interfaces/prompt-builder-params.interface';
 import type {
   Flux2DevInput,
@@ -35,7 +38,6 @@ import {
   schemaHasField,
 } from '@api/services/prompt-builder/utils/replicate-schema.util';
 import {
-  isFlux3AspectRatio,
   MODEL_KEYS,
   NANO_BANANA_DEFAULT_RESOLUTION,
 } from '@genfeedai/contracts/constants';
@@ -130,17 +132,6 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
     return this.buildGenericImagePrompt(model, params, promptText);
   }
 
-  /**
-   * FLUX.3 takes the ratio from the request, not from the pixel size, so a
-   * 1024x1024 workflow node would otherwise go out as `auto`. Dimensions whose
-   * ratio FLUX.3 does not list stay `auto`.
-   */
-  private deriveFlux3AspectRatio(params: PromptBuilderParams): string {
-    if (!params.width || !params.height) return 'auto';
-    const ratio = calculateAspectRatio(params.width, params.height);
-    return isFlux3AspectRatio(ratio) ? ratio : 'auto';
-  }
-
   private buildDedicatedPrompt(
     model: string,
     params: PromptBuilderParams,
@@ -153,7 +144,8 @@ export class ReplicateImageBuilder extends BaseReplicateBuilder {
           promptText,
           params.references,
           params.resolution ?? '1k',
-          params.aspectRatio ?? this.deriveFlux3AspectRatio(params),
+          params.aspectRatio ??
+            deriveFlux3AspectRatio(params.width, params.height),
         );
       // Google Imagen
       case MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3:
