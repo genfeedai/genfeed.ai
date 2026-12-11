@@ -4419,7 +4419,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'tokenHash',
       'updatedAt',
     ],
-    listFields: ['warmupAccounts'],
+    listFields: ['brandIds', 'warmupAccounts'],
     enumFields: {},
     relationIdFields: {
       acceptedByUser: 'acceptedByUserId',

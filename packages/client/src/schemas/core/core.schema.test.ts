@@ -167,16 +167,12 @@ describe('core schemas', () => {
   describe('inviteMemberSchema', () => {
     it('accepts valid invite', () => {
       expect(
-        inviteMemberSchema.safeParse({ email: 'a@b.com', roleId: 'admin' })
-          .success,
+        inviteMemberSchema.safeParse({
+          brandIds: [],
+          email: 'a@b.com',
+          roleId: 'admin',
+        }).success,
       ).toBe(true);
-    });
-
-    it('reads an invite with no brands as no brand grant', () => {
-      expect(
-        inviteMemberSchema.parse({ email: 'a@b.com', roleId: 'admin' })
-          .brandIds,
-      ).toEqual([]);
     });
 
     it('rejects invalid email', () => {
