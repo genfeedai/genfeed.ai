@@ -30,8 +30,10 @@ export function writeSelectedRowId(id: string): void {
     return;
   }
   url.searchParams.set(SELECTED_ROW_PARAM, id);
+  // `null`, not the current state: the Next.js router skips its own sync for a
+  // state that carries its markers, and copies its internals onto `null`.
   window.history.replaceState(
-    window.history.state,
+    null,
     '',
     `${url.pathname}${url.search}${url.hash}`,
   );
