@@ -66,6 +66,8 @@ describe('VideoSoundToggle', () => {
     expect(
       await screen.findByRole('button', { name: 'Turn sound on' }),
     ).toBeInTheDocument();
+    // The muted retry keeps the clip playing instead of leaving it paused.
+    await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(2));
   });
 
   it('keeps the click away from the tile underneath it', () => {

@@ -2,6 +2,7 @@ import useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-
 import { fireEvent, render, screen } from '@testing-library/react';
 import MasonryConfirmBridge from '@ui/masonry/shared/MasonryConfirmBridge';
 import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickActions';
+import type { RefObject } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 // Mock hooks used by MasonryVideo
@@ -87,6 +88,7 @@ type VideoPlayerCall = {
   className?: string;
   config?: { preload?: string };
   thumbnail?: string;
+  videoRef?: RefObject<HTMLVideoElement | null>;
 };
 const mockVideoPlayer = vi.fn((_props: VideoPlayerCall) => (
   <div data-testid="video-player" />
@@ -597,6 +599,51 @@ describe('MasonryVideo', () => {
       fireEvent.click(screen.getByTestId('video-sound-toggle'));
 
       expect(onClickIngredient).not.toHaveBeenCalled();
+    });
+
+    it('keeps sound and position when the pointer re-enters a tile that is playing', () => {
+      vi.useFakeTimers();
+      const stubPlayer = mockVideoPlayer.getMockImplementation();
+      // The default stub renders a div; this test needs the real element.
+      mockVideoPlayer.mockImplementation((props) => (
+        <video data-testid="video-player" ref={props.videoRef}>
+          <track kind="captions" />
+        </video>
+      ));
+      try {
+        const { container } = render(<MasonryVideo video={mockVideo} />);
+        const tile = container.querySelector(
+          '[data-masonry-item]',
+        ) as HTMLElement;
+        const video = container.querySelector('video') as HTMLVideoElement;
+        const play = vi.fn(() => Promise.resolve());
+        video.play = play as unknown as HTMLVideoElement['play'];
+
+        fireEvent.mouseEnter(tile);
+        vi.advanceTimersByTime(60);
+        expect(play).toHaveBeenCalledTimes(1);
+        expect(video.muted).toBe(true);
+
+        // Sound on and playing, as after a click on the sound button.
+        Object.defineProperty(video, 'paused', {
+          configurable: true,
+          value: false,
+        });
+        video.muted = false;
+        video.currentTime = 3;
+
+        fireEvent.mouseEnter(tile);
+        vi.advanceTimersByTime(60);
+
+        expect(video.muted).toBe(false);
+        expect(video.currentTime).toBe(3);
+        expect(play).toHaveBeenCalledTimes(1);
+      } finally {
+        if (stubPlayer) {
+          mockVideoPlayer.mockImplementation(stubPlayer);
+        }
+        vi.useRealTimers();
+      }
     });
 
     it('offers no sound button on an expired tile, which mounts no video', () => {

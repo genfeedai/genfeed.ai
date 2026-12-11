@@ -63,6 +63,7 @@ export default function VideoSoundToggle({
     // fall back to the muted clip instead of leaving the tile silent and paused.
     video.play?.()?.catch(() => {
       video.muted = true;
+      video.play?.()?.catch(() => undefined);
     });
   };
 
