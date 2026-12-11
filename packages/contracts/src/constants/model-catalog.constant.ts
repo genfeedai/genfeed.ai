@@ -32,6 +32,7 @@ import {
 } from './agent-chat-models.constant';
 import { BRAND_VISION_MODELS } from './brand-vision-models.constant';
 import { CURATED_MEDIA_MODELS } from './curated-media-models.constant';
+import { CURATED_MODEL_STRENGTHS } from './curated-model-strengths.constant';
 import {
   LOWEST_COST_AGENT_CHAT_MODEL_KEY,
   LOWEST_COST_IMAGE_MODEL_KEY,
@@ -331,6 +332,10 @@ function buildMediaCatalogEntries(): ModelCatalogSeedEntry[] {
     }
     if (curated?.providerConfig) {
       entry.config = curated.providerConfig;
+    }
+    const strengths = CURATED_MODEL_STRENGTHS[key];
+    if (curated && strengths) {
+      entry.recommendedFor = [...strengths];
     }
     if ('aspectRatios' in capability && capability.aspectRatios) {
       entry.aspectRatios = capability.aspectRatios;
